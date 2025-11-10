@@ -1,0 +1,32 @@
+{
+  "name": "adipeli_monorepo",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "dev": "concurrently \"pnpm --filter web-admin dev\" \"pnpm --filter web-warehouse dev\" \"pnpm --filter web-manufacturer dev\" \"pnpm --filter service-backend dev\"",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "start:mobile-customer": "pnpm --filter mobile-customer dev",
+    "start:mobile-owner": "pnpm --filter mobile-owner dev",
+    "start:web-admin": "pnpm --filter web-admin dev",
+    "start:web-warehouse": "pnpm --filter web-warehouse dev",
+    "start:web-manufacturer": "pnpm --filter web-manufacturer dev",
+    "start:backend": "pnpm --filter service-backend dev"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "packageManager": "pnpm@10.21.0",
+  "dependencies": {
+    "@adipeli/shared-types": "workspace:*"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "nodemon": "^3.0.1",
+    "ts-node": "^10.9.1",
+    "turbo": "^2.6.0",
+    "typescript": "^5.3.0"
+  }
+}

@@ -1,0 +1,77 @@
+import mongoose, { Connection } from "mongoose";
+import { Models } from "../../models/src";
+import { Exception } from "../../utils/src/exception";
+import { config } from "../../utils/src/config";
+
+mongoose.set("runValidators", true);
+mongoose.set("strictQuery", false);
+
+export class DatabaseManager {
+  private connections: Map<string, Connection>;
+  private models: Models | null;
+
+  constructor() {
+    this.connections = new Map<string, Connection>();
+    this.models = null;
+  }
+
+  async connect(uri: string) {
+    try {
+      if (this.models) {
+        return; // Already connected
+      }
+
+      const connection = mongoose.createConnection(uri);
+      this.connections.set(uri, connection);
+      this.models = new Models(connection);
+      return connection;
+    } catch (error) {
+      console.error("Error connecting to database:", error);
+      throw error;
+    }
+  }
+
+  getModels(): Models {
+    if (!this.models) {
+      throw new Error("Models not initialized");
+    }
+    return this.models;
+  }
+}
+
+const databaseManager = new DatabaseManager();
+
+export const connectDB = async () => {
+  try {
+    mongoose.set("strictQuery", true);
+
+    const mongoURI = config((() => {
+      switch(process.env.NODE_ENV) {
+        case "production":return "MONGO_PROD_URI";
+        case "development": return "MONGO_DEV_URI";
+        case "staging": return "MONGO_STAGE_URI"
+        default:
+          throw new Exception(`Invalid NODE_ENV: ${config("NODE_ENV")}`);
+      }
+    })());
+
+    if (!mongoURI) {
+      throw new Exception("DB not configured");
+    }
+
+    const connection = await databaseManager.connect(mongoURI);
+    if (!connection) {
+      throw new Exception("Failed to establish connection to MongoDB");
+    }
+
+    const models = databaseManager.getModels();
+
+    console.log("Mongo DB Connected");
+    return models;
+  } catch (error) {
+    console.error(error);
+    throw error;
+  }
+};
+
+export { databaseManager };

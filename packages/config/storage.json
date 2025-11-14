@@ -1,0 +1,12 @@
+{  
+  "storage": {
+    "driver": "filesystem",
+    "azure": {
+      "connectionString": "DefaultEndpointsProtocol=https;AccountName=solveitdev;AccountKey=xpgwU4iatHOchurmy724FrkWhflN2U0EHcetq51OBUICaRaJhEbegP44v4CZp898rkQbCJ/PPX3j+AStynv5Kw==;EndpointSuffix=core.windows.net",
+      "container": "experiments"
+    },
+    "filesystem": {
+      "path": "storage"
+    }
+  }
+}

@@ -1,5 +1,32 @@
 import { Connection, Model, Schema, Types } from "mongoose";
-import { IUser, AuthType } from "@shared-types/user";
+
+// Define an enum for authentication types
+export enum AuthType {
+  local = 'local',
+  google = 'google',
+  partner = 'partner',
+  // Add more types as per requirement
+}
+
+export interface IUser<_Id = string> {
+  _id: _Id;
+  id: string;
+  authType: AuthType;
+  orgId: _Id; // Refers to Organization._id
+  name: string;
+  gmailRefreshToken: string;
+  email: string;
+  role: "intern" | "mentor" | "admin";
+  local?: { password: string };
+  isActive?: Boolean;
+  profilePicture?: string;
+  mappedOsUser?: string;
+  
+  // Attendance tracking fields
+  lastLoginDate?: Date; // Last login date (YYYY-MM-DD)
+  lastLoginTime?: Date; // Timestamp of last login
+  totalAttendanceDays?: number; // Total days attended
+}
 
 // Define server-side type with ObjectId
 type _User = IUser<Types.ObjectId>;

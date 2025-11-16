@@ -22,7 +22,6 @@ export function sessionValidator(req: Request, res: Response, next: NextFunction
 
   const userId = (req.user as any)._id.toString();
   const sessionId = (req.user as any).sessionId;
-  const userRole = (req.user as any).role || 'student';
 
   // Skip validation if sessionId is missing (shouldn't happen with proper authentication)
   if (!sessionId) {

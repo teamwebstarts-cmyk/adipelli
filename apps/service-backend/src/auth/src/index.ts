@@ -1,4 +1,3 @@
-import passport from 'passport';
 import { Models } from "../../models/src";
 import configurePassport from './config';
 

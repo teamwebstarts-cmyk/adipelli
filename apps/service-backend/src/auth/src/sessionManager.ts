@@ -85,7 +85,7 @@ function extractDeviceInfo(req: Request): ClientDevice {
     ? deviceIdHeader 
     : Array.isArray(deviceIdHeader) ? deviceIdHeader[0] : undefined;
   return {
-    ip: req.ip,
+    ip: req.ip as any ,
     userAgent: req.headers['user-agent'] || '',
     deviceId
   };

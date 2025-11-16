@@ -42,7 +42,7 @@ export function loadConfigurationFile(filename: string): object | null {
     const rawData = fs.readFileSync(configFilePath, "utf8");
     return json5.parse(rawData);
   } catch (err) {
-    if (err.code === "ENOENT") {
+    if (err === "ENOENT") {
       console.warn(`Configuration file not found: ${configFilePath}`);
       return null;
     } else {

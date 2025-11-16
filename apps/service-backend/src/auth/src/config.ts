@@ -6,14 +6,11 @@ import { Strategy as LocalStrategy } from 'passport-local';
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
 
 import { Models } from '../../models/src'; 
-import Crypt from '../../utils/src/crypt'; 
 import logger from '../../utils/src/logger';
 import { config } from '../../utils/src/config';
 import { Exception } from '../../utils/src/exception';
 import { accessTokenizer, authTokenizer } from './tokenizers';
 import { getSession } from './sessionManager';
-
-const crypt = new Crypt();
 
 export function addLocalStrategy(checkUser: (req: Request, username: string, password: string) => Promise<any>) {
   passport.use(
@@ -126,7 +123,7 @@ export function addJWTStrategy(models: Models) {
 
         return done(null, userWithSession);
       } catch (err) {
-        logger.error('JWT Strategy: Authentication error', err.message);
+        logger.error('JWT Strategy: Authentication error', err);
         done(new Exception('Passport JWT strategy', err));
         return done(err);
       }

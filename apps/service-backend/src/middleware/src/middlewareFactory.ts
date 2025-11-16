@@ -7,9 +7,6 @@ type Middleware = (
   next: NextFunction
 ) => Promise<void>;
 
-// Define the type for your Async Generator
-type MyAsyncGenerator = () => AsyncGenerator<any, void, unknown>;
-
 // JSON Middleware
 export function json(processor: (req: Request) => Promise<any>): Middleware {
   async function middleware(req: Request, resp: Response, next: NextFunction) {

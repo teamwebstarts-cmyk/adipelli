@@ -21,7 +21,7 @@ const forgotPassword = async (req: Request) => {
   const normalizedUsername = String(username).trim();
 
   const organization = await getPartner(req);
-  const User = req.models.user;
+  const User = (req as any).models.user;
 
   // Check if user exists and username matches email for this org
   const user = await User.findOne({ 
@@ -75,7 +75,7 @@ const resetPassword = async (req: Request) => {
   const normalizedUsername = String(username).trim();
 
   const organization = await getPartner(req);
-  const User = req.models.user;
+  const User = (req as any).models.user;
 
   // Find user with matching email and username in org
   const user = await User.findOne({ 

@@ -2,7 +2,6 @@ import { exec  } from "child_process";
 import { promisify } from "util";
 import { Exception } from './exception'; // Assuming you have an Exception class
 import logger from './logger'; // Assuming you have a logger utility
-import { stderr, stdout } from "process";
 
 // Promisify the exec function
 const promisifiedExec = promisify(exec);
@@ -16,7 +15,8 @@ export async function execCommand(cmd: string): Promise<string> {
     }
     return stdout;
   } catch (error) {
-    throw new Exception("Error executing command", error,cmd, stderr, stdout);
+    const err: any = error;
+    throw new Exception("Error executing command", err, cmd, err?.stderr, err?.stdout);
   }
 }
 

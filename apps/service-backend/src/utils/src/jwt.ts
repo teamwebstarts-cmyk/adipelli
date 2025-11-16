@@ -78,8 +78,11 @@ export function decodeToken(token: string): any {
  */
 export function decodeExpireAt(token: string): Date {
   const decoded = decodeToken(token);
-  const exp = decoded.exp;
-  return new Date(exp*1000);
+  const exp = (decoded as any).exp;
+  if (!exp || typeof exp !== 'number') {
+    throw new Exception('Token does not have an expiration date', token);
+  }
+  return new Date(exp * 1000);
 }
 
 export default Tokenizer;

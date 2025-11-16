@@ -18,7 +18,7 @@ const encryptionKey = config('AUTH_ENCRYPTION_KEY');
 
 for (const [key, setting] of [["auth", authSetting], ["access", accessSetting]]) {
   if (!setting.jwtOptions?.expiresIn) {
-    throw new Error(`${key}Token configuration error: expiresIn not defined`, setting);
+    throw new Error(`${key}Token configuration error: expiresIn not defined`);
   }
 }
 

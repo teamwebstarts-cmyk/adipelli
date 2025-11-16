@@ -1,7 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import { Exception } from "../../utils/src/exception";
 import logger from "../../utils/src/logger";
-import jwt from 'jsonwebtoken';
 
 // Define your getResponseCode function if not defined
 function getResponseCode(err: any): number {
@@ -76,7 +75,7 @@ export function errorHandler(err: any, req: Request, res: Response, next: NextFu
   const statusCode = getResponseCode(err);
 
   // Handle predictable errors
-  if (err instanceof jwt.TokenExpiredError) {
+  if (err instanceof Exception && err.type === Exception.Type.InvalidData) {
     res.status(401).json({ message: "Token expired. Please log in again." });
     return;
   }

@@ -13,7 +13,7 @@ export interface iStorage {
    * @keep_name_same: if false, generates UUID-based name for the file
    * return @path of saved file
    */
-    add(file, folder: string, newName?: string): Promise<string>;
+    add(file:string, folder: string, newName?: string): Promise<string>;
   /**
    * pipe a @stream with @mimetype to a specific @folder/@file in storage
    * @return the filepath of saved stream

@@ -1,22 +1,7 @@
 {
-  // Python configuration
-  "python": {
-    "ipythonDir": "/tmp/ipython", // Temporary IPython directory
-    "maxStdoutBuffer": "500mb", // Max buffer size for stdout
-    "cmd": "python3", // Python command for different machines.
-    "interpreter": "/home/execution/venv/bin/python3"
-  },
   // Solution execution settings
   "solutionExecution": {
-    "defaultQuizWeightage": 0.2,
-    "disableIsolation": false, // Enable/disable script isolation
-    "dailyLimit": 100,
-    "blacklist": ["os", "sys", "subprocess", "shutil"], // Restricted Python modules
-    "timeout": 90, // Max script execution time in seconds
-    "autoSaveInterval": 5000
-  },
-  "projectExecution":{
-    "path": "C:/Users/hp/Documents/vidzai/intern_projects"
+    "disableIsolation": false // Enable/disable script isolation
   },
   // Logger settings
   "logger": {
@@ -35,29 +20,6 @@
       }
     },
     "disable": false // Enable/disable authentication
-  },
-  // Awards configuration
-  "awards": {
-    "excerciseCompleted": {
-      "options": {
-        "XPslabs": [50, 100, 200] // XP rewards for excercises
-      }
-    },
-    "xpLevels": {
-      "options": {
-        "levelSteps": {
-          "initial": [60, 100],
-          "progression": "geometric",
-          "options": { "factor": 1.2 }
-        },
-        "labelThresholds": [1, 10, 20] // till 1, you are at label 0
-      }
-    },
-    "loginStreak": {
-      "options": {
-        "streakThreshold": 30
-      }
-    }
   },
   // PostHog analytics configuration
   "posthog": {

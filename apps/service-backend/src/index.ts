@@ -1,10 +1,60 @@
-import express from "express";
+import express, { Request, Response } from "express";
 import cors from "cors";
+import logger from "./utils/src/logger";
+import { connectDB } from "./database/src";
+import { Exception } from "./utils/src/exception";
+import { initialize } from "./auth/src";
+import { config } from "./utils/src/config";
+import { router as controllerRouter } from "./controller/src";
+
+const DEFAULT_CLIENT_URL = config("CLIENT_URL");
+if (!DEFAULT_CLIENT_URL) {
+    logger.error("CLIENT_URL is not defined in the .env file");
+    process.exit(1);
+}
 
 const app = express();
 app.use(cors());
 app.use(express.json());
 
+// Connect to the database
+connectDB()
+  .then((models) => {
+    Object.defineProperty(app.request, "models", {
+      configurable: true,
+      enumerable: true,
+      get() {
+        if (!models) throw new Exception("No valid database setup");
+        return models;
+      },
+    });
+
+    initialize(models);
+  })
+  .catch((error) => {
+    logger.error("Failed to connect to database:", error);
+    process.exit(1);
+  });
+
+// Middleware to define dynamic `reroute`
+app.use((req: Request, res: Response, next) => {
+  Object.defineProperty(res, "reroute", {
+    configurable: true,
+    enumerable: false,
+    value: function (route: string) {
+      const clientUrl = (req.headers["x-client-url"] as string) || DEFAULT_CLIENT_URL;
+      return this.redirect(`${clientUrl}/#${route}`);
+    },
+  });
+  next();
+});
+
+app.use("/api/v1", controllerRouter);
+logger.info("Main Router connected successfully");
+// Health check endpoint
 app.get("/health", (req, res) => res.json({ status: "ok" }));
 
-app.listen(4000, () => console.log("Server running on http://localhost:4000"));
+
+// Start the server
+const PORT = process.env.PORT || 4000;
+app.listen(PORT, () => console.log(`Server running on http://localhost:${PORT}`));

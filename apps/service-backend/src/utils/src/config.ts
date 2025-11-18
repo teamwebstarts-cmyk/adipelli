@@ -10,7 +10,7 @@ import json5 from "json5";
 const envFiles = [`.env`];
 
 export function rootPath(...pathSegments: string[]) {
-  return path.resolve(__dirname, "../../../..", ...pathSegments);
+  return path.resolve(__dirname, "../../../../../packages", ...pathSegments);
 }
 
 export function configPath(filepath: string) {

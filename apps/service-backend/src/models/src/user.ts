@@ -1,92 +1,106 @@
 import { Connection, Model, Schema, Types } from "mongoose";
 
-// Define an enum for authentication types
-export enum AuthType {
-  local = 'local',
-  google = 'google',
-  partner = 'partner',
-  // Add more types as per requirement
+// ---- Enums ----
+export enum UserRole {
+  OWNER = "owner",
+  CUSTOMER = "customer",
+  WAREHOUSE = "warehouse",
+  MANUFACTURER = "manufacturer",
+  ADMIN = "admin",
 }
 
-export interface IUser<_Id = string> {
-  _id: _Id;
-  id: string;
-  authType: AuthType;
-  orgId: _Id; // Refers to Organization._id
-  name: string;
-  gmailRefreshToken: string;
-  email: string;
-  role: "intern" | "mentor" | "admin";
-  local?: { password: string };
-  isActive?: Boolean;
-  profilePicture?: string;
-  mappedOsUser?: string;
-  
-  // Attendance tracking fields
-  lastLoginDate?: Date; // Last login date (YYYY-MM-DD)
-  lastLoginTime?: Date; // Timestamp of last login
-  totalAttendanceDays?: number; // Total days attended
+// ---- Interfaces ----
+export interface IUser<T = Types.ObjectId> {
+  _id: T;
+  role: UserRole;
+  email?: string;
+  phone?: string;
+  name?: string;
+  auth: {
+    passwordHash?: string;
+    googleId?: string;
+    verified: boolean;
+  };
+  profile?: {
+    address?: {
+      street?: string;
+      city?: string;
+      state?: string;
+      zip?: string;
+      geo?: {
+        type?: string;
+        coordinates?: number[];
+      };
+    };
+    gstNumber?: string;
+    documents?: T[];
+  };
+  preferences?: Map<string, string>;
+  createdAt?: Date;
+  updatedAt?: Date;
 }
 
-// Define server-side type with ObjectId
-type _User = IUser<Types.ObjectId>;
-
-const LocalSchema = new Schema(
+// ---- Schema Definition ----
+const AddressSchema = new Schema(
   {
-    password: { type: String, required: true },
+    street: { type: String },
+    city: { type: String },
+    state: { type: String },
+    zip: { type: String },
+    geo: {
+      type: {
+        type: String,
+        default: "Point",
+      },
+      coordinates: [Number],
+    },
   },
-  { _id: false } // Disables the automatic creation of _id for subdocuments
+  { _id: false }
 );
 
-const UserSchema: Schema<_User> = new Schema<_User>(
+const ProfileSchema = new Schema(
   {
-    authType: {
-      type: String,
-      enum: Object.values(AuthType),
-      default: AuthType.local,
-      required: true,
-    },
-    id: { type: String, required: true },
-    orgId: { type: Schema.Types.ObjectId, ref: 'Organization', required: true }, // Organization reference
-    local: { type: LocalSchema, select: false },
-    name: { type: String, required: true },
-    gmailRefreshToken: { type: String, select: false },
-    email: { type: String, required: true },
+    address: { type: AddressSchema },
+    gstNumber: { type: String },
+    documents: [{ type: Schema.Types.ObjectId, ref: "Media" }],
+  },
+  { _id: false }
+);
+
+const AuthSchema = new Schema(
+  {
+    passwordHash: { type: String },
+    googleId: { type: String, index: true, sparse: true },
+    verified: { type: Boolean, default: false },
+  },
+  { _id: false }
+);
+
+const UserSchema: Schema<IUser> = new Schema<IUser>(
+  {
+    _id: { type: Schema.Types.ObjectId, auto: true },
     role: {
       type: String,
-      enum: ["intern", "mentor", "admin"],
-      default: "intern",
+      enum: Object.values(UserRole),
       required: true,
+      index: true,
     },
-    isActive: { type: Boolean, default: true },
-    profilePicture: { type: String },
-    mappedOsUser: { type: String },
-    
-    // Attendance tracking fields
-    lastLoginDate: { type: Date }, // Last login date (YYYY-MM-DD)
-    lastLoginTime: { type: Date }, // Timestamp of last login
-    totalAttendanceDays: { type: Number, default: 0 }, // Total days attended
-   },
-  { timestamps: true }
-);
-
-// Unique per (authType, orgId, id) 
-UserSchema.index({ authType: 1, orgId: 1, id: 1 }, { unique: true });
-
-// Ensure only one active user per email
-UserSchema.index(
-  { email: 1 },
+    email: { type: String, lowercase: true, index: true, sparse: true },
+    phone: { type: String, index: true, sparse: true },
+    name: { type: String },
+    auth: { type: AuthSchema, required: true },
+    profile: { type: ProfileSchema },
+    preferences: { type: Map, of: String },
+  },
   {
-    unique: true,
-    partialFilterExpression: { isActive: true },
+    timestamps: { createdAt: "createdAt", updatedAt: "updatedAt" },
   }
 );
 
-// Indexes for attendance tracking
-UserSchema.index({ orgId: 1, lastLoginDate: 1 }); // For org-wide attendance reports
-UserSchema.index({ orgId: 1, role: 1, lastLoginDate: 1 }); // For batch/role-based attendance
-UserSchema.index({ lastLoginDate: 1, isActive: 1 }); // For daily attendance queries
+// ---- Indexes ----
+UserSchema.index({ "profile.address.geo": "2dsphere" });
+UserSchema.index({ role: 1, email: 1 }, { unique: false });
 
-export const user = (connection: Connection): Model<_User> =>
-  connection.model<_User>("User", UserSchema);
-
+// ---- Exported Model Factory ----
+export const user = (connection: Connection): Model<IUser> =>
+  connection.model<IUser>("User", UserSchema);

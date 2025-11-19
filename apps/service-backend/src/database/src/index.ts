@@ -18,12 +18,39 @@ export class DatabaseManager {
   async connect(uri: string) {
     try {
       if (this.models) {
-        return; // Already connected
+        return this.connections.get(uri); // Already connected
       }
 
-      const connection = mongoose.createConnection(uri);
+      console.log("Connecting to MongoDB...");
+      
+      // MongoDB connection options for Atlas
+      const options = {
+        serverSelectionTimeoutMS: 10000, // Timeout after 10s instead of 30s
+        socketTimeoutMS: 45000,
+      };
+
+      const connection = mongoose.createConnection(uri, options);
+      
+      // Important: Wait for connection to actually establish
+      connection.on('connected', () => {
+        console.log('MongoDB connection established successfully');
+      });
+      
+      connection.on('error', (err) => {
+        console.error('MongoDB connection error:', err);
+      });
+
+      connection.on('disconnected', () => {
+        console.log('MongoDB disconnected');
+      });
+
+      // Wait for the connection to be ready
+      await connection.asPromise();
+      
       this.connections.set(uri, connection);
       this.models = new Models(connection);
+      
+      console.log("Database models initialized");
       return connection;
     } catch (error) {
       console.error("Error connecting to database:", error);

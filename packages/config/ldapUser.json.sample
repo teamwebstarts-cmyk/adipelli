@@ -1,0 +1,11 @@
+{
+  "ldapAdminDn": "cn=admin,dc=skillrtest,dc=vidzai,dc=com",
+  "ldapAdminPassword": "skillr25",
+  "baseDn": "ou=people,dc=skillrtest,dc=vidzai,dc=com",
+  "homeBase": "/home",
+  "isolationDir": "isolation",
+  "defaultUserGroup": "skillr",
+  "ldapUrl": "ldap://skillrtest.vidzai.com",
+  "gidNumber": 1001,
+  "loginShell": "/bin/bash"
+}

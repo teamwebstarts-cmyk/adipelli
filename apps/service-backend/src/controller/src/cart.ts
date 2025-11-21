@@ -1,8 +1,7 @@
 import express, { Request, Response } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
-import { InferSchemaType } from "../../models/src";
-import { CartItemStatus } from "../../models/src/cart";
+import { ICart, CartItemStatus } from "../../models/src/cart";
 
 const router = express.Router();
 
@@ -14,9 +13,6 @@ const add = async (req: Request) => {
   if (!ownerId && !storeId) {
     throw new Exception("Either owner ID or store ID is required", Exception.Type.InvalidParam);
   }
-
-  // Define a POJO of type ICart
-  type ICart = InferSchemaType<typeof Cart.schema>;
 
   const newCart: Partial<ICart> = {
     ownerId,
@@ -46,55 +42,6 @@ const add = async (req: Request) => {
   }
 };
 
-const bulkAdd = async (req: Request) => {
-  const { carts } = req.body;
-  const Cart = (req as any).models.cart;
-
-  if (!carts || carts.length === 0) {
-    throw new Exception("No carts provided", Exception.Type.InvalidParam);
-  }
-
-  type ICart = InferSchemaType<typeof Cart.schema>;
-
-  const results: { ownerId?: string; storeId?: string; _id: string }[] = [];
-  const errors: { ownerId?: string; storeId?: string; error: string }[] = [];
-
-  for (const cartDetails of carts) {
-    try {
-      // Validate required fields
-      if (!cartDetails.ownerId && !cartDetails.storeId) {
-        throw new Exception("Either owner ID or store ID is required", Exception.Type.InvalidParam);
-      }
-
-      // Build new cart object
-      const newCart: Partial<ICart> = {
-        ownerId: cartDetails.ownerId,
-        storeId: cartDetails.storeId,
-        name: cartDetails.name,
-        items: cartDetails.items || [],
-        metadata: cartDetails.metadata || {},
-      };
-
-      // Save cart to DB
-      const cartInstance = new Cart(newCart);
-      const savedCart = await cartInstance.save();
-
-      results.push({
-        ownerId: savedCart.ownerId?.toString(),
-        storeId: savedCart.storeId?.toString(),
-        _id: savedCart._id.toString()
-      });
-    } catch (error: any) {
-      errors.push({
-        ownerId: cartDetails.ownerId,
-        storeId: cartDetails.storeId,
-        error: error.message
-      });
-    }
-  }
-
-  return { results, errors };
-};
 
 const find = async (req: Request) => {
   const Cart = (req as any).models.cart;
@@ -198,7 +145,7 @@ const addItem = async (req: Request) => {
   }
 
   await cart.save();
-  return { message: "Item added to cart successfully", cart };
+  return cart;
 };
 
 const updateItem = async (req: Request) => {
@@ -240,7 +187,7 @@ const updateItem = async (req: Request) => {
   cart.items[itemIndex].updatedAt = new Date();
 
   await cart.save();
-  return { message: "Cart item updated successfully", item: cart.items[itemIndex] };
+  return cart;
 };
 
 const removeItem = async (req: Request) => {
@@ -265,7 +212,7 @@ const removeItem = async (req: Request) => {
   cart.items.splice(itemIndex, 1);
 
   await cart.save();
-  return { message: "Item removed from cart successfully", cart };
+  return cart;
 };
 
 const clearItems = async (req: Request) => {
@@ -280,7 +227,7 @@ const clearItems = async (req: Request) => {
   cart.items = [];
   await cart.save();
 
-  return { message: "Cart cleared successfully", cart };
+  return cart;
 };
 
 const remove = async (req: Request) => {
@@ -292,11 +239,10 @@ const remove = async (req: Request) => {
     throw new Exception("Cart not found", Exception.Type.NotFound);
   }
 
-  return { message: "Cart deleted successfully", _id: id };
+  return cart;
 };
 
 router.post("/", json(add));
-router.post("/bulk", json(bulkAdd));
 router.get("/", json(find));
 router.get("/:id", json(get));
 router.put("/:id", json(update));

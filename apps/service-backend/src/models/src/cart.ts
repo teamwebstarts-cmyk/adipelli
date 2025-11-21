@@ -9,14 +9,14 @@ export enum CartItemStatus {
 }
 
 // ---- Interfaces ----
-export interface ICartItem<T = Types.ObjectId> {
-  productId: T;
+export interface ICartItem<_Id = string> {
+  productId: _Id;
   productSnapshot?: {
     name?: string;
     price?: number;
     sku?: string;
     brand?: string;
-    images?: T[];
+    images?: _Id[];
   };
   qty: number;
   status: CartItemStatus;
@@ -24,12 +24,12 @@ export interface ICartItem<T = Types.ObjectId> {
   updatedAt?: Date;
 }
 
-export interface ICart<T = Types.ObjectId> {
-  _id: T;
-  ownerId?: T;
-  storeId?: T;
+export interface ICart<_Id = string> {
+  _id: _Id;
+  ownerId?: _Id;
+  storeId?: _Id;
   name?: string;
-  items?: ICartItem<T>[];
+  items?: ICartItem<_Id>[];
   metadata?: {
     lastSyncedAt?: Date;
     deviceIds?: string[];
@@ -37,6 +37,10 @@ export interface ICart<T = Types.ObjectId> {
   createdAt?: Date;
   updatedAt?: Date;
 }
+
+// MongoDB-specific types
+type _CartItem = ICartItem<Types.ObjectId>;
+type _Cart = ICart<Types.ObjectId>;
 
 // ---- Sub-schemas ----
 const ProductSnapshotSchema = new Schema(
@@ -75,7 +79,7 @@ const MetadataSchema = new Schema(
 );
 
 // ---- Main Schema ----
-const CartSchema: Schema<ICart> = new Schema<ICart>(
+const CartSchema: Schema<_Cart> = new Schema<_Cart>(
   {
     _id: { type: Schema.Types.ObjectId, auto: true },
     ownerId: { type: Schema.Types.ObjectId, ref: "User", index: true },
@@ -94,6 +98,6 @@ CartSchema.index({ ownerId: 1, name: 1 });
 CartSchema.index({ "items.productId": 1 });
 
 // ---- Exported Model Factory ----
-export const cart = (connection: Connection): Model<ICart> =>
-  connection.model<ICart>("Cart", CartSchema);
+export const cart = (connection: Connection): Model<_Cart> =>
+  connection.model<_Cart>("Cart", CartSchema);
 

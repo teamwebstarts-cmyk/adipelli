@@ -1,7 +1,7 @@
 import express, { Request, Response } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
-import { InferSchemaType } from "../../models/src";
+import { IAdCampaign, AD_CAMPAIGN_STATUSES } from "../../models/src/adCampaign";
 
 const router = express.Router();
 
@@ -17,9 +17,6 @@ const add = async (req: Request) => {
   if (!name) {
     throw new Exception("Campaign name is required", Exception.Type.InvalidParam);
   }
-
-  // Define a POJO of type IAdCampaign
-  type IAdCampaign = InferSchemaType<typeof AdCampaign.schema>;
 
   const newAdCampaign: Partial<IAdCampaign> = {
     manufacturerId,
@@ -63,72 +60,6 @@ const add = async (req: Request) => {
   }
 };
 
-const bulkAdd = async (req: Request) => {
-  const { adCampaigns } = req.body;
-  const AdCampaign = (req as any).models.adCampaign;
-
-  if (!adCampaigns || adCampaigns.length === 0) {
-    throw new Exception("No ad campaigns provided", Exception.Type.InvalidParam);
-  }
-
-  type IAdCampaign = InferSchemaType<typeof AdCampaign.schema>;
-
-  const results: { manufacturerId: string; name: string; _id: string }[] = [];
-  const errors: { manufacturerId?: string; name?: string; error: string }[] = [];
-
-  for (const campaignDetails of adCampaigns) {
-    try {
-      // Validate required fields
-      if (!campaignDetails.manufacturerId) {
-        throw new Exception("Manufacturer ID is required", Exception.Type.InvalidParam);
-      }
-
-      if (!campaignDetails.name) {
-        throw new Exception("Campaign name is required", Exception.Type.InvalidParam);
-      }
-
-      // Build new ad campaign object
-      const newAdCampaign: Partial<IAdCampaign> = {
-        manufacturerId: campaignDetails.manufacturerId,
-        name: campaignDetails.name,
-        target: campaignDetails.target || {},
-        creatives: campaignDetails.creatives || [],
-        budget: campaignDetails.budget || 0,
-        startAt: campaignDetails.startAt ? new Date(campaignDetails.startAt) : undefined,
-        endAt: campaignDetails.endAt ? new Date(campaignDetails.endAt) : undefined,
-        metrics: {
-          impressions: 0,
-          clicks: 0,
-          conversions: 0,
-        },
-        status: campaignDetails.status || "draft",
-      };
-
-      // Validate date range
-      if (newAdCampaign.startAt && newAdCampaign.endAt && newAdCampaign.startAt > newAdCampaign.endAt) {
-        throw new Exception("Start date must be before end date", Exception.Type.InvalidParam);
-      }
-
-      // Save ad campaign to DB
-      const adCampaignInstance = new AdCampaign(newAdCampaign);
-      const savedAdCampaign = await adCampaignInstance.save();
-
-      results.push({
-        manufacturerId: savedAdCampaign.manufacturerId.toString(),
-        name: savedAdCampaign.name,
-        _id: savedAdCampaign._id.toString()
-      });
-    } catch (error: any) {
-      errors.push({
-        manufacturerId: campaignDetails.manufacturerId,
-        name: campaignDetails.name,
-        error: error.message
-      });
-    }
-  }
-
-  return { results, errors };
-};
 
 const find = async (req: Request) => {
   const AdCampaign = (req as any).models.adCampaign;
@@ -193,9 +124,8 @@ const updateStatus = async (req: Request) => {
   const { status } = req.body;
   const AdCampaign = (req as any).models.adCampaign;
 
-  const validStatuses = ["draft", "running", "paused", "ended"];
-  if (!status || !validStatuses.includes(status)) {
-    throw new Exception("Valid status is required (draft, running, paused, ended)", Exception.Type.InvalidParam);
+  if (!status || !AD_CAMPAIGN_STATUSES.includes(status as any)) {
+    throw new Exception(`Valid status is required (${AD_CAMPAIGN_STATUSES.join(', ')})`, Exception.Type.InvalidParam);
   }
 
   const adCampaign = await AdCampaign.findById(id);
@@ -206,7 +136,7 @@ const updateStatus = async (req: Request) => {
   adCampaign.status = status;
   await adCampaign.save();
 
-  return { message: "Ad campaign status updated successfully", status };
+  return adCampaign;
 };
 
 const updateMetrics = async (req: Request) => {
@@ -237,10 +167,7 @@ const updateMetrics = async (req: Request) => {
 
   await adCampaign.save();
 
-  return { 
-    message: "Ad campaign metrics updated successfully", 
-    metrics: adCampaign.metrics 
-  };
+  return adCampaign;
 };
 
 const getActive = async (req: Request) => {
@@ -287,11 +214,10 @@ const remove = async (req: Request) => {
     throw new Exception("Ad campaign not found", Exception.Type.NotFound);
   }
 
-  return { message: "Ad campaign deleted successfully", _id: id };
+  return adCampaign;
 };
 
 router.post("/", json(add));
-router.post("/bulk", json(bulkAdd));
 router.get("/", json(find));
 router.get("/active", json(getActive));
 router.get("/:id", json(get));

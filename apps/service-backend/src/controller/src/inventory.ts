@@ -1,8 +1,7 @@
 import express, { Request, Response } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
-import { InferSchemaType } from "../../models/src";
-import { InventoryStatus } from "../../models/src/inventory";
+import { IInventory, InventoryStatus } from "../../models/src/inventory";
 
 const router = express.Router();
 
@@ -33,9 +32,6 @@ const add = async (req: Request) => {
   if (quantity === undefined || quantity < 0) {
     throw new Exception("Valid quantity is required", Exception.Type.InvalidParam);
   }
-
-  // Define a POJO of type IInventory
-  type IInventory = InferSchemaType<typeof Inventory.schema>;
 
   const thresholdValue = thresholdLow !== undefined ? thresholdLow : 0;
   const status = calculateStatus(quantity, thresholdValue);
@@ -81,78 +77,6 @@ const add = async (req: Request) => {
   }
 };
 
-const bulkAdd = async (req: Request) => {
-  const { inventories } = req.body;
-  const Inventory = (req as any).models.inventory;
-
-  if (!inventories || inventories.length === 0) {
-    throw new Exception("No inventories provided", Exception.Type.InvalidParam);
-  }
-
-  type IInventory = InferSchemaType<typeof Inventory.schema>;
-
-  const results: { storeId: string; productId: string; _id: string }[] = [];
-  const errors: { storeId?: string; productId?: string; error: string }[] = [];
-
-  for (const inventoryDetails of inventories) {
-    try {
-      // Validate required fields
-      if (!inventoryDetails.storeId) {
-        throw new Exception("Store ID is required", Exception.Type.InvalidParam);
-      }
-
-      if (!inventoryDetails.productId) {
-        throw new Exception("Product ID is required", Exception.Type.InvalidParam);
-      }
-
-      if (inventoryDetails.quantity === undefined || inventoryDetails.quantity < 0) {
-        throw new Exception("Valid quantity is required", Exception.Type.InvalidParam);
-      }
-
-      // Check if inventory already exists
-      const existingInventory = await Inventory.findOne({
-        storeId: inventoryDetails.storeId,
-        productId: inventoryDetails.productId,
-      });
-
-      if (existingInventory) {
-        throw new Exception("Inventory entry already exists", Exception.Type.InvalidParam);
-      }
-
-      const thresholdValue = inventoryDetails.thresholdLow !== undefined ? inventoryDetails.thresholdLow : 0;
-      const status = calculateStatus(inventoryDetails.quantity, thresholdValue);
-
-      // Build new inventory object
-      const newInventory: Partial<IInventory> = {
-        storeId: inventoryDetails.storeId,
-        productId: inventoryDetails.productId,
-        sku: inventoryDetails.sku,
-        quantity: inventoryDetails.quantity,
-        thresholdLow: thresholdValue,
-        lastUpdatedAt: new Date(),
-        status,
-      };
-
-      // Save inventory to DB
-      const inventoryInstance = new Inventory(newInventory);
-      const savedInventory = await inventoryInstance.save();
-
-      results.push({
-        storeId: savedInventory.storeId.toString(),
-        productId: savedInventory.productId.toString(),
-        _id: savedInventory._id.toString()
-      });
-    } catch (error: any) {
-      errors.push({
-        storeId: inventoryDetails.storeId,
-        productId: inventoryDetails.productId,
-        error: error.message
-      });
-    }
-  }
-
-  return { results, errors };
-};
 
 const find = async (req: Request) => {
   const Inventory = (req as any).models.inventory;
@@ -254,11 +178,7 @@ const updateQuantity = async (req: Request) => {
 
   await inventory.save();
 
-  return { 
-    message: "Inventory quantity updated successfully", 
-    quantity: inventory.quantity,
-    status: inventory.status
-  };
+  return inventory;
 };
 
 const updateStatus = async (req: Request) => {
@@ -279,7 +199,7 @@ const updateStatus = async (req: Request) => {
   inventory.lastUpdatedAt = new Date();
   await inventory.save();
 
-  return { message: "Inventory status updated successfully", status };
+  return inventory;
 };
 
 const remove = async (req: Request) => {
@@ -291,11 +211,10 @@ const remove = async (req: Request) => {
     throw new Exception("Inventory not found", Exception.Type.NotFound);
   }
 
-  return { message: "Inventory deleted successfully", _id: id };
+  return inventory;
 };
 
 router.post("/", json(add));
-router.post("/bulk", json(bulkAdd));
 router.get("/", json(find));
 router.get("/:id", json(get));
 router.put("/:id", json(update));

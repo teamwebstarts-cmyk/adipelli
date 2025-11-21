@@ -1,7 +1,7 @@
 import express, { Request, Response } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
-import { InferSchemaType } from "../../models/src";
+import { IProduct } from "../../models/src/product";
 
 const router = express.Router();
 
@@ -39,9 +39,6 @@ const add = async (req: Request) => {
   if (!price || price < 0) {
     throw new Exception("Valid price is required", Exception.Type.InvalidParam);
   }
-
-  // Define a POJO of type IProduct
-  type IProduct = InferSchemaType<typeof Product.schema>;
 
   const newProduct: Partial<IProduct> = {
     productId,
@@ -97,86 +94,6 @@ const add = async (req: Request) => {
   }
 };
 
-const bulkAdd = async (req: Request) => {
-  const { products } = req.body;
-  const Product = (req as any).models.product;
-
-  if (!products || products.length === 0) {
-    throw new Exception("No products provided", Exception.Type.InvalidParam);
-  }
-
-  type IProduct = InferSchemaType<typeof Product.schema>;
-
-  const results: { productId: string; name: string; _id: string }[] = [];
-  const errors: { productId?: string; name?: string; error: string }[] = [];
-
-  for (const productDetails of products) {
-    try {
-      // Validate required fields
-      if (!productDetails.productId) {
-        throw new Exception("Product ID is required", Exception.Type.InvalidParam);
-      }
-
-      if (!productDetails.name) {
-        throw new Exception("Product name is required", Exception.Type.InvalidParam);
-      }
-
-      if (!productDetails.price || productDetails.price < 0) {
-        throw new Exception("Valid price is required", Exception.Type.InvalidParam);
-      }
-
-      // Check if product already exists
-      const existingProduct = await Product.findOne({ productId: productDetails.productId });
-
-      if (existingProduct) {
-        throw new Exception("Product already exists", Exception.Type.InvalidParam);
-      }
-
-      // Build new product object
-      const newProduct: Partial<IProduct> = {
-        productId: productDetails.productId,
-        name: productDetails.name,
-        description: productDetails.description,
-        category: productDetails.category,
-        brand: productDetails.brand,
-        price: productDetails.price,
-        currency: productDetails.currency || "INR",
-        sku: productDetails.sku,
-        barcode: productDetails.barcode,
-        dimensions: productDetails.dimensions || {},
-        weight: productDetails.weight,
-        variants: productDetails.variants || [],
-        tags: productDetails.tags || [],
-        images: productDetails.images || [],
-        seo: productDetails.seo || {},
-        isCoreCatalog: productDetails.isCoreCatalog || false,
-        meta: {
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          createdBy: productDetails.createdBy || undefined,
-        },
-      };
-
-      // Save product to DB
-      const productInstance = new Product(newProduct);
-      const savedProduct = await productInstance.save();
-
-      results.push({
-        productId: savedProduct.productId,
-        name: savedProduct.name,
-        _id: savedProduct._id.toString()
-      });
-    } catch (error: any) {
-      errors.push({
-        productId: productDetails.productId,
-        name: productDetails.name,
-        error: error.message
-      });
-    }
-  }
-
-  return { results, errors };
-};
 
 const find = async (req: Request) => {
   const Product = (req as any).models.product;
@@ -291,7 +208,7 @@ const updatePrice = async (req: Request) => {
 
   await product.save();
 
-  return { message: "Product price updated successfully", price, currency: product.currency };
+  return product;
 };
 
 const remove = async (req: Request) => {
@@ -303,11 +220,10 @@ const remove = async (req: Request) => {
     throw new Exception("Product not found", Exception.Type.NotFound);
   }
 
-  return { message: "Product deleted successfully", _id: id };
+  return product;
 };
 
 router.post("/", json(add));
-router.post("/bulk", json(bulkAdd));
 router.get("/", json(find));
 router.get("/:id", json(get));
 router.put("/:id", json(update));

@@ -1,7 +1,7 @@
 import express, { Request, Response } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
-import { InferSchemaType } from "../../models/src";
+import { INotification, NOTIFICATION_CHANNELS } from "../../models/src/notification";
 
 const router = express.Router();
 
@@ -18,13 +18,9 @@ const add = async (req: Request) => {
     throw new Exception("Channel is required", Exception.Type.InvalidParam);
   }
 
-  const validChannels = ["push", "email", "sms", "inapp"];
-  if (!validChannels.includes(channel)) {
-    throw new Exception("Invalid channel type", Exception.Type.InvalidParam);
+  if (!NOTIFICATION_CHANNELS.includes(channel as any)) {
+    throw new Exception(`Invalid channel type. Valid channels: ${NOTIFICATION_CHANNELS.join(', ')}`, Exception.Type.InvalidParam);
   }
-
-  // Define a POJO of type INotification
-  type INotification = InferSchemaType<typeof Notification.schema>;
 
   const newNotification: Partial<INotification> = {
     userId,
@@ -58,67 +54,6 @@ const add = async (req: Request) => {
   }
 };
 
-const bulkAdd = async (req: Request) => {
-  const { notifications } = req.body;
-  const Notification = (req as any).models.notification;
-
-  if (!notifications || notifications.length === 0) {
-    throw new Exception("No notifications provided", Exception.Type.InvalidParam);
-  }
-
-  type INotification = InferSchemaType<typeof Notification.schema>;
-
-  const results: { userId: string; channel: string; _id: string }[] = [];
-  const errors: { userId?: string; channel?: string; error: string }[] = [];
-
-  const validChannels = ["push", "email", "sms", "inapp"];
-
-  for (const notificationDetails of notifications) {
-    try {
-      // Validate required fields
-      if (!notificationDetails.userId) {
-        throw new Exception("User ID is required", Exception.Type.InvalidParam);
-      }
-
-      if (!notificationDetails.channel) {
-        throw new Exception("Channel is required", Exception.Type.InvalidParam);
-      }
-
-      if (!validChannels.includes(notificationDetails.channel)) {
-        throw new Exception("Invalid channel type", Exception.Type.InvalidParam);
-      }
-
-      // Build new notification object
-      const newNotification: Partial<INotification> = {
-        userId: notificationDetails.userId,
-        channel: notificationDetails.channel,
-        title: notificationDetails.title,
-        body: notificationDetails.body,
-        data: notificationDetails.data || new Map(),
-        read: false,
-        createdAt: new Date(),
-      };
-
-      // Save notification to DB
-      const notificationInstance = new Notification(newNotification);
-      const savedNotification = await notificationInstance.save();
-
-      results.push({
-        userId: savedNotification.userId.toString(),
-        channel: savedNotification.channel,
-        _id: savedNotification._id.toString()
-      });
-    } catch (error: any) {
-      errors.push({
-        userId: notificationDetails.userId,
-        channel: notificationDetails.channel,
-        error: error.message
-      });
-    }
-  }
-
-  return { results, errors };
-};
 
 const find = async (req: Request) => {
   const Notification = (req as any).models.notification;
@@ -213,7 +148,7 @@ const markAsRead = async (req: Request) => {
   notification.read = true;
   await notification.save();
 
-  return { message: "Notification marked as read", _id: id };
+  return notification;
 };
 
 const markAsUnread = async (req: Request) => {
@@ -228,7 +163,7 @@ const markAsUnread = async (req: Request) => {
   notification.read = false;
   await notification.save();
 
-  return { message: "Notification marked as unread", _id: id };
+  return notification;
 };
 
 const markAllAsRead = async (req: Request) => {
@@ -248,10 +183,7 @@ const markAllAsRead = async (req: Request) => {
 
   const result = await Notification.updateMany(filter, { read: true });
 
-  return { 
-    message: "All notifications marked as read", 
-    modifiedCount: result.modifiedCount 
-  };
+  return { modifiedCount: result.modifiedCount };
 };
 
 const remove = async (req: Request) => {
@@ -263,7 +195,7 @@ const remove = async (req: Request) => {
     throw new Exception("Notification not found", Exception.Type.NotFound);
   }
 
-  return { message: "Notification deleted successfully", _id: id };
+  return notification;
 };
 
 const bulkDelete = async (req: Request) => {
@@ -282,14 +214,10 @@ const bulkDelete = async (req: Request) => {
 
   const result = await Notification.deleteMany(filter);
 
-  return { 
-    message: "Notifications deleted successfully", 
-    deletedCount: result.deletedCount 
-  };
+  return { deletedCount: result.deletedCount };
 };
 
 router.post("/", json(add));
-router.post("/bulk", json(bulkAdd));
 router.get("/", json(find));
 router.get("/unread", json(getUnread));
 router.get("/unread-count", json(getUnreadCount));

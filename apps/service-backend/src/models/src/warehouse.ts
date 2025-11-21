@@ -6,8 +6,8 @@ export interface IGeoLocation {
   coordinates: [number, number]; // [longitude, latitude]
 }
 
-export interface IWarehouse<T = Types.ObjectId> {
-  _id: T;
+export interface IWarehouse<_Id = string> {
+  _id: _Id;
   name: string;
   location?: {
     address?: string;
@@ -20,6 +20,9 @@ export interface IWarehouse<T = Types.ObjectId> {
   stockSyncAt?: Date;
   metadata?: Record<string, any>;
 }
+
+// MongoDB-specific type
+type _Warehouse = IWarehouse<Types.ObjectId>;
 
 // ---- Sub-schemas ----
 const GeoSchema = new Schema<IGeoLocation>(
@@ -47,7 +50,7 @@ const ContactSchema = new Schema(
 );
 
 // ---- Main Schema ----
-const WarehouseSchema: Schema<IWarehouse> = new Schema<IWarehouse>({
+const WarehouseSchema: Schema<_Warehouse> = new Schema<_Warehouse>({
   _id: { type: Schema.Types.ObjectId, auto: true },
   name: { type: String, required: true },
   location: { type: LocationSchema },
@@ -60,6 +63,6 @@ const WarehouseSchema: Schema<IWarehouse> = new Schema<IWarehouse>({
 WarehouseSchema.index({ "location.geo": "2dsphere" });
 
 // ---- Exported Model Factory ----
-export const warehouse = (connection: Connection): Model<IWarehouse> =>
-  connection.model<IWarehouse>("Warehouse", WarehouseSchema);
+export const warehouse = (connection: Connection): Model<_Warehouse> =>
+  connection.model<_Warehouse>("Warehouse", WarehouseSchema);
 

@@ -1,7 +1,7 @@
 import express, { Request, Response } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
-import { InferSchemaType } from "../../models/src";
+import { IWarehouse } from "../../models/src/warehouse";
 
 const router = express.Router();
 
@@ -13,9 +13,6 @@ const add = async (req: Request) => {
   if (!name) {
     throw new Exception("Warehouse name is required", Exception.Type.InvalidParam);
   }
-
-  // Define a POJO of type IWarehouse
-  type IWarehouse = InferSchemaType<typeof Warehouse.schema>;
 
   const newWarehouse: Partial<IWarehouse> = {
     name,
@@ -53,62 +50,6 @@ const add = async (req: Request) => {
   }
 };
 
-const bulkAdd = async (req: Request) => {
-  const { warehouses } = req.body;
-  const Warehouse = (req as any).models.warehouse;
-
-  if (!warehouses || warehouses.length === 0) {
-    throw new Exception("No warehouses provided", Exception.Type.InvalidParam);
-  }
-
-  type IWarehouse = InferSchemaType<typeof Warehouse.schema>;
-
-  const results: { name: string; _id: string }[] = [];
-  const errors: { name?: string; error: string }[] = [];
-
-  for (const warehouseDetails of warehouses) {
-    try {
-      // Validate required fields
-      if (!warehouseDetails.name) {
-        throw new Exception("Warehouse name is required", Exception.Type.InvalidParam);
-      }
-
-      // Check if warehouse already exists
-      const existingWarehouse = await Warehouse.findOne({
-        name: { $regex: new RegExp(`^${warehouseDetails.name}$`, 'i') }
-      });
-
-      if (existingWarehouse) {
-        throw new Exception("Warehouse already exists", Exception.Type.InvalidParam);
-      }
-
-      // Build new warehouse object
-      const newWarehouse: Partial<IWarehouse> = {
-        name: warehouseDetails.name,
-        location: warehouseDetails.location || {},
-        contact: warehouseDetails.contact || {},
-        stockSyncAt: warehouseDetails.stockSyncAt ? new Date(warehouseDetails.stockSyncAt) : undefined,
-        metadata: warehouseDetails.metadata || {},
-      };
-
-      // Save warehouse to DB
-      const warehouseInstance = new Warehouse(newWarehouse);
-      const savedWarehouse = await warehouseInstance.save();
-
-      results.push({
-        name: savedWarehouse.name,
-        _id: savedWarehouse._id.toString()
-      });
-    } catch (error: any) {
-      errors.push({
-        name: warehouseDetails.name,
-        error: error.message
-      });
-    }
-  }
-
-  return { results, errors };
-};
 
 const find = async (req: Request) => {
   const Warehouse = (req as any).models.warehouse;
@@ -170,7 +111,7 @@ const updateStockSync = async (req: Request) => {
   warehouse.stockSyncAt = stockSyncAt ? new Date(stockSyncAt) : new Date();
   await warehouse.save();
 
-  return { message: "Stock sync timestamp updated successfully", stockSyncAt: warehouse.stockSyncAt };
+  return warehouse;
 };
 
 const findNearby = async (req: Request) => {
@@ -213,11 +154,10 @@ const remove = async (req: Request) => {
     throw new Exception("Warehouse not found", Exception.Type.NotFound);
   }
 
-  return { message: "Warehouse deleted successfully", _id: id };
+  return warehouse;
 };
 
 router.post("/", json(add));
-router.post("/bulk", json(bulkAdd));
 router.get("/", json(find));
 router.get("/nearby", json(findNearby));
 router.get("/:id", json(get));

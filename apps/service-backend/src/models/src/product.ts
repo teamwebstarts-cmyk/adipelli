@@ -1,8 +1,8 @@
 import { Connection, Model, Schema, Types } from "mongoose";
 
 // ---- Interfaces ----
-export interface IProduct<T = Types.ObjectId> {
-  _id: T;
+export interface IProduct<_Id = string> {
+  _id: _Id;
   productId: string;
   name: string;
   description?: string;
@@ -23,7 +23,7 @@ export interface IProduct<T = Types.ObjectId> {
     value: string;
   }[];
   tags?: string[];
-  images?: T[];
+  images?: _Id[];
   seo?: {
     keywords?: string[];
   };
@@ -31,9 +31,12 @@ export interface IProduct<T = Types.ObjectId> {
   meta?: {
     createdAt?: Date;
     updatedAt?: Date;
-    createdBy?: T;
+    createdBy?: _Id;
   };
 }
+
+// MongoDB-specific type
+type _Product = IProduct<Types.ObjectId>;
 
 // ---- Sub-schemas ----
 const DimensionsSchema = new Schema(
@@ -70,7 +73,7 @@ const MetaSchema = new Schema(
 );
 
 // ---- Main Schema ----
-const ProductSchema: Schema<IProduct> = new Schema<IProduct>(
+const ProductSchema: Schema<_Product> = new Schema<_Product>(
   {
     _id: { type: Schema.Types.ObjectId, auto: true },
     productId: { type: String, index: true, unique: true },
@@ -103,6 +106,6 @@ ProductSchema.index(
 );
 
 // ---- Exported Model Factory ----
-export const product = (connection: Connection): Model<IProduct> =>
-  connection.model<IProduct>("Product", ProductSchema);
+export const product = (connection: Connection): Model<_Product> =>
+  connection.model<_Product>("Product", ProductSchema);
 

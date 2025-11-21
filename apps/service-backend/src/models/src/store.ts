@@ -8,9 +8,9 @@ export enum StoreStatus {
 }
 
 // ---- Interfaces ----
-export interface IStore<T = Types.ObjectId> {
-  _id: T;
-  ownerId: T;
+export interface IStore<_Id = string> {
+  _id: _Id;
+  ownerId: _Id;
   name: string;
   category?: string;
   description?: string;
@@ -22,8 +22,8 @@ export interface IStore<T = Types.ObjectId> {
       coordinates?: number[];
     };
   };
-  photos?: T[];
-  gstDocument?: T;
+  photos?: _Id[];
+  gstDocument?: _Id;
   verified: boolean;
   status: StoreStatus;
   rating?: {
@@ -34,6 +34,9 @@ export interface IStore<T = Types.ObjectId> {
   createdAt?: Date;
   updatedAt?: Date;
 }
+
+// MongoDB-specific type
+type _Store = IStore<Types.ObjectId>;
 
 // ---- Sub-schemas ----
 const GeoSchema = new Schema(
@@ -62,7 +65,7 @@ const RatingSchema = new Schema(
 );
 
 // ---- Main Schema ----
-const StoreSchema: Schema<IStore> = new Schema<IStore>(
+const StoreSchema: Schema<_Store> = new Schema<_Store>(
   {
     _id: { type: Schema.Types.ObjectId, auto: true },
     ownerId: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
@@ -92,6 +95,6 @@ StoreSchema.index({ "location.geo": "2dsphere" });
 StoreSchema.index({ ownerId: 1 });
 
 // ---- Exported Model Factory ----
-export const store = (connection: Connection): Model<IStore> =>
-  connection.model<IStore>("Store", StoreSchema);
+export const store = (connection: Connection): Model<_Store> =>
+  connection.model<_Store>("Store", StoreSchema);
 

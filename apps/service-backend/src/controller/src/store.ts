@@ -1,8 +1,7 @@
 import express, { Request, Response } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
-import { InferSchemaType } from "../../models/src";
-import { StoreStatus } from "../../models/src/store";
+import { IStore, StoreStatus } from "../../models/src/store";
 
 const router = express.Router();
 
@@ -18,9 +17,6 @@ const add = async (req: Request) => {
   if (!name) {
     throw new Exception("Store name is required", Exception.Type.InvalidParam);
   }
-
-  // Define a POJO of type IStore
-  type IStore = InferSchemaType<typeof Store.schema>;
 
   const newStore: Partial<IStore> = {
     ownerId,
@@ -68,74 +64,6 @@ const add = async (req: Request) => {
   }
 };
 
-const bulkAdd = async (req: Request) => {
-  const { stores } = req.body;
-  const Store = (req as any).models.store;
-
-  if (!stores || stores.length === 0) {
-    throw new Exception("No stores provided", Exception.Type.InvalidParam);
-  }
-
-  type IStore = InferSchemaType<typeof Store.schema>;
-
-  const results: { ownerId: string; name: string; _id: string }[] = [];
-  const errors: { ownerId?: string; name?: string; error: string }[] = [];
-
-  for (const storeDetails of stores) {
-    try {
-      // Validate required fields
-      if (!storeDetails.ownerId) {
-        throw new Exception("Owner ID is required", Exception.Type.InvalidParam);
-      }
-
-      if (!storeDetails.name) {
-        throw new Exception("Store name is required", Exception.Type.InvalidParam);
-      }
-
-      // Check if store already exists
-      const existingStore = await Store.findOne({
-        ownerId: storeDetails.ownerId,
-        name: { $regex: new RegExp(`^${storeDetails.name}$`, 'i') }
-      });
-
-      if (existingStore) {
-        throw new Exception("Store already exists for this owner", Exception.Type.InvalidParam);
-      }
-
-      // Build new store object
-      const newStore: Partial<IStore> = {
-        ownerId: storeDetails.ownerId,
-        name: storeDetails.name,
-        category: storeDetails.category,
-        description: storeDetails.description,
-        location: storeDetails.location || {},
-        photos: storeDetails.photos || [],
-        gstDocument: storeDetails.gstDocument,
-        verified: false,
-        status: StoreStatus.ACTIVE,
-        metadata: storeDetails.metadata || {},
-      };
-
-      // Save store to DB
-      const storeInstance = new Store(newStore);
-      const savedStore = await storeInstance.save();
-
-      results.push({
-        ownerId: savedStore.ownerId.toString(),
-        name: savedStore.name,
-        _id: savedStore._id.toString()
-      });
-    } catch (error: any) {
-      errors.push({
-        ownerId: storeDetails.ownerId,
-        name: storeDetails.name,
-        error: error.message
-      });
-    }
-  }
-
-  return { results, errors };
-};
 
 const find = async (req: Request) => {
   const Store = (req as any).models.store;
@@ -205,7 +133,7 @@ const updateStatus = async (req: Request) => {
   store.status = status;
   await store.save();
 
-  return { message: "Store status updated successfully", status };
+  return store;
 };
 
 const updateVerification = async (req: Request) => {
@@ -225,7 +153,7 @@ const updateVerification = async (req: Request) => {
   store.verified = verified;
   await store.save();
 
-  return { message: "Store verification status updated successfully", verified };
+  return store;
 };
 
 const remove = async (req: Request) => {
@@ -237,11 +165,10 @@ const remove = async (req: Request) => {
     throw new Exception("Store not found", Exception.Type.NotFound);
   }
 
-  return { message: "Store deleted successfully", _id: id };
+  return store;
 };
 
 router.post("/", json(add));
-router.post("/bulk", json(bulkAdd));
 router.get("/", json(find));
 router.get("/:id", json(get));
 router.put("/:id", json(update));

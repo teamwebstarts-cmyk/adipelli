@@ -1,7 +1,7 @@
 import express, { Request, Response } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
-import { InferSchemaType } from "../../models/src";
+import { IMedia } from "../../models/src/media";
 
 const router = express.Router();
 
@@ -17,9 +17,6 @@ const add = async (req: Request) => {
   if (!url) {
     throw new Exception("URL is required", Exception.Type.InvalidParam);
   }
-
-  // Define a POJO of type IMedia
-  type IMedia = InferSchemaType<typeof Media.schema>;
 
   const newMedia: Partial<IMedia> = {
     filename,
@@ -52,60 +49,6 @@ const add = async (req: Request) => {
   }
 };
 
-const bulkAdd = async (req: Request) => {
-  const { mediaFiles } = req.body;
-  const Media = (req as any).models.media;
-
-  if (!mediaFiles || mediaFiles.length === 0) {
-    throw new Exception("No media files provided", Exception.Type.InvalidParam);
-  }
-
-  type IMedia = InferSchemaType<typeof Media.schema>;
-
-  const results: { filename: string; url: string; _id: string }[] = [];
-  const errors: { filename?: string; error: string }[] = [];
-
-  for (const mediaDetails of mediaFiles) {
-    try {
-      // Validate required fields
-      if (!mediaDetails.filename) {
-        throw new Exception("Filename is required", Exception.Type.InvalidParam);
-      }
-
-      if (!mediaDetails.url) {
-        throw new Exception("URL is required", Exception.Type.InvalidParam);
-      }
-
-      // Build new media object
-      const newMedia: Partial<IMedia> = {
-        filename: mediaDetails.filename,
-        mimeType: mediaDetails.mimeType,
-        url: mediaDetails.url,
-        uploadedBy: mediaDetails.uploadedBy,
-        size: mediaDetails.size,
-        tags: mediaDetails.tags || [],
-        createdAt: new Date(),
-      };
-
-      // Save media to DB
-      const mediaInstance = new Media(newMedia);
-      const savedMedia = await mediaInstance.save();
-
-      results.push({
-        filename: savedMedia.filename,
-        url: savedMedia.url,
-        _id: savedMedia._id.toString()
-      });
-    } catch (error: any) {
-      errors.push({
-        filename: mediaDetails.filename,
-        error: error.message
-      });
-    }
-  }
-
-  return { results, errors };
-};
 
 const find = async (req: Request) => {
   const Media = (req as any).models.media;
@@ -186,7 +129,7 @@ const addTags = async (req: Request) => {
 
   await media.save();
 
-  return { message: "Tags added successfully", tags: media.tags };
+  return media;
 };
 
 const removeTags = async (req: Request) => {
@@ -208,7 +151,7 @@ const removeTags = async (req: Request) => {
 
   await media.save();
 
-  return { message: "Tags removed successfully", tags: media.tags };
+  return media;
 };
 
 const getByTags = async (req: Request) => {
@@ -240,7 +183,7 @@ const remove = async (req: Request) => {
     throw new Exception("Media not found", Exception.Type.NotFound);
   }
 
-  return { message: "Media deleted successfully", _id: id };
+  return media;
 };
 
 const bulkDelete = async (req: Request) => {
@@ -255,14 +198,10 @@ const bulkDelete = async (req: Request) => {
     _id: { $in: ids }
   });
 
-  return { 
-    message: "Media files deleted successfully", 
-    deletedCount: result.deletedCount 
-  };
+  return { deletedCount: result.deletedCount };
 };
 
 router.post("/", json(add));
-router.post("/bulk", json(bulkAdd));
 router.get("/", json(find));
 router.get("/by-tags", json(getByTags));
 router.get("/:id", json(get));

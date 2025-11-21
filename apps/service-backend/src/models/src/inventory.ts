@@ -8,10 +8,10 @@ export enum InventoryStatus {
 }
 
 // ---- Interface ----
-export interface IInventory<T = Types.ObjectId> {
-  _id?: T;
-  storeId: T;
-  productId: T;
+export interface IInventory<_Id = string> {
+  _id?: _Id;
+  storeId: _Id;
+  productId: _Id;
   sku?: string;
   quantity: number;
   thresholdLow: number;
@@ -19,8 +19,11 @@ export interface IInventory<T = Types.ObjectId> {
   status: InventoryStatus;
 }
 
+// MongoDB-specific type
+type _Inventory = IInventory<Types.ObjectId>;
+
 // ---- Schema Definition ----
-const InventorySchema: Schema<IInventory> = new Schema<IInventory>(
+const InventorySchema: Schema<_Inventory> = new Schema<_Inventory>(
   {
     storeId: {
       type: Schema.Types.ObjectId,
@@ -54,6 +57,6 @@ InventorySchema.index({ storeId: 1, productId: 1 }, { unique: true });
 InventorySchema.index({ productId: 1, status: 1 });
 
 // ---- Exported Model Factory ----
-export const inventory = (connection: Connection): Model<IInventory> =>
-  connection.model<IInventory>("Inventory", InventorySchema);
+export const inventory = (connection: Connection): Model<_Inventory> =>
+  connection.model<_Inventory>("Inventory", InventorySchema);
 

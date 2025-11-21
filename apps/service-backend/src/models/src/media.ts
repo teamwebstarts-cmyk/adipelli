@@ -1,19 +1,22 @@
 import { Connection, Model, Schema, Types } from "mongoose";
 
 // ---- Interfaces ----
-export interface IMedia<T = Types.ObjectId> {
-  _id?: T;
+export interface IMedia<_Id = string> {
+  _id?: _Id;
   filename: string;
   mimeType?: string;
   url: string;
-  uploadedBy?: T;
+  uploadedBy?: _Id;
   size?: number;
   tags?: string[];
   createdAt?: Date;
 }
 
+// MongoDB-specific type
+type _Media = IMedia<Types.ObjectId>;
+
 // ---- Main Schema ----
-const MediaSchema = new Schema<IMedia>(
+const MediaSchema = new Schema<_Media>(
   {
     filename: { type: String, required: true },
     mimeType: { type: String },
@@ -30,6 +33,6 @@ const MediaSchema = new Schema<IMedia>(
 MediaSchema.index({ tags: 1 });
 
 // ---- Exported Model Factory ----
-export const media = (connection: Connection): Model<IMedia> =>
-  connection.model<IMedia>("Media", MediaSchema);
+export const media = (connection: Connection): Model<_Media> =>
+  connection.model<_Media>("Media", MediaSchema);
 

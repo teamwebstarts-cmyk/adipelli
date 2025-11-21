@@ -15,8 +15,8 @@ export enum PurchaseStatus {
 }
 
 // ---- Interfaces ----
-export interface IPurchaseItem<T = Types.ObjectId> {
-  productId: T;
+export interface IPurchaseItem<_Id = string> {
+  productId: _Id;
   snapshot?: {
     name?: string;
     price?: number;
@@ -27,13 +27,13 @@ export interface IPurchaseItem<T = Types.ObjectId> {
   totalPrice: number;
 }
 
-export interface IPurchase<T = Types.ObjectId> {
-  _id: T;
-  ownerId?: T;
-  storeId?: T;
-  warehouseId?: T;
+export interface IPurchase<_Id = string> {
+  _id: _Id;
+  ownerId?: _Id;
+  storeId?: _Id;
+  warehouseId?: _Id;
   createdAt?: Date;
-  items?: IPurchaseItem<T>[];
+  items?: IPurchaseItem<_Id>[];
   totals?: {
     subTotal?: number;
     tax?: number;
@@ -43,6 +43,10 @@ export interface IPurchase<T = Types.ObjectId> {
   status: PurchaseStatus;
   notes?: string;
 }
+
+// MongoDB-specific types
+type _PurchaseItem = IPurchaseItem<Types.ObjectId>;
+type _Purchase = IPurchase<Types.ObjectId>;
 
 // ---- Sub-schemas ----
 const SnapshotSchema = new Schema(
@@ -75,7 +79,7 @@ const TotalsSchema = new Schema(
 );
 
 // ---- Main Schema ----
-const PurchaseSchema: Schema<IPurchase> = new Schema<IPurchase>(
+const PurchaseSchema: Schema<_Purchase> = new Schema<_Purchase>(
   {
     _id: { type: Schema.Types.ObjectId, auto: true },
     ownerId: { type: Schema.Types.ObjectId, ref: "User", index: true },
@@ -107,6 +111,6 @@ PurchaseSchema.index({ storeId: 1, createdAt: -1 });
 PurchaseSchema.index({ "items.productId": 1 });
 
 // ---- Exported Model Factory ----
-export const purchase = (connection: Connection): Model<IPurchase> =>
-  connection.model<IPurchase>("Purchase", PurchaseSchema);
+export const purchase = (connection: Connection): Model<_Purchase> =>
+  connection.model<_Purchase>("Purchase", PurchaseSchema);
 

@@ -1,9 +1,13 @@
 import { Connection, Model, Schema, Types } from "mongoose";
 
+// ---- Constants ----
+export const AD_CAMPAIGN_STATUSES = ["draft", "running", "paused", "ended"] as const;
+export type AdCampaignStatus = typeof AD_CAMPAIGN_STATUSES[number];
+
 // ---- Interfaces ----
-export interface IAdCampaign<T = Types.ObjectId> {
-  _id: T;
-  manufacturerId: T;
+export interface IAdCampaign<_Id = string> {
+  _id: _Id;
+  manufacturerId: _Id;
   name: string;
   target?: {
     audience?: "owners" | "customers" | "both";
@@ -11,7 +15,7 @@ export interface IAdCampaign<T = Types.ObjectId> {
     categories?: string[];
     storeTypes?: string[];
   };
-  creatives?: T[];
+  creatives?: _Id[];
   budget?: number;
   startAt?: Date;
   endAt?: Date;
@@ -20,8 +24,11 @@ export interface IAdCampaign<T = Types.ObjectId> {
     clicks?: number;
     conversions?: number;
   };
-  status?: "draft" | "running" | "paused" | "ended";
+  status?: AdCampaignStatus;
 }
+
+// MongoDB-specific type
+type _AdCampaign = IAdCampaign<Types.ObjectId>;
 
 // ---- Sub-schemas ----
 const TargetSchema = new Schema(
@@ -48,7 +55,7 @@ const MetricsSchema = new Schema(
 );
 
 // ---- Main Schema ----
-const AdCampaignSchema = new Schema<IAdCampaign>(
+const AdCampaignSchema = new Schema<_AdCampaign>(
   {
     _id: { type: Schema.Types.ObjectId, auto: true },
     manufacturerId: { type: Schema.Types.ObjectId, ref: "User", index: true, required: true },
@@ -73,6 +80,6 @@ const AdCampaignSchema = new Schema<IAdCampaign>(
 AdCampaignSchema.index({ manufacturerId: 1, status: 1, startAt: 1 });
 
 // ---- Exported Model Factory ----
-export const adCampaign = (connection: Connection): Model<IAdCampaign> =>
-  connection.model<IAdCampaign>("AdCampaign", AdCampaignSchema);
+export const adCampaign = (connection: Connection): Model<_AdCampaign> =>
+  connection.model<_AdCampaign>("AdCampaign", AdCampaignSchema);
 

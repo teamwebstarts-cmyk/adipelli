@@ -1,8 +1,7 @@
 import express, { Request, Response } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
-import { InferSchemaType } from "../../models/src";
-import { PaymentType, PurchaseStatus } from "../../models/src/purchase";
+import { IPurchase, PaymentType, PurchaseStatus } from "../../models/src/purchase";
 
 const router = express.Router();
 
@@ -24,9 +23,6 @@ const add = async (req: Request) => {
   if (!items || items.length === 0) {
     throw new Exception("At least one item is required", Exception.Type.InvalidParam);
   }
-
-  // Define a POJO of type IPurchase
-  type IPurchase = InferSchemaType<typeof Purchase.schema>;
 
   // Process items and create snapshots
   const processedItems = [];
@@ -102,98 +98,6 @@ const add = async (req: Request) => {
   }
 };
 
-const bulkAdd = async (req: Request) => {
-  const { purchases } = req.body;
-  const Purchase = (req as any).models.purchase;
-  const Product = (req as any).models.product;
-
-  if (!purchases || purchases.length === 0) {
-    throw new Exception("No purchases provided", Exception.Type.InvalidParam);
-  }
-
-  type IPurchase = InferSchemaType<typeof Purchase.schema>;
-
-  const results: { _id: string; storeId?: string; ownerId?: string }[] = [];
-  const errors: { error: string; storeId?: string; ownerId?: string }[] = [];
-
-  for (const purchaseDetails of purchases) {
-    try {
-      // Validate items
-      if (!purchaseDetails.items || purchaseDetails.items.length === 0) {
-        throw new Exception("At least one item is required", Exception.Type.InvalidParam);
-      }
-
-      // Process items
-      const processedItems = [];
-      
-      for (const item of purchaseDetails.items) {
-        if (!item.productId) {
-          throw new Exception("Product ID is required for all items", Exception.Type.InvalidParam);
-        }
-
-        if (!item.qty || item.qty <= 0) {
-          throw new Exception("Valid quantity is required for all items", Exception.Type.InvalidParam);
-        }
-
-        const product = await Product.findById(item.productId);
-        if (!product) {
-          throw new Exception(`Product ${item.productId} not found`, Exception.Type.NotFound);
-        }
-
-        const snapshot = item.snapshot || {
-          name: product.name,
-          price: product.price,
-          sku: product.sku,
-        };
-
-        const unitPrice = item.unitPrice !== undefined ? item.unitPrice : product.price;
-        const totalPrice = unitPrice * item.qty;
-
-        processedItems.push({
-          productId: item.productId,
-          snapshot,
-          qty: item.qty,
-          unitPrice,
-          totalPrice,
-        });
-      }
-
-      // Calculate totals
-      const totals = calculateTotals(processedItems, purchaseDetails.taxRate || 0);
-
-      // Build new purchase object
-      const newPurchase: Partial<IPurchase> = {
-        ownerId: purchaseDetails.ownerId,
-        storeId: purchaseDetails.storeId,
-        warehouseId: purchaseDetails.warehouseId,
-        createdAt: new Date(),
-        items: processedItems,
-        totals,
-        payment: purchaseDetails.payment || PaymentType.COD,
-        status: purchaseDetails.status || PurchaseStatus.CREATED,
-        notes: purchaseDetails.notes,
-      };
-
-      // Save purchase to DB
-      const purchaseInstance = new Purchase(newPurchase);
-      const savedPurchase = await purchaseInstance.save();
-
-      results.push({
-        _id: savedPurchase._id.toString(),
-        storeId: savedPurchase.storeId?.toString(),
-        ownerId: savedPurchase.ownerId?.toString()
-      });
-    } catch (error: any) {
-      errors.push({
-        error: error.message,
-        storeId: purchaseDetails.storeId,
-        ownerId: purchaseDetails.ownerId
-      });
-    }
-  }
-
-  return { results, errors };
-};
 
 const find = async (req: Request) => {
   const Purchase = (req as any).models.purchase;
@@ -280,7 +184,7 @@ const updateStatus = async (req: Request) => {
   purchase.status = status;
   await purchase.save();
 
-  return { message: "Purchase status updated successfully", status };
+  return purchase;
 };
 
 const updateItems = async (req: Request) => {
@@ -339,7 +243,7 @@ const updateItems = async (req: Request) => {
 
   await purchase.save();
 
-  return { message: "Purchase items updated successfully", purchase };
+  return purchase;
 };
 
 const remove = async (req: Request) => {
@@ -351,11 +255,10 @@ const remove = async (req: Request) => {
     throw new Exception("Purchase not found", Exception.Type.NotFound);
   }
 
-  return { message: "Purchase deleted successfully", _id: id };
+  return purchase;
 };
 
 router.post("/", json(add));
-router.post("/bulk", json(bulkAdd));
 router.get("/", json(find));
 router.get("/:id", json(get));
 router.put("/:id", json(update));

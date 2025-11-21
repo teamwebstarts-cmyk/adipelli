@@ -1,7 +1,7 @@
 import express, { Request, Response } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
-import { InferSchemaType } from "../../models/src";
+import { IEvent, EVENT_TYPES } from "../../models/src/event";
 
 const router = express.Router();
 
@@ -14,13 +14,9 @@ const add = async (req: Request) => {
     throw new Exception("Event type is required", Exception.Type.InvalidParam);
   }
 
-  const validTypes = ["impression", "click", "conversion", "cart_add", "purchase_request", "sync"];
-  if (!validTypes.includes(type)) {
-    throw new Exception("Invalid event type", Exception.Type.InvalidParam);
+  if (!EVENT_TYPES.includes(type as any)) {
+    throw new Exception(`Invalid event type. Valid types: ${EVENT_TYPES.join(', ')}`, Exception.Type.InvalidParam);
   }
-
-  // Define a POJO of type IEvent
-  type IEvent = InferSchemaType<typeof Event.schema>;
 
   const newEvent: Partial<IEvent> = {
     type,
@@ -52,60 +48,6 @@ const add = async (req: Request) => {
   }
 };
 
-const bulkAdd = async (req: Request) => {
-  const { events } = req.body;
-  const Event = (req as any).models.event;
-
-  if (!events || events.length === 0) {
-    throw new Exception("No events provided", Exception.Type.InvalidParam);
-  }
-
-  type IEvent = InferSchemaType<typeof Event.schema>;
-
-  const results: { type: string; _id: string }[] = [];
-  const errors: { type?: string; error: string }[] = [];
-
-  const validTypes = ["impression", "click", "conversion", "cart_add", "purchase_request", "sync"];
-
-  for (const eventDetails of events) {
-    try {
-      // Validate required fields
-      if (!eventDetails.type) {
-        throw new Exception("Event type is required", Exception.Type.InvalidParam);
-      }
-
-      if (!validTypes.includes(eventDetails.type)) {
-        throw new Exception("Invalid event type", Exception.Type.InvalidParam);
-      }
-
-      // Build new event object
-      const newEvent: Partial<IEvent> = {
-        type: eventDetails.type,
-        refId: eventDetails.refId,
-        userId: eventDetails.userId,
-        storeId: eventDetails.storeId,
-        createdAt: new Date(),
-        meta: eventDetails.meta || new Map(),
-      };
-
-      // Save event to DB
-      const eventInstance = new Event(newEvent);
-      const savedEvent = await eventInstance.save();
-
-      results.push({
-        type: savedEvent.type,
-        _id: savedEvent._id.toString()
-      });
-    } catch (error: any) {
-      errors.push({
-        type: eventDetails.type,
-        error: error.message
-      });
-    }
-  }
-
-  return { results, errors };
-};
 
 const find = async (req: Request) => {
   const Event = (req as any).models.event;
@@ -278,7 +220,7 @@ const remove = async (req: Request) => {
     throw new Exception("Event not found", Exception.Type.NotFound);
   }
 
-  return { message: "Event deleted successfully", _id: id };
+  return event;
 };
 
 const bulkDelete = async (req: Request) => {
@@ -298,14 +240,10 @@ const bulkDelete = async (req: Request) => {
 
   const result = await Event.deleteMany(filter);
 
-  return { 
-    message: "Events deleted successfully", 
-    deletedCount: result.deletedCount 
-  };
+  return { deletedCount: result.deletedCount };
 };
 
 router.post("/", json(add));
-router.post("/bulk", json(bulkAdd));
 router.get("/", json(find));
 router.get("/stats", json(getStats));
 router.get("/campaign-stats", json(getCampaignStats));

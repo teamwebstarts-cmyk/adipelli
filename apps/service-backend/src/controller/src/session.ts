@@ -10,7 +10,6 @@ import {
 import { AccessProfile, AccessPayload } from '../../auth/src/session';
 import logger from '../../utils/src/logger';
 import Authenticator from '../../middleware/src/authenticator';
-import { InferSchemaType } from '../../models/src';
 
 const router = express.Router();
 

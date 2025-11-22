@@ -1,13 +1,5 @@
 import { Connection, Model, Schema, Types } from "mongoose";
-
-// ---- Interfaces ----
-export interface ISession<_Id = string> {
-  _id?: _Id;
-  userId: _Id;
-  deviceId?: string;
-  jwtId: string;
-  lastSeenAt?: Date;
-}
+import {ISession} from "@adipeli/shared-types/session"
 
 // MongoDB-specific type
 type _Session = ISession<Types.ObjectId>;

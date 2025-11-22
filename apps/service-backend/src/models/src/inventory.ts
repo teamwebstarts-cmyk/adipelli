@@ -1,30 +1,12 @@
 import { Connection, Model, Schema, Types } from "mongoose";
-
-// ---- Enums ----
-export enum InventoryStatus {
-  IN_STOCK = "in_stock",
-  LOW_STOCK = "low_stock",
-  OUT_OF_STOCK = "out_of_stock",
-}
-
-// ---- Interface ----
-export interface IInventory<_Id = string> {
-  _id?: _Id;
-  storeId: _Id;
-  productId: _Id;
-  sku?: string;
-  quantity: number;
-  thresholdLow: number;
-  lastUpdatedAt: Date;
-  status: InventoryStatus;
-}
-
+import {IInventory, InventoryStatus} from "@adipeli/shared-types/inventory"
 // MongoDB-specific type
 type _Inventory = IInventory<Types.ObjectId>;
 
 // ---- Schema Definition ----
 const InventorySchema: Schema<_Inventory> = new Schema<_Inventory>(
   {
+    _id: { type: Schema.Types.ObjectId, auto: true },
     storeId: {
       type: Schema.Types.ObjectId,
       ref: "Store",

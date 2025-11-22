@@ -5,7 +5,7 @@ import Authenticator from '../../middleware/src/authenticator';
 import { addGoogleStrategy, addLocalStrategy } from '../../auth/src/config';
 import Crypt from '../../utils/src/crypt'; 
 import { config } from '../../utils/src/config';
-import { IOrganization } from '../../models/src/organization';
+import { IOrganization } from '@adipeli/shared-types/organization';
 
 const crypt = new Crypt();
 const router = express.Router();

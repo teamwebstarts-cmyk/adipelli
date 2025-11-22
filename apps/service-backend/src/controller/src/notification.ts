@@ -1,7 +1,7 @@
 import express, { Request, Response } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
-import { INotification, NOTIFICATION_CHANNELS } from "../../models/src/notification";
+import { INotification, NOTIFICATION_CHANNELS } from "@adipeli/shared-types/notification";
 
 const router = express.Router();
 

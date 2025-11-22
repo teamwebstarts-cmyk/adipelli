@@ -1,7 +1,7 @@
 import express, { Request, Response } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
-import { IAdCampaign, AD_CAMPAIGN_STATUSES } from "../../models/src/adCampaign";
+import { IAdCampaign, AD_CAMPAIGN_STATUSES } from "@adipeli/shared-types/adCampaign";
 
 const router = express.Router();
 

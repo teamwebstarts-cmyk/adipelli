@@ -1,7 +1,7 @@
 import express, { Request, Response } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
-import { IWarehouse } from "../../models/src/warehouse";
+import { IWarehouse } from "@adipeli/shared-types/warehouse";
 
 const router = express.Router();
 

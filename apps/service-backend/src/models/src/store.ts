@@ -1,39 +1,5 @@
 import { Connection, Model, Schema, Types } from "mongoose";
-
-// ---- Enums ----
-export enum StoreStatus {
-  ACTIVE = "active",
-  INACTIVE = "inactive",
-  SUSPENDED = "suspended",
-}
-
-// ---- Interfaces ----
-export interface IStore<_Id = string> {
-  _id: _Id;
-  ownerId: _Id;
-  name: string;
-  category?: string;
-  description?: string;
-  location?: {
-    address?: string;
-    zip?: string;
-    geo?: {
-      type?: string;
-      coordinates?: number[];
-    };
-  };
-  photos?: _Id[];
-  gstDocument?: _Id;
-  verified: boolean;
-  status: StoreStatus;
-  rating?: {
-    avg?: number;
-    count?: number;
-  };
-  metadata?: Map<string, string>;
-  createdAt?: Date;
-  updatedAt?: Date;
-}
+import {IStore, StoreStatus} from '@adipeli/shared-types/store'
 
 // MongoDB-specific type
 type _Store = IStore<Types.ObjectId>;

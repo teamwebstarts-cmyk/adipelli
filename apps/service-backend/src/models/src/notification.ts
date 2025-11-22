@@ -1,20 +1,5 @@
 import { Connection, Model, Schema, Types } from "mongoose";
-
-// ---- Constants ----
-export const NOTIFICATION_CHANNELS = ["push", "email", "sms", "inapp"] as const;
-export type NotificationChannel = typeof NOTIFICATION_CHANNELS[number];
-
-// ---- Interfaces ----
-export interface INotification<_Id = string> {
-  _id?: _Id;
-  userId: _Id;
-  channel: NotificationChannel;
-  title?: string;
-  body?: string;
-  data?: Map<string, string>;
-  read?: boolean;
-  createdAt?: Date;
-}
+import {INotification, NOTIFICATION_CHANNELS} from "@adipeli/shared-types/notification"
 
 // MongoDB-specific type
 type _Notification = INotification<Types.ObjectId>;
@@ -22,10 +7,11 @@ type _Notification = INotification<Types.ObjectId>;
 // ---- Main Schema ----
 const NotificationSchema = new Schema<_Notification>(
   {
+    _id: { type: Schema.Types.ObjectId, auto: true },
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
     channel: {
       type: String,
-      enum: ["push", "email", "sms", "inapp"],
+      enum: [...NOTIFICATION_CHANNELS],
       required: true,
     },
     title: { type: String },

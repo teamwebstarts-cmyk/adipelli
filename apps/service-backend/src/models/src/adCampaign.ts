@@ -1,31 +1,5 @@
 import { Connection, Model, Schema, Types } from "mongoose";
-
-// ---- Constants ----
-export const AD_CAMPAIGN_STATUSES = ["draft", "running", "paused", "ended"] as const;
-export type AdCampaignStatus = typeof AD_CAMPAIGN_STATUSES[number];
-
-// ---- Interfaces ----
-export interface IAdCampaign<_Id = string> {
-  _id: _Id;
-  manufacturerId: _Id;
-  name: string;
-  target?: {
-    audience?: "owners" | "customers" | "both";
-    regions?: string[];
-    categories?: string[];
-    storeTypes?: string[];
-  };
-  creatives?: _Id[];
-  budget?: number;
-  startAt?: Date;
-  endAt?: Date;
-  metrics?: {
-    impressions?: number;
-    clicks?: number;
-    conversions?: number;
-  };
-  status?: AdCampaignStatus;
-}
+import {IAdCampaign, AD_CAMPAIGN_STATUSES, AUDIENCE} from "@adipeli/shared-types/adCampaign"
 
 // MongoDB-specific type
 type _AdCampaign = IAdCampaign<Types.ObjectId>;
@@ -34,7 +8,7 @@ type _AdCampaign = IAdCampaign<Types.ObjectId>;
 const TargetSchema = new Schema({
   audience: {
     type: String,
-    enum: ["owners", "customers", "both"],
+    enum: [...AUDIENCE],
     default: "both",
   },
   regions: [{ type: String }],
@@ -62,7 +36,7 @@ const AdCampaignSchema = new Schema<_AdCampaign>(
     metrics: { type: MetricsSchema },
     status: {
       type: String,
-      enum: ["draft", "running", "paused", "ended"],
+      enum: [...AD_CAMPAIGN_STATUSES],
       default: "draft",
       index: true,
     },

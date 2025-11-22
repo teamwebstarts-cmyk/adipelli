@@ -20,16 +20,4 @@ export class User {
     return await apiWithAuth.get(`${this.mountPath}/${id}`) as IUser;
   }
 
-  async getMentor(batchId: string): Promise<IUser | null> {
-    try {
-      const batch = await apiWithAuth.get(`/batches/${batchId}`) as any;
-      if (batch.mentorId) {
-        return await this.get(batch.mentorId);
-      }
-      return null;
-    } catch (error) {
-      console.error('Failed to fetch mentor:', error);
-      return null;
-    }
-  }
 }

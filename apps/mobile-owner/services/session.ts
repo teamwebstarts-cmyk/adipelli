@@ -1,5 +1,5 @@
 import { apiWithAuth, apiWithoutAuth } from "./utils";
-import { IUser } from "@shared/types/user";
+import { IUser } from "@adipeli/shared-types/user";
 
 export class Session {
     constructor(private readonly mountPath: string) {}

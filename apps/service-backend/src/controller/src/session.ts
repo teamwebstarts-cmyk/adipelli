@@ -10,8 +10,48 @@ import {
 import { AccessProfile, AccessPayload } from '../../auth/src/session';
 import logger from '../../utils/src/logger';
 import Authenticator from '../../middleware/src/authenticator';
+import { InferSchemaType } from '../../models/src';
 
 const router = express.Router();
+
+// Helper function to persist session to MongoDB
+async function persistSession(req: Request, sessionId: string, userId: string) {
+  try {
+    const Session = (req as any).models.session;
+    if (!Session) return;
+
+    const deviceIdHeader = req.headers['device-id'];
+    const deviceId = typeof deviceIdHeader === 'string' 
+      ? deviceIdHeader 
+      : Array.isArray(deviceIdHeader) ? deviceIdHeader[0] : undefined;
+
+    // Create or update session in MongoDB
+    await Session.findOneAndUpdate(
+      { jwtId: sessionId },
+      {
+        userId,
+        deviceId,
+        jwtId: sessionId,
+        lastSeenAt: new Date(),
+      },
+      { upsert: true, new: true }
+    );
+  } catch (error) {
+    logger.warn('Failed to persist session to MongoDB', error);
+  }
+}
+
+// Helper function to remove session from MongoDB
+async function removePersistedSession(req: Request, sessionId: string) {
+  try {
+    const Session = (req as any).models.session;
+    if (!Session) return;
+
+    await Session.findOneAndDelete({ jwtId: sessionId });
+  } catch (error) {
+    logger.warn('Failed to remove persisted session from MongoDB', error);
+  }
+}
 
 // Handler function for login with authToken
 const login = async (req: Request) => {
@@ -21,32 +61,31 @@ const login = async (req: Request) => {
     // Verify the authToken
     const authPayload = authTokenizer.verify(authToken);
 
-    // Find the user based on the userId and authType from the authToken
-    const user = await (req as any).models.user.findOne({
-      id: authPayload.userId,
-      authType: authPayload.authType,
-      orgId: authPayload.orgId
-    }).populate('orgId');
+    // Find the user based on the userId from the authToken
+    const user = await (req as any).models.user.findById(authPayload.userId);
 
     if (!user) {
-      throw new Exception("No user with matching credentials");
+      throw new Exception("No user with matching credentials", Exception.Type.NotFound);
     }
 
-    // Get the user's role - defaults to student if not set
-    const userRole = user.role || 'student';
+    // Get the user's role
+    const userRole = user.role || 'customer';
     
     // Create access profile for the user
     const accessProfile: AccessProfile = {
       role: userRole
     };
       
-    // Disable for load testing 
+    // Check for session conflicts
     await checkSessionConflicts(user._id.toString(), req, userRole, !!force);
     
     // Add a session for the user - use force flag if provided (async)
     // Safely convert MongoDB document to plain JavaScript object
     const plainUser = user && typeof user.toObject === 'function' ? user.toObject() : user;
     const session = await addSession(req, user._id.toString(), accessProfile, plainUser, !!force);
+    
+    // Persist session to MongoDB for management and analytics
+    await persistSession(req, session.sessionId, user._id.toString());
     
     // Create the access payload with just the sessionId
     const accessPayload: AccessPayload = {
@@ -59,13 +98,22 @@ const login = async (req: Request) => {
     logger.info(`Login successful for user ${user._id}`);
     return { 
       token: accessToken, 
-      user, 
+      user: {
+        _id: user._id,
+        role: user.role,
+        email: user.email,
+        phone: user.phone,
+        name: user.name
+      }
     };
   } catch (err) {
     logger.warn('Login process: Error during login', err);
     if (err instanceof Exception && err.type === Exception.Type.InvalidData) {
-      throw new Error('authToken has expired');
+      throw new Exception('authToken has expired', Exception.Type.InvalidData);
     } 
+    else if (err instanceof Exception) {
+      throw err;
+    }
     else {
       throw new Exception('Failed to authenticate token', Exception.Type.InternalError);
     }
@@ -85,6 +133,9 @@ const logout = async (req: Request) => {
 
   const success = await removeSession(sessionId);
   
+  // Also remove from MongoDB
+  await removePersistedSession(req, sessionId);
+  
   if (success) {
     logger.info(`Logout successful for session ${sessionId}`);
     return { message: 'Logout successful' };
@@ -94,9 +145,162 @@ const logout = async (req: Request) => {
   }
 };
 
-// Applying the json middleware to the routes
+// Get all sessions for a user (admin/user management)
+const getUserSessions = async (req: Request) => {
+  const { userId } = req.params;
+  const Session = (req as any).models.session;
+
+  if (!userId) {
+    throw new Exception("User ID is required", Exception.Type.InvalidParam);
+  }
+
+  const sessions = await Session.find({ userId })
+    .populate('userId', 'name email')
+    .sort({ lastSeenAt: -1 });
+
+  return sessions;
+};
+
+// Get session details by ID
+const getSessionById = async (req: Request) => {
+  const { id } = req.params;
+  const Session = (req as any).models.session;
+
+  const session = await Session.findById(id)
+    .populate('userId', 'name email phone');
+
+  if (!session) {
+    throw new Exception("Session not found", Exception.Type.NotFound);
+  }
+
+  return session;
+};
+
+// Get all sessions (admin)
+const getAllSessions = async (req: Request) => {
+  const Session = (req as any).models.session;
+  const { userId, deviceId, limit } = req.query;
+
+  // Build filter object
+  const filter: any = {};
+  if (userId) filter.userId = userId;
+  if (deviceId) filter.deviceId = deviceId;
+
+  const queryLimit = limit ? parseInt(limit as string) : 50;
+
+  const sessions = await Session.find(filter)
+    .populate('userId', 'name email')
+    .sort({ lastSeenAt: -1 })
+    .limit(queryLimit);
+
+  return sessions;
+};
+
+// Update session last seen
+const updateSessionActivity = async (req: Request) => {
+  const { id } = req.params;
+  const Session = (req as any).models.session;
+
+  const session = await Session.findById(id);
+  if (!session) {
+    throw new Exception("Session not found", Exception.Type.NotFound);
+  }
+
+  session.lastSeenAt = new Date();
+  await session.save();
+
+  return { message: "Session activity updated", lastSeenAt: session.lastSeenAt };
+};
+
+// Revoke a specific session (admin/user)
+const revokeSession = async (req: Request) => {
+  const { id } = req.params;
+  const Session = (req as any).models.session;
+
+  const session = await Session.findById(id);
+  if (!session) {
+    throw new Exception("Session not found", Exception.Type.NotFound);
+  }
+
+  // Remove from in-memory store if exists
+  await removeSession(session.jwtId);
+
+  // Remove from MongoDB
+  await Session.findByIdAndDelete(id);
+
+  return { message: "Session revoked successfully", _id: id };
+};
+
+// Revoke all sessions for a user (admin/user)
+const revokeAllUserSessions = async (req: Request) => {
+  const { userId } = req.params;
+  const Session = (req as any).models.session;
+
+  if (!userId) {
+    throw new Exception("User ID is required", Exception.Type.InvalidParam);
+  }
+
+  // Get all sessions for this user
+  const sessions = await Session.find({ userId });
+
+  // Remove each from in-memory store
+  for (const session of sessions) {
+    await removeSession(session.jwtId);
+  }
+
+  // Remove all from MongoDB
+  const result = await Session.deleteMany({ userId });
+
+  return { 
+    message: "All user sessions revoked successfully", 
+    deletedCount: result.deletedCount 
+  };
+};
+
+// Get session count by user
+const getSessionCount = async (req: Request) => {
+  const { userId } = req.params;
+  const Session = (req as any).models.session;
+
+  if (!userId) {
+    throw new Exception("User ID is required", Exception.Type.InvalidParam);
+  }
+
+  const count = await Session.countDocuments({ userId });
+
+  return { userId, sessionCount: count };
+};
+
+// Cleanup expired sessions (maintenance endpoint)
+const cleanupExpiredSessions = async (req: Request) => {
+  const Session = (req as any).models.session;
+
+  // MongoDB TTL index handles this automatically, but we can manually trigger cleanup
+  const thirtyDaysAgo = new Date();
+  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+  const result = await Session.deleteMany({
+    lastSeenAt: { $lt: thirtyDaysAgo }
+  });
+
+  return { 
+    message: "Expired sessions cleaned up", 
+    deletedCount: result.deletedCount 
+  };
+};
+
+// Auth routes (existing)
 router.post('/', json(login));
-// DELETE route for logout (protected - authentication required to identify which session to remove)
 router.delete('/', Authenticator, json(logout));
+
+// Session management routes (new - all protected)
+router.get('/list', Authenticator, json(getAllSessions));
+router.get('/user/:userId', Authenticator, json(getUserSessions));
+router.get('/user/:userId/count', Authenticator, json(getSessionCount));
+router.get('/:id', Authenticator, json(getSessionById));
+router.put('/:id/activity', Authenticator, json(updateSessionActivity));
+router.delete('/:id/revoke', Authenticator, json(revokeSession));
+router.delete('/user/:userId/revoke-all', Authenticator, json(revokeAllUserSessions));
+router.post('/cleanup', Authenticator, json(cleanupExpiredSessions));
 
 export { router };

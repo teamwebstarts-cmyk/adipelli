@@ -1,0 +1,169 @@
+import express, { Request, Response } from "express";
+import { Exception } from "../../utils/src/exception";
+import { json } from "../../middleware/src/middlewareFactory";
+import { IStore, StoreStatus } from "../../models/src/store";
+
+const router = express.Router();
+
+const add = async (req: Request) => {
+  const { ownerId, name, category, description, location, photos, gstDocument, metadata } = req.body;
+  const Store = (req as any).models.store;
+
+  // Validate required fields
+  if (!ownerId) {
+    throw new Exception("Owner ID is required", Exception.Type.InvalidParam);
+  }
+
+  if (!name) {
+    throw new Exception("Store name is required", Exception.Type.InvalidParam);
+  }
+
+  const newStore: Partial<IStore> = {
+    ownerId,
+    name,
+    category,
+    description,
+    location: location || {},
+    photos: photos || [],
+    gstDocument,
+    verified: false,
+    status: StoreStatus.ACTIVE,
+    metadata: metadata || {},
+  };
+
+  try {
+    // Check if store with same name already exists for this owner
+    const existingStore = await Store.findOne({
+      ownerId,
+      name: { $regex: new RegExp(`^${name}$`, 'i') }
+    });
+
+    if (existingStore) {
+      throw new Exception("Store with this name already exists for this owner", Exception.Type.InvalidParam);
+    }
+
+    // Save the store to the database
+    const storeInstance = new Store(newStore);
+    const savedStore = await storeInstance.save();
+
+    return savedStore;
+  } catch (err: any) {
+    console.error(err);
+    throw new Exception(`Store creation failed: ${err.message}`, Exception.Type.InternalError);
+  }
+};
+
+
+const find = async (req: Request) => {
+  const Store = (req as any).models.store;
+  const { ownerId, name, category, verified, status } = req.query;
+
+  // Build filter object
+  const filter: any = {};
+  if (ownerId) filter.ownerId = ownerId;
+  if (name) filter.name = { $regex: new RegExp(name as string, 'i') };
+  if (category) filter.category = category;
+  if (verified !== undefined) filter.verified = verified === "true";
+  if (status) filter.status = status;
+
+  const stores = await Store.find(filter).populate('ownerId', 'name email phone');
+  return stores;
+};
+
+const get = async (req: Request) => {
+  const { id } = req.params;
+  const Store = (req as any).models.store;
+  const store = await Store.findById(id).populate('ownerId', 'name email phone');
+
+  if (!store) {
+    throw new Exception("Store not found", Exception.Type.NotFound);
+  }
+
+  return store;
+};
+
+const update = async (req: Request) => {
+  const { id } = req.params;
+  const { name, category, description, location, photos, gstDocument, metadata } = req.body;
+  const Store = (req as any).models.store;
+
+  const store = await Store.findById(id);
+  if (!store) {
+    throw new Exception("Store not found", Exception.Type.NotFound);
+  }
+
+  // Update allowed fields
+  if (name !== undefined) store.name = name;
+  if (category !== undefined) store.category = category;
+  if (description !== undefined) store.description = description;
+  if (location !== undefined) store.location = { ...store.location, ...location };
+  if (photos !== undefined) store.photos = photos;
+  if (gstDocument !== undefined) store.gstDocument = gstDocument;
+  if (metadata !== undefined) store.metadata = metadata;
+
+  const updatedStore = await store.save();
+  return updatedStore;
+};
+
+const updateStatus = async (req: Request) => {
+  const { id } = req.params;
+  const { status } = req.body;
+  const Store = (req as any).models.store;
+
+  if (!status || !Object.values(StoreStatus).includes(status)) {
+    throw new Exception("Valid status is required (active, inactive, suspended)", Exception.Type.InvalidParam);
+  }
+
+  const store = await Store.findById(id);
+  if (!store) {
+    throw new Exception("Store not found", Exception.Type.NotFound);
+  }
+
+  store.status = status;
+  await store.save();
+
+  return store;
+};
+
+const updateVerification = async (req: Request) => {
+  const { id } = req.params;
+  const { verified } = req.body;
+  const Store = (req as any).models.store;
+
+  if (verified === undefined) {
+    throw new Exception("Verified status is required", Exception.Type.InvalidParam);
+  }
+
+  const store = await Store.findById(id);
+  if (!store) {
+    throw new Exception("Store not found", Exception.Type.NotFound);
+  }
+
+  store.verified = verified;
+  await store.save();
+
+  return store;
+};
+
+const remove = async (req: Request) => {
+  const { id } = req.params;
+  const Store = (req as any).models.store;
+
+  const store = await Store.findByIdAndDelete(id);
+  if (!store) {
+    throw new Exception("Store not found", Exception.Type.NotFound);
+  }
+
+  return store;
+};
+
+router.post("/", json(add));
+router.get("/", json(find));
+router.get("/:id", json(get));
+router.put("/:id", json(update));
+router.put("/:id/status", json(updateStatus));
+router.put("/:id/verification", json(updateVerification));
+router.delete("/:id", json(remove));
+
+export { router, add };
+

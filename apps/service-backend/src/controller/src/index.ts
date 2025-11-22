@@ -6,6 +6,15 @@ import { router as passwordResetRouter } from "./passwordReset";
 import Authenticator from "../../middleware/src/authenticator";
 import { json } from "../../middleware/src/middlewareFactory";
 import { add as registerUser, router as userRouter } from "./user";
+import { router as storeRouter } from "./store";
+import { router as productRouter } from "./product";
+import { router as inventoryRouter } from "./inventory";
+import { router as cartRouter } from "./cart";
+import { router as purchaseRouter } from "./purchase";
+import { router as warehouseRouter } from "./warehouse";
+import { router as adCampaignRouter } from "./adCampaign";
+import { router as eventRouter } from "./event";
+import { router as notificationRouter } from "./notification";
 import { setting } from "../../utils/src/setting";
 import { yesno } from "../../utils/src/misc";
 
@@ -25,5 +34,32 @@ if (!yesno(setting("authentication.disable"))) {
 
 // Protected user management routes
 router.use("/users", userRouter);
+
+// Protected store management routes
+router.use("/stores", storeRouter);
+
+// Protected product management routes
+router.use("/products", productRouter);
+
+// Protected inventory management routes
+router.use("/inventories", inventoryRouter);
+
+// Protected cart management routes
+router.use("/carts", cartRouter);
+
+// Protected purchase management routes
+router.use("/purchases", purchaseRouter);
+
+// Protected warehouse management routes
+router.use("/warehouses", warehouseRouter);
+
+// Protected ad campaign management routes
+router.use("/ad-campaigns", adCampaignRouter);
+
+// Protected event management routes
+router.use("/events", eventRouter);
+
+// Protected notification management routes
+router.use("/notifications", notificationRouter);
 
 export { router };

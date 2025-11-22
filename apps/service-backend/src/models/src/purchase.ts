@@ -49,34 +49,25 @@ type _PurchaseItem = IPurchaseItem<Types.ObjectId>;
 type _Purchase = IPurchase<Types.ObjectId>;
 
 // ---- Sub-schemas ----
-const SnapshotSchema = new Schema(
-  {
-    name: { type: String },
-    price: { type: Number },
-    sku: { type: String },
-  },
-  { _id: false }
-);
+const SnapshotSchema = new Schema({
+  name: { type: String },
+  price: { type: Number },
+  sku: { type: String },
+});
 
-const PurchaseItemSchema = new Schema(
-  {
-    productId: { type: Schema.Types.ObjectId, ref: "Product" },
-    snapshot: { type: SnapshotSchema },
-    qty: { type: Number },
-    unitPrice: { type: Number },
-    totalPrice: { type: Number },
-  },
-  { _id: false }
-);
+const PurchaseItemSchema = new Schema({
+  productId: { type: Schema.Types.ObjectId, ref: "Product" },
+  snapshot: { type: SnapshotSchema },
+  qty: { type: Number },
+  unitPrice: { type: Number },
+  totalPrice: { type: Number },
+});
 
-const TotalsSchema = new Schema(
-  {
-    subTotal: { type: Number },
-    tax: { type: Number },
-    grandTotal: { type: Number },
-  },
-  { _id: false }
-);
+const TotalsSchema = new Schema({
+  subTotal: { type: Number },
+  tax: { type: Number },
+  grandTotal: { type: Number },
+});
 
 // ---- Main Schema ----
 const PurchaseSchema: Schema<_Purchase> = new Schema<_Purchase>(

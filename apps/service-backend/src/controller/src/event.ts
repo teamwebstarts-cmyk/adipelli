@@ -32,16 +32,7 @@ const add = async (req: Request) => {
     const eventInstance = new Event(newEvent);
     const savedEvent = await eventInstance.save();
 
-    return {
-      event: {
-        _id: savedEvent._id,
-        type: savedEvent.type,
-        refId: savedEvent.refId,
-        userId: savedEvent.userId,
-        storeId: savedEvent.storeId,
-        createdAt: savedEvent.createdAt,
-      }
-    };
+    return savedEvent;
   } catch (err: any) {
     console.error(err);
     throw new Exception(`Event creation failed: ${err.message}`, Exception.Type.InternalError);

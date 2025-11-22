@@ -54,27 +54,20 @@ const AddressSchema = new Schema(
       },
       coordinates: [Number],
     },
-  },
-  { _id: false }
+  }
 );
 
-const ProfileSchema = new Schema(
-  {
-    address: { type: AddressSchema },
-    gstNumber: { type: String },
-    documents: [{ type: Schema.Types.ObjectId, ref: "Media" }],
-  },
-  { _id: false }
-);
+const ProfileSchema = new Schema({
+  address: { type: AddressSchema },
+  gstNumber: { type: String },
+  documents: [{ type: Schema.Types.ObjectId, ref: "Media" }],
+});
 
-const AuthSchema = new Schema(
-  {
-    passwordHash: { type: String },
-    googleId: { type: String, index: true, sparse: true },
-    verified: { type: Boolean, default: false },
-  },
-  { _id: false }
-);
+const AuthSchema = new Schema({
+  passwordHash: { type: String },
+  googleId: { type: String, index: true, sparse: true },
+  verified: { type: Boolean, default: false },
+});
 
 const UserSchema: Schema<IUser> = new Schema<IUser>(
   {

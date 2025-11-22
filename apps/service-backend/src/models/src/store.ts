@@ -39,30 +39,21 @@ export interface IStore<_Id = string> {
 type _Store = IStore<Types.ObjectId>;
 
 // ---- Sub-schemas ----
-const GeoSchema = new Schema(
-  {
-    type: { type: String, default: "Point" },
-    coordinates: [Number],
-  },
-  { _id: false }
-);
+const GeoSchema = new Schema({
+  type: { type: String, default: "Point" },
+  coordinates: [Number],
+});
 
-const LocationSchema = new Schema(
-  {
-    address: { type: String },
-    zip: { type: String },
-    geo: { type: GeoSchema },
-  },
-  { _id: false }
-);
+const LocationSchema = new Schema({
+  address: { type: String },
+  zip: { type: String },
+  geo: { type: GeoSchema },
+});
 
-const RatingSchema = new Schema(
-  {
-    avg: { type: Number },
-    count: { type: Number },
-  },
-  { _id: false }
-);
+const RatingSchema = new Schema({
+  avg: { type: Number },
+  count: { type: Number },
+});
 
 // ---- Main Schema ----
 const StoreSchema: Schema<_Store> = new Schema<_Store>(

@@ -37,17 +37,7 @@ const add = async (req: Request) => {
     const notificationInstance = new Notification(newNotification);
     const savedNotification = await notificationInstance.save();
 
-    return {
-      notification: {
-        _id: savedNotification._id,
-        userId: savedNotification.userId,
-        channel: savedNotification.channel,
-        title: savedNotification.title,
-        body: savedNotification.body,
-        read: savedNotification.read,
-        createdAt: savedNotification.createdAt,
-      }
-    };
+    return savedNotification;
   } catch (err: any) {
     console.error(err);
     throw new Exception(`Notification creation failed: ${err.message}`, Exception.Type.InternalError);

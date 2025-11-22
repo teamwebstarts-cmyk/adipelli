@@ -27,15 +27,7 @@ const add = async (req: Request) => {
     const cartInstance = new Cart(newCart);
     const savedCart = await cartInstance.save();
 
-    return {
-      cart: {
-        _id: savedCart._id,
-        ownerId: savedCart.ownerId,
-        storeId: savedCart.storeId,
-        name: savedCart.name,
-        items: savedCart.items,
-      }
-    };
+    return savedCart;
   } catch (err: any) {
     console.error(err);
     throw new Exception(`Cart creation failed: ${err.message}`, Exception.Type.InternalError);

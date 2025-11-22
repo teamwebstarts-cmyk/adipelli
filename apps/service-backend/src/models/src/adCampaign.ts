@@ -31,28 +31,22 @@ export interface IAdCampaign<_Id = string> {
 type _AdCampaign = IAdCampaign<Types.ObjectId>;
 
 // ---- Sub-schemas ----
-const TargetSchema = new Schema(
-  {
-    audience: {
-      type: String,
-      enum: ["owners", "customers", "both"],
-      default: "both",
-    },
-    regions: [{ type: String }],
-    categories: [{ type: String }],
-    storeTypes: [{ type: String }],
+const TargetSchema = new Schema({
+  audience: {
+    type: String,
+    enum: ["owners", "customers", "both"],
+    default: "both",
   },
-  { _id: false }
-);
+  regions: [{ type: String }],
+  categories: [{ type: String }],
+  storeTypes: [{ type: String }],
+});
 
-const MetricsSchema = new Schema(
-  {
-    impressions: { type: Number, default: 0 },
-    clicks: { type: Number, default: 0 },
-    conversions: { type: Number, default: 0 },
-  },
-  { _id: false }
-);
+const MetricsSchema = new Schema({
+  impressions: { type: Number, default: 0 },
+  clicks: { type: Number, default: 0 },
+  conversions: { type: Number, default: 0 },
+});
 
 // ---- Main Schema ----
 const AdCampaignSchema = new Schema<_AdCampaign>(

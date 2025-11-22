@@ -44,16 +44,7 @@ const add = async (req: Request) => {
     const adCampaignInstance = new AdCampaign(newAdCampaign);
     const savedAdCampaign = await adCampaignInstance.save();
 
-    return {
-      adCampaign: {
-        _id: savedAdCampaign._id,
-        manufacturerId: savedAdCampaign.manufacturerId,
-        name: savedAdCampaign.name,
-        target: savedAdCampaign.target,
-        budget: savedAdCampaign.budget,
-        status: savedAdCampaign.status,
-      }
-    };
+    return savedAdCampaign;
   } catch (err: any) {
     console.error(err);
     throw new Exception(`Ad campaign creation failed: ${err.message}`, Exception.Type.InternalError);

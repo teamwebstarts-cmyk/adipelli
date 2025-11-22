@@ -1,0 +1,5 @@
+.env*
+!.env.sample*
+*.settings.json
+storage.json
+ldapUser.json

@@ -1,0 +1,38 @@
+{
+  // Solution execution settings
+  "solutionExecution": {
+    "disableIsolation": false // Enable/disable script isolation
+  },
+  // Logger settings
+  "logger": {
+    "folder": "./logs" // Log file directory
+  },
+  // Authentication settings
+  "authentication": {
+    "authToken": {
+      "jwtOptions": {
+        "expiresIn": "2m" // Auth token expiration time
+      }
+    },
+    "accessToken": {
+      "jwtOptions": {
+        "expiresIn": "12h" // Access token expiration time
+      }
+    },
+    "disable": false // Enable/disable authentication
+  },
+  // PostHog analytics configuration
+  "posthog": {
+    "frontend": {
+      "projectKey": "phc_5azUvxO6NuYiHkoy4R9U2YZch8pF5aJA34MT7shktvf",
+      "apiHost": "https://app.posthog.com"
+    },
+    "backend": {
+      "projectKey": "phc_5azUvxO6NuYiHkoy4R9U2YZch8pF5aJA34MT7shktvf",
+      "apiKey": "phx_IRPpIN8oH60bcujLK6KUKFtpddVZ3yt3fXWfMhVuwmWEeM7",
+      "apiHost": "https://app.posthog.com"
+    },
+    "enabled": true,
+    "debug": false
+  }
+}

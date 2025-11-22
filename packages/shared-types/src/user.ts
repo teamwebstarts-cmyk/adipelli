@@ -7,6 +7,13 @@ export enum UserRole {
   ADMIN = "admin",
 }
 
+// Define an enum for authentication types
+export enum AuthType {
+  local = 'local',
+  google = 'google',
+  partner = 'partner',
+  // Add more types as per requirement
+}
 // ---- Interfaces ----
 export interface IUser<_Id = string> {
   _id: _Id;

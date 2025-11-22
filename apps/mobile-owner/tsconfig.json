@@ -3,9 +3,8 @@
   "compilerOptions": {
     "strict": true,
     "paths": {
-      "@/*": [
-        "./*"
-      ]
+       "@/": ["./"],
+      "@adipeli/shared-types": ["../../packages/shared-types/src"]
     }
   },
   "include": [

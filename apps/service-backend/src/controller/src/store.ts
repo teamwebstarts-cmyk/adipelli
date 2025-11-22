@@ -46,18 +46,7 @@ const add = async (req: Request) => {
     const storeInstance = new Store(newStore);
     const savedStore = await storeInstance.save();
 
-    return {
-      store: {
-        _id: savedStore._id,
-        ownerId: savedStore.ownerId,
-        name: savedStore.name,
-        category: savedStore.category,
-        description: savedStore.description,
-        location: savedStore.location,
-        verified: savedStore.verified,
-        status: savedStore.status,
-      }
-    };
+    return savedStore;
   } catch (err: any) {
     console.error(err);
     throw new Exception(`Store creation failed: ${err.message}`, Exception.Type.InternalError);

@@ -39,38 +39,26 @@ export interface IProduct<_Id = string> {
 type _Product = IProduct<Types.ObjectId>;
 
 // ---- Sub-schemas ----
-const DimensionsSchema = new Schema(
-  {
-    w: { type: Number },
-    h: { type: Number },
-    d: { type: Number },
-  },
-  { _id: false }
-);
+const DimensionsSchema = new Schema({
+  w: { type: Number },
+  h: { type: Number },
+  d: { type: Number },
+});
 
-const VariantSchema = new Schema(
-  {
-    key: { type: String },
-    value: { type: String },
-  },
-  { _id: false }
-);
+const VariantSchema = new Schema({
+  key: { type: String },
+  value: { type: String },
+});
 
-const SeoSchema = new Schema(
-  {
-    keywords: [{ type: String }],
-  },
-  { _id: false }
-);
+const SeoSchema = new Schema({
+  keywords: [{ type: String }],
+});
 
-const MetaSchema = new Schema(
-  {
-    createdAt: { type: Date },
-    updatedAt: { type: Date },
-    createdBy: { type: Schema.Types.ObjectId, ref: "User" },
-  },
-  { _id: false }
-);
+const MetaSchema = new Schema({
+  createdAt: { type: Date },
+  updatedAt: { type: Date },
+  createdBy: { type: Schema.Types.ObjectId, ref: "User" },
+});
 
 // ---- Main Schema ----
 const ProductSchema: Schema<_Product> = new Schema<_Product>(

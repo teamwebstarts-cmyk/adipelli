@@ -80,18 +80,7 @@ const add = async (req: Request) => {
     const purchaseInstance = new Purchase(newPurchase);
     const savedPurchase = await purchaseInstance.save();
 
-    return {
-      purchase: {
-        _id: savedPurchase._id,
-        ownerId: savedPurchase.ownerId,
-        storeId: savedPurchase.storeId,
-        warehouseId: savedPurchase.warehouseId,
-        items: savedPurchase.items,
-        totals: savedPurchase.totals,
-        payment: savedPurchase.payment,
-        status: savedPurchase.status,
-      }
-    };
+    return savedPurchase;
   } catch (err: any) {
     console.error(err);
     throw new Exception(`Purchase creation failed: ${err.message}`, Exception.Type.InternalError);

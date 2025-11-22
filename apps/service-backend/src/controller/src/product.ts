@@ -76,18 +76,7 @@ const add = async (req: Request) => {
     const productInstance = new Product(newProduct);
     const savedProduct = await productInstance.save();
 
-    return {
-      product: {
-        _id: savedProduct._id,
-        productId: savedProduct.productId,
-        name: savedProduct.name,
-        category: savedProduct.category,
-        brand: savedProduct.brand,
-        price: savedProduct.price,
-        currency: savedProduct.currency,
-        isCoreCatalog: savedProduct.isCoreCatalog,
-      }
-    };
+    return savedProduct;
   } catch (err: any) {
     console.error(err);
     throw new Exception(`Product creation failed: ${err.message}`, Exception.Type.InternalError);

@@ -14,7 +14,6 @@ import { router as purchaseRouter } from "./purchase";
 import { router as warehouseRouter } from "./warehouse";
 import { router as adCampaignRouter } from "./adCampaign";
 import { router as eventRouter } from "./event";
-import { router as mediaRouter } from "./media";
 import { router as notificationRouter } from "./notification";
 import { setting } from "../../utils/src/setting";
 import { yesno } from "../../utils/src/misc";
@@ -59,9 +58,6 @@ router.use("/ad-campaigns", adCampaignRouter);
 
 // Protected event management routes
 router.use("/events", eventRouter);
-
-// Protected media management routes
-router.use("/media", mediaRouter);
 
 // Protected notification management routes
 router.use("/notifications", notificationRouter);

@@ -43,40 +43,31 @@ type _CartItem = ICartItem<Types.ObjectId>;
 type _Cart = ICart<Types.ObjectId>;
 
 // ---- Sub-schemas ----
-const ProductSnapshotSchema = new Schema(
-  {
-    name: { type: String },
-    price: { type: Number },
-    sku: { type: String },
-    brand: { type: String },
-    images: [{ type: Schema.Types.ObjectId, ref: "Media" }],
-  },
-  { _id: false }
-);
+const ProductSnapshotSchema = new Schema({
+  name: { type: String },
+  price: { type: Number },
+  sku: { type: String },
+  brand: { type: String },
+  images: { type: String}
+});
 
-const CartItemSchema = new Schema(
-  {
-    productId: { type: Schema.Types.ObjectId, ref: "Product", required: true },
-    productSnapshot: { type: ProductSnapshotSchema },
-    qty: { type: Number, default: 1 },
-    status: {
-      type: String,
-      enum: Object.values(CartItemStatus),
-      default: CartItemStatus.PENDING,
-    },
-    addedAt: { type: Date },
-    updatedAt: { type: Date },
+const CartItemSchema = new Schema({
+  productId: { type: Schema.Types.ObjectId, ref: "Product", required: true },
+  productSnapshot: { type: ProductSnapshotSchema },
+  qty: { type: Number, default: 1 },
+  status: {
+    type: String,
+    enum: Object.values(CartItemStatus),
+    default: CartItemStatus.PENDING,
   },
-  { _id: false }
-);
+  addedAt: { type: Date },
+  updatedAt: { type: Date },
+});
 
-const MetadataSchema = new Schema(
-  {
-    lastSyncedAt: { type: Date },
-    deviceIds: [{ type: String }],
-  },
-  { _id: false }
-);
+const MetadataSchema = new Schema({
+  lastSyncedAt: { type: Date },
+  deviceIds: [{ type: String }],
+});
 
 // ---- Main Schema ----
 const CartSchema: Schema<_Cart> = new Schema<_Cart>(

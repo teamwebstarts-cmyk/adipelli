@@ -25,29 +25,20 @@ export interface IWarehouse<_Id = string> {
 type _Warehouse = IWarehouse<Types.ObjectId>;
 
 // ---- Sub-schemas ----
-const GeoSchema = new Schema<IGeoLocation>(
-  {
-    type: { type: String, default: "Point" },
-    coordinates: { type: [Number], default: [0, 0] },
-  },
-  { _id: false }
-);
+const GeoSchema = new Schema<IGeoLocation>({
+  type: { type: String, default: "Point" },
+  coordinates: { type: [Number], default: [0, 0] },
+});
 
-const LocationSchema = new Schema(
-  {
-    address: { type: String },
-    geo: { type: GeoSchema },
-  },
-  { _id: false }
-);
+const LocationSchema = new Schema({
+  address: { type: String },
+  geo: { type: GeoSchema },
+});
 
-const ContactSchema = new Schema(
-  {
-    phone: { type: String },
-    email: { type: String },
-  },
-  { _id: false }
-);
+const ContactSchema = new Schema({
+  phone: { type: String },
+  email: { type: String },
+});
 
 // ---- Main Schema ----
 const WarehouseSchema: Schema<_Warehouse> = new Schema<_Warehouse>({

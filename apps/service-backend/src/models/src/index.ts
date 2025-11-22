@@ -9,7 +9,6 @@ import { purchase } from "./purchase";
 import { warehouse } from "./warehouse";
 import { adCampaign } from "./adCampaign";
 import { event } from "./event";
-import { media } from "./media";
 import { notification } from "./notification";
 import { session } from "./session";
 
@@ -24,7 +23,6 @@ export class Models {
   readonly warehouse;
   readonly adCampaign;
   readonly event;
-  readonly media;
   readonly notification;
   readonly session;
   
@@ -40,7 +38,6 @@ export class Models {
     this.warehouse = warehouse(this.connection);
     this.adCampaign = adCampaign(this.connection);
     this.event = event(this.connection);
-    this.media = media(this.connection);
     this.notification = notification(this.connection);
     this.session = session(this.connection);
     

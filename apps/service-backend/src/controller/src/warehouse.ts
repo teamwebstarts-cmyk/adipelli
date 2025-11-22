@@ -36,14 +36,7 @@ const add = async (req: Request) => {
     const warehouseInstance = new Warehouse(newWarehouse);
     const savedWarehouse = await warehouseInstance.save();
 
-    return {
-      warehouse: {
-        _id: savedWarehouse._id,
-        name: savedWarehouse.name,
-        location: savedWarehouse.location,
-        contact: savedWarehouse.contact,
-      }
-    };
+    return savedWarehouse;
   } catch (err: any) {
     console.error(err);
     throw new Exception(`Warehouse creation failed: ${err.message}`, Exception.Type.InternalError);

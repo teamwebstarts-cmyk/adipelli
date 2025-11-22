@@ -61,16 +61,7 @@ const add = async (req: Request) => {
     const inventoryInstance = new Inventory(newInventory);
     const savedInventory = await inventoryInstance.save();
 
-    return {
-      inventory: {
-        _id: savedInventory._id,
-        storeId: savedInventory.storeId,
-        productId: savedInventory.productId,
-        quantity: savedInventory.quantity,
-        thresholdLow: savedInventory.thresholdLow,
-        status: savedInventory.status,
-      }
-    };
+    return savedInventory;
   } catch (err: any) {
     console.error(err);
     throw new Exception(`Inventory creation failed: ${err.message}`, Exception.Type.InternalError);

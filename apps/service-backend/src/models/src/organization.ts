@@ -1,16 +1,8 @@
-import { Connection, Document, Schema, Model } from "mongoose";
-
-export interface IOrganization extends Document {
-  name: string;
-  type: 'Partner';
-  partnerId: string;
-  authDetails?: {
-    passkey: string;
-  };
-  loginURL: string;
-}
+import { Connection, Schema, Model } from "mongoose";
+import {IOrganization} from "@adipeli/shared-types/organization"
 
 const OrganizationSchema: Schema<IOrganization> = new Schema({
+    _id: { type: Schema.Types.ObjectId, auto: true },
     name: { type: String, required: true },
     type: { type: String, enum: ['Partner'], required: true },
     partnerId: { type: String, required: true },

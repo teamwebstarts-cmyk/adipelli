@@ -3,8 +3,7 @@
   import Crypt from "../../utils/src/crypt";
   import { authTokenizer } from "../../auth/src/tokenizers";
   import { json } from "../../middleware/src/middlewareFactory";
-  import { InferSchemaType } from "../../models/src";
-  import { UserRole } from "../../models/src/user";
+  import {IUser, UserRole } from "@adipeli/shared-types/user";
   const crypt = new Crypt();
   const router = express.Router();
 
@@ -21,8 +20,6 @@
       throw new Exception("Either email or phone is required", Exception.Type.InvalidParam);
     }
 
-    // Define a POJO of type IUser
-    type IUser = InferSchemaType<typeof User.schema>; 
 
     const newUser: Partial<IUser> = {
       role,
@@ -95,8 +92,6 @@
     if (!users || users.length === 0) {
       throw new Exception("No users provided", Exception.Type.InvalidParam);
     }
-
-    type IUser = InferSchemaType<typeof User.schema>;
 
     const results: { email?: string; phone?: string; authToken: string; _id: string }[] = [];
     const errors: { email?: string; phone?: string; error: string }[] = [];

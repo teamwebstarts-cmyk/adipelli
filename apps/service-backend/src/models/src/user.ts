@@ -1,44 +1,8 @@
 import { Connection, Model, Schema, Types } from "mongoose";
+import {IUser, UserRole} from "@adipeli/shared-types/user"
 
-// ---- Enums ----
-export enum UserRole {
-  OWNER = "owner",
-  CUSTOMER = "customer",
-  WAREHOUSE = "warehouse",
-  MANUFACTURER = "manufacturer",
-  ADMIN = "admin",
-}
-
-// ---- Interfaces ----
-export interface IUser<T = Types.ObjectId> {
-  _id: T;
-  role: UserRole;
-  email?: string;
-  phone?: string;
-  name?: string;
-  auth: {
-    passwordHash?: string;
-    googleId?: string;
-    verified: boolean;
-  };
-  profile?: {
-    address?: {
-      street?: string;
-      city?: string;
-      state?: string;
-      zip?: string;
-      geo?: {
-        type?: string;
-        coordinates?: number[];
-      };
-    };
-    gstNumber?: string;
-    documents?: T[];
-  };
-  preferences?: Map<string, string>;
-  createdAt?: Date;
-  updatedAt?: Date;
-}
+// MongoDB-specific type
+type _User = IUser<Types.ObjectId>;
 
 // ---- Schema Definition ----
 const AddressSchema = new Schema(
@@ -54,29 +18,22 @@ const AddressSchema = new Schema(
       },
       coordinates: [Number],
     },
-  },
-  { _id: false }
+  }
 );
 
-const ProfileSchema = new Schema(
-  {
-    address: { type: AddressSchema },
-    gstNumber: { type: String },
-    documents: [{ type: Schema.Types.ObjectId, ref: "Media" }],
-  },
-  { _id: false }
-);
+const ProfileSchema = new Schema({
+  address: { type: AddressSchema },
+  gstNumber: { type: String },
+  documents: [{ type: Schema.Types.ObjectId, ref: "Media" }],
+});
 
-const AuthSchema = new Schema(
-  {
-    passwordHash: { type: String },
-    googleId: { type: String, index: true, sparse: true },
-    verified: { type: Boolean, default: false },
-  },
-  { _id: false }
-);
+const AuthSchema = new Schema({
+  passwordHash: { type: String },
+  googleId: { type: String, index: true, sparse: true },
+  verified: { type: Boolean, default: false },
+});
 
-const UserSchema: Schema<IUser> = new Schema<IUser>(
+const UserSchema: Schema<_User> = new Schema<_User>(
   {
     _id: { type: Schema.Types.ObjectId, auto: true },
     role: {
@@ -102,5 +59,5 @@ UserSchema.index({ "profile.address.geo": "2dsphere" });
 UserSchema.index({ role: 1, email: 1 }, { unique: false });
 
 // ---- Exported Model Factory ----
-export const user = (connection: Connection): Model<IUser> =>
-  connection.model<IUser>("User", UserSchema);
+export const user = (connection: Connection): Model<_User> =>
+  connection.model<_User>("User", UserSchema);

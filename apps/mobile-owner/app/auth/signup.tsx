@@ -1,4 +1,4 @@
-import SignUpScreen from '../../src/screens/Auth/SignUpScreen';
+import SignUpScreen from '../../src/screens/Auth/SignUp';
 
 export default SignUpScreen;
 

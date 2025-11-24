@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import ProductListScreen from './ProductListScreen';
-import ProductFormScreen from './ProductFormScreen';
+import ProductListScreen from './ProductList';
+import ProductFormScreen from './ProductForm';
 import { Product } from '../../types/product';
 
 const InventoryNavigator: React.FC = () => {
@@ -100,4 +100,3 @@ const InventoryNavigator: React.FC = () => {
 };
 
 export default InventoryNavigator;
-

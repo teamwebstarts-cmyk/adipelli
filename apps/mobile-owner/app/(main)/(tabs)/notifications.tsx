@@ -1,4 +1,4 @@
-import NotificationsScreen from '../../../src/screens/Notifications/NotificationsScreen';
+import NotificationsScreen from '../../../src/screens/Notifications';
 
 export default NotificationsScreen;
 

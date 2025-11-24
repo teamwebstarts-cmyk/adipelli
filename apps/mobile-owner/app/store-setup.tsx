@@ -1,4 +1,4 @@
-import StoreSetupScreen from '../src/screens/StoreSetup/StoreSetupScreen';
+import StoreSetupScreen from '../src/screens/StoreSetup';
 
 export default StoreSetupScreen;
 

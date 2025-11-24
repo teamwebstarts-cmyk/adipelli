@@ -1,4 +1,4 @@
-import CartScreen from '../../../src/screens/Cart/CartScreen';
+import CartScreen from '../../../src/screens/Cart';
 
 export default CartScreen;
 

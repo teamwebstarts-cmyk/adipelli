@@ -1,4 +1,4 @@
-import StoreVerificationScreen from '../src/screens/StoreVerification/StoreVerificationScreen';
+import StoreVerificationScreen from '../src/screens/StoreVerification';
 
 export default StoreVerificationScreen;
 

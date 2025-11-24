@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { authStyles as styles } from './styles';
+import { authStyles as styles } from '../styles';
 
 const OTPScreen: React.FC = () => {
   const [otp, setOtp] = useState(['', '', '', '']);

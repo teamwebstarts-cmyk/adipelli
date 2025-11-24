@@ -1,4 +1,4 @@
-import ForgotPasswordScreen from '../../src/screens/Auth/ForgotPasswordScreen';
+import ForgotPasswordScreen from '../../src/screens/Auth/ForgotPassword';
 
 export default ForgotPasswordScreen;
 

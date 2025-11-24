@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { authStyles as styles } from './styles';
+import { authStyles as styles } from '../styles';
 
 const SuccessScreen: React.FC = () => {
   const router = useRouter();

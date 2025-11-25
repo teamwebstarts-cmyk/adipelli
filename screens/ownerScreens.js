@@ -7237,7 +7237,7 @@ export default SelfCartSystem;
 
 
 
-Purchase History
+// Purchase History
 
 
 import React, { useState } from 'react';

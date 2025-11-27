@@ -1,6 +1,6 @@
 import { apiWithAuth } from './utils';
 import { memoizeFind, memoizeGet } from './cache';
-import {IInventory} from "@adipeli/shared-types/inventory"
+import {IInventory} from "@adipeli/shared-types/src/inventory"
 
 export class Inventory {
   private readonly mfind!: ReturnType<typeof memoizeFind<IInventory[]>>;

@@ -1,5 +1,5 @@
 import { Connection, Model, Schema, Types } from "mongoose";
-import {IUser, UserRole} from "@adipeli/shared-types/user"
+import {IUser, UserRole} from "@adipeli/shared-types/src/user"
 
 // MongoDB-specific type
 type _User = IUser<Types.ObjectId>;

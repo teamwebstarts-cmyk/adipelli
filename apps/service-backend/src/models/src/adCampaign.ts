@@ -1,5 +1,5 @@
 import { Connection, Model, Schema, Types } from "mongoose";
-import {IAdCampaign, AD_CAMPAIGN_STATUSES, AUDIENCE} from "@adipeli/shared-types/adCampaign"
+import {IAdCampaign, AD_CAMPAIGN_STATUSES, AUDIENCE} from "@adipeli/shared-types/src/adCampaign"
 
 // MongoDB-specific type
 type _AdCampaign = IAdCampaign<Types.ObjectId>;

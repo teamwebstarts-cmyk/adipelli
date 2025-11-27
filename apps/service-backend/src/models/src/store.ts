@@ -1,5 +1,5 @@
 import { Connection, Model, Schema, Types } from "mongoose";
-import {IStore, StoreStatus} from '@adipeli/shared-types/store'
+import {IStore, StoreStatus} from '@adipeli/shared-types/src/store'
 
 // MongoDB-specific type
 type _Store = IStore<Types.ObjectId>;

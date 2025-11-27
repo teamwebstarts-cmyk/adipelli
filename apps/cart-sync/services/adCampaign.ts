@@ -1,6 +1,6 @@
 import { apiWithAuth } from './utils';
 import { memoizeFind, memoizeGet } from './cache';
-import {IAdCampaign} from "@adipeli/shared-types/adCampaign"
+import {IAdCampaign} from "@adipeli/shared-types/src/adCampaign"
 
 export class AdCampaign {
   private readonly mfind!: ReturnType<typeof memoizeFind<IAdCampaign[]>>;

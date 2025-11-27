@@ -1,6 +1,6 @@
 import { apiWithAuth } from './utils';
 import { memoizeFind, memoizeGet } from './cache';
-import {IOrganization} from "@adipeli/shared-types/organization"
+import {IOrganization} from "@adipeli/shared-types/src/organization"
 
 export class Organization {
   private readonly mfind!: ReturnType<typeof memoizeFind<IOrganization[]>>;

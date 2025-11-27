@@ -1,5 +1,5 @@
 import { Connection, Model, Schema, Types } from "mongoose";
-import { IEvent, EVENT_TYPES } from "@adipeli/shared-types/event";
+import { IEvent, EVENT_TYPES } from "@adipeli/shared-types/src/event";
 
 // MongoDB-specific type
 type _Event = IEvent<Types.ObjectId>;

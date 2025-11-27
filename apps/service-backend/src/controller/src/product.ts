@@ -1,7 +1,7 @@
 import express, { Request, Response } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
-import { IProduct } from "@adipeli/shared-types/product";
+import { IProduct } from "@adipeli/shared-types/src/product";
 
 const router = express.Router();
 
@@ -14,11 +14,11 @@ const add = async (req: Request) => {
     brand, 
     price, 
     currency, 
-    sku, 
+    skuOrUPC, 
     barcode, 
     dimensions, 
     weight, 
-    variants, 
+    sizeOrVariant, 
     tags, 
     images, 
     seo, 
@@ -48,11 +48,11 @@ const add = async (req: Request) => {
     brand,
     price,
     currency: currency || "INR",
-    sku,
+    skuOrUPC,
     barcode,
     dimensions: dimensions || {},
     weight,
-    variants: variants || [],
+    sizeOrVariant: sizeOrVariant || [],
     tags: tags || [],
     images: images || [],
     seo: seo || {},

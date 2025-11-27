@@ -1,7 +1,7 @@
 import express, { Request, Response } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
-import { ICart, CartItemStatus } from "@adipeli/shared-types/cart";
+import { ICart, CartItemStatus } from "@adipeli/shared-types/src/cart";
 
 const router = express.Router();
 

@@ -1,5 +1,5 @@
 import { Connection, Model, Schema, Types } from "mongoose";
-import {INotification, NOTIFICATION_CHANNELS} from "@adipeli/shared-types/notification"
+import {INotification, NOTIFICATION_CHANNELS} from "@adipeli/shared-types/src/notification"
 
 // MongoDB-specific type
 type _Notification = INotification<Types.ObjectId>;

@@ -1,5 +1,5 @@
 import { Connection, Schema, Model } from "mongoose";
-import {IOrganization} from "@adipeli/shared-types/organization"
+import {IOrganization} from "@adipeli/shared-types/src/organization"
 
 const OrganizationSchema: Schema<IOrganization> = new Schema({
     _id: { type: Schema.Types.ObjectId, auto: true },

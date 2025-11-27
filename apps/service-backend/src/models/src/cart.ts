@@ -1,5 +1,5 @@
 import { Connection, Model, Schema, Types } from "mongoose";
-import {ICart, ICartItem, CartItemStatus} from "@adipeli/shared-types/cart"
+import {ICart, ICartItem, CartItemStatus} from "@adipeli/shared-types/src/cart"
 
 // MongoDB-specific types
 type _CartItem = ICartItem<Types.ObjectId>;

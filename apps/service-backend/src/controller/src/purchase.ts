@@ -1,7 +1,7 @@
 import express, { Request, Response } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
-import { IPurchase, PaymentType, PurchaseStatus } from "@adipeli/shared-types/purchase";
+import { IPurchase, PaymentType, PurchaseStatus } from "@adipeli/shared-types/src/purchase";
 
 const router = express.Router();
 

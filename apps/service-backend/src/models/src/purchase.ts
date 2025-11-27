@@ -1,5 +1,5 @@
 import { Connection, Model, Schema, Types } from "mongoose";
-import {PaymentType, PurchaseStatus, IPurchase} from "@adipeli/shared-types/purchase"
+import {PaymentType, PurchaseStatus, IPurchase} from "@adipeli/shared-types/src/purchase"
 // MongoDB-specific types
 type _Purchase = IPurchase<Types.ObjectId>;
 

@@ -1,5 +1,5 @@
 import { Connection, Model, Schema, Types } from "mongoose";
-import {IGeoLocation, IWarehouse} from "@adipeli/shared-types/warehouse"
+import {IGeoLocation, IWarehouse} from "@adipeli/shared-types/src/warehouse"
 
 // MongoDB-specific type
 type _Warehouse = IWarehouse<Types.ObjectId>;

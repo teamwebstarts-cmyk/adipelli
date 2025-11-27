@@ -9,8 +9,13 @@
     // See also https://aka.ms/tsconfig/module
     "target": "ES2022",
     "module": "NodeNext",
+    "rootDir": "src",
+    "outDir": "dist",
     "moduleResolution": "NodeNext",
     "types": [],
+        "paths": {
+      "*": ["./src/*", "../../node_modules/*"]
+    },
     // For nodejs:
     // "lib": ["esnext"],
     // "types": ["node"],

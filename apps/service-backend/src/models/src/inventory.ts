@@ -1,5 +1,5 @@
 import { Connection, Model, Schema, Types } from "mongoose";
-import {IInventory, InventoryStatus} from "@adipeli/shared-types/inventory"
+import {IInventory, InventoryStatus} from "@adipeli/shared-types/src/inventory"
 // MongoDB-specific type
 type _Inventory = IInventory<Types.ObjectId>;
 

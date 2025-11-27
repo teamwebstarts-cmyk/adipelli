@@ -1,5 +1,5 @@
 import { Connection, Model, Schema, Types } from "mongoose";
-import {ISession} from "@adipeli/shared-types/session"
+import {ISession} from "@adipeli/shared-types/src/session"
 
 // MongoDB-specific type
 type _Session = ISession<Types.ObjectId>;

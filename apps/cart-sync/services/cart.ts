@@ -1,6 +1,6 @@
 import { apiWithAuth } from './utils';
 import { memoizeFind, memoizeGet } from './cache';
-import {ICart} from "@adipeli/shared-types/cart"
+import {ICart} from "@adipeli/shared-types/src/cart"
 
 export class Cart {
   private readonly mfind!: ReturnType<typeof memoizeFind<ICart[]>>;

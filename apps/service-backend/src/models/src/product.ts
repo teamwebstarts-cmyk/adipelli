@@ -1,5 +1,5 @@
 import { Connection, Model, Schema, Types } from "mongoose";
-import {IProduct} from "@adipeli/shared-types/product"
+import {IProduct ,ProductCategory} from "@adipeli/shared-types/src/product"
 
 // MongoDB-specific type
 type _Product = IProduct<Types.ObjectId>;
@@ -11,10 +11,6 @@ const DimensionsSchema = new Schema({
   d: { type: Number },
 });
 
-const VariantSchema = new Schema({
-  key: { type: String },
-  value: { type: String },
-});
 
 const SeoSchema = new Schema({
   keywords: [{ type: String }],
@@ -33,15 +29,15 @@ const ProductSchema: Schema<_Product> = new Schema<_Product>(
     productId: { type: String, index: true, unique: true },
     name: { type: String, required: true },
     description: { type: String },
-    category: { type: String, index: true },
+    category: { type: String, enum: Object.values(ProductCategory), required:true},
     brand: { type: String },
-    price: { type: Number, required: true },
+    price: { type: Number},
     currency: { type: String, default: "INR" },
-    sku: { type: String },
+    skuOrUPC: { type: String },
     barcode: { type: String },
     dimensions: { type: DimensionsSchema },
     weight: { type: Number },
-    variants: [{ type: VariantSchema }],
+    sizeOrVariant: [{ type: String }],
     tags: [{ type: String }],
     images: [{ type: Schema.Types.ObjectId, ref: "Media" }],
     seo: { type: SeoSchema },

@@ -1,16 +1,10 @@
 {
   "name": "@adipeli/shared-types",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "types shared between frontend and server",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "packageManager": "pnpm@10.21.0",
-  "devDependencies": {
-    "typescript": "^5.9.3"
+    "build": "tsc"
   }
 }

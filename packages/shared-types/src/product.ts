@@ -1,14 +1,33 @@
+// ---- Enums ----
+export enum ProductCategory {
+  Drinks = "Drinks",
+  Snacks = "Snacks",
+  Candy = "Candy",
+  BakeryPackaged = "BakeryPackaged",
+  Frozen = "Frozen",
+  OTCMed = "OTCMed",
+  PersonalCare = "PersonalCare",
+  Household = "Household",
+  Automotive = "Automotive",
+  TobaccoAlternatives = "TobaccoAlternatives",
+  HotFoods = "HotFoods",
+  AlcoholModerate = "AlcoholModerate",
+  Cigarettes = "Cigarettes",
+  Others ="Others"
+}
+
 // ---- Interfaces ----
 export interface IProduct<_Id = string> {
   _id: _Id;
   productId: string;
   name: string;
   description?: string;
-  category?: string;
+  category: ProductCategory;
+  sizeOrVariant?:string;
   brand?: string;
-  price: number;
-  currency: string;
-  sku?: string;
+  price?: number;
+  currency?: string;
+  skuOrUPC?: string;
   barcode?: string;
   dimensions?: {
     w?: number;

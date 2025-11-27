@@ -3,7 +3,7 @@
   import Crypt from "../../utils/src/crypt";
   import { authTokenizer } from "../../auth/src/tokenizers";
   import { json } from "../../middleware/src/middlewareFactory";
-  import {IUser, UserRole } from "@adipeli/shared-types/user";
+  import {IUser, UserRole } from "@adipeli/shared-types/src/user";
   const crypt = new Crypt();
   const router = express.Router();
 

@@ -1,5 +1,5 @@
 import { apiWithAuth, apiWithoutAuth } from "./utils";
-import {IUser, AuthType} from "@adipeli/shared-types/user"
+import {IUser, AuthType} from "@adipeli/shared-types/src/user"
 
 export class User {
   constructor(private readonly mountPath: string) {}

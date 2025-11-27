@@ -1,6 +1,6 @@
 import { apiWithAuth } from './utils';
 import { memoizeFind, memoizeGet } from './cache';
-import {IEvent} from "@adipeli/shared-types/event"
+import {IEvent} from "@adipeli/shared-types/src/event"
 
 export class Event {
   private readonly mfind!: ReturnType<typeof memoizeFind<IEvent[]>>;

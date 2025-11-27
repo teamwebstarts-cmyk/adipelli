@@ -1,6 +1,6 @@
 import { apiWithAuth } from './utils';
 import { memoizeFind, memoizeGet } from './cache';
-import {INotification} from "@adipeli/shared-types/notification"
+import {INotification} from "@adipeli/shared-types/src/notification"
 
 export class Notification {
   private readonly mfind!: ReturnType<typeof memoizeFind<INotification[]>>;

@@ -1,31 +1,14 @@
 import React from 'react';
-import { Platform } from 'react-native';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import BottomNavigation from '../../../components/bottom-navigation';
 
 export default function TabLayout() {
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: '#7C3AED',
-        tabBarInactiveTintColor: '#9CA3AF',
-        tabBarStyle: {
-          backgroundColor: '#FFFFFF',
-          borderTopWidth: 0,
-          paddingBottom: Platform.OS === 'ios' ? 20 : 10,
-          paddingTop: 12,
-          height: Platform.OS === 'ios' ? 88 : 70,
-          elevation: 20,
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: -8 },
-          shadowOpacity: 0.15,
-          shadowRadius: 12,
-        },
-        tabBarShowLabel: false, // Hide labels - original design has no text labels
-        tabBarIconStyle: {
-          marginTop: 4,
-        },
+        tabBar: props => <BottomNavigation {...props} />,
       }}
     >
       <Tabs.Screen

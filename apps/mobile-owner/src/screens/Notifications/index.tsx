@@ -1,24 +1,20 @@
-import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  ScrollView,
-  SafeAreaView,
-  StatusBar,
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useState, useEffect } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, Animated, Dimensions, StatusBar } from 'react-native';
+import { AlertCircle, Package, TrendingUp, ShoppingCart, X, Bell, Sparkles, Zap } from 'lucide-react-native';
 import { styles } from './styles';
+
+const { width } = Dimensions.get('window');
 
 interface NotificationItem {
   id: number;
-  type: 'low-stock' | 'offer' | 'reorder' | 'order';
+  type: 'low-stock' | 'offer' | 'reorder';
   title: string;
   message: string;
   time: string;
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: 'alert' | 'package' | 'trending' | 'cart';
   color: string;
   bgColor: string;
+  accentColor: string;
 }
 
 const NotificationsScreen: React.FC = () => {
@@ -27,21 +23,23 @@ const NotificationsScreen: React.FC = () => {
       id: 1,
       type: 'low-stock',
       title: 'Low Stock Alert',
-      message: 'Wireless Headphones - Only 12 units left',
+      message: 'Wireless Headphones - Only 20 units left',
       time: '2 hours ago',
-      icon: 'warning',
-      color: '#EF4444',
-      bgColor: '#FEE2E2',
+      icon: 'alert',
+      color: '#FF6B6B',
+      bgColor: '#FFE5E5',
+      accentColor: '#FF8E8E',
     },
     {
       id: 2,
-      type: 'order',
-      title: 'New Order Received',
-      message: 'Order #ORD-1234 has been placed',
+      type: 'low-stock',
+      title: 'Critical Stock Level',
+      message: 'Smart Watch Pro - Only 14 units remaining',
       time: '3 hours ago',
-      icon: 'cart',
-      color: '#10B981',
-      bgColor: '#D1FAE5',
+      icon: 'alert',
+      color: '#FF6B6B',
+      bgColor: '#FFE5E5',
+      accentColor: '#FF8E8E',
     },
     {
       id: 3,
@@ -49,9 +47,10 @@ const NotificationsScreen: React.FC = () => {
       title: 'Special Promotion',
       message: 'Get 20% off on bulk orders of Electronics',
       time: '5 hours ago',
-      icon: 'pricetag',
-      color: '#F59E0B',
-      bgColor: '#FEF3C7',
+      icon: 'trending',
+      color: '#4CAF50',
+      bgColor: '#E8F5E9',
+      accentColor: '#66BB6A',
     },
     {
       id: 4,
@@ -59,113 +58,214 @@ const NotificationsScreen: React.FC = () => {
       title: 'Reorder Reminder',
       message: 'Time to restock Wireless Headphones based on sales trend',
       time: '1 day ago',
-      icon: 'refresh',
+      icon: 'package',
       color: '#7C3AED',
       bgColor: '#F3E8FF',
+      accentColor: '#9333EA',
     },
     {
       id: 5,
-      type: 'low-stock',
-      title: 'Critical Stock Level',
-      message: 'Smart Watch Pro - Only 5 units remaining',
+      type: 'offer',
+      title: 'Seasonal Sale Opportunity',
+      message: 'Smart watches trending up - Consider promotional pricing',
       time: '1 day ago',
-      icon: 'warning',
-      color: '#EF4444',
-      bgColor: '#FEE2E2',
+      icon: 'trending',
+      color: '#4CAF50',
+      bgColor: '#E8F5E9',
+      accentColor: '#66BB6A',
+    },
+    {
+      id: 6,
+      type: 'reorder',
+      title: 'Stock Suggestion',
+      message: 'Based on demand, consider ordering 50 more headphone units',
+      time: '2 days ago',
+      icon: 'cart',
+      color: '#7C3AED',
+      bgColor: '#F3E8FF',
+      accentColor: '#9333EA',
     },
   ]);
+
+  const getIcon = (type: NotificationItem['icon']) => {
+    switch (type) {
+      case 'alert':
+        return AlertCircle;
+      case 'package':
+        return Package;
+      case 'trending':
+        return TrendingUp;
+      case 'cart':
+        return ShoppingCart;
+      default:
+        return Bell;
+    }
+  };
 
   const dismissNotification = (id: number) => {
     setNotifications(notifications.filter(notif => notif.id !== id));
   };
 
-  const NotificationCard: React.FC<{ item: NotificationItem }> = ({ item }) => (
-    <View style={styles.notificationCard}>
-      <View style={[styles.accentBar, { backgroundColor: item.color }]} />
-      
-      <View style={[styles.iconContainer, { backgroundColor: item.bgColor }]}>
-        <Ionicons name={item.icon} size={24} color={item.color} />
-      </View>
-      
-      <View style={styles.contentContainer}>
-        <View style={styles.headerRow}>
-          <Text style={styles.title}>{item.title}</Text>
-          <TouchableOpacity 
-            onPress={() => dismissNotification(item.id)} 
-            style={styles.dismissBtn}
-          >
-            <Ionicons name="close" size={20} color="#9CA3AF" />
-          </TouchableOpacity>
+  const NotificationCard: React.FC<{ item: NotificationItem; index: number }> = ({ item, index }) => {
+    const [panX] = useState(new Animated.Value(0));
+    const [scaleAnim] = useState(new Animated.Value(0));
+    const IconComponent = getIcon(item.icon);
+
+    useEffect(() => {
+      Animated.spring(scaleAnim, {
+        toValue: 1,
+        delay: index * 80,
+        tension: 65,
+        friction: 8,
+        useNativeDriver: true,
+      }).start();
+    }, [index, scaleAnim]);
+
+    const handleDismiss = () => {
+      Animated.parallel([
+        Animated.timing(panX, {
+          toValue: -width,
+          duration: 350,
+          useNativeDriver: true,
+        }),
+        Animated.timing(scaleAnim, {
+          toValue: 0,
+          duration: 250,
+          useNativeDriver: true,
+        }),
+      ]).start(() => dismissNotification(item.id));
+    };
+
+    return (
+      <Animated.View
+        style={[
+          styles.notificationCard,
+          {
+            transform: [{ translateX: panX }, { scale: scaleAnim }],
+            opacity: scaleAnim,
+          },
+        ]}
+      >
+        <View style={[styles.accentBar, { backgroundColor: item.color }]} />
+        <View style={[styles.iconContainer, { backgroundColor: item.bgColor }]}>
+          <IconComponent size={26} color={item.color} strokeWidth={2.5} />
         </View>
-        <Text style={styles.message}>{item.message}</Text>
-        <View style={styles.timeRow}>
-          <View style={[styles.timeDot, { backgroundColor: item.color }]} />
-          <Text style={styles.time}>{item.time}</Text>
+
+        <View style={styles.contentContainer}>
+          <View style={styles.headerRow}>
+            <Text style={styles.title}>{item.title}</Text>
+            <TouchableOpacity onPress={handleDismiss} style={styles.dismissBtn} activeOpacity={0.6}>
+              <X size={20} color="#9CA3AF" strokeWidth={2.5} />
+            </TouchableOpacity>
+          </View>
+          <Text style={styles.message}>{item.message}</Text>
+          <View style={styles.timeRow}>
+            <View style={[styles.timeDot, { backgroundColor: item.accentColor }]} />
+            <Text style={styles.time}>{item.time}</Text>
+          </View>
         </View>
-      </View>
-    </View>
-  );
+      </Animated.View>
+    );
+  };
+
+  const unreadCount = notifications.length;
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
-      
-      <View style={styles.container}>
-      
+
       <View style={styles.header}>
-        <View style={styles.headerContent}>
+        <View style={styles.headerTop}>
           <View>
             <View style={styles.titleRow}>
               <Text style={styles.headerTitle}>Notifications</Text>
-              <Ionicons name="sparkles" size={18} color="#FCD34D" style={{ marginLeft: 8 }} />
+              <View style={styles.sparkleIcon}>
+                <Sparkles size={18} color="#FCD34D" fill="#FCD34D" />
+              </View>
             </View>
-            <Text style={styles.headerSubtitle}>
-              {notifications.length} unread • Quick Actions
-            </Text>
+            <Text style={styles.headerSubtitle}>{unreadCount} unread • Quick Actions</Text>
           </View>
-          <TouchableOpacity style={styles.bellContainer}>
-            <Ionicons name="notifications" size={24} color="#fff" />
-            {notifications.length > 0 && (
+          <TouchableOpacity style={styles.bellContainer} activeOpacity={0.7}>
+            <Bell size={24} color="#fff" strokeWidth={2.5} />
+            {unreadCount > 0 && (
               <View style={styles.badge}>
-                <Text style={styles.badgeText}>{notifications.length}</Text>
+                <Text style={styles.badgeText}>{unreadCount}</Text>
               </View>
             )}
           </TouchableOpacity>
         </View>
       </View>
 
-      <ScrollView 
+      <ScrollView
         style={styles.scrollView}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Ionicons name="flash" size={18} color="#7C3AED" />
+            <Zap size={18} color="#7C3AED" fill="#7C3AED" />
             <Text style={styles.sectionTitle}>Recent Alerts</Text>
           </View>
-          
+
           {notifications.length > 0 ? (
-            <View>
-              {notifications.map((item) => (
-                <NotificationCard key={item.id} item={item} />
-              ))}
-            </View>
+            notifications.map((item, index) => <NotificationCard key={item.id} item={item} index={index} />)
           ) : (
-            <View style={styles.emptyContainer}>
-              <Ionicons name="checkmark-circle-outline" size={64} color="#D1D5DB" />
-              <Text style={styles.emptyTitle}>All Caught Up!</Text>
-              <Text style={styles.emptySubtitle}>
-                No new notifications at the moment
+            <View style={styles.emptyState}>
+              <View style={styles.emptyIconBg}>
+                <Bell size={52} color="#7C3AED" strokeWidth={2} />
+              </View>
+              <Text style={styles.emptyText}>All Clear!</Text>
+              <Text style={styles.emptySubtext}>
+                You're all caught up! We'll notify you of important updates.
               </Text>
             </View>
           )}
         </View>
-        
-        <View style={{ height: 100 }} />
+
+        <View style={styles.smartSuggestions}>
+          <View style={styles.sectionHeader}>
+            <Sparkles size={18} color="#7C3AED" fill="#7C3AED" />
+            <Text style={styles.sectionTitle}>Smart Suggestions</Text>
+          </View>
+
+          <View style={[styles.suggestionCard, styles.purpleSuggestion]}>
+            <View style={styles.suggestionIconContainer}>
+              <View style={styles.suggestionIconBg}>
+                <TrendingUp size={22} color="#7C3AED" strokeWidth={2.5} />
+              </View>
+            </View>
+            <View style={styles.suggestionContent}>
+              <Text style={styles.suggestionTitle}>Peak Season Approaching</Text>
+              <Text style={styles.suggestionText}>Historical data shows 40% sales increase in electronics next month</Text>
+            </View>
+          </View>
+
+          <View style={[styles.suggestionCard, styles.blueSuggestion]}>
+            <View style={styles.suggestionIconContainer}>
+              <View style={[styles.suggestionIconBg, { backgroundColor: '#DBEAFE' }]}>
+                <Package size={22} color="#3B82F6" strokeWidth={2.5} />
+              </View>
+            </View>
+            <View style={styles.suggestionContent}>
+              <Text style={styles.suggestionTitle}>Optimize Inventory</Text>
+              <Text style={styles.suggestionText}>Consider bundling slow-moving items with bestsellers</Text>
+            </View>
+          </View>
+
+          <View style={[styles.suggestionCard, styles.greenSuggestion]}>
+            <View style={styles.suggestionIconContainer}>
+              <View style={[styles.suggestionIconBg, { backgroundColor: '#D1FAE5' }]}>
+                <Sparkles size={22} color="#10B981" strokeWidth={2.5} />
+              </View>
+            </View>
+            <View style={styles.suggestionContent}>
+              <Text style={styles.suggestionTitle}>Revenue Opportunity</Text>
+              <Text style={styles.suggestionText}>Create combo offers: Headphones + Watch = 15% more revenue</Text>
+            </View>
+          </View>
+        </View>
       </ScrollView>
-      </View>
-    </SafeAreaView>
+    </View>
   );
 };
 

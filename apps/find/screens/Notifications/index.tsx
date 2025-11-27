@@ -286,6 +286,7 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F9FAFB',
+    paddingBottom:80
   },
   header: {
     backgroundColor: '#7C3AED',

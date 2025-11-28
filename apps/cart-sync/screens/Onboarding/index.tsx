@@ -13,6 +13,10 @@ import {
 
 const { width, height } = Dimensions.get("window");
 import { useNavigation } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
+
+type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
 // Custom Icon Components (since lucide-react doesn't work in React Native)
 const PackageIcon = ({ size = 70, color = "#8B7FFF" }) => (
@@ -174,9 +178,9 @@ const ChevronRightIcon = ({ size = 32, color = "#FFFFFF" }) => (
 
 const OnboardingScreen = () => {
   const [currentIndex, setCurrentIndex] = useState(0);
-  const scrollViewRef = useRef(null);
+  const scrollViewRef = useRef<any>(null);
   const fadeAnim = useRef(new Animated.Value(1)).current;
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavProp>();
 
   const slides = [
     {
@@ -244,10 +248,10 @@ const OnboardingScreen = () => {
   const handleGetStarted = () => {
     console.log("Get Started pressed!");
     // Navigate to main app screen
-    navigation.navigate("Auth");
+    navigation.navigate("sign-in");
   };
 
-  const renderIcon = (iconType, color) => {
+  const renderIcon = (iconType:string, color:string) => {
     switch (iconType) {
       case "package":
         return <PackageIcon size={70} color={color} />;

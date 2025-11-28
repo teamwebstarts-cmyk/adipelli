@@ -13,8 +13,15 @@ if (!DEFAULT_CLIENT_URL) {
     process.exit(1);
 }
 
+
 const app = express();
-app.use(cors());
+// app.use(cors());
+
+app.use(cors({
+  origin: '*',
+  credentials: false
+}));
+
 app.use(express.json());
 
 // Connect to the database
@@ -56,5 +63,5 @@ app.get("/health", (req, res) => res.json({ status: "ok" }));
 
 
 // Start the server
-const PORT = process.env.PORT || 4000;
+const PORT = config("PORT") || 4000;
 app.listen(PORT, () => console.log(`Server running on http://localhost:${PORT}`));

@@ -8,7 +8,14 @@
   const router = express.Router();
 
   const add = async (req: Request) => {
-    const { role, email, phone, name, password, googleId, profile } = req.body;
+    const { userDetails } = req.body;
+    // const { role, email, phone, name, password, googleId, profile } = req.body;
+
+    console.log("userDetails", userDetails)
+    const { role, email, phone, name, profile, auth } = userDetails;
+
+    const password = auth?.password;
+    const googleId = auth?.googleId;
     const User = (req as any).models.user;
 
     // Validate required fields
@@ -261,7 +268,7 @@
     return { message: "User deleted successfully", _id: id };
   };
 
-  router.post("/", json(add)); 
+  // router.post("/", json(add)); 
   router.post("/bulk", json(bulkAdd)); 
   router.get("/", json(find)); 
   router.get("/:id", json(get)); 

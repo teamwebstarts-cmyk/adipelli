@@ -5004,3 +5004,664 @@ const styles = StyleSheet.create({
 });
 
 export default AuthScreens;
+
+
+
+// prodcut details screen 
+
+
+import React from 'react';
+import {
+  View,
+  Text,
+  ScrollView,
+  TouchableOpacity,
+  StyleSheet,
+  StatusBar,
+  Dimensions,
+} from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Feather, MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
+
+const { width } = Dimensions.get('window');
+
+const ProductDetailsScreen = () => {
+  const product = {
+    name: 'Wireless Headphones Pro',
+    price: 149.99,
+    originalPrice: 199.99,
+    rating: 4.8,
+    reviews: 234,
+    category: 'Electronics',
+    inStock: true,
+    stockCount: 20,
+    sku: 'WHP-2024-001',
+    brand: 'AudioTech',
+    description: 'Premium wireless headphones with active noise cancellation, superior sound quality, and up to 30 hours of battery life. Perfect for music lovers and professionals seeking the ultimate audio experience.',
+    size: 'Medium',
+    color: 'Matte Black',
+    specifications: [
+      { label: 'Battery Life', value: '30 hours', icon: 'battery-charging' },
+      { label: 'Weight', value: '250g', icon: 'scale-outline' },
+      { label: 'Warranty', value: '2 years', icon: 'shield-checkmark' },
+      { label: 'Range', value: '10 meters', icon: 'wifi' }
+    ],
+    features: [
+      'Active Noise Cancellation',
+      'Premium Sound Quality',
+      'Long Battery Life',
+      'Comfortable Design',
+      'Bluetooth 5.0',
+      'Fast Charging'
+    ]
+  };
+
+  return (
+    <View style={styles.container}>
+      <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
+      
+      {/* Header - Purple Background */}
+      <LinearGradient
+        colors={['#8B5CF6', '#7C3AED']}
+        style={styles.header}
+      >
+        <View style={styles.headerContent}>
+          <TouchableOpacity style={styles.backButton}>
+            <Feather name="arrow-left" size={24} color="#FFFFFF" />
+          </TouchableOpacity>
+          <View style={styles.headerCenter}>
+            <Text style={styles.headerTitle}>Product Details</Text>
+          </View>
+          <View style={styles.headerSpacer} />
+        </View>
+      </LinearGradient>
+
+      <ScrollView 
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+      >
+        {/* Store Info Card */}
+        <View style={styles.storeCard}>
+          <LinearGradient
+            colors={['rgba(139, 92, 246, 0.08)', 'rgba(167, 139, 250, 0.04)']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.storeGradient}
+          >
+            <View style={styles.storeContent}>
+              <View>
+                <Text style={styles.storeName}>TechStore Downtown</Text>
+                <View style={styles.storeMetrics}>
+                  <View style={styles.metricItem}>
+                    <Feather name="map-pin" size={12} color="#8B5CF6" />
+                    <Text style={styles.metricText}>0.5 mi away</Text>
+                  </View>
+                  <View style={styles.metricDivider} />
+                  <View style={styles.metricItem}>
+                    <Feather name="clock" size={12} color="#8B5CF6" />
+                    <Text style={styles.metricText}>5 min drive</Text>
+                  </View>
+                </View>
+              </View>
+              <View style={styles.statusContainer}>
+                <View style={styles.statusDot} />
+                <Text style={styles.statusText}>Open</Text>
+              </View>
+            </View>
+          </LinearGradient>
+        </View>
+
+        {/* Hero Product Image */}
+        <View style={styles.heroSection}>
+          <LinearGradient
+            colors={['#8B5CF6', '#A78BFA', '#C4B5FD']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.heroGradient}
+          >
+            <View style={styles.heroInner}>
+              <View style={styles.floatingBadge}>
+                <View style={styles.badgeDot} />
+                <Text style={styles.badgeText}>In Stock</Text>
+              </View>
+              <View style={styles.discountBadge}>
+                <Text style={styles.discountText}>25% OFF</Text>
+              </View>
+              <MaterialCommunityIcons name="headphones" size={140} color="#FFFFFF" />
+            </View>
+          </LinearGradient>
+        </View>
+
+        {/* Product Info Section */}
+        <View style={styles.infoSection}>
+          {/* Category & SKU */}
+          <View style={styles.topMeta}>
+            <View style={styles.categoryBadge}>
+              <Text style={styles.categoryText}>{product.category}</Text>
+            </View>
+            <Text style={styles.skuText}>SKU: {product.sku}</Text>
+          </View>
+          
+          {/* Product Title & Brand */}
+          <View style={styles.titleSection}>
+            <Text style={styles.productTitle}>{product.name}</Text>
+            <Text style={styles.brandText}>by {product.brand}</Text>
+          </View>
+          
+          {/* Rating Bar */}
+          <View style={styles.ratingContainer}>
+            <View style={styles.ratingBox}>
+              <Ionicons name="star" size={16} color="#F59E0B" />
+              <Text style={styles.ratingValue}>{product.rating}</Text>
+            </View>
+            <Text style={styles.ratingReviews}>({product.reviews} reviews)</Text>
+            <View style={styles.stockBadge}>
+              <Feather name="package" size={12} color="#059669" />
+              <Text style={styles.stockText}>{product.stockCount} units</Text>
+            </View>
+          </View>
+
+          {/* Price Card */}
+          <LinearGradient
+            colors={['#F9FAFB', '#FFFFFF']}
+            style={styles.priceCard}
+          >
+            <View>
+              <Text style={styles.priceLabel}>Price</Text>
+              <View style={styles.priceRow}>
+                <Text style={styles.priceValue}>${product.price}</Text>
+                <Text style={styles.originalPrice}>${product.originalPrice}</Text>
+              </View>
+            </View>
+            <View style={styles.savingsBox}>
+              <Text style={styles.savingsText}>Save ${(product.originalPrice - product.price).toFixed(2)}</Text>
+            </View>
+          </LinearGradient>
+
+          {/* Size & Color Info */}
+          <View style={styles.infoRow}>
+            <View style={styles.infoCard}>
+              <Text style={styles.infoLabel}>Size</Text>
+              <Text style={styles.infoValue}>{product.size}</Text>
+            </View>
+            <View style={styles.infoCard}>
+              <Text style={styles.infoLabel}>Color</Text>
+              <Text style={styles.infoValue}>{product.color}</Text>
+            </View>
+          </View>
+
+          {/* About Product */}
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>About Product</Text>
+            <View style={styles.descriptionBox}>
+              <Text style={styles.description}>{product.description}</Text>
+            </View>
+          </View>
+
+          {/* Specifications */}
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Specifications</Text>
+            <View style={styles.specsGrid}>
+              {product.specifications.map((spec, index) => (
+                <View key={index} style={styles.specCard}>
+                  <View style={styles.specIconBox}>
+                    <Ionicons name={spec.icon} size={24} color="#8B5CF6" />
+                  </View>
+                  <Text style={styles.specValue}>{spec.value}</Text>
+                  <Text style={styles.specLabel}>{spec.label}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+
+          {/* Key Features */}
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Key Features</Text>
+            <View style={styles.featuresContainer}>
+              {product.features.map((feature, index) => (
+                <View key={index} style={styles.featureItem}>
+                  <View style={styles.featureIcon}>
+                    <Feather name="check" size={14} color="#FFFFFF" />
+                  </View>
+                  <Text style={styles.featureText}>{feature}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        </View>
+
+        <View style={styles.bottomSpacer} />
+      </ScrollView>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#F9FAFB',
+  },
+  scrollContent: {
+    paddingBottom: 20,
+  },
+  header: {
+    paddingTop: 50,
+    paddingBottom: 24,
+    paddingHorizontal: 20,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
+  },
+  headerContent: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+  },
+  backButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerCenter: {
+    flex: 1,
+    alignItems: 'center',
+    paddingHorizontal: 16,
+  },
+  headerTitle: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    letterSpacing: -0.5,
+    marginBottom: 4,
+  },
+  headerSubtitle: {
+    fontSize: 13,
+    color: 'rgba(255, 255, 255, 0.85)',
+    fontWeight: '500',
+  },
+  headerSpacer: {
+    width: 44,
+  },
+  storeCard: {
+    marginHorizontal: 20,
+    marginTop: 20,
+    marginBottom: 20,
+    borderRadius: 16,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(139, 92, 246, 0.15)',
+  },
+  storeGradient: {
+    padding: 16,
+  },
+  storeContent: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  storeName: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 6,
+  },
+  storeMetrics: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  metricItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  metricText: {
+    fontSize: 12,
+    color: '#6B7280',
+    fontWeight: '500',
+    marginLeft: 4,
+  },
+  metricDivider: {
+    width: 3,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: '#D1D5DB',
+    marginHorizontal: 8,
+  },
+  statusContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ECFDF5',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 12,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#10B981',
+    marginRight: 6,
+  },
+  statusText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#059669',
+  },
+  heroSection: {
+    marginHorizontal: 20,
+    marginBottom: 24,
+    borderRadius: 24,
+    overflow: 'hidden',
+    elevation: 8,
+    shadowColor: '#8B5CF6',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.25,
+    shadowRadius: 16,
+  },
+  heroGradient: {
+    padding: 40,
+  },
+  heroInner: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  floatingBadge: {
+    position: 'absolute',
+    top: -15,
+    right: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.98)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+  },
+  badgeDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#10B981',
+    marginRight: 6,
+  },
+  badgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#059669',
+  },
+  discountBadge: {
+    position: 'absolute',
+    top: -15,
+    left: 0,
+    backgroundColor: '#EF4444',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+  },
+  discountText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  infoSection: {
+    paddingHorizontal: 20,
+  },
+  topMeta: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  categoryBadge: {
+    backgroundColor: '#EDE9FE',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  categoryText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#7C3AED',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  skuText: {
+    fontSize: 12,
+    color: '#9CA3AF',
+    fontWeight: '500',
+  },
+  titleSection: {
+    marginBottom: 12,
+  },
+  productTitle: {
+    fontSize: 26,
+    fontWeight: '800',
+    color: '#111827',
+    marginBottom: 4,
+    letterSpacing: -0.5,
+  },
+  brandText: {
+    fontSize: 14,
+    color: '#6B7280',
+    fontWeight: '500',
+  },
+  ratingContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 20,
+    flexWrap: 'wrap',
+  },
+  ratingBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFBEB',
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 8,
+    marginRight: 8,
+    borderWidth: 1,
+    borderColor: '#FEF3C7',
+  },
+  ratingValue: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#92400E',
+    marginLeft: 4,
+  },
+  ratingReviews: {
+    fontSize: 12,
+    color: '#9CA3AF',
+    fontWeight: '500',
+    marginRight: 8,
+  },
+  stockBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ECFDF5',
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 8,
+    gap: 4,
+  },
+  stockText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#059669',
+    marginLeft: 4,
+  },
+  priceCard: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 18,
+    borderRadius: 16,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  priceLabel: {
+    fontSize: 11,
+    color: '#6B7280',
+    fontWeight: '600',
+    marginBottom: 4,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  priceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  priceValue: {
+    fontSize: 32,
+    fontWeight: '800',
+    color: '#8B5CF6',
+    letterSpacing: -1,
+  },
+  originalPrice: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#9CA3AF',
+    textDecorationLine: 'line-through',
+  },
+  savingsBox: {
+    backgroundColor: '#ECFDF5',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  savingsText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#059669',
+  },
+  infoRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 24,
+  },
+  infoCard: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  infoLabel: {
+    fontSize: 11,
+    color: '#6B7280',
+    fontWeight: '600',
+    marginBottom: 6,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  infoValue: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  section: {
+    marginBottom: 28,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 14,
+    letterSpacing: -0.3,
+  },
+  descriptionBox: {
+    backgroundColor: '#FFFFFF',
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  description: {
+    fontSize: 14,
+    color: '#4B5563',
+    lineHeight: 22,
+    fontWeight: '400',
+  },
+  specsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  specCard: {
+    width: (width - 52) / 2,
+    backgroundColor: '#FFFFFF',
+    padding: 16,
+    borderRadius: 16,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  specIconBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#F5F3FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10,
+  },
+  specValue: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#111827',
+    marginBottom: 4,
+  },
+  specLabel: {
+    fontSize: 11,
+    color: '#6B7280',
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  featuresContainer: {
+    gap: 10,
+  },
+  featureItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  featureIcon: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#8B5CF6',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  featureText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#374151',
+    flex: 1,
+  },
+  bottomSpacer: {
+    height: 20,
+  },
+});
+
+export default ProductDetailsScreen;

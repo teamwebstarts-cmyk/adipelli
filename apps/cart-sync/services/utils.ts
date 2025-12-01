@@ -119,7 +119,7 @@ class Session {
 export const session = new Session();
 
 // API Base URL - Backend runs on port 8000 by default
-export const apiBaseUrl = "http://192.168.1.8:8000/api/v1/";
+export const apiBaseUrl = "http://192.168.1.6:8000/api/v1/";
 
 export function showErrorToast(
   errorCode: "403" | "500",
@@ -207,12 +207,18 @@ export function makeApi(
   } else {
     console.log("[makeApi] Adding response interceptor for no-auth API");
 
-    // Add request interceptor to log requests
+    // Add request interceptor to log requests and REMOVE any auth headers
     api.interceptors.request.use(
       (config: any) => {
+        // COMPLETELY REMOVE Authorization header to prevent any auth checks
+        if (config.headers) {
+          delete config.headers['Authorization'];
+          delete config.headers['authorization'];
+        }
         console.log("[API Request (no auth)] URL:", config.baseURL + config.url, "Method:", config.method);
         console.log("[API Request (no auth)] Data:", config.data);
         console.log("[API Request (no auth)] Params:", config.params);
+        console.log("[API Request (no auth)] Headers (auth removed):", config.headers);
         return config;
       },
       (error: AxiosError) => {

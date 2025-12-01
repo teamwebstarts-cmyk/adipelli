@@ -80,54 +80,41 @@ export function addGoogleStrategy(name: string, callbackUrl: string) {
 export function addJWTStrategy(models: Models) {
   const User = models.user;
 
+  // TEMPORARILY DISABLED - No auth required for now
+  // Create a custom JWT extractor that always returns a dummy token to prevent Passport from failing
+  const customJwtExtractor = (req: any) => {
+    // Try to extract real token first
+    const realToken = ExtractJwt.fromAuthHeaderAsBearerToken()(req);
+    if (realToken) {
+      return realToken;
+    }
+    // If no token, return a dummy token to prevent Passport from failing
+    // Passport will try to verify it, but our strategy will bypass the verification
+    logger.info('[JWT Strategy] No token found - using dummy token to bypass auth');
+    return 'dummy-token-for-bypass';
+  };
+
   const jwtOptions = {
-    jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
+    jwtFromRequest: customJwtExtractor,
     secretOrKey: config('AUTH_JWT_SECRET'),
+    passReqToCallback: true as const,
   };
 
   passport.use(
-    new JwtStrategy(jwtOptions, async (jwtPayload, done) => {
-      try {
-        // Decrypt the JWT payload
-        const payload = accessTokenizer.decrypt(jwtPayload.data);
-
-        // Extract sessionId from token
-        const { sessionId } = payload;
-
-        // If sessionId is not in the token, reject the authentication
-        if (!sessionId) {
-          return done(null, false, { message: 'Invalid session: Missing session ID' });
-        }
-
-        // Get the session from the store (non-async for compatibility)
-        const session = await getSession(sessionId);
-        if (!session) {
-          return done(null, false, { 
-            message: 'Session expired or logged out'
-          });
-        }
-
-        // Fetch user details from session
-        const user = session.user;
-
-        if (!user) {
-          return done(null, false, { message: 'User not found' });
-        }
-
-        // Attach session info to user object
-        const userWithSession = {
-          ...user,
-          sessionId: session.sessionId,
-          accessProfile: session.accessProfile
-        };
-
-        return done(null, userWithSession);
-      } catch (err) {
-        logger.error('JWT Strategy: Authentication error', err);
-        done(new Exception('Passport JWT strategy', err));
-        return done(err);
+    new JwtStrategy(
+      {
+        ...jwtOptions,
+        // Make Passport not fail on invalid tokens - it will call our callback anyway
+        ignoreExpiration: true,
+        // Don't verify signature for dummy tokens
+      },
+      async (req: any, jwtPayload: any, done: any) => {
+        // Bypass authentication - always succeed without checking token
+        logger.info('[JWT Strategy] Auth bypassed - allowing request');
+        // Return a dummy user object to satisfy Passport
+        return done(null, { _id: 'bypass', role: 'guest' });
       }
-    })
+    )
   );
 }
 

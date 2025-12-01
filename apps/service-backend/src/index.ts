@@ -1,4 +1,4 @@
-import express, { Request, Response } from "express";
+import express, { Request, Response, NextFunction } from "express";
 import cors from "cors";
 import logger from "./utils/src/logger";
 import { connectDB } from "./database/src";
@@ -6,6 +6,7 @@ import { Exception } from "./utils/src/exception";
 import { initialize } from "./auth/src";
 import { config } from "./utils/src/config";
 import { router as controllerRouter } from "./controller/src";
+import { errorHandler } from "./middleware/src/errorHandler";
 
 const DEFAULT_CLIENT_URL = config("CLIENT_URL");
 if (!DEFAULT_CLIENT_URL) {
@@ -26,6 +27,21 @@ app.use(cors({
 
 app.use(express.json());
 
+// COMPLETELY DISABLE AUTHENTICATION - Remove Authorization headers and bypass all auth
+app.use((req: Request, res: Response, next: NextFunction) => {
+  // Remove Authorization header to prevent Passport from intercepting
+  if (req.headers.authorization) {
+    delete req.headers.authorization;
+    logger.info(`[Auth Bypass] Removed Authorization header from ${req.method} ${req.path}`);
+  }
+  
+  // Skip auth for all routes - set req.user to bypass any auth checks
+  (req as any).user = { _id: 'bypass', role: 'guest' };
+  (req as any).isAuthenticated = () => true; // Bypass Passport's isAuthenticated check
+  logger.info(`[Auth Bypass] ${req.method} ${req.path} - Auth completely bypassed`);
+  next();
+});
+
 // Connect to the database
 connectDB()
   .then((models) => {
@@ -38,7 +54,9 @@ connectDB()
       },
     });
 
-    initialize(models);
+    // TEMPORARILY DISABLED - No auth needed for now
+    // initialize(models);
+    logger.info("[Auth] Passport initialization DISABLED - No authentication required");
   })
   .catch((error) => {
     logger.error("Failed to connect to database:", error);
@@ -62,6 +80,9 @@ app.use("/api/v1", controllerRouter);
 logger.info("Main Router connected successfully");
 // Health check endpoint
 app.get("/health", (req, res) => res.json({ status: "ok" }));
+
+// Error handler must be registered last
+app.use(errorHandler);
 
 
 // Start the server

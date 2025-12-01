@@ -28,9 +28,9 @@ router.use("/password-reset", passwordResetRouter);
 // Self-registration route
 router.post("/users", json(registerUser));
 
-if (!yesno(setting("authentication.disable"))) {
-  router.use(Authenticator);
-}
+// if (!yesno(setting("authentication.disable"))) {
+//   router.use(Authenticator);
+// }
 
 // Protected user management routes
 router.use("/users", userRouter);

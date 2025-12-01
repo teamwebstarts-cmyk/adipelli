@@ -1,17 +1,31 @@
-import React, { useState, useRef } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, SafeAreaView, StatusBar, Platform } from 'react-native';
+import React, { useState, useRef, useCallback } from 'react';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, SafeAreaView, StatusBar, Platform, ActivityIndicator, Alert } from 'react-native';
 import { Plus, Minus, ShoppingCart, Check, X, AlertCircle, ArrowLeft, Search, Package, Clock, Grid, List, ChevronRight, TrendingUp } from 'lucide-react-native';
 import {styles} from "./styles"
+import { cartService } from '../../services';
+import { ICart, ICartItem, CartItemStatus } from '@adipeli/shared-types/src/cart';
 const STATUSBAR_HEIGHT = Platform.OS === 'ios' ? 44 : StatusBar.currentHeight || 0;
 
 const SelfCartSystem = () => {
   const [currentScreen, setCurrentScreen] = useState('create');
-  const [cartItems, setCartItems] = useState([]);
-  const [shoppingItems, setShoppingItems] = useState([]);
+  const [cartItems, setCartItems] = useState<any[]>([]);
+  const [shoppingItems, setShoppingItems] = useState<any[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState('grid');
   const [showCartModal, setShowCartModal] = useState(false);
+  const [currentCartId, setCurrentCartId] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const scrollViewRef = useRef(null);
+
+  // Generate temp IDs for testing
+  const generateObjectId = useCallback((): string => {
+    const timestamp = Math.floor(new Date().getTime() / 1000).toString(16);
+    const machineId = '123456';
+    const processId = '1234';
+    const counter = Math.floor(Math.random() * 16777215).toString(16).padStart(6, '0');
+    return (timestamp + machineId + processId + counter).padEnd(24, '0').substring(0, 24);
+  }, []);
 
   const catalogItems = [
     { id: 1, name: 'Wireless Headphones', category: 'Electronics', price: 149.99, sku: 'WH-001' },
@@ -22,55 +36,300 @@ const SelfCartSystem = () => {
     { id: 6, name: 'Phone Case', category: 'Accessories', price: 29.99, sku: 'PC-006' },
   ];
 
-  const addToCart = (item) => {
-    const existingItem = cartItems.find(i => i.id === item.id);
-    if (existingItem) {
-      setCartItems(cartItems.map(i => 
-        i.id === item.id ? { ...i, quantity: i.quantity + 1 } : i
-      ));
-    } else {
-      setCartItems([...cartItems, { ...item, quantity: 1 }]);
+  // Map UI status to CartItemStatus
+  const mapUIToCartStatus = (status: string): CartItemStatus => {
+    switch (status) {
+      case 'available':
+        return CartItemStatus.TAKEN;
+      case 'notAvailable':
+        return CartItemStatus.NOT_AVAILABLE;
+      case 'unmarked':
+        return CartItemStatus.FORGOTTEN;
+      default:
+        return CartItemStatus.PENDING;
     }
   };
 
-  const updateCartQuantity = (id, delta) => {
-    setCartItems(cartItems.map(item => {
-      if (item.id === id) {
-        const newQuantity = Math.max(0, item.quantity + delta);
-        return newQuantity === 0 ? null : { ...item, quantity: newQuantity };
+  // Map CartItemStatus to UI status
+  const mapCartToUIStatus = (status: CartItemStatus): string => {
+    switch (status) {
+      case CartItemStatus.TAKEN:
+        return 'available';
+      case CartItemStatus.NOT_AVAILABLE:
+        return 'notAvailable';
+      case CartItemStatus.FORGOTTEN:
+        return 'unmarked';
+      default:
+        return 'unmarked';
+    }
+  };
+
+  const addToCart = async (item: any) => {
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      // If no cart exists, create one
+      let cartId = currentCartId;
+      if (!cartId) {
+        const tempStoreId = generateObjectId();
+        const tempOwnerId = generateObjectId();
+        const newCart = await cartService.add({
+          storeId: tempStoreId,
+          ownerId: tempOwnerId,
+          name: 'Shopping Cart',
+          items: [],
+          metadata: {}
+        });
+        cartId = newCart._id || '';
+        setCurrentCartId(cartId);
+        console.log('[Cart] Created new cart:', cartId);
       }
-      return item;
-    }).filter(Boolean));
-  };
 
-  const removeFromCart = (id) => {
-    setCartItems(cartItems.filter(item => item.id !== id));
-  };
+      // Check if item already exists in cart (by catalog item id)
+      const existingItem = cartItems.find(i => i.id === item.id);
+      
+      // Use a consistent productId for each catalog item (use item.id as string, or generate stable ID)
+      // For now, we'll use the catalog item's id converted to a stable productId format
+      const stableProductId = `product-${item.id}`;
 
-  const startShopping = () => {
-    setShoppingItems(cartItems.map(item => ({
-      ...item,
-      status: 'unmarked',
-      takenQuantity: 0
-    })));
-    setShowCartModal(false);
-    setCurrentScreen('shopping');
-  };
-
-  const updateItemStatus = (id, status) => {
-    setShoppingItems(shoppingItems.map(item =>
-      item.id === id ? { ...item, status } : item
-    ));
-  };
-
-  const updateTakenQuantity = (id, delta) => {
-    setShoppingItems(shoppingItems.map(item => {
-      if (item.id === id) {
-        const newTaken = Math.max(0, Math.min(item.quantity, item.takenQuantity + delta));
-        return { ...item, takenQuantity: newTaken };
+      if (existingItem && existingItem.productId) {
+        // Item exists in cart - update quantity via API using the existing productId
+        console.log('[Cart] Updating existing item:', existingItem.productId, 'new qty:', existingItem.quantity + 1);
+        await cartService.updateItem(cartId, existingItem.productId, {
+          qty: existingItem.quantity + 1
+        });
+        // Update local state
+        setCartItems(cartItems.map(i => 
+          i.id === item.id ? { ...i, quantity: i.quantity + 1 } : i
+        ));
+        console.log('[Cart] Item quantity updated successfully');
+      } else {
+        // Add new item via API
+        console.log('[Cart] Adding new item:', stableProductId);
+        await cartService.addItem(cartId, {
+          productId: stableProductId,
+          productSnapshot: {
+            name: item.name,
+            price: item.price,
+            sku: item.sku,
+            brand: item.category
+          },
+          qty: 1,
+          status: CartItemStatus.PENDING
+        });
+        // Update local state with the productId
+        setCartItems([...cartItems, { ...item, quantity: 1, productId: stableProductId }]);
+        console.log('[Cart] Item added successfully, total items:', cartItems.length + 1);
       }
-      return item;
-    }));
+    } catch (err: any) {
+      console.error('[Cart] Error adding to cart:', err);
+      console.error('[Cart] Error details:', err?.response?.data || err?.message);
+      const errorMessage = err?.response?.data?.message || err?.message || 'Failed to add item to cart';
+      setError(errorMessage);
+      Alert.alert('Error', errorMessage);
+      
+      // Still update local state for better UX (offline mode)
+      const existingItem = cartItems.find(i => i.id === item.id);
+      if (existingItem) {
+        setCartItems(cartItems.map(i => 
+          i.id === item.id ? { ...i, quantity: i.quantity + 1 } : i
+        ));
+      } else {
+        // Use stable productId even in error case
+        const stableProductId = `product-${item.id}`;
+        setCartItems([...cartItems, { ...item, quantity: 1, productId: stableProductId }]);
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const updateCartQuantity = async (id: string, delta: number) => {
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      const item = cartItems.find(i => i.id === id);
+      if (!item || !currentCartId || !item.productId) {
+        // Update local state only if no cart ID
+        setCartItems(cartItems.map(cartItem => {
+          if (cartItem.id === id) {
+            const newQuantity = Math.max(0, cartItem.quantity + delta);
+            return newQuantity === 0 ? null : { ...cartItem, quantity: newQuantity };
+          }
+          return cartItem;
+        }).filter(Boolean));
+        return;
+      }
+
+      const newQuantity = Math.max(0, item.quantity + delta);
+      
+      if (newQuantity === 0) {
+        // Remove item via API
+        await cartService.removeItem(currentCartId, item.productId);
+        setCartItems(cartItems.filter(cartItem => cartItem.id !== id));
+      } else {
+        // Update quantity via API
+        await cartService.updateItem(currentCartId, item.productId, {
+          qty: newQuantity
+        });
+        setCartItems(cartItems.map(cartItem => 
+          cartItem.id === id ? { ...cartItem, quantity: newQuantity } : cartItem
+        ));
+      }
+    } catch (err: any) {
+      console.error('Error updating cart quantity:', err);
+      setError(err?.response?.data?.message || err?.message || 'Failed to update cart');
+      // Update local state anyway
+      setCartItems(cartItems.map(cartItem => {
+        if (cartItem.id === id) {
+          const newQuantity = Math.max(0, cartItem.quantity + delta);
+          return newQuantity === 0 ? null : { ...cartItem, quantity: newQuantity };
+        }
+        return cartItem;
+      }).filter(Boolean));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const removeFromCart = async (id: string) => {
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      const item = cartItems.find(i => i.id === id);
+      if (currentCartId && item?.productId) {
+        await cartService.removeItem(currentCartId, item.productId);
+      }
+      setCartItems(cartItems.filter(cartItem => cartItem.id !== id));
+    } catch (err: any) {
+      console.error('Error removing from cart:', err);
+      setError(err?.response?.data?.message || err?.message || 'Failed to remove item');
+      // Still remove from local state
+      setCartItems(cartItems.filter(cartItem => cartItem.id !== id));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const startShopping = async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      // Ensure cart exists
+      let cartId = currentCartId;
+      if (!cartId) {
+        const tempStoreId = generateObjectId();
+        const tempOwnerId = generateObjectId();
+        const items: ICartItem[] = cartItems.map(item => ({
+          productId: item.productId || generateObjectId(),
+          productSnapshot: {
+            name: item.name,
+            price: item.price,
+            sku: item.sku,
+            brand: item.category
+          },
+          qty: item.quantity,
+          status: CartItemStatus.PENDING
+        }));
+
+        const newCart = await cartService.add({
+          storeId: tempStoreId,
+          ownerId: tempOwnerId,
+          name: 'Shopping Cart',
+          items: items,
+          metadata: {}
+        });
+        cartId = newCart._id || '';
+        setCurrentCartId(cartId);
+      }
+
+      // Convert cart items to shopping items
+      setShoppingItems(cartItems.map(item => ({
+        ...item,
+        status: 'unmarked',
+        takenQuantity: 0
+      })));
+      setShowCartModal(false);
+      setCurrentScreen('shopping');
+    } catch (err: any) {
+      console.error('Error starting shopping:', err);
+      setError(err?.response?.data?.message || err?.message || 'Failed to start shopping');
+      Alert.alert('Error', err?.response?.data?.message || err?.message || 'Failed to start shopping');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const updateItemStatus = async (id: string, status: string) => {
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      const item = shoppingItems.find(i => i.id === id);
+      if (currentCartId && item?.productId) {
+        const cartStatus = mapUIToCartStatus(status);
+        await cartService.updateItem(currentCartId, item.productId, {
+          status: cartStatus
+        });
+      }
+
+      setShoppingItems(shoppingItems.map(shoppingItem =>
+        shoppingItem.id === id ? { ...shoppingItem, status } : shoppingItem
+      ));
+    } catch (err: any) {
+      console.error('Error updating item status:', err);
+      setError(err?.response?.data?.message || err?.message || 'Failed to update item status');
+      // Still update local state
+      setShoppingItems(shoppingItems.map(shoppingItem =>
+        shoppingItem.id === id ? { ...shoppingItem, status } : shoppingItem
+      ));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const updateTakenQuantity = async (id: string, delta: number) => {
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      const item = shoppingItems.find(i => i.id === id);
+      if (!item) return;
+
+      const newTaken = Math.max(0, Math.min(item.quantity, item.takenQuantity + delta));
+      
+      // Update via API if cart exists
+      if (currentCartId && item.productId) {
+        await cartService.updateItem(currentCartId, item.productId, {
+          qty: newTaken,
+          status: newTaken > 0 ? CartItemStatus.TAKEN : CartItemStatus.PENDING
+        });
+      }
+
+      setShoppingItems(shoppingItems.map(shoppingItem => {
+        if (shoppingItem.id === id) {
+          return { ...shoppingItem, takenQuantity: newTaken };
+        }
+        return shoppingItem;
+      }));
+    } catch (err: any) {
+      console.error('Error updating taken quantity:', err);
+      setError(err?.response?.data?.message || err?.message || 'Failed to update quantity');
+      // Still update local state
+      setShoppingItems(shoppingItems.map(shoppingItem => {
+        if (shoppingItem.id === id) {
+          const newTaken = Math.max(0, Math.min(shoppingItem.quantity, shoppingItem.takenQuantity + delta));
+          return { ...shoppingItem, takenQuantity: newTaken };
+        }
+        return shoppingItem;
+      }));
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const proceedToCheckout = () => {
@@ -83,18 +342,79 @@ const SelfCartSystem = () => {
 
   const getTotalCartItems = () => cartItems.reduce((sum, item) => sum + item.quantity, 0);
 
-  const saveHistory = () => {
-    alert('Order history saved successfully!');
+  const saveHistory = async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      if (currentCartId) {
+        // Update cart metadata to mark as completed
+        await cartService.update(currentCartId, {
+          metadata: {
+            lastSyncedAt: new Date(),
+            completed: true
+          }
+        });
+        Alert.alert('Success', 'Order history saved successfully!');
+      } else {
+        Alert.alert('Info', 'Cart saved locally');
+      }
+    } catch (err: any) {
+      console.error('Error saving history:', err);
+      setError(err?.response?.data?.message || err?.message || 'Failed to save history');
+      Alert.alert('Error', err?.response?.data?.message || err?.message || 'Failed to save history');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const reorder = () => {
-    setCurrentScreen('create');
-    setCartItems([]);
-    setShoppingItems([]);
+  const reorder = async () => {
+    try {
+      setIsLoading(true);
+      // Clear current cart
+      if (currentCartId) {
+        await cartService.clearItems(currentCartId);
+      }
+      setCurrentScreen('create');
+      setCartItems([]);
+      setShoppingItems([]);
+      setCurrentCartId(null);
+    } catch (err: any) {
+      console.error('Error reordering:', err);
+      // Still reset UI even if API fails
+      setCurrentScreen('create');
+      setCartItems([]);
+      setShoppingItems([]);
+      setCurrentCartId(null);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const retryLater = () => {
-    alert('Items marked for retry later!');
+  const retryLater = async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      // Mark forgotten items for retry
+      const forgottenItems = getForgottenItems();
+      if (currentCartId) {
+        for (const item of forgottenItems) {
+          if (item.productId) {
+            await cartService.updateItem(currentCartId, item.productId, {
+              status: CartItemStatus.FORGOTTEN
+            });
+          }
+        }
+      }
+      Alert.alert('Success', 'Items marked for retry later!');
+    } catch (err: any) {
+      console.error('Error marking items for retry:', err);
+      setError(err?.response?.data?.message || err?.message || 'Failed to mark items');
+      Alert.alert('Info', 'Items marked locally');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   // Cart Modal Component
@@ -211,17 +531,34 @@ const SelfCartSystem = () => {
               ))}
             </ScrollView>
 
+            {/* Error Banner */}
+            {error && (
+              <View style={{ backgroundColor: '#FEE2E2', padding: 12, marginHorizontal: 20, marginBottom: 10, borderRadius: 8 }}>
+                <Text style={{ color: '#DC2626', fontSize: 14 }}>{error}</Text>
+              </View>
+            )}
+
             {/* Start Shopping Button */}
             <View style={styles.modalFooter}>
               <TouchableOpacity 
-                style={styles.modalStartShoppingBtn}
+                style={[styles.modalStartShoppingBtn, isLoading && { opacity: 0.6 }]}
                 onPress={startShopping}
+                disabled={isLoading}
               >
                 <View style={styles.startShoppingBtnContent}>
-                  <Text style={styles.modalStartShoppingBtnText}>Start Shopping</Text>
-                  <Text style={styles.modalStartShoppingBtnSubtext}>{cartItems.length} products ready</Text>
+                  {isLoading ? (
+                    <>
+                      <ActivityIndicator size="small" color="#FFF" style={{ marginRight: 8 }} />
+                      <Text style={styles.modalStartShoppingBtnText}>Creating Cart...</Text>
+                    </>
+                  ) : (
+                    <>
+                      <Text style={styles.modalStartShoppingBtnText}>Start Shopping</Text>
+                      <Text style={styles.modalStartShoppingBtnSubtext}>{cartItems.length} products ready</Text>
+                    </>
+                  )}
                 </View>
-                <ChevronRight color="#FFF" size={24} />
+                {!isLoading && <ChevronRight color="#FFF" size={24} />}
               </TouchableOpacity>
             </View>
           </>

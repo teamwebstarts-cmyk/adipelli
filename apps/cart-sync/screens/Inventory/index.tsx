@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { 
   View, 
   Text, 
@@ -8,7 +8,8 @@ import {
   Modal,
   StyleSheet,
   StatusBar,
-  Alert
+  Alert,
+  ActivityIndicator
 } from 'react-native';
 import { 
   Search, 
@@ -34,6 +35,8 @@ import {
   Layers
 } from 'lucide-react-native';
 import {styles} from "./styles"
+import { inventoryService, productService } from '../../services';
+import { IInventory, InventoryStatus } from '@adipeli/shared-types/src/inventory';
 // Pre-created products from backend
 const PRE_CREATED_PRODUCTS = {
   Electronics: [
@@ -75,39 +78,137 @@ const InventoryManagement = () => {
   const [autoPopulateVisible, setAutoPopulateVisible] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedStatus, setSelectedStatus] = useState('All');
-  const [selectedProduct, setSelectedProduct] = useState(null);
+  const [selectedProduct, setSelectedProduct] = useState<any>(null);
   const [stockAdjustment, setStockAdjustment] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   
-  const [products, setProducts] = useState([
-    {
-      id: '1',
-      name: 'Wireless Headphones',
-      description: 'Premium noise-cancelling wireless headphones with 30h battery life',
-      category: 'Electronics',
-      brand: 'SoundMax',
-      price: '149.99',
-      stock: '45',
-      sku: 'WH-001',
-      barcode: '1234567890123',
-      image: '🎧',
-      status: 'In Stock',
-      variants: 'Black, White, Blue'
-    },
-    {
-      id: '2',
-      name: 'Smart Watch Pro',
-      description: 'Fitness tracker with heart rate monitor and GPS tracking',
-      category: 'Electronics',
-      brand: 'TechWear',
-      price: '299.99',
-      stock: '12',
-      sku: 'SW-002',
-      barcode: '1234567890124',
-      image: '⌚',
-      status: 'Low Stock',
-      variants: 'Silver, Gold, Black'
+  // Store inventory items from API
+  const [inventoryItems, setInventoryItems] = useState<IInventory[]>([]);
+  
+  // Generate temp storeId and productId for testing (similar to store setup)
+  const generateObjectId = useCallback((): string => {
+    const timestamp = Math.floor(new Date().getTime() / 1000).toString(16);
+    const machineId = '123456';
+    const processId = '1234';
+    const counter = Math.floor(Math.random() * 16777215).toString(16).padStart(6, '0');
+    return (timestamp + machineId + processId + counter).padEnd(24, '0').substring(0, 24);
+  }, []);
+
+  // Map inventory status to UI status
+  const mapStatusToUI = (status: InventoryStatus): string => {
+    switch (status) {
+      case InventoryStatus.IN_STOCK:
+        return 'In Stock';
+      case InventoryStatus.LOW_STOCK:
+        return 'Low Stock';
+      case InventoryStatus.OUT_OF_STOCK:
+        return 'Out of Stock';
+      default:
+        return 'Unknown';
     }
-  ]);
+  };
+
+  // Map UI status to inventory status
+  const mapUIToStatus = (status: string): InventoryStatus => {
+    switch (status) {
+      case 'In Stock':
+        return InventoryStatus.IN_STOCK;
+      case 'Low Stock':
+        return InventoryStatus.LOW_STOCK;
+      case 'Out of Stock':
+        return InventoryStatus.OUT_OF_STOCK;
+      default:
+        return InventoryStatus.OUT_OF_STOCK;
+    }
+  };
+
+  // Convert inventory items to UI product format
+  // Since productId is now an array, we create one UI product per inventory entry
+  // representing the category/type (e.g., "Grocery" inventory with multiple products)
+  const inventoryToProducts = (inventories: IInventory[]): any[] => {
+    return inventories.flatMap((inv) => {
+      const productIds = Array.isArray(inv.productId) ? inv.productId : [inv.productId];
+      const products = (inv as any).productId || []; // Populated products from backend
+      const store = (inv as any).storeId || {};
+      
+      // If products are populated (array of product objects), use them
+      // Otherwise, create a single entry representing the inventory category
+      if (Array.isArray(products) && products.length > 0 && typeof products[0] === 'object') {
+        // Multiple products in this inventory - create entries for each
+        return products.map((product: any, index: number) => ({
+          id: `${inv._id}-${index}`,
+          inventoryId: inv._id || '',
+          name: product.name || 'Unknown Product',
+          description: product.description || '',
+          category: product.category || 'Uncategorized',
+          brand: product.brand || 'Unknown',
+          price: product.price?.toString() || '0.00',
+          stock: inv.quantity.toString(), // Shared quantity across all products in this inventory
+          sku: inv.sku || 'N/A',
+          barcode: product.barcode || '',
+          image: '📦',
+          status: mapStatusToUI(inv.status),
+          variants: product.variants || 'Standard',
+          storeId: inv.storeId,
+          productId: productIds,
+          productIds: productIds, // Keep array reference
+          thresholdLow: inv.thresholdLow
+        }));
+      } else {
+        // Single entry representing the inventory category/type
+        // Use the first product if available, or create a generic entry
+        const firstProduct = Array.isArray(products) && products[0] ? products[0] : {};
+        return [{
+          id: inv._id || '',
+          inventoryId: inv._id || '',
+          name: firstProduct.name || `Inventory (${productIds.length} products)`,
+          description: firstProduct.description || `Inventory entry for ${productIds.length} product(s)`,
+          category: firstProduct.category || 'Uncategorized',
+          brand: firstProduct.brand || 'Multiple',
+          price: firstProduct.price?.toString() || '0.00',
+          stock: inv.quantity.toString(),
+          sku: inv.sku || 'N/A',
+          barcode: firstProduct.barcode || '',
+          image: '📦',
+          status: mapStatusToUI(inv.status),
+          variants: firstProduct.variants || 'Standard',
+          storeId: inv.storeId,
+          productId: productIds,
+          productIds: productIds, // Keep array reference
+          thresholdLow: inv.thresholdLow
+        }];
+      }
+    });
+  };
+
+  // Fetch inventory items
+  const fetchInventory = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+      
+      // TODO: Replace with actual storeId when auth is implemented
+      const tempStoreId = generateObjectId();
+      
+      const inventories = await inventoryService.find({ storeId: tempStoreId });
+      setInventoryItems(inventories);
+    } catch (err: any) {
+      console.error('Error fetching inventory:', err);
+      setError(err?.response?.data?.message || err?.message || 'Failed to load inventory');
+      // On error, start with empty array
+      setInventoryItems([]);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [generateObjectId]);
+
+  useEffect(() => {
+    fetchInventory();
+  }, [fetchInventory]);
+
+  // Convert inventory to products for UI
+  const products = inventoryToProducts(inventoryItems);
 
   const [formData, setFormData] = useState({
     name: '',
@@ -143,49 +244,164 @@ const InventoryManagement = () => {
     return matchesSearch && matchesCategory && matchesStatus;
   });
 
-  const handleSaveProduct = () => {
-    if (selectedProduct) {
-      setProducts(products.map(p => p.id === selectedProduct.id ? { ...formData, id: p.id, status: getStatus(formData.stock) } : p));
-    } else {
-      const newProduct = {
-        ...formData,
-        id: Date.now().toString(),
-        status: getStatus(formData.stock),
-        sku: `SKU-${Date.now()}`,
-        barcode: `${Math.floor(Math.random() * 9000000000000) + 1000000000000}`,
-        description: formData.description || `High-quality ${formData.name}`,
-        variants: formData.variants || 'Standard'
-      };
-      setProducts([...products, newProduct]);
+  const handleSaveProduct = async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      // Validate required fields
+      if (!formData.name) {
+        Alert.alert('Error', 'Product name is required');
+        setIsLoading(false);
+        return;
+      }
+
+      // Generate temp IDs for testing
+      const tempStoreId = generateObjectId();
+
+      if (selectedProduct && selectedProduct.inventoryId && selectedProduct.id) {
+        // Update existing product and inventory
+        console.log('[Inventory] Updating product:', selectedProduct.id);
+        
+        // Update product details
+        await productService.modify(selectedProduct.id, {
+          name: formData.name,
+          description: formData.description || undefined,
+          category: formData.category || undefined,
+          brand: formData.brand || undefined,
+          price: formData.price ? parseFloat(formData.price as string | number) : undefined,
+          costPrice: formData.costPrice ? parseFloat(formData.costPrice as string | number) : undefined,
+          barcode: formData.barcode || undefined,
+          variants: formData.variants ? formData.variants.split(',').map((s: string) => s.trim()) : undefined,
+          weight: formData.weight ? parseFloat(formData.weight as string | number) : undefined,
+          dimensions: formData.dimensions || undefined,
+          manufacturer: formData.manufacturer || undefined,
+          supplier: formData.supplier || undefined,
+          warranty: formData.warranty || undefined,
+          tags: formData.tags ? formData.tags.split(',').map((s: string) => s.trim()) : undefined,
+          notes: formData.notes || undefined,
+          image: formData.image || undefined,
+        });
+
+        // Update inventory
+        await inventoryService.update(selectedProduct.inventoryId, {
+          sku: formData.sku || undefined,
+          quantity: parseInt(formData.stock as string | number) || 0,
+          thresholdLow: parseInt(formData.minStock as string | number) || 0
+        });
+        
+        console.log('[Inventory] Product and inventory updated successfully');
+        Alert.alert('Success', 'Product and inventory updated successfully');
+      } else {
+        // Create new product first
+        console.log('[Inventory] Creating new product:', formData.name);
+        
+        const newProduct = await productService.add({
+          name: formData.name,
+          description: formData.description || undefined,
+          category: formData.category || undefined,
+          brand: formData.brand || undefined,
+          price: formData.price ? parseFloat(formData.price as string | number) : 0,
+          costPrice: formData.costPrice ? parseFloat(formData.costPrice as string | number) : 0,
+          barcode: formData.barcode || undefined,
+          variants: formData.variants ? formData.variants.split(',').map((s: string) => s.trim()) : [],
+          weight: formData.weight ? parseFloat(formData.weight as string | number) : undefined,
+          dimensions: formData.dimensions || undefined,
+          manufacturer: formData.manufacturer || undefined,
+          supplier: formData.supplier || undefined,
+          warranty: formData.warranty || undefined,
+          tags: formData.tags ? formData.tags.split(',').map((s: string) => s.trim()) : [],
+          notes: formData.notes || undefined,
+          image: formData.image || '📦',
+        });
+
+        console.log('[Inventory] Product created:', newProduct._id);
+
+        // Then create inventory entry with the product ID
+        await inventoryService.add({
+          storeId: tempStoreId,
+          productId: [newProduct._id as string], // Use the created product's ID
+          sku: formData.sku || undefined,
+          quantity: parseInt(formData.stock as string | number) || 0,
+          thresholdLow: parseInt(formData.minStock as string | number) || 0
+        });
+        
+        console.log('[Inventory] Product and inventory created successfully');
+        Alert.alert('Success', 'Product and inventory added successfully');
+      }
+      
+      // Refresh inventory list
+      await fetchInventory();
+      resetForm();
+      setCurrentScreen('list');
+    } catch (err: any) {
+      console.error('[Inventory] Error saving:', err);
+      console.error('[Inventory] Error details:', err?.response?.data || err?.message);
+      const errorMessage = err?.response?.data?.message || err?.message || 'Failed to save product and inventory';
+      setError(errorMessage);
+      Alert.alert('Error', errorMessage);
+    } finally {
+      setIsLoading(false);
     }
-    resetForm();
-    setCurrentScreen('list');
   };
 
-  const getStatus = (stock) => {
-    const s = parseInt(stock);
+  const getStatus = (stock: string | number): string => {
+    const s = typeof stock === 'string' ? parseInt(stock) : stock;
     return s > 20 ? 'In Stock' : s > 0 ? 'Low Stock' : 'Out of Stock';
   };
 
-  const handleEditProduct = (product) => {
+  const handleEditProduct = (product: any) => {
     setSelectedProduct(product);
-    setFormData(product);
+    setFormData({
+      name: product.name || '',
+      description: product.description || '',
+      category: product.category || '',
+      brand: product.brand || '',
+      price: product.price || '',
+      costPrice: product.costPrice || '',
+      stock: product.stock || '',
+      minStock: product.thresholdLow?.toString() || '',
+      maxStock: product.maxStock || '',
+      sku: product.sku || '',
+      barcode: product.barcode || '',
+      variants: product.variants || '',
+      weight: product.weight || '',
+      dimensions: product.dimensions || '',
+      manufacturer: product.manufacturer || '',
+      supplier: product.supplier || '',
+      warranty: product.warranty || '',
+      tags: product.tags || '',
+      notes: product.notes || '',
+      image: product.image || '📦'
+    });
     setCurrentScreen('form');
   };
 
-  const handleDeleteProduct = (id) => {
+  const handleDeleteProduct = async (id: string) => {
     Alert.alert(
-      'Delete Product',
-      'Are you sure you want to delete this product?',
+      'Delete Inventory Item',
+      'Are you sure you want to delete this inventory item?',
       [
         { text: 'Cancel', style: 'cancel' },
         { 
           text: 'Delete', 
           style: 'destructive',
-          onPress: () => {
-            setProducts(products.filter(p => p.id !== id));
-            if (currentScreen === 'detail') {
-              setCurrentScreen('list');
+          onPress: async () => {
+            try {
+              setIsLoading(true);
+              setError(null);
+              await inventoryService.delete(id);
+              Alert.alert('Success', 'Inventory item deleted successfully');
+              await fetchInventory();
+              if (currentScreen === 'detail') {
+                setCurrentScreen('list');
+              }
+            } catch (err: any) {
+              console.error('Error deleting inventory:', err);
+              setError(err?.response?.data?.message || err?.message || 'Failed to delete inventory');
+              Alert.alert('Error', err?.response?.data?.message || err?.message || 'Failed to delete inventory');
+            } finally {
+              setIsLoading(false);
             }
           }
         }
@@ -220,39 +436,57 @@ const InventoryManagement = () => {
   };
 
   // Quick Stock Adjustment
-  const handleQuickStockUpdate = (productId, adjustment) => {
-    setProducts(products.map(p => {
-      if (p.id === productId) {
-        const newStock = Math.max(0, parseInt(p.stock) + adjustment).toString();
-        return { ...p, stock: newStock, status: getStatus(newStock) };
-      }
-      return p;
-    }));
+  const handleQuickStockUpdate = async (inventoryId: string, adjustment: number) => {
+    try {
+      setIsLoading(true);
+      setError(null);
+      
+      const operation = adjustment > 0 ? 'add' : 'subtract';
+      await inventoryService.updateQuantity(inventoryId, Math.abs(adjustment), operation);
+      
+      // Refresh inventory list
+      await fetchInventory();
+    } catch (err: any) {
+      console.error('Error updating stock:', err);
+      setError(err?.response?.data?.message || err?.message || 'Failed to update stock');
+      Alert.alert('Error', err?.response?.data?.message || err?.message || 'Failed to update stock');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  // Auto-populate products from backend
-  const handleAutoPopulate = (category) => {
-    const categoryProducts = PRE_CREATED_PRODUCTS[category];
+  // Auto-populate products from backend (disabled - using API now)
+  const handleAutoPopulate = async (category: string) => {
+    const categoryProducts = PRE_CREATED_PRODUCTS[category as keyof typeof PRE_CREATED_PRODUCTS];
     if (!categoryProducts) return;
 
-    const newProducts = categoryProducts.map(product => ({
-      id: Date.now().toString() + Math.random(),
-      name: product.name,
-      description: `Premium ${product.name} from ${product.brand}`,
-      category: category,
-      brand: product.brand,
-      price: product.price,
-      stock: '0',
-      sku: `${category.substring(0, 3).toUpperCase()}-${Math.floor(Math.random() * 1000)}`,
-      barcode: `${Math.floor(Math.random() * 9000000000000) + 1000000000000}`,
-      image: product.image,
-      status: 'Out of Stock',
-      variants: 'Standard'
-    }));
+    try {
+      setIsLoading(true);
+      setError(null);
+      
+      const tempStoreId = generateObjectId();
+      const promises = categoryProducts.map(async (product) => {
+        const tempProductId = generateObjectId();
+        return inventoryService.add({
+          storeId: tempStoreId,
+          productId: tempProductId,
+          sku: `${category.substring(0, 3).toUpperCase()}-${Math.floor(Math.random() * 1000)}`,
+          quantity: 0,
+          thresholdLow: 5
+        });
+      });
 
-    setProducts([...products, ...newProducts]);
-    setAutoPopulateVisible(false);
-    Alert.alert('Success', `Added ${newProducts.length} products from ${category} category!`);
+      await Promise.all(promises);
+      await fetchInventory();
+      setAutoPopulateVisible(false);
+      Alert.alert('Success', `Added ${categoryProducts.length} inventory items from ${category} category!`);
+    } catch (err: any) {
+      console.error('Error auto-populating inventory:', err);
+      setError(err?.response?.data?.message || err?.message || 'Failed to add inventory items');
+      Alert.alert('Error', err?.response?.data?.message || err?.message || 'Failed to add inventory items');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   // Product List Screen
@@ -264,7 +498,9 @@ const InventoryManagement = () => {
         <View style={styles.headerContent}>
           <View>
             <Text style={styles.headerTitle}>Inventory</Text>
-            <Text style={styles.headerSubtitle}>{products.length} products • Quick Actions</Text>
+            <Text style={styles.headerSubtitle}>
+              {isLoading ? 'Loading...' : `${products.length} products • Quick Actions`}
+            </Text>
           </View>
           <TouchableOpacity 
             style={styles.headerButton}
@@ -274,6 +510,22 @@ const InventoryManagement = () => {
           </TouchableOpacity>
         </View>
       </View>
+
+      {error && (
+        <View style={styles.errorBanner}>
+          <Text style={styles.errorText}>⚠️ {error}</Text>
+          <TouchableOpacity onPress={fetchInventory}>
+            <Text style={styles.retryText}>Retry</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {isLoading && inventoryItems.length === 0 ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#6C2BD9" />
+          <Text style={styles.loadingText}>Loading inventory...</Text>
+        </View>
+      ) : null}
 
       <View style={styles.searchSection}>
         <View style={styles.searchContainer}>
@@ -364,14 +616,16 @@ const InventoryManagement = () => {
                 <View style={styles.quickControls}>
                   <TouchableOpacity 
                     style={styles.quickControlButton}
-                    onPress={() => handleQuickStockUpdate(product.id, -1)}
+                    onPress={() => handleQuickStockUpdate(product.inventoryId, -1)}
+                    disabled={isLoading}
                   >
                     <Minus color="#EF4444" size={16} strokeWidth={2.5} />
                   </TouchableOpacity>
                   <View style={styles.quickControlDivider} />
                   <TouchableOpacity 
                     style={styles.quickControlButton}
-                    onPress={() => handleQuickStockUpdate(product.id, 1)}
+                    onPress={() => handleQuickStockUpdate(product.inventoryId, 1)}
+                    disabled={isLoading}
                   >
                     <Plus color="#10B981" size={16} strokeWidth={2.5} />
                   </TouchableOpacity>
@@ -432,14 +686,16 @@ const InventoryManagement = () => {
                 <View style={styles.listQuickControls}>
                   <TouchableOpacity 
                     style={styles.listQuickButton}
-                    onPress={() => handleQuickStockUpdate(product.id, -5)}
+                    onPress={() => handleQuickStockUpdate(product.inventoryId, -5)}
+                    disabled={isLoading}
                   >
                     <PackageMinus color="#EF4444" size={18} />
                     <Text style={styles.listQuickText}>-5</Text>
                   </TouchableOpacity>
                   <TouchableOpacity 
                     style={styles.listQuickButton}
-                    onPress={() => handleQuickStockUpdate(product.id, 5)}
+                    onPress={() => handleQuickStockUpdate(product.inventoryId, 5)}
+                    disabled={isLoading}
                   >
                     <PackagePlus color="#10B981" size={18} />
                     <Text style={styles.listQuickText}>+5</Text>
@@ -534,17 +790,27 @@ const InventoryManagement = () => {
                 </View>
 
                 <TouchableOpacity 
-                  style={styles.quickAddConfirm}
-                  onPress={() => {
-                    if (stockAdjustment) {
-                      handleQuickStockUpdate(selectedProduct.id, parseInt(stockAdjustment));
-                      setQuickAddVisible(false);
-                      setStockAdjustment('');
+                  style={[styles.quickAddConfirm, isLoading && { opacity: 0.6 }]}
+                  onPress={async () => {
+                    if (stockAdjustment && selectedProduct) {
+                      const adjustment = parseInt(stockAdjustment);
+                      if (!isNaN(adjustment)) {
+                        await handleQuickStockUpdate(selectedProduct.inventoryId, adjustment);
+                        setQuickAddVisible(false);
+                        setStockAdjustment('');
+                      }
                     }
                   }}
+                  disabled={isLoading || !stockAdjustment}
                 >
-                  <Check color="#FFFFFF" size={20} />
-                  <Text style={styles.quickAddConfirmText}>Update Stock</Text>
+                  {isLoading ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <>
+                      <Check color="#FFFFFF" size={20} />
+                      <Text style={styles.quickAddConfirmText}>Update Stock</Text>
+                    </>
+                  )}
                 </TouchableOpacity>
               </View>
             )}
@@ -574,7 +840,7 @@ const InventoryManagement = () => {
             </Text>
 
             <ScrollView style={styles.categoryList} showsVerticalScrollIndicator={false}>
-              {Object.keys(PRE_CREATED_PRODUCTS).map(category => (
+              {(Object.keys(PRE_CREATED_PRODUCTS) as Array<keyof typeof PRE_CREATED_PRODUCTS>).map(category => (
                 <TouchableOpacity
                   key={category}
                   style={styles.categoryCard}
@@ -823,8 +1089,8 @@ const InventoryManagement = () => {
             <View style={styles.profitMarginCard}>
               <Text style={styles.profitMarginLabel}>Profit Margin</Text>
               <Text style={styles.profitMarginValue}>
-                ${(parseFloat(formData.price || 0) - parseFloat(formData.costPrice || 0)).toFixed(2)} 
-                ({(((parseFloat(formData.price || 0) - parseFloat(formData.costPrice || 0)) / parseFloat(formData.price || 1)) * 100).toFixed(1)}%)
+                ${(parseFloat(formData.price || '0') - parseFloat(formData.costPrice || '0')).toFixed(2)} 
+                ({(((parseFloat(formData.price || '0') - parseFloat(formData.costPrice || '0')) / parseFloat(formData.price || '1')) * 100).toFixed(1)}%)
               </Text>
             </View>
           )}
@@ -1066,7 +1332,7 @@ const InventoryManagement = () => {
             </TouchableOpacity>
             <TouchableOpacity 
               style={styles.headerActionButton}
-              onPress={() => handleDeleteProduct(selectedProduct.id)}
+              onPress={() => handleDeleteProduct(selectedProduct.inventoryId || selectedProduct.id)}
             >
               <Trash2 color="#FFFFFF" size={20} />
             </TouchableOpacity>
@@ -1126,28 +1392,32 @@ const InventoryManagement = () => {
               <View style={styles.detailQuickButtons}>
                 <TouchableOpacity 
                   style={styles.detailStockButton}
-                  onPress={() => handleQuickStockUpdate(selectedProduct.id, -10)}
+                  onPress={() => handleQuickStockUpdate(selectedProduct.inventoryId, -10)}
+                  disabled={isLoading}
                 >
                   <PackageMinus color="#EF4444" size={20} />
                   <Text style={styles.detailStockButtonText}>-10</Text>
                 </TouchableOpacity>
                 <TouchableOpacity 
                   style={styles.detailStockButton}
-                  onPress={() => handleQuickStockUpdate(selectedProduct.id, -5)}
+                  onPress={() => handleQuickStockUpdate(selectedProduct.inventoryId, -5)}
+                  disabled={isLoading}
                 >
                   <PackageMinus color="#EF4444" size={20} />
                   <Text style={styles.detailStockButtonText}>-5</Text>
                 </TouchableOpacity>
                 <TouchableOpacity 
                   style={styles.detailStockButton}
-                  onPress={() => handleQuickStockUpdate(selectedProduct.id, 5)}
+                  onPress={() => handleQuickStockUpdate(selectedProduct.inventoryId, 5)}
+                  disabled={isLoading}
                 >
                   <PackagePlus color="#10B981" size={20} />
                   <Text style={styles.detailStockButtonText}>+5</Text>
                 </TouchableOpacity>
                 <TouchableOpacity 
                   style={styles.detailStockButton}
-                  onPress={() => handleQuickStockUpdate(selectedProduct.id, 10)}
+                  onPress={() => handleQuickStockUpdate(selectedProduct.inventoryId, 10)}
+                  disabled={isLoading}
                 >
                   <PackagePlus color="#10B981" size={20} />
                   <Text style={styles.detailStockButtonText}>+10</Text>

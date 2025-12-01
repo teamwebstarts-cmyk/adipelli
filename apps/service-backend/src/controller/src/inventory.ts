@@ -25,8 +25,16 @@ const add = async (req: Request) => {
     throw new Exception("Store ID is required", Exception.Type.InvalidParam);
   }
 
+  // Validate productId - should be an array (can be single item array)
   if (!productId) {
     throw new Exception("Product ID is required", Exception.Type.InvalidParam);
+  }
+
+  // Convert single productId to array if needed (for backward compatibility)
+  const productIds = Array.isArray(productId) ? productId : [productId];
+  
+  if (productIds.length === 0) {
+    throw new Exception("At least one Product ID is required", Exception.Type.InvalidParam);
   }
 
   if (quantity === undefined || quantity < 0) {
@@ -38,7 +46,7 @@ const add = async (req: Request) => {
 
   const newInventory: Partial<IInventory> = {
     storeId,
-    productId,
+    productId: productIds,
     sku,
     quantity,
     thresholdLow: thresholdValue,
@@ -47,14 +55,15 @@ const add = async (req: Request) => {
   };
 
   try {
-    // Check if inventory entry already exists for this store-product combination
+    // Check if inventory entry already exists for this store with any of these products
+    // Using $in to check if any productId in the array matches existing inventory
     const existingInventory = await Inventory.findOne({
       storeId,
-      productId,
+      productId: { $in: productIds },
     });
 
     if (existingInventory) {
-      throw new Exception("Inventory entry already exists for this store-product combination", Exception.Type.InvalidParam);
+      throw new Exception("Inventory entry already exists for this store with one or more of these products", Exception.Type.InvalidParam);
     }
 
     // Save the inventory to the database
@@ -76,7 +85,10 @@ const find = async (req: Request) => {
   // Build filter object
   const filter: any = {};
   if (storeId) filter.storeId = storeId;
-  if (productId) filter.productId = productId;
+  // For productId, use $in to find inventories that contain this productId in their array
+  if (productId) {
+    filter.productId = { $in: Array.isArray(productId) ? productId : [productId] };
+  }
   if (status) filter.status = status;
 
   // Quantity range filter
@@ -88,7 +100,7 @@ const find = async (req: Request) => {
 
   const inventories = await Inventory.find(filter)
     .populate('storeId', 'name ownerId verified')
-    .populate('productId', 'name productId price category');
+    .populate('productId', 'name productId price category brand description barcode variants');
   return inventories;
 };
 
@@ -97,7 +109,7 @@ const get = async (req: Request) => {
   const Inventory = (req as any).models.inventory;
   const inventory = await Inventory.findById(id)
     .populate('storeId', 'name ownerId verified')
-    .populate('productId', 'name productId price category');
+    .populate('productId', 'name productId price category brand description barcode variants');
 
   if (!inventory) {
     throw new Exception("Inventory not found", Exception.Type.NotFound);
@@ -108,7 +120,7 @@ const get = async (req: Request) => {
 
 const update = async (req: Request) => {
   const { id } = req.params;
-  const { sku, quantity, thresholdLow } = req.body;
+  const { sku, quantity, thresholdLow, productId } = req.body;
   const Inventory = (req as any).models.inventory;
 
   const inventory = await Inventory.findById(id);
@@ -125,6 +137,15 @@ const update = async (req: Request) => {
     inventory.quantity = quantity;
   }
   if (thresholdLow !== undefined) inventory.thresholdLow = thresholdLow;
+  
+  // Update productId array if provided
+  if (productId !== undefined) {
+    const productIds = Array.isArray(productId) ? productId : [productId];
+    if (productIds.length === 0) {
+      throw new Exception("At least one Product ID is required", Exception.Type.InvalidParam);
+    }
+    inventory.productId = productIds;
+  }
 
   // Recalculate status based on new values
   inventory.status = calculateStatus(inventory.quantity, inventory.thresholdLow);

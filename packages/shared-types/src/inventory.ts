@@ -9,7 +9,7 @@ export enum InventoryStatus {
 export interface IInventory<_Id = string> {
   _id?: _Id;
   storeId: _Id;
-  productId: _Id;
+  productId: _Id[]; // Array of product IDs - allows one inventory entry for multiple products (e.g., all grocery products)
   sku?: string;
   quantity: number;
   thresholdLow: number;

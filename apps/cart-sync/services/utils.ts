@@ -1,13 +1,59 @@
 import axios, { AxiosInstance, AxiosError, AxiosResponse } from "axios";
+import { Platform } from "react-native";
 import { sessionService } from ".";
 import { makeSseApi } from "./sse";
 
 const AUTHINFO_KEY = 'authInfo';
 
+// Storage abstraction for React Native compatibility
+const storage = {
+  getItem: (key: string): string | null => {
+    try {
+      if (Platform.OS === 'web' && typeof window !== 'undefined' && window.sessionStorage) {
+        return window.sessionStorage.getItem(key);
+      }
+      // For React Native, use in-memory storage
+      return (storage as any)._memoryStorage?.[key] || null;
+    } catch (error) {
+      console.warn("[Storage] Error reading from storage:", error);
+      return null;
+    }
+  },
+  setItem: (key: string, value: string): void => {
+    try {
+      if (Platform.OS === 'web' && typeof window !== 'undefined' && window.sessionStorage) {
+        window.sessionStorage.setItem(key, value);
+      } else {
+        // For React Native, use in-memory storage
+        if (!(storage as any)._memoryStorage) {
+          (storage as any)._memoryStorage = {};
+        }
+        (storage as any)._memoryStorage[key] = value;
+      }
+    } catch (error) {
+      console.warn("[Storage] Error writing to storage:", error);
+    }
+  },
+  removeItem: (key: string): void => {
+    try {
+      if (Platform.OS === 'web' && typeof window !== 'undefined' && window.sessionStorage) {
+        window.sessionStorage.removeItem(key);
+      } else {
+        // For React Native, remove from in-memory storage
+        if ((storage as any)._memoryStorage) {
+          delete (storage as any)._memoryStorage[key];
+        }
+      }
+    } catch (error) {
+      console.warn("[Storage] Error removing from storage:", error);
+    }
+  }
+};
+
 class Session {
     private get authInfo() {
         console.log("[Session] Reading authInfo from storage");
-        return JSON.parse(sessionStorage.getItem(AUTHINFO_KEY) ?? "null");
+        return JSON.parse(storage.getItem(AUTHINFO_KEY) ?? "null");
     }
 
     private isEndingSession = false;
@@ -32,7 +78,7 @@ class Session {
         console.log(`[Session] Starting session with authToken=${authToken}, force=${force}`);
         try {
             const { token, user } = await sessionService.add(authToken, force);
-            sessionStorage.setItem(AUTHINFO_KEY, JSON.stringify({ token, user }));
+            storage.setItem(AUTHINFO_KEY, JSON.stringify({ token, user }));
             console.log("[Session] Session started successfully:", { token, user });
             return { token, user };
         } catch (error) {
@@ -60,7 +106,7 @@ class Session {
                 } catch (error) {
                     console.error("[Session] Error removing session:", error);
                 }
-                sessionStorage.removeItem(AUTHINFO_KEY);
+                storage.removeItem(AUTHINFO_KEY);
                 console.log("[Session] Session removed from storage");
             }
             return authInfo?.user?.orgId?.loginURL ?? '#/home/login';
@@ -72,7 +118,8 @@ class Session {
 
 export const session = new Session();
 
-export const apiBaseUrl = "http://192.168.1.4:8000/api/v1";
+// API Base URL - Backend runs on port 8000 by default
+export const apiBaseUrl = "http://192.168.1.8:8000/api/v1/";
 
 export function showErrorToast(
   errorCode: "403" | "500",
@@ -101,7 +148,8 @@ export function makeApi(
   const api = axios.create({
     baseURL: baseUrl,
     headers: { "Content-Type": contentType },
-    withCredentials: true,
+    withCredentials: withAuth, // Only use credentials for authenticated requests
+    timeout: 30000, // 30 seconds timeout
   });
 
   if (withAuth) {
@@ -159,13 +207,46 @@ export function makeApi(
   } else {
     console.log("[makeApi] Adding response interceptor for no-auth API");
 
+    // Add request interceptor to log requests
+    api.interceptors.request.use(
+      (config: any) => {
+        console.log("[API Request (no auth)] URL:", config.baseURL + config.url, "Method:", config.method);
+        console.log("[API Request (no auth)] Data:", config.data);
+        console.log("[API Request (no auth)] Params:", config.params);
+        return config;
+      },
+      (error: AxiosError) => {
+        console.error("[API Request (no auth)] Error:", error);
+        return Promise.reject(error);
+      }
+    );
+
     api.interceptors.response.use(
       (response: AxiosResponse) => {
-        console.log("[API Response] Success (no auth):", response.config.url, response.data);
+        console.log("[API Response] Success (no auth):", response.config.url, "Status:", response.status);
+        console.log("[API Response] Data (no auth):", response.data);
         return response.data;
       },
       (error: AxiosError) => {
-        console.error("[API Response] Error (no auth):", error?.response?.status, error?.response?.data);
+        console.error("[API Response] Error (no auth):", {
+          url: error.config?.url,
+          status: error?.response?.status,
+          statusText: error?.response?.statusText,
+          data: error?.response?.data,
+          message: error.message,
+          code: error.code,
+        });
+
+        // Network errors (no response from server)
+        if (!error.response) {
+          console.error("[API Response] Network Error - Backend might not be running or unreachable");
+          console.error("[API Response] Error details:", {
+            message: error.message,
+            code: error.code,
+            baseURL: error.config?.baseURL,
+            url: error.config?.url,
+          });
+        }
 
         if (
           error.response &&

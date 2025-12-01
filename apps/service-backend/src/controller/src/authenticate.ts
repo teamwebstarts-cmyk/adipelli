@@ -60,10 +60,12 @@ router.get('/google/signup', passport.authenticate('googlesignup', { scope: ['pr
 
 
 // This route will be used to retrieve the user information
-router.get('/', Authenticator, (req: Request, res: Response) => {
+// Authenticator commented out temporarily - no auth required for now
+// router.get('/', Authenticator, (req: Request, res: Response) => {
+router.get('/', (req: Request, res: Response) => {
   try {
-    // Return the user object
-    return res.json({ user: req.user });
+    // Return the user object (will be null/undefined without auth)
+    return res.json({ user: req.user || null });
   } catch (err: unknown) {
     const error = err instanceof Error ? err.message : 'Unknown error';
     return res.status(500).json({ message: 'Server error', error });

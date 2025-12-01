@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useCallback, useMemo } from "react";
 import {
   View,
   Text,
@@ -23,10 +23,34 @@ import {
 } from "lucide-react-native";
 import { useNavigation } from "@react-navigation/native";
 import {styles} from "./styles"
+import { storeService } from "../../services";
+
+interface StorePhoto {
+  id: number;
+  name: string;
+}
+
+interface Document {
+  name: string;
+  uploaded: boolean;
+}
+
+interface FormData {
+  storeName: string;
+  category: string;
+  description: string;
+  address: string;
+  zipCode: string;
+  latitude: string;
+  longitude: string;
+  storePhotos: StorePhoto[];
+  gstDocument: Document | null;
+  licenseDocument: Document | null;
+}
 
 const StoreSetupWizard = () => {
   const [currentStep, setCurrentStep] = useState(1);
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<FormData>({
     storeName: "",
     category: "",
     description: "",
@@ -40,6 +64,8 @@ const StoreSetupWizard = () => {
   });
   const [uploadProgress, setUploadProgress] = useState(0);
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const navigation = useNavigation() 
   const categories = [
     "Restaurant",
@@ -50,9 +76,9 @@ const StoreSetupWizard = () => {
     "Other",
   ];
 
-  const updateField = (field, value) => {
+  const updateField = useCallback((field: keyof FormData, value: any) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
-  };
+  }, []);
 
   const simulateUpload = () => {
     setUploadProgress(0);
@@ -67,7 +93,7 @@ const StoreSetupWizard = () => {
     }, 200);
   };
 
-  const handleFileUpload = (type) => {
+  const handleFileUpload = (type: "photo" | "gst" | "license") => {
     simulateUpload();
     if (type === "photo") {
       updateField("storePhotos", [
@@ -88,15 +114,108 @@ const StoreSetupWizard = () => {
   };
 
   const nextStep = () => {
-    if (currentStep < 4) setCurrentStep(currentStep + 1);
+    if (currentStep < 4) {
+      setCurrentStep(currentStep + 1);
+      setError(null); // Clear error when moving to next step
+    }
   };
 
   const prevStep = () => {
     if (currentStep > 1) setCurrentStep(currentStep - 1);
   };
 
-  const handleSubmit = () => {
-    setIsSubmitted(true);
+  const handleSubmit = async () => {
+    // Validate required fields
+    if (!formData.storeName) {
+      setError("Store name is required");
+      return;
+    }
+    if (!formData.category) {
+      setError("Category is required");
+      return;
+    }
+    if (!formData.description) {
+      setError("Description is required");
+      return;
+    }
+    if (!formData.address) {
+      setError("Address is required");
+      return;
+    }
+    if (!formData.zipCode) {
+      setError("Zip code is required");
+      return;
+    }
+
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      // Map form data to API format
+      const location: any = {
+        address: formData.address,
+        zip: formData.zipCode,
+      };
+
+      // Add geo coordinates if available
+      if (formData.latitude && formData.longitude) {
+        const lat = parseFloat(formData.latitude);
+        const lng = parseFloat(formData.longitude);
+        if (!isNaN(lat) && !isNaN(lng)) {
+          location.geo = {
+            type: "Point",
+            coordinates: [lng, lat], // MongoDB uses [longitude, latitude]
+          };
+        }
+      }
+
+      // Prepare metadata with license document info
+      // Note: Backend expects Map<string, string>, but plain object will be converted
+      const metadata: Record<string, string> = {};
+      if (formData.licenseDocument) {
+        metadata.licenseDocument = formData.licenseDocument.name;
+      }
+
+      // Prepare photos array - send empty array if no photos (model expects ObjectId[])
+      // TODO: Replace with actual photo ObjectIds when file upload is implemented
+      const photos: string[] = []; // Empty array for now since we don't have actual photo IDs yet
+
+      // Generate a valid MongoDB ObjectId for testing
+      // ObjectId is 24 hex characters (12 bytes)
+      // TODO: Replace with actual ownerId from auth when authentication is added
+      const generateObjectId = (): string => {
+        const timestamp = Math.floor(new Date().getTime() / 1000).toString(16);
+        const machineId = '123456'; // 6 hex chars
+        const processId = '1234'; // 4 hex chars
+        const counter = Math.floor(Math.random() * 16777215).toString(16).padStart(6, '0'); // 6 hex chars
+        return (timestamp + machineId + processId + counter).padEnd(24, '0').substring(0, 24);
+      };
+      
+      const tempOwnerId = generateObjectId();
+
+      // Prepare store data matching the model schema
+      const storeData = {
+        ownerId: tempOwnerId, // Valid ObjectId format for testing
+        name: formData.storeName,
+        category: formData.category || undefined,
+        description: formData.description || undefined,
+        location: Object.keys(location).length > 0 ? location : undefined,
+        photos: photos.length > 0 ? photos : undefined, // Send undefined if empty (backend will default to [])
+        gstDocument: undefined, // TODO: Replace with actual document ObjectId when file upload is implemented
+        metadata: Object.keys(metadata).length > 0 ? metadata : undefined,
+      };
+
+      // Call the API
+      const createdStore = await storeService.add(storeData);
+      
+      console.log("Store created successfully:", createdStore);
+      setIsSubmitted(true);
+    } catch (err: any) {
+      console.error("Error creating store:", err);
+      setError(err?.response?.data?.message || err?.message || "Failed to create store. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const ProgressBar = () => (
@@ -128,7 +247,7 @@ const StoreSetupWizard = () => {
     </View>
   );
 
-  const Step1 = () => (
+  const Step1 = useMemo(() => (
     <View style={styles.stepContainer}>
       <View style={styles.iconHeader}>
         <View style={styles.iconCircle}>
@@ -146,6 +265,7 @@ const StoreSetupWizard = () => {
           value={formData.storeName}
           onChangeText={(text) => updateField("storeName", text)}
           placeholderTextColor="#9CA3AF"
+          autoCapitalize="words"
         />
       </View>
 
@@ -188,12 +308,13 @@ const StoreSetupWizard = () => {
           multiline
           numberOfLines={4}
           placeholderTextColor="#9CA3AF"
+          autoCapitalize="sentences"
         />
       </View>
     </View>
-  );
+  ), [formData.storeName, formData.category, formData.description, updateField]);
 
-  const Step2 = () => (
+  const Step2 = useMemo(() => (
     <View style={styles.stepContainer}>
       <View style={styles.iconHeader}>
         <View style={styles.iconCircle}>
@@ -213,6 +334,7 @@ const StoreSetupWizard = () => {
           multiline
           numberOfLines={3}
           placeholderTextColor="#9CA3AF"
+          autoCapitalize="words"
         />
       </View>
 
@@ -260,7 +382,7 @@ const StoreSetupWizard = () => {
         </View>
       </View>
     </View>
-  );
+  ), [formData.address, formData.zipCode, formData.latitude, formData.longitude, updateField]);
 
   const Step3 = () => (
     <View style={styles.stepContainer}>
@@ -500,10 +622,15 @@ const StoreSetupWizard = () => {
         style={styles.scrollView}
         showsVerticalScrollIndicator={false}
       >
-        {currentStep === 1 && <Step1 />}
-        {currentStep === 2 && <Step2 />}
+        {currentStep === 1 && Step1}
+        {currentStep === 2 && Step2}
         {currentStep === 3 && <Step3 />}
         {currentStep === 4 && <Step4 />}
+        {error && (
+          <View style={styles.errorContainer}>
+            <Text style={styles.errorText}>{error}</Text>
+          </View>
+        )}
       </ScrollView>
 
       <View style={styles.buttonContainer}>
@@ -516,13 +643,21 @@ const StoreSetupWizard = () => {
           style={[
             styles.nextButton,
             currentStep === 1 && styles.nextButtonFull,
+            isLoading && styles.nextButtonDisabled,
           ]}
           onPress={currentStep === 4 ? handleSubmit : nextStep}
+          disabled={isLoading}
         >
-          <Text style={styles.nextButtonText}>
-            {currentStep === 4 ? "Submit for Review" : "Continue"}
-          </Text>
-          <ChevronRight size={20} color="#fff" />
+          {isLoading ? (
+            <ActivityIndicator size="small" color="#fff" />
+          ) : (
+            <>
+              <Text style={styles.nextButtonText}>
+                {currentStep === 4 ? "Submit for Review" : "Continue"}
+              </Text>
+              <ChevronRight size={20} color="#fff" />
+            </>
+          )}
         </TouchableOpacity>
       </View>
     </View>

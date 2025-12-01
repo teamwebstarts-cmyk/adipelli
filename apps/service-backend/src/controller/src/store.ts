@@ -165,5 +165,5 @@ router.put("/:id/status", json(updateStatus));
 router.put("/:id/verification", json(updateVerification));
 router.delete("/:id", json(remove));
 
-export { router, add };
+export { router };
 

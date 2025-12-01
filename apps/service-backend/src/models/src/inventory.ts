@@ -13,12 +13,11 @@ const InventorySchema: Schema<_Inventory> = new Schema<_Inventory>(
       required: true,
       index: true,
     },
-    productId: {
+    productId: [{
       type: Schema.Types.ObjectId,
       ref: "Product",
       required: true,
-      index: true,
-    },
+    }],
     sku: { type: String },
     quantity: { type: Number, default: 0, index: true },
     thresholdLow: { type: Number, default: 0 },
@@ -35,7 +34,7 @@ const InventorySchema: Schema<_Inventory> = new Schema<_Inventory>(
 );
 
 // ---- Indexes ----
-InventorySchema.index({ storeId: 1, productId: 1 }, { unique: true });
+InventorySchema.index({ storeId: 1, productId: 1 });
 InventorySchema.index({ productId: 1, status: 1 });
 
 // ---- Exported Model Factory ----

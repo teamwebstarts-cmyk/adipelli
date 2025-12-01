@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,8 @@ import {
   StyleSheet,
   StatusBar,
   SafeAreaView,
+  ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import {
   Bell,
@@ -21,36 +23,142 @@ import {
   Tag,
   ArrowUpRight,
 } from 'lucide-react-native';
+import { inventoryService, storeService, cartService } from '../../services';
+import { IInventory, InventoryStatus } from '@adipeli/shared-types/src/inventory';
+import { IStore } from '@adipeli/shared-types/src/store';
+import { ICart } from '@adipeli/shared-types/src/cart';
 
 export default function SellerDashboard() {
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  
+  // Dashboard data
+  const [inventoryItems, setInventoryItems] = useState<IInventory[]>([]);
+  const [store, setStore] = useState<IStore | null>(null);
+  const [carts, setCarts] = useState<ICart[]>([]);
+
+  // Generate temp storeId (replace with actual when auth is implemented)
+  const generateObjectId = useCallback((): string => {
+    const timestamp = Math.floor(new Date().getTime() / 1000).toString(16);
+    const machineId = '123456';
+    const processId = '1234';
+    const counter = Math.floor(Math.random() * 16777215).toString(16).padStart(6, '0');
+    return (timestamp + machineId + processId + counter).padEnd(24, '0').substring(0, 24);
+  }, []);
+
+  const TEMP_STORE_ID = "6529dc6c1234561234868bb8"; // Replace with actual storeId
+
+  // Fetch dashboard data
+  const fetchDashboardData = async (isRefresh = false) => {
+    try {
+      if (isRefresh) {
+        setIsRefreshing(true);
+      } else {
+        setIsLoading(true);
+      }
+      setError(null);
+
+      console.log('[Dashboard] Fetching data...');
+
+      // Fetch inventory data
+      const inventories = await inventoryService.find({ storeId: TEMP_STORE_ID });
+      setInventoryItems(inventories);
+      console.log('[Dashboard] Loaded', inventories.length, 'inventory items');
+
+      // Fetch store data (optional - may fail if no stores exist)
+      try {
+        const stores = await storeService.find();
+        if (stores && stores.length > 0) {
+          setStore(stores[0]); // Use first store
+          console.log('[Dashboard] Loaded store:', stores[0].name);
+        }
+      } catch (storeErr) {
+        console.log('[Dashboard] No stores found or error fetching stores');
+      }
+
+      // Fetch carts (optional)
+      try {
+        const fetchedCarts = await cartService.find({ storeId: TEMP_STORE_ID });
+        setCarts(fetchedCarts);
+        console.log('[Dashboard] Loaded', fetchedCarts.length, 'carts');
+      } catch (cartErr) {
+        console.log('[Dashboard] No carts found or error fetching carts');
+      }
+
+    } catch (err: any) {
+      console.error('[Dashboard] Error fetching data:', err);
+      setError(err?.response?.data?.message || err?.message || 'Failed to load dashboard');
+    } finally {
+      setIsLoading(false);
+      setIsRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchDashboardData();
+  }, []);
+
+  const onRefresh = () => {
+    fetchDashboardData(true);
+  };
+
+  // Calculate inventory stats from real data
+  const calculateStats = () => {
+    const totalProducts = inventoryItems.length;
+    const outOfStock = inventoryItems.filter(item => item.status === InventoryStatus.OUT_OF_STOCK).length;
+    const lowStock = inventoryItems.filter(item => item.status === InventoryStatus.LOW_STOCK).length;
+    const inStock = inventoryItems.filter(item => item.status === InventoryStatus.IN_STOCK).length;
+    
+    // Get unique categories (if products are populated)
+    const categories = new Set<string>();
+    inventoryItems.forEach(item => {
+      const product = (item as any).productId;
+      if (product && typeof product === 'object' && product.category) {
+        categories.add(product.category);
+      }
+    });
+
+    return {
+      totalProducts,
+      outOfStock,
+      lowStock,
+      inStock,
+      categories: categories.size || 0,
+      totalCarts: carts.length,
+    };
+  };
+
+  const stats = calculateStats();
+  // Dynamic inventory stats from real data
   const inventoryStats = [
     { 
       label: 'Total Products', 
-      value: '1,248', 
-      trend: '+12.5%',
+      value: stats.totalProducts.toString(), 
+      trend: stats.inStock > 0 ? `${stats.inStock} In Stock` : 'No Stock',
       icon: Package, 
       color: '#7C3AED',
       lightBg: '#F3E8FF',
     },
     { 
       label: 'Out of Stock', 
-      value: '23', 
-      trend: 'Critical',
+      value: stats.outOfStock.toString(), 
+      trend: stats.outOfStock > 0 ? 'Critical' : 'Good',
       icon: AlertTriangle, 
-      color: '#EF4444',
-      lightBg: '#FEE2E2',
+      color: stats.outOfStock > 0 ? '#EF4444' : '#10B981',
+      lightBg: stats.outOfStock > 0 ? '#FEE2E2' : '#D1FAE5',
     },
     { 
       label: 'Low Stock', 
-      value: '87', 
-      trend: 'Action Needed',
+      value: stats.lowStock.toString(), 
+      trend: stats.lowStock > 0 ? 'Action Needed' : 'Healthy',
       icon: TrendingDown, 
-      color: '#F59E0B',
-      lightBg: '#FEF3C7',
+      color: stats.lowStock > 0 ? '#F59E0B' : '#10B981',
+      lightBg: stats.lowStock > 0 ? '#FEF3C7' : '#D1FAE5',
     },
     { 
       label: 'Categories', 
-      value: '42', 
+      value: stats.categories > 0 ? stats.categories.toString() : '0', 
       trend: 'Active',
       icon: Archive, 
       color: '#7C3AED',
@@ -91,12 +199,16 @@ export default function SellerDashboard() {
         <View style={styles.header}>
           <View style={styles.headerLeft}>
             <Text style={styles.headerTitle}>Dashboard</Text>
-            <Text style={styles.headerSubtitle}>My Awesome Store</Text>
+            <Text style={styles.headerSubtitle}>
+              {store ? store.name : 'My Store'}
+            </Text>
           </View>
           <View style={styles.headerRight}>
             <TouchableOpacity style={styles.notificationBtn}>
               <Bell size={22} color="#FFFFFF" strokeWidth={2} />
-              <View style={styles.notificationDot} />
+              {(stats.outOfStock > 0 || stats.lowStock > 0) && (
+                <View style={styles.notificationDot} />
+              )}
             </TouchableOpacity>
             <TouchableOpacity style={styles.profileBtn}>
               <User size={20} color="#7C3AED" strokeWidth={2} />
@@ -104,10 +216,30 @@ export default function SellerDashboard() {
           </View>
         </View>
 
+        {/* Error Banner */}
+        {error && (
+          <View style={styles.errorBanner}>
+            <Text style={styles.errorText}>⚠️ {error}</Text>
+            <TouchableOpacity onPress={() => fetchDashboardData()}>
+              <Text style={styles.retryText}>Retry</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
         <ScrollView 
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
+          refreshControl={
+            <RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} colors={['#7C3AED']} />
+          }
         >
+          {isLoading ? (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator size="large" color="#7C3AED" />
+              <Text style={styles.loadingText}>Loading dashboard...</Text>
+            </View>
+          ) : (
+            <>
           {/* Inventory Overview */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Inventory Overview</Text>
@@ -150,31 +282,53 @@ export default function SellerDashboard() {
               </TouchableOpacity>
             </View>
 
-            <View style={styles.alertCard}>
-              <View style={styles.alertLeft}>
-                <View style={styles.alertIconWrapper}>
-                  <AlertTriangle size={20} color="#EF4444" strokeWidth={2.5} />
+            {stats.outOfStock > 0 && (
+              <View style={styles.alertCard}>
+                <View style={styles.alertLeft}>
+                  <View style={styles.alertIconWrapper}>
+                    <AlertTriangle size={20} color="#EF4444" strokeWidth={2.5} />
+                  </View>
+                  <View style={styles.alertContent}>
+                    <Text style={styles.alertTitle}>Out of Stock Items</Text>
+                    <Text style={styles.alertDescription}>
+                      {stats.outOfStock} product{stats.outOfStock > 1 ? 's' : ''} need immediate restock
+                    </Text>
+                  </View>
                 </View>
-                <View style={styles.alertContent}>
-                  <Text style={styles.alertTitle}>Out of Stock Items</Text>
-                  <Text style={styles.alertDescription}>23 products need immediate restock</Text>
-                </View>
+                <ChevronRight size={20} color="#9CA3AF" strokeWidth={2} />
               </View>
-              <ChevronRight size={20} color="#9CA3AF" strokeWidth={2} />
-            </View>
+            )}
 
-            <View style={styles.alertCard}>
-              <View style={styles.alertLeft}>
-                <View style={[styles.alertIconWrapper, { backgroundColor: '#FEF3C7' }]}>
-                  <TrendingDown size={20} color="#F59E0B" strokeWidth={2.5} />
+            {stats.lowStock > 0 && (
+              <View style={styles.alertCard}>
+                <View style={styles.alertLeft}>
+                  <View style={[styles.alertIconWrapper, { backgroundColor: '#FEF3C7' }]}>
+                    <TrendingDown size={20} color="#F59E0B" strokeWidth={2.5} />
+                  </View>
+                  <View style={styles.alertContent}>
+                    <Text style={styles.alertTitle}>Low Stock Warning</Text>
+                    <Text style={styles.alertDescription}>
+                      {stats.lowStock} item{stats.lowStock > 1 ? 's' : ''} below threshold level
+                    </Text>
+                  </View>
                 </View>
-                <View style={styles.alertContent}>
-                  <Text style={styles.alertTitle}>Low Stock Warning</Text>
-                  <Text style={styles.alertDescription}>87 items below threshold level</Text>
+                <ChevronRight size={20} color="#9CA3AF" strokeWidth={2} />
+              </View>
+            )}
+
+            {stats.outOfStock === 0 && stats.lowStock === 0 && (
+              <View style={styles.alertCard}>
+                <View style={styles.alertLeft}>
+                  <View style={[styles.alertIconWrapper, { backgroundColor: '#D1FAE5' }]}>
+                    <Package size={20} color="#10B981" strokeWidth={2.5} />
+                  </View>
+                  <View style={styles.alertContent}>
+                    <Text style={styles.alertTitle}>All Good!</Text>
+                    <Text style={styles.alertDescription}>No critical inventory alerts at the moment</Text>
+                  </View>
                 </View>
               </View>
-              <ChevronRight size={20} color="#9CA3AF" strokeWidth={2} />
-            </View>
+            )}
           </View>
 
           {/* Promotional Banner */}
@@ -237,6 +391,8 @@ export default function SellerDashboard() {
           </View>
 
           <View style={{ height: 20 }} />
+          </>
+          )}
         </ScrollView>
       </View>
     </SafeAreaView>
@@ -551,5 +707,40 @@ const styles = StyleSheet.create({
   actionDescription: {
     fontSize: 13,
     color: '#6B7280',
+  },
+  errorBanner: {
+    backgroundColor: '#FEE2E2',
+    borderLeftWidth: 4,
+    borderLeftColor: '#EF4444',
+    padding: 12,
+    marginHorizontal: 20,
+    marginTop: 10,
+    borderRadius: 8,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  errorText: {
+    color: '#DC2626',
+    fontSize: 14,
+    flex: 1,
+  },
+  retryText: {
+    color: '#DC2626',
+    fontSize: 14,
+    fontWeight: '600',
+    marginLeft: 12,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 60,
+  },
+  loadingText: {
+    marginTop: 16,
+    fontSize: 16,
+    color: '#6B7280',
+    fontWeight: '500',
   },
 });

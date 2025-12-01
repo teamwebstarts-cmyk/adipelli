@@ -16,19 +16,16 @@ export default function App() {
 
   return (
     <NavigationContainer>
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
-        {isLoggedIn ? (
-          // User logged in → show dashboard
-          <Stack.Screen name="AppTabs" component={AppTabs} />
-        ) : (
-          // Not logged in → show auth flow
-          <>
-            <Stack.Screen name="Onboarding" component={Onboarding} />
-            <Stack.Screen name="sign-in" component={SignIn} />
-            <Stack.Screen name="sign-up" component={SignUp} />
-            <Stack.Screen name="forget-password" component={ForgetPassword} />
-          </>
-        )}
+      <Stack.Navigator 
+        screenOptions={{ headerShown: false }}
+        initialRouteName={isLoggedIn ? "AppTabs" : "Onboarding"}
+      >
+        {/* Always register all screens so navigation works from any screen */}
+        <Stack.Screen name="Onboarding" component={Onboarding} />
+        <Stack.Screen name="sign-in" component={SignIn} />
+        <Stack.Screen name="sign-up" component={SignUp} />
+        <Stack.Screen name="forget-password" component={ForgetPassword} />
+        <Stack.Screen name="AppTabs" component={AppTabs} />
       </Stack.Navigator>
     </NavigationContainer>
   );

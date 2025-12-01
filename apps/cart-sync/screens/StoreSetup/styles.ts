@@ -360,11 +360,28 @@ export const styles = StyleSheet.create({
   nextButtonFull: {
     flex: 1,
   },
+  nextButtonDisabled: {
+    opacity: 0.6,
+  },
   nextButtonText: {
     fontSize: 16,
     fontWeight: "600",
     color: "#fff",
     marginRight: 8,
+  },
+  errorContainer: {
+    backgroundColor: "#FEE2E2",
+    borderRadius: 12,
+    padding: 16,
+    margin: 20,
+    marginTop: 8,
+    borderWidth: 1,
+    borderColor: "#FCA5A5",
+  },
+  errorText: {
+    fontSize: 14,
+    color: "#DC2626",
+    fontWeight: "500",
   },
   approvalContainer: {
     flex: 1,

@@ -15,11 +15,13 @@ if (!DEFAULT_CLIENT_URL) {
 
 
 const app = express();
-// app.use(cors());
 
+// CORS configuration - Allow all origins for development
 app.use(cors({
-  origin: '*',
-  credentials: false
+  origin: true, // Allow any origin (for development)
+  credentials: true, // Allow credentials (cookies, auth headers)
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
 }));
 
 app.use(express.json());
@@ -63,5 +65,8 @@ app.get("/health", (req, res) => res.json({ status: "ok" }));
 
 
 // Start the server
-const PORT = config("PORT") || 4000;
-app.listen(PORT, () => console.log(`Server running on http://localhost:${PORT}`));
+const PORT = config("PORT") || 8000;
+app.listen(PORT, () => {
+  console.log(`Server running on http://localhost:${PORT}`);
+  console.log(`Backend is now accessible at http://192.168.1.8:${PORT}/api/v1/`);
+});

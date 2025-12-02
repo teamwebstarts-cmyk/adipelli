@@ -255,6 +255,7 @@ export default function CustomerHomeScreen() {
       <TouchableOpacity 
         style={styles.productStationCard}
         activeOpacity={0.95}
+        onPress={()=>navigation.navigate("station-profile")}
       >
         <View style={styles.productStationHeader}>
           <View style={styles.productStationLeft}>
@@ -329,6 +330,7 @@ export default function CustomerHomeScreen() {
     <TouchableOpacity 
       style={[styles.stationCard, isSearchResult && styles.searchResultStationCard]}
       activeOpacity={0.95}
+      onPress={()=>navigation.navigate("station-profile")}
     >
       <View style={[styles.stationGlassTop, { backgroundColor: station.color }]}>
         <View style={styles.glassPattern}>
@@ -540,7 +542,7 @@ export default function CustomerHomeScreen() {
               <View style={styles.notificationDot} />
             </TouchableOpacity>
             
-            <TouchableOpacity style={styles.profileButton}>
+            <TouchableOpacity style={styles.profileButton} onPress={()=>navigation.navigate("profile")}>
               <User color="#7C3AED" size={20} strokeWidth={2.5} />
             </TouchableOpacity>
           </View>

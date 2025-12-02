@@ -13,9 +13,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import {styles} from "./styles"
 const { width } = Dimensions.get('window');
+import { useNavigation } from '@react-navigation/native';
 
 const ProfileScreen = () => {
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const navigation = useNavigation();
 
   const menuItems = [
     { icon: 'bell', label: 'Notifications', hasToggle: true },
@@ -36,15 +38,15 @@ const ProfileScreen = () => {
       >
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity style={styles.backBtn}>
+          <TouchableOpacity style={styles.backBtn} onPress={()=>{navigation.goBack()}}>
             <Feather name="arrow-left" size={22} color="#fff" />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Profile</Text>
           <View style={styles.headerRight}>
-            <TouchableOpacity style={styles.headerIconBtn}>
+            <TouchableOpacity style={styles.headerIconBtn} onPress={()=>navigation.navigate("alerts")}>
               <Feather name="bell" size={20} color="#fff" />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.headerIconBtn}>
+            <TouchableOpacity style={styles.headerIconBtn} onPress={()=>navigation.navigate("profile")}>
               <Feather name="user" size={20} color="#fff" />
             </TouchableOpacity>
           </View>

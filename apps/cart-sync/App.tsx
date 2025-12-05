@@ -27,6 +27,8 @@ export default function App() {
             <Stack.Screen name="sign-in" component={SignIn} />
             <Stack.Screen name="sign-up" component={SignUp} />
             <Stack.Screen name="forget-password" component={ForgetPassword} />
+            <Stack.Screen name="AppTabs" component={AppTabs} />
+
           </>
         )}
       </Stack.Navigator>

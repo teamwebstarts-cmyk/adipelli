@@ -7,7 +7,6 @@ import { AccessPayload } from './session';
 export type AuthTokenPayload = {
   userId: string; // profile.id of an authenticated google user in its callback; or userid of authenticated local solveit user
   authType: string;
-  orgId: string;
 };
 
 // Create a single instance of Tokenizer for session management

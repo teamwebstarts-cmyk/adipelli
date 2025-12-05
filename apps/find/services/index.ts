@@ -17,7 +17,7 @@ export * from "./utils";
 const userMountPath = "users";
 const authMountPath = "auth";
 const sessionMountPath = "session";
-const productMountPath = "product"
+const productMountPath = "products"
 
 // Export APIs centrally
 

@@ -1,217 +1,363 @@
-import React, { useState } from 'react';
-import { 
-  View, 
-  Text, 
-  TextInput, 
-  ScrollView, 
-  TouchableOpacity, 
+import React, { useState } from "react";
+import {
+  View,
+  Text,
+  TextInput,
+  ScrollView,
+  TouchableOpacity,
   StyleSheet,
   StatusBar,
   Dimensions,
-  ActivityIndicator
-} from 'react-native';
-import { Search, Cigarette, Wine, Coffee, Package, MapPin, Clock, Star, Zap, TrendingUp, Heart, User, Bell, Navigation, Info } from 'lucide-react-native';
-import {styles} from "./styles";
-import { useNavigation } from '@react-navigation/native';
-const { width } = Dimensions.get('window');
+  ActivityIndicator,
+} from "react-native";
+import {
+  Search,
+  Cigarette,
+  Wine,
+  Coffee,
+  Package,
+  MapPin,
+  Clock,
+  Star,
+  Zap,
+  TrendingUp,
+  Heart,
+  User,
+  Bell,
+  Navigation,
+  Info,
+} from "lucide-react-native";
+import { styles } from "./styles";
+import { useNavigation } from "@react-navigation/native";
+const { width } = Dimensions.get("window");
 
 export default function CustomerHomeScreen() {
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [showLocationModal, setShowLocationModal] = useState(false);
-  const [selectedLocation, setSelectedLocation] = useState('Bhopal');
+  const [selectedLocation, setSelectedLocation] = useState("Bhopal");
   const [showSearchResults, setShowSearchResults] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [selectedSearchType, setSelectedSearchType] = useState(null); // 'product' or 'station'
   const [isLoading, setIsLoading] = useState(false);
-  const [locationSearchQuery, setLocationSearchQuery] = useState('');
+  const [locationSearchQuery, setLocationSearchQuery] = useState("");
+  const [activeFilter, setActiveFilter] = useState('all');
   const navigation = useNavigation();
   const categories = [
-    { id: 1, name: 'Vape', icon: Cigarette, gradient: ['#A78BFA', '#7C3AED'] },
-    { id: 2, name: 'Cigar', icon: Coffee, gradient: ['#FB7185', '#E11D48'] },
-    { id: 3, name: 'Drinks', icon: Wine, gradient: ['#38BDF8', '#0284C7'] },
-    { id: 4, name: 'Snacks', icon: Package, gradient: ['#FBBF24', '#F59E0B'] },
+    { id: 1, name: "Vape", icon: Cigarette, gradient: ["#A78BFA", "#7C3AED"] },
+    { id: 2, name: "Cigar", icon: Coffee, gradient: ["#FB7185", "#E11D48"] },
+    { id: 3, name: "Drinks", icon: Wine, gradient: ["#38BDF8", "#0284C7"] },
+    { id: 4, name: "Snacks", icon: Package, gradient: ["#FBBF24", "#F59E0B"] },
   ];
 
   const nearbyLocations = [
-    { id: 1, name: 'Bhopal', state: 'Madhya Pradesh', distance: 'Current' },
-    { id: 2, name: 'New Market', state: 'Bhopal', distance: '2.3 km' },
-    { id: 3, name: 'MP Nagar', state: 'Bhopal', distance: '5.1 km' },
-    { id: 4, name: 'Arera Colony', state: 'Bhopal', distance: '7.8 km' },
-    { id: 5, name: 'Indore', state: 'Madhya Pradesh', distance: '195 km' },
+    { id: 1, name: "Bhopal", state: "Madhya Pradesh", distance: "Current" },
+    { id: 2, name: "New Market", state: "Bhopal", distance: "2.3 km" },
+    { id: 3, name: "MP Nagar", state: "Bhopal", distance: "5.1 km" },
+    { id: 4, name: "Arera Colony", state: "Bhopal", distance: "7.8 km" },
+    { id: 5, name: "Indore", state: "Madhya Pradesh", distance: "195 km" },
   ];
 
   const nearbyStations = [
     {
       id: 1,
-      name: 'Shell Gas Station',
-      distance: '0.5 mi',
+      name: "Shell Gas Station",
+      distance: "0.5 mi",
       rating: 4.8,
       reviews: 234,
-      popular: ['Red Bull', 'Marlboro', 'Doritos'],
+      popular: ["Red Bull", "Marlboro", "Doritos"],
       openNow: true,
-      time: '5 min',
-      discount: '20% OFF',
-      color: '#EC4899'
+      time: "5 min",
+      discount: "20% OFF",
+      color: "#EC4899",
     },
     {
       id: 2,
-      name: 'BP Express',
-      distance: '1.2 mi',
+      name: "BP Express",
+      distance: "1.2 mi",
       rating: 4.6,
       reviews: 189,
-      popular: ['Monster', 'Juul Pods', 'Snickers'],
+      popular: ["Monster", "Juul Pods", "Snickers"],
       openNow: true,
-      time: '8 min',
-      discount: 'FREE Delivery',
-      color: '#8B5CF6'
+      time: "8 min",
+      discount: "FREE Delivery",
+      color: "#8B5CF6",
     },
     {
       id: 3,
-      name: 'Chevron Mart',
-      distance: '1.8 mi',
+      name: "Chevron Mart",
+      distance: "1.8 mi",
       rating: 4.7,
       reviews: 312,
-      popular: ['Coca-Cola', 'Pringles', 'Camel'],
+      popular: ["Coca-Cola", "Pringles", "Camel"],
       openNow: false,
-      time: '12 min',
+      time: "12 min",
       discount: null,
-      color: '#06B6D4'
+      color: "#06B6D4",
     },
   ];
 
   const allProducts = [
     {
-      id: 1,
-      name: 'Red Bull Energy Drink',
-      category: 'Drinks',
-      price: '₹120',
-      image: '🥤',
+      id: "6932ec3fa88b5caf8e84d713",
+      name: "Red Bull Energy Drink",
+      category: "Drinks",
+      price: "₹120",
+      image: "🥤",
       availability: [
-        { stationId: 1, stationName: 'Shell Gas Station', distance: '0.5 mi', inStock: true, quantity: 24, price: '₹120' },
-        { stationId: 2, stationName: 'BP Express', distance: '1.2 mi', inStock: true, quantity: 12, price: '₹115' },
-      ]
+        {
+          stationId: 1,
+          stationName: "Shell Gas Station",
+          distance: "0.5 mi",
+          inStock: true,
+          quantity: 24,
+          price: "₹120",
+        },
+        {
+          stationId: 2,
+          stationName: "BP Express",
+          distance: "1.2 mi",
+          inStock: true,
+          quantity: 12,
+          price: "₹115",
+        },
+      ],
     },
     {
       id: 2,
-      name: 'Marlboro Red',
-      category: 'Cigar',
-      price: '₹350',
-      image: '🚬',
+      name: "Marlboro Red",
+      category: "Cigar",
+      price: "₹350",
+      image: "🚬",
       availability: [
-        { stationId: 1, stationName: 'Shell Gas Station', distance: '0.5 mi', inStock: true, quantity: 48, price: '₹350' },
-        { stationId: 3, stationName: 'Chevron Mart', distance: '1.8 mi', inStock: false, quantity: 0, price: '₹345' },
-      ]
+        {
+          stationId: 1,
+          stationName: "Shell Gas Station",
+          distance: "0.5 mi",
+          inStock: true,
+          quantity: 48,
+          price: "₹350",
+        },
+        {
+          stationId: 3,
+          stationName: "Chevron Mart",
+          distance: "1.8 mi",
+          inStock: false,
+          quantity: 0,
+          price: "₹345",
+        },
+      ],
     },
     {
       id: 3,
-      name: 'Doritos Nacho Cheese',
-      category: 'Snacks',
-      price: '₹40',
-      image: '🌮',
+      name: "Doritos Nacho Cheese",
+      category: "Snacks",
+      price: "₹40",
+      image: "🌮",
       availability: [
-        { stationId: 1, stationName: 'Shell Gas Station', distance: '0.5 mi', inStock: true, quantity: 36, price: '₹40' },
-        { stationId: 2, stationName: 'BP Express', distance: '1.2 mi', inStock: true, quantity: 28, price: '₹38' },
-        { stationId: 3, stationName: 'Chevron Mart', distance: '1.8 mi', inStock: true, quantity: 15, price: '₹42' },
-      ]
+        {
+          stationId: 1,
+          stationName: "Shell Gas Station",
+          distance: "0.5 mi",
+          inStock: true,
+          quantity: 36,
+          price: "₹40",
+        },
+        {
+          stationId: 2,
+          stationName: "BP Express",
+          distance: "1.2 mi",
+          inStock: true,
+          quantity: 28,
+          price: "₹38",
+        },
+        {
+          stationId: 3,
+          stationName: "Chevron Mart",
+          distance: "1.8 mi",
+          inStock: true,
+          quantity: 15,
+          price: "₹42",
+        },
+      ],
     },
     {
       id: 4,
-      name: 'Juul Mint Pods',
-      category: 'Vape',
-      price: '₹899',
-      image: '💨',
+      name: "Juul Mint Pods",
+      category: "Vape",
+      price: "₹899",
+      image: "💨",
       availability: [
-        { stationId: 2, stationName: 'BP Express', distance: '1.2 mi', inStock: true, quantity: 8, price: '₹899' },
-      ]
+        {
+          stationId: 2,
+          stationName: "BP Express",
+          distance: "1.2 mi",
+          inStock: true,
+          quantity: 8,
+          price: "₹899",
+        },
+      ],
     },
     {
       id: 5,
-      name: 'Monster Energy',
-      category: 'Drinks',
-      price: '₹150',
-      image: '⚡',
+      name: "Monster Energy",
+      category: "Drinks",
+      price: "₹150",
+      image: "⚡",
       availability: [
-        { stationId: 2, stationName: 'BP Express', distance: '1.2 mi', inStock: true, quantity: 18, price: '₹150' },
-        { stationId: 3, stationName: 'Chevron Mart', distance: '1.8 mi', inStock: true, quantity: 22, price: '₹145' },
-      ]
+        {
+          stationId: 2,
+          stationName: "BP Express",
+          distance: "1.2 mi",
+          inStock: true,
+          quantity: 18,
+          price: "₹150",
+        },
+        {
+          stationId: 3,
+          stationName: "Chevron Mart",
+          distance: "1.8 mi",
+          inStock: true,
+          quantity: 22,
+          price: "₹145",
+        },
+      ],
     },
     {
       id: 6,
-      name: 'Coca-Cola 500ml',
-      category: 'Drinks',
-      price: '₹40',
-      image: '🥤',
+      name: "Coca-Cola 500ml",
+      category: "Drinks",
+      price: "₹40",
+      image: "🥤",
       availability: [
-        { stationId: 1, stationName: 'Shell Gas Station', distance: '0.5 mi', inStock: true, quantity: 50, price: '₹40' },
-        { stationId: 2, stationName: 'BP Express', distance: '1.2 mi', inStock: true, quantity: 45, price: '₹40' },
-        { stationId: 3, stationName: 'Chevron Mart', distance: '1.8 mi', inStock: true, quantity: 38, price: '₹42' },
-      ]
+        {
+          stationId: 1,
+          stationName: "Shell Gas Station",
+          distance: "0.5 mi",
+          inStock: true,
+          quantity: 50,
+          price: "₹40",
+        },
+        {
+          stationId: 2,
+          stationName: "BP Express",
+          distance: "1.2 mi",
+          inStock: true,
+          quantity: 45,
+          price: "₹40",
+        },
+        {
+          stationId: 3,
+          stationName: "Chevron Mart",
+          distance: "1.8 mi",
+          inStock: true,
+          quantity: 38,
+          price: "₹42",
+        },
+      ],
     },
     {
       id: 7,
-      name: 'Pringles Original',
-      category: 'Snacks',
-      price: '₹99',
-      image: '🥔',
+      name: "Pringles Original",
+      category: "Snacks",
+      price: "₹99",
+      image: "🥔",
       availability: [
-        { stationId: 2, stationName: 'BP Express', distance: '1.2 mi', inStock: true, quantity: 20, price: '₹99' },
-        { stationId: 3, stationName: 'Chevron Mart', distance: '1.8 mi', inStock: true, quantity: 16, price: '₹95' },
-      ]
+        {
+          stationId: 2,
+          stationName: "BP Express",
+          distance: "1.2 mi",
+          inStock: true,
+          quantity: 20,
+          price: "₹99",
+        },
+        {
+          stationId: 3,
+          stationName: "Chevron Mart",
+          distance: "1.8 mi",
+          inStock: true,
+          quantity: 16,
+          price: "₹95",
+        },
+      ],
     },
     {
       id: 8,
-      name: 'Camel Blue',
-      category: 'Cigar',
-      price: '₹320',
-      image: '🚬',
+      name: "Camel Blue",
+      category: "Cigar",
+      price: "₹320",
+      image: "🚬",
       availability: [
-        { stationId: 1, stationName: 'Shell Gas Station', distance: '0.5 mi', inStock: true, quantity: 32, price: '₹320' },
-        { stationId: 3, stationName: 'Chevron Mart', distance: '1.8 mi', inStock: true, quantity: 28, price: '₹315' },
-      ]
+        {
+          stationId: 1,
+          stationName: "Shell Gas Station",
+          distance: "0.5 mi",
+          inStock: true,
+          quantity: 32,
+          price: "₹320",
+        },
+        {
+          stationId: 3,
+          stationName: "Chevron Mart",
+          distance: "1.8 mi",
+          inStock: true,
+          quantity: 28,
+          price: "₹315",
+        },
+      ],
     },
   ];
 
   // Get search suggestions (both products and stations)
   const getSearchSuggestions = () => {
     if (!searchQuery.trim()) return { products: [], stations: [] };
-    
+
     const query = searchQuery.toLowerCase();
-    
-    const productMatches = allProducts.filter(product => 
-      product.name.toLowerCase().includes(query) ||
-      product.category.toLowerCase().includes(query)
+
+    const productMatches = allProducts.filter(
+      (product) =>
+        product.name.toLowerCase().includes(query) ||
+        product.category.toLowerCase().includes(query)
     );
-    
-    const stationMatches = nearbyStations.filter(station =>
+
+    const stationMatches = nearbyStations.filter((station) =>
       station.name.toLowerCase().includes(query)
     );
-    
+
     return { products: productMatches, stations: stationMatches };
   };
 
   const suggestions = getSearchSuggestions();
-  const hasAnySuggestions = suggestions.products.length > 0 || suggestions.stations.length > 0;
+  const hasAnySuggestions =
+    suggestions.products.length > 0 || suggestions.stations.length > 0;
 
   // Filter products or stations based on selected type
-  const filteredProducts = selectedSearchType === 'product' && searchQuery.trim() 
-    ? allProducts.filter(product => 
-        product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        product.category.toLowerCase().includes(searchQuery.toLowerCase())
-      )
-    : [];
+  const filteredProducts =
+    selectedSearchType === "product" && searchQuery.trim()
+      ? allProducts.filter(
+          (product) =>
+            product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            product.category.toLowerCase().includes(searchQuery.toLowerCase())
+        )
+      : [];
 
-  const filteredStations = selectedSearchType === 'station' && searchQuery.trim()
-    ? nearbyStations.filter(station =>
-        station.name.toLowerCase().includes(searchQuery.toLowerCase())
-      )
-    : [];
+  const filteredStations =
+    selectedSearchType === "station" && searchQuery.trim()
+      ? nearbyStations.filter((station) =>
+          station.name.toLowerCase().includes(searchQuery.toLowerCase())
+        )
+      : [];
 
   // Filter locations based on search
   const filteredLocations = locationSearchQuery.trim()
-    ? nearbyLocations.filter(location =>
-        location.name.toLowerCase().includes(locationSearchQuery.toLowerCase()) ||
-        location.state.toLowerCase().includes(locationSearchQuery.toLowerCase())
+    ? nearbyLocations.filter(
+        (location) =>
+          location.name
+            .toLowerCase()
+            .includes(locationSearchQuery.toLowerCase()) ||
+          location.state
+            .toLowerCase()
+            .includes(locationSearchQuery.toLowerCase())
       )
     : nearbyLocations;
 
@@ -221,7 +367,7 @@ export default function CustomerHomeScreen() {
       setSearchQuery(productName);
       setShowSuggestions(false);
       setShowSearchResults(true);
-      setSelectedSearchType('product');
+      setSelectedSearchType("product");
       setIsLoading(false);
     }, 800);
   };
@@ -229,40 +375,55 @@ export default function CustomerHomeScreen() {
   const CategoryCard = ({ item }) => {
     const Icon = item.icon;
     const isSelected = selectedCategory === item.id;
-    
+
     return (
-      <TouchableOpacity 
+      <TouchableOpacity
         style={styles.categoryCard}
         onPress={() => setSelectedCategory(isSelected ? null : item.id)}
         activeOpacity={0.8}
       >
-        <View style={[styles.categoryGradient, { backgroundColor: item.gradient[0] }]}>
+        <View
+          style={[
+            styles.categoryGradient,
+            { backgroundColor: item.gradient[0] },
+          ]}
+        >
           <View style={styles.categoryShine} />
           <Icon color="#FFFFFF" size={36} strokeWidth={2.5} />
         </View>
         <Text style={styles.categoryName}>{item.name}</Text>
         {isSelected && (
-          <View style={[styles.selectedDot, { backgroundColor: item.gradient[0] }]} />
+          <View
+            style={[styles.selectedDot, { backgroundColor: item.gradient[0] }]}
+          />
         )}
       </TouchableOpacity>
     );
   };
 
   const ProductStationCard = ({ product, station }) => {
-    const stationDetails = nearbyStations.find(s => s.id === station.stationId);
-    
+    const stationDetails = nearbyStations.find(
+      (s) => s.id === station.stationId
+    );
+
     return (
       <TouchableOpacity 
         style={styles.productStationCard}
         activeOpacity={0.95}
-        onPress={()=>navigation.navigate("station-profile")}
+        onPress={() =>
+  navigation.navigate("product-details", {
+    productId: product.id,
+    stationId: station.stationId,
+  })
+ }
+
       >
         <View style={styles.productStationHeader}>
           <View style={styles.productStationLeft}>
             <View style={styles.productImageContainer}>
               <Text style={styles.productEmoji}>{product.image}</Text>
             </View>
-            
+
             <View style={styles.productStationInfo}>
               <Text style={styles.productName}>{product.name}</Text>
               <Text style={styles.productCategory}>{product.category}</Text>
@@ -272,7 +433,12 @@ export default function CustomerHomeScreen() {
 
         <View style={styles.stationDetailsSection}>
           <View style={styles.stationHeaderRow}>
-            <View style={[styles.stationColorDot, { backgroundColor: stationDetails?.color || '#8B5CF6' }]} />
+            <View
+              style={[
+                styles.stationColorDot,
+                { backgroundColor: stationDetails?.color || "#8B5CF6" },
+              ]}
+            />
             <Text style={styles.stationNameText}>{station.stationName}</Text>
           </View>
 
@@ -287,13 +453,22 @@ export default function CustomerHomeScreen() {
                 <View style={styles.metricDivider} />
                 <View style={styles.metricItem}>
                   <Clock color="#06B6D4" size={14} strokeWidth={2.5} />
-                  <Text style={styles.metricItemText}>{stationDetails.time}</Text>
+                  <Text style={styles.metricItemText}>
+                    {stationDetails.time}
+                  </Text>
                 </View>
 
                 <View style={styles.metricDivider} />
                 <View style={styles.metricItem}>
-                  <Star color="#FBBF24" size={14} strokeWidth={2.5} fill="#FBBF24" />
-                  <Text style={styles.metricItemText}>{stationDetails.rating}</Text>
+                  <Star
+                    color="#FBBF24"
+                    size={14}
+                    strokeWidth={2.5}
+                    fill="#FBBF24"
+                  />
+                  <Text style={styles.metricItemText}>
+                    {stationDetails.rating}
+                  </Text>
                 </View>
               </>
             )}
@@ -303,15 +478,32 @@ export default function CustomerHomeScreen() {
             <View style={styles.priceStockSection}>
               <Text style={styles.stationPrice}>{station.price}</Text>
               <View style={styles.stockBadge}>
-                <View style={[styles.stockDot, { backgroundColor: station.inStock ? '#10B981' : '#EF4444' }]} />
-                <Text style={[styles.stockText, { color: station.inStock ? '#10B981' : '#EF4444' }]}>
-                  {station.inStock ? `${station.quantity} in stock` : 'Out of Stock'}
+                <View
+                  style={[
+                    styles.stockDot,
+                    {
+                      backgroundColor: station.inStock ? "#10B981" : "#EF4444",
+                    },
+                  ]}
+                />
+                <Text
+                  style={[
+                    styles.stockText,
+                    { color: station.inStock ? "#10B981" : "#EF4444" },
+                  ]}
+                >
+                  {station.inStock
+                    ? `${station.quantity} in stock`
+                    : "Out of Stock"}
                 </Text>
               </View>
             </View>
 
             <View style={styles.actionButtons}>
-              <TouchableOpacity style={styles.detailsButton} onPress={()=>navigation.navigate("station-profile")}>
+              <TouchableOpacity
+                style={styles.detailsButton}
+                onPress={() => navigation.navigate("station-profile")}
+              >
                 <Info color="#8B5CF6" size={18} strokeWidth={2.5} />
                 <Text style={styles.detailsButtonText}>Details</Text>
               </TouchableOpacity>
@@ -327,17 +519,22 @@ export default function CustomerHomeScreen() {
   };
 
   const StationCard = ({ station, isSearchResult }) => (
-    <TouchableOpacity 
-      style={[styles.stationCard, isSearchResult && styles.searchResultStationCard]}
+    <TouchableOpacity
+      style={[
+        styles.stationCard,
+        isSearchResult && styles.searchResultStationCard,
+      ]}
       activeOpacity={0.95}
       onPress={()=>navigation.navigate("station-profile")}
     >
-      <View style={[styles.stationGlassTop, { backgroundColor: station.color }]}>
+      <View
+        style={[styles.stationGlassTop, { backgroundColor: station.color }]}
+      >
         <View style={styles.glassPattern}>
           <View style={[styles.glassCircle, { top: -20, left: -20 }]} />
           <View style={[styles.glassCircle, { bottom: -30, right: -30 }]} />
         </View>
-        
+
         <View style={styles.badgesRow}>
           {station.openNow ? (
             <View style={styles.statusBadge}>
@@ -350,7 +547,7 @@ export default function CustomerHomeScreen() {
               <Text style={[styles.statusText, styles.closedText]}>Closed</Text>
             </View>
           )}
-          
+
           {station.discount && (
             <View style={styles.discountBadge}>
               <Text style={styles.discountText}>{station.discount}</Text>
@@ -374,23 +571,28 @@ export default function CustomerHomeScreen() {
         <View style={styles.metricsRow}>
           <View style={styles.metric}>
             <View style={styles.metricIcon}>
-              <Star color="#FBBF24" size={14} strokeWidth={2.5} fill="#FBBF24" />
+              <Star
+                color="#FBBF24"
+                size={14}
+                strokeWidth={2.5}
+                fill="#FBBF24"
+              />
             </View>
             <Text style={styles.metricText}>{station.rating}</Text>
             <Text style={styles.metricSubtext}>({station.reviews})</Text>
           </View>
-          
+
           <View style={styles.metricDivider} />
-          
+
           <View style={styles.metric}>
             <View style={styles.metricIcon}>
               <MapPin color="#8B5CF6" size={14} strokeWidth={2.5} />
             </View>
             <Text style={styles.metricText}>{station.distance}</Text>
           </View>
-          
+
           <View style={styles.metricDivider} />
-          
+
           <View style={styles.metric}>
             <View style={styles.metricIcon}>
               <Clock color="#06B6D4" size={14} strokeWidth={2.5} />
@@ -435,7 +637,7 @@ export default function CustomerHomeScreen() {
 
   const LocationModal = () => (
     <View style={styles.modalOverlay}>
-      <TouchableOpacity 
+      <TouchableOpacity
         style={styles.modalBackdrop}
         activeOpacity={1}
         onPress={() => setShowLocationModal(false)}
@@ -447,20 +649,29 @@ export default function CustomerHomeScreen() {
             <Text style={styles.modalClose}>✕</Text>
           </TouchableOpacity>
         </View>
-        
-        <TouchableOpacity 
+
+        <TouchableOpacity
           style={styles.currentLocationButton}
           onPress={() => {
-            setSelectedLocation('Current Location');
+            setSelectedLocation("Current Location");
             setShowLocationModal(false);
           }}
         >
           <View style={styles.currentLocationIcon}>
-            <MapPin color="#FFFFFF" size={20} strokeWidth={2.5} fill="#8B5CF6" />
+            <MapPin
+              color="#FFFFFF"
+              size={20}
+              strokeWidth={2.5}
+              fill="#8B5CF6"
+            />
           </View>
           <View style={styles.currentLocationInfo}>
-            <Text style={styles.currentLocationTitle}>Use Current Location</Text>
-            <Text style={styles.currentLocationSubtitle}>Auto-detect your location</Text>
+            <Text style={styles.currentLocationTitle}>
+              Use Current Location
+            </Text>
+            <Text style={styles.currentLocationSubtitle}>
+              Auto-detect your location
+            </Text>
           </View>
           <Zap color="#8B5CF6" size={20} strokeWidth={2.5} />
         </TouchableOpacity>
@@ -470,7 +681,7 @@ export default function CustomerHomeScreen() {
           <Text style={styles.dividerText}>OR SELECT</Text>
           <View style={styles.dividerLine} />
         </View>
-        
+
         <View style={styles.modalSearch}>
           <Search color="#8B5CF6" size={18} strokeWidth={2.5} />
           <TextInput
@@ -482,7 +693,7 @@ export default function CustomerHomeScreen() {
           />
         </View>
 
-        <ScrollView 
+        <ScrollView
           style={styles.locationList}
           showsVerticalScrollIndicator={true}
           nestedScrollEnabled={true}
@@ -495,7 +706,7 @@ export default function CustomerHomeScreen() {
                 onPress={() => {
                   setSelectedLocation(location.name);
                   setShowLocationModal(false);
-                  setLocationSearchQuery('');
+                  setLocationSearchQuery("");
                 }}
               >
                 <View style={styles.locationIcon}>
@@ -522,22 +733,25 @@ export default function CustomerHomeScreen() {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
-      
+
       {/* Header with Profile */}
       <View style={styles.headerGradient}>
         <View style={styles.headerPattern}>
           <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
           <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
         </View>
-        
+
         <View style={styles.headerTop}>
           <View style={styles.headerLeft}>
             <Text style={styles.welcomeText}>Hello! 👋</Text>
             <Text style={styles.subHeaderText}>Find what you need</Text>
           </View>
-          
+
           <View style={styles.headerButtons}>
-            <TouchableOpacity style={styles.notificationButton} onPress={()=>navigation.navigate("alerts")}>
+            <TouchableOpacity
+              style={styles.notificationButton}
+              onPress={() => navigation.navigate("alerts")}
+            >
               <Bell color="#FFFFFF" size={20} strokeWidth={2.5} />
               <View style={styles.notificationDot} />
             </TouchableOpacity>
@@ -552,7 +766,7 @@ export default function CustomerHomeScreen() {
       {/* Curved Separator with Search Bar */}
       <View style={styles.curvedSection}>
         <View style={styles.curveBackground} />
-        
+
         <View style={styles.searchContainer}>
           <View style={styles.searchBar}>
             <Search color="#8B5CF6" size={20} strokeWidth={2.5} />
@@ -573,7 +787,7 @@ export default function CustomerHomeScreen() {
                 }
               }}
             />
-            <TouchableOpacity 
+            <TouchableOpacity
               style={styles.locationButton}
               onPress={() => setShowLocationModal(true)}
             >
@@ -584,7 +798,7 @@ export default function CustomerHomeScreen() {
         </View>
       </View>
 
-      <ScrollView 
+      <ScrollView
         style={styles.scrollView}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
@@ -609,11 +823,15 @@ export default function CustomerHomeScreen() {
                     onPress={() => handleSearch(product.name)}
                   >
                     <View style={styles.suggestionIcon}>
-                      <Text style={styles.suggestionEmoji}>{product.image}</Text>
+                      <Text style={styles.suggestionEmoji}>
+                        {product.image}
+                      </Text>
                     </View>
                     <View style={styles.suggestionContent}>
                       <Text style={styles.suggestionName}>{product.name}</Text>
-                      <Text style={styles.suggestionCategory}>{product.category} • {product.price}</Text>
+                      <Text style={styles.suggestionCategory}>
+                        {product.category} • {product.price}
+                      </Text>
                     </View>
                     <Search color="#CBD5E1" size={16} strokeWidth={2} />
                   </TouchableOpacity>
@@ -636,23 +854,48 @@ export default function CustomerHomeScreen() {
                       setSearchQuery(station.name);
                       setShowSuggestions(false);
                       setShowSearchResults(true);
-                      setSelectedSearchType('station');
+                      setSelectedSearchType("station");
                     }}
                   >
-                    <View style={[styles.suggestionIcon, { backgroundColor: station.color + '20' }]}>
-                      <MapPin color={station.color} size={18} strokeWidth={2.5} />
+                    <View
+                      style={[
+                        styles.suggestionIcon,
+                        { backgroundColor: station.color + "20" },
+                      ]}
+                    >
+                      <MapPin
+                        color={station.color}
+                        size={18}
+                        strokeWidth={2.5}
+                      />
                     </View>
                     <View style={styles.suggestionContent}>
                       <Text style={styles.suggestionName}>{station.name}</Text>
                       <View style={styles.suggestionMeta}>
-                        <Star color="#FBBF24" size={12} strokeWidth={2.5} fill="#FBBF24" />
-                        <Text style={styles.suggestionMetaText}>{station.rating}</Text>
+                        <Star
+                          color="#FBBF24"
+                          size={12}
+                          strokeWidth={2.5}
+                          fill="#FBBF24"
+                        />
+                        <Text style={styles.suggestionMetaText}>
+                          {station.rating}
+                        </Text>
                         <Text style={styles.suggestionMetaDivider}>•</Text>
-                        <Text style={styles.suggestionMetaText}>{station.distance}</Text>
+                        <Text style={styles.suggestionMetaText}>
+                          {station.distance}
+                        </Text>
                         {station.openNow && (
                           <>
                             <Text style={styles.suggestionMetaDivider}>•</Text>
-                            <Text style={[styles.suggestionMetaText, styles.openNowText]}>Open</Text>
+                            <Text
+                              style={[
+                                styles.suggestionMetaText,
+                                styles.openNowText,
+                              ]}
+                            >
+                              Open
+                            </Text>
                           </>
                         )}
                       </View>
@@ -666,91 +909,102 @@ export default function CustomerHomeScreen() {
         )}
 
         {/* Search Results for Products */}
-        {!isLoading && showSearchResults && selectedSearchType === 'product' && (
-          <View style={styles.searchResultsSection}>
-            <View style={styles.sectionHeader}>
-              <View style={styles.resultHeaderLeft}>
-                <TouchableOpacity 
-                  style={styles.backButton}
-                  onPress={() => {
-                    setShowSearchResults(false);
-                    setSelectedSearchType(null);
-                    setSearchQuery('');
-                  }}
-                >
-                  <Text style={styles.backButtonText}>←</Text>
-                </TouchableOpacity>
-                <View>
-                  <Text style={styles.sectionTitle}>Product Results</Text>
-                  <Text style={styles.sectionSubtitle}>
-                    {filteredProducts.length > 0 
-                      ? `Found at ${filteredProducts.reduce((acc, p) => acc + p.availability.length, 0)} locations`
-                      : 'No results found'
-                    }
-                  </Text>
+        {!isLoading &&
+          showSearchResults &&
+          selectedSearchType === "product" && (
+            <View style={styles.searchResultsSection}>
+              <View style={styles.sectionHeader}>
+                <View style={styles.resultHeaderLeft}>
+                  <TouchableOpacity
+                    style={styles.backButton}
+                    onPress={() => {
+                      setShowSearchResults(false);
+                      setSelectedSearchType(null);
+                      setSearchQuery("");
+                    }}
+                  >
+                    <Text style={styles.backButtonText}>←</Text>
+                  </TouchableOpacity>
+                  <View>
+                    <Text style={styles.sectionTitle}>Product Results</Text>
+                    <Text style={styles.sectionSubtitle}>
+                      {filteredProducts.length > 0
+                        ? `Found at ${filteredProducts.reduce(
+                            (acc, p) => acc + p.availability.length,
+                            0
+                          )} locations`
+                        : "No results found"}
+                    </Text>
+                  </View>
                 </View>
               </View>
-            </View>
 
-            {filteredProducts.length > 0 ? (
-              filteredProducts.map((product) => (
-                <View key={product.id} style={styles.productResultGroup}>
-                  {product.availability.map((station, index) => (
-                    <ProductStationCard 
-                      key={`${product.id}-${station.stationId}`}
-                      product={product}
-                      station={station}
-                    />
-                  ))}
-                </View>
-              ))
-            ) : (
-              <EmptyState 
-                icon={Search}
-                title="No products found"
-                subtitle="Try searching with different keywords or check spelling"
-              />
-            )}
-          </View>
-        )}
+              {filteredProducts.length > 0 ? (
+                filteredProducts.map((product) => (
+                  <View key={product.id} style={styles.productResultGroup}>
+                    {product.availability.map((station, index) => (
+                      <ProductStationCard
+                        key={`${product.id}-${station.stationId}`}
+                        product={product}
+                        station={station}
+                      />
+                    ))}
+                  </View>
+                ))
+              ) : (
+                <EmptyState
+                  icon={Search}
+                  title="No products found"
+                  subtitle="Try searching with different keywords or check spelling"
+                />
+              )}
+            </View>
+          )}
 
         {/* Search Results for Stations */}
-        {!isLoading && showSearchResults && selectedSearchType === 'station' && (
-          <View style={styles.searchResultsSection}>
-            <View style={styles.sectionHeader}>
-              <View style={styles.resultHeaderLeft}>
-                <TouchableOpacity 
-                  style={styles.backButton}
-                  onPress={() => {
-                    setShowSearchResults(false);
-                    setSelectedSearchType(null);
-                    setSearchQuery('');
-                  }}
-                >
-                  <Text style={styles.backButtonText}>←</Text>
-                </TouchableOpacity>
-                <View>
-                  <Text style={styles.sectionTitle}>Stations</Text>
-                  <Text style={styles.sectionSubtitle}>
-                    {filteredStations.length} station{filteredStations.length !== 1 ? 's' : ''} found
-                  </Text>
+        {!isLoading &&
+          showSearchResults &&
+          selectedSearchType === "station" && (
+            <View style={styles.searchResultsSection}>
+              <View style={styles.sectionHeader}>
+                <View style={styles.resultHeaderLeft}>
+                  <TouchableOpacity
+                    style={styles.backButton}
+                    onPress={() => {
+                      setShowSearchResults(false);
+                      setSelectedSearchType(null);
+                      setSearchQuery("");
+                    }}
+                  >
+                    <Text style={styles.backButtonText}>←</Text>
+                  </TouchableOpacity>
+                  <View>
+                    <Text style={styles.sectionTitle}>Stations</Text>
+                    <Text style={styles.sectionSubtitle}>
+                      {filteredStations.length} station
+                      {filteredStations.length !== 1 ? "s" : ""} found
+                    </Text>
+                  </View>
                 </View>
               </View>
-            </View>
 
-            {filteredStations.length > 0 ? (
-              filteredStations.map((station) => (
-                <StationCard key={station.id} station={station} isSearchResult={true} />
-              ))
-            ) : (
-              <EmptyState 
-                icon={MapPin}
-                title="No stations found"
-                subtitle="Try searching with different keywords"
-              />
-            )}
-          </View>
-        )}
+              {filteredStations.length > 0 ? (
+                filteredStations.map((station) => (
+                  <StationCard
+                    key={station.id}
+                    station={station}
+                    isSearchResult={true}
+                  />
+                ))
+              ) : (
+                <EmptyState
+                  icon={MapPin}
+                  title="No stations found"
+                  subtitle="Try searching with different keywords"
+                />
+              )}
+            </View>
+          )}
 
         {/* Categories */}
         {!isLoading && !showSearchResults && !showSuggestions && (
@@ -759,9 +1013,9 @@ export default function CustomerHomeScreen() {
               <Text style={styles.sectionTitle}>Categories</Text>
               <Text style={styles.sectionSubtitle}>Browse by type</Text>
             </View>
-            
-            <ScrollView 
-              horizontal 
+
+            <ScrollView
+              horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.categoriesScroll}
             >
@@ -779,17 +1033,94 @@ export default function CustomerHomeScreen() {
               <View>
                 <Text style={styles.sectionTitle}>Nearby Stations</Text>
                 <Text style={styles.sectionSubtitle}>
-                  {nearbyStations.filter(s => s.openNow).length} open • Best deals inside
+                  {nearbyStations.filter((s) => s.openNow).length} open • Best
+                  deals inside
                 </Text>
               </View>
             </View>
-            
+
+            {/* Filters */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.filtersContainer}
+              contentContainerStyle={styles.filtersContent}
+            >
+              <TouchableOpacity
+                style={[
+                  styles.filterChip,
+                  activeFilter === "all" && styles.filterChipActive,
+                ]}
+                onPress={() => setActiveFilter("all")}
+              >
+                <Text
+                  style={[
+                    styles.filterText,
+                    activeFilter === "all" && styles.filterTextActive,
+                  ]}
+                >
+                  All Stations
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.filterChip,
+                  activeFilter === "open" && styles.filterChipActive,
+                ]}
+                onPress={() => setActiveFilter("open")}
+              >
+                <Text
+                  style={[
+                    styles.filterText,
+                    activeFilter === "open" && styles.filterTextActive,
+                  ]}
+                >
+                  Open Now
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.filterChip,
+                  activeFilter === "bestPrice" && styles.filterChipActive,
+                ]}
+                onPress={() => setActiveFilter("bestPrice")}
+              >
+                <Text
+                  style={[
+                    styles.filterText,
+                    activeFilter === "bestPrice" && styles.filterTextActive,
+                  ]}
+                >
+                  Best Price
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.filterChip,
+                  activeFilter === "nearest" && styles.filterChipActive,
+                ]}
+                onPress={() => setActiveFilter("nearest")}
+              >
+                <Text
+                  style={[
+                    styles.filterText,
+                    activeFilter === "nearest" && styles.filterTextActive,
+                  ]}
+                >
+                  Nearest
+                </Text>
+              </TouchableOpacity>
+            </ScrollView>
+
             {nearbyStations.length > 0 ? (
               nearbyStations.map((station) => (
                 <StationCard key={station.id} station={station} />
               ))
             ) : (
-              <EmptyState 
+              <EmptyState
                 icon={MapPin}
                 title="No stations nearby"
                 subtitle="Try changing your location to see more stations"
@@ -806,5 +1137,3 @@ export default function CustomerHomeScreen() {
     </View>
   );
 }
-
-

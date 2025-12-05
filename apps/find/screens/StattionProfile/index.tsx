@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import {
   View,
@@ -295,7 +294,7 @@ const StationProfile = () => {
 
           {/* Items List */}
           <FlatList
-            data={filteredItems}
+            data={filteredItems} 
             renderItem={renderItem}
             keyExtractor={(item) => item.id.toString()}
             scrollEnabled={false}

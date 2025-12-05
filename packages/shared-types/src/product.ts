@@ -13,7 +13,8 @@ export enum ProductCategory {
   HotFoods = "HotFoods",
   AlcoholModerate = "AlcoholModerate",
   Cigarettes = "Cigarettes",
-  Others ="Others"
+  Others ="Others",
+  Beverages = "Beverages"
 }
 
 // ---- Interfaces ----

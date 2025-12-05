@@ -10,6 +10,7 @@ import { Organization } from "./organization";
 import { Event } from "./event";
 import { AdCampaign } from "./adCampaign";
 import { Notification } from "./notification";
+import { CategoryService } from "./category"; // <-- newly added
 
 export * from "./utils";
 
@@ -18,6 +19,9 @@ const userMountPath = "users";
 const authMountPath = "auth";
 const sessionMountPath = "session";
 const productMountPath = "product"
+const categoryMountPath = "categories"; // <-- newly added
+
+
 
 // Export APIs centrally
 
@@ -25,4 +29,5 @@ export const userService = new User(userMountPath);
 export const authService = new Auth(authMountPath);
 export const sessionService = new Session(sessionMountPath)
 export const productService = new Product(productMountPath)
+export const categoryService = new CategoryService(categoryMountPath); // <-- newly added
 

@@ -1,39 +1,30 @@
-import React, { useState } from "react";
-import {
-  View,
-  Text,
-  TextInput,
-  ScrollView,
-  TouchableOpacity,
+import React, { useState, useEffect } from 'react';
+import { 
+  View, 
+  Text, 
+  TextInput, 
+  ScrollView, 
+  TouchableOpacity, 
   StyleSheet,
   StatusBar,
   Dimensions,
-  ActivityIndicator,
-} from "react-native";
-import {
-  Search,
-  Cigarette,
-  Wine,
-  Coffee,
-  Package,
-  MapPin,
-  Clock,
-  Star,
-  Zap,
-  TrendingUp,
-  Heart,
-  User,
-  Bell,
-  Navigation,
-  Info,
-} from "lucide-react-native";
-import { styles } from "./styles";
-import { useNavigation } from "@react-navigation/native";
-const { width } = Dimensions.get("window");
+  ActivityIndicator
+} from 'react-native';
+import { Search, Package, MapPin, Clock, Star, Zap, TrendingUp, Heart, User, Bell, Navigation, Info } from 'lucide-react-native';
+import * as LucideIcons from "lucide-react-native";
+import {styles} from "./styles";
+import { useNavigation } from '@react-navigation/native';
+
+//category service import (not used in current code but kept for future use)
+import { categoryService } from "../../services"; 
+import type { ICategory } from "@adipeli/shared-types/src/category";
+
+const { width } = Dimensions.get('window');
 
 export default function CustomerHomeScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState(null);
+  const [categories, setCategories] = useState<ICategory[]>([]); // For future use with categoryService
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [selectedLocation, setSelectedLocation] = useState("Bhopal");
   const [showSearchResults, setShowSearchResults] = useState(false);
@@ -43,12 +34,12 @@ export default function CustomerHomeScreen() {
   const [locationSearchQuery, setLocationSearchQuery] = useState("");
   const [activeFilter, setActiveFilter] = useState('all');
   const navigation = useNavigation();
-  const categories = [
-    { id: 1, name: "Vape", icon: Cigarette, gradient: ["#A78BFA", "#7C3AED"] },
-    { id: 2, name: "Cigar", icon: Coffee, gradient: ["#FB7185", "#E11D48"] },
-    { id: 3, name: "Drinks", icon: Wine, gradient: ["#38BDF8", "#0284C7"] },
-    { id: 4, name: "Snacks", icon: Package, gradient: ["#FBBF24", "#F59E0B"] },
-  ];
+    // const categories = [
+    //   { id: 1, name: "Vape", icon: Cigarette, gradient: ["#A78BFA", "#7C3AED"] },
+    //   { id: 2, name: "Cigar", icon: Coffee, gradient: ["#FB7185", "#E11D48"] },
+    //   { id: 3, name: "Drinks", icon: Wine, gradient: ["#38BDF8", "#0284C7"] },
+    //   { id: 4, name: "Snacks", icon: Package, gradient: ["#FBBF24", "#F59E0B"] },
+    // ];
 
   const nearbyLocations = [
     { id: 1, name: "Bhopal", state: "Madhya Pradesh", distance: "Current" },
@@ -308,6 +299,38 @@ export default function CustomerHomeScreen() {
     },
   ];
 
+
+  useEffect(() => {
+    let mounted = true;
+    const load = async () => {
+      try {
+        setIsLoading(true);
+        const res = await categoryService.find();
+        if (!mounted) return;
+        setCategories(res || []);
+      } catch (err) {
+        console.error("Failed to load categories", err);
+      } finally {
+        if (mounted) setIsLoading(false);
+      }
+    };
+    load();
+    return () => { mounted = false; };
+  }, []);
+
+const uiCategories = categories.map((c) => {
+  const Icon = LucideIcons[c.icon] || LucideIcons["Cigarette"];
+
+  return {
+    id: c._id?.toString() || c.name,
+    name: c.name,
+    icon: Icon,
+    gradient: c.bgGradient || "#7C3AED",
+  };
+});
+
+
+
   // Get search suggestions (both products and stations)
   const getSearchSuggestions = () => {
     if (!searchQuery.trim()) return { products: [], stations: [] };
@@ -385,16 +408,16 @@ export default function CustomerHomeScreen() {
         <View
           style={[
             styles.categoryGradient,
-            { backgroundColor: item.gradient[0] },
+            { backgroundColor: item.gradient },
           ]}
         >
           <View style={styles.categoryShine} />
-          <Icon color="#FFFFFF" size={36} strokeWidth={2.5} />
+          <Icon color="#ffffffff" size={36} strokeWidth={2.5} />
         </View>
         <Text style={styles.categoryName}>{item.name}</Text>
         {isSelected && (
           <View
-            style={[styles.selectedDot, { backgroundColor: item.gradient[0] }]}
+            style={[styles.selectedDot, { backgroundColor: item.gradient }]}
           />
         )}
       </TouchableOpacity>
@@ -1008,7 +1031,7 @@ export default function CustomerHomeScreen() {
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.categoriesScroll}
             >
-              {categories.map((category) => (
+              {uiCategories.map((category) => (
                 <CategoryCard key={category.id} item={category} />
               ))}
             </ScrollView>

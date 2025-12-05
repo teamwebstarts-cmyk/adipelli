@@ -1,4 +1,4 @@
-import { apiWithoutAuth } from './utils';
+import { apiWithAuth } from './utils';
 import { memoizeFind, memoizeGet } from './cache';
 import {IInventory, InventoryStatus} from "@adipeli/shared-types/src/inventory"
 
@@ -13,14 +13,13 @@ export class Inventory {
   }
 
   async find(queryParams?: { storeId?: string; productId?: string; status?: InventoryStatus; minQuantity?: number; maxQuantity?: number } & { [key: string]: any }): Promise<IInventory[]> {
-    // Use apiWithoutAuth directly instead of memoized function (which uses apiWithAuth)
-    return await apiWithoutAuth.get(this.mountPath, { params: queryParams }) as IInventory[];
+    return await apiWithAuth.get(this.mountPath, { params: queryParams }) as IInventory[];
   }
 
   // Get inventory by storeId (convenience method)
   async getByStore(storeId: string): Promise<IInventory | undefined> {
     try {
-      return await apiWithoutAuth.get(`${this.mountPath}/store/${storeId}`) as IInventory;
+      return await apiWithAuth.get(`${this.mountPath}/store/${storeId}`) as IInventory;
     } catch (err: any) {
       // If inventory doesn't exist, return undefined
       if (err?.response?.status === 404) {
@@ -33,41 +32,40 @@ export class Inventory {
   // Add or update a product in inventory
   async add(properties: { storeId: string; productId: string; quantity: number; thresholdLow?: number }): Promise<IInventory> {
     this.clearCache();
-    return await apiWithoutAuth.post(this.mountPath, properties) as IInventory;
+    return await apiWithAuth.post(this.mountPath, properties) as IInventory;
   }
 
   async get(entityId: string): Promise<IInventory | undefined> {
-    // Use apiWithoutAuth directly instead of memoized function (which uses apiWithAuth)
-    return await apiWithoutAuth.get(`${this.mountPath}/${entityId}`) as IInventory | undefined;
+    return await apiWithAuth.get(`${this.mountPath}/${entityId}`) as IInventory | undefined;
   }
 
   async delete(entityId: string): Promise<IInventory> {
     this.clearCache();
-    return await apiWithoutAuth.delete(`${this.mountPath}/${entityId}`) as IInventory;
+    return await apiWithAuth.delete(`${this.mountPath}/${entityId}`) as IInventory;
   }
 
   // Update a specific product in inventory
   async update(inventoryId: string, productId: string, properties: { quantity?: number; thresholdLow?: number }): Promise<IInventory> {
     this.clearCache();
-    return await apiWithoutAuth.put(`${this.mountPath}/${inventoryId}/products/${productId}`, properties) as IInventory;
+    return await apiWithAuth.put(`${this.mountPath}/${inventoryId}/products/${productId}`, properties) as IInventory;
   }
 
   // Update quantity for a specific product
   async updateQuantity(inventoryId: string, productId: string, quantity: number, operation?: 'set' | 'add' | 'subtract'): Promise<IInventory> {
     this.clearCache();
-    return await apiWithoutAuth.put(`${this.mountPath}/${inventoryId}/products/${productId}/quantity`, { quantity, operation }) as IInventory;
+    return await apiWithAuth.put(`${this.mountPath}/${inventoryId}/products/${productId}/quantity`, { quantity, operation }) as IInventory;
   }
 
   // Update status for a specific product
   async updateStatus(inventoryId: string, productId: string, status: InventoryStatus): Promise<IInventory> {
     this.clearCache();
-    return await apiWithoutAuth.put(`${this.mountPath}/${inventoryId}/products/${productId}/status`, { status }) as IInventory;
+    return await apiWithAuth.put(`${this.mountPath}/${inventoryId}/products/${productId}/status`, { status }) as IInventory;
   }
 
   // Remove a product from inventory
   async removeProduct(inventoryId: string, productId: string): Promise<IInventory> {
     this.clearCache();
-    return await apiWithoutAuth.delete(`${this.mountPath}/${inventoryId}/products/${productId}`) as IInventory;
+    return await apiWithAuth.delete(`${this.mountPath}/${inventoryId}/products/${productId}`) as IInventory;
   }
 
   private clearCache() {

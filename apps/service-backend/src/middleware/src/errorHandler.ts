@@ -4,13 +4,6 @@ import logger from "../../utils/src/logger";
 
 // Define your getResponseCode function if not defined
 function getResponseCode(err: any): number {
-  // Don't return 401 for any errors - we're bypassing auth
-  // Convert auth-related errors to 400 or 500 instead
-  if (err.message && (err.message.includes('Unauthorized') || err.message.includes('authentication'))) {
-    logger.warn('[ErrorHandler] Auth error detected but bypassing - converting to 400');
-    return 400;
-  }
-  
   switch ((err as Exception)?.type) {
     case Exception.Type.InvalidParam:
     case Exception.Type.AlreadyExists:
@@ -19,9 +12,9 @@ function getResponseCode(err: any): number {
     case Exception.Type.InternalError:
       return 500;
     case Exception.Type.InvalidData:
-      return 400; // Changed from 401 to 400
+      return 401;
     case Exception.Type.AuthFailed:
-      return 400; // Changed from 403 to 400 - bypassing auth
+      return 403;
     case Exception.Type.SessionConflict:
       return 409;
     default:
@@ -57,21 +50,6 @@ process.on("unhandledRejection", (reason: any) => {
 });
 
 export function errorHandler(err: any, req: Request, res: Response, next: NextFunction) {
-  // TEMPORARILY DISABLED - Bypass all auth errors completely
-  // If this is an authentication error, return success instead of error
-  if (err.status === 401 || err.statusCode === 401 || 
-      (err.message && (err.message.includes('Unauthorized') || err.message.includes('authentication') || err.message.includes('No token')))) {
-    logger.warn('[ErrorHandler] Auth error detected but bypassing - returning success', {
-      originalError: err.message,
-      path: req.path
-    });
-    // Return success response instead of error
-    return res.status(200).json({ 
-      message: 'Request processed (auth bypassed)',
-      bypassed: true 
-    });
-  }
-
   logRequestContext(req);
 
   // Log the error for debugging with detailed stack and custom fields if available
@@ -97,11 +75,10 @@ export function errorHandler(err: any, req: Request, res: Response, next: NextFu
   const statusCode = getResponseCode(err);
 
   // Handle predictable errors
-  // COMMENTED OUT: Don't return 401 for InvalidData - this was causing auth issues
-  // if (err instanceof Exception && err.type === Exception.Type.InvalidData) {
-  //   res.status(401).json({ message: "Token expired. Please log in again." });
-  //   return;
-  // }
+  if (err instanceof Exception && err.type === Exception.Type.InvalidData) {
+    res.status(401).json({ message: "Token expired. Please log in again." });
+    return;
+  }
 
   if (err.name === "ValidationError") {
     const errors = Object.values(err.errors).map((val: any) => val.message);

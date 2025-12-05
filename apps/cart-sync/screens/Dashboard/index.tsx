@@ -23,13 +23,21 @@ import {
   Tag,
   ArrowUpRight,
 } from 'lucide-react-native';
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
+
+type NavProp = NativeStackNavigationProp<RootStackParamList>;
+
 import { inventoryService, storeService, cartService } from '../../services';
 import { IInventory, InventoryStatus } from '@adipeli/shared-types/src/inventory';
 import { IStore } from '@adipeli/shared-types/src/store';
 import { ICart } from '@adipeli/shared-types/src/cart';
+import { useAuth } from '../../hooks/useAuth';
 
 export default function SellerDashboard() {
-  const navigation = useNavigation();
+
+  const navigation = useNavigation<NavProp>();
+  const { user, store: authStore, isLoading: authLoading, error: authError } = useAuth();
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,19 +47,19 @@ export default function SellerDashboard() {
   const [store, setStore] = useState<IStore | null>(null);
   const [carts, setCarts] = useState<ICart[]>([]);
 
-  // Generate temp storeId (replace with actual when auth is implemented)
-  const generateObjectId = useCallback((): string => {
-    const timestamp = Math.floor(new Date().getTime() / 1000).toString(16);
-    const machineId = '123456';
-    const processId = '1234';
-    const counter = Math.floor(Math.random() * 16777215).toString(16).padStart(6, '0');
-    return (timestamp + machineId + processId + counter).padEnd(24, '0').substring(0, 24);
-  }, []);
-
-  const TEMP_STORE_ID = "6529dc6c1234561234868bb8"; // Replace with actual storeId
-
   // Fetch dashboard data
   const fetchDashboardData = async (isRefresh = false) => {
+    // Use authStore if available, otherwise use store from API
+    const currentStore = authStore || store;
+    
+    if (!currentStore?._id) {
+      setIsLoading(false);
+      setIsRefreshing(false);
+      setInventoryItems([]);
+      setCarts([]);
+      return;
+    }
+
     try {
       if (isRefresh) {
         setIsRefreshing(true);
@@ -60,11 +68,11 @@ export default function SellerDashboard() {
       }
       setError(null);
 
-      console.log('[Dashboard] Fetching data...');
+      console.log('[Dashboard] Fetching data for storeId:', currentStore._id);
 
       // Fetch inventory data - get single inventory for store
       try {
-        const inventory = await inventoryService.getByStore(TEMP_STORE_ID);
+        const inventory = await inventoryService.getByStore(currentStore._id);
         setInventoryItems(inventory ? [inventory] : []);
         console.log('[Dashboard] Loaded inventory with', inventory?.products?.length || 0, 'products');
       } catch (inventoryErr: any) {
@@ -73,20 +81,25 @@ export default function SellerDashboard() {
         setInventoryItems([]);
       }
 
-      // Fetch store data (optional - may fail if no stores exist)
-      try {
-        const stores = await storeService.find();
-        if (stores && stores.length > 0) {
-          setStore(stores[0]); // Use first store
-          console.log('[Dashboard] Loaded store:', stores[0].name);
+      // Use authStore if available, otherwise fetch from API
+      if (authStore) {
+        setStore(authStore);
+      } else {
+        // Fetch store data (optional - may fail if no stores exist)
+        try {
+          const stores = await storeService.find({ ownerId: user?._id });
+          if (stores && stores.length > 0) {
+            setStore(stores[0]); // Use first store
+            console.log('[Dashboard] Loaded store:', stores[0].name);
+          }
+        } catch (storeErr) {
+          console.log('[Dashboard] No stores found or error fetching stores');
         }
-      } catch (storeErr) {
-        console.log('[Dashboard] No stores found or error fetching stores');
       }
 
       // Fetch carts (optional)
       try {
-        const fetchedCarts = await cartService.find({ storeId: TEMP_STORE_ID });
+        const fetchedCarts = await cartService.find({ storeId: currentStore._id });
         setCarts(fetchedCarts);
         console.log('[Dashboard] Loaded', fetchedCarts.length, 'carts');
       } catch (cartErr) {
@@ -103,8 +116,13 @@ export default function SellerDashboard() {
   };
 
   useEffect(() => {
-    fetchDashboardData();
-  }, []);
+    // Only fetch data when auth is loaded and store is available
+    if (!authLoading && (authStore || user)) {
+      fetchDashboardData();
+    } else if (!authLoading && !user) {
+      setIsLoading(false);
+    }
+  }, [authLoading, authStore?._id, user?._id]);
 
   const onRefresh = () => {
     fetchDashboardData(true);
@@ -305,6 +323,47 @@ export default function SellerDashboard() {
     },
   ];
 
+  // Show loading state while auth is loading
+  if (authLoading) {
+    return (
+      <View style={styles.container}>
+        <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+        <View style={styles.header}>
+          <View style={styles.headerLeft}>
+            <Text style={styles.headerTitle}>Dashboard</Text>
+            <Text style={styles.headerSubtitle}>Loading...</Text>
+          </View>
+        </View>
+        <View style={[styles.loadingContainer, { flex: 1, justifyContent: 'center', alignItems: 'center' }]}>
+          <ActivityIndicator size="large" color="#7C3AED" />
+          <Text style={styles.loadingText}>Loading authentication...</Text>
+        </View>
+      </View>
+    );
+  }
+
+  // Show error state if user is not available
+  if (!user) {
+    return (
+      <View style={styles.container}>
+        <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+        <View style={styles.header}>
+          <View style={styles.headerLeft}>
+            <Text style={styles.headerTitle}>Dashboard</Text>
+            <Text style={styles.headerSubtitle}>Authentication required</Text>
+          </View>
+        </View>
+        <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+          <AlertTriangle color="#EF4444" size={64} />
+          <Text style={[styles.emptyStateTitle, { marginTop: 16 }]}>Please log in</Text>
+          <Text style={styles.emptyStateSubtitle}>
+            You need to be logged in to view the dashboard.
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
@@ -323,7 +382,7 @@ export default function SellerDashboard() {
                 <View style={styles.notificationDot} />
               )}
             </TouchableOpacity>
-            <TouchableOpacity style={styles.profileBtn}>
+            <TouchableOpacity style={styles.profileBtn} onPress={() => navigation.navigate("AppTabs", { screen: "profile" })}>
               <User size={20} color="#7C3AED" strokeWidth={2} />
             </TouchableOpacity>
           </View>
@@ -849,5 +908,24 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#6B7280',
     fontWeight: '500',
+  },
+  emptyState: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  emptyStateTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#111827',
+    marginTop: 16,
+    textAlign: 'center',
+  },
+  emptyStateSubtitle: {
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
+    marginTop: 8,
   },
 });

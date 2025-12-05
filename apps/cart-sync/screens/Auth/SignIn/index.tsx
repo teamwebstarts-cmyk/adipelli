@@ -19,6 +19,10 @@ import { useNavigation } from "@react-navigation/native";
 import {styles} from "../styles"
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
+import Toast from "react-native-toast-message";
+import { authService, session, userService } from "../../../services";
+import { AuthType, UserRole } from "@adipeli/shared-types/src/user";
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -70,9 +74,94 @@ const SignIn = () => {
   const otpRefs = [useRef(null), useRef(null), useRef(null), useRef(null)];
   const navigation = useNavigation<NavProp>();
 
-  const handleLogin = () => {
+  const handleSubmit = async () => { 
+    try {
+      if (!email || !password) {
+              Toast.show({ type: "error", text1: "Please fill all fields" });
+            return;
+            }
+      // Adjust the input data to match the server's expected format
+      const inputParams = {
+        username: email,
+        password: password,
+      };
+      console.log('Input Parameters:', inputParams);
+
+      // Step 1: Authenticate with authType 'local'
+      const authResponse = await authService.authenticate(AuthType.local, inputParams);
+
+      console.log("This is the auth response", authResponse)
+      const authToken = authResponse.authToken;
+      console.log("This is the client side authToken", authToken)
+      const user = authResponse.user;
+      console.log("This is the user", user)
+
+      if (!authToken) {
+        throw new Error('Failed to get authToken');
+      }
+
+      await session.start(authToken);
+      console.log("This is the user object", user);
+      const hasLoggedInKey = `user_${user._id}_has_logged_in`;
+      const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));
+
+      if (isFirstLogin) {
+        await AsyncStorage.setItem(hasLoggedInKey, 'true');
+      }
+
+      navigation.navigate("AppTabs", { screen: "home" });
+    } catch (err: any) {
+      console.error('Login error:', err);
+      
+      // Check if this is a session conflict error - if so, don't show the credentials error
+      // The session conflict will be handled by the interceptor
+      if (err.response && err.response.status === 409 && err.response.data.code === 'SESSION_CONFLICT') {
+        console.log('Session conflict detected - will be handled by interceptor');
+        return; // Don't show the credentials error message
+      }
+
+      // Also check for the custom error when user chose to stay logged in elsewhere
+      if (err.name === 'SESSION_CONFLICT_USER_CHOICE') {
+        return; // Don't show the credentials error message
+      }
+
+    }
+  };
+  const handleLogin = async () => {
     // Navigate to main app screen
-    navigation.navigate("AppTabs", { screen: "home" });
+        try {
+            if (!email || !password) {
+              Toast.show({ type: "error", text1: "Please fill all fields" });
+            return;
+            }
+    
+            const userDetail = {
+            role: UserRole.OWNER,
+            name,
+            email,
+            auth : {
+              password
+            }
+            };
+    
+            const response = await userService.add(userDetail);
+    
+            console.log("response", response)
+            Toast.show({
+            type: "success",
+            text1: "User registered successfully",
+            });
+    
+            // navigate to login screen
+            navigation.navigate("AppTabs", { screen: "home" });
+    
+        } catch (err: any) {
+            Toast.show({
+            type: "error",
+            text1: err?.message || "Registration failed",
+            });
+        }
+    
   };
 
   return (
@@ -174,7 +263,7 @@ const SignIn = () => {
 
             <TouchableOpacity
               style={styles.primaryButton}
-              onPress={handleLogin}
+              onPress={handleSubmit}
               activeOpacity={0.9}
             >
               <LinearGradient

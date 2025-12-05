@@ -1,4 +1,4 @@
-import { apiWithoutAuth } from './utils';
+import { apiWithAuth } from './utils';
 import { memoizeFind, memoizeGet } from './cache';
 import { IStore, StoreStatus } from "@adipeli/shared-types/src/store";
 
@@ -17,7 +17,7 @@ export class Store {
 
   async add(properties: { ownerId?: string; name: string; category?: string; description?: string; location?: { address?: string; zip?: string; geo?: { type?: string; coordinates?: number[] } }; photos?: string[]; gstDocument?: string; metadata?: { [key: string]: any } }): Promise<IStore> {
     this.clearCache();
-    return await apiWithoutAuth.post(this.mountPath, properties) as IStore;
+    return await apiWithAuth.post(this.mountPath, properties) as IStore;
   }
 
   async get(entityId: string): Promise<IStore | undefined> {
@@ -26,22 +26,22 @@ export class Store {
 
   async update(entityId: string, properties: { name?: string; category?: string; description?: string; location?: { address?: string; zip?: string; geo?: { type?: string; coordinates?: number[] } }; photos?: string[]; gstDocument?: string; metadata?: { [key: string]: any } }): Promise<IStore> {
     this.clearCache();
-    return await apiWithoutAuth.put(`${this.mountPath}/${entityId}`, properties) as IStore;
+    return await apiWithAuth.put(`${this.mountPath}/${entityId}`, properties) as IStore;
   }
 
   async updateStatus(entityId: string, status: StoreStatus): Promise<IStore> {
     this.clearCache();
-    return await apiWithoutAuth.put(`${this.mountPath}/${entityId}/status`, { status }) as IStore;
+    return await apiWithAuth.put(`${this.mountPath}/${entityId}/status`, { status }) as IStore;
   }
 
   async updateVerification(entityId: string, verified: boolean): Promise<IStore> {
     this.clearCache();
-    return await apiWithoutAuth.put(`${this.mountPath}/${entityId}/verification`, { verified }) as IStore;
+    return await apiWithAuth.put(`${this.mountPath}/${entityId}/verification`, { verified }) as IStore;
   }
 
   async delete(entityId: string): Promise<IStore> {
     this.clearCache();
-    return await apiWithoutAuth.delete(`${this.mountPath}/${entityId}`) as IStore;
+    return await apiWithAuth.delete(`${this.mountPath}/${entityId}`) as IStore;
   }
 
   private clearCache() {

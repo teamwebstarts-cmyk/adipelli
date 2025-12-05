@@ -78,41 +78,74 @@ export function addGoogleStrategy(name: string, callbackUrl: string) {
 
 
 export function addJWTStrategy(models: Models) {
-  const User = models.user;
-
-  // TEMPORARILY DISABLED - No auth required for now
-  // Create a custom JWT extractor that always returns a dummy token to prevent Passport from failing
-  const customJwtExtractor = (req: any) => {
-    // Try to extract real token first
-    const realToken = ExtractJwt.fromAuthHeaderAsBearerToken()(req);
-    if (realToken) {
-      return realToken;
-    }
-    // If no token, return a dummy token to prevent Passport from failing
-    // Passport will try to verify it, but our strategy will bypass the verification
-    logger.info('[JWT Strategy] No token found - using dummy token to bypass auth');
-    return 'dummy-token-for-bypass';
-  };
-
   const jwtOptions = {
-    jwtFromRequest: customJwtExtractor,
+    jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
     secretOrKey: config('AUTH_JWT_SECRET'),
     passReqToCallback: true as const,
   };
 
   passport.use(
+    'jwt',
     new JwtStrategy(
-      {
-        ...jwtOptions,
-        // Make Passport not fail on invalid tokens - it will call our callback anyway
-        ignoreExpiration: true,
-        // Don't verify signature for dummy tokens
-      },
+      jwtOptions,
       async (req: any, jwtPayload: any, done: any) => {
-        // Bypass authentication - always succeed without checking token
-        logger.info('[JWT Strategy] Auth bypassed - allowing request');
-        // Return a dummy user object to satisfy Passport
-        return done(null, { _id: 'bypass', role: 'guest' });
+        try {
+          // The jwtPayload from Passport contains { data: "encrypted_string" }
+          // We need to decrypt it using accessTokenizer to get the actual payload
+          const { accessTokenizer } = await import('./tokenizers');
+          
+          // Extract the token from the request to decrypt it
+          const token = ExtractJwt.fromAuthHeaderAsBearerToken()(req);
+          if (!token) {
+            logger.warn('[JWT Strategy] No token found in request');
+            return done(null, false);
+          }
+
+          // Verify and decrypt the token using accessTokenizer
+          // This will decrypt the encrypted data field and return { sessionId: "..." }
+          const accessPayload = accessTokenizer.verify(token);
+          const { sessionId } = accessPayload as { sessionId: string };
+          
+          if (!sessionId) {
+            logger.warn('[JWT Strategy] No sessionId in decrypted token payload');
+            return done(null, false);
+          }
+
+          // Get the session from session store
+          const { getSession } = await import('./sessionManager');
+          const session = await getSession(sessionId);
+
+          if (!session) {
+            logger.warn('[JWT Strategy] Session not found or expired:', sessionId);
+            return done(null, false);
+          }
+
+          // Attach user from session to request
+          // Also attach sessionId to user object for easier access in logout
+          if (session.user) {
+            const userWithSession = { ...session.user, sessionId };
+            req.user = userWithSession;
+            return done(null, userWithSession);
+          }
+
+          // Fallback: get user from database if not in session
+          const User = models.user;
+          const user = await User.findById(session.userId);
+          
+          if (!user) {
+            logger.warn('[JWT Strategy] User not found:', session.userId);
+            return done(null, false);
+          }
+
+          const plainUser = user && typeof user.toObject === 'function' ? user.toObject() : user;
+          // Attach sessionId to user object
+          const userWithSession = { ...plainUser, sessionId };
+          req.user = userWithSession;
+          return done(null, userWithSession);
+        } catch (err: any) {
+          logger.error('[JWT Strategy] Error during authentication:', err);
+          return done(err, false);
+        }
       }
     )
   );

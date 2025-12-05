@@ -6,15 +6,13 @@ import {styles} from "./styles"
 import { cartService, inventoryService } from '../../services';
 import { ICart, ICartItem, CartItemStatus } from '@adipeli/shared-types/src/cart';
 import { IInventory, InventoryStatus, IInventoryProduct } from '@adipeli/shared-types/src/inventory'; // Import Inventory types
+import { useAuth } from '../../hooks/useAuth';
 
 const STATUSBAR_HEIGHT = Platform.OS === 'ios' ? 44 : StatusBar.currentHeight || 0;
 
-// Use consistent storeId (same as Inventory and Dashboard)
-const TEMP_STORE_ID = "6529dc6c1234561234868bb8";
-const TEMP_OWNER_ID = "6529dc6c1234561234868bb9";
-
 const SelfCartSystem = () => {
   const navigation = useNavigation();
+  const { user, store, isLoading: authLoading } = useAuth();
   const [currentScreen, setCurrentScreen] = useState('create');
   const [cartItems, setCartItems] = useState<any[]>([]);
   const [shoppingItems, setShoppingItems] = useState<any[]>([]);
@@ -70,12 +68,17 @@ const SelfCartSystem = () => {
 
   // Fetch products from inventory
   const fetchInventoryProducts = useCallback(async () => {
+    if (!store?._id) {
+      setAvailableProducts([]);
+      return;
+    }
+
     try {
       setIsLoading(true);
       setError(null);
       
-      console.log('[Cart] Fetching products from inventory for storeId:', TEMP_STORE_ID);
-      const inventory = await inventoryService.getByStore(TEMP_STORE_ID);
+      console.log('[Cart] Fetching products from inventory for storeId:', store._id);
+      const inventory = await inventoryService.getByStore(store._id);
       
       if (!inventory || !inventory.products || inventory.products.length === 0) {
         console.log('[Cart] No products found in inventory');
@@ -113,7 +116,7 @@ const SelfCartSystem = () => {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [store?._id]);
 
   // Fetch products on mount
   React.useEffect(() => {
@@ -148,11 +151,11 @@ const SelfCartSystem = () => {
     }
   };
 
-  // Use consistent storeId (same as Inventory and Dashboard)
-  const TEMP_STORE_ID = "6529dc6c1234561234868bb8";
-  const TEMP_OWNER_ID = "6529dc6c1234561234868bb9";
-
   const addToCart = async (item: any) => {
+    if (!user?._id || !store?._id) {
+      Alert.alert('Error', 'Please log in and ensure you have a store set up.');
+      return;
+    }
     try {
       setIsLoading(true);
       setError(null);
@@ -167,16 +170,16 @@ const SelfCartSystem = () => {
       // Get or create cart for this storeId/ownerId combination
       let cartId = currentCartId;
       if (!cartId) {
-        console.log('[Cart] Getting or creating cart for storeId:', TEMP_STORE_ID, 'ownerId:', TEMP_OWNER_ID);
+        console.log('[Cart] Getting or creating cart for storeId:', store._id, 'ownerId:', user._id);
         // Try to get existing cart first
-        let cart = await cartService.getByStoreAndOwner(TEMP_STORE_ID, TEMP_OWNER_ID);
+        let cart = await cartService.getByStoreAndOwner(store._id, user._id);
         
         if (!cart || !cart._id) {
           // Create new cart if it doesn't exist
           console.log('[Cart] Creating new cart');
           cart = await cartService.add({
-            storeId: TEMP_STORE_ID,
-            ownerId: TEMP_OWNER_ID,
+            storeId: store._id,
+            ownerId: user._id,
             name: 'Shopping Cart',
             items: [],
             metadata: {}
@@ -338,11 +341,17 @@ const SelfCartSystem = () => {
       setIsLoading(true);
       setError(null);
 
+      if (!user?._id || !store?._id) {
+        Alert.alert('Error', 'Please log in and ensure you have a store set up.');
+        setIsLoading(false);
+        return;
+      }
+
       // Ensure cart exists - get or create for this storeId/ownerId
       let cartId = currentCartId;
       if (!cartId) {
         // Try to get existing cart first
-        let cart = await cartService.getByStoreAndOwner(TEMP_STORE_ID, TEMP_OWNER_ID);
+        let cart = await cartService.getByStoreAndOwner(store._id, user._id);
         
         if (!cart || !cart._id) {
           // Create new cart if it doesn't exist
@@ -353,8 +362,8 @@ const SelfCartSystem = () => {
           }));
 
           cart = await cartService.add({
-            storeId: TEMP_STORE_ID,
-            ownerId: TEMP_OWNER_ID,
+            storeId: store._id,
+            ownerId: user._id,
             name: 'Shopping Cart',
             items: items,
             metadata: {}
@@ -729,25 +738,75 @@ const SelfCartSystem = () => {
   );
 
   // Create Cart Screen
-  const CreateCartScreen = () => (
-    <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
-      
-      {/* App Bar */}
-      <View style={styles.appBar}>
-        <View style={styles.appBarContent}>
-          <View style={styles.appBarLeft}>
-            <Text style={styles.appBarTitle}>Self Cart</Text>
-            <Text style={styles.appBarSubtitle}>Browse and add to cart</Text>
+  const CreateCartScreen = () => {
+    // Show loading state while auth is loading
+    if (authLoading) {
+      return (
+        <View style={styles.container}>
+          <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+          <View style={styles.appBar}>
+            <View style={styles.appBarContent}>
+              <View style={styles.appBarLeft}>
+                <Text style={styles.appBarTitle}>Self Cart</Text>
+                <Text style={styles.appBarSubtitle}>Loading...</Text>
+              </View>
+            </View>
           </View>
-          <TouchableOpacity 
-            style={styles.quickActionButton}
-            onPress={() => setSearchQuery('')}
-          >
-            <Package color="#FFF" size={24} />
-          </TouchableOpacity>
+          <View style={[styles.loadingContainer, { flex: 1, justifyContent: 'center', alignItems: 'center' }]}>
+            <ActivityIndicator size="large" color="#7C3AED" />
+            <Text style={styles.loadingText}>Loading authentication...</Text>
+          </View>
         </View>
-      </View>
+      );
+    }
+
+    // Show error state if user or store is not available
+    if (!user || !store) {
+      return (
+        <View style={styles.container}>
+          <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+          <View style={styles.appBar}>
+            <View style={styles.appBarContent}>
+              <View style={styles.appBarLeft}>
+                <Text style={styles.appBarTitle}>Self Cart</Text>
+                <Text style={styles.appBarSubtitle}>Authentication required</Text>
+              </View>
+            </View>
+          </View>
+          <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+            <AlertCircle color="#EF4444" size={64} />
+            <Text style={[styles.emptyStateTitle, { marginTop: 16 }]}>
+              {!user ? 'Please log in' : 'Store not found'}
+            </Text>
+            <Text style={styles.emptyStateSubtitle}>
+              {!user 
+                ? 'You need to be logged in to use the cart feature.'
+                : 'Please set up a store to start using the cart feature.'}
+            </Text>
+          </View>
+        </View>
+      );
+    }
+
+    return (
+      <View style={styles.container}>
+        <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+        
+        {/* App Bar */}
+        <View style={styles.appBar}>
+          <View style={styles.appBarContent}>
+            <View style={styles.appBarLeft}>
+              <Text style={styles.appBarTitle}>Self Cart</Text>
+              <Text style={styles.appBarSubtitle}>Browse and add to cart</Text>
+            </View>
+            <TouchableOpacity 
+              style={styles.quickActionButton}
+              onPress={() => setSearchQuery('')}
+            >
+              <Package color="#FFF" size={24} />
+            </TouchableOpacity>
+          </View>
+        </View>
 
       {/* Search and Filter Bar - Same as Inventory */}
       <View style={styles.searchSection}>
@@ -927,7 +986,8 @@ const SelfCartSystem = () => {
         </TouchableOpacity>
       )}
     </View>
-  );
+    );
+  };
 
   // Shopping Mode Screen
   const ShoppingModeScreen = () => {

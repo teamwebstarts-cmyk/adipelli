@@ -2,6 +2,7 @@ import axios, { AxiosInstance, AxiosError, AxiosResponse } from "axios";
 import { Platform } from "react-native";
 import { sessionService } from ".";
 import { makeSseApi } from "./sse";
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const AUTHINFO_KEY = 'authInfo';
 
@@ -58,56 +59,78 @@ class Session {
 
     private isEndingSession = false;
 
+    private async getAuthInfo() {
+        console.log('[Session] Reading authInfo from storage');
+        const json = await AsyncStorage.getItem(AUTHINFO_KEY);
+        return json ? JSON.parse(json) : null;
+    }
+
     get active() {
-        const active = this.authInfo != null;
-        console.log("[Session] Active:", active);
-        return active;
+        // Note: active cannot be async easily, so use caution in React Native
+        // Recommended: maintain a local variable or state for active
+        return false; // fallback, check with await getAuthInfo() when needed
     }
 
-    get user() {
-        console.log("[Session] Get user:", this.authInfo?.user);
-        return this.authInfo?.user;
+    async getUser() {
+        const authInfo = await this.getAuthInfo();
+        console.log('[Session] Get user:', authInfo?.user);
+        return authInfo?.user;
     }
 
-    get token() {
-        console.log("[Session] Get token:", this.authInfo?.token);
-        return this.authInfo?.token;
+    async getToken() {
+        const authInfo = await this.getAuthInfo();
+        console.log('[Session] Get token:', authInfo?.token);
+        return authInfo?.token;
+    }
+
+    /**
+     * Check if there's an active session (has both token and user)
+     */
+    async hasActiveSession(): Promise<boolean> {
+        try {
+            const token = await this.getToken();
+            const user = await this.getUser();
+            return !!(token && user);
+        } catch (error) {
+            console.error('[Session] Error checking active session:', error);
+            return false;
+        }
     }
 
     async start(authToken: string, force: boolean = false) {
         console.log(`[Session] Starting session with authToken=${authToken}, force=${force}`);
         try {
             const { token, user } = await sessionService.add(authToken, force);
-            storage.setItem(AUTHINFO_KEY, JSON.stringify({ token, user }));
-            console.log("[Session] Session started successfully:", { token, user });
+            await AsyncStorage.setItem(AUTHINFO_KEY, JSON.stringify({ token, user }));
+            console.log('[Session] Session started successfully:', { token, user });
             return { token, user };
         } catch (error) {
-            console.error("[Session] Failed to start session:", error);
+            console.error('[Session] Failed to start session:', error);
             throw error;
         }
     }
 
     async end(): Promise<string> {
-        console.log("[Session] Ending session...");
+        console.log('[Session] Ending session...');
         if (this.isEndingSession) {
-            console.warn("[Session] Session end already in progress");
+            console.warn('[Session] Session end already in progress');
             return '#/home/login';
         }
 
         this.isEndingSession = true;
-        const authInfo = this.authInfo;
-        console.log("[Session] Current authInfo:", authInfo);
+        const authInfo = await this.getAuthInfo();
+        console.log('[Session] Current authInfo:', authInfo);
 
         try {
             if (authInfo) {
                 try {
                     await sessionService.remove();
-                    console.log("[Session] Session removed from server");
+                    console.log('[Session] Session removed from server');
                 } catch (error) {
-                    console.error("[Session] Error removing session:", error);
+                    console.error('[Session] Error removing session:', error);
                 }
-                storage.removeItem(AUTHINFO_KEY);
-                console.log("[Session] Session removed from storage");
+                await AsyncStorage.removeItem(AUTHINFO_KEY);
+                console.log('[Session] Session removed from storage');
             }
             return authInfo?.user?.orgId?.loginURL ?? '#/home/login';
         } finally {
@@ -119,7 +142,7 @@ class Session {
 export const session = new Session();
 
 // API Base URL - Backend runs on port 8000 by default
-export const apiBaseUrl = "http://192.168.1.14:8000/api/v1/";
+export const apiBaseUrl = "http://192.168.1.6:8000/api/v1/";
 
 export function showErrorToast(
   errorCode: "403" | "500",
@@ -157,26 +180,21 @@ export function makeApi(
 
     // Request interceptor
     api.interceptors.request.use(
-      (config: any) => {
-        const token = session.token;
-        console.log("[API Request] URL:", config.url, "Method:", config.method);
-        console.log("[API Request] Token:", token);
+        async (config: any) => {
+            const token = await session.getToken();
+            console.log('[API Request] Token:', token);
 
-        if (!token) {
-          console.error("[API Request] No token found! Throwing error.");
-          throw new Error("Your session is not active. Please login again.");
-        }
+            if (!token) {
+                throw new Error('Your session is not active. Please login again.');
+            }
 
-        if (!config.headers) config.headers = {};
-        config.headers["Authorization"] = `Bearer ${token}`;
-        console.log("[API Request] Headers after adding auth:", config.headers);
-        return config;
-      },
-      (error: AxiosError) => {
-        console.error("[API Request] Error in request interceptor:", error);
-        return Promise.reject(error);
-      }
+            if (!config.headers) config.headers = {};
+            config.headers['Authorization'] = `Bearer ${token}`;
+            return config;
+        },
+        (error: AxiosError) => Promise.reject(error)
     );
+
 
     // Response interceptor
     api.interceptors.response.use(

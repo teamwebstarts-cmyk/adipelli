@@ -26,7 +26,7 @@ const add = async (req: Request) => {
     location: location || {},
     photos: photos || [],
     gstDocument,
-    verified: false,
+    verified: true, // Set to true by default for testing - can be changed later for admin approval
     status: StoreStatus.ACTIVE,
     metadata: metadata || {},
   };

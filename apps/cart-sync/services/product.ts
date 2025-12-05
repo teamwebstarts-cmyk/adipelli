@@ -1,4 +1,4 @@
-import { apiWithoutAuth } from './utils';
+import { apiWithAuth } from './utils';
 import { memoizeFind, memoizeGet } from './cache';
 import {IProduct} from "@adipeli/shared-types/src/product"
 
@@ -14,27 +14,27 @@ export class Product {
 
   async find(queryParams?: { categoryId?: string } & { [key: string]: any }): Promise<IProduct[]> {
     // Use apiWithoutAuth directly instead of memoized function (which uses apiWithAuth)
-    return await apiWithoutAuth.get(this.mountPath, { params: queryParams }) as IProduct[];
+    return await apiWithAuth.get(this.mountPath, { params: queryParams }) as IProduct[];
   }
 
   async add(properties: { [key: string]: any }): Promise<IProduct> {
     this.clearCache();
-    return await apiWithoutAuth.post(this.mountPath, properties) as IProduct;
+    return await apiWithAuth.post(this.mountPath, properties) as IProduct;
   } 
 
   async get(entityId: string): Promise<IProduct | undefined> {
     // Use apiWithoutAuth directly instead of memoized function (which uses apiWithAuth)
-    return await apiWithoutAuth.get(`${this.mountPath}/${entityId}`) as IProduct | undefined;
+    return await apiWithAuth.get(`${this.mountPath}/${entityId}`) as IProduct | undefined;
   }
 
   async delete(entityId: string): Promise<IProduct> {
     this.clearCache();
-    return await apiWithoutAuth.delete(`${this.mountPath}/${entityId}`) as IProduct;
+    return await apiWithAuth.delete(`${this.mountPath}/${entityId}`) as IProduct;
   }
 
   async modify(entityId: string, properties: { [key: string]: any }): Promise<IProduct> {
     this.clearCache();
-    return await apiWithoutAuth.put(`${this.mountPath}/${entityId}`, properties) as IProduct;
+    return await apiWithAuth.put(`${this.mountPath}/${entityId}`, properties) as IProduct;
   }
 
   private clearCache() {

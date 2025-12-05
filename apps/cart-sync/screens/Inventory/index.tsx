@@ -32,11 +32,13 @@ import {
   PackagePlus,
   PackageMinus,
   Zap,
-  Layers
+  Layers,
+  AlertCircle
 } from 'lucide-react-native';
 import {styles} from "./styles"
 import { inventoryService, productService } from '../../services';
 import { IInventory, InventoryStatus } from '@adipeli/shared-types/src/inventory';
+import { useAuth } from '../../hooks/useAuth';
 // Pre-created products from backend
 const PRE_CREATED_PRODUCTS = {
   Electronics: [
@@ -70,6 +72,7 @@ const PRE_CREATED_PRODUCTS = {
 };
 
 const InventoryManagement = () => {
+  const { user, store, isLoading: authLoading, error: authError } = useAuth();
   const [currentScreen, setCurrentScreen] = useState('list');
   const [viewMode, setViewMode] = useState('grid');
   const [searchQuery, setSearchQuery] = useState('');
@@ -86,18 +89,6 @@ const InventoryManagement = () => {
   // Store inventory items from API
   const [inventoryItems, setInventoryItems] = useState<IInventory[]>([]);
   
-  // Use a consistent storeId for all operations (replace with actual storeId when auth is implemented)
-  const TEMP_STORE_ID = "6529dc6c1234561234868bb8"; // Same as Dashboard for consistency
-  
-  // Generate temp productId for testing
-  const generateObjectId = useCallback((): string => {
-    const timestamp = Math.floor(new Date().getTime() / 1000).toString(16);
-    const machineId = '123456';
-    const processId = '1234';
-    const counter = Math.floor(Math.random() * 16777215).toString(16).padStart(6, '0');
-    return (timestamp + machineId + processId + counter).padEnd(24, '0').substring(0, 24);
-  }, []);
-
   // Map inventory status to UI status
   const mapStatusToUI = (status: InventoryStatus): string => {
     switch (status) {
@@ -109,20 +100,6 @@ const InventoryManagement = () => {
         return 'Out of Stock';
       default:
         return 'Unknown';
-    }
-  };
-
-  // Map UI status to inventory status
-  const mapUIToStatus = (status: string): InventoryStatus => {
-    switch (status) {
-      case 'In Stock':
-        return InventoryStatus.IN_STOCK;
-      case 'Low Stock':
-        return InventoryStatus.LOW_STOCK;
-      case 'Out of Stock':
-        return InventoryStatus.OUT_OF_STOCK;
-      default:
-        return InventoryStatus.OUT_OF_STOCK;
     }
   };
 
@@ -170,14 +147,24 @@ const InventoryManagement = () => {
   };
 
   // Fetch inventory items - get single inventory for store
-  const fetchInventory = useCallback(async () => {
+  const fetchInventory = useCallback(async (showLoading: boolean = true) => {
+    if (!store?._id) {
+      setInventoryItems([]);
+      if (showLoading) {
+        setIsLoading(false);
+      }
+      return;
+    }
+
     try {
-      setIsLoading(true);
+      if (showLoading) {
+        setIsLoading(true);
+      }
       setError(null);
       
-      console.log('[Inventory] Fetching inventory for storeId:', TEMP_STORE_ID);
+      console.log('[Inventory] Fetching inventory for storeId:', store._id);
       // Get inventory by storeId (returns single inventory with products array)
-      const inventory = await inventoryService.getByStore(TEMP_STORE_ID);
+      const inventory = await inventoryService.getByStore(store._id);
       
       if (inventory) {
         console.log('[Inventory] Found inventory with', inventory.products?.length || 0, 'products');
@@ -194,16 +181,18 @@ const InventoryManagement = () => {
       // On error, start with empty array
       setInventoryItems([]);
     } finally {
-      setIsLoading(false);
+      if (showLoading) {
+        setIsLoading(false);
+      }
     }
-  }, []);
+  }, [store?._id]);
 
   useEffect(() => {
     fetchInventory();
   }, [fetchInventory]);
 
-  // Convert inventory to products for UI
-  const products = inventoryToProducts(inventoryItems);
+  // Convert inventory to products for UI - Memoized to prevent unnecessary recalculations
+  const products = useMemo(() => inventoryToProducts(inventoryItems), [inventoryItems]);
 
   const [formData, setFormData] = useState({
     name: '',
@@ -291,13 +280,16 @@ const InventoryManagement = () => {
   const categories = ['All', 'Electronics', 'Fashion', 'Sports', 'Home'];
   const statuses = ['All', 'In Stock', 'Low Stock', 'Out of Stock'];
 
-  const filteredProducts = products.filter(product => {
-    const matchesSearch = product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         (product.barcode && product.barcode.toLowerCase().includes(searchQuery.toLowerCase()));
-    const matchesCategory = selectedCategory === 'All' || product.category === selectedCategory;
-    const matchesStatus = selectedStatus === 'All' || product.status === selectedStatus;
-    return matchesSearch && matchesCategory && matchesStatus;
-  });
+  // Memoize filtered products to prevent unnecessary recalculations
+  const filteredProducts = useMemo(() => {
+    return products.filter(product => {
+      const matchesSearch = product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                           (product.barcode && product.barcode.toLowerCase().includes(searchQuery.toLowerCase()));
+      const matchesCategory = selectedCategory === 'All' || product.category === selectedCategory;
+      const matchesStatus = selectedStatus === 'All' || product.status === selectedStatus;
+      return matchesSearch && matchesCategory && matchesStatus;
+    });
+  }, [products, searchQuery, selectedCategory, selectedStatus]);
 
   const handleSaveProduct = async () => {
     try {
@@ -359,19 +351,23 @@ const InventoryManagement = () => {
         
         console.log('[Inventory] Product and inventory updated successfully');
         
-        // Reset form and navigate first (non-blocking UI update)
+        // Reset loading state first to unblock UI
+        setIsLoading(false);
+        
+        // Reset form and navigate (non-blocking UI update)
         resetForm();
         setCurrentScreen('list');
         
-        // Refresh inventory list in background (don't await - non-blocking)
-        fetchInventory().catch(err => {
-          console.error('[Inventory] Error refreshing after save:', err);
-          // Don't show error to user - product was saved successfully
-        });
+        // Show success message immediately
+        Alert.alert('Success', 'Product and inventory updated successfully');
         
-        // Show success message
+        // Refresh inventory list in background after a delay to allow UI to update
+        // Don't show loading state when refreshing after update
         setTimeout(() => {
-          Alert.alert('Success', 'Product and inventory updated successfully');
+          fetchInventory(false).catch(err => {
+            console.error('[Inventory] Error refreshing after save:', err);
+            // Don't show error to user - product was saved successfully
+          });
         }, 300);
       } else {
         // Create new product first
@@ -421,8 +417,14 @@ const InventoryManagement = () => {
         console.log('[Inventory] Product created:', newProduct._id, 'isVerified:', (newProduct as any).isVerified);
 
         // Then add product to inventory (adds to products array)
+        if (!store?._id) {
+          Alert.alert('Error', 'Store not found. Please ensure you have a store set up.');
+          setIsLoading(false);
+          return;
+        }
+
         await inventoryService.add({
-          storeId: TEMP_STORE_ID,
+          storeId: store._id,
           productId: newProduct._id as string, // Single product ID
           quantity: parseInt(String(formData.stock)) || 0,
           thresholdLow: parseInt(String(formData.minStock)) || 0
@@ -433,27 +435,31 @@ const InventoryManagement = () => {
         // Check if product needs admin approval
         const needsApproval = !(newProduct as any).isVerified;
         
-        // Reset form and navigate first (non-blocking UI update)
+        // Reset loading state first to unblock UI
+        setIsLoading(false);
+        
+        // Reset form and navigate (non-blocking UI update)
         resetForm();
         setCurrentScreen('list');
         
-        // Refresh inventory list in background (don't await - non-blocking)
-        fetchInventory().catch(err => {   
-          console.error('[Inventory] Error refreshing after save:', err);
-          // Don't show error to user - product was saved successfully
-        });
+        // Show success message immediately
+        if (needsApproval) {
+          Alert.alert(
+            'Product Submitted',
+            'Your product has been submitted and is waiting for admin approval. It will appear in your inventory once approved.',
+            [{ text: 'OK' }]
+          );
+        } else {
+          Alert.alert('Success', 'Product and inventory added successfully');
+        }
         
-        // Show appropriate message based on verification status
+        // Refresh inventory list in background after a delay to allow UI to update
+        // Don't show loading state when refreshing after save
         setTimeout(() => {
-          if (needsApproval) {
-            Alert.alert(
-              'Product Submitted',
-              'Your product has been submitted and is waiting for admin approval. It will appear in your inventory once approved.',
-              [{ text: 'OK' }]
-            );
-          } else {
-            Alert.alert('Success', 'Product and inventory added successfully');
-          }
+          fetchInventory(false).catch(err => {   
+            console.error('[Inventory] Error refreshing after save:', err);
+            // Don't show error to user - product was saved successfully
+          });
         }, 300);
       }
     } catch (err: any) {
@@ -645,11 +651,18 @@ const InventoryManagement = () => {
       );
 
       // Then, add products to inventory (adds to products array)
-      console.log(`[AutoPopulate] Adding products to inventory for storeId: ${TEMP_STORE_ID}...`);
+      if (!store?._id) {
+        Alert.alert('Error', 'Store not found. Please ensure you have a store set up.');
+        setIsLoading(false);
+        setAutoPopulateVisible(false);
+        return;
+      }
+
+      console.log(`[AutoPopulate] Adding products to inventory for storeId: ${store._id}...`);
       await Promise.all(
         createdProducts.map(async ({ productId, productData }) => {
           return inventoryService.add({
-            storeId: TEMP_STORE_ID,
+            storeId: store._id,
             productId: productId, // Single product ID
             quantity: Math.floor(Math.random() * 50) + 10, // Random stock between 10-60
             thresholdLow: 5
@@ -688,11 +701,61 @@ const InventoryManagement = () => {
   };
 
   // Product List Screen
-  const ProductListScreen = () => (
-    <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
-      
-      <View style={styles.header}>
+  const ProductListScreen = () => {
+    // Show loading state while auth is loading
+    if (authLoading) {
+      return (
+        <View style={styles.container}>
+          <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+          <View style={styles.header}>
+            <View style={styles.headerContent}>
+              <View>
+                <Text style={styles.headerTitle}>Inventory</Text>
+                <Text style={styles.headerSubtitle}>Loading...</Text>
+              </View>
+            </View>
+          </View>
+          <View style={[styles.loadingContainer, { flex: 1, justifyContent: 'center', alignItems: 'center' }]}>
+            <ActivityIndicator size="large" color="#6C2BD9" />
+            <Text style={styles.loadingText}>Loading authentication...</Text>
+          </View>
+        </View>
+      );
+    }
+
+    // Show error state if user or store is not available
+    if (!user || !store) {
+      return (
+        <View style={styles.container}>
+          <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+          <View style={styles.header}>
+            <View style={styles.headerContent}>
+              <View>
+                <Text style={styles.headerTitle}>Inventory</Text>
+                <Text style={styles.headerSubtitle}>Authentication required</Text>
+              </View>
+            </View>
+          </View>
+          <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+            <AlertCircle color="#EF4444" size={64} />
+            <Text style={[styles.emptyStateTitle, { marginTop: 16 }]}>
+              {!user ? 'Please log in' : 'Store not found'}
+            </Text>
+            <Text style={styles.emptyStateSubtitle}>
+              {!user 
+                ? 'You need to be logged in to manage inventory.'
+                : 'Please set up a store to start managing your inventory.'}
+            </Text>
+          </View>
+        </View>
+      );
+    }
+
+    return (
+      <View style={styles.container}>
+        <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+        
+        <View style={styles.header}>
         <View style={styles.headerContent}>
           <View>
             <Text style={styles.headerTitle}>Inventory</Text>
@@ -712,7 +775,7 @@ const InventoryManagement = () => {
       {error && (
         <View style={styles.errorBanner}>
           <Text style={styles.errorText}>⚠️ {error}</Text>
-          <TouchableOpacity onPress={fetchInventory}>
+          <TouchableOpacity onPress={() => fetchInventory(true)}>
             <Text style={styles.retryText}>Retry</Text>
           </TouchableOpacity>
         </View>
@@ -1180,7 +1243,19 @@ const InventoryManagement = () => {
         </View>
       </Modal>
     </View>
-  );
+    );
+  };
+
+  // Memoize profit margin calculation to prevent recalculation on every render
+  const profitMargin = useMemo(() => {
+    if (!formData.price || !formData.costPrice) return null;
+    const price = parseFloat(formData.price) || 0;
+    const costPrice = parseFloat(formData.costPrice) || 0;
+    if (price === 0) return null;
+    const profit = price - costPrice;
+    const margin = (profit / price) * 100;
+    return { profit: profit.toFixed(2), margin: margin.toFixed(1) };
+  }, [formData.price, formData.costPrice]);
 
   // Add/Edit Product Form Screen
   const ProductFormScreen = () => (
@@ -1326,12 +1401,11 @@ const InventoryManagement = () => {
             </View>
           </View>
 
-          {formData.price && formData.costPrice && (
+          {profitMargin && (
             <View style={styles.profitMarginCard}>
               <Text style={styles.profitMarginLabel}>Profit Margin</Text>
               <Text style={styles.profitMarginValue}>
-                ${(parseFloat(formData.price || '0') - parseFloat(formData.costPrice || '0')).toFixed(2)} 
-                ({(((parseFloat(formData.price || '0') - parseFloat(formData.costPrice || '0')) / parseFloat(formData.price || '1')) * 100).toFixed(1)}%)
+                ${profitMargin.profit} ({profitMargin.margin}%)
               </Text>
             </View>
           )}

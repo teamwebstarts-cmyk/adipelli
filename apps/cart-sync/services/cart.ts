@@ -37,12 +37,25 @@ export class Cart {
     return await apiWithoutAuth.put(`${this.mountPath}/${entityId}`, properties) as ICart;
   }
 
-  async addItem(cartId: string, item: { productId: string; productSnapshot?: any; qty?: number; status?: CartItemStatus }): Promise<ICart> {
+  // Get cart by storeId and ownerId (convenience method)
+  async getByStoreAndOwner(storeId: string, ownerId: string): Promise<ICart | undefined> {
+    try {
+      return await apiWithoutAuth.get(`${this.mountPath}/store/${storeId}/owner/${ownerId}`) as ICart;
+    } catch (error: any) {
+      // If the backend returns a 404 or similar for "not found", return undefined
+      if (error.response && error.response.status === 404) {
+        return undefined;
+      }
+      throw error; // Re-throw other errors
+    }
+  }
+
+  async addItem(cartId: string, item: { productId: string; qty?: number; status?: CartItemStatus }): Promise<ICart> {
     this.clearCache();
     return await apiWithoutAuth.post(`${this.mountPath}/${cartId}/items`, item) as ICart;
   }
 
-  async updateItem(cartId: string, productId: string, properties: { qty?: number; status?: CartItemStatus; productSnapshot?: any }): Promise<ICart> {
+  async updateItem(cartId: string, productId: string, properties: { qty?: number; status?: CartItemStatus }): Promise<ICart> {
     this.clearCache();
     return await apiWithoutAuth.put(`${this.mountPath}/${cartId}/items/${productId}`, properties) as ICart;
   }

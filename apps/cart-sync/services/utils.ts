@@ -119,7 +119,7 @@ class Session {
 export const session = new Session();
 
 // API Base URL - Backend runs on port 8000 by default
-export const apiBaseUrl = "http://192.168.1.6:8000/api/v1/";
+export const apiBaseUrl = "http://192.168.1.14:8000/api/v1/";
 
 export function showErrorToast(
   errorCode: "403" | "500",

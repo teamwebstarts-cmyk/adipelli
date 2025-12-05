@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -6,10 +6,10 @@ import {
   TouchableOpacity,
   StyleSheet,
   StatusBar,
-  SafeAreaView,
   ActivityIndicator,
   RefreshControl,
 } from 'react-native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import {
   Bell,
   User,
@@ -29,6 +29,7 @@ import { IStore } from '@adipeli/shared-types/src/store';
 import { ICart } from '@adipeli/shared-types/src/cart';
 
 export default function SellerDashboard() {
+  const navigation = useNavigation();
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,10 +62,16 @@ export default function SellerDashboard() {
 
       console.log('[Dashboard] Fetching data...');
 
-      // Fetch inventory data
-      const inventories = await inventoryService.find({ storeId: TEMP_STORE_ID });
-      setInventoryItems(inventories);
-      console.log('[Dashboard] Loaded', inventories.length, 'inventory items');
+      // Fetch inventory data - get single inventory for store
+      try {
+        const inventory = await inventoryService.getByStore(TEMP_STORE_ID);
+        setInventoryItems(inventory ? [inventory] : []);
+        console.log('[Dashboard] Loaded inventory with', inventory?.products?.length || 0, 'products');
+      } catch (inventoryErr: any) {
+        // If inventory doesn't exist yet, that's OK - just set empty array
+        console.log('[Dashboard] No inventory found for store:', inventoryErr?.message);
+        setInventoryItems([]);
+      }
 
       // Fetch store data (optional - may fail if no stores exist)
       try {
@@ -104,19 +111,91 @@ export default function SellerDashboard() {
   };
 
   // Calculate inventory stats from real data
-  const calculateStats = () => {
-    const totalProducts = inventoryItems.length;
-    const outOfStock = inventoryItems.filter(item => item.status === InventoryStatus.OUT_OF_STOCK).length;
-    const lowStock = inventoryItems.filter(item => item.status === InventoryStatus.LOW_STOCK).length;
-    const inStock = inventoryItems.filter(item => item.status === InventoryStatus.IN_STOCK).length;
+  const calculateStats = useCallback(() => {
+    // Get the single inventory document (should be one per store)
+    const inventory = inventoryItems.length > 0 ? inventoryItems[0] : null;
     
-    // Get unique categories (if products are populated)
+    if (!inventory || !inventory.products || inventory.products.length === 0) {
+      return {
+        totalProducts: 0,
+        outOfStock: 0,
+        lowStock: 0,
+        inStock: 0,
+        categories: 0,
+        totalCarts: carts.length || 0,
+      };
+    }
+
+    // Count products by status from the products array
+    const products = inventory.products;
+    const totalProducts = products.length;
+    
+    let outOfStock = 0;
+    let lowStock = 0;
+    let inStock = 0;
+    
+    // Get unique categories from populated product data
+    // Count both from category field and tags (since some categories like Electronics/Fashion/Sports are stored in tags)
     const categories = new Set<string>();
-    inventoryItems.forEach(item => {
-      const product = (item as any).productId;
-      if (product && typeof product === 'object' && product.category) {
-        categories.add(product.category);
+    
+    products.forEach((invProduct: any) => {
+      // Check status from inventory product (handle both enum and string values)
+      const status = invProduct.status || InventoryStatus.IN_STOCK;
+      const statusStr = typeof status === 'string' ? status : status.toString();
+      
+      // Count by status (case-insensitive comparison)
+      if (statusStr === InventoryStatus.OUT_OF_STOCK || statusStr.toLowerCase() === 'out_of_stock') {
+        outOfStock++;
+      } else if (statusStr === InventoryStatus.LOW_STOCK || statusStr.toLowerCase() === 'low_stock') {
+        lowStock++;
+      } else if (statusStr === InventoryStatus.IN_STOCK || statusStr.toLowerCase() === 'in_stock') {
+        inStock++;
+      } else {
+        // Default to in_stock if status is unknown
+        inStock++;
       }
+      
+      // Get category from populated product data
+      const product = invProduct.productId;
+      if (product) {
+        // Handle both populated object and ObjectId string
+        if (typeof product === 'object' && product !== null) {
+          // Product is populated - get category from category field
+          const categoryValue = product.category ? String(product.category) : null;
+          
+          // If category is "Others", use tags to identify the actual category
+          // (Electronics, Fashion, Sports are stored in tags when category is "Others")
+          if (categoryValue === 'Others' && product.tags && Array.isArray(product.tags) && product.tags.length > 0) {
+            // Use tags to identify the actual category name
+            product.tags.forEach((tag: string) => {
+              if (tag && typeof tag === 'string' && tag.trim()) {
+                // Capitalize first letter to match category names (electronics -> Electronics)
+                const capitalizedTag = tag.charAt(0).toUpperCase() + tag.slice(1).toLowerCase();
+                categories.add(capitalizedTag);
+              }
+            });
+          } else if (categoryValue && categoryValue !== 'Others') {
+            // Use the actual category value if it's not "Others"
+            categories.add(categoryValue);
+          } else if (categoryValue === 'Others' && (!product.tags || product.tags.length === 0)) {
+            // If category is "Others" but no tags, count it as "Others"
+            categories.add('Others');
+          }
+        } else if (typeof product === 'string') {
+          // Product is just an ID - we can't get category without fetching
+          // This shouldn't happen if backend populates correctly, but handle it
+          console.warn('[Dashboard] Product not populated:', product);
+        }
+      }
+    });
+
+    console.log('[Dashboard] Stats calculated:', {
+      totalProducts,
+      outOfStock,
+      lowStock,
+      inStock,
+      categories: categories.size,
+      totalCarts: carts.length,
     });
 
     return {
@@ -125,17 +204,47 @@ export default function SellerDashboard() {
       lowStock,
       inStock,
       categories: categories.size || 0,
-      totalCarts: carts.length,
+      totalCarts: carts.length || 0,
     };
-  };
+  }, [inventoryItems, carts]);
 
-  const stats = calculateStats();
-  // Dynamic inventory stats from real data
+  // Memoize stats to prevent unnecessary recalculations
+  const stats = useMemo(() => calculateStats(), [inventoryItems, carts]);
+
+  // Update navigation params with alert badge count (out of stock + low stock)
+  // Use ref to track previous value and only update when it changes
+  const prevAlertCountRef = useRef<number | null>(null);
+  
+  useFocusEffect(
+    useCallback(() => {
+      const alertCount = stats.outOfStock + stats.lowStock;
+      
+      // Only update if the count actually changed
+      if (prevAlertCountRef.current !== alertCount) {
+        prevAlertCountRef.current = alertCount;
+        try {
+          (navigation as any).setParams({ badgeCount: alertCount });
+        } catch (error) {
+          // Ignore errors if navigation is not ready
+          console.log('[Dashboard] Navigation params update skipped:', error);
+        }
+      }
+      
+      // Cleanup function
+      return () => {
+        // Optional: Reset on blur if needed
+      };
+    }, [stats.outOfStock, stats.lowStock, navigation])
+  );
+  
+  // Dynamic inventory stats from real data - all 4 cards are now fully dynamic
   const inventoryStats = [
     { 
       label: 'Total Products', 
       value: stats.totalProducts.toString(), 
-      trend: stats.inStock > 0 ? `${stats.inStock} In Stock` : 'No Stock',
+      trend: stats.totalProducts > 0 
+        ? (stats.inStock > 0 ? `${stats.inStock} In Stock` : `${stats.totalProducts} Total`)
+        : 'No Products',
       icon: Package, 
       color: '#7C3AED',
       lightBg: '#F3E8FF',
@@ -143,7 +252,9 @@ export default function SellerDashboard() {
     { 
       label: 'Out of Stock', 
       value: stats.outOfStock.toString(), 
-      trend: stats.outOfStock > 0 ? 'Critical' : 'Good',
+      trend: stats.outOfStock > 0 
+        ? `${stats.outOfStock} Critical` 
+        : 'All Stocked',
       icon: AlertTriangle, 
       color: stats.outOfStock > 0 ? '#EF4444' : '#10B981',
       lightBg: stats.outOfStock > 0 ? '#FEE2E2' : '#D1FAE5',
@@ -151,18 +262,22 @@ export default function SellerDashboard() {
     { 
       label: 'Low Stock', 
       value: stats.lowStock.toString(), 
-      trend: stats.lowStock > 0 ? 'Action Needed' : 'Healthy',
+      trend: stats.lowStock > 0 
+        ? `${stats.lowStock} Need Restock` 
+        : 'Healthy',
       icon: TrendingDown, 
       color: stats.lowStock > 0 ? '#F59E0B' : '#10B981',
       lightBg: stats.lowStock > 0 ? '#FEF3C7' : '#D1FAE5',
     },
     { 
       label: 'Categories', 
-      value: stats.categories > 0 ? stats.categories.toString() : '0', 
-      trend: 'Active',
+      value: stats.categories.toString(), 
+      trend: stats.categories > 0 
+        ? `${stats.categories} Active` 
+        : 'No Categories',
       icon: Archive, 
-      color: '#7C3AED',
-      lightBg: '#F3E8FF',
+      color: stats.categories > 0 ? '#7C3AED' : '#9CA3AF',
+      lightBg: stats.categories > 0 ? '#F3E8FF' : '#F3F4F6',
     },
   ];
 
@@ -191,10 +306,8 @@ export default function SellerDashboard() {
   ];
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
-      
-      <View style={styles.container}>
         {/* Purple Header with Rounded Bottom */}
         <View style={styles.header}>
           <View style={styles.headerLeft}>
@@ -394,29 +507,23 @@ export default function SellerDashboard() {
           </>
           )}
         </ScrollView>
-      </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#7C3AED',
-    paddingBottom:80
-  },
   container: {
     flex: 1,
     backgroundColor: '#F9FAFB',
+    paddingBottom: 80,
   },
   header: {
     flexDirection: 'row',
     paddingTop: 50,
-    paddingBottom: 30,
+    paddingBottom: 20,
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 20,
-    paddingVertical: 20,
     backgroundColor: '#7C3AED',
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,

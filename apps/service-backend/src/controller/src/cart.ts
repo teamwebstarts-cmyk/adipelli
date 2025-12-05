@@ -14,22 +14,98 @@ const add = async (req: Request) => {
     throw new Exception("Either owner ID or store ID is required", Exception.Type.InvalidParam);
   }
 
-  const newCart: Partial<ICart> = {
-    ownerId,
-    storeId,
-    name,
-    items: items || [],
-    metadata: metadata || {},
-  };
-
   try {
-    // Save the cart to the database
-    const cartInstance = new Cart(newCart);
-    const savedCart = await cartInstance.save();
+    // Find existing cart for this ownerId + storeId combination
+    let cart = await Cart.findOne({ ownerId, storeId });
+    
+    if (!cart) {
+      // Create new cart if it doesn't exist
+      const newCart: Partial<ICart> = {
+        ownerId,
+        storeId,
+        name: name || 'Shopping Cart',
+        items: items || [],
+        metadata: metadata || {},
+      };
+      cart = new Cart(newCart);
+    } else {
+      // Update existing cart - merge items if provided
+      if (items && Array.isArray(items) && items.length > 0) {
+        // Merge new items with existing items (avoid duplicates)
+        items.forEach((newItem: any) => {
+          const existingItemIndex = cart.items.findIndex(
+            (item: any) => item.productId.toString() === newItem.productId?.toString()
+          );
+          if (existingItemIndex !== -1) {
+            // Update quantity if item already exists
+            cart.items[existingItemIndex].qty += newItem.qty || 1;
+            cart.items[existingItemIndex].updatedAt = new Date();
+          } else {
+            // Add new item
+            cart.items.push({
+              productId: newItem.productId,
+              qty: newItem.qty || 1,
+              status: newItem.status || CartItemStatus.PENDING,
+              addedAt: new Date(),
+              updatedAt: new Date(),
+            });
+          }
+        });
+      }
+      // Update name and metadata if provided
+      if (name !== undefined) cart.name = name;
+      if (metadata !== undefined) cart.metadata = { ...cart.metadata, ...metadata };
+    }
+
+    const savedCart = await cart.save();
+    
+    // Populate for response
+    await savedCart.populate('ownerId', 'name email phone');
+    await savedCart.populate('storeId', 'name ownerId verified');
+    await savedCart.populate('items.productId', 'name productId price brand category description barcode variants');
 
     return savedCart;
   } catch (err: any) {
     console.error(err);
+    // Handle duplicate key error (shouldn't happen with findOne, but just in case)
+    if (err.code === 11000 && err.message.includes('ownerId') && err.message.includes('storeId')) {
+      // Retry: find and update existing cart
+      try {
+        const existingCart = await Cart.findOne({ ownerId, storeId });
+        if (existingCart) {
+          if (items && Array.isArray(items) && items.length > 0) {
+            items.forEach((newItem: any) => {
+              const existingItemIndex = existingCart.items.findIndex(
+                (item: any) => item.productId.toString() === newItem.productId?.toString()
+              );
+              if (existingItemIndex !== -1) {
+                existingCart.items[existingItemIndex].qty += newItem.qty || 1;
+                existingCart.items[existingItemIndex].updatedAt = new Date();
+              } else {
+                existingCart.items.push({
+                  productId: newItem.productId,
+                  qty: newItem.qty || 1,
+                  status: newItem.status || CartItemStatus.PENDING,
+                  addedAt: new Date(),
+                  updatedAt: new Date(),
+                });
+              }
+            });
+          }
+          if (name !== undefined) existingCart.name = name;
+          if (metadata !== undefined) existingCart.metadata = { ...existingCart.metadata, ...metadata };
+          
+          const savedCart = await existingCart.save();
+          await savedCart.populate('ownerId', 'name email phone');
+          await savedCart.populate('storeId', 'name ownerId verified');
+          await savedCart.populate('items.productId', 'name productId price brand category description barcode variants');
+          return savedCart;
+        }
+      } catch (retryErr: any) {
+        console.error('[Cart Add] Retry failed:', retryErr);
+        throw new Exception(`Cart operation failed: ${retryErr.message}`, Exception.Type.InternalError);
+      }
+    }
     throw new Exception(`Cart creation failed: ${err.message}`, Exception.Type.InternalError);
   }
 };
@@ -58,10 +134,34 @@ const get = async (req: Request) => {
   const cart = await Cart.findById(id)
     .populate('ownerId', 'name email phone')
     .populate('storeId', 'name ownerId verified')
-    .populate('items.productId', 'name productId price brand');
+    .populate('items.productId', 'name productId price brand category description barcode variants');
 
   if (!cart) {
     throw new Exception("Cart not found", Exception.Type.NotFound);
+  }
+
+  return cart;
+};
+
+// Get cart by storeId and ownerId (convenience method - similar to inventory getByStore)
+const getByStoreAndOwner = async (req: Request) => {
+  const { storeId, ownerId } = req.params;
+  const Cart = (req as any).models.cart;
+  
+  const cart = await Cart.findOne({ storeId, ownerId })
+    .populate('ownerId', 'name email phone')
+    .populate('storeId', 'name ownerId verified')
+    .populate('items.productId', 'name productId price brand category description barcode variants');
+
+  if (!cart) {
+    // Return empty cart structure if not found (similar to inventory)
+    return {
+      ownerId,
+      storeId,
+      name: 'Shopping Cart',
+      items: [],
+      metadata: {},
+    };
   }
 
   return cart;
@@ -87,7 +187,7 @@ const update = async (req: Request) => {
 
 const addItem = async (req: Request) => {
   const { id } = req.params;
-  const { productId, productSnapshot, qty, status } = req.body;
+  const { productId, qty, status } = req.body;
   const Cart = (req as any).models.cart;
   const Product = (req as any).models.product;
 
@@ -100,10 +200,15 @@ const addItem = async (req: Request) => {
     throw new Exception("Cart not found", Exception.Type.NotFound);
   }
 
+  // Check if productId is a valid ObjectId format
+  if (!productId || typeof productId !== 'string' || !/^[0-9a-fA-F]{24}$/.test(productId)) {
+    throw new Exception(`Invalid product ID format: ${productId}. Must be a valid MongoDB ObjectId.`, Exception.Type.InvalidParam);
+  }
+
   // Check if product exists
   const product = await Product.findById(productId);
   if (!product) {
-    throw new Exception("Product not found", Exception.Type.NotFound);
+    throw new Exception(`Product not found with ID: ${productId}`, Exception.Type.NotFound);
   }
 
   // Check if item already exists in cart
@@ -116,19 +221,9 @@ const addItem = async (req: Request) => {
     cart.items[existingItemIndex].qty += qty || 1;
     cart.items[existingItemIndex].updatedAt = new Date();
   } else {
-    // Create snapshot if not provided
-    const snapshot = productSnapshot || {
-      name: product.name,
-      price: product.price,
-      sku: product.sku,
-      brand: product.brand,
-      images: product.images,
-    };
-
     // Add new item
     cart.items.push({
       productId,
-      productSnapshot: snapshot,
       qty: qty || 1,
       status: status || CartItemStatus.PENDING,
       addedAt: new Date(),
@@ -137,12 +232,18 @@ const addItem = async (req: Request) => {
   }
 
   await cart.save();
+  
+  // Populate for response
+  await cart.populate('ownerId', 'name email phone');
+  await cart.populate('storeId', 'name ownerId verified');
+  await cart.populate('items.productId', 'name productId price brand category description barcode variants');
+  
   return cart;
 };
 
 const updateItem = async (req: Request) => {
   const { id, productId } = req.params;
-  const { qty, status, productSnapshot } = req.body;
+  const { qty, status } = req.body;
   const Cart = (req as any).models.cart;
 
   const cart = await Cart.findById(id);
@@ -172,13 +273,16 @@ const updateItem = async (req: Request) => {
     }
     cart.items[itemIndex].status = status;
   }
-  if (productSnapshot !== undefined) {
-    cart.items[itemIndex].productSnapshot = { ...cart.items[itemIndex].productSnapshot, ...productSnapshot };
-  }
 
   cart.items[itemIndex].updatedAt = new Date();
 
   await cart.save();
+  
+  // Populate for response
+  await cart.populate('ownerId', 'name email phone');
+  await cart.populate('storeId', 'name ownerId verified');
+  await cart.populate('items.productId', 'name productId price brand category description barcode variants');
+  
   return cart;
 };
 
@@ -204,6 +308,12 @@ const removeItem = async (req: Request) => {
   cart.items.splice(itemIndex, 1);
 
   await cart.save();
+  
+  // Populate for response
+  await cart.populate('ownerId', 'name email phone');
+  await cart.populate('storeId', 'name ownerId verified');
+  await cart.populate('items.productId', 'name productId price brand category description barcode variants');
+  
   return cart;
 };
 
@@ -218,6 +328,11 @@ const clearItems = async (req: Request) => {
 
   cart.items = [];
   await cart.save();
+  
+  // Populate for response
+  await cart.populate('ownerId', 'name email phone');
+  await cart.populate('storeId', 'name ownerId verified');
+  await cart.populate('items.productId', 'name productId price brand category description barcode variants');
 
   return cart;
 };
@@ -236,6 +351,7 @@ const remove = async (req: Request) => {
 
 router.post("/", json(add));
 router.get("/", json(find));
+router.get("/store/:storeId/owner/:ownerId", json(getByStoreAndOwner)); // Get cart by storeId and ownerId
 router.get("/:id", json(get));
 router.put("/:id", json(update));
 router.post("/:id/items", json(addItem));

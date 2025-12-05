@@ -11,17 +11,20 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
+import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { styles } from "./styles"
 
 const { width } = Dimensions.get('window');
 
-const BottomBar = ({ state, descriptors, navigation }) => {
+const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
   const [activeTab, setActiveTab] = useState(state.routes[state.index].name);
-  const scaleAnims = useRef(
+  const [cartBadgeCount, setCartBadgeCount] = useState(0);
+  const [alertsBadgeCount, setAlertsBadgeCount] = useState(0);
+  const scaleAnims = useRef<{ [key: string]: Animated.Value }>(
     ['home', 'inventory', 'cart', 'alerts', 'profile'].reduce((acc, id) => {
       acc[id] = new Animated.Value(1);
       return acc;
-    }, {})
+    }, {} as { [key: string]: Animated.Value })
   ).current;
 
   // Update activeTab when route changes
@@ -29,30 +32,43 @@ const BottomBar = ({ state, descriptors, navigation }) => {
     setActiveTab(state.routes[state.index].name);
   }, [state.index]);
 
+  // Check route params to update badge counts dynamically
+  useEffect(() => {
+    const cartRoute = state.routes.find((r: any) => r.name === 'cart');
+    const alertsRoute = state.routes.find((r: any) => r.name === 'alerts');
+    
+    if (cartRoute?.params && (cartRoute.params as any).badgeCount !== undefined) {
+      setCartBadgeCount((cartRoute.params as any).badgeCount);
+    }
+    if (alertsRoute?.params && (alertsRoute.params as any).badgeCount !== undefined) {
+      setAlertsBadgeCount((alertsRoute.params as any).badgeCount);
+    }
+  }, [state.routes]);
+
   const navItems = [
     { id: 'home', icon: 'home', iconOutline: 'home-outline', label: 'Home' },
     { id: 'inventory', icon: 'cube', iconOutline: 'cube-outline', label: 'Inventory' },
-    { id: 'cart', icon: 'cart', iconOutline: 'cart-outline', label: 'Cart', badge: 3 },
-    { id: 'alerts', icon: 'notifications', iconOutline: 'notifications-outline', label: 'Alerts', badge: 5 },
+    { id: 'cart', icon: 'cart', iconOutline: 'cart-outline', label: 'Cart', badge: cartBadgeCount > 0 ? cartBadgeCount : undefined },
+    { id: 'alerts', icon: 'notifications', iconOutline: 'notifications-outline', label: 'Alerts', badge: alertsBadgeCount > 0 ? alertsBadgeCount : undefined },
     { id: 'profile', icon: 'person', iconOutline: 'person-outline', label: 'Profile' },
   ];
 
-  const handleTabPress = (tabId) => {
+  const handleTabPress = (tabId: string) => {
     // Navigate to the screen
     const event = navigation.emit({
       type: 'tabPress',
-      target: state.routes.find(r => r.name === tabId)?.key,
+      target: state.routes.find((r: any) => r.name === tabId)?.key,
       canPreventDefault: true,
     });
 
     if (!event.defaultPrevented) {
-      navigation.navigate(tabId);
+      (navigation as any).navigate(tabId);
     }
 
     setActiveTab(tabId);
     
     // Animate all tabs
-    Object.keys(scaleAnims).forEach((key) => {
+    Object.keys(scaleAnims).forEach((key: string) => {
       Animated.sequence([
         Animated.timing(scaleAnims[key], {
           toValue: key === tabId ? 0.85 : 1,
@@ -71,9 +87,6 @@ const BottomBar = ({ state, descriptors, navigation }) => {
 
   return (
     <>
-      {/* Spacer to push content up */}
-      <View style={styles.bottomBarSpacer} />
-      
       <View style={styles.bottomNavWrapper}>
         {/* Glassmorphism Background */}
         {Platform.OS === 'ios' ? (
@@ -121,7 +134,7 @@ const BottomBar = ({ state, descriptors, navigation }) => {
                       end={{ x: 1, y: 1 }}
                     >
                       <Ionicons
-                        name={isActive ? item.icon : item.iconOutline}
+                        name={(isActive ? item.icon : item.iconOutline) as any}
                         size={28}
                         color="#FFFFFF"
                       />
@@ -149,7 +162,7 @@ const BottomBar = ({ state, descriptors, navigation }) => {
                     
                     <View style={styles.iconWrapper}>
                       <Ionicons
-                        name={isActive ? item.icon : item.iconOutline}
+                        name={(isActive ? item.icon : item.iconOutline) as any}
                         size={24}
                         color={isActive ? '#7C3AED' : '#9CA3AF'}
                       />

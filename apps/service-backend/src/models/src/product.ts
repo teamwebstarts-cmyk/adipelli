@@ -42,6 +42,7 @@ const ProductSchema: Schema<_Product> = new Schema<_Product>(
     images: [{ type: Schema.Types.ObjectId, ref: "Media" }],
     seo: { type: SeoSchema },
     isCoreCatalog: { type: Boolean, default: false },
+    isVerified: { type: Boolean, default: false, index: true }, // Admin verification flag
     meta: { type: MetaSchema },
   },
   {

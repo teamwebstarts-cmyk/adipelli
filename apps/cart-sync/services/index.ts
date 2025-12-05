@@ -18,7 +18,7 @@ export * from "./utils";
 const userMountPath = "users";
 const authMountPath = "auth";
 const sessionMountPath = "session";
-const productMountPath = "product";
+const productMountPath = "products";
 const storeMountPath = "stores";
 const inventoryMountPath = "inventories";
 const cartMountPath = "carts";

@@ -49,5 +49,6 @@ export interface StoreSetupFormData {
   licenseDocument: { name: string; uploaded: boolean } | null;
 }
 
+
 export type StoreVerificationStatus = 'pending' | 'approved' | 'rejected';
 

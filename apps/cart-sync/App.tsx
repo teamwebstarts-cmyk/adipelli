@@ -12,7 +12,7 @@ import ForgetPassword from "./screens/Auth/ForgotPassword";
 const Stack = createNativeStackNavigator();
 
 export default function App() {
-  const isLoggedIn = false; // later dynamic (AsyncStorage/JWT/check API)
+  const isLoggedIn = true; // later dynamic (AsyncStorage/JWT/check API)
 
   return (
     <NavigationContainer>

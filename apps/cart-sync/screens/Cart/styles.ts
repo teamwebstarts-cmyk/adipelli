@@ -45,6 +45,40 @@ export const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.85)',
     fontWeight: '500',
   },
+  
+  // Header Styles (consistent with Dashboard/Inventory)
+  header: {
+    flexDirection: 'row',
+    paddingTop: 50,
+    paddingBottom: 20,
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    backgroundColor: '#7C3AED',
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+  },
+  headerContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flex: 1,
+  },
+  headerLeft: {
+    flex: 1,
+  },
+  headerTitle: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    marginBottom: 4,
+    letterSpacing: -0.5,
+  },
+  headerSubtitle: {
+    fontSize: 14,
+    color: '#E9D5FF',
+    fontWeight: '500',
+  },
   quickActionButton: {
     width: 44,
     height: 44,
@@ -55,7 +89,12 @@ export const styles = StyleSheet.create({
   },
   
   progressContainer: {
-    marginTop: 20,
+    backgroundColor: '#7C3AED',
+    paddingHorizontal: 20,
+    paddingBottom: 20,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+    marginTop: -4,
   },
   progressBar: {
     height: 6,

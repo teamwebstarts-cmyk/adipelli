@@ -376,7 +376,10 @@ export default function SellerDashboard() {
             </Text>
           </View>
           <View style={styles.headerRight}>
-            <TouchableOpacity style={styles.notificationBtn}>
+            <TouchableOpacity 
+              style={styles.notificationBtn}
+              onPress={() => navigation.navigate("AppTabs", { screen: "alerts" })}
+            >
               <Bell size={22} color="#FFFFFF" strokeWidth={2} />
               {(stats.outOfStock > 0 || stats.lowStock > 0) && (
                 <View style={styles.notificationDot} />
@@ -542,11 +545,21 @@ export default function SellerDashboard() {
             <View style={styles.actionsContainer}>
               {quickActions.map((action, index) => {
                 const IconComponent = action.icon;
+                const handlePress = () => {
+                  if (action.label === 'Manage Inventory') {
+                    navigation.navigate("AppTabs", { screen: "inventory" });
+                  } else if (action.label === 'Manage Cart') {
+                    navigation.navigate("AppTabs", { screen: "cart" });
+                  } else if (action.label === 'View Purchases') {
+                    navigation.navigate("AppTabs", { screen: "purchase-history" });
+                  }
+                };
                 return (
                   <TouchableOpacity 
                     key={index} 
                     style={styles.actionCard}
                     activeOpacity={0.7}
+                    onPress={handlePress}
                   >
                     <View style={[styles.actionIcon, { backgroundColor: action.lightBg }]}>
                       <IconComponent size={24} color={action.color} strokeWidth={2} />

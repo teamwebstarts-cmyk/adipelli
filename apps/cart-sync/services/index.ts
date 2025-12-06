@@ -6,6 +6,7 @@ import { Session } from "./session";
 import { Product } from "./product";
 import { Cart } from "./cart";
 import { Inventory } from "./inventory";
+import { Purchase } from "./purchase";
 import { Organization } from "./organization";
 import { Event } from "./event";
 import { AdCampaign } from "./adCampaign";
@@ -22,6 +23,7 @@ const productMountPath = "products";
 const storeMountPath = "stores";
 const inventoryMountPath = "inventories";
 const cartMountPath = "carts";
+const purchaseMountPath = "purchases";
 
 // Export APIs centrally
 
@@ -32,4 +34,5 @@ export const productService = new Product(productMountPath)
 export const storeService = new Store(storeMountPath);
 export const inventoryService = new Inventory(inventoryMountPath);
 export const cartService = new Cart(cartMountPath);
+export const purchaseService = new Purchase(purchaseMountPath);
 

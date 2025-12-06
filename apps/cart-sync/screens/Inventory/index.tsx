@@ -120,14 +120,22 @@ const InventoryManagement = () => {
         // invProduct is the inventory product with productId, quantity, thresholdLow, status
         // The productId is populated with the actual product data
         const product = invProduct.productId || {};
-        const productId = typeof invProduct.productId === 'string' 
-          ? invProduct.productId 
-          : (invProduct.productId?._id || invProduct.productId);
+        // Extract productId as string - handle both populated objects and string IDs
+        let productId: string;
+        if (typeof invProduct.productId === 'string') {
+          productId = invProduct.productId;
+        } else if (invProduct.productId?._id) {
+          productId = String(invProduct.productId._id);
+        } else {
+          productId = String(invProduct.productId);
+        }
+        
+        console.log('[InventoryToProducts] Extracted productId:', productId, 'from', typeof invProduct.productId === 'object' ? 'populated object' : 'string');
         
         return {
           id: `${inv._id}-${index}`,
           inventoryId: inv._id || '',
-          productInventoryId: invProduct.productId, // The actual product ID
+          productInventoryId: productId, // Use the extracted string product ID
           name: product.name || 'Unknown Product',
           description: product.description || '',
           category: product.category || 'Uncategorized',
@@ -590,13 +598,18 @@ const InventoryManagement = () => {
       setIsLoading(true);
       setError(null);
       
+      console.log('[QuickStockUpdate] Updating stock:', { inventoryId, productId, adjustment });
       const operation = adjustment > 0 ? 'add' : 'subtract';
       await inventoryService.updateQuantity(inventoryId, productId, Math.abs(adjustment), operation);
       
-      // Refresh inventory list
-      await fetchInventory();
+      setIsLoading(false);
+      
+      // Refresh inventory list in background
+      setTimeout(() => {
+        fetchInventory(false);
+      }, 100);
     } catch (err: any) {
-      console.error('Error updating stock:', err);
+      console.error('[QuickStockUpdate] Error:', err);
       setError(err?.response?.data?.message || err?.message || 'Failed to update stock');
       Alert.alert('Error', err?.response?.data?.message || err?.message || 'Failed to update stock');
     } finally {

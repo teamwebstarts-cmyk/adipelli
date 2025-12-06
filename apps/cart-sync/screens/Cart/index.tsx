@@ -3,9 +3,10 @@ import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, SafeAr
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { Plus, Minus, ShoppingCart, Check, X, AlertCircle, ArrowLeft, Search, Package, Clock, Grid3x3, List, ChevronRight, TrendingUp, Filter } from 'lucide-react-native';
 import {styles} from "./styles"
-import { cartService, inventoryService } from '../../services';
+import { cartService, inventoryService, purchaseService } from '../../services';
 import { ICart, ICartItem, CartItemStatus } from '@adipeli/shared-types/src/cart';
 import { IInventory, InventoryStatus, IInventoryProduct } from '@adipeli/shared-types/src/inventory'; // Import Inventory types
+import { IPurchaseItem, PaymentType, PurchaseStatus } from '@adipeli/shared-types/src/purchase';
 import { useAuth } from '../../hooks/useAuth';
 
 const STATUSBAR_HEIGHT = Platform.OS === 'ios' ? 44 : StatusBar.currentHeight || 0;
@@ -473,22 +474,72 @@ const SelfCartSystem = () => {
       setIsLoading(true);
       setError(null);
 
+      if (!user?._id || !store?._id) {
+        Alert.alert('Error', 'User or store information is missing');
+        setIsLoading(false);
+        return;
+      }
+
+      // Get items that were taken
+      const takenItems = getTakenItems();
+      
+      if (takenItems.length === 0) {
+        Alert.alert('Info', 'No items were collected to save');
+        setIsLoading(false);
+        return;
+      }
+
+      // Prepare purchase items from shopping items
+      const purchaseItems: IPurchaseItem[] = takenItems.map(item => ({
+        productId: item.productId,
+        snapshot: {
+          name: item.name,
+          price: item.price,
+          sku: item.sku || '',
+        },
+        qty: item.takenQuantity,
+        unitPrice: item.price,
+        totalPrice: item.price * item.takenQuantity,
+      }));
+
+      // Create purchase record
+      const purchase = await purchaseService.add({
+        ownerId: user._id,
+        storeId: store._id,
+        items: purchaseItems,
+        payment: PaymentType.COD,
+        status: PurchaseStatus.FULFILLED,
+        notes: `Self-cart purchase - ${new Date().toLocaleString()}`,
+        taxRate: 0,
+      });
+
+      // Update cart metadata to mark as completed
       if (currentCartId) {
-        // Update cart metadata to mark as completed
         await cartService.update(currentCartId, {
           metadata: {
             lastSyncedAt: new Date(),
-            completed: true
+            completed: true,
+            purchaseId: purchase._id,
           }
         });
-        Alert.alert('Success', 'Order history saved successfully!');
-      } else {
-        Alert.alert('Info', 'Cart saved locally');
       }
+
+      Alert.alert('Success', 'Purchase saved successfully!', [
+        {
+          text: 'OK',
+          onPress: () => {
+            // Reset cart and return to create screen
+            setCurrentScreen('create');
+            setCartItems([]);
+            setShoppingItems([]);
+            setCurrentCartId(null);
+          }
+        }
+      ]);
     } catch (err: any) {
-      console.error('Error saving history:', err);
-      setError(err?.response?.data?.message || err?.message || 'Failed to save history');
-      Alert.alert('Error', err?.response?.data?.message || err?.message || 'Failed to save history');
+      console.error('Error saving purchase:', err);
+      setError(err?.response?.data?.message || err?.message || 'Failed to save purchase');
+      Alert.alert('Error', err?.response?.data?.message || err?.message || 'Failed to save purchase');
     } finally {
       setIsLoading(false);
     }
@@ -744,11 +795,11 @@ const SelfCartSystem = () => {
       return (
         <View style={styles.container}>
           <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
-          <View style={styles.appBar}>
-            <View style={styles.appBarContent}>
-              <View style={styles.appBarLeft}>
-                <Text style={styles.appBarTitle}>Self Cart</Text>
-                <Text style={styles.appBarSubtitle}>Loading...</Text>
+          <View style={styles.header}>
+            <View style={styles.headerContent}>
+              <View style={styles.headerLeft}>
+                <Text style={styles.headerTitle}>Self Cart</Text>
+                <Text style={styles.headerSubtitle}>Loading...</Text>
               </View>
             </View>
           </View>
@@ -765,11 +816,11 @@ const SelfCartSystem = () => {
       return (
         <View style={styles.container}>
           <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
-          <View style={styles.appBar}>
-            <View style={styles.appBarContent}>
-              <View style={styles.appBarLeft}>
-                <Text style={styles.appBarTitle}>Self Cart</Text>
-                <Text style={styles.appBarSubtitle}>Authentication required</Text>
+          <View style={styles.header}>
+            <View style={styles.headerContent}>
+              <View style={styles.headerLeft}>
+                <Text style={styles.headerTitle}>Self Cart</Text>
+                <Text style={styles.headerSubtitle}>Authentication required</Text>
               </View>
             </View>
           </View>
@@ -792,12 +843,12 @@ const SelfCartSystem = () => {
       <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
         
-        {/* App Bar */}
-        <View style={styles.appBar}>
-          <View style={styles.appBarContent}>
-            <View style={styles.appBarLeft}>
-              <Text style={styles.appBarTitle}>Self Cart</Text>
-              <Text style={styles.appBarSubtitle}>Browse and add to cart</Text>
+        {/* Header */}
+        <View style={styles.header}>
+          <View style={styles.headerContent}>
+            <View style={styles.headerLeft}>
+              <Text style={styles.headerTitle}>Self Cart</Text>
+              <Text style={styles.headerSubtitle}>Browse and add to cart</Text>
             </View>
             <TouchableOpacity 
               style={styles.quickActionButton}
@@ -906,7 +957,7 @@ const SelfCartSystem = () => {
                             onPress={() => addToCart(item)}
                             disabled={isLoading || item.status === 'out_of_stock'}
                           >
-                            <ShoppingCart color="#FFF" size={18} />
+                            <Plus color="#FFF" size={18} />
                           </TouchableOpacity>
                         </View>
                         {item.quantity !== undefined && (
@@ -996,31 +1047,31 @@ const SelfCartSystem = () => {
     const progress = shoppingItems.length > 0 ? (checkedItems / shoppingItems.length) * 100 : 0;
 
     return (
-      <SafeAreaView style={styles.container}>
+      <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
         
-        {/* App Bar */}
-        <View style={styles.appBar}>
-          <View style={styles.appBarContent}>
+        {/* Header */}
+        <View style={styles.header}>
+          <View style={styles.headerContent}>
             <TouchableOpacity 
               style={styles.backButton}
               onPress={() => setCurrentScreen('create')}
             >
               <ArrowLeft color="#FFF" size={24} />
             </TouchableOpacity>
-            <View style={styles.appBarLeft}>
-              <Text style={styles.appBarTitle}>Shopping Mode</Text>
-              <Text style={styles.appBarSubtitle}>Mark items as you collect</Text>
+            <View style={styles.headerLeft}>
+              <Text style={styles.headerTitle}>Shopping Mode</Text>
+              <Text style={styles.headerSubtitle}>Mark items as you collect</Text>
             </View>
           </View>
-          
-          {/* Progress Bar */}
-          <View style={styles.progressContainer}>
-            <View style={styles.progressBar}>
-              <View style={[styles.progressFill, { width: `${progress}%` }]} />
-            </View>
-            <Text style={styles.progressText}>{checkedItems}/{shoppingItems.length} checked • {totalItems} collected</Text>
+        </View>
+        
+        {/* Progress Bar */}
+        <View style={styles.progressContainer}>
+          <View style={styles.progressBar}>
+            <View style={[styles.progressFill, { width: `${progress}%` }]} />
           </View>
+          <Text style={styles.progressText}>{checkedItems}/{shoppingItems.length} checked • {totalItems} collected</Text>
         </View>
 
         <ScrollView 
@@ -1160,7 +1211,7 @@ const SelfCartSystem = () => {
             <ChevronRight color="#FFF" size={24} />
           </TouchableOpacity>
         </View>
-      </SafeAreaView>
+      </View>
     );
   };
 
@@ -1171,21 +1222,21 @@ const SelfCartSystem = () => {
     const forgottenItems = getForgottenItems();
 
     return (
-      <SafeAreaView style={styles.container}>
+      <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
         
-        {/* App Bar */}
-        <View style={styles.appBar}>
-          <View style={styles.appBarContent}>
+        {/* Header */}
+        <View style={styles.header}>
+          <View style={styles.headerContent}>
             <TouchableOpacity 
               style={styles.backButton}
               onPress={() => setCurrentScreen('shopping')}
             >
               <ArrowLeft color="#FFF" size={24} />
             </TouchableOpacity>
-            <View style={styles.appBarLeft}>
-              <Text style={styles.appBarTitle}>Checkout Summary</Text>
-              <Text style={styles.appBarSubtitle}>Review your shopping results</Text>
+            <View style={styles.headerLeft}>
+              <Text style={styles.headerTitle}>Checkout Summary</Text>
+              <Text style={styles.headerSubtitle}>Review your shopping results</Text>
             </View>
           </View>
         </View>
@@ -1335,7 +1386,7 @@ const SelfCartSystem = () => {
             <Text style={styles.actionBtnText}>Retry Later</Text>
           </TouchableOpacity>
         </View>
-      </SafeAreaView>
+      </View>
     );
   };
 

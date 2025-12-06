@@ -1,11 +1,13 @@
 import React, { useState } from "react";
+import {IProduct} from "@adipeli/shared-types/src/product";
+import {IStore} from "@adipeli/shared-types/src/store";
 import {
-  View,
   Text,
   TextInput,
   ScrollView,
   TouchableOpacity,
   StyleSheet,
+  View,
   StatusBar,
   Dimensions,
   ActivityIndicator,
@@ -30,6 +32,10 @@ import {
 import { styles } from "./styles";
 import { useNavigation } from "@react-navigation/native";
 const { width } = Dimensions.get("window");
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { AppTabParamList } from "@adipeli/shared-types/src/navigation";
+
+type NavProp = NativeStackNavigationProp<AppTabParamList>;
 
 export default function CustomerHomeScreen() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -42,7 +48,8 @@ export default function CustomerHomeScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [locationSearchQuery, setLocationSearchQuery] = useState("");
   const [activeFilter, setActiveFilter] = useState('all');
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavProp>();
+
   const categories = [
     { id: 1, name: "Vape", icon: Cigarette, gradient: ["#A78BFA", "#7C3AED"] },
     { id: 2, name: "Cigar", icon: Coffee, gradient: ["#FB7185", "#E11D48"] },
@@ -401,13 +408,24 @@ export default function CustomerHomeScreen() {
     );
   };
 
-  const ProductStationCard = ({ product, station }) => {
+
+  interface productStationCardProps {
+    product: IProduct,
+    station:IStore
+
+  }
+
+  const ProductStationCard: React.FC<productStationCardProps>= ({ product , station }) => {
     const stationDetails = nearbyStations.find(
-      (s) => s.id === station.stationId
+      (s) => s.id.toString() === station._id.toString()
     );
 
     return (
-      <TouchableOpacity style={styles.productStationCard} activeOpacity={0.95}>
+      <TouchableOpacity 
+        style={styles.productStationCard}
+        activeOpacity={0.95}
+        onPress={()=>navigation.navigate("station-profile")}
+      >
         <View style={styles.productStationHeader}>
           <View style={styles.productStationLeft}>
             <View style={styles.productImageContainer}>
@@ -515,6 +533,7 @@ export default function CustomerHomeScreen() {
         isSearchResult && styles.searchResultStationCard,
       ]}
       activeOpacity={0.95}
+      onPress={()=>navigation.navigate("station-profile")}
     >
       <View
         style={[styles.stationGlassTop, { backgroundColor: station.color }]}
@@ -744,8 +763,8 @@ export default function CustomerHomeScreen() {
               <Bell color="#FFFFFF" size={20} strokeWidth={2.5} />
               <View style={styles.notificationDot} />
             </TouchableOpacity>
-
-            <TouchableOpacity style={styles.profileButton}>
+            
+            <TouchableOpacity style={styles.profileButton} onPress={()=>navigation.navigate("profile")}>
               <User color="#7C3AED" size={20} strokeWidth={2.5} />
             </TouchableOpacity>
           </View>

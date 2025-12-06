@@ -2,6 +2,10 @@ export type AppTabParamList = {
   home: undefined;
   profile: undefined;
   settings: undefined;
+  alerts: undefined;  
+  "station-profile": {          
+    stationId?: string;
+  } | undefined;
 };
 
 

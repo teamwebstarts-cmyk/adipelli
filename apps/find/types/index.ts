@@ -49,14 +49,6 @@ export interface StoreSetupFormData {
   licenseDocument: { name: string; uploaded: boolean } | null;
 }
 
-// Category type definition
-export interface Category {
-  _id: string;
-  name: string;
-  icon: string;
-  bgGradient: string;
-}
-
 
 export type StoreVerificationStatus = 'pending' | 'approved' | 'rejected';
 

@@ -14,20 +14,13 @@ const add = async (req: Request) => {
   if (!name) {
     throw new Exception("Category name is required", Exception.Type.InvalidParam);
   }
-
-  try {
-    const existing = await Category.findOne({ name });
-    if (existing) {
-      throw new Exception("Category with this name already exists", Exception.Type.InvalidParam);
-    }
-
-    const instance = new Category({ name, icon, bgGradient});
-    const saved = await instance.save();
-    return saved;
-  } catch (err: any) {
-    console.error(err);
-    throw new Exception(`Category creation failed: ${err.message}`, Exception.Type.InternalError);
+  const existing = await Category.findOne({ name });
+  if (existing) {
+    throw new Exception("Category with this name already exists", Exception.Type.InvalidParam);
   }
+  const instance = new Category({ name, icon, bgGradient});
+  const saved = await instance.save();
+  return saved;
 };
 
 // Find/list categories
@@ -39,7 +32,6 @@ const find = async (req: Request) => {
   if (q) {
     filter.$text = { $search: q as string };
   }
-
   const categories = await Category.find(filter).sort({ name: 1 });
   return categories;
 };
@@ -87,7 +79,7 @@ const remove = async (req: Request) => {
   return category;
 };
 
-const getLucideIcons = async (req: Request) => {
+const getIcons = async (req: Request) => {
   const rawQ = req.query.q;
   const query = typeof rawQ === "string"
     ? rawQ.toLowerCase()
@@ -107,7 +99,7 @@ const getLucideIcons = async (req: Request) => {
   };
 };
 
-router.get("/icons", json(getLucideIcons));
+router.get("/icons", json(getIcons));
 router.post("/", json(add));
 router.get("/", json(find));
 router.get("/:id", json(get));

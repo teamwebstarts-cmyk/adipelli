@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  View, 
-  Text, 
-  TextInput, 
-  ScrollView, 
-  TouchableOpacity, 
+import {
+  View,
+  Text,
+  TextInput,
+  ScrollView,
+  TouchableOpacity,
   StyleSheet,
   StatusBar,
   Dimensions,
@@ -12,11 +12,11 @@ import {
 } from 'react-native';
 import { Search, Package, MapPin, Clock, Star, Zap, TrendingUp, Heart, User, Bell, Navigation, Info } from 'lucide-react-native';
 import * as LucideIcons from "lucide-react-native";
-import {styles} from "./styles";
+import { styles } from "./styles";
 import { useNavigation } from '@react-navigation/native';
 
 //category service import (not used in current code but kept for future use)
-import { categoryService } from "../../services"; 
+import { categoryService } from "../../services";
 import type { ICategory } from "@adipeli/shared-types/src/category";
 
 const { width } = Dimensions.get('window');
@@ -24,7 +24,8 @@ const { width } = Dimensions.get('window');
 export default function CustomerHomeScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState(null);
-  const [categories, setCategories] = useState<ICategory[]>([]); // For future use with categoryService
+  // const [categories, setCategories] = useState<ICategory[]>([]);
+  const [uiCategories, setUiCategories] = useState([]);
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [selectedLocation, setSelectedLocation] = useState("Bhopal");
   const [showSearchResults, setShowSearchResults] = useState(false);
@@ -34,12 +35,12 @@ export default function CustomerHomeScreen() {
   const [locationSearchQuery, setLocationSearchQuery] = useState("");
   const [activeFilter, setActiveFilter] = useState('all');
   const navigation = useNavigation();
-    // const categories = [
-    //   { id: 1, name: "Vape", icon: Cigarette, gradient: ["#A78BFA", "#7C3AED"] },
-    //   { id: 2, name: "Cigar", icon: Coffee, gradient: ["#FB7185", "#E11D48"] },
-    //   { id: 3, name: "Drinks", icon: Wine, gradient: ["#38BDF8", "#0284C7"] },
-    //   { id: 4, name: "Snacks", icon: Package, gradient: ["#FBBF24", "#F59E0B"] },
-    // ];
+  // const categories = [
+  //   { id: 1, name: "Vape", icon: Cigarette, gradient: ["#A78BFA", "#7C3AED"] },
+  //   { id: 2, name: "Cigar", icon: Coffee, gradient: ["#FB7185", "#E11D48"] },
+  //   { id: 3, name: "Drinks", icon: Wine, gradient: ["#38BDF8", "#0284C7"] },
+  //   { id: 4, name: "Snacks", icon: Package, gradient: ["#FBBF24", "#F59E0B"] },
+  // ];
 
   const nearbyLocations = [
     { id: 1, name: "Bhopal", state: "Madhya Pradesh", distance: "Current" },
@@ -307,7 +308,17 @@ export default function CustomerHomeScreen() {
         setIsLoading(true);
         const res = await categoryService.find();
         if (!mounted) return;
-        setCategories(res || []);
+        const ui : any[] = res.map((c) => {
+          const Icon = LucideIcons[c.icon] || LucideIcons["Cigarette"];
+          return {
+            id: c._id?.toString() || c.name,
+            name: c.name,
+            icon: Icon,
+            gradient: c.bgGradient || "#7C3AED",
+          };
+        });
+        setUiCategories(ui)
+        // setCategories(res || []);
       } catch (err) {
         console.error("Failed to load categories", err);
       } finally {
@@ -317,18 +328,6 @@ export default function CustomerHomeScreen() {
     load();
     return () => { mounted = false; };
   }, []);
-
-const uiCategories = categories.map((c) => {
-  const Icon = LucideIcons[c.icon] || LucideIcons["Cigarette"];
-
-  return {
-    id: c._id?.toString() || c.name,
-    name: c.name,
-    icon: Icon,
-    gradient: c.bgGradient || "#7C3AED",
-  };
-});
-
 
 
   // Get search suggestions (both products and stations)
@@ -358,30 +357,30 @@ const uiCategories = categories.map((c) => {
   const filteredProducts =
     selectedSearchType === "product" && searchQuery.trim()
       ? allProducts.filter(
-          (product) =>
-            product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            product.category.toLowerCase().includes(searchQuery.toLowerCase())
-        )
+        (product) =>
+          product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          product.category.toLowerCase().includes(searchQuery.toLowerCase())
+      )
       : [];
 
   const filteredStations =
     selectedSearchType === "station" && searchQuery.trim()
       ? nearbyStations.filter((station) =>
-          station.name.toLowerCase().includes(searchQuery.toLowerCase())
-        )
+        station.name.toLowerCase().includes(searchQuery.toLowerCase())
+      )
       : [];
 
   // Filter locations based on search
   const filteredLocations = locationSearchQuery.trim()
     ? nearbyLocations.filter(
-        (location) =>
-          location.name
-            .toLowerCase()
-            .includes(locationSearchQuery.toLowerCase()) ||
-          location.state
-            .toLowerCase()
-            .includes(locationSearchQuery.toLowerCase())
-      )
+      (location) =>
+        location.name
+          .toLowerCase()
+          .includes(locationSearchQuery.toLowerCase()) ||
+        location.state
+          .toLowerCase()
+          .includes(locationSearchQuery.toLowerCase())
+    )
     : nearbyLocations;
 
   const handleSearch = (productName) => {
@@ -412,7 +411,7 @@ const uiCategories = categories.map((c) => {
           ]}
         >
           <View style={styles.categoryShine} />
-          <Icon color="#ffffffff" size={36} strokeWidth={2.5} />
+          <Icon color="#FFFFFF" size={36} strokeWidth={2.5} />
         </View>
         <Text style={styles.categoryName}>{item.name}</Text>
         {isSelected && (
@@ -942,9 +941,9 @@ const uiCategories = categories.map((c) => {
                     <Text style={styles.sectionSubtitle}>
                       {filteredProducts.length > 0
                         ? `Found at ${filteredProducts.reduce(
-                            (acc, p) => acc + p.availability.length,
-                            0
-                          )} locations`
+                          (acc, p) => acc + p.availability.length,
+                          0
+                        )} locations`
                         : "No results found"}
                     </Text>
                   </View>

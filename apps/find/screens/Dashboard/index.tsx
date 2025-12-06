@@ -30,8 +30,8 @@ type NavProp = NativeStackNavigationProp<AppTabParamList>;
 export default function CustomerHomeScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState(null);
-  // const [categories, setCategories] = useState<ICategory[]>([]);
-  const [uiCategories, setUiCategories] = useState([]);
+  const [categories, setCategories] = useState([]);
+  // const [uiCategories, setUiCategories] = useState([]);
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [selectedLocation, setSelectedLocation] = useState("Bhopal");
   const [showSearchResults, setShowSearchResults] = useState(false);
@@ -324,8 +324,7 @@ export default function CustomerHomeScreen() {
             gradient: c.bgGradient || "#7C3AED",
           };
         });
-        setUiCategories(ui)
-        // setCategories(res || []);
+        setCategories(ui)
       } catch (err) {
         console.error("Failed to load categories", err);
       } finally {
@@ -1049,8 +1048,8 @@ export default function CustomerHomeScreen() {
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.categoriesScroll}
             >
-              {uiCategories.map((category) => (
-                <CategoryCard key={category.id} item={category} />
+              {categories.map((category) => (
+                <CategoryCard key={category._id} item={category} />
               ))}
             </ScrollView>
           </View>

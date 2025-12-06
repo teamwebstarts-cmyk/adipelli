@@ -14,10 +14,14 @@ import { Feather, Ionicons } from '@expo/vector-icons';
 import {styles} from "./styles"
 const { width } = Dimensions.get('window');
 import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { AppTabParamList } from "@adipeli/shared-types/src/navigation";
+
+type NavProp = NativeStackNavigationProp<AppTabParamList>;
 
 const ProfileScreen = () => {
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
-  const navigation = useNavigation();
+ const navigation = useNavigation<NavProp>();
 
   const menuItems = [
     { icon: 'bell', label: 'Notifications', hasToggle: true },

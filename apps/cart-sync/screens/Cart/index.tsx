@@ -1064,14 +1064,14 @@ const SelfCartSystem = () => {
               <Text style={styles.headerSubtitle}>Mark items as you collect</Text>
             </View>
           </View>
-        </View>
-        
-        {/* Progress Bar */}
-        <View style={styles.progressContainer}>
-          <View style={styles.progressBar}>
-            <View style={[styles.progressFill, { width: `${progress}%` }]} />
+          
+          {/* Progress Bar - Inside Header */}
+          <View style={styles.progressContainer}>
+            <View style={styles.progressBar}>
+              <View style={[styles.progressFill, { width: `${progress}%` }]} />
+            </View>
+            <Text style={styles.progressText}>{checkedItems}/{shoppingItems.length} checked • {totalItems} collected</Text>
           </View>
-          <Text style={styles.progressText}>{checkedItems}/{shoppingItems.length} checked • {totalItems} collected</Text>
         </View>
 
         <ScrollView 

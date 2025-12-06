@@ -48,11 +48,8 @@ export const styles = StyleSheet.create({
   
   // Header Styles (consistent with Dashboard/Inventory)
   header: {
-    flexDirection: 'row',
     paddingTop: 50,
     paddingBottom: 20,
-    justifyContent: 'space-between',
-    alignItems: 'center',
     paddingHorizontal: 20,
     backgroundColor: '#7C3AED',
     borderBottomLeftRadius: 24,
@@ -61,7 +58,6 @@ export const styles = StyleSheet.create({
   headerContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     flex: 1,
   },
   headerLeft: {
@@ -89,12 +85,8 @@ export const styles = StyleSheet.create({
   },
   
   progressContainer: {
-    backgroundColor: '#7C3AED',
-    paddingHorizontal: 20,
-    paddingBottom: 20,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
-    marginTop: -4,
+    paddingTop: 16,
+    marginTop: 0,
   },
   progressBar: {
     height: 6,

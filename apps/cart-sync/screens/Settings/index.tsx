@@ -431,7 +431,7 @@ const SettingsScreen = () => {
         >
           <ChevronLeft size={28} color="#FFFFFF" strokeWidth={2.5} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Settings new</Text>
+        <Text style={styles.headerTitle}>Settings</Text>
         <View style={styles.placeholder} />
       </View>
 

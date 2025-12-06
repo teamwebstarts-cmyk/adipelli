@@ -15,9 +15,9 @@ import { router as warehouseRouter } from "./warehouse";
 import { router as adCampaignRouter } from "./adCampaign";
 import { router as eventRouter } from "./event";
 import { router as notificationRouter } from "./notification";
+import { router as categoryRouter } from "./category"; // Import category router
 import { setting } from "../../utils/src/setting";
 import { yesno } from "../../utils/src/misc";
-
 const router = express.Router({ mergeParams: true });
 
 // Public routes
@@ -62,5 +62,8 @@ router.use("/events", eventRouter);
 
 // Protected notification management routes
 router.use("/notifications", notificationRouter);
+
+// Protected category management routes
+router.use("/categories", categoryRouter);  // Use category router
 
 export { router };

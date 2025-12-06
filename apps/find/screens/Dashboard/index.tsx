@@ -1,11 +1,13 @@
 import React, { useState } from "react";
+import {IProduct} from "@adipeli/shared-types/src/product";
+import {IStore} from "@adipeli/shared-types/src/store";
 import {
-  View,
   Text,
   TextInput,
   ScrollView,
   TouchableOpacity,
   StyleSheet,
+  View,
   StatusBar,
   Dimensions,
   ActivityIndicator,
@@ -47,6 +49,7 @@ export default function CustomerHomeScreen() {
   const [locationSearchQuery, setLocationSearchQuery] = useState("");
   const [activeFilter, setActiveFilter] = useState('all');
   const navigation = useNavigation<NavProp>();
+
   const categories = [
     { id: 1, name: "Vape", icon: Cigarette, gradient: ["#A78BFA", "#7C3AED"] },
     { id: 2, name: "Cigar", icon: Coffee, gradient: ["#FB7185", "#E11D48"] },
@@ -405,9 +408,16 @@ export default function CustomerHomeScreen() {
     );
   };
 
-  const ProductStationCard = ({ product, station }) => {
+
+  interface productStationCardProps {
+    product: IProduct,
+    station:IStore
+
+  }
+
+  const ProductStationCard: React.FC<productStationCardProps>= ({ product , station }) => {
     const stationDetails = nearbyStations.find(
-      (s) => s.id === station.stationId
+      (s) => s.id.toString() === station._id.toString()
     );
 
     return (

@@ -715,26 +715,6 @@ const InventoryManagement = () => {
 
   // Product List Screen
   const ProductListScreen = () => {
-    // Show loading state while auth is loading
-    if (authLoading) {
-      return (
-        <View style={styles.container}>
-          <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
-          <View style={styles.header}>
-            <View style={styles.headerContent}>
-              <View>
-                <Text style={styles.headerTitle}>Inventory</Text>
-                <Text style={styles.headerSubtitle}>Loading...</Text>
-              </View>
-            </View>
-          </View>
-          <View style={[styles.loadingContainer, { flex: 1, justifyContent: 'center', alignItems: 'center' }]}>
-            <ActivityIndicator size="large" color="#6C2BD9" />
-            <Text style={styles.loadingText}>Loading authentication...</Text>
-          </View>
-        </View>
-      );
-    }
 
     // Show error state if user or store is not available
     if (!user || !store) {

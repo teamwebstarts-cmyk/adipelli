@@ -2,6 +2,7 @@ import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react'
 import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, SafeAreaView, StatusBar, Platform, ActivityIndicator, Alert, Modal } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { Plus, Minus, ShoppingCart, Check, X, AlertCircle, ArrowLeft, Search, Package, Clock, Grid3x3, List, ChevronRight, TrendingUp, Filter } from 'lucide-react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {styles} from "./styles"
 import { cartService, inventoryService, purchaseService } from '../../services';
 import { ICart, ICartItem, CartItemStatus } from '@adipeli/shared-types/src/cart';
@@ -124,6 +125,111 @@ const SelfCartSystem = () => {
     fetchInventoryProducts();
   }, [fetchInventoryProducts]);
 
+  // Storage key for cart persistence (per user/store combination)
+  const getCartStorageKey = useCallback(() => {
+    if (!user?._id || !store?._id) return null;
+    return `cart_${user._id}_${store._id}`;
+  }, [user?._id, store?._id]);
+
+  // Save cart to local storage
+  const saveCartToStorage = useCallback(async (itemsToSave?: any[], cartIdToSave?: string | null) => {
+    const storageKey = getCartStorageKey();
+    if (!storageKey) {
+      return;
+    }
+
+    try {
+      // Use provided items/cartId or fall back to current state
+      const items = itemsToSave !== undefined ? itemsToSave : cartItems;
+      const cartId = cartIdToSave !== undefined ? cartIdToSave : currentCartId;
+      
+      const cartData = {
+        cartItems: items,
+        currentCartId: cartId,
+        timestamp: Date.now()
+      };
+      await AsyncStorage.setItem(storageKey, JSON.stringify(cartData));
+      console.log('[Cart] Saved cart to storage:', {
+        itemsCount: items.length,
+        cartId: cartId,
+        storageKey
+      });
+    } catch (err) {
+      console.error('[Cart] Error saving cart to storage:', err);
+    }
+  }, [cartItems, currentCartId, getCartStorageKey]);
+
+  // Load cart from local storage
+  const loadCartFromStorage = useCallback(async () => {
+    const storageKey = getCartStorageKey();
+    if (!storageKey || authLoading) {
+      return;
+    }
+
+    try {
+      const storedData = await AsyncStorage.getItem(storageKey);
+      if (storedData) {
+        const cartData = JSON.parse(storedData);
+        console.log('[Cart] Loading cart from storage:', {
+          itemsCount: cartData.cartItems?.length || 0,
+          cartId: cartData.currentCartId,
+          storageKey
+        });
+        
+        if (cartData.cartItems && Array.isArray(cartData.cartItems)) {
+          // Always load from storage if we have data (don't check current cartItems length)
+          setCartItems(cartData.cartItems);
+        }
+        if (cartData.currentCartId) {
+          setCurrentCartId(cartData.currentCartId);
+        }
+      } else {
+        console.log('[Cart] No cart data found in storage for key:', storageKey);
+      }
+    } catch (err) {
+      console.error('[Cart] Error loading cart from storage:', err);
+    }
+  }, [getCartStorageKey, authLoading]);
+
+  // Clear cart from local storage
+  const clearCartFromStorage = useCallback(async () => {
+    const storageKey = getCartStorageKey();
+    if (!storageKey) return;
+
+    try {
+      await AsyncStorage.removeItem(storageKey);
+    } catch (err) {
+      console.error('[Cart] Error clearing cart from storage:', err);
+    }
+  }, [getCartStorageKey]);
+
+  // Load cart from storage when component mounts or when user/store becomes available
+  useEffect(() => {
+    if (!authLoading && user?._id && store?._id) {
+      loadCartFromStorage();
+    }
+  }, [authLoading, user?._id, store?._id, loadCartFromStorage]);
+
+  // Load cart when screen is focused
+  useFocusEffect(
+    useCallback(() => {
+      if (!authLoading && user?._id && store?._id) {
+        loadCartFromStorage();
+      }
+    }, [authLoading, user?._id, store?._id, loadCartFromStorage])
+  );
+
+  // Save cart whenever it changes (with a small delay to ensure state is updated)
+  useEffect(() => {
+    if (!authLoading && user?._id && store?._id && cartItems.length >= 0) {
+      // Use setTimeout to ensure state has been updated
+      const timeoutId = setTimeout(() => {
+        saveCartToStorage();
+      }, 100);
+      return () => clearTimeout(timeoutId);
+    }
+  }, [cartItems, currentCartId, saveCartToStorage, authLoading, user?._id, store?._id]);
+
   // Map UI status to CartItemStatus
   const mapUIToCartStatus = (status: string): CartItemStatus => {
     switch (status) {
@@ -233,9 +339,12 @@ const SelfCartSystem = () => {
           qty: newQuantity
         });
         // Update local state
-        setCartItems(cartItems.map(i => 
+        const updatedItems = cartItems.map(i => 
           i.productId === item.productId ? { ...i, quantity: newQuantity } : i
-        ));
+        );
+        setCartItems(updatedItems);
+        // Save to storage immediately with updated items
+        await saveCartToStorage(updatedItems, cartId);
         console.log('[Cart] Item quantity updated successfully');
       } else {
         // Add new item via API
@@ -246,13 +355,16 @@ const SelfCartSystem = () => {
           status: CartItemStatus.PENDING
         });
         // Update local state with the productId
-        setCartItems([...cartItems, { 
+        const newItems = [...cartItems, { 
           ...item, 
           quantity: 1, 
           productId: productId,
           id: productId // Use productId as id for consistency
-        }]);
-        console.log('[Cart] Item added successfully, total items:', cartItems.length + 1);
+        }];
+        setCartItems(newItems);
+        // Save to storage immediately with new items
+        await saveCartToStorage(newItems, cartId);
+        console.log('[Cart] Item added successfully, total items:', newItems.length);
       }
     } catch (err: any) {
       console.error('[Cart] Error adding to cart:', err);
@@ -291,15 +403,21 @@ const SelfCartSystem = () => {
       if (newQuantity === 0) {
         // Remove item via API
         await cartService.removeItem(currentCartId, item.productId);
-        setCartItems(cartItems.filter(cartItem => cartItem.productId !== productId && cartItem.id !== productId));
+        const filteredItems = cartItems.filter(cartItem => cartItem.productId !== productId && cartItem.id !== productId);
+        setCartItems(filteredItems);
+        // Save to storage immediately
+        await saveCartToStorage(filteredItems, currentCartId);
       } else {
         // Update quantity via API
         await cartService.updateItem(currentCartId, item.productId, {
           qty: newQuantity
         });
-        setCartItems(cartItems.map(cartItem => 
+        const updatedItems = cartItems.map(cartItem => 
           (cartItem.productId === productId || cartItem.id === productId) ? { ...cartItem, quantity: newQuantity } : cartItem
-        ));
+        );
+        setCartItems(updatedItems);
+        // Save to storage immediately
+        await saveCartToStorage(updatedItems, currentCartId);
       }
     } catch (err: any) {
       console.error('Error updating cart quantity:', err);
@@ -326,7 +444,10 @@ const SelfCartSystem = () => {
       if (currentCartId && item?.productId) {
         await cartService.removeItem(currentCartId, item.productId);
       }
-      setCartItems(cartItems.filter(cartItem => cartItem.productId !== productId && cartItem.id !== productId));
+      const filteredItems = cartItems.filter(cartItem => cartItem.productId !== productId && cartItem.id !== productId);
+      setCartItems(filteredItems);
+      // Save to storage immediately
+      await saveCartToStorage(filteredItems, currentCartId);
     } catch (err: any) {
       console.error('Error removing from cart:', err);
       setError(err?.response?.data?.message || err?.message || 'Failed to remove item');
@@ -527,12 +648,14 @@ const SelfCartSystem = () => {
       Alert.alert('Success', 'Purchase saved successfully!', [
         {
           text: 'OK',
-          onPress: () => {
+          onPress: async () => {
             // Reset cart and return to create screen
             setCurrentScreen('create');
             setCartItems([]);
             setShoppingItems([]);
             setCurrentCartId(null);
+            // Clear cart from storage
+            await clearCartFromStorage();
           }
         }
       ]);
@@ -556,6 +679,8 @@ const SelfCartSystem = () => {
       setCartItems([]);
       setShoppingItems([]);
       setCurrentCartId(null);
+      // Clear cart from storage
+      await clearCartFromStorage();
     } catch (err: any) {
       console.error('Error reordering:', err);
       // Still reset UI even if API fails
@@ -563,6 +688,8 @@ const SelfCartSystem = () => {
       setCartItems([]);
       setShoppingItems([]);
       setCurrentCartId(null);
+      // Clear cart from storage even on error
+      await clearCartFromStorage();
     } finally {
       setIsLoading(false);
     }
@@ -790,26 +917,7 @@ const SelfCartSystem = () => {
 
   // Create Cart Screen
   const CreateCartScreen = () => {
-    // Show loading state while auth is loading
-    if (authLoading) {
-      return (
-        <View style={styles.container}>
-          <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
-          <View style={styles.header}>
-            <View style={styles.headerContent}>
-              <View style={styles.headerLeft}>
-                <Text style={styles.headerTitle}>Self Cart</Text>
-                <Text style={styles.headerSubtitle}>Loading...</Text>
-              </View>
-            </View>
-          </View>
-          <View style={[styles.loadingContainer, { flex: 1, justifyContent: 'center', alignItems: 'center' }]}>
-            <ActivityIndicator size="large" color="#7C3AED" />
-            <Text style={styles.loadingText}>Loading authentication...</Text>
-          </View>
-        </View>
-      );
-    }
+  
 
     // Show error state if user or store is not available
     if (!user || !store) {

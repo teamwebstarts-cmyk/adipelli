@@ -47,21 +47,19 @@ export const styles = StyleSheet.create({
   },
   
   // Header Styles (consistent with Dashboard/Inventory)
+ 
   header: {
+    backgroundColor: '#7C3AED',
     paddingTop: 50,
     paddingBottom: 20,
     paddingHorizontal: 20,
-    backgroundColor: '#7C3AED',
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,
   },
   headerContent: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    flex: 1,
-  },
-  headerLeft: {
-    flex: 1,
   },
   headerTitle: {
     fontSize: 28,
@@ -72,8 +70,19 @@ export const styles = StyleSheet.create({
   },
   headerSubtitle: {
     fontSize: 14,
-    color: '#E9D5FF',
+    color: 'rgba(255, 255, 255, 0.85)',
     fontWeight: '500',
+  },
+  headerButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  headerLeft: {
+    flex: 1,
   },
   quickActionButton: {
     width: 44,

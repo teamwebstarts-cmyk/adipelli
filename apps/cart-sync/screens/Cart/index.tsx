@@ -1068,11 +1068,11 @@ const SelfCartSystem = () => {
                             <Plus color="#FFF" size={18} />
                           </TouchableOpacity>
                         </View>
-                        {item.quantity !== undefined && (
+                        {/* {item.quantity !== undefined && (
                           <Text style={styles.stockInfo}>
                             Stock: {item.quantity} {item.status === 'low_stock' && '⚠️'}
                           </Text>
-                        )}
+                        )} */}
                       </View>
                     </View>
                   ))}
@@ -1103,11 +1103,11 @@ const SelfCartSystem = () => {
                           {item.category || 'Uncategorized'} {item.sku && `• ${item.sku}`}
                         </Text>
                         <Text style={styles.productPriceList}>${item.price || 0}</Text>
-                        {item.quantity !== undefined && (
+                        {/* {item.quantity !== undefined && (
                           <Text style={styles.stockInfoList}>
                             Stock: {item.quantity} {item.status === 'low_stock' && '⚠️ Low Stock'}
                           </Text>
-                        )}
+                        )} */}
                       </View>
                       <TouchableOpacity 
                         style={[styles.addToCartBtnList, (isLoading || item.status === 'out_of_stock') && { opacity: 0.5 }]}

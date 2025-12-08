@@ -427,12 +427,12 @@ export default function PurchaseHistory() {
                 </View>
 
                 {/* Notes if available */}
-                {selectedPurchase.notes && (
+                {/* {selectedPurchase.notes && (
                   <View style={styles.notesSection}>
                     <Text style={styles.notesLabel}>Notes:</Text>
                     <Text style={styles.notesText}>{selectedPurchase.notes}</Text>
                   </View>
-                )}
+                )} */}
 
                 {/* Products List */}
                 <Text style={styles.productsHeader}>
@@ -465,28 +465,29 @@ export default function PurchaseHistory() {
 
                 {/* Totals Summary */}
                 {selectedPurchase.totals && (
-                  <View style={styles.totalsSection}>
-                    <View style={styles.totalRow}>
-                      <Text style={styles.totalLabel}>Subtotal:</Text>
-                      <Text style={styles.totalValue}>
-                        {formatCurrency(selectedPurchase.totals.subTotal)}
-                      </Text>
-                    </View>
-                    {selectedPurchase.totals.tax != null && selectedPurchase.totals.tax > 0 && (
-                      <View style={styles.totalRow}>
-                        <Text style={styles.totalLabel}>Tax:</Text>
-                        <Text style={styles.totalValue}>
-                          {formatCurrency(selectedPurchase.totals.tax)}
-                        </Text>
-                      </View>
-                    )}
-                    <View style={[styles.totalRow, styles.grandTotalRow]}>
-                      <Text style={styles.grandTotalLabel}>Grand Total:</Text>
-                      <Text style={styles.grandTotalValue}>
-                        {formatCurrency(selectedPurchase.totals.grandTotal)}
-                      </Text>
-                    </View>
-                  </View>
+                  // <View style={styles.totalsSection}>
+                  //   <View style={styles.totalRow}>
+                  //     <Text style={styles.totalLabel}>Subtotal:</Text>
+                  //     <Text style={styles.totalValue}>
+                  //       {formatCurrency(selectedPurchase.totals.subTotal)}
+                  //     </Text>
+                  //   </View>
+                  //   {selectedPurchase.totals.tax != null && selectedPurchase.totals.tax > 0 && (
+                  //     <View style={styles.totalRow}>
+                  //       <Text style={styles.totalLabel}>Tax:</Text>
+                  //       <Text style={styles.totalValue}>
+                  //         {formatCurrency(selectedPurchase.totals.tax)}
+                  //       </Text>
+                  //     </View>
+                  //   )}
+                  //   <View style={[styles.totalRow, styles.grandTotalRow]}>
+                  //     <Text style={styles.grandTotalLabel}>Grand Total:</Text>
+                  //     <Text style={styles.grandTotalValue}>
+                  //       {formatCurrency(selectedPurchase.totals.grandTotal)}
+                  //     </Text>
+                  //   </View>
+                  // </View>
+                  <></>
                 )}
               </>
             )}

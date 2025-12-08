@@ -350,6 +350,7 @@ const SettingsScreen = () => {
               );
             } finally {
               setIsLoggingOut(false);
+              navigation.navigate('sign-in');
             }
           },
         },

@@ -33,9 +33,9 @@ import { IInventory, InventoryStatus } from '@adipeli/shared-types/src/inventory
 import { IStore } from '@adipeli/shared-types/src/store';
 import { ICart } from '@adipeli/shared-types/src/cart';
 import { useAuth } from '../../hooks/useAuth';
-
+import { useFeedback, handleApiError } from '../../components/FeedbackSystem';
 export default function SellerDashboard() {
-
+  const feedback = useFeedback();
   const navigation = useNavigation<NavProp>();
   const { user, store: authStore, isLoading: authLoading, error: authError } = useAuth();
   const [isLoading, setIsLoading] = useState(true);

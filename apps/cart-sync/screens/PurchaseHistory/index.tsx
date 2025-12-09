@@ -10,34 +10,72 @@ import {
   SafeAreaView,
   Modal,
   ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { purchaseService } from '../../services';
 import { IPurchase, PurchaseStatus } from '@adipeli/shared-types/src/purchase';
 import { useAuth } from '../../hooks/useAuth';
+import { InlineLoader } from '../../components/LoadingIndicator';
+
+// Memoized Search Input Component to prevent re-renders and fix typing issues
+const SearchInput = React.memo(({ 
+  value, 
+  onChangeText, 
+  placeholder 
+}: { 
+  value: string; 
+  onChangeText: (text: string) => void; 
+  placeholder: string;
+}) => {
+  const handleChange = useCallback((text: string) => {
+    onChangeText(text);
+  }, [onChangeText]);
+
+  return (
+    <TextInput
+      style={styles.searchInput}
+      placeholder={placeholder}
+      placeholderTextColor="#9CA3AF"
+      value={value}
+      onChangeText={handleChange}
+      blurOnSubmit={false}
+      autoCorrect={false}
+      autoCapitalize="none"
+    />
+  );
+});
 
 export default function PurchaseHistory() {
   const navigation = useNavigation();
-  const { user, store, isLoading: authLoading } = useAuth();
+  const { user, store } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState<'all' | 'fulfilled' | 'created' | 'partial'>('all');
   const [selectedPurchase, setSelectedPurchase] = useState<any>(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [purchases, setPurchases] = useState<IPurchase[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Fetch purchases from backend
-  const fetchPurchases = useCallback(async () => {
+  const fetchPurchases = useCallback(async (isRefresh: boolean = false) => {
     if (!store?._id) {
       setPurchases([]);
       setIsLoading(false);
+      if (isRefresh) {
+        setIsRefreshing(false);
+      }
       return;
     }
 
     try {
-      setIsLoading(true);
+      if (isRefresh) {
+        setIsRefreshing(true);
+      } else {
+        setIsLoading(true);
+      }
       setError(null);
       
       const fetchedPurchases = await purchaseService.find({ storeId: store._id });
@@ -48,16 +86,27 @@ export default function PurchaseHistory() {
       setPurchases([]);
     } finally {
       setIsLoading(false);
+      if (isRefresh) {
+        setIsRefreshing(false);
+      }
     }
   }, [store?._id]);
 
-  // Fetch purchases on mount and when screen is focused
+  // Pull-to-refresh handler
+  const onRefresh = useCallback(() => {
+    fetchPurchases(true);
+  }, [fetchPurchases]);
+
+  // Fetch purchases asynchronously when screen is focused
   useFocusEffect(
     useCallback(() => {
-      if (!authLoading && store?._id) {
-        fetchPurchases();
+      if (store?._id) {
+        // Delay to show UI first
+        setTimeout(() => {
+          fetchPurchases();
+        }, 100);
       }
-    }, [authLoading, store?._id, fetchPurchases])
+    }, [store?._id])
   );
 
   // Calculate stats from real data
@@ -171,7 +220,19 @@ export default function PurchaseHistory() {
         </View>
       </View>
 
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView 
+        style={styles.content} 
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl 
+            refreshing={isRefreshing} 
+            onRefresh={onRefresh} 
+            colors={['#7C3AED']}
+            tintColor="#7C3AED"
+          />
+        }
+      >
         {/* Stats Section */}
         <View style={styles.statsWrapper}>
           {stats.map((stat, index) => (
@@ -189,12 +250,10 @@ export default function PurchaseHistory() {
         <View style={styles.searchSection}>
           <View style={styles.searchBar}>
             <Ionicons name="search" size={20} color="#9CA3AF" />
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Search warehouse..."
-              placeholderTextColor="#9CA3AF"
+            <SearchInput
               value={searchQuery}
               onChangeText={setSearchQuery}
+              placeholder="Search warehouse..."
             />
           </View>
         </View>

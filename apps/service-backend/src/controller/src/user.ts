@@ -266,13 +266,78 @@
   const remove = async (req: Request) => {
     const { id } = req.params;
     const User = (req as any).models.user;
+    const Store = (req as any).models.store;
+    const Inventory = (req as any).models.inventory;
+    const Cart = (req as any).models.cart;
+    const Purchase = (req as any).models.purchase;
+    const Session = (req as any).models.session;
 
-    const user = await User.findByIdAndDelete(id);
+    // Verify user exists
+    const user = await User.findById(id);
     if (!user) {
       throw new Exception("User not found", Exception.Type.NotFound);
     }
 
-    return { message: "User deleted successfully", _id: id };
+    // Get all stores owned by this user
+    const stores = await Store.find({ ownerId: id });
+    const storeIds = stores.map((store: any) => store._id);
+
+    // Delete all related data
+    const deletionResults = {
+      stores: 0,
+      inventories: 0,
+      carts: 0,
+      purchases: 0,
+      sessions: 0,
+    };
+
+    try {
+      // Delete all stores owned by user
+      if (storeIds.length > 0) {
+        const storeResult = await Store.deleteMany({ ownerId: id });
+        deletionResults.stores = storeResult.deletedCount || 0;
+
+        // Delete all inventories for these stores
+        const inventoryResult = await Inventory.deleteMany({ storeId: { $in: storeIds } });
+        deletionResults.inventories = inventoryResult.deletedCount || 0;
+
+        // Delete all carts for these stores
+        const cartResult = await Cart.deleteMany({ storeId: { $in: storeIds } });
+        deletionResults.carts = cartResult.deletedCount || 0;
+
+        // Delete all purchases for these stores
+        const purchaseResult = await Purchase.deleteMany({ storeId: { $in: storeIds } });
+        deletionResults.purchases = purchaseResult.deletedCount || 0;
+      }
+
+      // Delete all carts owned by user (in case there are carts without stores)
+      const userCartResult = await Cart.deleteMany({ ownerId: id });
+      deletionResults.carts += userCartResult.deletedCount || 0;
+
+      // Delete all purchases owned by user
+      const userPurchaseResult = await Purchase.deleteMany({ ownerId: id });
+      deletionResults.purchases += userPurchaseResult.deletedCount || 0;
+
+      // Delete all sessions for this user
+      if (Session) {
+        const sessionResult = await Session.deleteMany({ userId: id });
+        deletionResults.sessions = sessionResult.deletedCount || 0;
+      }
+
+      // Finally, delete the user
+      await User.findByIdAndDelete(id);
+
+      return {
+        message: "User and all related data deleted successfully",
+        _id: id,
+        deleted: deletionResults,
+      };
+    } catch (error: any) {
+      throw new Exception(
+        `Error deleting user and related data: ${error.message}`,
+        Exception.Type.InternalError
+      );
+    }
   };
 
   // router.post("/", json(add)); 

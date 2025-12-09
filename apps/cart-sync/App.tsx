@@ -5,7 +5,6 @@ import {
   NavigationContainerRef,
 } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-
 import Onboarding from "./screens/Onboarding";
 import AppTabs from "./AppTabs";
 import SignIn from "./screens/Auth/SignIn";
@@ -53,21 +52,23 @@ export default function App() {
   }
 
   return (
-    <NavigationContainer ref={navigationRef}>
-      <FeedbackProvider>
-        <Stack.Navigator
-          screenOptions={{ headerShown: false }}
-          initialRouteName={isLoggedIn ? "AppTabs" : "Onboarding"}
-        >
-          {/* Always define all screens */}
-          <Stack.Screen name="Onboarding" component={Onboarding} />
-          <Stack.Screen name="sign-in" component={SignIn} />
-          <Stack.Screen name="sign-up" component={SignUp} />
-          <Stack.Screen name="forget-password" component={ForgetPassword} />
-          <Stack.Screen name="AppTabs" component={AppTabs} />
-        </Stack.Navigator>
-      </FeedbackProvider>
-    </NavigationContainer>
+    <>
+      <NavigationContainer ref={navigationRef}>
+        <FeedbackProvider>
+          <Stack.Navigator
+            screenOptions={{ headerShown: false }}
+            initialRouteName={isLoggedIn ? "AppTabs" : "Onboarding"}
+          >
+            {/* Always define all screens */}
+            <Stack.Screen name="Onboarding" component={Onboarding} />
+            <Stack.Screen name="sign-in" component={SignIn} />
+            <Stack.Screen name="sign-up" component={SignUp} />
+            <Stack.Screen name="forget-password" component={ForgetPassword} />
+            <Stack.Screen name="AppTabs" component={AppTabs} />
+          </Stack.Navigator>
+        </FeedbackProvider>
+      </NavigationContainer>
+    </>
   );
 }
 

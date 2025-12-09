@@ -5,6 +5,7 @@ export type AppTabParamList = {
   alerts: undefined;
   profile: undefined;
   'store-setup': undefined;
+  'purchase-history': undefined;
 };
 
 export type RootStackParamList = {

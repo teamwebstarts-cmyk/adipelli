@@ -34,11 +34,13 @@ import { IStore } from '@adipeli/shared-types/src/store';
 import { ICart } from '@adipeli/shared-types/src/cart';
 import { useAuth } from '../../hooks/useAuth';
 import { useFeedback, handleApiError } from '../../components/FeedbackSystem';
+import { InlineLoader } from '../../components/LoadingIndicator';
+
 export default function SellerDashboard() {
   const feedback = useFeedback();
   const navigation = useNavigation<NavProp>();
-  const { user, store: authStore, isLoading: authLoading, error: authError } = useAuth();
-  const [isLoading, setIsLoading] = useState(true);
+  const { user, store: authStore } = useAuth();
+  const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   
@@ -53,7 +55,6 @@ export default function SellerDashboard() {
     const currentStore = authStore || store;
     
     if (!currentStore?._id) {
-      setIsLoading(false);
       setIsRefreshing(false);
       setInventoryItems([]);
       setCarts([]);
@@ -116,13 +117,14 @@ export default function SellerDashboard() {
   };
 
   useEffect(() => {
-    // Only fetch data when auth is loaded and store is available
-    if (!authLoading && (authStore || user)) {
-      fetchDashboardData();
-    } else if (!authLoading && !user) {
-      setIsLoading(false);
+    // Fetch data when store is available
+    if (authStore?._id || user?._id) {
+      // Delay to show UI first
+      setTimeout(() => {
+        fetchDashboardData();
+      }, 100);
     }
-  }, [authLoading, authStore?._id, user?._id]);
+  }, [authStore?._id, user?._id]);
 
   const onRefresh = () => {
     fetchDashboardData(true);
@@ -323,24 +325,7 @@ export default function SellerDashboard() {
     },
   ];
 
-  // Show loading state while auth is loading
-  if (authLoading) {
-    return (
-      <View style={styles.container}>
-        <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
-        <View style={styles.header}>
-          <View style={styles.headerLeft}>
-            <Text style={styles.headerTitle}>Dashboard</Text>
-            <Text style={styles.headerSubtitle}>Loading...</Text>
-          </View>
-        </View>
-        <View style={[styles.loadingContainer, { flex: 1, justifyContent: 'center', alignItems: 'center' }]}>
-          <ActivityIndicator size="large" color="#7C3AED" />
-          <Text style={styles.loadingText}>Loading authentication...</Text>
-        </View>
-      </View>
-    );
-  }
+  // Note: Removed authLoading check - UI loads first, data loads asynchronously
 
   // Show error state if user is not available
   if (!user) {
@@ -408,13 +393,11 @@ export default function SellerDashboard() {
             <RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} colors={['#7C3AED']} />
           }
         >
-          {isLoading ? (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color="#7C3AED" />
-              <Text style={styles.loadingText}>Loading dashboard...</Text>
-            </View>
-          ) : (
-            <>
+          {/* Show inline loader at top if loading */}
+          {isLoading && (
+            <InlineLoader message="Loading dashboard data..." />
+          )}
+          
           {/* Inventory Overview */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Inventory Overview</Text>
@@ -576,8 +559,6 @@ export default function SellerDashboard() {
           </View>
 
           <View style={{ height: 20 }} />
-          </>
-          )}
         </ScrollView>
     </View>
   );

@@ -12,6 +12,7 @@ import {
   StatusBar,
   Dimensions,
   Image,
+  ActivityIndicator,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -19,10 +20,10 @@ import { useNavigation } from "@react-navigation/native";
 import {styles} from "../styles"
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
-import Toast from "react-native-toast-message";
 import { authService, session, userService } from "../../../services";
 import { AuthType, UserRole } from "@adipeli/shared-types/src/user";
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useFeedback } from "../../../components/FeedbackSystem";
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -71,15 +72,20 @@ const SignIn = () => {
   const [emailFocused, setEmailFocused] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
   const [nameFocused, setNameFocused] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const otpRefs = [useRef(null), useRef(null), useRef(null), useRef(null)];
   const navigation = useNavigation<NavProp>();
+  const feedback = useFeedback();
 
   const handleSubmit = async () => { 
     try {
       if (!email || !password) {
-              Toast.show({ type: "error", text1: "Please fill all fields" });
-            return;
-            }
+        feedback.error("Please fill all fields");
+        return;
+      }
+
+      setIsLoading(true);
+
       // Adjust the input data to match the server's expected format
       const inputParams = {
         username: email,
@@ -109,7 +115,13 @@ const SignIn = () => {
         await AsyncStorage.setItem(hasLoggedInKey, 'true');
       }
 
-      navigation.navigate("AppTabs", { screen: "home" });
+      // Show success notification
+      feedback.success(`Welcome! Signed in as ${user.name || email}`);
+
+      // Navigate after a short delay to show the notification
+      setTimeout(() => {
+        navigation.navigate("AppTabs", { screen: "home" });
+      }, 500);
     } catch (err: any) {
       console.error('Login error:', err);
       
@@ -125,13 +137,39 @@ const SignIn = () => {
         return; // Don't show the credentials error message
       }
 
+      // Check for authentication errors (401, 403, or specific error messages)
+      const status = err?.response?.status;
+      const errorMessage = err?.response?.data?.message || err?.message || '';
+      
+      let errorText1 = "Sign In Failed";
+      let errorText2 = "Invalid credentials";
+
+      // Check if it's an authentication error (wrong email/password)
+      if (status === 401 || status === 403 || 
+          errorMessage.toLowerCase().includes('invalid') ||
+          errorMessage.toLowerCase().includes('incorrect') ||
+          errorMessage.toLowerCase().includes('wrong') ||
+          errorMessage.toLowerCase().includes('password') ||
+          errorMessage.toLowerCase().includes('email') ||
+          errorMessage.toLowerCase().includes('credentials') ||
+          errorMessage.toLowerCase().includes('authentication failed') ||
+          errorMessage.toLowerCase().includes('username')) {
+        errorText1 = "Invalid Credentials";
+        errorText2 = "You have entered wrong email or password. Please verify and try again.";
+      } else if (errorMessage) {
+        errorText2 = errorMessage;
+      }
+
+      feedback.error(`${errorText1}: ${errorText2}`);
+    } finally {
+      setIsLoading(false);
     }
   };
   const handleLogin = async () => {
     // Navigate to main app screen
         try {
             if (!email || !password) {
-              Toast.show({ type: "error", text1: "Please fill all fields" });
+              feedback.error("Please fill all fields");
             return;
             }
     
@@ -147,19 +185,13 @@ const SignIn = () => {
             const response = await userService.add(userDetail);
     
             console.log("response", response)
-            Toast.show({
-            type: "success",
-            text1: "User registered successfully",
-            });
+            feedback.success("User registered successfully");
     
             // navigate to login screen
             navigation.navigate("AppTabs", { screen: "home" });
     
         } catch (err: any) {
-            Toast.show({
-            type: "error",
-            text1: err?.message || "Registration failed",
-            });
+            feedback.error(err?.message || "Registration failed");
         }
     
   };
@@ -175,6 +207,7 @@ const SignIn = () => {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         <LinearGradient
           colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
@@ -189,7 +222,7 @@ const SignIn = () => {
                 <Ionicons name="flash" size={40} color="#8B5CF6" />
               </View>
             </View>
-            <Text style={styles.headerTitle}>Welcome Back</Text>
+            <Text style={styles.headerTitle}>Welcome!</Text>
             <Text style={styles.headerSubtitle}>Sign in to continue</Text>
           </View>
         </LinearGradient>
@@ -262,9 +295,10 @@ const SignIn = () => {
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.primaryButton}
+              style={[styles.primaryButton, isLoading && styles.buttonDisabled]}
               onPress={handleSubmit}
               activeOpacity={0.9}
+              disabled={isLoading}
             >
               <LinearGradient
                 colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
@@ -272,7 +306,11 @@ const SignIn = () => {
                 end={{ x: 1, y: 0 }}
                 style={styles.gradientButton}
               >
-                <Text style={styles.primaryButtonText}>Sign In</Text>
+                {isLoading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.primaryButtonText}>Sign In</Text>
+                )}
               </LinearGradient>
             </TouchableOpacity>
 

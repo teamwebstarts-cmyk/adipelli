@@ -684,6 +684,7 @@ const StoreSetupWizard = () => {
       <ScrollView
         style={styles.scrollView}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         {currentStep === 1 && Step1}
         {currentStep === 2 && Step2}

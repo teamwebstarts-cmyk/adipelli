@@ -29,10 +29,10 @@ const purchaseMountPath = "purchases";
 
 export const userService = new User(userMountPath);
 export const authService = new Auth(authMountPath);
-export const sessionService = new Session(sessionMountPath)
-export const productService = new Product(productMountPath)
-export const storeService = new Store(storeMountPath);
+export const sessionService = new Session(sessionMountPath);
+export const productService = new Product(productMountPath);
 export const inventoryService = new Inventory(inventoryMountPath);
+export const storeService = new Store(storeMountPath);
 export const cartService = new Cart(cartMountPath);
 export const purchaseService = new Purchase(purchaseMountPath);
 

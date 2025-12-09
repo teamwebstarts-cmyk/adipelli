@@ -151,6 +151,9 @@ export const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 6,
   },
+  buttonDisabled: {
+    opacity: 0.6,
+  },
   gradientButton: {
     flexDirection: "row",
     justifyContent: "center",

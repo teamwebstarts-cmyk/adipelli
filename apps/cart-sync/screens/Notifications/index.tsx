@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useCallback } from "react";
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Dimensions,
   StatusBar,
+  RefreshControl,
 } from "react-native";
 import {
   AlertCircle,
@@ -36,6 +37,16 @@ interface NotificationItem {
 const NotificationsScreen = () => {
   // Empty notifications array to show "All Clear" state
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  // Pull-to-refresh handler
+  const onRefresh = useCallback(() => {
+    setIsRefreshing(true);
+    // Simulate loading (in real app, fetch from backend)
+    setTimeout(() => {
+      setIsRefreshing(false);
+    }, 1000);
+  }, []);
 
   const getIcon = (type: string) => {
     switch (type) {
@@ -150,6 +161,14 @@ const NotificationsScreen = () => {
         style={styles.scrollView}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
+        refreshControl={
+          <RefreshControl 
+            refreshing={isRefreshing} 
+            onRefresh={onRefresh} 
+            colors={['#7C3AED']}
+            tintColor="#7C3AED"
+          />
+        }
       >
         {/* Centered All Clear State */}
         <View style={styles.emptyState}>

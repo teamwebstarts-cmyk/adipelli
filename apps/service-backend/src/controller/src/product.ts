@@ -41,10 +41,9 @@ const add = async (req: Request) => {
     throw new Exception("Valid price is required", Exception.Type.InvalidParam);
   }
 
-  // Check if user is admin - if admin, set isVerified to true, otherwise false
+  // All products are automatically verified/approved
   const user = (req as any).user;
-  const isAdmin = user && user.role === UserRole.ADMIN;
-  const isVerified = isAdmin ? true : false;
+  const isVerified = true; // Auto-approve all products
 
   const newProduct: Partial<IProduct> = {
     productId,
@@ -119,16 +118,13 @@ const find = async (req: Request) => {
     filter.$text = { $search: search as string };
   }
 
-  // Filter by isVerified: only show verified products unless admin explicitly requests unverified
-  // Admin can see all products by default, or filter with ?includeUnverified=true
-  if (!isAdmin) {
-    // Non-admin users: only show verified products
-    filter.isVerified = true;
-  } else if (includeUnverified !== "true") {
-    // Admin users: by default show only verified, unless includeUnverified=true
+  // All products are now auto-verified, so no need to filter by isVerified
+  // Only filter if explicitly requested to show unverified products (for backward compatibility)
+  if (includeUnverified === "false") {
+    // Explicitly request only verified products
     filter.isVerified = true;
   }
-  // If admin and includeUnverified=true, don't filter by isVerified (show all)
+  // Otherwise, show all products (since all are now auto-verified)
 
   const products = await Product.find(filter);
   return products;

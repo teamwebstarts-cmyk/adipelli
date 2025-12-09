@@ -1311,269 +1311,261 @@ const InventoryManagement = () => {
             )}
           </View>
         </View>
-      </Modal>
+      </Modal> 
 
       {/* Auto-populate Modal - Show Categories */}
-      <Modal 
-        visible={autoPopulateVisible} 
-        transparent 
-        animationType="slide"
-        onRequestClose={() => {
-          setAutoPopulateVisible(false);
-        }}
-      >
+     <Modal 
+  visible={autoPopulateVisible} 
+  transparent 
+  animationType="slide"
+  onRequestClose={() => {
+    setAutoPopulateVisible(false);
+  }}
+>
+  <View style={styles.modalOverlay}>
+    <TouchableOpacity 
+      style={StyleSheet.absoluteFill}
+      activeOpacity={1}
+      onPress={() => setAutoPopulateVisible(false)}
+    />
+    
+    <View style={[styles.autoPopulateModal, { height: '85%', maxHeight: 700 }]}>
+      <View style={styles.modalHeader}>
+        <View style={styles.modalHeaderLeft}>
+          <View style={styles.modalHeaderIconContainer}>
+            <Layers color="#7C3AED" size={28} />
+          </View>
+          <View style={styles.modalHeaderText}>
+            <Text style={styles.modalTitle}>Quick Add</Text>
+            <Text style={styles.modalSubtitle}>
+              {categories.length > 0 
+                ? `${categories.length} categor${categories.length > 1 ? 'ies' : 'y'} • ${allProducts.length} product${allProducts.length !== 1 ? 's' : ''}`
+                : 'Select a category to add products'
+              }
+            </Text>
+          </View>
+        </View>
         <TouchableOpacity 
-          style={styles.modalOverlay}
-          activeOpacity={1}
-          onPress={() => setAutoPopulateVisible(false)}
+          onPress={() => {
+            setAutoPopulateVisible(false);
+          }}
+          style={styles.modalCloseBtn}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
-          <TouchableOpacity 
-            activeOpacity={1}
-            onPress={(e) => e.stopPropagation()}
-            style={styles.autoPopulateModal}
-          >
-            <View style={styles.modalHeader}>
-              <View style={styles.modalHeaderLeft}>
-                <View style={styles.modalHeaderIconContainer}>
-                  <Layers color="#7C3AED" size={28} />
-                </View>
-                <View style={styles.modalHeaderText}>
-                  <Text style={styles.modalTitle}>Quick Add</Text>
-                  <Text style={styles.modalSubtitle}>
-                    {categories.length > 0 
-                      ? `${categories.length} categor${categories.length > 1 ? 'ies' : 'y'} • ${allProducts.length} product${allProducts.length !== 1 ? 's' : ''}`
-                      : 'Select a category to add products'
-                    }
-                  </Text>
-                </View>
-              </View>
-              <TouchableOpacity 
-                onPress={() => {
-                  setAutoPopulateVisible(false);
-                }}
-                style={styles.modalCloseBtn}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              >
-                <X color="#6B7280" size={24} />
-              </TouchableOpacity>
-            </View>
-
-            <View style={{ flex: 1, paddingHorizontal: 24 }}>
-            {isLoadingProducts ? (
-              <View style={[styles.loadingContainer, { minHeight: 200, paddingVertical: 40 }]}>
-                <ActivityIndicator size="large" color="#7C3AED" />
-                <Text style={styles.loadingText}>Loading categories...</Text>
-              </View>
-            ) : error && error.includes('products') ? (
-              <View style={[styles.emptyState, { minHeight: 200, paddingVertical: 40 }]}>
-                <AlertCircle color="#EF4444" size={64} strokeWidth={1.5} />
-                <Text style={styles.emptyStateTitle}>Error Loading Products</Text>
-                <Text style={styles.emptyStateSubtitle}>
-                  {error}
-                </Text>
-                <TouchableOpacity
-                  style={[styles.emptyStateButton, { marginTop: 16 }]}
-                  onPress={() => fetchAllProducts()}
-                >
-                  <Text style={styles.emptyStateButtonText}>Retry</Text>
-                </TouchableOpacity>
-              </View>
-            ) : categories.length === 0 ? (
-              <View style={[styles.emptyState, { minHeight: 200, paddingVertical: 40 }]}>
-                <Package color="#9CA3AF" size={64} strokeWidth={1.5} />
-                <Text style={styles.emptyStateTitle}>No Products Available</Text>
-                <Text style={styles.emptyStateSubtitle}>
-                  {allProducts.length === 0 
-                    ? 'No products are available in the catalog yet. Create products to add them to your inventory.'
-                    : `Found ${allProducts.length} product(s) but no valid categories.`}
-                </Text>
-                <TouchableOpacity
-                  style={[styles.emptyStateButton, { marginTop: 16 }]}
-                  onPress={() => {
-                    if (!isLoadingProducts && !fetchingProductsRef.current) {
-                      fetchAllProducts();
-                    }
-                  }}
-                  disabled={isLoadingProducts}
-                >
-                  {isLoadingProducts ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                  ) : (
-                    <>
-                      <Package color="#FFFFFF" size={20} />
-                      <Text style={styles.emptyStateButtonText}>Refresh</Text>
-                    </>
-                  )}
-                </TouchableOpacity>
-              </View>
-            ) : (
-              <ScrollView 
-                style={styles.categoryList} 
-                showsVerticalScrollIndicator={true}
-                contentContainerStyle={{ paddingTop: 20, paddingBottom: 20 }}
-                nestedScrollEnabled={true}
-                keyboardShouldPersistTaps="handled"
-              >
-                {categories.map((category, index) => {
-                  const categoryProductCount = categoryProductCounts[category] || 0;
-                  return (
-                    <View key={`category-${category}-${index}`} style={styles.categoryCard}>
-                      <View style={styles.categoryCardLeft}>
-                        <View style={styles.categoryIcon}>
-                          <Package color="#7C3AED" size={24} />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.categoryCardTitle}>{category}</Text>
-                          <Text style={styles.categoryCardCount}>
-                            {categoryProductCount} product{categoryProductCount !== 1 ? 's' : ''} available
-                          </Text>
-                        </View>
-                      </View>
-                      <TouchableOpacity
-                        style={styles.eyeIconButton}
-                        onPress={() => {
-                          if (!isLoadingProducts && !fetchingProductsRef.current && !categoryProductsVisible) {
-                            handleViewCategoryProducts(category);
-                          }
-                        }}
-                        activeOpacity={0.7}
-                        disabled={isLoadingProducts || categoryProductsVisible}
-                      >
-                        <Eye color="#7C3AED" size={20} />
-                      </TouchableOpacity>
-                    </View>
-                  );
-                })}
-              </ScrollView>
-            )}
-            </View>
-          </TouchableOpacity>
+          <X color="#6B7280" size={24} />
         </TouchableOpacity>
-      </Modal>
+      </View>
+
+      <View style={{ flex: 1, paddingHorizontal: 10 }}>
+        {isLoadingProducts ? (
+          <View style={[styles.loadingContainer, { minHeight: 200, paddingVertical: 40 }]}>
+            <ActivityIndicator size="large" color="#7C3AED" />
+            <Text style={styles.loadingText}>Loading categories...</Text>
+          </View>
+        ) : error && error.includes('products') ? (
+          <View style={[styles.emptyState, { minHeight: 200, paddingVertical: 40 }]}>
+            <AlertCircle color="#EF4444" size={64} strokeWidth={1.5} />
+            <Text style={styles.emptyStateTitle}>Error Loading Products</Text>
+            <Text style={styles.emptyStateSubtitle}>
+              {error}
+            </Text>
+            <TouchableOpacity
+              style={[styles.emptyStateButton, { marginTop: 16 }]}
+              onPress={() => fetchAllProducts()}
+            >
+              <Text style={styles.emptyStateButtonText}>Retry</Text>
+            </TouchableOpacity>
+          </View>
+        ) : categories.length === 0 ? (
+          <View style={[styles.emptyState, { minHeight: 200, paddingVertical: 40 }]}>
+            <Package color="#9CA3AF" size={64} strokeWidth={1.5} />
+            <Text style={styles.emptyStateTitle}>No Products Available</Text>
+            <Text style={styles.emptyStateSubtitle}>
+              {allProducts.length === 0 
+                ? 'No products are available in the catalog yet. Create products to add them to your inventory.'
+                : `Found ${allProducts.length} product(s) but no valid categories.`}
+            </Text>
+            <TouchableOpacity
+              style={[styles.emptyStateButton, { marginTop: 16 }]}
+              onPress={() => {
+                if (!isLoadingProducts && !fetchingProductsRef.current) {
+                  fetchAllProducts();
+                }
+              }}
+              disabled={isLoadingProducts}
+            >
+              {isLoadingProducts ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <>
+                  <Package color="#FFFFFF" size={20} />
+                  <Text style={styles.emptyStateButtonText}>Refresh</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <ScrollView 
+            style={{ flex: 1 }}
+            contentContainerStyle={{ paddingTop: 20, paddingBottom: 20 }}
+            showsVerticalScrollIndicator={true}
+          >
+            {categories.map((category, index) => {
+              const categoryProductCount = categoryProductCounts[category] || 0;
+              return (
+                <View key={`category-${category}-${index}`} style={styles.categoryCard}>
+                  <View style={styles.categoryCardLeft}>
+                    <View style={styles.categoryIcon}>
+                      <Package color="#7C3AED" size={24} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.categoryCardTitle}>{category}</Text>
+                      <Text style={styles.categoryCardCount}>
+                        {categoryProductCount} product{categoryProductCount !== 1 ? 's' : ''} available
+                      </Text>
+                    </View>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.eyeIconButton}
+                    onPress={() => {
+                      if (!isLoadingProducts && !fetchingProductsRef.current && !categoryProductsVisible) {
+                        handleViewCategoryProducts(category);
+                      }
+                    }}
+                    activeOpacity={0.7}
+                    disabled={isLoadingProducts || categoryProductsVisible}
+                  >
+                    <Eye color="#7C3AED" size={20} />
+                  </TouchableOpacity>
+                </View>
+              );
+            })}
+          </ScrollView>
+        )}
+      </View>
+    </View>
+  </View>
+</Modal>
 
       {/* Category Products Modal - Show Products in Selected Category */}
-      <Modal 
-        visible={categoryProductsVisible} 
-        transparent 
-        animationType="slide"
-        onRequestClose={() => {
-          setCategoryProductsVisible(false);
-          setProductStockInputs({});
-        }}
-      >
+    <Modal 
+  visible={categoryProductsVisible} 
+  transparent 
+  animationType="slide"
+  onRequestClose={() => {
+    setCategoryProductsVisible(false);
+    setProductStockInputs({});
+  }}
+>
+  <View style={styles.modalOverlay}>
+    <TouchableOpacity 
+      style={StyleSheet.absoluteFill}
+      activeOpacity={1}
+      onPress={() => {
+        setCategoryProductsVisible(false);
+        setProductStockInputs({});
+      }}
+    />
+    <View style={[styles.autoPopulateModal, { height: '85%', maxHeight: 700 }]}>
+      <View style={styles.modalHeader}>
+        <View style={styles.modalHeaderLeft}>
+          <View style={styles.modalHeaderIconContainer}>
+            <Package color="#7C3AED" size={28} />
+          </View>
+          <View style={styles.modalHeaderText}>
+            <Text style={styles.modalTitle} numberOfLines={1}>{selectedCategoryForView}</Text>
+            <Text style={styles.modalSubtitle}>
+              {categoryProducts.length} product{categoryProducts.length !== 1 ? 's' : ''} • Enter quantities
+            </Text>
+          </View>
+        </View>
         <TouchableOpacity 
-          style={styles.modalOverlay}
-          activeOpacity={1}
           onPress={() => {
             setCategoryProductsVisible(false);
             setProductStockInputs({});
           }}
+          style={styles.modalCloseBtn}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
-          <TouchableOpacity 
-            activeOpacity={1}
-            onPress={(e) => e.stopPropagation()}
-            style={styles.autoPopulateModal}
-          >
-            <View style={styles.modalHeader}>
-              <View style={styles.modalHeaderLeft}>
-                <View style={styles.modalHeaderIconContainer}>
-                  <Package color="#7C3AED" size={28} />
-                </View>
-                <View style={styles.modalHeaderText}>
-                  <Text style={styles.modalTitle} numberOfLines={1}>{selectedCategoryForView}</Text>
-                  <Text style={styles.modalSubtitle}>
-                    {categoryProducts.length} product{categoryProducts.length !== 1 ? 's' : ''} • Enter quantities
-                  </Text>
-                </View>
-              </View>
+          <X color="#6B7280" size={24} />
+        </TouchableOpacity>
+      </View>
+
+      <View style={{ flex: 1, paddingHorizontal: 10 }}>
+        {categoryProducts.length === 0 ? (
+          <View style={[styles.emptyState, { minHeight: 200, paddingVertical: 40 }]}>
+            <Package color="#9CA3AF" size={64} strokeWidth={1.5} />
+            <Text style={styles.emptyStateTitle}>No Products Found</Text>
+            <Text style={styles.emptyStateSubtitle}>
+              No products available in this category.
+            </Text>
+          </View>
+        ) : (
+          <View style={{ flex: 1 }}>
+            <ScrollView 
+              style={{ flex: 1 }}
+              showsVerticalScrollIndicator={true}
+              contentContainerStyle={{ paddingTop: 20, paddingBottom: 20 }}
+              keyboardShouldPersistTaps="handled"
+            >
+              {categoryProducts.map((product, index) => {
+                const productId = product._id as string;
+                const stockValue = productStockInputs[productId] || '';
+                return (
+                  <ProductStockInput
+                    key={`product-${productId}-${index}`}
+                    product={product}
+                    productId={productId}
+                    stockValue={stockValue}
+                    isLoading={isLoading}
+                    onStockChange={(value) => {
+                      setProductStockInputs(prev => {
+                        const newInputs = { ...prev };
+                        if (value === '') {
+                          delete newInputs[productId];
+                        } else {
+                          newInputs[productId] = value;
+                        }
+                        return newInputs;
+                      });
+                    }}
+                  />
+                );
+              })}
+            </ScrollView>
+
+            <View style={[styles.modalActions, { paddingTop: 16, paddingHorizontal: 0 }]}>
               <TouchableOpacity 
+                style={styles.cancelButton}
                 onPress={() => {
                   setCategoryProductsVisible(false);
                   setProductStockInputs({});
                 }}
-                style={styles.modalCloseBtn}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
-                <X color="#6B7280" size={24} />
+                <Text style={styles.cancelButtonText}>Cancel</Text>
+              </TouchableOpacity>
+              
+              <TouchableOpacity 
+                style={[styles.applyButton, isLoading && { opacity: 0.6 }]}
+                onPress={handleAddProductsToInventory}
+                disabled={isLoading}
+              >
+                {isLoading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <PackagePlus color="#FFFFFF" size={20} />
+                    <Text style={styles.applyButtonText}>Add to Inventory</Text>
+                  </>
+                )}
               </TouchableOpacity>
             </View>
-
-            <View style={{ flex: 1, paddingHorizontal: 24 }}>
-            {categoryProducts.length === 0 ? (
-              <View style={[styles.emptyState, { minHeight: 200, paddingVertical: 40 }]}>
-                <Package color="#9CA3AF" size={64} strokeWidth={1.5} />
-                <Text style={styles.emptyStateTitle}>No Products Found</Text>
-                <Text style={styles.emptyStateSubtitle}>
-                  No products available in this category.
-                </Text>
-              </View>
-            ) : (
-              <View style={{ flex: 1 }}>
-                <ScrollView 
-                  style={styles.categoryList} 
-                  showsVerticalScrollIndicator={true}
-                  contentContainerStyle={{ paddingTop: 20, paddingBottom: 20 }}
-                  nestedScrollEnabled={true}
-                  keyboardShouldPersistTaps="handled"
-                >
-                  {categoryProducts.map((product, index) => {
-                    const productId = product._id as string;
-                    const stockValue = productStockInputs[productId] || '';
-                    return (
-                      <ProductStockInput
-                        key={`product-${productId}-${index}`}
-                        product={product}
-                        productId={productId}
-                        stockValue={stockValue}
-                        isLoading={isLoading}
-                        onStockChange={(value) => {
-                          setProductStockInputs(prev => {
-                            const newInputs = { ...prev };
-                            if (value === '') {
-                              delete newInputs[productId];
-                            } else {
-                              newInputs[productId] = value;
-                            }
-                            return newInputs;
-                          });
-                        }}
-                      />
-                    );
-                  })}
-                </ScrollView>
-
-                <View style={[styles.modalActions, { paddingTop: 16, paddingHorizontal: 0 }]}>
-                  <TouchableOpacity 
-                    style={styles.cancelButton}
-                    onPress={() => {
-                      setCategoryProductsVisible(false);
-                      setProductStockInputs({});
-                    }}
-                  >
-                    <Text style={styles.cancelButtonText}>Cancel</Text>
-                  </TouchableOpacity>
-                  
-                  <TouchableOpacity 
-                    style={[styles.applyButton, isLoading && { opacity: 0.6 }]}
-                    onPress={handleAddProductsToInventory}
-                    disabled={isLoading}
-                  >
-                    {isLoading ? (
-                      <ActivityIndicator size="small" color="#FFFFFF" />
-                    ) : (
-                      <>
-                        <PackagePlus color="#FFFFFF" size={20} />
-                        <Text style={styles.applyButtonText}>Add to Inventory</Text>
-                      </>
-                    )}
-                  </TouchableOpacity>
-                </View>
-              </View>
-            )}
-            </View>
-          </TouchableOpacity>
-        </TouchableOpacity>
-      </Modal>
+          </View>
+        )}
+      </View>
+    </View>
+  </View>
+</Modal>
 
       {/* Filter Modal */}
       <Modal visible={filterVisible} transparent animationType="slide">

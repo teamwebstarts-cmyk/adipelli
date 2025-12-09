@@ -540,14 +540,13 @@ export const styles = StyleSheet.create({
   },
   categoryList: {
     flex: 1,
-    maxHeight: 500,
   },
   categoryCard: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
-    padding: 20,
+    padding: 10,
     borderRadius: 20,
     marginBottom: 16,
     borderWidth: 2,

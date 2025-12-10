@@ -268,7 +268,7 @@
     return { message: "User deleted successfully", _id: id };
   };
 
-  // router.post("/", json(add)); 
+  router.post("/", json(add)); 
   router.post("/bulk", json(bulkAdd)); 
   router.get("/", json(find)); 
   router.get("/:id", json(get)); 

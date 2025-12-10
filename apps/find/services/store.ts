@@ -1,0 +1,74 @@
+import { apiWithAuth } from './utils';
+import { memoizeFind, memoizeGet } from './cache';
+import { IStore } from "@adipeli/shared-types/src/store";
+
+export class Store {
+    private readonly mfind!: ReturnType<typeof memoizeFind<IStore[]>>;
+    private readonly mget!: ReturnType<typeof memoizeGet<IStore>>;
+
+    constructor(private readonly mountPath: string = "/stores") {
+        this.mfind = memoizeFind<IStore[]>(this.mountPath);
+        this.mget = memoizeGet<IStore>(this.mountPath);
+    }
+
+    async find(queryParams?: { [key: string]: any }): Promise<IStore[]> {
+        return await this.mfind(queryParams);
+    }
+
+    async add(properties: { [key: string]: any }): Promise<IStore> {
+        this.clearCache();
+        return await apiWithAuth.post(this.mountPath, properties) as IStore;
+    }
+
+    async get(entityId: string): Promise<IStore | undefined> {
+        return await this.mget(entityId);
+    }
+
+    async delete(entityId: string): Promise<IStore> {
+        this.clearCache();
+        return await apiWithAuth.delete(`${this.mountPath}/${entityId}`) as IStore;
+    }
+
+    async modify(entityId: string, properties: { [key: string]: any }): Promise<IStore> {
+        this.clearCache();
+        return await apiWithAuth.patch(`${this.mountPath}/${entityId}`, properties) as IStore;
+    }
+
+
+    async getNearestStores(opts: {
+        lat: number;
+        lng: number;
+        radius?: number;
+        limit?: number;
+    }): Promise<(IStore & { distanceMeters?: number })[]> {
+        try {
+            const resp = await apiWithAuth.post(`${this.mountPath}/nearby-stores`, {
+                lat: opts.lat,
+                lng: opts.lng,
+                radius: opts.radius ?? 5000,
+                limit: opts.limit ?? 50,
+            });
+            const candidate = Array.isArray(resp) ? resp : resp?.data ?? resp;
+
+            if (Array.isArray(candidate)) {
+                return candidate;
+            }
+
+            // Defensive fallback: log then return empty array
+            console.warn("StoreService.getNearestStores: unexpected response:", resp);
+            return [];
+        } catch (err) {
+            console.error("StoreService.getNearestStores error:", err);
+            return [];
+        }
+    }
+
+
+    private clearCache() {
+        const c1 = this.mfind.cache;
+        c1 && typeof c1.clear === "function" && c1.clear();
+
+        const c2 = this.mget.cache;
+        c2 && typeof c2.clear === "function" && c2.clear();
+    }
+}

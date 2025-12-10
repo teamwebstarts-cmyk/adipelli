@@ -29,6 +29,9 @@ export interface IStore<_Id = string> {
     count?: number;
   };
   metadata?: Map<string, string>;
+    inventory?: {
+    inventoryId?: _Id;
+  };
   createdAt?: Date;
   updatedAt?: Date;
 }

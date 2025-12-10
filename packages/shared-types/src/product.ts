@@ -41,7 +41,7 @@ export interface IProduct<_Id = string> {
     value: string;
   }[];
   tags?: string[];
-  images?: _Id[];
+  images?: string[];
   seo?: {
     keywords?: string[];
   };

@@ -6,8 +6,13 @@ export type AppTabParamList = {
   "station-profile": {          
     stationId?: string;
   } | undefined;
-};
+  
+  "product-details": {
+    productId: string;
+    stationId?: string;
+  } | undefined;
 
+};
 
 export type RootStackParamList = {
   "sign-in": undefined;

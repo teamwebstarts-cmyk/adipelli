@@ -1,6 +1,6 @@
-import React, { useState } from "react";
-import {IProduct} from "@adipeli/shared-types/src/product";
-import {IStore} from "@adipeli/shared-types/src/store";
+import React, { useState, useEffect } from "react";
+import { IProduct } from "@adipeli/shared-types/src/product";
+import { IStore } from "@adipeli/shared-types/src/store";
 import {
   Text,
   TextInput,
@@ -31,24 +31,34 @@ import {
 } from "lucide-react-native";
 import { styles } from "./styles";
 import { useNavigation } from "@react-navigation/native";
-const { width } = Dimensions.get("window");
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { AppTabParamList } from "@adipeli/shared-types/src/navigation";
+import { searchService } from "../../services";
 
 type NavProp = NativeStackNavigationProp<AppTabParamList>;
 
+const { width } = Dimensions.get("window");
+
 export default function CustomerHomeScreen() {
-  const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState(null);
+  const [searchQuery, setSearchQuery] = useState("");
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [selectedLocation, setSelectedLocation] = useState("Bhopal");
   const [showSearchResults, setShowSearchResults] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const [selectedSearchType, setSelectedSearchType] = useState(null); // 'product' or 'station'
+  const [selectedSearchType, setSelectedSearchType] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [locationSearchQuery, setLocationSearchQuery] = useState("");
-  const [activeFilter, setActiveFilter] = useState('all');
+  const [activeFilter, setActiveFilter] = useState("all");
+  const [suggestions, setSuggestions] = useState({
+    products: [],
+    stations: [],
+  });
+
   const navigation = useNavigation<NavProp>();
+
+  // API-driven products (state the UI reads)
+  const [filteredProducts, setFilteredProducts] = useState<any[]>([]);
 
   const categories = [
     { id: 1, name: "Vape", icon: Cigarette, gradient: ["#A78BFA", "#7C3AED"] },
@@ -106,7 +116,7 @@ export default function CustomerHomeScreen() {
 
   const allProducts = [
     {
-      id: "6932ec3fa88b5caf8e84d713",
+      _id: "6932ec3fa88b5caf8e84d713",
       name: "Red Bull Energy Drink",
       category: "Drinks",
       price: "₹120",
@@ -316,44 +326,56 @@ export default function CustomerHomeScreen() {
   ];
 
   // Get search suggestions (both products and stations)
-  const getSearchSuggestions = () => {
-    if (!searchQuery.trim()) return { products: [], stations: [] };
+  const getSearchSuggestions = async () => {
+    if (!searchQuery.trim()) {
+      return { products: [], stations: [] };
+    }
 
-    const query = searchQuery.toLowerCase();
+    try {
+      const response = await searchService.suggest({
+        q: searchQuery,
+        limit: 10,
+        types: "both",
+      });
 
-    const productMatches = allProducts.filter(
-      (product) =>
-        product.name.toLowerCase().includes(query) ||
-        product.category.toLowerCase().includes(query)
-    );
-
-    const stationMatches = nearbyStations.filter((station) =>
-      station.name.toLowerCase().includes(query)
-    );
-
-    return { products: productMatches, stations: stationMatches };
+      return {
+        products: response.products || [],
+        stations: response.stations || [],
+      };
+    } catch (err) {
+      console.error("Search suggestion error:", err);
+      return { products: [], stations: [] };
+    }
   };
 
-  const suggestions = getSearchSuggestions();
+  useEffect(() => {
+    const fetchSuggestions = async () => {
+      const result: any = await getSearchSuggestions();
+      setSuggestions(result);
+    };
+
+    fetchSuggestions();
+  }, [searchQuery]); // or use debouncedSearchQuery
+
   const hasAnySuggestions =
-    suggestions.products.length > 0 || suggestions.stations.length > 0;
+    suggestions.products?.length > 0 || suggestions.stations?.length > 0;
 
   // Filter products or stations based on selected type
-  const filteredProducts =
-    selectedSearchType === "product" && searchQuery.trim()
-      ? allProducts.filter(
-          (product) =>
-            product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            product.category.toLowerCase().includes(searchQuery.toLowerCase())
-        )
-      : [];
+  // const filteredProducts =
+  //   selectedSearchType === "product" && searchQuery.trim()
+  //     ? allProducts.filter(
+  //         (product) =>
+  //           product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+  //           product.category.toLowerCase().includes(searchQuery.toLowerCase())
+  //       )
+  //     : [];
 
-  const filteredStations =
-    selectedSearchType === "station" && searchQuery.trim()
-      ? nearbyStations.filter((station) =>
-          station.name.toLowerCase().includes(searchQuery.toLowerCase())
-        )
-      : [];
+  // const filteredStations =
+  //   selectedSearchType === "station" && searchQuery.trim()
+  //     ? nearbyStations.filter((station) =>
+  //         station.name.toLowerCase().includes(searchQuery.toLowerCase())
+  //       )
+  //     : [];
 
   // Filter locations based on search
   const filteredLocations = locationSearchQuery.trim()
@@ -368,16 +390,56 @@ export default function CustomerHomeScreen() {
       )
     : nearbyLocations;
 
-  const handleSearch = (productName) => {
+  // When user taps a suggestion item -> call this
+  const handleSearch = (productId: string) => {
+    if (!productId || !productId.toString().trim()) return;
+
     setIsLoading(true);
-    setTimeout(() => {
-      setSearchQuery(productName);
-      setShowSuggestions(false);
-      setShowSearchResults(true);
-      setSelectedSearchType("product");
-      setIsLoading(false);
+    setTimeout(async () => {
+      try {
+        const data = await searchService.getByProductId(productId);
+        const mapped: any[] = [];
+        console.log("data", data);
+
+        if (data && data.product) {
+          mapped.push({
+            id: data.product._id,
+            productId: data.product.productId,
+            name: data.product.name,
+            image: data.product.images?.[0] ?? null,
+            category: data.product.category ?? null,
+            availability: (data.availability || []).map((a: any) => ({
+              stationId: a.stationId,
+              stationName: a.stationName,
+              address: a.address,
+              location: a.location,
+              quantity: a.quantity,
+              sku: a.sku,
+              status: a.status,
+              lastUpdatedAt: a.lastUpdatedAt,
+              inventoryId: a.inventoryId,
+            })),
+          });
+        }
+
+        setFilteredProducts(mapped);
+        setSearchQuery(data?.product?.name ?? productId);
+        setShowSuggestions(false);
+        setShowSearchResults(true);
+        setSelectedSearchType("product");
+      } catch (err) {
+        console.error("handleSearch error:", err);
+        setFilteredProducts([]);
+        setShowSearchResults(true);
+        setSelectedSearchType("product");
+      } finally {
+        setIsLoading(false);
+      }
     }, 800);
   };
+
+  const filteredStations =
+    selectedSearchType === "station" ? suggestions.stations || [] : [];
 
   const CategoryCard = ({ item }) => {
     const Icon = item.icon;
@@ -408,34 +470,34 @@ export default function CustomerHomeScreen() {
     );
   };
 
-
   interface productStationCardProps {
-    product: IProduct,
-    station:IStore
-
+    product: IProduct;
+    station: IStore;
   }
 
-  const ProductStationCard: React.FC<productStationCardProps>= ({ product , station }) => {
-    const stationDetails = nearbyStations.find(
-      (s) => s.id.toString() === station._id.toString()
-    );
+  const ProductStationCard: React.FC<productStationCardProps> = ({
+    product,
+    station,
+  }) => {
+    const stationDetails = nearbyStations.find((s) => {
+      s.id.toString() === station._id;
+    });
 
     return (
-      <TouchableOpacity 
+      <TouchableOpacity
         style={styles.productStationCard}
         activeOpacity={0.95}
         onPress={() =>
-  navigation.navigate("product-details", {
-    productId: product.id,
-    stationId: station.stationId,
-  })
- }
-
+          navigation.navigate("product-details", {
+            productId: product.id,
+            stationId: station.stationId,
+          })
+        }
       >
         <View style={styles.productStationHeader}>
           <View style={styles.productStationLeft}>
             <View style={styles.productImageContainer}>
-              <Text style={styles.productEmoji}>{product.image}</Text>
+              {/* <Text style={styles.productEmoji}>{product?.images[0]}</Text> */}
             </View>
 
             <View style={styles.productStationInfo}>
@@ -539,7 +601,7 @@ export default function CustomerHomeScreen() {
         isSearchResult && styles.searchResultStationCard,
       ]}
       activeOpacity={0.95}
-      onPress={()=>navigation.navigate("station-profile")}
+      onPress={() => navigation.navigate("station-profile")}
     >
       <View
         style={[styles.stationGlassTop, { backgroundColor: station.color }]}
@@ -769,8 +831,11 @@ export default function CustomerHomeScreen() {
               <Bell color="#FFFFFF" size={20} strokeWidth={2.5} />
               <View style={styles.notificationDot} />
             </TouchableOpacity>
-            
-            <TouchableOpacity style={styles.profileButton} onPress={()=>navigation.navigate("profile")}>
+
+            <TouchableOpacity
+              style={styles.profileButton}
+              onPress={() => navigation.navigate("profile")}
+            >
               <User color="#7C3AED" size={20} strokeWidth={2.5} />
             </TouchableOpacity>
           </View>
@@ -834,7 +899,7 @@ export default function CustomerHomeScreen() {
                   <TouchableOpacity
                     key={`product-${product.id}`}
                     style={styles.suggestionItem}
-                    onPress={() => handleSearch(product.name)}
+                    onPress={() => handleSearch(product.id)}
                   >
                     <View style={styles.suggestionIcon}>
                       <Text style={styles.suggestionEmoji}>
@@ -867,8 +932,12 @@ export default function CustomerHomeScreen() {
                     onPress={() => {
                       setSearchQuery(station.name);
                       setShowSuggestions(false);
-                      setShowSearchResults(true);
+                      setShowSearchResults(false);
                       setSelectedSearchType("station");
+
+                      navigation.navigate("station-profile", {
+                        stationId: station.id, // station ko identify karne ke liye
+                      });
                     }}
                   >
                     <View
@@ -935,6 +1004,7 @@ export default function CustomerHomeScreen() {
                       setShowSearchResults(false);
                       setSelectedSearchType(null);
                       setSearchQuery("");
+                      setFilteredProducts([]);
                     }}
                   >
                     <Text style={styles.backButtonText}>←</Text>
@@ -944,7 +1014,7 @@ export default function CustomerHomeScreen() {
                     <Text style={styles.sectionSubtitle}>
                       {filteredProducts.length > 0
                         ? `Found at ${filteredProducts.reduce(
-                            (acc, p) => acc + p.availability.length,
+                            (acc, p) => acc + (p.availability?.length || 0),
                             0
                           )} locations`
                         : "No results found"}
@@ -956,7 +1026,7 @@ export default function CustomerHomeScreen() {
               {filteredProducts.length > 0 ? (
                 filteredProducts.map((product) => (
                   <View key={product.id} style={styles.productResultGroup}>
-                    {product.availability.map((station, index) => (
+                    {product.availability.map((station: any) => (
                       <ProductStationCard
                         key={`${product.id}-${station.stationId}`}
                         product={product}

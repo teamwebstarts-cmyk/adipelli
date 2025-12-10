@@ -39,7 +39,7 @@ const ProductSchema: Schema<_Product> = new Schema<_Product>(
     weight: { type: Number },
     sizeOrVariant: [{ type: String }],
     tags: [{ type: String }],
-    images: [{ type: Schema.Types.ObjectId, ref: "Media" }],
+    images: [{ type: String}],
     seo: { type: SeoSchema },
     isCoreCatalog: { type: Boolean, default: false },
     meta: { type: MetaSchema },

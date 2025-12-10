@@ -20,13 +20,16 @@ import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { productService } from "../../services"; // adjust path to where you export productService
 
 type RouteParams = {
-  ProductDetails: { id: string }; // adapt route name
+  ProductDetails: { id?: string; productId?: string };
+};
+
+type Props = {
+  route: RouteProp<RouteParams, "ProductDetails">;
 };
 
 const { width } = Dimensions.get("window");
 
-
-const ProductDetailsScreen = ({route}) => {
+const ProductDetailsScreen = ({ route }: Props) => {
   const navigation = useNavigation();
   // route params (expects { id })
   // const route = useRoute<RouteProp<RouteParams, "ProductDetails">>();

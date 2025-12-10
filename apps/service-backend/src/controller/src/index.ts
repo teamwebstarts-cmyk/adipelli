@@ -17,6 +17,7 @@ import { router as eventRouter } from "./event";
 import { router as notificationRouter } from "./notification";
 import { setting } from "../../utils/src/setting";
 import { yesno } from "../../utils/src/misc";
+import {router as searchRouter} from "./search"
 
 const router = express.Router({ mergeParams: true });
 
@@ -61,5 +62,7 @@ router.use("/events", eventRouter);
 
 // Protected notification management routes
 router.use("/notifications", notificationRouter);
+
+router.use("/search", searchRouter);
 
 export { router };

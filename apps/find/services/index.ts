@@ -11,6 +11,8 @@ import { Event } from "./event";
 import { AdCampaign } from "./adCampaign";
 import { Notification } from "./notification";
 import { CategoryService } from "./category"; // <-- newly added
+import { Store } from "./store";
+import {LocationService} from "./location"; // <-- newly added
 
 export * from "./utils";
 
@@ -20,8 +22,8 @@ const authMountPath = "auth";
 const sessionMountPath = "session";
 const productMountPath = "product"
 const categoryMountPath = "categories"; // <-- newly added
-
-
+const storeMountPath = "stores"; // <-- newly added
+const locationMountPath = "maps"; // <-- newly added
 
 // Export APIs centrally
 
@@ -30,4 +32,5 @@ export const authService = new Auth(authMountPath);
 export const sessionService = new Session(sessionMountPath)
 export const productService = new Product(productMountPath)
 export const categoryService = new CategoryService(categoryMountPath); // <-- newly added
-
+export const storeService = new Store(storeMountPath); // <-- newly added
+export const locationService = new LocationService(locationMountPath); // <-- newly added

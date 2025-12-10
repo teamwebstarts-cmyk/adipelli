@@ -184,7 +184,7 @@ export function makeApi(
 }
 
 // Pre-made instances
-export const apiWithAuth = makeApi(true);
+export const apiWithAuth = makeApi(false);
 export const apiWithoutAuth = makeApi(false);
 export const sseWithAuth = makeSseApi(true);
 

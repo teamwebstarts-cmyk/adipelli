@@ -7,7 +7,7 @@ type _Store = IStore<Types.ObjectId>;
 // ---- Sub-schemas ----
 const GeoSchema = new Schema({
   type: { type: String, default: "Point" },
-  coordinates: [Number],
+  coordinates: { type: [Number], required: true },
 });
 
 const LocationSchema = new Schema({

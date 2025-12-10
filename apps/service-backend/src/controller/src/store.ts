@@ -157,6 +157,30 @@ const remove = async (req: Request) => {
   return store;
 };
 
+const getNearestStores = async (req: Request) => {
+  const Store = (req as any).models.store;
+  const { lat, lng, radius = 5000, limit = 50 } = req.body;
+
+  if (typeof lat !== "number" || typeof lng !== "number") {
+    throw new Exception("Latitude and longitude required", Exception.Type.InvalidParam);
+  }
+
+  const results = await Store.aggregate([
+    {
+      $geoNear: {
+        near: { type: "Point", coordinates: [lng, lat] },
+        distanceField: "distanceMeters",
+        spherical: true,
+        maxDistance: radius
+      }
+    },
+    { $limit: limit }
+  ]);
+
+  return results;
+};
+
+router.post("/nearby-stores", json(getNearestStores)); // New route for nearest stores
 router.post("/", json(add));
 router.get("/", json(find));
 router.get("/:id", json(get));

@@ -2,6 +2,7 @@ import express, { Request, Response } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
 import { IProduct } from "@adipeli/shared-types/src/product";
+import { UserRole } from "@adipeli/shared-types/src/user";
 
 const router = express.Router();
 
@@ -40,6 +41,11 @@ const add = async (req: Request) => {
     throw new Exception("Valid price is required", Exception.Type.InvalidParam);
   }
 
+  // Check if user is admin - if admin, set isVerified to true, otherwise false
+  const user = (req as any).user;
+  const isAdmin = user && user.role === UserRole.ADMIN;
+  const isVerified = isAdmin ? true : false;
+
   const newProduct: Partial<IProduct> = {
     productId,
     name,
@@ -57,6 +63,7 @@ const add = async (req: Request) => {
     images: images || [],
     seo: seo || {},
     isCoreCatalog: isCoreCatalog || false,
+    isVerified: isVerified, // Set based on admin status
     meta: {
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -86,7 +93,11 @@ const add = async (req: Request) => {
 
 const find = async (req: Request) => {
   const Product = (req as any).models.product;
-  const { productId, name, category, brand, isCoreCatalog, minPrice, maxPrice, search } = req.query;
+  const { productId, name, category, brand, isCoreCatalog, minPrice, maxPrice, search, includeUnverified } = req.query;
+
+  // Check if user is admin
+  const user = (req as any).user;
+  const isAdmin = user && user.role === UserRole.ADMIN;
 
   // Build filter object
   const filter: any = {};
@@ -107,6 +118,17 @@ const find = async (req: Request) => {
   if (search) {
     filter.$text = { $search: search as string };
   }
+
+  // Filter by isVerified: only show verified products unless admin explicitly requests unverified
+  // Admin can see all products by default, or filter with ?includeUnverified=true
+  if (!isAdmin) {
+    // Non-admin users: only show verified products
+    filter.isVerified = true;
+  } else if (includeUnverified !== "true") {
+    // Admin users: by default show only verified, unless includeUnverified=true
+    filter.isVerified = true;
+  }
+  // If admin and includeUnverified=true, don't filter by isVerified (show all)
 
   const products = await Product.find(filter);
   return products;
@@ -212,11 +234,54 @@ const remove = async (req: Request) => {
   return product;
 };
 
+// Admin endpoint to verify a product
+const verify = async (req: Request) => {
+  const { id } = req.params;
+  const Product = (req as any).models.product;
+  const user = (req as any).user;
+
+  // Check if user is admin
+  if (!user || user.role !== UserRole.ADMIN) {
+    throw new Exception("Only admins can verify products", Exception.Type.AuthFailed);
+  }
+
+  const product = await Product.findById(id);
+  if (!product) {
+    throw new Exception("Product not found", Exception.Type.NotFound);
+  }
+
+  product.isVerified = true;
+  if (!product.meta) product.meta = {};
+  product.meta.updatedAt = new Date();
+
+  const updatedProduct = await product.save();
+  return updatedProduct;
+};
+
+// Admin endpoint to get pending (unverified) products
+const findPending = async (req: Request) => {
+  const Product = (req as any).models.product;
+  const user = (req as any).user;
+
+  // Check if user is admin
+  if (!user || user.role !== UserRole.ADMIN) {
+    throw new Exception("Only admins can view pending products", Exception.Type.AuthFailed);
+  }
+
+  const products = await Product.find({ isVerified: false })
+    .populate('meta.createdBy', 'name email')
+    .sort({ 'meta.createdAt': -1 }); // Sort by creation date, newest first
+
+  return products;
+};
+
 router.post("/", json(add));
 router.get("/", json(find));
+router.get("/pending", json(findPending)); // Admin only - get unverified products
 router.get("/:id", json(get));
 router.put("/:id", json(update));
 router.put("/:id/price", json(updatePrice));
+router.put("/:id/verify", json(verify)); // Admin only - verify a product
 router.delete("/:id", json(remove));
 
 export { router, add };

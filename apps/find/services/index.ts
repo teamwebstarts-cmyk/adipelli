@@ -22,6 +22,8 @@ const sessionMountPath = "session";
 const productMountPath = "products"
 const searchMountPath = "search"
 const storeMountPath = "stores"
+const inventoryMountPath = "inventories"; // <-- matches backend router prefix ('/inventory')
+
 
 
 // Export APIs centrally
@@ -32,4 +34,6 @@ export const sessionService = new Session(sessionMountPath)
 export const productService = new Product(productMountPath)
 export const searchService = new Search(searchMountPath)
 export const storeService = new Store(storeMountPath)
+// new export for inventoryService
+export const inventoryService = new Inventory(inventoryMountPath);
 

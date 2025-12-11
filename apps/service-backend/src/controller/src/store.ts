@@ -1,4 +1,4 @@
-import express, { Request, Response } from "express";
+import express, { Request } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
 import { IStore, StoreStatus } from "@adipeli/shared-types/src/store";
@@ -26,7 +26,7 @@ const add = async (req: Request) => {
     location: location || {},
     photos: photos || [],
     gstDocument,
-    verified: false,
+    verified: true, // Set to true by default for testing - can be changed later for admin approval
     status: StoreStatus.ACTIVE,
     metadata: metadata || {},
   };
@@ -165,5 +165,4 @@ router.put("/:id/status", json(updateStatus));
 router.put("/:id/verification", json(updateVerification));
 router.delete("/:id", json(remove));
 
-export { router, add };
-
+export { router };

@@ -42,6 +42,7 @@ const ProductSchema: Schema<_Product> = new Schema<_Product>(
     images: [{ type: String}],
     seo: { type: SeoSchema },
     isCoreCatalog: { type: Boolean, default: false },
+    isVerified: { type: Boolean, default: false, index: true }, // Admin verification flag
     meta: { type: MetaSchema },
   },
   {

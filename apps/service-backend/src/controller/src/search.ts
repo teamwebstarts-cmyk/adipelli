@@ -13,6 +13,7 @@ type ModelsOnReq = {
   product?: any;
   store?: any;
   station?: any;
+  inventory?: any;
   [key: string]: any;
 };
 
@@ -38,7 +39,6 @@ const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  *  - types (optional): 'product', 'station', 'both' (default both)
  */
 export const getSuggestions = async (req: Request) => {
-  // ensure models attached
   const models = ensureModels(req);
 
   // prefer these keys; station may be an alias for store
@@ -69,18 +69,16 @@ export const getSuggestions = async (req: Request) => {
     return { products: [], stations: [] };
   }
 
-  const tryTextSearch = async (model: any) => {
+  const tryTextSearch = async (model: any, projection: any) => {
     try {
-      // attempt text search; if no text index or no hits, return null to fallback to regex
       const docs = await model
-        .find({ $text: { $search: q } })
+        .find({ $text: { $search: q } }, projection)
         .limit(limit)
         .lean()
         .exec();
       if (docs && docs.length) return docs;
       return null;
     } catch (e) {
-      // likely no text index — fallback to regex
       return null;
     }
   };
@@ -88,7 +86,8 @@ export const getSuggestions = async (req: Request) => {
   // PRODUCTS
   let productResults: any[] = [];
   if (types === "both" || types === "product") {
-    const fromText = await tryTextSearch(Product);
+    const prodProjection = { _id: 1, productId: 1, name: 1, category: 1, images: 1, price: 1, currency: 1 };
+    const fromText = await tryTextSearch(Product, prodProjection);
     if (fromText && fromText.length) {
       productResults = fromText.slice(0, limit).map((p: any) => ({
         id: p._id,
@@ -96,6 +95,8 @@ export const getSuggestions = async (req: Request) => {
         name: p.name,
         category: p.category,
         image: (p.images && p.images[0]) || null,
+        price: p.price ?? null,
+        currency: p.currency ?? "INR",
       }));
     } else {
       const regex = new RegExp(escapeRegex(q), "i");
@@ -104,8 +105,9 @@ export const getSuggestions = async (req: Request) => {
           { name: { $regex: regex } },
           { category: { $regex: regex } },
           { brand: { $regex: regex } },
+          { tags: { $regex: regex } },
         ],
-      })
+      }, prodProjection)
         .limit(limit)
         .lean()
         .exec();
@@ -116,6 +118,8 @@ export const getSuggestions = async (req: Request) => {
         name: p.name,
         category: p.category,
         image: (p.images && p.images[0]) || null,
+        price: p.price ?? null,
+        currency: p.currency ?? "INR",
       }));
     }
   }
@@ -123,23 +127,33 @@ export const getSuggestions = async (req: Request) => {
   // STATIONS (alias: store)
   let stationResults: any[] = [];
   if (types === "both" || types === "station") {
-    const fromText = await tryTextSearch(Station);
+    const storeProjection = { _id: 1, name: 1, location: 1, rating: 1, metadata: 1, status: 1 };
+    const fromText = await tryTextSearch(Station, storeProjection);
     if (fromText && fromText.length) {
       stationResults = fromText.slice(0, limit).map((s: any) => ({
         id: s._id,
         name: s.name,
-        address: s.address || null,
-        location: s.location || null,
+        address: s.location ? s.location.address ?? null : null,
+        location: s.location ? s.location.geo ?? null : null,
+        // enrich with front-end friendly fields (use metadata if available)
+        color: (s.metadata && s.metadata.get && s.metadata.get("color")) || (s.metadata && s.metadata.color) || "#8B5CF6",
+        rating: s.rating?.avg ?? 0,
+        reviews: s.rating?.count ?? 0,
+        distance: null,
+        openNow: s.status === "ACTIVE" || s.status === "active" || s.status === undefined,
+        time: null,
+        popular: (s.metadata && s.metadata.get && s.metadata.get("popular") ? (String(s.metadata.get("popular")).split(",") ) : (s.metadata && s.metadata.popular ? s.metadata.popular : [])),
+        discount: (s.metadata && s.metadata.get && s.metadata.get("discount")) || (s.metadata && s.metadata.discount) || null,
       }));
     } else {
       const regex = new RegExp(escapeRegex(q), "i");
       const stations = await Station.find({
         $or: [
           { name: { $regex: regex } },
-          { "address.city": { $regex: regex } },
-          { "address.street": { $regex: regex } },
+          { "location.address": { $regex: regex } },
+          { category: { $regex: regex } },
         ],
-      })
+      }, storeProjection)
         .limit(limit)
         .lean()
         .exec();
@@ -147,8 +161,16 @@ export const getSuggestions = async (req: Request) => {
       stationResults = stations.map((s: any) => ({
         id: s._id,
         name: s.name,
-        address: s.address || null,
-        location: s.location || null,
+        address: s.location ? s.location.address ?? null : null,
+        location: s.location ? s.location.geo ?? null : null,
+        color: (s.metadata && s.metadata.get && s.metadata.get("color")) || (s.metadata && s.metadata.color) || "#8B5CF6",
+        rating: s.rating?.avg ?? 0,
+        reviews: s.rating?.count ?? 0,
+        distance: null,
+        openNow: s.status === "ACTIVE" || s.status === "active" || s.status === undefined,
+        time: null,
+        popular: (s.metadata && s.metadata.get && s.metadata.get("popular") ? (String(s.metadata.get("popular")).split(",") ) : (s.metadata && s.metadata.popular ? s.metadata.popular : [])),
+        discount: (s.metadata && s.metadata.get && s.metadata.get("discount")) || (s.metadata && s.metadata.discount) || null,
       }));
     }
   }
@@ -193,7 +215,7 @@ export const getInventoryByProduct = async (req: Request) => {
   }
 
   if (!productIdParam.trim()) {
-    throw new Exception("productId is required", Exception.Type.InternalError);
+    throw new Exception("productId is required", Exception.Type.InvalidParam);
   }
 
   // Resolve product either by _id (ObjectId) or productId (string)
@@ -203,31 +225,20 @@ export const getInventoryByProduct = async (req: Request) => {
     : { productId: productIdParam };
 
   const product = await Product.findOne(productMatch)
-    .select("_id productId name images category")
+    .select("_id productId name images category price currency")
     .lean()
     .exec();
   if (!product) {
     throw new Exception("Product not found", Exception.Type.NotFound);
   }
 
-  // DEBUG counts to understand data shape
-  try {
-    const countByOidRoot = await Inventory.countDocuments({ productId: product._id }).exec();
-    const countByOidInArray = await Inventory.countDocuments({ "products.productId": product._id }).exec();
-    console.log("inventory counts -> root productId:", countByOidRoot, "products[].productId:", countByOidInArray);
-  } catch (err) {
-    console.warn("inventory debug counts failed:", err);
-  }
-
   // Build pipeline
   const pipeline: any[] = [];
 
-  // 1) match docs that may contain the product at root or inside products array
+  // 1) match docs that may contain the product inside products array (or legacy root field)
   pipeline.push({
     $match: {
       $or: [
-        { productId: product._id },
-        { productId: product.productId }, // legacy docs that stored string productId at root
         { "products.productId": product._id },
         { "products.productId": product.productId },
       ],
@@ -237,28 +248,15 @@ export const getInventoryByProduct = async (req: Request) => {
   // 2) unwind products array so we can normalize fields from either shape
   pipeline.push({ $unwind: { path: "$products", preserveNullAndEmptyArrays: true } });
 
-  // 3) create normalized fields: itemProductId, itemQuantity, itemSku, itemStatus, itemThresholdLow
-  pipeline.push({
-    $addFields: {
-      itemProductId: {
-        $cond: [{ $ifNull: ["$products.productId", false] }, "$products.productId", "$productId"],
-      },
-      itemQuantity: { $cond: [{ $ifNull: ["$products.quantity", false] }, "$products.quantity", "$quantity"] },
-      itemSku: { $cond: [{ $ifNull: ["$products.sku", false] }, "$products.sku", "$sku"] },
-      itemStatus: { $cond: [{ $ifNull: ["$products.status", false] }, "$products.status", "$status"] },
-      itemThresholdLow: { $cond: [{ $ifNull: ["$products.thresholdLow", false] }, "$products.thresholdLow", "$thresholdLow"] },
-    },
-  });
-
-  // 4) filter again to ensure the unwound item corresponds to our product (compare both ObjectId and productId string)
+  // 3) filter a second time to ensure unwound item corresponds to our product
   pipeline.push({
     $match: {
-      $or: [{ itemProductId: product._id }, { itemProductId: product.productId }],
-      ...(inStockOnly ? { itemQuantity: { $gt: 0 } } : {}),
+      $or: [{ "products.productId": product._id }, { "products.productId": product.productId }],
+      ...(inStockOnly ? { "products.quantity": { $gt: 0 } } : {}),
     },
   });
 
-  // 5) lookup store details once
+  // 4) lookup store details
   pipeline.push({
     $lookup: {
       from: Store.collection.name,
@@ -270,39 +268,37 @@ export const getInventoryByProduct = async (req: Request) => {
 
   pipeline.push({ $unwind: { path: "$store", preserveNullAndEmptyArrays: true } });
 
-  // 6) project the minimal UI fields (normalize names to what the client expects)
+  // 5) project normalized UI-friendly fields
   pipeline.push({
     $project: {
       inventoryId: "$_id",
       stationId: "$store._id",
       stationName: "$store.name",
-      // adapt address/location projection to your Store schema shape:
       address: "$store.location.address",
       location: "$store.location.geo",
-      quantity: "$itemQuantity",
-      sku: "$itemSku",
-      status: "$itemStatus",
-      thresholdLow: "$itemThresholdLow",
+      // quantity, status come from the unwound products subdoc
+      quantity: "$products.quantity",
+      sku: "$products.sku",
+      status: "$products.status",
+      thresholdLow: "$products.thresholdLow",
       lastUpdatedAt: "$lastUpdatedAt",
-      // keep store raw in case you need more fields later
-      _storeRaw: "$store",
+      // add helpful UI fields
+      inStock: { $gt: ["$products.quantity", 0] },
+      // choose per-station price: prefer products.priceOnStore if present else global product.price
+      price: { $ifNull: ["$products.price", product.price, null] },
+      currency: product.currency || "INR",
+      // include some store metadata for UI
+      storeMeta: "$store.metadata",
+      storeRating: "$store.rating",
     },
   });
 
-  // --- DEDUPLICATION & ORDERING (important) ---
-  // 7) add inStock flag so we can prefer in-stock rows
+  // 6) sort (prefer in-stock and higher quantity)
   pipeline.push({
-    $addFields: {
-      inStockFlag: { $cond: [{ $gt: ["$quantity", 0] }, 1, 0] },
-    },
+    $sort: { inStock: -1, quantity: -1, lastUpdatedAt: -1 },
   });
 
-  // 8) sort so the best candidate for each station appears first
-  pipeline.push({
-    $sort: { inStockFlag: -1, quantity: -1, lastUpdatedAt: -1 },
-  });
-
-  // 9) group by stationId and keep the first (best-sorted) doc per station
+  // 7) group by stationId and keep best row per station
   pipeline.push({
     $group: {
       _id: "$stationId",
@@ -310,32 +306,46 @@ export const getInventoryByProduct = async (req: Request) => {
     },
   });
 
-  // 10) replace root with the doc we kept
+  // 8) replace root & final sort
+  pipeline.push({ $replaceRoot: { newRoot: "$doc" } });
   pipeline.push({
-    $replaceRoot: { newRoot: "$doc" },
-  });
-
-  // 11) final sort of the deduped list (optional but keeps ordering consistent)
-  pipeline.push({
-    $sort: { inStockFlag: -1, quantity: -1, lastUpdatedAt: -1 },
+    $sort: { inStock: -1, quantity: -1, lastUpdatedAt: -1 },
   });
 
   // Execute aggregation
   const availability = await Inventory.aggregate(pipeline).exec();
 
-  if (!Array.isArray(availability) || availability.length === 0) {
-    console.warn(
-      `getInventoryByProduct: no inventory rows found for product (product._id=${product._id}, product.productId=${product.productId})`
-    );
-  } else {
-    console.log(`getInventoryByProduct: found ${availability.length} inventory rows for product ${product.productId}`);
-  }
-
-  // Optional: if you prefer to remove any internal helper fields before returning
+  // Normalize to what the frontend expects
   const cleanedAvailability = (availability || []).map((row: any) => {
-    // drop internal fields like _storeRaw if you don't want to expose them
-    const { _storeRaw, ...rest } = row;
-    return rest;
+    const storeMeta = row.storeMeta || {};
+    const popular = storeMeta && (storeMeta.get ? storeMeta.get("popular") : storeMeta.popular);
+    const discount = storeMeta && (storeMeta.get ? storeMeta.get("discount") : storeMeta.discount);
+    const color = storeMeta && (storeMeta.get ? storeMeta.get("color") : storeMeta.color);
+
+    return {
+      inventoryId: row.inventoryId,
+      stationId: row.stationId,
+      stationName: row.stationName,
+      address: row.address ?? null,
+      location: row.location ?? null,
+      quantity: row.quantity ?? 0,
+      sku: row.sku ?? null,
+      status: row.status ?? null,
+      thresholdLow: row.thresholdLow ?? null,
+      lastUpdatedAt: row.lastUpdatedAt ?? null,
+      inStock: !!row.inStock,
+      price: row.price ?? null,
+      currency: row.currency ?? "INR",
+      // Helpful UI extras (defaults)
+      color: color || "#8B5CF6",
+      rating: row.storeRating?.avg ?? 0,
+      reviews: row.storeRating?.count ?? 0,
+      distance: null,
+      openNow: (row.storeRating || {}).status === "ACTIVE" || true,
+      time: null,
+      popular: (typeof popular === "string" && popular.length) ? popular.split(",") : (Array.isArray(popular) ? popular : []),
+      discount: discount || null,
+    };
   });
 
   return {
@@ -345,6 +355,8 @@ export const getInventoryByProduct = async (req: Request) => {
       name: product.name,
       images: product.images || [],
       category: product.category ?? null,
+      price: product.price ?? null,
+      currency: product.currency ?? "INR",
     },
     availability: cleanedAvailability,
   };

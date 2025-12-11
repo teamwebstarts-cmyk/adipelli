@@ -14,7 +14,7 @@ export type SuggestRequest = {
   [key: string]: any;
 };
 
-export type ProductSuggestion = {
+export type ProductSuggestion = { 
   id: string;
   productId?: string;
   name: string;

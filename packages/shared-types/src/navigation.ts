@@ -1,7 +1,10 @@
 export type AppTabParamList = {
   home: undefined;
+  inventory: undefined;
+  cart: undefined;
+  alerts: undefined;
   profile: undefined;
-  settings: undefined;
+  'store-setup': undefined;
   alerts: undefined;  
   "station-profile": {          
     stationId?: string;
@@ -11,7 +14,6 @@ export type AppTabParamList = {
     productId: string;
     stationId?: string;
   } | undefined;
-
 };
 
 export type RootStackParamList = {

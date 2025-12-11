@@ -1,76 +1,461 @@
-import React, { useState, useRef } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, SafeAreaView, StatusBar, Platform } from 'react-native';
-import { Plus, Minus, ShoppingCart, Check, X, AlertCircle, ArrowLeft, Search, Package, Clock, Grid, List, ChevronRight, TrendingUp } from 'lucide-react-native';
+import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, SafeAreaView, StatusBar, Platform, ActivityIndicator, Alert, Modal } from 'react-native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { Plus, Minus, ShoppingCart, Check, X, AlertCircle, ArrowLeft, Search, Package, Clock, Grid3x3, List, ChevronRight, TrendingUp, Filter } from 'lucide-react-native';
 import {styles} from "./styles"
+import { cartService, inventoryService } from '../../services';
+import { ICart, ICartItem, CartItemStatus } from '@adipeli/shared-types/src/cart';
+import { IInventory, InventoryStatus, IInventoryProduct } from '@adipeli/shared-types/src/inventory'; // Import Inventory types
+import { useAuth } from '../../hooks/useAuth';
+
 const STATUSBAR_HEIGHT = Platform.OS === 'ios' ? 44 : StatusBar.currentHeight || 0;
 
 const SelfCartSystem = () => {
+  const navigation = useNavigation();
+  const { user, store, isLoading: authLoading } = useAuth();
   const [currentScreen, setCurrentScreen] = useState('create');
-  const [cartItems, setCartItems] = useState([]);
-  const [shoppingItems, setShoppingItems] = useState([]);
+  const [cartItems, setCartItems] = useState<any[]>([]);
+  const [shoppingItems, setShoppingItems] = useState<any[]>([]);
+  const [availableProducts, setAvailableProducts] = useState<any[]>([]); // Products from inventory
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState('grid');
+  const [filterVisible, setFilterVisible] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState('All');
+  const [selectedStatus, setSelectedStatus] = useState('All');
   const [showCartModal, setShowCartModal] = useState(false);
+  const [currentCartId, setCurrentCartId] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const scrollViewRef = useRef(null);
 
-  const catalogItems = [
-    { id: 1, name: 'Wireless Headphones', category: 'Electronics', price: 149.99, sku: 'WH-001' },
-    { id: 2, name: 'Smart Watch Pro', category: 'Electronics', price: 299.99, sku: 'SW-002' },
-    { id: 3, name: 'Laptop Stand', category: 'Accessories', price: 45.99, sku: 'LS-003' },
-    { id: 4, name: 'USB-C Cable', category: 'Accessories', price: 19.99, sku: 'UC-004' },
-    { id: 5, name: 'Bluetooth Speaker', category: 'Electronics', price: 89.99, sku: 'BS-005' },
-    { id: 6, name: 'Phone Case', category: 'Accessories', price: 29.99, sku: 'PC-006' },
-  ];
+  // Calculate total cart items count (memoized to prevent recalculation)
+  const totalCartItems = useMemo(() => {
+    return cartItems.reduce((sum, item) => sum + (item.quantity || 0), 0);
+  }, [cartItems]);
 
-  const addToCart = (item) => {
-    const existingItem = cartItems.find(i => i.id === item.id);
-    if (existingItem) {
-      setCartItems(cartItems.map(i => 
-        i.id === item.id ? { ...i, quantity: i.quantity + 1 } : i
-      ));
-    } else {
-      setCartItems([...cartItems, { ...item, quantity: 1 }]);
+  // Update navigation params with cart badge count
+  // Use ref to track previous value and only update when it changes
+  const prevCartCountRef = useRef<number | null>(null);
+  
+  useFocusEffect(
+    useCallback(() => {
+      // Only update if the count actually changed
+      if (prevCartCountRef.current !== totalCartItems) {
+        prevCartCountRef.current = totalCartItems;
+        try {
+          (navigation as any).setParams({ badgeCount: totalCartItems });
+        } catch (error) {
+          // Ignore errors if navigation is not ready
+          console.log('[Cart] Navigation params update skipped:', error);
+        }
+      }
+      
+      // Cleanup function
+      return () => {
+        // Optional: Reset on blur if needed
+      };
+    }, [totalCartItems, navigation])
+  );
+
+  // Generate temp IDs for testing
+  const generateObjectId = useCallback((): string => {
+    const timestamp = Math.floor(new Date().getTime() / 1000).toString(16);
+    const machineId = '123456';
+    const processId = '1234';
+    const counter = Math.floor(Math.random() * 16777215).toString(16).padStart(6, '0');
+    return (timestamp + machineId + processId + counter).padEnd(24, '0').substring(0, 24);
+  }, []);
+
+  // Fetch products from inventory
+  const fetchInventoryProducts = useCallback(async () => {
+    if (!store?._id) {
+      setAvailableProducts([]);
+      return;
+    }
+
+    try {
+      setIsLoading(true);
+      setError(null);
+      
+      console.log('[Cart] Fetching products from inventory for storeId:', store._id);
+      const inventory = await inventoryService.getByStore(store._id);
+      
+      if (!inventory || !inventory.products || inventory.products.length === 0) {
+        console.log('[Cart] No products found in inventory');
+        setAvailableProducts([]);
+        return;
+      }
+
+      // Map inventory products to cart product format
+      const products = inventory.products.map((invProduct: any, index: number) => {
+        const product = invProduct.productId || {};
+        const productId = typeof invProduct.productId === 'string' 
+          ? invProduct.productId 
+          : (invProduct.productId?._id || invProduct.productId);
+        
+        return {
+          id: productId || `product-${index}`,
+          productId: productId,
+          name: product.name || 'Unknown Product',
+          category: product.category || 'Uncategorized',
+          price: product.price || 0,
+          sku: product.skuOrUPC || '',
+          brand: product.brand || '',
+          quantity: invProduct.quantity || 0,
+          status: invProduct.status || 'in_stock',
+          thresholdLow: invProduct.thresholdLow || 0,
+        };
+      });
+
+      console.log('[Cart] Found', products.length, 'products in inventory');
+      setAvailableProducts(products);
+    } catch (err: any) {
+      console.error('[Cart] Error fetching inventory products:', err);
+      setError(err?.response?.data?.message || err?.message || 'Failed to load products');
+      setAvailableProducts([]);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [store?._id]);
+
+  // Fetch products on mount
+  React.useEffect(() => {
+    fetchInventoryProducts();
+  }, [fetchInventoryProducts]);
+
+  // Map UI status to CartItemStatus
+  const mapUIToCartStatus = (status: string): CartItemStatus => {
+    switch (status) {
+      case 'available':
+        return CartItemStatus.TAKEN;
+      case 'notAvailable':
+        return CartItemStatus.NOT_AVAILABLE;
+      case 'unmarked':
+        return CartItemStatus.FORGOTTEN;
+      default:
+        return CartItemStatus.PENDING;
     }
   };
 
-  const updateCartQuantity = (id, delta) => {
-    setCartItems(cartItems.map(item => {
-      if (item.id === id) {
-        const newQuantity = Math.max(0, item.quantity + delta);
-        return newQuantity === 0 ? null : { ...item, quantity: newQuantity };
+  // Map CartItemStatus to UI status
+  const mapCartToUIStatus = (status: CartItemStatus): string => {
+    switch (status) {
+      case CartItemStatus.TAKEN:
+        return 'available';
+      case CartItemStatus.NOT_AVAILABLE:
+        return 'notAvailable';
+      case CartItemStatus.FORGOTTEN:
+        return 'unmarked';
+      default:
+        return 'unmarked';
+    }
+  };
+
+  const addToCart = async (item: any) => {
+    if (!user?._id || !store?._id) {
+      Alert.alert('Error', 'Please log in and ensure you have a store set up.');
+      return;
+    }
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      // Check if product is out of stock
+      if (item.status === InventoryStatus.OUT_OF_STOCK || item.quantity <= 0) {
+        Alert.alert('Out of Stock', `${item.name} is currently out of stock.`);
+        setIsLoading(false);
+        return;
       }
-      return item;
-    }).filter(Boolean));
-  };
 
-  const removeFromCart = (id) => {
-    setCartItems(cartItems.filter(item => item.id !== id));
-  };
-
-  const startShopping = () => {
-    setShoppingItems(cartItems.map(item => ({
-      ...item,
-      status: 'unmarked',
-      takenQuantity: 0
-    })));
-    setShowCartModal(false);
-    setCurrentScreen('shopping');
-  };
-
-  const updateItemStatus = (id, status) => {
-    setShoppingItems(shoppingItems.map(item =>
-      item.id === id ? { ...item, status } : item
-    ));
-  };
-
-  const updateTakenQuantity = (id, delta) => {
-    setShoppingItems(shoppingItems.map(item => {
-      if (item.id === id) {
-        const newTaken = Math.max(0, Math.min(item.quantity, item.takenQuantity + delta));
-        return { ...item, takenQuantity: newTaken };
+      // Get or create cart for this storeId/ownerId combination
+      let cartId = currentCartId;
+      if (!cartId) {
+        console.log('[Cart] Getting or creating cart for storeId:', store._id, 'ownerId:', user._id);
+        // Try to get existing cart first
+        let cart = await cartService.getByStoreAndOwner(store._id, user._id);
+        
+        if (!cart || !cart._id) {
+          // Create new cart if it doesn't exist
+          console.log('[Cart] Creating new cart');
+          cart = await cartService.add({
+            storeId: store._id,
+            ownerId: user._id,
+            name: 'Shopping Cart',
+            items: [],
+            metadata: {}
+          });
+        }
+        cartId = cart._id || '';
+        setCurrentCartId(cartId);
+        console.log('[Cart] Using cart:', cartId);
+        
+        // Update local state with cart items if cart was found
+        if (cart.items && cart.items.length > 0) {
+          const mappedItems = cart.items.map((cartItem: any) => {
+            const productDetails = (cartItem as any).productId || {}; // Populated product
+            return {
+              id: productDetails._id || cartItem.productId,
+              productId: productDetails._id || cartItem.productId,
+              name: productDetails.name || 'Unknown Product',
+              price: productDetails.price || 0,
+              category: productDetails.category || '',
+              brand: productDetails.brand || '',
+              sku: productDetails.skuOrUPC || '',
+              quantity: cartItem.qty || 1,
+              status: cartItem.status || CartItemStatus.PENDING,
+            };
+          });
+          setCartItems(mappedItems);
+        }
       }
-      return item;
-    }));
+
+      // Check if item already exists in cart (by product ID)
+      const existingItem = cartItems.find(i => i.productId === item.productId);
+      
+      // Use the productId directly from inventory product
+      const productId = item.productId;
+      if (!productId) {
+        throw new Error('Product ID is required');
+      }
+      console.log(`[Cart] Using productId for item:`, productId);
+
+      if (existingItem && existingItem.productId) {
+        // Item exists in cart - update quantity via API using the existing productId
+        const newQuantity = existingItem.quantity + 1;
+        if (newQuantity > item.quantity) { // Check against available inventory quantity
+          Alert.alert('Not Enough Stock', `Only ${item.quantity} units of ${item.name} are available.`);
+          setIsLoading(false);
+          return;
+        }
+        console.log('[Cart] Updating existing item:', existingItem.productId, 'new qty:', newQuantity);
+        await cartService.updateItem(cartId, existingItem.productId, {
+          qty: newQuantity
+        });
+        // Update local state
+        setCartItems(cartItems.map(i => 
+          i.productId === item.productId ? { ...i, quantity: newQuantity } : i
+        ));
+        console.log('[Cart] Item quantity updated successfully');
+      } else {
+        // Add new item via API
+        console.log('[Cart] Adding new item with productId:', productId);
+        await cartService.addItem(cartId, {
+          productId: productId,
+          qty: 1,
+          status: CartItemStatus.PENDING
+        });
+        // Update local state with the productId
+        setCartItems([...cartItems, { 
+          ...item, 
+          quantity: 1, 
+          productId: productId,
+          id: productId // Use productId as id for consistency
+        }]);
+        console.log('[Cart] Item added successfully, total items:', cartItems.length + 1);
+      }
+    } catch (err: any) {
+      console.error('[Cart] Error adding to cart:', err);
+      console.error('[Cart] Error details:', err?.response?.data || err?.message);
+      const errorMessage = err?.response?.data?.message || err?.message || 'Failed to add item to cart';
+      setError(errorMessage);
+      Alert.alert('Error', errorMessage);
+      
+      // Don't update local state on error - let user retry
+      // The error message will guide them
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const updateCartQuantity = async (productId: string, delta: number) => {
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      const item = cartItems.find(i => i.productId === productId || i.id === productId);
+      if (!item || !currentCartId || !item.productId) {
+        // Update local state only if no cart ID
+        setCartItems(cartItems.map(cartItem => {
+          if (cartItem.productId === productId || cartItem.id === productId) {
+            const newQuantity = Math.max(0, cartItem.quantity + delta);
+            return newQuantity === 0 ? null : { ...cartItem, quantity: newQuantity };
+          }
+          return cartItem;
+        }).filter(Boolean));
+        return;
+      }
+
+      const newQuantity = Math.max(0, item.quantity + delta);
+      
+      if (newQuantity === 0) {
+        // Remove item via API
+        await cartService.removeItem(currentCartId, item.productId);
+        setCartItems(cartItems.filter(cartItem => cartItem.productId !== productId && cartItem.id !== productId));
+      } else {
+        // Update quantity via API
+        await cartService.updateItem(currentCartId, item.productId, {
+          qty: newQuantity
+        });
+        setCartItems(cartItems.map(cartItem => 
+          (cartItem.productId === productId || cartItem.id === productId) ? { ...cartItem, quantity: newQuantity } : cartItem
+        ));
+      }
+    } catch (err: any) {
+      console.error('Error updating cart quantity:', err);
+      setError(err?.response?.data?.message || err?.message || 'Failed to update cart');
+      // Update local state anyway
+      setCartItems(cartItems.map(cartItem => {
+        if (cartItem.productId === productId || cartItem.id === productId) {
+          const newQuantity = Math.max(0, cartItem.quantity + delta);
+          return newQuantity === 0 ? null : { ...cartItem, quantity: newQuantity };
+        }
+        return cartItem;
+      }).filter(Boolean));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const removeFromCart = async (productId: string) => {
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      const item = cartItems.find(i => i.productId === productId || i.id === productId);
+      if (currentCartId && item?.productId) {
+        await cartService.removeItem(currentCartId, item.productId);
+      }
+      setCartItems(cartItems.filter(cartItem => cartItem.productId !== productId && cartItem.id !== productId));
+    } catch (err: any) {
+      console.error('Error removing from cart:', err);
+      setError(err?.response?.data?.message || err?.message || 'Failed to remove item');
+      // Still remove from local state
+      setCartItems(cartItems.filter(cartItem => cartItem.productId !== productId && cartItem.id !== productId));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const startShopping = async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      if (!user?._id || !store?._id) {
+        Alert.alert('Error', 'Please log in and ensure you have a store set up.');
+        setIsLoading(false);
+        return;
+      }
+
+      // Ensure cart exists - get or create for this storeId/ownerId
+      let cartId = currentCartId;
+      if (!cartId) {
+        // Try to get existing cart first
+        let cart = await cartService.getByStoreAndOwner(store._id, user._id);
+        
+        if (!cart || !cart._id) {
+          // Create new cart if it doesn't exist
+          const items: ICartItem[] = cartItems.map(item => ({
+            productId: item.productId || '',
+            qty: item.quantity,
+            status: CartItemStatus.PENDING
+          }));
+
+          cart = await cartService.add({
+            storeId: store._id,
+            ownerId: user._id,
+            name: 'Shopping Cart',
+            items: items,
+            metadata: {}
+          });
+        }
+        cartId = cart._id || '';
+        setCurrentCartId(cartId);
+      }
+
+      // Convert cart items to shopping items
+      setShoppingItems(cartItems.map(item => ({
+        ...item,
+        status: 'unmarked',
+        takenQuantity: 0
+      })));
+      setShowCartModal(false);
+      setCurrentScreen('shopping');
+    } catch (err: any) {
+      console.error('Error starting shopping:', err);
+      setError(err?.response?.data?.message || err?.message || 'Failed to start shopping');
+      Alert.alert('Error', err?.response?.data?.message || err?.message || 'Failed to start shopping');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const updateItemStatus = async (id: string, status: string) => {
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      const item = shoppingItems.find(i => i.id === id);
+      if (currentCartId && item?.productId) {
+        const cartStatus = mapUIToCartStatus(status);
+        await cartService.updateItem(currentCartId, item.productId, {
+          status: cartStatus
+        });
+      }
+
+      setShoppingItems(shoppingItems.map(shoppingItem =>
+        shoppingItem.id === id ? { ...shoppingItem, status } : shoppingItem
+      ));
+    } catch (err: any) {
+      console.error('Error updating item status:', err);
+      setError(err?.response?.data?.message || err?.message || 'Failed to update item status');
+      // Still update local state
+      setShoppingItems(shoppingItems.map(shoppingItem =>
+        shoppingItem.id === id ? { ...shoppingItem, status } : shoppingItem
+      ));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const updateTakenQuantity = async (id: string, delta: number) => {
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      const item = shoppingItems.find(i => i.id === id);
+      if (!item) return;
+
+      const newTaken = Math.max(0, Math.min(item.quantity, item.takenQuantity + delta));
+      
+      // Update via API if cart exists
+      if (currentCartId && item.productId) {
+        await cartService.updateItem(currentCartId, item.productId, {
+          qty: newTaken,
+          status: newTaken > 0 ? CartItemStatus.TAKEN : CartItemStatus.PENDING
+        });
+      }
+
+      setShoppingItems(shoppingItems.map(shoppingItem => {
+        if (shoppingItem.id === id) {
+          return { ...shoppingItem, takenQuantity: newTaken };
+        }
+        return shoppingItem;
+      }));
+    } catch (err: any) {
+      console.error('Error updating taken quantity:', err);
+      setError(err?.response?.data?.message || err?.message || 'Failed to update quantity');
+      // Still update local state
+      setShoppingItems(shoppingItems.map(shoppingItem => {
+        if (shoppingItem.id === id) {
+          const newTaken = Math.max(0, Math.min(shoppingItem.quantity, shoppingItem.takenQuantity + delta));
+          return { ...shoppingItem, takenQuantity: newTaken };
+        }
+        return shoppingItem;
+      }));
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const proceedToCheckout = () => {
@@ -83,18 +468,79 @@ const SelfCartSystem = () => {
 
   const getTotalCartItems = () => cartItems.reduce((sum, item) => sum + item.quantity, 0);
 
-  const saveHistory = () => {
-    alert('Order history saved successfully!');
+  const saveHistory = async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      if (currentCartId) {
+        // Update cart metadata to mark as completed
+        await cartService.update(currentCartId, {
+          metadata: {
+            lastSyncedAt: new Date(),
+            completed: true
+          }
+        });
+        Alert.alert('Success', 'Order history saved successfully!');
+      } else {
+        Alert.alert('Info', 'Cart saved locally');
+      }
+    } catch (err: any) {
+      console.error('Error saving history:', err);
+      setError(err?.response?.data?.message || err?.message || 'Failed to save history');
+      Alert.alert('Error', err?.response?.data?.message || err?.message || 'Failed to save history');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const reorder = () => {
-    setCurrentScreen('create');
-    setCartItems([]);
-    setShoppingItems([]);
+  const reorder = async () => {
+    try {
+      setIsLoading(true);
+      // Clear current cart
+      if (currentCartId) {
+        await cartService.clearItems(currentCartId);
+      }
+      setCurrentScreen('create');
+      setCartItems([]);
+      setShoppingItems([]);
+      setCurrentCartId(null);
+    } catch (err: any) {
+      console.error('Error reordering:', err);
+      // Still reset UI even if API fails
+      setCurrentScreen('create');
+      setCartItems([]);
+      setShoppingItems([]);
+      setCurrentCartId(null);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const retryLater = () => {
-    alert('Items marked for retry later!');
+  const retryLater = async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      // Mark forgotten items for retry
+      const forgottenItems = getForgottenItems();
+      if (currentCartId) {
+        for (const item of forgottenItems) {
+          if (item.productId) {
+            await cartService.updateItem(currentCartId, item.productId, {
+              status: CartItemStatus.FORGOTTEN
+            });
+          }
+        }
+      }
+      Alert.alert('Success', 'Items marked for retry later!');
+    } catch (err: any) {
+      console.error('Error marking items for retry:', err);
+      setError(err?.response?.data?.message || err?.message || 'Failed to mark items');
+      Alert.alert('Info', 'Items marked locally');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   // Cart Modal Component
@@ -144,7 +590,7 @@ const SelfCartSystem = () => {
               </View>
               <View style={styles.cartModalSummaryItem}>
                 <View style={[styles.summaryIconContainer, { backgroundColor: '#D1FAE5' }]}>
-                  <Grid color="#10B981" size={24} />
+                  <Grid3x3 color="#10B981" size={24} />
                 </View>
                 <Text style={styles.cartModalSummaryValue}>{cartItems.length}</Text>
                 <Text style={styles.cartModalSummaryLabel}>Products</Text>
@@ -176,7 +622,7 @@ const SelfCartSystem = () => {
                     </View>
                     <TouchableOpacity 
                       style={styles.cartModalRemoveBtn}
-                      onPress={() => removeFromCart(item.id)}
+                      onPress={() => removeFromCart(item.productId || item.id)}
                     >
                       <X color="#EF4444" size={20} />
                     </TouchableOpacity>
@@ -188,14 +634,14 @@ const SelfCartSystem = () => {
                       <View style={styles.cartModalQuantity}>
                         <TouchableOpacity 
                           style={styles.cartModalQtyBtn}
-                          onPress={() => updateCartQuantity(item.id, -1)}
+                          onPress={() => updateCartQuantity(item.productId || item.id, -1)}
                         >
                           <Minus color="#7C3AED" size={16} />
                         </TouchableOpacity>
                         <Text style={styles.cartModalQtyValue}>{item.quantity}</Text>
                         <TouchableOpacity 
                           style={styles.cartModalQtyBtn}
-                          onPress={() => updateCartQuantity(item.id, 1)}
+                          onPress={() => updateCartQuantity(item.productId || item.id, 1)}
                         >
                           <Plus color="#7C3AED" size={16} />
                         </TouchableOpacity>
@@ -211,17 +657,34 @@ const SelfCartSystem = () => {
               ))}
             </ScrollView>
 
+            {/* Error Banner */}
+            {error && (
+              <View style={{ backgroundColor: '#FEE2E2', padding: 12, marginHorizontal: 20, marginBottom: 10, borderRadius: 8 }}>
+                <Text style={{ color: '#DC2626', fontSize: 14 }}>{error}</Text>
+              </View>
+            )}
+
             {/* Start Shopping Button */}
             <View style={styles.modalFooter}>
               <TouchableOpacity 
-                style={styles.modalStartShoppingBtn}
+                style={[styles.modalStartShoppingBtn, isLoading && { opacity: 0.6 }]}
                 onPress={startShopping}
+                disabled={isLoading}
               >
                 <View style={styles.startShoppingBtnContent}>
-                  <Text style={styles.modalStartShoppingBtnText}>Start Shopping</Text>
-                  <Text style={styles.modalStartShoppingBtnSubtext}>{cartItems.length} products ready</Text>
+                  {isLoading ? (
+                    <>
+                      <ActivityIndicator size="small" color="#FFF" style={{ marginRight: 8 }} />
+                      <Text style={styles.modalStartShoppingBtnText}>Creating Cart...</Text>
+                    </>
+                  ) : (
+                    <>
+                      <Text style={styles.modalStartShoppingBtnText}>Start Shopping</Text>
+                      <Text style={styles.modalStartShoppingBtnSubtext}>{cartItems.length} products ready</Text>
+                    </>
+                  )}
                 </View>
-                <ChevronRight color="#FFF" size={24} />
+                {!isLoading && <ChevronRight color="#FFF" size={24} />}
               </TouchableOpacity>
             </View>
           </>
@@ -275,29 +738,79 @@ const SelfCartSystem = () => {
   );
 
   // Create Cart Screen
-  const CreateCartScreen = () => (
-    <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
-      
-      {/* App Bar */}
-      <View style={styles.appBar}>
-        <View style={styles.appBarContent}>
-          <View style={styles.appBarLeft}>
-            <Text style={styles.appBarTitle}>Self Cart</Text>
-            <Text style={styles.appBarSubtitle}>Browse and add to cart</Text>
+  const CreateCartScreen = () => {
+    // Show loading state while auth is loading
+    if (authLoading) {
+      return (
+        <View style={styles.container}>
+          <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+          <View style={styles.appBar}>
+            <View style={styles.appBarContent}>
+              <View style={styles.appBarLeft}>
+                <Text style={styles.appBarTitle}>Self Cart</Text>
+                <Text style={styles.appBarSubtitle}>Loading...</Text>
+              </View>
+            </View>
           </View>
-          <TouchableOpacity 
-            style={styles.quickActionButton}
-            onPress={() => setSearchQuery('')}
-          >
-            <Package color="#FFF" size={24} />
-          </TouchableOpacity>
+          <View style={[styles.loadingContainer, { flex: 1, justifyContent: 'center', alignItems: 'center' }]}>
+            <ActivityIndicator size="large" color="#7C3AED" />
+            <Text style={styles.loadingText}>Loading authentication...</Text>
+          </View>
         </View>
-      </View>
+      );
+    }
 
-      {/* Search and Filter Bar */}
+    // Show error state if user or store is not available
+    if (!user || !store) {
+      return (
+        <View style={styles.container}>
+          <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+          <View style={styles.appBar}>
+            <View style={styles.appBarContent}>
+              <View style={styles.appBarLeft}>
+                <Text style={styles.appBarTitle}>Self Cart</Text>
+                <Text style={styles.appBarSubtitle}>Authentication required</Text>
+              </View>
+            </View>
+          </View>
+          <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+            <AlertCircle color="#EF4444" size={64} />
+            <Text style={[styles.emptyStateTitle, { marginTop: 16 }]}>
+              {!user ? 'Please log in' : 'Store not found'}
+            </Text>
+            <Text style={styles.emptyStateSubtitle}>
+              {!user 
+                ? 'You need to be logged in to use the cart feature.'
+                : 'Please set up a store to start using the cart feature.'}
+            </Text>
+          </View>
+        </View>
+      );
+    }
+
+    return (
+      <View style={styles.container}>
+        <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+        
+        {/* App Bar */}
+        <View style={styles.appBar}>
+          <View style={styles.appBarContent}>
+            <View style={styles.appBarLeft}>
+              <Text style={styles.appBarTitle}>Self Cart</Text>
+              <Text style={styles.appBarSubtitle}>Browse and add to cart</Text>
+            </View>
+            <TouchableOpacity 
+              style={styles.quickActionButton}
+              onPress={() => setSearchQuery('')}
+            >
+              <Package color="#FFF" size={24} />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+      {/* Search and Filter Bar - Same as Inventory */}
       <View style={styles.searchSection}>
-        <View style={styles.searchBar}>
+        <View style={styles.searchContainer}>
           <Search color="#9CA3AF" size={20} />
           <TextInput
             style={styles.searchInput}
@@ -307,20 +820,35 @@ const SelfCartSystem = () => {
             onChangeText={setSearchQuery}
           />
         </View>
-        
-        <View style={styles.viewToggle}>
+
+        <View style={styles.actionRow}>
           <TouchableOpacity 
-            style={[styles.viewButton, viewMode === 'grid' && styles.viewButtonActive]}
-            onPress={() => setViewMode('grid')}
+            style={styles.filterButton}
+            onPress={() => setFilterVisible(true)}
           >
-            <Grid color={viewMode === 'grid' ? '#7C3AED' : '#6B7280'} size={20} />
+            <Filter color="#7C3AED" size={20} />
+            <Text style={styles.filterButtonText}>Filters</Text>
+            {(selectedCategory !== 'All' || selectedStatus !== 'All') && (
+              <View style={styles.filterBadge}>
+                <Text style={styles.filterBadgeText}>•</Text>
+              </View>
+            )}
           </TouchableOpacity>
-          <TouchableOpacity 
-            style={[styles.viewButton, viewMode === 'list' && styles.viewButtonActive]}
-            onPress={() => setViewMode('list')}
-          >
-            <List color={viewMode === 'list' ? '#7C3AED' : '#6B7280'} size={20} />
-          </TouchableOpacity>
+
+          <View style={styles.viewToggle}>
+            <TouchableOpacity 
+              style={[styles.viewButton, viewMode === 'grid' && styles.viewButtonActive]}
+              onPress={() => setViewMode('grid')}
+            >
+              <Grid3x3 color={viewMode === 'grid' ? '#FFFFFF' : '#6B7280'} size={20} />
+            </TouchableOpacity>
+            <TouchableOpacity 
+              style={[styles.viewButton, viewMode === 'list' && styles.viewButtonActive]}
+              onPress={() => setViewMode('list')}
+            >
+              <List color={viewMode === 'list' ? '#FFFFFF' : '#6B7280'} size={20} />
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
 
@@ -334,60 +862,106 @@ const SelfCartSystem = () => {
         <View style={styles.section}>
           <Text style={styles.catalogTitle}>Available Products</Text>
           
-          {/* Grid View */}
-          {viewMode === 'grid' && (
-            <View style={styles.catalogGrid}>
-              {catalogItems.filter(item => 
-                item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                item.sku.toLowerCase().includes(searchQuery.toLowerCase())
-              ).map(item => (
-                <View key={item.id} style={styles.productCardGrid}>
-                  <View style={styles.productImagePlaceholder}>
-                    <Package color="#7C3AED" size={32} />
-                  </View>
-                  <View style={styles.productInfo}>
-                    <Text style={styles.productName} numberOfLines={2}>{item.name}</Text>
-                    <Text style={styles.productCategory}>{item.category}</Text>
-                    <View style={styles.productFooter}>
-                      <Text style={styles.productPrice}>${item.price}</Text>
+          {/* Loading State */}
+          {isLoading && availableProducts.length === 0 ? (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator size="large" color="#7C3AED" />
+              <Text style={styles.loadingText}>Loading products from inventory...</Text>
+            </View>
+          ) : availableProducts.length === 0 ? (
+            <View style={styles.emptyState}>
+              <Package color="#9CA3AF" size={48} />
+              <Text style={styles.emptyStateTitle}>No Products Available</Text>
+              <Text style={styles.emptyStateSubtitle}>
+                Add products to your inventory first to see them here
+              </Text>
+            </View>
+          ) : (
+            <>
+              {/* Grid View */}
+              {viewMode === 'grid' && (
+                <View style={styles.catalogGrid}>
+                  {availableProducts.filter(item => {
+                    const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                      (item.sku && item.sku.toLowerCase().includes(searchQuery.toLowerCase())) ||
+                      (item.category && item.category.toLowerCase().includes(searchQuery.toLowerCase()));
+                    const matchesCategory = selectedCategory === 'All' || item.category === selectedCategory;
+                    const matchesStatus = selectedStatus === 'All' || 
+                      (selectedStatus === 'In Stock' && item.status === 'in_stock') ||
+                      (selectedStatus === 'Low Stock' && item.status === 'low_stock') ||
+                      (selectedStatus === 'Out of Stock' && item.status === 'out_of_stock');
+                    return matchesSearch && matchesCategory && matchesStatus;
+                  }).map(item => (
+                    <View key={item.productId || item.id} style={styles.productCardGrid}>
+                      <View style={styles.productImagePlaceholder}>
+                        <Text style={{ fontSize: 48 }}>📦</Text>
+                      </View>
+                      <View style={styles.productInfo}>
+                        <Text style={styles.productName} numberOfLines={2}>{item.name}</Text>
+                        <Text style={styles.productCategory}>{item.category || 'Uncategorized'}</Text>
+                        <View style={styles.productFooter}>
+                          <Text style={styles.productPrice}>${item.price || 0}</Text>
+                          <TouchableOpacity 
+                            style={styles.addToCartBtn}
+                            onPress={() => addToCart(item)}
+                            disabled={isLoading || item.status === 'out_of_stock'}
+                          >
+                            <ShoppingCart color="#FFF" size={18} />
+                          </TouchableOpacity>
+                        </View>
+                        {item.quantity !== undefined && (
+                          <Text style={styles.stockInfo}>
+                            Stock: {item.quantity} {item.status === 'low_stock' && '⚠️'}
+                          </Text>
+                        )}
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              )}
+
+              {/* List View */}
+              {viewMode === 'list' && (
+                <View style={styles.catalogList}>
+                  {availableProducts.filter(item => {
+                    const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                      (item.sku && item.sku.toLowerCase().includes(searchQuery.toLowerCase())) ||
+                      (item.category && item.category.toLowerCase().includes(searchQuery.toLowerCase()));
+                    const matchesCategory = selectedCategory === 'All' || item.category === selectedCategory;
+                    const matchesStatus = selectedStatus === 'All' || 
+                      (selectedStatus === 'In Stock' && item.status === 'in_stock') ||
+                      (selectedStatus === 'Low Stock' && item.status === 'low_stock') ||
+                      (selectedStatus === 'Out of Stock' && item.status === 'out_of_stock');
+                    return matchesSearch && matchesCategory && matchesStatus;
+                  }).map(item => (
+                    <View key={item.productId || item.id} style={styles.productCardList}>
+                      <View style={styles.productImagePlaceholderList}>
+                        <Text style={{ fontSize: 40 }}>📦</Text>
+                      </View>
+                      <View style={styles.productInfoList}>
+                        <Text style={styles.productNameList}>{item.name}</Text>
+                        <Text style={styles.productCategoryList}>
+                          {item.category || 'Uncategorized'} {item.sku && `• ${item.sku}`}
+                        </Text>
+                        <Text style={styles.productPriceList}>${item.price || 0}</Text>
+                        {item.quantity !== undefined && (
+                          <Text style={styles.stockInfoList}>
+                            Stock: {item.quantity} {item.status === 'low_stock' && '⚠️ Low Stock'}
+                          </Text>
+                        )}
+                      </View>
                       <TouchableOpacity 
-                        style={styles.addToCartBtn}
+                        style={[styles.addToCartBtnList, (isLoading || item.status === 'out_of_stock') && { opacity: 0.5 }]}
                         onPress={() => addToCart(item)}
+                        disabled={isLoading || item.status === 'out_of_stock'}
                       >
-                        <Plus color="#FFF" size={18} />
+                        <Plus color="#FFF" size={20} />
                       </TouchableOpacity>
                     </View>
-                  </View>
+                  ))}
                 </View>
-              ))}
-            </View>
-          )}
-
-          {/* List View */}
-          {viewMode === 'list' && (
-            <View style={styles.catalogList}>
-              {catalogItems.filter(item => 
-                item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                item.sku.toLowerCase().includes(searchQuery.toLowerCase())
-              ).map(item => (
-                <View key={item.id} style={styles.productCardList}>
-                  <View style={styles.productImagePlaceholderList}>
-                    <Package color="#7C3AED" size={28} />
-                  </View>
-                  <View style={styles.productInfoList}>
-                    <Text style={styles.productNameList}>{item.name}</Text>
-                    <Text style={styles.productCategoryList}>{item.category} • {item.sku}</Text>
-                    <Text style={styles.productPriceList}>${item.price}</Text>
-                  </View>
-                  <TouchableOpacity 
-                    style={styles.addToCartBtnList}
-                    onPress={() => addToCart(item)}
-                  >
-                    <Plus color="#FFF" size={20} />
-                  </TouchableOpacity>
-                </View>
-              ))}
-            </View>
+              )}
+            </>
           )}
         </View>
 
@@ -412,7 +986,8 @@ const SelfCartSystem = () => {
         </TouchableOpacity>
       )}
     </View>
-  );
+    );
+  };
 
   // Shopping Mode Screen
   const ShoppingModeScreen = () => {
@@ -772,6 +1347,79 @@ const SelfCartSystem = () => {
       
       {/* Global Cart Modal */}
       {showCartModal && <CartModal />}
+
+      {/* Filter Modal - Same as Inventory */}
+      <Modal visible={filterVisible} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={styles.filterModal}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Filter Products</Text>
+              <TouchableOpacity 
+                onPress={() => setFilterVisible(false)}
+                style={styles.closeButton}
+              >
+                <X color="#6B7280" size={24} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.filterSection}>
+              <Text style={styles.filterLabel}>Category</Text>
+              <View style={styles.chipContainer}>
+                {['All', 'Electronics', 'Fashion', 'Sports', 'Home', 'Drinks', 'Snacks', 'Candy', 'BakeryPackaged', 'Frozen', 'OTCMed', 'PersonalCare', 'Household', 'Automotive', 'TobaccoAlternatives', 'HotFoods', 'AlcoholModerate', 'Cigarettes', 'Others'].map(cat => (
+                  <TouchableOpacity
+                    key={cat}
+                    style={[styles.chip, selectedCategory === cat && styles.chipActive]}
+                    onPress={() => setSelectedCategory(cat)}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={[styles.chipText, selectedCategory === cat && styles.chipTextActive]}>
+                      {cat}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+
+            <View style={styles.filterSection}>
+              <Text style={styles.filterLabel}>Status</Text>
+              <View style={styles.chipContainer}>
+                {['All', 'In Stock', 'Low Stock', 'Out of Stock'].map(status => (
+                  <TouchableOpacity
+                    key={status}
+                    style={[styles.chip, selectedStatus === status && styles.chipActive]}
+                    onPress={() => setSelectedStatus(status)}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={[styles.chipText, selectedStatus === status && styles.chipTextActive]}>
+                      {status}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity 
+                style={styles.resetButton}
+                onPress={() => {
+                  setSelectedCategory('All');
+                  setSelectedStatus('All');
+                }}
+              >
+                <Text style={styles.resetButtonText}>Reset</Text>
+              </TouchableOpacity>
+              
+              <TouchableOpacity 
+                style={styles.applyButton}
+                onPress={() => setFilterVisible(false)}
+              >
+                <Check color="#FFFFFF" size={20} />
+                <Text style={styles.applyButtonText}>Apply Filters</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </>
   );
 };

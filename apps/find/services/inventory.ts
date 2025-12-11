@@ -1,11 +1,11 @@
-import { apiWithAuth } from './utils';
+// services/inventory.ts  (or wherever your Inventory class is defined)
+import { apiWithAuth, apiWithoutAuth } from './utils';
 import { memoizeFind, memoizeGet } from './cache';
-import {IInventory} from "@adipeli/shared-types/src/inventory"
+import { IInventory } from "@adipeli/shared-types/src/inventory";
 
 export class Inventory {
   private readonly mfind!: ReturnType<typeof memoizeFind<IInventory[]>>;
   private readonly mget!: ReturnType<typeof memoizeGet<IInventory>>;
-
 
   constructor(private readonly mountPath: string) {
     this.mfind = memoizeFind<IInventory[]>(this.mountPath);
@@ -27,12 +27,45 @@ export class Inventory {
 
   async delete(entityId: string): Promise<IInventory> {
     this.clearCache();
-    return await apiWithAuth.delete(`${this.mountPath}/${entityId}`);
+    return await apiWithAuth.delete(`${this.mountPath}/${entityId}`) as IInventory;
   }
 
   async modify(entityId: string, properties: { [key: string]: any }): Promise<IInventory> {
     this.clearCache();
     return await apiWithAuth.patch(`${this.mountPath}/${entityId}`, properties) as IInventory;
+  }
+
+  /**
+   * Convenience: get inventory for a store by storeId
+   * Matches backend route: GET /<mountPath>/store/:storeId
+   */
+  async getByStore(storeId: string): Promise<IInventory | { storeId: string; products: any[] } | undefined> {
+    if (!storeId) return undefined;
+    try {
+      const url = `${this.mountPath}/store/${encodeURIComponent(storeId)}`;
+      const res = await apiWithoutAuth.get(url);
+      // attempt to return res.data if present
+      return res?.data ?? res;
+    } catch (err) {
+      console.error("Inventory.getByStore error:", err);
+      throw err;
+    }
+  }
+
+  /**
+   * Convenience: get inventory availability by product id if you need it later
+   * Matches backend route pattern if present (adjust if your backend uses a different path)
+   */
+  async getByProduct(productId: string): Promise<any> {
+    if (!productId) return { product: null, availability: [] };
+    try {
+      const url = `${this.mountPath}/by-product/${encodeURIComponent(productId)}`;
+      const res = await apiWithAuth.get(url);
+      return res?.data ?? res;
+    } catch (err) {
+      console.warn("Inventory.getByProduct warning (may not exist on server):", err);
+      throw err;
+    }
   }
 
   private clearCache() {
@@ -42,6 +75,4 @@ export class Inventory {
     const c2 = this.mget.cache;
     c2 && typeof c2.clear === "function" && c2.clear();
   }
-
 }
-

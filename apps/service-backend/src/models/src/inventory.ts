@@ -1,7 +1,34 @@
 import { Connection, Model, Schema, Types } from "mongoose";
-import {IInventory, InventoryStatus} from "@adipeli/shared-types/src/inventory"
-// MongoDB-specific type
+import {IInventory, IInventoryProduct, InventoryStatus} from "@adipeli/shared-types/src/inventory"
+// MongoDB-specific types
+type _InventoryProduct = IInventoryProduct<Types.ObjectId>;
 type _Inventory = IInventory<Types.ObjectId>;
+
+// ---- Product in Inventory Sub-schema ----
+const InventoryProductSchema = new Schema<_InventoryProduct>({
+  productId: {
+    type: Schema.Types.ObjectId,
+    ref: "Product",
+    required: true,
+  },
+  quantity: { 
+    type: Number, 
+    default: 0, 
+    required: true,
+    min: 0,
+  },
+  thresholdLow: { 
+    type: Number, 
+    default: 0,
+    required: true,
+    min: 0,
+  },
+  status: {
+    type: String,
+    enum: Object.values(InventoryStatus),
+    required: true,
+  },
+}, { _id: false }); // No separate _id for sub-documents
 
 // ---- Schema Definition ----
 const InventorySchema: Schema<_Inventory> = new Schema<_Inventory>(
@@ -12,21 +39,17 @@ const InventorySchema: Schema<_Inventory> = new Schema<_Inventory>(
       ref: "Store",
       required: true,
       index: true,
+      unique: true, // Only one inventory per store
     },
-    productId: {
-      type: Schema.Types.ObjectId,
-      ref: "Product",
+    products: {
+      type: [InventoryProductSchema],
+      default: [],
       required: true,
-      index: true,
     },
-    sku: { type: String },
-    quantity: { type: Number, default: 0, index: true },
-    thresholdLow: { type: Number, default: 0 },
-    lastUpdatedAt: { type: Date, default: Date.now },
-    status: {
-      type: String,
-      enum: Object.values(InventoryStatus),
-      index: true,
+    lastUpdatedAt: { 
+      type: Date, 
+      default: Date.now,
+      required: true,
     },
   },
   {
@@ -35,8 +58,9 @@ const InventorySchema: Schema<_Inventory> = new Schema<_Inventory>(
 );
 
 // ---- Indexes ----
-InventorySchema.index({ storeId: 1, productId: 1 }, { unique: true });
-InventorySchema.index({ productId: 1, status: 1 });
+InventorySchema.index({ storeId: 1 }, { unique: true }); // Ensure one inventory per store
+InventorySchema.index({ "products.productId": 1 }); // Index for product lookups
+InventorySchema.index({ "products.status": 1 }); // Index for status filtering
 
 // ---- Exported Model Factory ----
 export const inventory = (connection: Connection): Model<_Inventory> =>

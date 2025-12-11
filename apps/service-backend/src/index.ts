@@ -1,4 +1,4 @@
-import express, { Request, Response } from "express";
+import express, { Request, Response, NextFunction } from "express";
 import cors from "cors";
 import logger from "./utils/src/logger";
 import { connectDB } from "./database/src";
@@ -6,6 +6,7 @@ import { Exception } from "./utils/src/exception";
 import { initialize } from "./auth/src";
 import { config } from "./utils/src/config";
 import { router as controllerRouter } from "./controller/src";
+import { errorHandler } from "./middleware/src/errorHandler";
 
 const DEFAULT_CLIENT_URL = config("CLIENT_URL");
 if (!DEFAULT_CLIENT_URL) {
@@ -15,11 +16,13 @@ if (!DEFAULT_CLIENT_URL) {
 
 
 const app = express();
-// app.use(cors());
 
+// CORS configuration - Allow all origins for development
 app.use(cors({
-  origin: '*',
-  credentials: false
+  origin: true, // Allow any origin (for development)
+  credentials: true, // Allow credentials (cookies, auth headers)
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
 }));
 
 app.use(express.json());
@@ -36,7 +39,9 @@ connectDB()
       },
     });
 
+    // Initialize Passport with authentication strategies
     initialize(models);
+    logger.info("[Auth] Passport initialized successfully");
   })
   .catch((error) => {
     logger.error("Failed to connect to database:", error);
@@ -61,7 +66,13 @@ logger.info("Main Router connected successfully");
 // Health check endpoint
 app.get("/health", (req, res) => res.json({ status: "ok" }));
 
+// Error handler must be registered last
+app.use(errorHandler);
+
 
 // Start the server
-const PORT = config("PORT") || 4000;
-app.listen(PORT, () => console.log(`Server running on http://localhost:${PORT}`));
+const PORT = config("PORT") || 8000;
+app.listen(PORT, () => {
+  console.log(`Server running on http://localhost:${PORT}`);
+  console.log(`Backend is now accessible at http://192.168.1.8:${PORT}/api/v1/`);
+});

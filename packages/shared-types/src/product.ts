@@ -46,6 +46,7 @@ export interface IProduct<_Id = string> {
     keywords?: string[];
   };
   isCoreCatalog: boolean;
+  isVerified?: boolean; // Admin verification flag - default false, true if admin adds product
   meta?: {
     createdAt?: Date;
     updatedAt?: Date;

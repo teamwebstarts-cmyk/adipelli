@@ -12,7 +12,7 @@ function getResponseCode(err: any): number {
     case Exception.Type.InternalError:
       return 500;
     case Exception.Type.InvalidData:
-      return 400;
+      return 401;
     case Exception.Type.AuthFailed:
       return 403;
     case Exception.Type.SessionConflict:

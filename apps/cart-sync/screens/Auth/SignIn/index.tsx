@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   StyleSheet,
   ScrollView,
-  SafeAreaView,
   KeyboardAvoidingView,
   Platform,
   StatusBar,
@@ -197,7 +196,7 @@ const SignIn = () => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
 
   <KeyboardAvoidingView
@@ -340,7 +339,7 @@ const SignIn = () => {
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
 };
 

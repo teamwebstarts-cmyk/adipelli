@@ -97,6 +97,14 @@ export default function PurchaseHistory() {
     fetchPurchases(true);
   }, [fetchPurchases]);
 
+  // Initial check: if no store, immediately show empty state
+  useEffect(() => {
+    if (!store?._id) {
+      setPurchases([]);
+      setIsLoading(false);
+    }
+  }, [store?._id]);
+
   // Fetch purchases asynchronously when screen is focused
   useFocusEffect(
     useCallback(() => {
@@ -105,8 +113,12 @@ export default function PurchaseHistory() {
         setTimeout(() => {
           fetchPurchases();
         }, 100);
+      } else {
+        // If no store, immediately show empty state (no loading)
+        setPurchases([]);
+        setIsLoading(false);
       }
-    }, [store?._id])
+    }, [store?._id, fetchPurchases])
   );
 
   // Calculate stats from real data

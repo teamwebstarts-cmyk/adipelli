@@ -12,6 +12,7 @@ import { Event } from "./event";
 import { AdCampaign } from "./adCampaign";
 import { Notification } from "./notification";
 import { Store } from "./store";
+import { Upload } from "./upload";
 
 export * from "./utils";
 
@@ -35,4 +36,5 @@ export const inventoryService = new Inventory(inventoryMountPath);
 export const storeService = new Store(storeMountPath);
 export const cartService = new Cart(cartMountPath);
 export const purchaseService = new Purchase(purchaseMountPath);
+export const uploadService = new Upload("upload");
 

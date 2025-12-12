@@ -293,7 +293,14 @@ const SettingsScreen = () => {
                 await session.end();
                 console.log('[Settings] Session removed from server and local storage');
               } catch (sessionError: any) {
-                console.error('[Settings] Error removing session:', sessionError);
+                // 401 errors are expected when session is already expired/invalid
+                // Silently handle them without showing to UI
+                if (sessionError?.response?.status === 401) {
+                  console.log('[Settings] Session already expired/invalid, skipping server removal');
+                } else {
+                  // Only log non-401 errors, but don't show to UI
+                  console.warn('[Settings] Error removing session (non-critical):', sessionError?.response?.status || sessionError?.message);
+                }
                 // Even if session removal fails, clear local storage
                 await AsyncStorage.removeItem('authInfo');
                 console.log('[Settings] Local storage cleared as fallback');
@@ -541,7 +548,7 @@ const SettingsScreen = () => {
             </View>
             <View style={styles.profileInfo}>
               <Text style={styles.profileName}>
-                {user?.email || user?.name || 'User'}
+                {user?.name || user?.email || 'User'}
               </Text>
               <Text style={styles.profileEmail}>
                 {user?.email || 'No email available'}

@@ -43,7 +43,7 @@ const SearchInput = React.memo(({
 
 const SelfCartSystem = () => {
   const navigation = useNavigation();
-  const { user, store } = useAuth();
+  const { user, store, isLoading: authLoading } = useAuth();
   const [currentScreen, setCurrentScreen] = useState('create');
   const [cartItems, setCartItems] = useState<any[]>([]);
   const [shoppingItems, setShoppingItems] = useState<any[]>([]);
@@ -1075,7 +1075,33 @@ const SelfCartSystem = () => {
   const CreateCartScreen = () => {
   
 
-    // Show error state if user or store is not available
+    // Show loading state while auth is loading
+    if (authLoading) {
+      return (
+        <View style={styles.container}>
+          <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+          <View style={styles.header}>
+            <View style={styles.headerContent}>
+              <View style={styles.headerLeft}>
+                <Text style={styles.headerTitle}>Self Cart</Text>
+                <Text style={styles.headerSubtitle}>Loading...</Text>
+              </View>
+            </View>
+          </View>
+          <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+            <ActivityIndicator size="large" color="#7C3AED" />
+            <Text style={[styles.emptyStateTitle, { marginTop: 16 }]}>
+              Loading...
+            </Text>
+            <Text style={styles.emptyStateSubtitle}>
+              Please wait while we load your store information.
+            </Text>
+          </View>
+        </View>
+      );
+    }
+
+    // Show error state if user or store is not available (only after loading is complete)
     if (!user || !store) {
       return (
         <View style={styles.container}>

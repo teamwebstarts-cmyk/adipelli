@@ -44,6 +44,10 @@ const add = async (req: Request) => {
   // All products are automatically verified/approved
   const user = (req as any).user;
   const isVerified = true; // Auto-approve all products
+  
+  // Set tag based on user role: "new" for admin, "old" for others
+  const isAdmin = user && user.role === UserRole.ADMIN;
+  const productTag: "new" | "old" = isAdmin ? "new" : "old";
 
   const newProduct: Partial<IProduct> = {
     productId,
@@ -63,6 +67,7 @@ const add = async (req: Request) => {
     seo: seo || {},
     isCoreCatalog: isCoreCatalog || false,
     isVerified: isVerified, // Set based on admin status
+    tag: productTag, // Set tag based on user role
     meta: {
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -92,7 +97,7 @@ const add = async (req: Request) => {
 
 const find = async (req: Request) => {
   const Product = (req as any).models.product;
-  const { productId, name, category, brand, isCoreCatalog, minPrice, maxPrice, search, includeUnverified } = req.query;
+  const { productId, name, category, brand, isCoreCatalog, minPrice, maxPrice, search, includeUnverified, tag } = req.query;
 
   // Check if user is admin
   const user = (req as any).user;
@@ -105,6 +110,7 @@ const find = async (req: Request) => {
   if (category) filter.category = category;
   if (brand) filter.brand = brand;
   if (isCoreCatalog !== undefined) filter.isCoreCatalog = isCoreCatalog === "true";
+  if (tag) filter.tag = tag; // Filter by tag (new/old)
   
   // Price range filter
   if (minPrice || maxPrice) {
@@ -126,7 +132,7 @@ const find = async (req: Request) => {
   }
   // Otherwise, show all products (since all are now auto-verified)
 
-  const products = await Product.find(filter);
+  const products = await Product.find(filter).sort({ 'meta.createdAt': -1 }); // Sort by newest first
   return products;
 };
 

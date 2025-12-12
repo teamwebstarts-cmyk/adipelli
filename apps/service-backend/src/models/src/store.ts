@@ -30,8 +30,9 @@ const StoreSchema: Schema<_Store> = new Schema<_Store>(
     category: { type: String },
     description: { type: String },
     location: { type: LocationSchema },
-    photos: [{ type: Schema.Types.ObjectId, ref: "Media" }],
-    gstDocument: { type: Schema.Types.ObjectId, ref: "Media" },
+    photos: [{ type: String }], // Array of photo URLs
+    gstDocument: { type: String }, // GST document URL
+    licenseDocument: { type: String }, // Business license document URL
     verified: { type: Boolean, default: false, index: true },
     status: {
       type: String,

@@ -203,8 +203,15 @@ class Session {
                 try {
                     await sessionService.remove();
                     console.log('[Session] Session removed from server');
-                } catch (error) {
-                    console.error('[Session] Error removing session:', error);
+                } catch (error: any) {
+                    // 401 errors are expected when session is already expired/invalid
+                    // Silently handle them without showing to UI
+                    if (error?.response?.status === 401) {
+                        console.log('[Session] Session already expired/invalid, skipping server removal');
+                    } else {
+                        // Only log non-401 errors, but don't propagate them
+                        console.warn('[Session] Error removing session (non-critical):', error?.response?.status || error?.message);
+                    }
                 }
                 await AsyncStorage.removeItem(AUTHINFO_KEY);
                 console.log('[Session] Session removed from storage');
@@ -219,7 +226,7 @@ class Session {
 export const session = new Session();
 
 // API Base URL - Backend runs on port 8000 by default
-export const apiBaseUrl = "http://192.168.1.4:8000/api/v1/";
+export const apiBaseUrl = "http://192.168.1.6:8000/api/v1/";
 
 export function showErrorToast(
   errorCode: "403" | "500",
@@ -286,22 +293,34 @@ export function makeApi(
           const status = error.response.status;
           const data: any = error.response.data;
           const errorMessage = data?.message || "Unexpected error";
+          const isSessionEndpoint = error.config?.url?.includes("/session");
 
           if (status === 401) {
-            console.warn("[API Response] Session expired (401). Clearing session and triggering logout.");
-            // Clear session and trigger invalidation callbacks
-            try {
-              await session.end();
-              console.log("[API Response] Session cleared successfully");
-            } catch (sessionError) {
-              console.error("[API Response] Error clearing session:", sessionError);
-              // Still try to clear from storage directly
+            // If 401 is from session removal endpoint, it's expected (session already expired)
+            // Don't try to call session.end() again to avoid loops
+            if (isSessionEndpoint && error.config?.method === 'delete') {
+              console.log("[API Response] 401 from session removal - session already expired, skipping cleanup");
+            } else {
+              console.warn("[API Response] Session expired (401). Clearing session and triggering logout.");
+              // Clear session and trigger invalidation callbacks
               try {
-                await AsyncStorage.removeItem(AUTHINFO_KEY);
-                // Trigger invalidation manually
-                session.triggerInvalidation();
-              } catch (clearError) {
-                console.error("[API Response] Error clearing storage:", clearError);
+                await session.end();
+                console.log("[API Response] Session cleared successfully");
+              } catch (sessionError: any) {
+                // Silently handle errors during session cleanup (401s are expected)
+                if (sessionError?.response?.status === 401) {
+                  console.log("[API Response] Session already expired during cleanup");
+                } else {
+                  console.warn("[API Response] Error clearing session (non-critical):", sessionError?.message);
+                }
+                // Still try to clear from storage directly
+                try {
+                  await AsyncStorage.removeItem(AUTHINFO_KEY);
+                  // Trigger invalidation manually
+                  session.triggerInvalidation();
+                } catch (clearError) {
+                  console.warn("[API Response] Error clearing storage:", clearError);
+                }
               }
             }
           } else if (status === 403) {

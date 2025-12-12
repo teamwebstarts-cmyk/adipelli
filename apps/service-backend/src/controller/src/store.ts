@@ -6,7 +6,7 @@ import { IStore, StoreStatus } from "@adipeli/shared-types/src/store";
 const router = express.Router();
 
 const add = async (req: Request) => {
-  const { ownerId, name, category, description, location, photos, gstDocument, metadata } = req.body;
+  const { ownerId, name, category, description, location, photos, gstDocument, licenseDocument, metadata } = req.body;
   const Store = (req as any).models.store;
 
   // Validate required fields
@@ -51,6 +51,7 @@ const add = async (req: Request) => {
     location: sanitizedLocation,
     photos: photos || [],
     gstDocument,
+    licenseDocument,
     verified: true, // Set to true by default for testing - can be changed later for admin approval
     status: StoreStatus.ACTIVE,
     metadata: metadata || {},
@@ -109,7 +110,7 @@ const get = async (req: Request) => {
 
 const update = async (req: Request) => {
   const { id } = req.params;
-  const { name, category, description, location, photos, gstDocument, metadata } = req.body;
+  const { name, category, description, location, photos, gstDocument, licenseDocument, metadata } = req.body;
   const Store = (req as any).models.store;
 
   const store = await Store.findById(id);
@@ -151,6 +152,7 @@ const update = async (req: Request) => {
   }
   if (photos !== undefined) store.photos = photos;
   if (gstDocument !== undefined) store.gstDocument = gstDocument;
+  if (licenseDocument !== undefined) store.licenseDocument = licenseDocument;
   if (metadata !== undefined) store.metadata = metadata;
 
   const updatedStore = await store.save();

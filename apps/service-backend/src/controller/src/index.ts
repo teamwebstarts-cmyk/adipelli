@@ -19,12 +19,17 @@ import { router as categoryRouter } from "./category"; // Import category router
 import { router as uploadRouter } from "./upload"; // Import upload router
 import { setting } from "../../utils/src/setting";
 import { yesno } from "../../utils/src/misc";
+import { apiLimiter, authLimiter, passwordResetLimiter } from "../../middleware/src/rateLimiter";
+
 const router = express.Router({ mergeParams: true });
 
-// Public routes
-router.use("/auth", authRouter);
-router.use("/session", sessionRouter);
-router.use("/password-reset", passwordResetRouter);
+// Apply general rate limiting to all routes
+router.use(apiLimiter);
+
+// Public routes with specific rate limiters
+router.use("/auth", authLimiter, authRouter);
+router.use("/session", authLimiter, sessionRouter);
+router.use("/password-reset", passwordResetLimiter, passwordResetRouter);
 
 // Self-registration route
 router.post("/users", json(registerUser));

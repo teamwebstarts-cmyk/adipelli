@@ -1,3 +1,4 @@
+import React from "react";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 
 import HomeScreen from "./screens/Dashboard";
@@ -9,13 +10,20 @@ import PurchaseHistoryScreen from "./screens/PurchaseHistory";
 
 import BottomBar from "./components/BottomBar";
 import StoreSetupWizard from "./screens/StoreSetup";
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
 const Tab = createBottomTabNavigator();
 
 export default function AppTabs() {
+  // No need to check session here - App.tsx already handles it
+  // This prevents duplicate session checks and infinite loops
+
   return (
     <Tab.Navigator
-      screenOptions={{ headerShown: false,tabBarStyle: { bottom: 140 } }}
+      screenOptions={{ 
+        headerShown: false,
+        tabBarStyle: { bottom: 140 },
+        animation: 'none', // Disable animation to prevent flash
+      }}
       tabBar={(props) => <BottomBar {...props} />}
     >
       <Tab.Screen name="home" component={HomeScreen} />

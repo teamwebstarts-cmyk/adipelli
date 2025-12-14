@@ -15,6 +15,9 @@ import { Store } from "./store";
 import { Upload } from "./upload";
 
 export * from "./utils";
+export { session } from "./sessionManager";
+export { apiBaseUrl } from "./config";
+export { makeSseApi } from "./sse";
 
 // Define mount paths
 const userMountPath = "users";

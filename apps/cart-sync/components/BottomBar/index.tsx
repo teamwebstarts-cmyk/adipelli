@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,11 +7,16 @@ import {
   Animated,
   Dimensions,
   Platform,
+  AppState,
+  AppStateStatus,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useAuth } from '../../hooks/useAuth';
+import { cartService } from '../../services';
 import { styles } from "./styles"
 
 const { width } = Dimensions.get('window');
@@ -19,7 +24,10 @@ const { width } = Dimensions.get('window');
 const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
   const [activeTab, setActiveTab] = useState(state.routes[state.index].name);
   const [cartBadgeCount, setCartBadgeCount] = useState(0);
-  const [purchaseBadgeCount, setPurchaseBadgeCount] = useState(0);
+  const lastAppStateRef = useRef<AppStateStatus>(AppState.currentState);
+  const isLoadingCartCountRef = useRef(false);
+  const lastCartCountRef = useRef<number | null>(null);
+  const loadCartCountTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const scaleAnims = useRef<{ [key: string]: Animated.Value }>(
     ['home', 'inventory', 'cart', 'purchase-history', 'profile'].reduce((acc, id) => {
       acc[id] = new Animated.Value(1);
@@ -27,29 +35,152 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
     }, {} as { [key: string]: Animated.Value })
   ).current;
 
+  const { user, store } = useAuth();
+  const userStoreRef = useRef<{ userId?: string; storeId?: string }>({});
+
+  // Update ref when user/store changes
+  useEffect(() => {
+    userStoreRef.current = {
+      userId: user?._id,
+      storeId: store?._id,
+    };
+  }, [user?._id, store?._id]);
+
+  // Load cart count from storage and backend
+  const loadCartCount = useCallback(async () => {
+    // Prevent multiple simultaneous calls
+    if (isLoadingCartCountRef.current) {
+      return;
+    }
+
+    const { userId, storeId } = userStoreRef.current;
+    if (!userId || !storeId) {
+      if (lastCartCountRef.current !== 0) {
+        lastCartCountRef.current = 0;
+        setCartBadgeCount(0);
+      }
+      return;
+    }
+
+    try {
+      isLoadingCartCountRef.current = true;
+      let totalCount = 0;
+
+      // First, try to load from backend if user and store are available
+      try {
+        const cart = await cartService.getByStoreAndOwner(storeId, userId);
+        if (cart && cart.items) {
+          totalCount = cart.items.reduce((sum: number, item: any) => sum + (item.qty || item.quantity || 0), 0);
+        }
+      } catch (backendError) {
+        // Fall back to storage if backend fails
+      }
+
+      // If backend didn't work or returned 0, try storage
+      if (totalCount === 0) {
+        const storageKey = `cart_${userId}_${storeId}`;
+        const cartData = await AsyncStorage.getItem(storageKey);
+        if (cartData) {
+          const parsed = JSON.parse(cartData);
+          const items = parsed.cartItems || parsed.items || [];
+          totalCount = items.reduce((sum: number, item: any) => sum + (item.quantity || item.qty || 0), 0);
+        }
+      }
+
+      // Only update if count changed to prevent unnecessary re-renders
+      if (lastCartCountRef.current !== totalCount) {
+        lastCartCountRef.current = totalCount;
+        setCartBadgeCount(totalCount);
+        
+        // Also update navigation params (access from closure, not dependencies)
+        try {
+          const cartRoute = state.routes.find((r: any) => r.name === 'cart');
+          if (cartRoute) {
+            (navigation as any).setParams({ badgeCount: totalCount });
+          }
+        } catch (err) {
+          // Ignore navigation errors
+        }
+      }
+    } catch (error) {
+      console.log('[BottomBar] Error loading cart count:', error);
+    } finally {
+      isLoadingCartCountRef.current = false;
+    }
+  }, []); // No dependencies - uses refs instead
+
   // Update activeTab when route changes
   useEffect(() => {
     setActiveTab(state.routes[state.index].name);
   }, [state.index]);
 
-  // Check route params to update badge counts dynamically
+  // Check route params to update badge counts dynamically (only for cart, not purchase history)
   useEffect(() => {
     const cartRoute = state.routes.find((r: any) => r.name === 'cart');
-    const purchaseRoute = state.routes.find((r: any) => r.name === 'purchase-history');
     
     if (cartRoute?.params && (cartRoute.params as any).badgeCount !== undefined) {
-      setCartBadgeCount((cartRoute.params as any).badgeCount);
-    }
-    if (purchaseRoute?.params && (purchaseRoute.params as any).badgeCount !== undefined) {
-      setPurchaseBadgeCount((purchaseRoute.params as any).badgeCount);
+      const newCount = (cartRoute.params as any).badgeCount;
+      // Only update if different to prevent loops
+      if (lastCartCountRef.current !== newCount) {
+        lastCartCountRef.current = newCount;
+        setCartBadgeCount(newCount);
+      }
     }
   }, [state.routes]);
+
+  // Load cart count on mount and when user/store changes (only once per user/store combo)
+  useEffect(() => {
+    // Clear any pending timeout
+    if (loadCartCountTimeoutRef.current) {
+      clearTimeout(loadCartCountTimeoutRef.current);
+    }
+
+    const { userId, storeId } = userStoreRef.current;
+    if (userId && storeId && !isLoadingCartCountRef.current) {
+      // Debounce to prevent rapid calls
+      loadCartCountTimeoutRef.current = setTimeout(() => {
+        loadCartCount();
+      }, 300);
+    }
+
+    return () => {
+      if (loadCartCountTimeoutRef.current) {
+        clearTimeout(loadCartCountTimeoutRef.current);
+      }
+    };
+  }, [user?._id, store?._id, loadCartCount]);
+
+  // Listen for app state changes to refresh cart count when app comes to foreground
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextAppState: AppStateStatus) => {
+      // When app comes to foreground, refresh cart count (only if not already loading)
+      const { userId, storeId } = userStoreRef.current;
+      if (nextAppState === 'active' && lastAppStateRef.current !== 'active' && userId && storeId && !isLoadingCartCountRef.current) {
+        // Clear any pending timeout
+        if (loadCartCountTimeoutRef.current) {
+          clearTimeout(loadCartCountTimeoutRef.current);
+        }
+        // Debounce to prevent rapid calls
+        loadCartCountTimeoutRef.current = setTimeout(() => {
+          loadCartCount();
+        }, 500);
+      }
+      lastAppStateRef.current = nextAppState;
+    });
+
+    return () => {
+      subscription.remove();
+      if (loadCartCountTimeoutRef.current) {
+        clearTimeout(loadCartCountTimeoutRef.current);
+      }
+    };
+  }, [loadCartCount]);
 
   const navItems = [
     { id: 'home', icon: 'home', iconOutline: 'home-outline', label: 'Home' },
     { id: 'inventory', icon: 'cube', iconOutline: 'cube-outline', label: 'Inventory' },
     { id: 'cart', icon: 'cart', iconOutline: 'cart-outline', label: 'Cart', badge: cartBadgeCount > 0 ? cartBadgeCount : undefined },
-    { id: 'purchase-history', icon: 'trending-up', iconOutline: 'trending-up-outline', label: 'Purchases', badge: purchaseBadgeCount > 0 ? purchaseBadgeCount : undefined },
+    { id: 'purchase-history', icon: 'trending-up', iconOutline: 'trending-up-outline', label: 'Purchases' },
     { id: 'profile', icon: 'person', iconOutline: 'person-outline', label: 'Profile' },
   ];
 

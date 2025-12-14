@@ -214,7 +214,7 @@ import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { styles } from './styles';
 import { useAuth } from '../../hooks/useAuth';
 import { session } from '../../services/utils';
-import { useSession } from '../../hooks/useSession';
+import { useSession } from '../../contexts/SessionContext';
 import { Alert, Platform, ActivityIndicator } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { userService } from '../../services';

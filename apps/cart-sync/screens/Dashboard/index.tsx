@@ -45,7 +45,7 @@ import { styles } from './styles';
 export default function SellerDashboard() {
   const feedback = useFeedback();
   const navigation = useNavigation<NavProp>();
-  const { user, store: authStore } = useAuth();
+  const { user, store: authStore, isLoading: authLoading } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -174,12 +174,19 @@ export default function SellerDashboard() {
     }
   };
 
+  const hasLoadedDataRef = useRef(false);
+  const lastStoreIdRef = useRef<string | null>(null);
+
   useEffect(() => {
-    // Fetch data when store is available
-    if (authStore?._id || user?._id) {
+    // Fetch data when store is available (only on initial load or store change)
+    const currentStoreId = authStore?._id || store?._id;
+    if (currentStoreId && currentStoreId !== lastStoreIdRef.current) {
+      lastStoreIdRef.current = currentStoreId;
+      hasLoadedDataRef.current = false;
       // Delay to show UI first
       setTimeout(() => {
         fetchDashboardData();
+        hasLoadedDataRef.current = true;
       }, 100);
     }
   }, [authStore?._id, user?._id]);
@@ -481,9 +488,26 @@ export default function SellerDashboard() {
     },
   ];
 
-  // Note: Removed authLoading check - UI loads first, data loads asynchronously
+  // Show loading state while auth is being checked
+  if (authLoading) {
+    return (
+      <View style={styles.container}>
+        <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+        <View style={styles.header}>
+          <View style={styles.headerLeft}>
+            <Text style={styles.headerTitle}>Dashboard</Text>
+            <Text style={styles.headerSubtitle}>Loading...</Text>
+          </View>
+        </View>
+        <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+          <ActivityIndicator size="large" color="#7C3AED" />
+          <Text style={[styles.emptyStateTitle, { marginTop: 16 }]}>Loading dashboard...</Text>
+        </View>
+      </View>
+    );
+  }
 
-  // Show error state if user is not available
+  // Show error state if user is not available (only after loading is complete)
   if (!user) {
     return (
       <View style={styles.container}>

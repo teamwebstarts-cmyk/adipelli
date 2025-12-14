@@ -56,9 +56,15 @@ const SearchInput = React.memo(({
   onChangeText: (text: string) => void; 
   placeholder: string;
 }) => {
-  const handleChange = useCallback((text: string) => {
-    onChangeText(text);
+  // Use ref to avoid dependency on onChangeText which might change
+  const onChangeTextRef = useRef(onChangeText);
+  useEffect(() => {
+    onChangeTextRef.current = onChangeText;
   }, [onChangeText]);
+
+  const handleChange = useCallback((text: string) => {
+    onChangeTextRef.current(text);
+  }, []); // No dependencies - stable function
 
   return (
     <TextInput
@@ -70,6 +76,7 @@ const SearchInput = React.memo(({
       blurOnSubmit={false}
       autoCorrect={false}
       autoCapitalize="none"
+      returnKeyType="search"
     />
   );
 });
@@ -94,9 +101,15 @@ const FormTextInput = React.memo(({
   keyboardType?: 'default' | 'numeric' | 'decimal-pad' | 'number-pad';
   textAlignVertical?: 'auto' | 'top' | 'bottom' | 'center';
 }) => {
-  const handleChange = useCallback((text: string) => {
-    onChangeText(text);
+  // Use ref to avoid dependency on onChangeText which might change
+  const onChangeTextRef = useRef(onChangeText);
+  useEffect(() => {
+    onChangeTextRef.current = onChangeText;
   }, [onChangeText]);
+
+  const handleChange = useCallback((text: string) => {
+    onChangeTextRef.current(text);
+  }, []); // No dependencies - stable function
 
   return (
     <TextInput
@@ -109,8 +122,9 @@ const FormTextInput = React.memo(({
       numberOfLines={numberOfLines}
       keyboardType={keyboardType}
       textAlignVertical={textAlignVertical}
-      blurOnSubmit={false}
+      blurOnSubmit={multiline ? false : true}
       autoCorrect={false}
+      returnKeyType={multiline ? "default" : "done"}
     />
   );
 });
@@ -169,7 +183,7 @@ const ProductStockInput = React.memo(({
 ProductStockInput.displayName = 'ProductStockInput';
 
 const InventoryManagement = () => {
-  const { user, store } = useAuth();
+  const { user, store, isLoading: authLoading } = useAuth();
   const [currentScreen, setCurrentScreen] = useState('list');
   const [viewMode, setViewMode] = useState('grid');
   const [searchQuery, setSearchQuery] = useState('');
@@ -924,8 +938,23 @@ const InventoryManagement = () => {
     setSelectedProduct(null);
   };
 
-  // Quick Stock Adjustment
-  const handleQuickStockUpdate = async (inventoryId: string, productId: string, adjustment: number) => {
+  // ScrollView ref to preserve scroll position
+  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollPositionRef = useRef(0);
+  const isUpdatingStockRef = useRef(false);
+
+  // Track scroll position
+  const handleScroll = useCallback((event: any) => {
+    if (!isUpdatingStockRef.current) {
+      scrollPositionRef.current = event.nativeEvent.contentOffset.y;
+    }
+  }, []);
+
+  // Quick Stock Adjustment - wrapped to preserve scroll position
+  const handleQuickStockUpdate = useCallback(async (inventoryId: string, productId: string, adjustment: number) => {
+    isUpdatingStockRef.current = true;
+    const savedScrollY = scrollPositionRef.current;
+
     try {
       setIsLoading(true);
       setError(null);
@@ -936,24 +965,56 @@ const InventoryManagement = () => {
       
       setIsLoading(false);
       
-      // Refresh inventory list in background
+      // Refresh inventory list in background and restore scroll position
       setTimeout(() => {
-        fetchInventory(false);
+        fetchInventory(false).then(() => {
+          // Restore scroll position after render
+          setTimeout(() => {
+            if (scrollViewRef.current && savedScrollY > 0) {
+              scrollViewRef.current.scrollTo({
+                y: savedScrollY,
+                animated: false
+              });
+            }
+            isUpdatingStockRef.current = false;
+          }, 100);
+        });
       }, 100);
     } catch (err: any) {
       console.error('[QuickStockUpdate] Error:', err);
       setError(err?.response?.data?.message || err?.message || 'Failed to update stock');
       Alert.alert('Error', err?.response?.data?.message || err?.message || 'Failed to update stock');
+      isUpdatingStockRef.current = false;
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [fetchInventory]);
 
 
   // Product List Screen
   const ProductListScreen = () => {
+    // Show loading state while auth is being checked
+    if (authLoading) {
+      return (
+        <View style={styles.container}>
+          <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+          <View style={styles.header}>
+            <View style={styles.headerContent}>
+              <View>
+                <Text style={styles.headerTitle}>Inventory</Text>
+                <Text style={styles.headerSubtitle}>Loading...</Text>
+              </View>
+            </View>
+          </View>
+          <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+            <ActivityIndicator size="large" color="#7C3AED" />
+            <Text style={[styles.emptyStateTitle, { marginTop: 16 }]}>Loading inventory...</Text>
+          </View>
+        </View>
+      );
+    }
 
-    // Show error state if user or store is not available
+    // Show error state if user or store is not available (only after loading is complete)
     if (!user || !store) {
       return (
         <View style={styles.container}>
@@ -1064,10 +1125,13 @@ const InventoryManagement = () => {
       </View>
 
       <ScrollView 
+        ref={scrollViewRef}
         style={styles.productList}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.productListContent}
         keyboardShouldPersistTaps="handled"
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
         refreshControl={
           <RefreshControl 
             refreshing={isRefreshing} 

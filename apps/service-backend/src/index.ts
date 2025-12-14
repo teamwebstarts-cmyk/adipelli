@@ -1,5 +1,6 @@
 import express, { Request, Response, NextFunction } from "express";
 import cors from "cors";
+import helmet from "helmet";
 import logger from "./utils/src/logger";
 import { connectDB } from "./database/src";
 import { Exception } from "./utils/src/exception";
@@ -14,18 +15,56 @@ if (!DEFAULT_CLIENT_URL) {
     process.exit(1);
 }
 
+// Production environment check
+const NODE_ENV = process.env.NODE_ENV || "development";
+const isProduction = NODE_ENV === "production";
+
+if (isProduction) {
+    logger.info("Running in PRODUCTION mode");
+    // Validate required production environment variables
+    const requiredProdVars = ["MONGO_PROD_URI", "AUTH_JWT_SECRET", "CLIENT_URL"];
+    const missingVars = requiredProdVars.filter(varName => !process.env[varName]);
+    if (missingVars.length > 0) {
+        logger.error(`Missing required production environment variables: ${missingVars.join(", ")}`);
+        process.exit(1);
+    }
+} else {
+    logger.info(`Running in ${NODE_ENV.toUpperCase()} mode`);
+}
 
 const app = express();
 
-// CORS configuration - Allow all origins for development
-app.use(cors({
-  origin: true, // Allow any origin (for development)
-  credentials: true, // Allow credentials (cookies, auth headers)
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+// Security headers with Helmet
+app.use(helmet({
+    contentSecurityPolicy: isProduction ? undefined : false, // Disable in dev for easier debugging
+    crossOriginEmbedderPolicy: false, // Allow embedding if needed
 }));
 
-app.use(express.json());
+// CORS configuration - Environment-based
+const getAllowedOrigins = (): string[] | boolean => {
+    if (isProduction) {
+        // In production, use specific allowed origins
+        const allowedOriginsEnv = process.env.ALLOWED_ORIGINS;
+        if (allowedOriginsEnv) {
+            return allowedOriginsEnv.split(",").map(origin => origin.trim());
+        }
+        // Fallback to CLIENT_URL if ALLOWED_ORIGINS not set
+        return [DEFAULT_CLIENT_URL];
+    }
+    // In development, allow all origins
+    return true;
+};
+
+app.use(cors({
+    origin: getAllowedOrigins(),
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+}));
+
+// Request size limits
+app.use(express.json({ limit: '10mb' })); // 10MB limit for JSON payloads
+app.use(express.urlencoded({ extended: true, limit: '10mb' })); // 10MB limit for URL-encoded payloads
 
 // Connect to the database
 connectDB()
@@ -73,6 +112,26 @@ app.use(errorHandler);
 // Start the server
 const PORT = config("PORT") || 8000;
 app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
-  console.log(`Backend is now accessible at http://192.168.1.8:${PORT}/api/v1/`);
+  logger.info(`Server running on http://localhost:${PORT}`);
+  if (!isProduction) {
+    // Only log local network IP in development
+    const os = require('os');
+    const networkInterfaces = os.networkInterfaces();
+    let localIP = 'localhost';
+    for (const interfaceName in networkInterfaces) {
+      const addresses = networkInterfaces[interfaceName];
+      if (addresses) {
+        for (const addr of addresses) {
+          if (addr.family === 'IPv4' && !addr.internal) {
+            localIP = addr.address;
+            break;
+          }
+        }
+        if (localIP !== 'localhost') break;
+      }
+    }
+    logger.info(`Backend is accessible at http://${localIP}:${PORT}/api/v1/`);
+  } else {
+    logger.info(`Backend API available at /api/v1/`);
+  }
 });

@@ -1,5 +1,6 @@
 import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, SafeAreaView, StatusBar, Platform, ActivityIndicator, Alert, Modal, RefreshControl } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, StatusBar, Platform, ActivityIndicator, Alert, Modal, RefreshControl, AppState, AppStateStatus } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { Plus, Minus, ShoppingCart, Check, X, AlertCircle, ArrowLeft, Search, Package, Clock, Grid3x3, List, ChevronRight, TrendingUp, Filter } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -23,9 +24,15 @@ const SearchInput = React.memo(({
   onChangeText: (text: string) => void; 
   placeholder: string;
 }) => {
-  const handleChange = useCallback((text: string) => {
-    onChangeText(text);
+  // Use ref to avoid dependency on onChangeText which might change
+  const onChangeTextRef = useRef(onChangeText);
+  useEffect(() => {
+    onChangeTextRef.current = onChangeText;
   }, [onChangeText]);
+
+  const handleChange = useCallback((text: string) => {
+    onChangeTextRef.current(text);
+  }, []); // No dependencies - stable function
 
   return (
     <TextInput
@@ -37,6 +44,7 @@ const SearchInput = React.memo(({
       blurOnSubmit={false}
       autoCorrect={false}
       autoCapitalize="none"
+      returnKeyType="search"
     />
   );
 });
@@ -64,6 +72,9 @@ const SelfCartSystem = () => {
   const [error, setError] = useState<string | null>(null);
   const scrollViewRef = useRef(null);
   const hasLoadedShoppingModeRef = useRef(false);
+  const isLoadingCartRef = useRef(false);
+  const lastSavedCartRef = useRef<string>('');
+  const isInShoppingModeRef = useRef(false);
 
   // Calculate total cart items count (memoized to prevent recalculation)
   const totalCartItems = useMemo(() => {
@@ -109,6 +120,8 @@ const SelfCartSystem = () => {
       setAvailableProducts([]);
       if (isRefresh) {
         setIsRefreshing(false);
+      } else {
+        setIsLoading(false);
       }
       return;
     }
@@ -127,6 +140,10 @@ const SelfCartSystem = () => {
       if (!inventory || !inventory.products || inventory.products.length === 0) {
         console.log('[Cart] No products found in inventory');
         setAvailableProducts([]);
+        // Reset refreshing state before returning
+        if (isRefresh) {
+          setIsRefreshing(false);
+        }
         return;
       }
 
@@ -158,7 +175,11 @@ const SelfCartSystem = () => {
       setError(err?.response?.data?.message || err?.message || 'Failed to load products');
       setAvailableProducts([]);
     } finally {
+      // Always reset both loading states
       setIsLoading(false);
+      if (isRefresh) {
+        setIsRefreshing(false);
+      }
     }
   }, [store?._id]);
 
@@ -199,16 +220,81 @@ const SelfCartSystem = () => {
     } catch (err) {
       console.error('[Cart] Error saving cart to storage:', err);
     }
-  }, [cartItems, currentCartId, getCartStorageKey]);
+  }, [getCartStorageKey]); // Remove cartItems and currentCartId from deps - they're passed as params or accessed via closure
 
   // Load cart from local storage
   const loadCartFromStorage = useCallback(async () => {
+    // Prevent multiple simultaneous calls
+    if (isLoadingCartRef.current) {
+      return;
+    }
+    
     const storageKey = getCartStorageKey();
-    if (!storageKey) {
+    if (!storageKey || !user?._id || !store?._id) {
       return;
     }
 
+    isLoadingCartRef.current = true;
     try {
+      // First try to load from backend to get latest data
+      try {
+        const cart = await cartService.getByStoreAndOwner(store._id, user._id);
+        // Skip loading if cart is marked as completed (purchase was saved)
+        if (cart && cart.metadata?.completed) {
+          console.log('[Cart] Cart is marked as completed, skipping load');
+          // Clear local storage if cart is completed
+          try {
+            await AsyncStorage.removeItem(storageKey);
+          } catch (clearErr) {
+            console.error('[Cart] Error clearing completed cart from storage:', clearErr);
+          }
+          setCartItems([]);
+          setCurrentCartId(null);
+          return;
+        }
+        if (cart && cart.items && cart.items.length > 0) {
+          console.log('[Cart] Loaded cart from backend:', {
+            itemsCount: cart.items.length,
+            cartId: cart._id
+          });
+          const mappedItems = cart.items.map((item: any) => {
+            // Handle populated productId (object) or string ID
+            const productDetails = typeof item.productId === 'object' && item.productId !== null 
+              ? item.productId 
+              : {};
+            const productId = typeof item.productId === 'string' 
+              ? item.productId 
+              : (item.productId?._id || item.productId);
+            
+            return {
+              id: item._id || item.id,
+              productId: productId,
+              quantity: item.qty || item.quantity || 0,
+              name: productDetails.name || item.snapshot?.name || 'Unknown Product',
+              price: productDetails.price || item.snapshot?.price || 0,
+              category: productDetails.category || item.snapshot?.category || '',
+              sku: productDetails.skuOrUPC || productDetails.sku || item.snapshot?.sku || '',
+              brand: productDetails.brand || '',
+            };
+          });
+          setCartItems(mappedItems);
+          if (cart._id) {
+            setCurrentCartId(cart._id);
+          }
+          // Update storage with latest data (directly, not using saveCartToStorage to avoid dependency loop)
+          const cartData = {
+            cartItems: mappedItems,
+            currentCartId: cart._id,
+            timestamp: Date.now()
+          };
+          await AsyncStorage.setItem(storageKey, JSON.stringify(cartData));
+          return;
+        }
+      } catch (backendErr) {
+        console.log('[Cart] Backend cart not found, loading from storage');
+      }
+
+      // Fallback to storage if backend doesn't have cart
       const storedData = await AsyncStorage.getItem(storageKey);
       if (storedData) {
         const cartData = JSON.parse(storedData);
@@ -218,8 +304,7 @@ const SelfCartSystem = () => {
           storageKey
         });
         
-        if (cartData.cartItems && Array.isArray(cartData.cartItems)) {
-          // Always load from storage if we have data (don't check current cartItems length)
+        if (cartData.cartItems && Array.isArray(cartData.cartItems) && cartData.cartItems.length > 0) {
           setCartItems(cartData.cartItems);
         }
         if (cartData.currentCartId) {
@@ -227,11 +312,16 @@ const SelfCartSystem = () => {
         }
       } else {
         console.log('[Cart] No cart data found in storage for key:', storageKey);
+        // Clear cart if no data found
+        setCartItems([]);
+        setCurrentCartId(null);
       }
     } catch (err) {
       console.error('[Cart] Error loading cart from storage:', err);
+    } finally {
+      isLoadingCartRef.current = false;
     }
-  }, [getCartStorageKey]);
+  }, [getCartStorageKey, user?._id, store?._id]);
 
   // Clear cart from local storage
   const clearCartFromStorage = useCallback(async () => {
@@ -245,89 +335,40 @@ const SelfCartSystem = () => {
     }
   }, [getCartStorageKey]);
 
-  // Storage key for shopping mode persistence (per user/store combination)
-  const getShoppingModeStorageKey = useCallback(() => {
-    if (!user?._id || !store?._id) return null;
-    return `shopping_mode_${user._id}_${store._id}`;
-  }, [user?._id, store?._id]);
-
-  // Save shopping mode progress to local storage
-  const saveShoppingModeToStorage = useCallback(async (itemsToSave?: any[]) => {
-    const storageKey = getShoppingModeStorageKey();
-    if (!storageKey) {
-      return;
+  // Load shopping items from backend cart (sync with database)
+  const loadShoppingItemsFromCart = useCallback(async (cart: any): Promise<any[]> => {
+    if (!cart || !cart.items || !Array.isArray(cart.items) || cart.items.length === 0) {
+      return [];
     }
 
-    try {
-      // Use provided items or fall back to current state
-      const items = itemsToSave !== undefined ? itemsToSave : shoppingItems;
+    return cart.items.map((item: any) => {
+      // Handle populated productId (object) or string ID
+      const productDetails = typeof item.productId === 'object' && item.productId !== null 
+        ? item.productId 
+        : {};
+      const productId = typeof item.productId === 'string' 
+        ? item.productId 
+        : (item.productId?._id || item.productId);
       
-      // Only save if we have items
-      if (!items || items.length === 0) {
-        return;
-      }
+      // Map cart item status to UI status
+      const uiStatus = mapCartToUIStatus(item.status || CartItemStatus.PENDING);
+      // takenQuantity is the qty when status is TAKEN, otherwise 0
+      const takenQuantity = item.status === CartItemStatus.TAKEN ? (item.qty || 0) : 0;
       
-      const shoppingData = {
-        shoppingItems: items,
-        timestamp: Date.now()
+      return {
+        id: item._id || item.id || productId,
+        productId: productId,
+        quantity: item.qty || item.quantity || 0,
+        name: productDetails.name || 'Unknown Product',
+        price: productDetails.price || 0,
+        category: productDetails.category || '',
+        sku: productDetails.skuOrUPC || productDetails.sku || '',
+        brand: productDetails.brand || '',
+        status: uiStatus,
+        takenQuantity: takenQuantity,
       };
-      // Save asynchronously without blocking
-      AsyncStorage.setItem(storageKey, JSON.stringify(shoppingData)).catch((err) => {
-        console.error('[ShoppingMode] Error saving shopping mode to storage:', err);
-      });
-      console.log('[ShoppingMode] Saved shopping mode to storage:', {
-        itemsCount: items.length,
-        storageKey
-      });
-    } catch (err) {
-      console.error('[ShoppingMode] Error saving shopping mode to storage:', err);
-    }
-  }, [getShoppingModeStorageKey]);
-
-  // Load shopping mode progress from local storage
-  const loadShoppingModeFromStorage = useCallback(async (): Promise<boolean> => {
-    const storageKey = getShoppingModeStorageKey();
-    if (!storageKey) {
-      return false;
-    }
-
-    try {
-      const storedData = await AsyncStorage.getItem(storageKey);
-      if (storedData) {
-        const shoppingData = JSON.parse(storedData);
-        console.log('[ShoppingMode] Loading shopping mode from storage:', {
-          itemsCount: shoppingData.shoppingItems?.length || 0,
-          storageKey
-        });
-        
-        if (shoppingData.shoppingItems && Array.isArray(shoppingData.shoppingItems) && shoppingData.shoppingItems.length > 0) {
-          // Use setTimeout to prevent blocking UI
-          setTimeout(() => {
-            setShoppingItems(shoppingData.shoppingItems);
-          }, 0);
-          return true; // Indicate that data was loaded
-        }
-      } else {
-        console.log('[ShoppingMode] No shopping mode data found in storage for key:', storageKey);
-      }
-    } catch (err) {
-      console.error('[ShoppingMode] Error loading shopping mode from storage:', err);
-    }
-    return false; // Indicate that no data was loaded
-  }, [getShoppingModeStorageKey]);
-
-  // Clear shopping mode from local storage
-  const clearShoppingModeFromStorage = useCallback(async () => {
-    const storageKey = getShoppingModeStorageKey();
-    if (!storageKey) return;
-
-    try {
-      await AsyncStorage.removeItem(storageKey);
-      console.log('[ShoppingMode] Cleared shopping mode from storage');
-    } catch (err) {
-      console.error('[ShoppingMode] Error clearing shopping mode from storage:', err);
-    }
-  }, [getShoppingModeStorageKey]);
+    });
+  }, []);
 
   // Load cart from storage when component mounts or when user/store becomes available
   useEffect(() => {
@@ -339,23 +380,76 @@ const SelfCartSystem = () => {
     }
   }, [user?._id, store?._id, loadCartFromStorage]);
 
-  // Load cart when screen is focused
+  // Listen for app state changes to refresh cart count when app comes to foreground
+  const lastAppStateRef = useRef<AppStateStatus>(AppState.currentState);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextAppState: AppStateStatus) => {
+      // Only reload if actually transitioning from background to active
+      if (nextAppState === 'active' && lastAppStateRef.current !== 'active' && user?._id && store?._id && !isLoadingCartRef.current) {
+        // Reload cart from storage when app comes to foreground
+        console.log('[Cart] App came to foreground, reloading cart');
+        loadCartFromStorage();
+        // Also update navigation params with current cart count
+        const currentCount = cartItems.reduce((sum, item) => sum + (item.quantity || 0), 0);
+        if (currentCount > 0) {
+          try {
+            (navigation as any).setParams({ badgeCount: currentCount });
+          } catch (error) {
+            // Ignore navigation errors
+          }
+        }
+      }
+      lastAppStateRef.current = nextAppState;
+    });
+
+    return () => {
+      subscription.remove();
+    };
+  }, [user?._id, store?._id, loadCartFromStorage, cartItems, navigation]);
+
+  const hasLoadedCartRef = useRef(false);
+  const lastCartKeyRef = useRef<string | null>(null);
+
+  // Load cart when screen is focused (only if needed)
   useFocusEffect(
     useCallback(() => {
       if (user?._id && store?._id) {
-        loadCartFromStorage();
+        const cartKey = `${user._id}_${store._id}`;
+        // Only load if cart key changed or hasn't been loaded yet
+        if (cartKey !== lastCartKeyRef.current || !hasLoadedCartRef.current) {
+          lastCartKeyRef.current = cartKey;
+          loadCartFromStorage();
+          hasLoadedCartRef.current = true;
+        }
       }
     }, [user?._id, store?._id, loadCartFromStorage])
   );
 
   // Save cart whenever it changes (with a small delay to ensure state is updated)
+  // Only save if cart actually changed to prevent loops
   useEffect(() => {
-    if (user?._id && store?._id && cartItems.length >= 0) {
-      // Use setTimeout to ensure state has been updated
-      const timeoutId = setTimeout(() => {
-        saveCartToStorage();
-      }, 100);
-      return () => clearTimeout(timeoutId);
+    // Don't save if we're in shopping mode - it will cause loops
+    if (isInShoppingModeRef.current) {
+      return;
+    }
+    
+    if (user?._id && store?._id && cartItems.length >= 0 && !isLoadingCartRef.current) {
+      // Create a hash of cart items to detect actual changes
+      const cartHash = JSON.stringify({
+        items: cartItems.map(item => ({ id: item.id, quantity: item.quantity })),
+        cartId: currentCartId
+      });
+      
+      // Only save if cart actually changed
+      if (cartHash !== lastSavedCartRef.current) {
+        lastSavedCartRef.current = cartHash;
+        // Use setTimeout to ensure state has been updated
+        const timeoutId = setTimeout(() => {
+          // Pass current values explicitly to avoid closure issues
+          saveCartToStorage(cartItems, currentCartId);
+        }, 300); // Increased delay to debounce
+        return () => clearTimeout(timeoutId);
+      }
     }
   }, [cartItems, currentCartId, saveCartToStorage, user?._id, store?._id]);
 
@@ -428,15 +522,22 @@ const SelfCartSystem = () => {
         // Update local state with cart items if cart was found
         if (cart.items && cart.items.length > 0) {
           const mappedItems = cart.items.map((cartItem: any) => {
-            const productDetails = (cartItem as any).productId || {}; // Populated product
+            // Handle populated productId (object) or string ID
+            const productDetails = typeof cartItem.productId === 'object' && cartItem.productId !== null 
+              ? cartItem.productId 
+              : {};
+            const productId = typeof cartItem.productId === 'string' 
+              ? cartItem.productId 
+              : (cartItem.productId?._id || cartItem.productId);
+            
             return {
-              id: productDetails._id || cartItem.productId,
-              productId: productDetails._id || cartItem.productId,
+              id: productId,
+              productId: productId,
               name: productDetails.name || 'Unknown Product',
               price: productDetails.price || 0,
               category: productDetails.category || '',
               brand: productDetails.brand || '',
-              sku: productDetails.skuOrUPC || '',
+              sku: productDetails.skuOrUPC || productDetails.sku || '',
               quantity: cartItem.qty || 1,
               status: cartItem.status || CartItemStatus.PENDING,
             };
@@ -600,9 +701,11 @@ const SelfCartSystem = () => {
 
       // Ensure cart exists - get or create for this storeId/ownerId
       let cartId = currentCartId;
+      let cart = null;
+      
       if (!cartId) {
         // Try to get existing cart first
-        let cart = await cartService.getByStoreAndOwner(store._id, user._id);
+        cart = await cartService.getByStoreAndOwner(store._id, user._id);
         
         if (!cart || !cart._id) {
           // Create new cart if it doesn't exist
@@ -622,22 +725,56 @@ const SelfCartSystem = () => {
         }
         cartId = cart._id || '';
         setCurrentCartId(cartId);
+      } else {
+        // Sync with backend to get latest cart items
+        try {
+          cart = await cartService.get(cartId);
+        } catch (err) {
+          console.error('[Cart] Error fetching cart for sync:', err);
+          // Fallback to getting by store and owner
+          cart = await cartService.getByStoreAndOwner(store._id, user._id);
+          if (cart && cart._id) {
+            cartId = cart._id;
+            setCurrentCartId(cartId);
+          }
+        }
       }
 
-      // Convert cart items to shopping items
-      // First try to load saved shopping mode progress
-      const hasSavedProgress = await loadShoppingModeFromStorage();
-      
-      // If no saved progress exists, start fresh from cart items
-      if (!hasSavedProgress) {
-        setShoppingItems(cartItems.map(item => ({
-          ...item,
-          status: 'unmarked',
-          takenQuantity: 0
-        })));
-      } else {
-        console.log('[ShoppingMode] Restored shopping mode progress from storage');
+      // Sync local cart items with backend cart
+      if (cart && cart.items && Array.isArray(cart.items) && cart.items.length > 0) {
+        const mappedItems = cart.items.map((item: any) => {
+          // Handle populated productId (object) or string ID
+          const productDetails = typeof item.productId === 'object' && item.productId !== null 
+            ? item.productId 
+            : {};
+          const productId = typeof item.productId === 'string' 
+            ? item.productId 
+            : (item.productId?._id || item.productId);
+          
+          return {
+            id: item._id || item.id || productId,
+            productId: productId,
+            quantity: item.qty || item.quantity || 0,
+            name: productDetails.name || 'Unknown Product',
+            price: productDetails.price || 0,
+            category: productDetails.category || '',
+            sku: productDetails.skuOrUPC || productDetails.sku || '',
+            brand: productDetails.brand || '',
+          };
+        });
+        setCartItems(mappedItems);
+        // Save synced items to storage
+        await saveCartToStorage(mappedItems, cartId);
       }
+
+      // Convert cart items to shopping items - load from backend cart
+      if (cart) {
+        const shoppingItemsFromCart = await loadShoppingItemsFromCart(cart);
+        setShoppingItems(shoppingItemsFromCart);
+        console.log('[ShoppingMode] Loaded shopping items from backend cart:', shoppingItemsFromCart.length);
+      }
+      // Set flag to prevent save effect from running in shopping mode
+      isInShoppingModeRef.current = true;
       setShowCartView(false);
       setCurrentScreen('shopping');
     } catch (err: any) {
@@ -649,85 +786,72 @@ const SelfCartSystem = () => {
     }
   };
 
-  const updateItemStatus = async (id: string, status: string) => {
-    try {
-      setIsLoading(true);
-      setError(null);
+  const updateItemStatus = useCallback((id: string, status: string) => {
+    // Don't set loading state - it blocks UI interactions
+    setError(null);
 
-      const item = shoppingItems.find(i => i.id === id);
-      if (currentCartId && item?.productId) {
+    // Use functional update to get latest state - immediate UI update
+    setShoppingItems(prevItems => {
+      const item = prevItems.find(i => i.id === id);
+      if (!item) {
+        console.warn('[ShoppingMode] Item not found:', id);
+        return prevItems;
+      }
+      
+      const updatedItems = prevItems.map(shoppingItem =>
+        shoppingItem.id === id ? { ...shoppingItem, status } : shoppingItem
+      );
+      
+      // Update via API (non-blocking) - fire and forget
+      if (currentCartId && item.productId) {
         const cartStatus = mapUIToCartStatus(status);
-        await cartService.updateItem(currentCartId, item.productId, {
+        cartService.updateItem(currentCartId, item.productId, {
           status: cartStatus
+        }).catch((err: any) => {
+          console.error('Error updating item status via API:', err);
+          setError(err?.response?.data?.message || err?.message || 'Failed to update item status');
         });
       }
-
-      const updatedItems = shoppingItems.map(shoppingItem =>
-        shoppingItem.id === id ? { ...shoppingItem, status } : shoppingItem
-      );
-      setShoppingItems(updatedItems);
-      // Save to storage (non-blocking)
-      saveShoppingModeToStorage(updatedItems);
-    } catch (err: any) {
-      console.error('Error updating item status:', err);
-      setError(err?.response?.data?.message || err?.message || 'Failed to update item status');
-      // Still update local state
-      const updatedItems = shoppingItems.map(shoppingItem =>
-        shoppingItem.id === id ? { ...shoppingItem, status } : shoppingItem
-      );
-      setShoppingItems(updatedItems);
-      // Save to storage even on error (non-blocking)
-      saveShoppingModeToStorage(updatedItems);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const updateTakenQuantity = async (id: string, delta: number) => {
-    try {
-      setIsLoading(true);
-      setError(null);
-
-      const item = shoppingItems.find(i => i.id === id);
-      if (!item) return;
-
-      const newTaken = Math.max(0, Math.min(item.quantity, item.takenQuantity + delta));
       
-      // Update via API if cart exists
+      return updatedItems;
+    });
+  }, [currentCartId]);
+
+  const updateTakenQuantity = useCallback((id: string, delta: number) => {
+    // Don't set loading state - it blocks UI interactions
+    setError(null);
+
+    // Use functional update to get latest state - immediate UI update
+    setShoppingItems(prevItems => {
+      const item = prevItems.find(i => i.id === id);
+      if (!item) {
+        console.warn('[ShoppingMode] Item not found for quantity update:', id);
+        return prevItems;
+      }
+
+      const newTaken = Math.max(0, Math.min(item.quantity, (item.takenQuantity || 0) + delta));
+      
+      const updatedItems = prevItems.map(shoppingItem => {
+        if (shoppingItem.id === id) {
+          return { ...shoppingItem, takenQuantity: newTaken };
+        }
+        return shoppingItem;
+      });
+      
+      // Update via API if cart exists (non-blocking) - fire and forget
       if (currentCartId && item.productId) {
-        await cartService.updateItem(currentCartId, item.productId, {
+        cartService.updateItem(currentCartId, item.productId, {
           qty: newTaken,
           status: newTaken > 0 ? CartItemStatus.TAKEN : CartItemStatus.PENDING
+        }).catch((err: any) => {
+          console.error('Error updating taken quantity via API:', err);
+          setError(err?.response?.data?.message || err?.message || 'Failed to update quantity');
         });
       }
-
-      const updatedItems = shoppingItems.map(shoppingItem => {
-        if (shoppingItem.id === id) {
-          return { ...shoppingItem, takenQuantity: newTaken };
-        }
-        return shoppingItem;
-      });
-      setShoppingItems(updatedItems);
-      // Save to storage (non-blocking)
-      saveShoppingModeToStorage(updatedItems);
-    } catch (err: any) {
-      console.error('Error updating taken quantity:', err);
-      setError(err?.response?.data?.message || err?.message || 'Failed to update quantity');
-      // Still update local state
-      const updatedItems = shoppingItems.map(shoppingItem => {
-        if (shoppingItem.id === id) {
-          const newTaken = Math.max(0, Math.min(shoppingItem.quantity, shoppingItem.takenQuantity + delta));
-          return { ...shoppingItem, takenQuantity: newTaken };
-        }
-        return shoppingItem;
-      });
-      setShoppingItems(updatedItems);
-      // Save to storage even on error (non-blocking)
-      saveShoppingModeToStorage(updatedItems);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+      
+      return updatedItems;
+    });
+  }, [currentCartId]);
 
   const proceedToCheckout = () => {
     setCurrentScreen('checkout');
@@ -783,15 +907,23 @@ const SelfCartSystem = () => {
         taxRate: 0,
       });
 
-      // Update cart metadata to mark as completed
+      // Clear cart items from backend before resetting
       if (currentCartId) {
-        await cartService.update(currentCartId, {
-          metadata: {
-            lastSyncedAt: new Date(),
-            completed: true,
-            purchaseId: purchase._id,
-          }
-        });
+        try {
+          // Clear all items from backend cart
+          await cartService.clearItems(currentCartId);
+          // Update cart metadata to mark as completed
+          await cartService.update(currentCartId, {
+            metadata: {
+              lastSyncedAt: new Date(),
+              completed: true,
+              purchaseId: purchase._id,
+            }
+          });
+        } catch (clearErr) {
+          console.error('[Cart] Error clearing cart items from backend:', clearErr);
+          // Continue even if clearing fails - we'll still reset local state
+        }
       }
 
       Alert.alert('Success', 'Purchase saved successfully!', [
@@ -799,13 +931,15 @@ const SelfCartSystem = () => {
           text: 'OK',
           onPress: async () => {
             // Reset cart and return to create screen
+            isInShoppingModeRef.current = false;
             setCurrentScreen('create');
             setCartItems([]);
             setShoppingItems([]);
             setCurrentCartId(null);
-            // Clear cart and shopping mode from storage
+            // Clear cart from storage
             await clearCartFromStorage();
-            await clearShoppingModeFromStorage();
+            // Reset the last saved cart hash to prevent reloading
+            lastSavedCartRef.current = '';
           }
         }
       ]);
@@ -825,23 +959,23 @@ const SelfCartSystem = () => {
       if (currentCartId) {
         await cartService.clearItems(currentCartId);
       }
+      isInShoppingModeRef.current = false;
       setCurrentScreen('create');
       setCartItems([]);
       setShoppingItems([]);
       setCurrentCartId(null);
-      // Clear cart and shopping mode from storage
+      // Clear cart from storage
       await clearCartFromStorage();
-      await clearShoppingModeFromStorage();
     } catch (err: any) {
       console.error('Error reordering:', err);
-      // Still reset UI even if API fails
+        // Still reset UI even if API fails
+      isInShoppingModeRef.current = false;
       setCurrentScreen('create');
       setCartItems([]);
       setShoppingItems([]);
       setCurrentCartId(null);
-      // Clear cart and shopping mode from storage even on error
+      // Clear cart from storage even on error
       await clearCartFromStorage();
-      await clearShoppingModeFromStorage();
     } finally {
       setIsLoading(false);
     }
@@ -941,7 +1075,7 @@ const SelfCartSystem = () => {
               refreshControl={
                 <RefreshControl 
                   refreshing={isRefreshing} 
-                  onRefresh={() => {/* Refresh cart if needed */}} 
+                  onRefresh={() => fetchInventoryProducts(true)} 
                   colors={['#7C3AED']}
                   tintColor="#7C3AED"
                 />
@@ -1101,6 +1235,27 @@ const SelfCartSystem = () => {
       );
     }
 
+    // Show loading state while auth is being checked
+    if (authLoading) {
+      return (
+        <View style={styles.container}>
+          <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+          <View style={styles.header}>
+            <View style={styles.headerContent}>
+              <View style={styles.headerLeft}>
+                <Text style={styles.headerTitle}>Self Cart</Text>
+                <Text style={styles.headerSubtitle}>Loading...</Text>
+              </View>
+            </View>
+          </View>
+          <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+            <ActivityIndicator size="large" color="#7C3AED" />
+            <Text style={[styles.emptyStateTitle, { marginTop: 16 }]}>Loading cart...</Text>
+          </View>
+        </View>
+      );
+    }
+
     // Show error state if user or store is not available (only after loading is complete)
     if (!user || !store) {
       return (
@@ -1144,6 +1299,12 @@ const SelfCartSystem = () => {
                   : `${availableProducts.length} products available`}
               </Text>
             </View>
+            <TouchableOpacity 
+            style={styles.quickActionButton}
+            onPress={() => setSearchQuery('')}
+          >
+            <Package color="#FFF" size={24} />
+          </TouchableOpacity>
           </View>
         </View>
 
@@ -1195,6 +1356,14 @@ const SelfCartSystem = () => {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContentContainer}
         keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl 
+            refreshing={isRefreshing} 
+            onRefresh={() => fetchInventoryProducts(true)} 
+            colors={['#7C3AED']}
+            tintColor="#7C3AED"
+          />
+        }
       >
         {/* Catalog Section */}
         <View style={styles.section}>
@@ -1325,27 +1494,21 @@ const SelfCartSystem = () => {
 
   // Shopping Mode Screen
   const ShoppingModeScreen = () => {
-    // Load shopping mode progress once when screen is displayed
-    useFocusEffect(
-      useCallback(() => {
-        if (user?._id && store?._id && !hasLoadedShoppingModeRef.current) {
-          hasLoadedShoppingModeRef.current = true;
-          // Load asynchronously to prevent blocking UI
-          setTimeout(() => {
-            loadShoppingModeFromStorage();
-          }, 100);
-        }
-        
-        return () => {
-          // Reset ref when screen loses focus
-          hasLoadedShoppingModeRef.current = false;
-        };
-      }, [user?._id, store?._id])
-    );
-
-    const totalItems = shoppingItems.reduce((sum, item) => sum + item.takenQuantity, 0);
-    const checkedItems = shoppingItems.filter(item => item.status !== 'unmarked').length;
-    const progress = shoppingItems.length > 0 ? (checkedItems / shoppingItems.length) * 100 : 0;
+    // Set shopping mode flag when component mounts
+    useEffect(() => {
+      isInShoppingModeRef.current = true;
+      return () => {
+        // Reset flag when component unmounts
+        isInShoppingModeRef.current = false;
+      };
+    }, []);
+    // Memoize calculations to prevent expensive recalculations on every render
+    const { totalItems, checkedItems, progress } = useMemo(() => {
+      const total = shoppingItems.reduce((sum, item) => sum + (item.takenQuantity || 0), 0);
+      const checked = shoppingItems.filter(item => item.status !== 'unmarked').length;
+      const prog = shoppingItems.length > 0 ? (checked / shoppingItems.length) * 100 : 0;
+      return { totalItems: total, checkedItems: checked, progress: prog };
+    }, [shoppingItems]);
 
     return (
       <View style={styles.container}>
@@ -1356,7 +1519,11 @@ const SelfCartSystem = () => {
           <View style={styles.headerContent}>
             <TouchableOpacity 
               style={styles.backButton}
-              onPress={() => setCurrentScreen('create')}
+              onPress={() => {
+                // Reset shopping mode flag when leaving shopping mode
+                isInShoppingModeRef.current = false;
+                setCurrentScreen('create');
+              }}
             >
               <ArrowLeft color="#FFF" size={24} />
             </TouchableOpacity>

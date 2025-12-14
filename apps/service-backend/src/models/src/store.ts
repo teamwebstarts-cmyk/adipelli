@@ -25,7 +25,7 @@ const RatingSchema = new Schema({
 const StoreSchema: Schema<_Store> = new Schema<_Store>(
   {
     _id: { type: Schema.Types.ObjectId, auto: true },
-    ownerId: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
+    ownerId: { type: Schema.Types.ObjectId, ref: "User", required: true },
     name: { type: String, required: true, index: true },
     category: { type: String },
     description: { type: String },

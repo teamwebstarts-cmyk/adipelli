@@ -119,7 +119,6 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  
   progressContainer: {
     paddingTop: 16,
     marginTop: 0,
@@ -460,12 +459,6 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     marginRight: 12,
   },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-
   // Cart Modal (Old - Keep for reference)
   modalOverlay: {
     position: 'absolute',

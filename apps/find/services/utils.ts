@@ -57,8 +57,15 @@ class Session {
                 try {
                     await sessionService.remove();
                     console.log("[Session] Session removed from server");
-                } catch (error) {
-                    console.error("[Session] Error removing session:", error);
+                } catch (error: any) {
+                    // 401 errors are expected when session is already expired/invalid
+                    // Silently handle them without showing to UI
+                    if (error?.response?.status === 401) {
+                        console.log("[Session] Session already expired/invalid, skipping server removal");
+                    } else {
+                        // Only log non-401 errors, but don't propagate them
+                        console.warn("[Session] Error removing session (non-critical):", error?.response?.status || error?.message);
+                    }
                 }
                 sessionStorage.removeItem(AUTHINFO_KEY);
                 console.log("[Session] Session removed from storage");

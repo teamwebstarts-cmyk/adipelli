@@ -20,8 +20,9 @@ export interface IStore<_Id = string> {
       coordinates?: number[];
     };
   };
-  photos?: _Id[];
-  gstDocument?: _Id;
+  photos?: string[]; // Array of photo URLs
+  gstDocument?: string; // GST document URL
+  licenseDocument?: string; // Business license document URL
   verified: boolean;
   status: StoreStatus;
   rating?: {

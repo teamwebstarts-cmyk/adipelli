@@ -51,6 +51,9 @@ const storage = {
   }
 };
 
+// Session invalidation callback type
+type SessionInvalidationCallback = () => void;
+
 class Session {
     private get authInfo() {
         console.log("[Session] Reading authInfo from storage");
@@ -58,6 +61,28 @@ class Session {
     }
 
     private isEndingSession = false;
+    private invalidationCallbacks: Set<SessionInvalidationCallback> = new Set();
+    private apiInstance: AxiosInstance | null = null;
+
+    // Register callback for session invalidation
+    onInvalidation(callback: SessionInvalidationCallback) {
+        this.invalidationCallbacks.add(callback);
+        return () => {
+            this.invalidationCallbacks.delete(callback);
+        };
+    }
+
+    // Trigger session invalidation callbacks
+    triggerInvalidation() {
+        console.log('[Session] Triggering session invalidation callbacks');
+        this.invalidationCallbacks.forEach(callback => {
+            try {
+                callback();
+            } catch (error) {
+                console.error('[Session] Error in invalidation callback:', error);
+            }
+        });
+    }
 
     private async getAuthInfo() {
         console.log('[Session] Reading authInfo from storage');
@@ -84,16 +109,68 @@ class Session {
     }
 
     /**
-     * Check if there's an active session (has both token and user)
+     * Check if there's an active session by validating with the server
+     * This ensures the session is still valid on the server side
      */
     async hasActiveSession(): Promise<boolean> {
         try {
             const token = await this.getToken();
             const user = await this.getUser();
-            return !!(token && user);
+            
+            // If no token or user locally, no active session
+            if (!token || !user) {
+                console.log('[Session] No token or user found locally');
+                return false;
+            }
+
+            // Validate session with server by making a lightweight API call
+            // We'll use the user service to get current user, which validates the token
+            try {
+                // Import userService dynamically to avoid circular dependencies
+                const { userService } = await import('.');
+                
+                // Try to fetch current user by ID - this validates the session
+                const currentUser = await userService.get(user._id);
+                
+                if (currentUser && currentUser._id) {
+                    console.log('[Session] Session validated successfully with server');
+                    return true;
+                } else {
+                    console.log('[Session] User not found on server - session invalid');
+                    await this.clearSession();
+                    return false;
+                }
+            } catch (apiError: any) {
+                // If we get 401 or 403, session is invalid
+                if (apiError?.response?.status === 401 || apiError?.response?.status === 403) {
+                    console.warn('[Session] Session validation failed - 401/403 received');
+                    await this.clearSession();
+                    return false;
+                }
+                
+                // For other errors (network, etc.), assume session might still be valid
+                // but log the error
+                console.warn('[Session] Error validating session with server:', apiError?.message);
+                // Return true to avoid logging out on network errors
+                return true;
+            }
         } catch (error) {
             console.error('[Session] Error checking active session:', error);
             return false;
+        }
+    }
+
+    /**
+     * Clear session without making API call (for 401 errors)
+     */
+    private async clearSession() {
+        console.log('[Session] Clearing session due to invalidation');
+        try {
+            await AsyncStorage.removeItem(AUTHINFO_KEY);
+            console.log('[Session] Session cleared from storage');
+            this.triggerInvalidation();
+        } catch (error) {
+            console.error('[Session] Error clearing session:', error);
         }
     }
 
@@ -126,8 +203,15 @@ class Session {
                 try {
                     await sessionService.remove();
                     console.log('[Session] Session removed from server');
-                } catch (error) {
-                    console.error('[Session] Error removing session:', error);
+                } catch (error: any) {
+                    // 401 errors are expected when session is already expired/invalid
+                    // Silently handle them without showing to UI
+                    if (error?.response?.status === 401) {
+                        console.log('[Session] Session already expired/invalid, skipping server removal');
+                    } else {
+                        // Only log non-401 errors, but don't propagate them
+                        console.warn('[Session] Error removing session (non-critical):', error?.response?.status || error?.message);
+                    }
                 }
                 await AsyncStorage.removeItem(AUTHINFO_KEY);
                 console.log('[Session] Session removed from storage');
@@ -208,9 +292,36 @@ export function makeApi(
           const status = error.response.status;
           const data: any = error.response.data;
           const errorMessage = data?.message || "Unexpected error";
+          const isSessionEndpoint = error.config?.url?.includes("/session");
 
           if (status === 401) {
-            console.warn("[API Response] Session expired. Navigate to login.");
+            // If 401 is from session removal endpoint, it's expected (session already expired)
+            // Don't try to call session.end() again to avoid loops
+            if (isSessionEndpoint && error.config?.method === 'delete') {
+              console.log("[API Response] 401 from session removal - session already expired, skipping cleanup");
+            } else {
+              console.warn("[API Response] Session expired (401). Clearing session and triggering logout.");
+              // Clear session and trigger invalidation callbacks
+              try {
+                await session.end();
+                console.log("[API Response] Session cleared successfully");
+              } catch (sessionError: any) {
+                // Silently handle errors during session cleanup (401s are expected)
+                if (sessionError?.response?.status === 401) {
+                  console.log("[API Response] Session already expired during cleanup");
+                } else {
+                  console.warn("[API Response] Error clearing session (non-critical):", sessionError?.message);
+                }
+                // Still try to clear from storage directly
+                try {
+                  await AsyncStorage.removeItem(AUTHINFO_KEY);
+                  // Trigger invalidation manually
+                  session.triggerInvalidation();
+                } catch (clearError) {
+                  console.warn("[API Response] Error clearing storage:", clearError);
+                }
+              }
+            }
           } else if (status === 403) {
             showErrorToast("403", "subscription", errorMessage);
           } else if (status >= 500) {

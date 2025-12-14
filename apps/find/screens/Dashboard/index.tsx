@@ -10,27 +10,17 @@ import {
   View,
   StatusBar,
   Dimensions,
-  ActivityIndicator,
-} from "react-native";
-import {
-  Search,
-  Cigarette,
-  Wine,
-  Coffee,
-  Package,
-  MapPin,
-  Clock,
-  Star,
-  Zap,
-  TrendingUp,
-  Heart,
-  User,
-  Bell,
-  Navigation,
-  Info,
-} from "lucide-react-native";
+  ActivityIndicator
+} from 'react-native';
+import { Search, Package, MapPin, Clock, Star, Zap, TrendingUp, Heart, User, Bell, Navigation, Info } from 'lucide-react-native';
+import * as LucideIcons from "lucide-react-native";
 import { styles } from "./styles";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation } from '@react-navigation/native';
+
+//category service import (not used in current code but kept for future use)
+import { categoryService } from "../../services";
+import type { ICategory } from "@adipeli/shared-types/src/category";
+
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { AppTabParamList } from "@adipeli/shared-types/src/navigation";
 import { searchService } from "../../services";
@@ -42,6 +32,8 @@ const { width } = Dimensions.get("window");
 export default function CustomerHomeScreen() {
   const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [categories, setCategories] = useState([]);
+  // const [uiCategories, setUiCategories] = useState([]);
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [selectedLocation, setSelectedLocation] = useState("Bhopal");
   const [showSearchResults, setShowSearchResults] = useState(false);
@@ -62,15 +54,17 @@ export default function CustomerHomeScreen() {
 
   const navigation = useNavigation<NavProp>();
 
+  
+
   // API-driven products (state the UI reads)
   const [filteredProducts, setFilteredProducts] = useState<any[]>([]);
 
-  const categories = [
-    { id: 1, name: "Vape", icon: Cigarette, gradient: ["#A78BFA", "#7C3AED"] },
-    { id: 2, name: "Cigar", icon: Coffee, gradient: ["#FB7185", "#E11D48"] },
-    { id: 3, name: "Drinks", icon: Wine, gradient: ["#38BDF8", "#0284C7"] },
-    { id: 4, name: "Snacks", icon: Package, gradient: ["#FBBF24", "#F59E0B"] },
-  ];
+  // const categories = [
+  //   { id: 1, name: "Vape", icon: Cigarette, gradient: ["#A78BFA", "#7C3AED"] },
+  //   { id: 2, name: "Cigar", icon: Coffee, gradient: ["#FB7185", "#E11D48"] },
+  //   { id: 3, name: "Drinks", icon: Wine, gradient: ["#38BDF8", "#0284C7"] },
+  //   { id: 4, name: "Snacks", icon: Package, gradient: ["#FBBF24", "#F59E0B"] },
+  // ];
 
   const nearbyLocations = [
     { id: 1, name: "Bhopal", state: "Madhya Pradesh", distance: "Current" },
@@ -147,8 +141,219 @@ export default function CustomerHomeScreen() {
         },
       ],
     },
-    // ... rest kept unchanged
+    {
+      id: 2,
+      name: "Marlboro Red",
+      category: "Cigar",
+      price: "₹350",
+      image: "🚬",
+      availability: [
+        {
+          stationId: 1,
+          stationName: "Shell Gas Station",
+          distance: "0.5 mi",
+          inStock: true,
+          quantity: 48,
+          price: "₹350",
+        },
+        {
+          stationId: 3,
+          stationName: "Chevron Mart",
+          distance: "1.8 mi",
+          inStock: false,
+          quantity: 0,
+          price: "₹345",
+        },
+      ],
+    },
+    {
+      id: 3,
+      name: "Doritos Nacho Cheese",
+      category: "Snacks",
+      price: "₹40",
+      image: "🌮",
+      availability: [
+        {
+          stationId: 1,
+          stationName: "Shell Gas Station",
+          distance: "0.5 mi",
+          inStock: true,
+          quantity: 36,
+          price: "₹40",
+        },
+        {
+          stationId: 2,
+          stationName: "BP Express",
+          distance: "1.2 mi",
+          inStock: true,
+          quantity: 28,
+          price: "₹38",
+        },
+        {
+          stationId: 3,
+          stationName: "Chevron Mart",
+          distance: "1.8 mi",
+          inStock: true,
+          quantity: 15,
+          price: "₹42",
+        },
+      ],
+    },
+    {
+      id: 4,
+      name: "Juul Mint Pods",
+      category: "Vape",
+      price: "₹899",
+      image: "💨",
+      availability: [
+        {
+          stationId: 2,
+          stationName: "BP Express",
+          distance: "1.2 mi",
+          inStock: true,
+          quantity: 8,
+          price: "₹899",
+        },
+      ],
+    },
+    {
+      id: 5,
+      name: "Monster Energy",
+      category: "Drinks",
+      price: "₹150",
+      image: "⚡",
+      availability: [
+        {
+          stationId: 2,
+          stationName: "BP Express",
+          distance: "1.2 mi",
+          inStock: true,
+          quantity: 18,
+          price: "₹150",
+        },
+        {
+          stationId: 3,
+          stationName: "Chevron Mart",
+          distance: "1.8 mi",
+          inStock: true,
+          quantity: 22,
+          price: "₹145",
+        },
+      ],
+    },
+    {
+      id: 6,
+      name: "Coca-Cola 500ml",
+      category: "Drinks",
+      price: "₹40",
+      image: "🥤",
+      availability: [
+        {
+          stationId: 1,
+          stationName: "Shell Gas Station",
+          distance: "0.5 mi",
+          inStock: true,
+          quantity: 50,
+          price: "₹40",
+        },
+        {
+          stationId: 2,
+          stationName: "BP Express",
+          distance: "1.2 mi",
+          inStock: true,
+          quantity: 45,
+          price: "₹40",
+        },
+        {
+          stationId: 3,
+          stationName: "Chevron Mart",
+          distance: "1.8 mi",
+          inStock: true,
+          quantity: 38,
+          price: "₹42",
+        },
+      ],
+    },
+    {
+      id: 7,
+      name: "Pringles Original",
+      category: "Snacks",
+      price: "₹99",
+      image: "🥔",
+      availability: [
+        {
+          stationId: 2,
+          stationName: "BP Express",
+          distance: "1.2 mi",
+          inStock: true,
+          quantity: 20,
+          price: "₹99",
+        },
+        {
+          stationId: 3,
+          stationName: "Chevron Mart",
+          distance: "1.8 mi",
+          inStock: true,
+          quantity: 16,
+          price: "₹95",
+        },
+      ],
+    },
+    {
+      id: 8,
+      name: "Camel Blue",
+      category: "Cigar",
+      price: "₹320",
+      image: "🚬",
+      availability: [
+        {
+          stationId: 1,
+          stationName: "Shell Gas Station",
+          distance: "0.5 mi",
+          inStock: true,
+          quantity: 32,
+          price: "₹320",
+        },
+        {
+          stationId: 3,
+          stationName: "Chevron Mart",
+          distance: "1.8 mi",
+          inStock: true,
+          quantity: 28,
+          price: "₹315",
+        },
+      ],
+    },
   ];
+
+
+  useEffect(() => {
+    let mounted = true;
+    const load = async () => {
+      try {
+        setIsLoading(true);
+        const res = await categoryService.find();
+        if (!mounted) return;
+        const ui : any[] = res.map((c) => {
+          const Icon = LucideIcons[c.icon] || LucideIcons["Cigarette"];
+          return {
+            id: c._id?.toString() || c.name,
+            name: c.name,
+            icon: Icon,
+            gradient: c.bgGradient || "#7C3AED",
+          };
+        });
+        setCategories(ui)
+      } catch (err) {
+        console.error("Failed to load categories", err);
+      } finally {
+        if (mounted) setIsLoading(false);
+      }
+    };
+    load();
+    return () => { mounted = false; };
+  }, []);
+
 
   // Get search suggestions (both products and stations)
   const getSearchSuggestions = async () => {
@@ -207,14 +412,14 @@ export default function CustomerHomeScreen() {
   // Filter locations based on search
   const filteredLocations = locationSearchQuery.trim()
     ? nearbyLocations.filter(
-        (location) =>
-          location.name
-            .toLowerCase()
-            .includes(locationSearchQuery.toLowerCase()) ||
-          location.state
-            .toLowerCase()
-            .includes(locationSearchQuery.toLowerCase())
-      )
+      (location) =>
+        location.name
+          .toLowerCase()
+          .includes(locationSearchQuery.toLowerCase()) ||
+        location.state
+          .toLowerCase()
+          .includes(locationSearchQuery.toLowerCase())
+    )
     : nearbyLocations;
 
   // When user taps a suggestion item -> call this
@@ -291,7 +496,7 @@ export default function CustomerHomeScreen() {
         <View
           style={[
             styles.categoryGradient,
-            { backgroundColor: item.gradient[0] },
+            { backgroundColor: item.gradient },
           ]}
         >
           <View style={styles.categoryShine} />
@@ -300,7 +505,7 @@ export default function CustomerHomeScreen() {
         <Text style={styles.categoryName}>{item.name}</Text>
         {isSelected && (
           <View
-            style={[styles.selectedDot, { backgroundColor: item.gradient[0] }]}
+            style={[styles.selectedDot, { backgroundColor: item.gradient }]}
           />
         )}
       </TouchableOpacity>
@@ -955,7 +1160,7 @@ export default function CustomerHomeScreen() {
               contentContainerStyle={styles.categoriesScroll}
             >
               {categories.map((category) => (
-                <CategoryCard key={category.id} item={category} />
+                <CategoryCard key={category._id} item={category} />
               ))}
             </ScrollView>
           </View>

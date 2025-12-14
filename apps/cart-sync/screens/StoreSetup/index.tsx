@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from "react";
+import React, { useState, useCallback, useMemo, useRef } from "react";
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Platform,
   ActivityIndicator,
+  Alert,
 } from "react-native";
 // import { Camera, MapPin, Upload, CheckCircle, Clock, ChevronRight, Store, FileText } from 'lucide-react';
 import {
@@ -20,21 +21,21 @@ import {
   Store,
   FileText,
   ChevronLeft,
+  X,
 } from "lucide-react-native";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import {styles} from "./styles"
-import { storeService } from "../../services";
+import { storeService, uploadService } from "../../services";
 import { useAuth } from "../../hooks/useAuth";
 import { useEffect } from "react";
+import { pickImage, pickMultipleImages, pickDocument, validateFileSize } from "../../utils/imagePickerHelper";
+import { getCurrentLocation, geocodeAddress, reverseGeocode } from "../../utils/locationHelper";
+import { LocationPicker } from "../../components/LocationPicker";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
-interface StorePhoto {
-  id: number;
-  name: string;
-}
-
-interface Document {
-  name: string;
-  uploaded: boolean;
+interface UploadedFile {
+  url: string;
+  originalName: string;
 }
 
 interface FormData {
@@ -45,10 +46,13 @@ interface FormData {
   zipCode: string;
   latitude: string;
   longitude: string;
-  storePhotos: StorePhoto[];
-  gstDocument: Document | null;
-  licenseDocument: Document | null;
+  storePhotos: UploadedFile[];
+  gstDocument: UploadedFile | null;
+  licenseDocument: UploadedFile | null;
 }
+
+const STORE_SETUP_STORAGE_KEY = '@store_setup_form_data';
+const STORE_SETUP_STEP_KEY = '@store_setup_current_step';
 
 const StoreSetupWizard = () => {
   const { user, store: existingStore, isLoading: authLoading, refreshAuthInfo } = useAuth();
@@ -66,17 +70,106 @@ const StoreSetupWizard = () => {
     licenseDocument: null,
   });
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadingType, setUploadingType] = useState<"photo" | "gst" | "license" | null>(null); // Track which upload is active
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showLocationPicker, setShowLocationPicker] = useState(false);
+  const [isGettingLocation, setIsGettingLocation] = useState(false);
   const navigation = useNavigation();
+  const isInitialMount = useRef(true);
+  const isRestoringState = useRef(false);
+  const isUploading = useRef(false); // Flag to prevent navigation during uploads
+  const isLocationPickerOpen = useRef(false); // Flag to prevent navigation when location picker is open
 
-  // Check if store already exists when component loads
+  // Save form data to AsyncStorage whenever it changes
   useEffect(() => {
-    if (!authLoading && existingStore) {
-      // Store already exists - show success message or redirect
-      setIsSubmitted(true);
+    if (!isRestoringState.current && !isSubmitted) {
+      const saveFormData = async () => {
+        try {
+          await AsyncStorage.setItem(STORE_SETUP_STORAGE_KEY, JSON.stringify(formData));
+          await AsyncStorage.setItem(STORE_SETUP_STEP_KEY, currentStep.toString());
+        } catch (err) {
+          console.error('Error saving form data:', err);
+        }
+      };
+      saveFormData();
     }
+  }, [formData, currentStep, isSubmitted]);
+
+  // Restore form data when screen comes into focus
+  useFocusEffect(
+    useCallback(() => {
+      const restoreFormData = async () => {
+        try {
+          // Don't restore if we just submitted successfully, uploading, or location picker is open
+          if (isSubmitted || isUploading.current || isLocationPickerOpen.current) {
+            console.log('[StoreSetup] Skipping restore - submitted:', isSubmitted, 'uploading:', isUploading.current, 'locationPicker:', isLocationPickerOpen.current);
+            return;
+          }
+          
+          const savedFormData = await AsyncStorage.getItem(STORE_SETUP_STORAGE_KEY);
+          const savedStep = await AsyncStorage.getItem(STORE_SETUP_STEP_KEY);
+          
+          if (savedFormData) {
+            isRestoringState.current = true;
+            try {
+              const parsedData = JSON.parse(savedFormData);
+              // Only restore if we don't already have form data or if saved data is more recent
+              // This prevents overwriting state when coming back from picker
+              if (!formData.storeName || parsedData.storeName) {
+                setFormData(parsedData);
+              }
+              if (savedStep) {
+                const step = parseInt(savedStep, 10);
+                if (step > 0 && step <= 4) {
+                  setCurrentStep(step);
+                }
+              }
+            } catch (parseErr) {
+              console.error('Error parsing saved form data:', parseErr);
+            }
+            // Reset flag after state is restored
+            setTimeout(() => {
+              isRestoringState.current = false;
+            }, 100);
+          }
+        } catch (err) {
+          console.error('Error restoring form data:', err);
+        }
+      };
+
+      restoreFormData();
+    }, [isSubmitted, formData.storeName])
+  );
+
+  // Check if store already exists when component loads (only on initial mount)
+  // Don't run this if we're in the middle of setting up a store (have saved form data) or uploading
+  useEffect(() => {
+      const checkExistingStore = async () => {
+      // Don't check if we're uploading or location picker is open - this prevents navigation
+      if (isUploading.current || isLocationPickerOpen.current) {
+        console.log('[StoreSetup] Skipping store check - upload:', isUploading.current, 'locationPicker:', isLocationPickerOpen.current);
+        return;
+      }
+      
+      if (isInitialMount.current && !authLoading && existingStore) {
+        // Check if user has saved form data - if yes, they're in the middle of setup
+        const savedFormData = await AsyncStorage.getItem(STORE_SETUP_STORAGE_KEY);
+        
+        if (!savedFormData) {
+          // No saved form data - store already exists, user shouldn't be here
+          setIsSubmitted(true);
+          // Clear any saved form data
+          AsyncStorage.removeItem(STORE_SETUP_STORAGE_KEY);
+          AsyncStorage.removeItem(STORE_SETUP_STEP_KEY);
+        }
+        // If savedFormData exists, user is in the middle of setup - don't redirect
+      }
+      isInitialMount.current = false;
+    };
+    
+    checkExistingStore();
   }, [authLoading, existingStore]); 
   const categories = [
     "Restaurant",
@@ -91,36 +184,177 @@ const StoreSetupWizard = () => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   }, []);
 
-  const simulateUpload = () => {
-    setUploadProgress(0);
-    const interval = setInterval(() => {
-      setUploadProgress((prev) => {
-        if (prev >= 100) {
-          clearInterval(interval);
-          return 100;
+  const handleFileUpload = async (type: "photo" | "gst" | "license") => {
+    // Set uploading flag to prevent navigation
+    isUploading.current = true;
+    setUploadingType(type); // Set which upload type is active
+    
+    try {
+      // Save current state before opening picker (in case component unmounts)
+      await AsyncStorage.setItem(STORE_SETUP_STORAGE_KEY, JSON.stringify(formData));
+      await AsyncStorage.setItem(STORE_SETUP_STEP_KEY, currentStep.toString());
+      
+      if (type === "photo") {
+        // Pick and upload photo
+        const file = await pickImage();
+        if (!file) {
+          // User cancelled - don't do anything, just return
+          setUploadingType(null);
+          isUploading.current = false;
+          return;
         }
-        return prev + 10;
-      });
-    }, 200);
+
+        // Validate file size
+        if (!validateFileSize(file, 5)) {
+          setUploadingType(null);
+          isUploading.current = false;
+          return;
+        }
+
+        // Show uploading state
+        setUploadProgress(10);
+
+        // Upload to server
+        const uploadedMedia = await uploadService.uploadFile(file);
+        
+        setUploadProgress(100);
+
+        // Add to photos array - use functional update to ensure we have latest state
+        setFormData((prev) => {
+          const updated = {
+            ...prev,
+            storePhotos: [...prev.storePhotos, uploadedMedia],
+          };
+          // Immediately save to storage
+          AsyncStorage.setItem(STORE_SETUP_STORAGE_KEY, JSON.stringify(updated)).catch(console.error);
+          return updated;
+        });
+
+        // Reset progress after a delay
+        setTimeout(() => {
+          setUploadProgress(0);
+          setUploadingType(null);
+          isUploading.current = false; // Clear upload flag
+        }, 500);
+      } else if (type === "gst" || type === "license") {
+        // Pick and upload document
+        // Save state again right before opening document picker (extra safety)
+        await AsyncStorage.setItem(STORE_SETUP_STORAGE_KEY, JSON.stringify(formData));
+        await AsyncStorage.setItem(STORE_SETUP_STEP_KEY, currentStep.toString());
+        
+        const file = await pickDocument();
+        if (!file) {
+          // User cancelled - don't do anything, just return
+          // Ensure state is still saved
+          await AsyncStorage.setItem(STORE_SETUP_STORAGE_KEY, JSON.stringify(formData));
+          await AsyncStorage.setItem(STORE_SETUP_STEP_KEY, currentStep.toString());
+          setUploadingType(null);
+          isUploading.current = false; // Clear upload flag on cancel
+          return;
+        }
+
+        // Validate file size
+        if (!validateFileSize(file, 5)) {
+          // Ensure state is saved even if validation fails
+          await AsyncStorage.setItem(STORE_SETUP_STORAGE_KEY, JSON.stringify(formData));
+          await AsyncStorage.setItem(STORE_SETUP_STEP_KEY, currentStep.toString());
+          setUploadingType(null);
+          isUploading.current = false; // Clear upload flag on validation failure
+          return;
+        }
+
+        // Show uploading state
+        setUploadProgress(10);
+        
+        // Save state before upload starts
+        await AsyncStorage.setItem(STORE_SETUP_STORAGE_KEY, JSON.stringify(formData));
+        await AsyncStorage.setItem(STORE_SETUP_STEP_KEY, currentStep.toString());
+
+        // Upload to server
+        const uploadedMedia = await uploadService.uploadFile(file);
+        
+        setUploadProgress(100);
+
+        // Update document field - use functional update to ensure we have latest state
+        setFormData((prev) => {
+          const updated = {
+            ...prev,
+            [type === "gst" ? "gstDocument" : "licenseDocument"]: uploadedMedia,
+          };
+          // Immediately save to storage
+          AsyncStorage.setItem(STORE_SETUP_STORAGE_KEY, JSON.stringify(updated))
+            .then(() => {
+              console.log(`[StoreSetup] ${type} document saved to storage successfully`);
+            })
+            .catch((err) => {
+              console.error(`[StoreSetup] Error saving ${type} document to storage:`, err);
+            });
+          return updated;
+        });
+        
+        // Also save step immediately
+        AsyncStorage.setItem(STORE_SETUP_STEP_KEY, currentStep.toString())
+          .catch((err) => {
+            console.error(`[StoreSetup] Error saving step:`, err);
+          });
+
+        // Reset progress after a delay
+        setTimeout(() => {
+          setUploadProgress(0);
+          setUploadingType(null);
+          isUploading.current = false; // Clear upload flag
+        }, 500);
+      }
+    } catch (err: any) {
+      console.error("Upload error:", err);
+      Alert.alert("Upload Failed", err?.message || "Failed to upload file. Please try again.");
+      setUploadProgress(0);
+      setUploadingType(null);
+      isUploading.current = false; // Clear upload flag on error
+      // Don't navigate away on error - stay on the same screen
+      // Ensure state is saved even on error
+      try {
+        await AsyncStorage.setItem(STORE_SETUP_STORAGE_KEY, JSON.stringify(formData));
+        await AsyncStorage.setItem(STORE_SETUP_STEP_KEY, currentStep.toString());
+      } catch (saveErr) {
+        console.error("Error saving state after upload error:", saveErr);
+      }
+    }
   };
 
-  const handleFileUpload = (type: "photo" | "gst" | "license") => {
-    simulateUpload();
-    if (type === "photo") {
-      updateField("storePhotos", [
-        ...formData.storePhotos,
-        { id: Date.now(), name: `photo_${Date.now()}.jpg` },
-      ]);
-    } else if (type === "gst") {
-      updateField("gstDocument", {
-        name: "GST_Certificate.pdf",
-        uploaded: true,
-      });
-    } else if (type === "license") {
-      updateField("licenseDocument", {
-        name: "Business_License.pdf",
-        uploaded: true,
-      });
+  const handleRemovePhoto = async (photoUrl: string) => {
+    try {
+      // Delete from server (GCS)
+      await uploadService.delete(photoUrl);
+      
+      // Remove from local state
+      updateField(
+        "storePhotos",
+        formData.storePhotos.filter((p) => p.url !== photoUrl)
+      );
+    } catch (err: any) {
+      console.error("Delete photo error:", err);
+      Alert.alert("Error", "Failed to delete photo");
+    }
+  };
+
+  const handleRemoveDocument = async (type: "gst" | "license") => {
+    try {
+      const doc = type === "gst" ? formData.gstDocument : formData.licenseDocument;
+      if (!doc) return;
+
+      // Delete from server (GCS)
+      await uploadService.delete(doc.url);
+      
+      // Remove from local state
+      if (type === "gst") {
+        updateField("gstDocument", null);
+      } else {
+        updateField("licenseDocument", null);
+      }
+    } catch (err: any) {
+      console.error("Delete document error:", err);
+      Alert.alert("Error", "Failed to delete document");
     }
   };
 
@@ -133,6 +367,86 @@ const StoreSetupWizard = () => {
 
   const prevStep = () => {
     if (currentStep > 1) setCurrentStep(currentStep - 1);
+  };
+
+  const handleOpenLocationPicker = async () => {
+    // Set flag to prevent navigation
+    isLocationPickerOpen.current = true;
+    
+    // Save current state before opening picker (in case component unmounts)
+    try {
+      await AsyncStorage.setItem(STORE_SETUP_STORAGE_KEY, JSON.stringify(formData));
+      await AsyncStorage.setItem(STORE_SETUP_STEP_KEY, currentStep.toString());
+    } catch (err) {
+      console.error('Error saving form data before opening location picker:', err);
+    }
+    
+    setShowLocationPicker(true);
+  };
+
+  const handleLocationSelect = (latitude: number, longitude: number, address?: string) => {
+    updateField("latitude", latitude.toString());
+    updateField("longitude", longitude.toString());
+    if (address) {
+      // Update address if we got one from reverse geocoding
+      updateField("address", address);
+    }
+    setShowLocationPicker(false);
+    // Clear flag after closing picker
+    isLocationPickerOpen.current = false;
+    
+    // Save updated state
+    setFormData((prev) => {
+      const updated = {
+        ...prev,
+        latitude: latitude.toString(),
+        longitude: longitude.toString(),
+        ...(address ? { address } : {}),
+      };
+      AsyncStorage.setItem(STORE_SETUP_STORAGE_KEY, JSON.stringify(updated)).catch(console.error);
+      return updated;
+    });
+  };
+
+  const handleUseCurrentLocation = async () => {
+    setIsGettingLocation(true);
+    try {
+      const location = await getCurrentLocation();
+      if (location) {
+        updateField("latitude", location.latitude.toString());
+        updateField("longitude", location.longitude.toString());
+        
+        // Try to get address
+        const address = await reverseGeocode(location.latitude, location.longitude);
+        if (address) {
+          updateField("address", address);
+        }
+      }
+    } catch (error) {
+      console.error("Error getting current location:", error);
+    } finally {
+      setIsGettingLocation(false);
+    }
+  };
+
+  const handleGeocodeAddress = async () => {
+    if (!formData.address.trim()) {
+      Alert.alert("No Address", "Please enter an address first.");
+      return;
+    }
+
+    setIsGettingLocation(true);
+    try {
+      const location = await geocodeAddress(formData.address);
+      if (location) {
+        updateField("latitude", location.latitude.toString());
+        updateField("longitude", location.longitude.toString());
+      }
+    } catch (error) {
+      console.error("Error geocoding address:", error);
+    } finally {
+      setIsGettingLocation(false);
+    }
   };
 
   const handleSubmit = async () => {
@@ -196,12 +510,11 @@ const StoreSetupWizard = () => {
       // Note: Backend expects Map<string, string>, but plain object will be converted
       const metadata: Record<string, string> = {};
       if (formData.licenseDocument) {
-        metadata.licenseDocument = formData.licenseDocument.name;
+        metadata.licenseDocument = formData.licenseDocument.originalName;
       }
 
-      // Prepare photos array - send empty array if no photos (model expects ObjectId[])
-      // TODO: Replace with actual photo ObjectIds when file upload is implemented
-      const photos: string[] = []; // Empty array for now since we don't have actual photo IDs yet
+      // Prepare photos array - use URLs directly
+      const photos: string[] = formData.storePhotos.map((photo) => photo.url);
 
       // Prepare store data matching the model schema
       const storeData = {
@@ -211,7 +524,8 @@ const StoreSetupWizard = () => {
         description: formData.description || undefined,
         location: Object.keys(location).length > 0 ? location : undefined,
         photos: photos.length > 0 ? photos : undefined, // Send undefined if empty (backend will default to [])
-        gstDocument: undefined, // TODO: Replace with actual document ObjectId when file upload is implemented
+        gstDocument: formData.gstDocument?.url || undefined, // Use uploaded document URL
+        licenseDocument: formData.licenseDocument?.url || undefined, // Use uploaded license document URL
         metadata: Object.keys(metadata).length > 0 ? metadata : undefined,
       };
 
@@ -219,6 +533,10 @@ const StoreSetupWizard = () => {
       const createdStore = await storeService.add(storeData);
       
       console.log("Store created successfully:", createdStore);
+      
+      // Clear saved form data after successful submission
+      await AsyncStorage.removeItem(STORE_SETUP_STORAGE_KEY);
+      await AsyncStorage.removeItem(STORE_SETUP_STEP_KEY);
       
       // Refresh auth info to get the newly created store
       await refreshAuthInfo();
@@ -365,9 +683,37 @@ const StoreSetupWizard = () => {
       </View>
 
       <View style={styles.mapContainer}>
-        <MapPin size={24} color="#7C3AED" style={styles.mapIcon} />
-        <View style={styles.mapPlaceholder}>
-          <Text style={styles.mapText}>Tap to set location on map</Text>
+        <TouchableOpacity
+          style={styles.mapPlaceholder}
+          onPress={handleOpenLocationPicker}
+          disabled={isGettingLocation}
+        >
+          {isGettingLocation ? (
+            <ActivityIndicator size="small" color="#7C3AED" />
+          ) : (
+            <>
+              <MapPin size={24} color="#7C3AED" style={styles.mapIcon} />
+              <Text style={styles.mapText}>Tap to set location on map</Text>
+            </>
+          )}
+        </TouchableOpacity>
+        <View style={styles.locationButtons}>
+          <TouchableOpacity
+            style={styles.locationButton}
+            onPress={handleUseCurrentLocation}
+            disabled={isGettingLocation}
+          >
+            <MapPin size={16} color="#7C3AED" />
+            <Text style={styles.locationButtonText}>Use Current Location</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.locationButton}
+            onPress={handleGeocodeAddress}
+            disabled={isGettingLocation || !formData.address.trim()}
+          >
+            <MapPin size={16} color="#7C3AED" />
+            <Text style={styles.locationButtonText}>Get from Address</Text>
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -418,29 +764,44 @@ const StoreSetupWizard = () => {
 
         <View style={styles.photoGrid}>
           {formData.storePhotos.map((photo, index) => (
-            <View key={photo.id} style={styles.photoItem}>
+            <View key={photo.url} style={styles.photoItem}>
               <Camera size={24} color="#7C3AED" />
               <Text style={styles.photoName}>Photo {index + 1}</Text>
+              <TouchableOpacity
+                style={styles.removePhotoBtn}
+                onPress={() => handleRemovePhoto(photo.url)}
+              >
+                <X size={16} color="#EF4444" />
+              </TouchableOpacity>
             </View>
           ))}
           <TouchableOpacity
             style={styles.uploadButton}
             onPress={() => handleFileUpload("photo")}
+            disabled={uploadingType === "photo" && uploadProgress > 0 && uploadProgress < 100}
           >
-            <Upload size={24} color="#7C3AED" />
-            <Text style={styles.uploadButtonText}>Add Photo</Text>
+            {uploadingType === "photo" && uploadProgress > 0 && uploadProgress < 100 ? (
+              <ActivityIndicator size="small" color="#7C3AED" />
+            ) : (
+              <>
+                <Upload size={24} color="#7C3AED" />
+                <Text style={styles.uploadButtonText}>Add Photo</Text>
+              </>
+            )}
           </TouchableOpacity>
         </View>
       </View>
 
-      {uploadProgress > 0 && uploadProgress < 100 && (
+      {uploadingType && uploadProgress > 0 && uploadProgress < 100 && (
         <View style={styles.progressBarContainer}>
           <View style={styles.progressBarBg}>
             <View
               style={[styles.progressBarFill, { width: `${uploadProgress}%` }]}
             />
           </View>
-          <Text style={styles.progressText}>{uploadProgress}%</Text>
+          <Text style={styles.progressText}>
+            {uploadingType === "photo" ? "Uploading photo" : uploadingType === "gst" ? "Uploading GST Certificate" : "Uploading Business License"}... {uploadProgress}%
+          </Text>
         </View>
       )}
 
@@ -448,7 +809,8 @@ const StoreSetupWizard = () => {
         <Text style={styles.label}>GST Certificate *</Text>
         <TouchableOpacity
           style={styles.documentUpload}
-          onPress={() => handleFileUpload("gst")}
+          onPress={() => formData.gstDocument ? null : handleFileUpload("gst")}
+          disabled={uploadingType === "gst" && uploadProgress > 0 && uploadProgress < 100}
         >
           <FileText
             size={24}
@@ -457,14 +819,23 @@ const StoreSetupWizard = () => {
           <View style={styles.documentInfo}>
             <Text style={styles.documentText}>
               {formData.gstDocument
-                ? formData.gstDocument.name
+                ? formData.gstDocument.originalName
                 : "Upload GST Certificate"}
             </Text>
             <Text style={styles.documentSubtext}>
               PDF, JPG or PNG (Max 5MB)
             </Text>
           </View>
-          {formData.gstDocument && <CheckCircle size={20} color="#10B981" />}
+          {formData.gstDocument ? (
+            <View style={styles.documentActions}>
+              <CheckCircle size={20} color="#10B981" />
+              <TouchableOpacity onPress={() => handleRemoveDocument("gst")}>
+                <X size={20} color="#EF4444" />
+              </TouchableOpacity>
+            </View>
+          ) : uploadingType === "gst" && uploadProgress > 0 && uploadProgress < 100 ? (
+            <ActivityIndicator size="small" color="#7C3AED" />
+          ) : null}
         </TouchableOpacity>
       </View>
 
@@ -472,7 +843,8 @@ const StoreSetupWizard = () => {
         <Text style={styles.label}>Business License *</Text>
         <TouchableOpacity
           style={styles.documentUpload}
-          onPress={() => handleFileUpload("license")}
+          onPress={() => formData.licenseDocument ? null : handleFileUpload("license")}
+          disabled={uploadingType === "license" && uploadProgress > 0 && uploadProgress < 100}
         >
           <FileText
             size={24}
@@ -481,16 +853,23 @@ const StoreSetupWizard = () => {
           <View style={styles.documentInfo}>
             <Text style={styles.documentText}>
               {formData.licenseDocument
-                ? formData.licenseDocument.name
+                ? formData.licenseDocument.originalName
                 : "Upload Business License"}
             </Text>
             <Text style={styles.documentSubtext}>
               PDF, JPG or PNG (Max 5MB)
             </Text>
           </View>
-          {formData.licenseDocument && (
-            <CheckCircle size={20} color="#10B981" />
-          )}
+          {formData.licenseDocument ? (
+            <View style={styles.documentActions}>
+              <CheckCircle size={20} color="#10B981" />
+              <TouchableOpacity onPress={() => handleRemoveDocument("license")}>
+                <X size={20} color="#EF4444" />
+              </TouchableOpacity>
+            </View>
+          ) : uploadingType === "license" && uploadProgress > 0 && uploadProgress < 100 ? (
+            <ActivityIndicator size="small" color="#7C3AED" />
+          ) : null}
         </TouchableOpacity>
       </View>
     </View>
@@ -684,6 +1063,7 @@ const StoreSetupWizard = () => {
       <ScrollView
         style={styles.scrollView}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         {currentStep === 1 && Step1}
         {currentStep === 2 && Step2}
@@ -723,6 +1103,20 @@ const StoreSetupWizard = () => {
           )}
         </TouchableOpacity>
       </View>
+
+      <LocationPicker
+        visible={showLocationPicker}
+        initialLatitude={formData.latitude ? parseFloat(formData.latitude) : undefined}
+        initialLongitude={formData.longitude ? parseFloat(formData.longitude) : undefined}
+        onSelect={handleLocationSelect}
+        onClose={() => {
+          setShowLocationPicker(false);
+          // Clear flag when picker is closed
+          isLocationPickerOpen.current = false;
+          // Ensure state is saved when closing
+          AsyncStorage.setItem(STORE_SETUP_STORAGE_KEY, JSON.stringify(formData)).catch(console.error);
+        }}
+      />
     </View>
   );
 };

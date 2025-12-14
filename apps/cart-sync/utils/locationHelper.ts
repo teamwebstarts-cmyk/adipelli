@@ -1,0 +1,100 @@
+import * as Location from 'expo-location';
+import { Alert } from 'react-native';
+
+export interface LocationData {
+  latitude: number;
+  longitude: number;
+  address?: string;
+}
+
+/**
+ * Get current location using device GPS
+ */
+export const getCurrentLocation = async (): Promise<LocationData | null> => {
+  try {
+    // Request location permissions
+    const { status } = await Location.requestForegroundPermissionsAsync();
+    
+    if (status !== 'granted') {
+      Alert.alert(
+        'Permission Denied',
+        'Location permission is required to set your store location. Please enable it in your device settings.'
+      );
+      return null;
+    }
+
+    // Get current position
+    const location = await Location.getCurrentPositionAsync({
+      accuracy: Location.Accuracy.Balanced,
+    });
+
+    return {
+      latitude: location.coords.latitude,
+      longitude: location.coords.longitude,
+    };
+  } catch (error: any) {
+    console.error('Error getting location:', error);
+    Alert.alert('Error', 'Failed to get your location. Please try again.');
+    return null;
+  }
+};
+
+/**
+ * Reverse geocode coordinates to get address
+ */
+export const reverseGeocode = async (
+  latitude: number,
+  longitude: number
+): Promise<string | null> => {
+  try {
+    const addresses = await Location.reverseGeocodeAsync({
+      latitude,
+      longitude,
+    });
+
+    if (addresses && addresses.length > 0) {
+      const addr = addresses[0];
+      const parts = [];
+      
+      if (addr.street) parts.push(addr.street);
+      if (addr.streetNumber) parts.push(addr.streetNumber);
+      if (addr.city) parts.push(addr.city);
+      if (addr.region) parts.push(addr.region);
+      if (addr.postalCode) parts.push(addr.postalCode);
+      if (addr.country) parts.push(addr.country);
+
+      return parts.join(', ') || null;
+    }
+
+    return null;
+  } catch (error: any) {
+    console.error('Error reverse geocoding:', error);
+    return null;
+  }
+};
+
+/**
+ * Geocode address to get coordinates
+ */
+export const geocodeAddress = async (address: string): Promise<LocationData | null> => {
+  try {
+    const results = await Location.geocodeAsync(address);
+
+    if (results && results.length > 0) {
+      const result = results[0];
+      return {
+        latitude: result.latitude,
+        longitude: result.longitude,
+        address: address,
+      };
+    }
+
+    Alert.alert('Not Found', 'Could not find the address. Please try a more specific address.');
+    return null;
+  } catch (error: any) {
+    console.error('Error geocoding address:', error);
+    Alert.alert('Error', 'Failed to find the address. Please try again.');
+    return null;
+  }
+};
+

@@ -19,9 +19,9 @@ const { width } = Dimensions.get('window');
 const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
   const [activeTab, setActiveTab] = useState(state.routes[state.index].name);
   const [cartBadgeCount, setCartBadgeCount] = useState(0);
-  const [alertsBadgeCount, setAlertsBadgeCount] = useState(0);
+  const [purchaseBadgeCount, setPurchaseBadgeCount] = useState(0);
   const scaleAnims = useRef<{ [key: string]: Animated.Value }>(
-    ['home', 'inventory', 'cart', 'alerts', 'profile'].reduce((acc, id) => {
+    ['home', 'inventory', 'cart', 'purchase-history', 'profile'].reduce((acc, id) => {
       acc[id] = new Animated.Value(1);
       return acc;
     }, {} as { [key: string]: Animated.Value })
@@ -35,13 +35,13 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
   // Check route params to update badge counts dynamically
   useEffect(() => {
     const cartRoute = state.routes.find((r: any) => r.name === 'cart');
-    const alertsRoute = state.routes.find((r: any) => r.name === 'alerts');
+    const purchaseRoute = state.routes.find((r: any) => r.name === 'purchase-history');
     
     if (cartRoute?.params && (cartRoute.params as any).badgeCount !== undefined) {
       setCartBadgeCount((cartRoute.params as any).badgeCount);
     }
-    if (alertsRoute?.params && (alertsRoute.params as any).badgeCount !== undefined) {
-      setAlertsBadgeCount((alertsRoute.params as any).badgeCount);
+    if (purchaseRoute?.params && (purchaseRoute.params as any).badgeCount !== undefined) {
+      setPurchaseBadgeCount((purchaseRoute.params as any).badgeCount);
     }
   }, [state.routes]);
 
@@ -49,7 +49,7 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
     { id: 'home', icon: 'home', iconOutline: 'home-outline', label: 'Home' },
     { id: 'inventory', icon: 'cube', iconOutline: 'cube-outline', label: 'Inventory' },
     { id: 'cart', icon: 'cart', iconOutline: 'cart-outline', label: 'Cart', badge: cartBadgeCount > 0 ? cartBadgeCount : undefined },
-    { id: 'alerts', icon: 'notifications', iconOutline: 'notifications-outline', label: 'Alerts', badge: alertsBadgeCount > 0 ? alertsBadgeCount : undefined },
+    { id: 'purchase-history', icon: 'trending-up', iconOutline: 'trending-up-outline', label: 'Purchases', badge: purchaseBadgeCount > 0 ? purchaseBadgeCount : undefined },
     { id: 'profile', icon: 'person', iconOutline: 'person-outline', label: 'Profile' },
   ];
 

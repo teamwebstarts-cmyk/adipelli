@@ -208,14 +208,16 @@ import {
   LogOut,
   Check,
   Store,
+  Trash2,
 } from 'lucide-react-native';
 import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { styles } from './styles';
 import { useAuth } from '../../hooks/useAuth';
 import { session } from '../../services/utils';
 import { useSession } from '../../hooks/useSession';
-import { Alert, Platform } from 'react-native';
+import { Alert, Platform, ActivityIndicator } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { userService } from '../../services';
 
 // ----------------------
 // ✅ Type Definitions
@@ -250,6 +252,7 @@ const SettingsScreen = () => {
   const { refreshSession } = useSession();
   const [pushNotifications, setPushNotifications] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
 
   const handleLogout = async () => {
     // Show platform-native confirmation alert
@@ -290,7 +293,14 @@ const SettingsScreen = () => {
                 await session.end();
                 console.log('[Settings] Session removed from server and local storage');
               } catch (sessionError: any) {
-                console.error('[Settings] Error removing session:', sessionError);
+                // 401 errors are expected when session is already expired/invalid
+                // Silently handle them without showing to UI
+                if (sessionError?.response?.status === 401) {
+                  console.log('[Settings] Session already expired/invalid, skipping server removal');
+                } else {
+                  // Only log non-401 errors, but don't show to UI
+                  console.warn('[Settings] Error removing session (non-critical):', sessionError?.response?.status || sessionError?.message);
+                }
                 // Even if session removal fails, clear local storage
                 await AsyncStorage.removeItem('authInfo');
                 console.log('[Settings] Local storage cleared as fallback');
@@ -350,6 +360,96 @@ const SettingsScreen = () => {
               );
             } finally {
               setIsLoggingOut(false);
+              navigation.navigate('sign-in');
+            }
+          },
+        },
+      ],
+      { cancelable: true }
+    );
+  };
+
+  const handleDeleteAccount = async () => {
+    if (!user?._id) {
+      Alert.alert('Error', 'User information not available');
+      return;
+    }
+
+    // Show confirmation alert
+    Alert.alert(
+      'Delete Account',
+      'Are you sure you want to delete your account? This action cannot be undone.\n\nThis will permanently delete:\n• Your store\n• All inventory\n• All carts\n• All purchase history\n• Your account\n\nYour account will be completely removed from the system.',
+      [
+        {
+          text: 'Cancel',
+          style: 'cancel',
+        },
+        {
+          text: 'Delete Account',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              setIsDeletingAccount(true);
+              console.log('[Settings] Starting account deletion...');
+
+              // Call backend to delete account and all related data
+              await userService.deleteAccount(user._id);
+              console.log('[Settings] Account deleted successfully');
+
+              // Clear local storage
+              try {
+                await AsyncStorage.removeItem('authInfo');
+                const keys = await AsyncStorage.getAllKeys();
+                const authKeys = keys.filter(
+                  (key) =>
+                    key.includes('auth') ||
+                    key.includes('token') ||
+                    key.includes('session') ||
+                    (key.includes('user_') && key.includes('_has_logged_in')) ||
+                    key.includes('cart_')
+                );
+                if (authKeys.length > 0) {
+                  await AsyncStorage.multiRemove(authKeys);
+                  console.log('[Settings] Cleared all local data');
+                }
+              } catch (storageError) {
+                console.error('[Settings] Error clearing storage:', storageError);
+              }
+
+              // End session
+              try {
+                await session.end();
+              } catch (sessionError) {
+                console.error('[Settings] Error ending session:', sessionError);
+              }
+
+              // Refresh session state
+              await refreshSession();
+
+              // Show success message
+              Alert.alert(
+                'Account Deleted',
+                'Your account and all associated data have been permanently deleted.',
+                [
+                  {
+                    text: 'OK',
+                    onPress: () => {
+                      navigation.navigate('sign-in');
+                    },
+                  },
+                ],
+                { cancelable: false }
+              );
+            } catch (error: any) {
+              console.error('[Settings] Error deleting account:', error);
+              Alert.alert(
+                'Error',
+                error?.response?.data?.message ||
+                  error?.message ||
+                  'Failed to delete account. Please try again.'
+              );
+            } finally {
+              setIsDeletingAccount(false);
             }
           },
         },
@@ -431,7 +531,7 @@ const SettingsScreen = () => {
         >
           <ChevronLeft size={28} color="#FFFFFF" strokeWidth={2.5} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Settings new</Text>
+        <Text style={styles.headerTitle}>Settings</Text>
         <View style={styles.placeholder} />
       </View>
 
@@ -448,7 +548,7 @@ const SettingsScreen = () => {
             </View>
             <View style={styles.profileInfo}>
               <Text style={styles.profileName}>
-                {user?.email || user?.name || 'User'}
+                {user?.name || user?.email || 'User'}
               </Text>
               <Text style={styles.profileEmail}>
                 {user?.email || 'No email available'}
@@ -511,6 +611,25 @@ const SettingsScreen = () => {
             <LogOut size={20} color="#FF3B30" strokeWidth={2} />
             <Text style={styles.logoutText}>
               {isLoggingOut ? 'Logging out...' : 'Logout'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Delete Account */}
+        <View style={styles.section}>
+          <TouchableOpacity 
+            style={[styles.deleteAccountButton, isDeletingAccount && { opacity: 0.6 }]} 
+            activeOpacity={0.8}
+            onPress={handleDeleteAccount}
+            disabled={isDeletingAccount}
+          >
+            {isDeletingAccount ? (
+              <ActivityIndicator size="small" color="#EF4444" style={{ marginRight: 8 }} />
+            ) : (
+              <Trash2 size={20} color="#EF4444" strokeWidth={2} />
+            )}
+            <Text style={styles.deleteAccountText}>
+              {isDeletingAccount ? 'Deleting account...' : 'Delete Account'}
             </Text>
           </TouchableOpacity>
         </View>

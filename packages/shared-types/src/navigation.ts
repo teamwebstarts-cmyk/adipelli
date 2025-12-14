@@ -5,7 +5,7 @@ export type AppTabParamList = {
   alerts: undefined;
   profile: undefined;
   'store-setup': undefined;
-  alerts: undefined;  
+  'purchase-history': undefined; 
   "station-profile": {          
     stationId?: string;
   } | undefined;

@@ -15,6 +15,8 @@ import { router as warehouseRouter } from "./warehouse";
 import { router as adCampaignRouter } from "./adCampaign";
 import { router as eventRouter } from "./event";
 import { router as notificationRouter } from "./notification";
+import { router as categoryRouter } from "./category"; // Import category router
+import { router as uploadRouter } from "./upload"; // Import upload router
 import { setting } from "../../utils/src/setting";
 import { yesno } from "../../utils/src/misc";
 import {router as searchRouter} from "./search"
@@ -64,5 +66,11 @@ router.use("/events", eventRouter);
 router.use("/notifications", notificationRouter);
 
 router.use("/search", searchRouter);
+
+// Protected category management routes
+router.use("/categories", categoryRouter);  // Use category router
+
+// Protected upload routes
+router.use("/upload", uploadRouter); // Use upload router
 
 export { router };

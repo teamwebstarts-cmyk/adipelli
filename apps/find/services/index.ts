@@ -12,6 +12,7 @@ import { AdCampaign } from "./adCampaign";
 import { Notification } from "./notification";
 import { Search } from "./search";
 import {Store} from "./store"
+import { CategoryService } from "./category"; // <-- newly added
 
 export * from "./utils";
 
@@ -25,6 +26,9 @@ const storeMountPath = "stores"
 const inventoryMountPath = "inventories"; // <-- matches backend router prefix ('/inventory')
 
 
+const categoryMountPath = "categories"; // <-- newly added
+
+
 
 // Export APIs centrally
 
@@ -36,4 +40,5 @@ export const searchService = new Search(searchMountPath)
 export const storeService = new Store(storeMountPath)
 // new export for inventoryService
 export const inventoryService = new Inventory(inventoryMountPath);
+export const categoryService = new CategoryService(categoryMountPath); // <-- newly added
 

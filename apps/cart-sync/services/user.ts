@@ -21,4 +21,8 @@ export class User {
     return await apiWithAuth.get(`${this.mountPath}/${id}`) as IUser;
   }
 
+  async deleteAccount(id: string): Promise<{ message: string; deleted: any }> {
+    return await apiWithAuth.delete(`${this.mountPath}/${id}`) as { message: string; deleted: any };
+  }
+
 }

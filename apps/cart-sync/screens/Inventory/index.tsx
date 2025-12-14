@@ -38,11 +38,13 @@ import {
   Eye
 } from 'lucide-react-native';
 import {styles} from "./styles"
-import { inventoryService, productService } from '../../services';
+import { inventoryService, productService, uploadService } from '../../services';
 import { IInventory, InventoryStatus } from '@adipeli/shared-types/src/inventory';
 import { IProduct } from '@adipeli/shared-types/src/product';
 import { useAuth } from '../../hooks/useAuth';
 import { InlineLoader } from '../../components/LoadingIndicator';
+import { pickImage, validateFileSize } from '../../utils/imagePickerHelper';
+import { Image } from 'react-native';
 
 // Memoized Search Input Component to prevent re-renders and fix typing issues
 const SearchInput = React.memo(({ 
@@ -197,6 +199,8 @@ const InventoryManagement = () => {
   const [categoryProducts, setCategoryProducts] = useState<IProduct[]>([]);
   const [productStockInputs, setProductStockInputs] = useState<{ [key: string]: string }>({});
   const [isLoadingProducts, setIsLoadingProducts] = useState(false);
+  const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
   
   // Map inventory status to UI status
   const mapStatusToUI = (status: InventoryStatus): string => {
@@ -470,6 +474,7 @@ const InventoryManagement = () => {
       // Reset form
       setProductStockInputs({});
       setCategoryProductsVisible(false);
+      setAutoPopulateVisible(false); // Close all modals after successful add
       setIsLoading(false);
 
       // Show success message
@@ -574,6 +579,40 @@ const InventoryManagement = () => {
   }, []);
   const handleNotesChange = useCallback((text: string) => {
     setFormData(prev => ({ ...prev, notes: text }));
+  }, []);
+
+  // Handle image upload
+  const handleImageUpload = useCallback(async () => {
+    try {
+      setIsUploadingImage(true);
+      setError(null);
+
+      // Pick image
+      const pickedFile = await pickImage();
+      if (!pickedFile) {
+        setIsUploadingImage(false);
+        return;
+      }
+
+      // Validate file size
+      if (!validateFileSize(pickedFile, 5)) {
+        setIsUploadingImage(false);
+        return;
+      }
+
+      // Upload image
+      const uploadedFile = await uploadService.uploadFile(pickedFile);
+      setUploadedImageUrl(uploadedFile.url);
+      
+      console.log('[Inventory] Image uploaded successfully:', uploadedFile.url);
+    } catch (err: any) {
+      console.error('[Inventory] Image upload error:', err);
+      const errorMessage = err?.response?.data?.message || err?.message || 'Failed to upload image';
+      setError(errorMessage);
+      Alert.alert('Upload Error', errorMessage);
+    } finally {
+      setIsUploadingImage(false);
+    }
   }, []);
 
   const statuses = ['All', 'In Stock', 'Low Stock', 'Out of Stock'];
@@ -715,6 +754,7 @@ const InventoryManagement = () => {
           sizeOrVariant: formData.variants ? formData.variants.split(',').map((s: string) => s.trim()) : [],
           weight: formData.weight ? parseFloat(String(formData.weight)) : undefined,
           tags: formData.tags ? formData.tags.split(',').map((s: string) => s.trim()) : [],
+          images: uploadedImageUrl ? [uploadedImageUrl] : undefined,
           isCoreCatalog: false,
         });
 
@@ -816,6 +856,12 @@ const InventoryManagement = () => {
       notes: product.notes || '',
       image: product.image || '📦'
     });
+    // Set image URL if product has images
+    if (product.images && product.images.length > 0 && typeof product.images[0] === 'string') {
+      setUploadedImageUrl(product.images[0]);
+    } else {
+      setUploadedImageUrl(null);
+    }
     setCurrentScreen('form');
   };
 
@@ -874,6 +920,7 @@ const InventoryManagement = () => {
       notes: '',
       image: '📦'
     });
+    setUploadedImageUrl(null);
     setSelectedProduct(null);
   };
 
@@ -1315,7 +1362,7 @@ const InventoryManagement = () => {
 
       {/* Auto-populate Modal - Show Categories */}
      <Modal 
-  visible={autoPopulateVisible} 
+  visible={autoPopulateVisible && !categoryProductsVisible} 
   transparent 
   animationType="slide"
   onRequestClose={() => {
@@ -1455,6 +1502,8 @@ const InventoryManagement = () => {
   onRequestClose={() => {
     setCategoryProductsVisible(false);
     setProductStockInputs({});
+    // Reopen category modal when closing product list
+    setAutoPopulateVisible(true);
   }}
 >
   <View style={styles.modalOverlay}>
@@ -1464,11 +1513,25 @@ const InventoryManagement = () => {
       onPress={() => {
         setCategoryProductsVisible(false);
         setProductStockInputs({});
+        // Reopen category modal when closing product list
+        setAutoPopulateVisible(true);
       }}
     />
     <View style={[styles.autoPopulateModal, { height: '85%', maxHeight: 700 }]}>
       <View style={styles.modalHeader}>
         <View style={styles.modalHeaderLeft}>
+          <TouchableOpacity
+            onPress={() => {
+              setCategoryProductsVisible(false);
+              setProductStockInputs({});
+              // Reopen category modal when going back
+              setAutoPopulateVisible(true);
+            }}
+            style={styles.modalBackButton}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <ChevronLeft color="#6B7280" size={24} />
+          </TouchableOpacity>
           <View style={styles.modalHeaderIconContainer}>
             <Package color="#7C3AED" size={28} />
           </View>
@@ -1483,6 +1546,8 @@ const InventoryManagement = () => {
           onPress={() => {
             setCategoryProductsVisible(false);
             setProductStockInputs({});
+            // Close all modals when using X button
+            setAutoPopulateVisible(false);
           }}
           style={styles.modalCloseBtn}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
@@ -1540,6 +1605,8 @@ const InventoryManagement = () => {
                 onPress={() => {
                   setCategoryProductsVisible(false);
                   setProductStockInputs({});
+                  // Reopen category modal when canceling
+                  setAutoPopulateVisible(true);
                 }}
               >
                 <Text style={styles.cancelButtonText}>Cancel</Text>
@@ -1682,14 +1749,45 @@ const InventoryManagement = () => {
         keyboardShouldPersistTaps="handled"
       >
         {/* Image Upload Section */}
-        <TouchableOpacity style={styles.imageUploadSection} activeOpacity={0.7}>
-          <View style={styles.imageUploadIcon}>
-            <Camera color="#6C2BD9" size={32} />
-          </View>
-          <Text style={styles.imageUploadTitle}>Upload Product Image</Text>
-          <Text style={styles.imageUploadSubtitle}>JPG, PNG or WEBP (Max 5MB)</Text>
-          <Text style={styles.imageUploadHint}>Tap to select image from gallery</Text>
-        </TouchableOpacity>
+        <View style={styles.imageUploadSection}>
+          {uploadedImageUrl ? (
+            <View style={styles.uploadedImageContainer}>
+              <Image
+                source={{ uri: uploadedImageUrl }}
+                style={styles.uploadedImage}
+                resizeMode="cover"
+              />
+              <TouchableOpacity
+                style={styles.removeImageButton}
+                onPress={() => {
+                  setUploadedImageUrl(null);
+                }}
+              >
+                <X size={20} color="#FFFFFF" />
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <TouchableOpacity
+              style={styles.imageUploadButton}
+              activeOpacity={0.7}
+              onPress={handleImageUpload}
+              disabled={isUploadingImage}
+            >
+              {isUploadingImage ? (
+                <ActivityIndicator size="large" color="#6C2BD9" />
+              ) : (
+                <>
+                  <View style={styles.imageUploadIcon}>
+                    <Camera color="#6C2BD9" size={32} />
+                  </View>
+                  <Text style={styles.imageUploadTitle}>Upload Product Image</Text>
+                  <Text style={styles.imageUploadSubtitle}>JPG, PNG or WEBP (Max 5MB)</Text>
+                  <Text style={styles.imageUploadHint}>Tap to select image from gallery</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          )}
+        </View>
 
         {/* Basic Information */}
         <View style={styles.formCard}>

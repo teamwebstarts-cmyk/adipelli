@@ -108,13 +108,51 @@ export default function SellerDashboard() {
         }
       }
 
-      // Fetch carts (optional)
-      try {
-        const fetchedCarts = await cartService.find({ storeId: currentStore._id });
-        setCarts(fetchedCarts);
-        console.log('[Dashboard] Loaded', fetchedCarts.length, 'carts');
-      } catch (cartErr) {
-        console.log('[Dashboard] No carts found or error fetching carts');
+      // Fetch shopping cart and update badge count
+      if (user?._id) {
+        try {
+          // Get shopping cart for this user and store
+          const shoppingCart = await cartService.getByStoreAndOwner(currentStore._id, user._id);
+          if (shoppingCart) {
+            // Calculate total items count
+            const totalItems = shoppingCart.items?.reduce((sum, item) => sum + (item.qty || 0), 0) || 0;
+            
+            // Update navigation params to refresh badge count
+            try {
+              (navigation as any).setParams({ cartBadgeCount: totalItems });
+            } catch (navErr) {
+              console.log('[Dashboard] Navigation params update skipped:', navErr);
+            }
+            
+            setCarts([shoppingCart]);
+            console.log('[Dashboard] Loaded shopping cart with', totalItems, 'items');
+          } else {
+            setCarts([]);
+            // Set badge to 0 if no cart exists
+            try {
+              (navigation as any).setParams({ cartBadgeCount: 0 });
+            } catch (navErr) {
+              console.log('[Dashboard] Navigation params update skipped:', navErr);
+            }
+          }
+        } catch (cartErr) {
+          console.log('[Dashboard] No carts found or error fetching carts:', cartErr);
+          setCarts([]);
+          // Set badge to 0 on error
+          try {
+            (navigation as any).setParams({ cartBadgeCount: 0 });
+          } catch (navErr) {
+            console.log('[Dashboard] Navigation params update skipped:', navErr);
+          }
+        }
+      } else {
+        setCarts([]);
+        // Set badge to 0 if no user
+        try {
+          (navigation as any).setParams({ cartBadgeCount: 0 });
+        } catch (navErr) {
+          console.log('[Dashboard] Navigation params update skipped:', navErr);
+        }
       }
 
       // Fetch new products (tag = "new")
@@ -319,7 +357,7 @@ export default function SellerDashboard() {
     try {
       setIsAddingProduct(true);
 
-      // Get or create cart
+      // Get or create shopping cart
       let cart = await cartService.getByStoreAndOwner(authStore._id, user._id);
       
       if (!cart || !cart._id) {
@@ -344,7 +382,6 @@ export default function SellerDashboard() {
         await cartService.updateItem(cartId, product._id, {
           qty: (existingItem.qty || 1) + 1,
         });
-        Alert.alert('Success', `${product.name} quantity updated in cart!`);
       } else {
         // Add new item
         await cartService.addItem(cartId, {
@@ -352,8 +389,21 @@ export default function SellerDashboard() {
           qty: 1,
           status: CartItemStatus.PENDING,
         });
-        Alert.alert('Success', `${product.name} has been added to your cart!`);
       }
+
+      // Refresh cart data to update badge count
+      const updatedCart = await cartService.getByStoreAndOwner(authStore._id, user._id);
+      if (updatedCart) {
+        // Calculate total items count
+        const totalItems = updatedCart.items?.reduce((sum, item) => sum + (item.qty || 0), 0) || 0;
+        
+        // Update navigation params to refresh badge count
+        navigation.setParams({
+          cartBadgeCount: totalItems,
+        } as any);
+      }
+
+      Alert.alert('Success', `${product.name} has been added to your cart!`);
     } catch (err: any) {
       console.error('[Dashboard] Error adding to cart:', err);
       const errorMessage = err?.response?.data?.message || err?.message || 'Failed to add product to cart';

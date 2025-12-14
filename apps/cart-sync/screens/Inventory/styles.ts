@@ -463,6 +463,36 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  modalHeaderOptimized: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+    gap: 12,
+  },
+  modalHeaderCenter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    gap: 12,
+  },
+  modalHeaderRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  modalHeaderActionButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: '#F3F4F6',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   
   quickAddContent: {
     gap: 20,
@@ -615,6 +645,31 @@ export const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 2,
   },
+  productCardSelected: {
+    backgroundColor: '#EDE9FE',
+    borderColor: '#7C3AED',
+    borderWidth: 2.5,
+    shadowColor: '#7C3AED',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 4,
+  },
+  selectCheckbox: {
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: '#D1D5DB',
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  selectCheckboxSelected: {
+    backgroundColor: '#7C3AED',
+    borderColor: '#7C3AED',
+  },
   productCardLeft: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -630,21 +685,34 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     marginRight: 14,
   },
+  productCardImageSelected: {
+    backgroundColor: '#DDD6FE',
+  },
   productCardTitle: {
     fontSize: 16,
     fontWeight: '600',
     color: '#111827',
     marginBottom: 4,
   },
+  productCardTitleSelected: {
+    color: '#5B21B6',
+    fontWeight: '700',
+  },
   productCardBrand: {
     fontSize: 13,
     color: '#6B7280',
     marginBottom: 4,
   },
+  productCardBrandSelected: {
+    color: '#7C3AED',
+  },
   productCardPrice: {
     fontSize: 15,
     fontWeight: '700',
     color: '#6C2BD9',
+  },
+  productCardPriceSelected: {
+    color: '#5B21B6',
   },
   productStockInput: {
     width: 90,
@@ -663,6 +731,11 @@ export const styles = StyleSheet.create({
     textAlign: 'center',
     minWidth: 70,
     minHeight: 44,
+  },
+  stockInputSelected: {
+    backgroundColor: '#7C3AED',
+    borderColor: '#6D28D9',
+    color: '#FFFFFF',
   },
   
   filterSection: {

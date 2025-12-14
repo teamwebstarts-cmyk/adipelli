@@ -35,7 +35,8 @@ import {
   Zap,
   Layers,
   AlertCircle,
-  Eye
+  Eye,
+  Info
 } from 'lucide-react-native';
 import {styles} from "./styles"
 import { inventoryService, productService, uploadService } from '../../services';
@@ -135,13 +136,17 @@ const ProductStockInput = React.memo(({
   productId, 
   stockValue, 
   isLoading, 
-  onStockChange 
+  isSelected,
+  onStockChange,
+  onToggleSelect
 }: { 
   product: IProduct; 
   productId: string; 
   stockValue: string; 
-  isLoading: boolean; 
+  isLoading: boolean;
+  isSelected: boolean;
   onStockChange: (value: string) => void;
+  onToggleSelect: () => void;
 }) => {
   const handleChange = useCallback((text: string) => {
     const numericValue = text.replace(/[^0-9]/g, '');
@@ -149,34 +154,47 @@ const ProductStockInput = React.memo(({
   }, [onStockChange]);
 
   return (
-    <View style={styles.productCard}>
+    <TouchableOpacity 
+      style={[
+        styles.productCard,
+        isSelected && styles.productCardSelected
+      ]}
+      onPress={onToggleSelect}
+      activeOpacity={0.7}
+    >
       <View style={styles.productCardLeft}>
-        <View style={styles.productCardImage}>
+        <View style={[styles.productCardImage, isSelected && styles.productCardImageSelected]}>
           <Text style={styles.productEmoji}>📦</Text>
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.productCardTitle} numberOfLines={2}>{product.name || 'Unnamed Product'}</Text>
-          <Text style={styles.productCardBrand} numberOfLines={1}>{product.brand || 'No brand'}</Text>
-          <Text style={styles.productCardPrice}>
+          <Text style={[styles.productCardTitle, isSelected && styles.productCardTitleSelected]} numberOfLines={2}>
+            {product.name || 'Unnamed Product'}
+          </Text>
+          <Text style={[styles.productCardBrand, isSelected && styles.productCardBrandSelected]} numberOfLines={1}>
+            {product.brand || 'No brand'}
+          </Text>
+          <Text style={[styles.productCardPrice, isSelected && styles.productCardPriceSelected]}>
             {product.currency || 'INR'} {product.price?.toFixed(2) || '0.00'}
           </Text>
         </View>
       </View>
       <View style={styles.productStockInput}>
         <TextInput
-          style={styles.stockInput}
+          style={[styles.stockInput, isSelected && styles.stockInputSelected]}
           placeholder="Qty"
-          placeholderTextColor="#9CA3AF"
+          placeholderTextColor={isSelected ? "#FFFFFF" : "#9CA3AF"}
           keyboardType="number-pad"
           value={stockValue}
           onChangeText={handleChange}
-          editable={!isLoading}
+          editable={!isLoading && isSelected}
           selectTextOnFocus={false}
           autoCorrect={false}
           autoCapitalize="none"
+          caretHidden={false}
+          showSoftInputOnFocus={true}
         />
       </View>
-    </View>
+    </TouchableOpacity>
   );
 });
 
@@ -212,6 +230,7 @@ const InventoryManagement = () => {
   const [selectedCategoryForView, setSelectedCategoryForView] = useState<string>('');
   const [categoryProducts, setCategoryProducts] = useState<IProduct[]>([]);
   const [productStockInputs, setProductStockInputs] = useState<{ [key: string]: string }>({});
+  const [selectedProducts, setSelectedProducts] = useState<Set<string>>(new Set());
   const [isLoadingProducts, setIsLoadingProducts] = useState(false);
   const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
@@ -455,16 +474,17 @@ const InventoryManagement = () => {
       setIsLoading(true);
       setError(null);
 
-      // Get products with stock inputs
-      const productsToAdd = Object.entries(productStockInputs)
-        .filter(([_, stock]) => stock && parseInt(stock) > 0)
-        .map(([productId, stock]) => ({
-          productId,
-          quantity: parseInt(stock)
-        }));
+      // Get products that are selected and have valid stock inputs
+      const productsToAdd = Array.from(selectedProducts)
+        .map(productId => {
+          const stock = productStockInputs[productId] || '1';
+          const quantity = parseInt(stock);
+          return quantity > 0 ? { productId, quantity } : null;
+        })
+        .filter((item): item is { productId: string; quantity: number } => item !== null);
 
       if (productsToAdd.length === 0) {
-        Alert.alert('Error', 'Please enter stock quantities for at least one product');
+        Alert.alert('Error', 'Please select at least one product to add to inventory');
         setIsLoading(false);
         return;
       }
@@ -487,6 +507,7 @@ const InventoryManagement = () => {
 
       // Reset form
       setProductStockInputs({});
+      setSelectedProducts(new Set());
       setCategoryProductsVisible(false);
       setAutoPopulateVisible(false); // Close all modals after successful add
       setIsLoading(false);
@@ -1566,6 +1587,7 @@ const InventoryManagement = () => {
   onRequestClose={() => {
     setCategoryProductsVisible(false);
     setProductStockInputs({});
+    setSelectedProducts(new Set());
     // Reopen category modal when closing product list
     setAutoPopulateVisible(true);
   }}
@@ -1577,47 +1599,67 @@ const InventoryManagement = () => {
       onPress={() => {
         setCategoryProductsVisible(false);
         setProductStockInputs({});
+        setSelectedProducts(new Set());
         // Reopen category modal when closing product list
         setAutoPopulateVisible(true);
       }}
     />
     <View style={[styles.autoPopulateModal, { height: '85%', maxHeight: 700 }]}>
-      <View style={styles.modalHeader}>
-        <View style={styles.modalHeaderLeft}>
-          <TouchableOpacity
-            onPress={() => {
-              setCategoryProductsVisible(false);
-              setProductStockInputs({});
-              // Reopen category modal when going back
-              setAutoPopulateVisible(true);
-            }}
-            style={styles.modalBackButton}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <ChevronLeft color="#6B7280" size={24} />
-          </TouchableOpacity>
-          <View style={styles.modalHeaderIconContainer}>
-            <Package color="#7C3AED" size={28} />
-          </View>
-          <View style={styles.modalHeaderText}>
-            <Text style={styles.modalTitle} numberOfLines={1}>{selectedCategoryForView}</Text>
-            <Text style={styles.modalSubtitle}>
-              {categoryProducts.length} product{categoryProducts.length !== 1 ? 's' : ''} • Enter quantities
-            </Text>
-          </View>
-        </View>
-        <TouchableOpacity 
+      <View style={styles.modalHeaderOptimized}>
+        <TouchableOpacity
           onPress={() => {
             setCategoryProductsVisible(false);
             setProductStockInputs({});
-            // Close all modals when using X button
-            setAutoPopulateVisible(false);
+            setSelectedProducts(new Set());
+            // Reopen category modal when going back
+            setAutoPopulateVisible(true);
           }}
-          style={styles.modalCloseBtn}
+          style={styles.modalHeaderActionButton}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
-          <X color="#6B7280" size={24} />
+          <ChevronLeft color="#6B7280" size={22} />
         </TouchableOpacity>
+        
+        <View style={styles.modalHeaderCenter}>
+          <View style={styles.modalHeaderText}>
+            <Text style={styles.modalTitle} numberOfLines={1}>{selectedCategoryForView}</Text>
+            <Text style={styles.modalSubtitle}>
+              {selectedProducts.size > 0 
+                ? `${selectedProducts.size} selected • ${categoryProducts.length} total`
+                : `${categoryProducts.length} product${categoryProducts.length !== 1 ? 's' : ''} • Select to add`
+              }
+            </Text>
+          </View>
+        </View>
+        
+        <View style={styles.modalHeaderRight}>
+          <TouchableOpacity
+            onPress={() => {
+              Alert.alert(
+                'Category Details',
+                `Category: ${selectedCategoryForView}\n\nTotal Products: ${categoryProducts.length}\nSelected: ${selectedProducts.size}\n\nSelect products and set quantities to add them to your inventory.`,
+                [{ text: 'OK' }]
+              );
+            }}
+            style={styles.modalHeaderActionButton}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <Info color="#7C3AED" size={20} />
+          </TouchableOpacity>
+          <TouchableOpacity 
+            onPress={() => {
+              setCategoryProductsVisible(false);
+              setProductStockInputs({});
+              setSelectedProducts(new Set());
+              // Close all modals when using X button
+              setAutoPopulateVisible(false);
+            }}
+            style={styles.modalHeaderActionButton}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <X color="#6B7280" size={22} />
+          </TouchableOpacity>
+        </View>
       </View>
 
       <View style={{ flex: 1, paddingHorizontal: 10 }}>
@@ -1639,7 +1681,8 @@ const InventoryManagement = () => {
             >
               {categoryProducts.map((product, index) => {
                 const productId = product._id as string;
-                const stockValue = productStockInputs[productId] || '';
+                const isSelected = selectedProducts.has(productId);
+                const stockValue = productStockInputs[productId] || (isSelected ? '1' : '');
                 return (
                   <ProductStockInput
                     key={`product-${productId}-${index}`}
@@ -1647,15 +1690,38 @@ const InventoryManagement = () => {
                     productId={productId}
                     stockValue={stockValue}
                     isLoading={isLoading}
+                    isSelected={isSelected}
                     onStockChange={(value) => {
                       setProductStockInputs(prev => {
                         const newInputs = { ...prev };
-                        if (value === '') {
+                        if (value === '' || value === '0') {
                           delete newInputs[productId];
                         } else {
                           newInputs[productId] = value;
                         }
                         return newInputs;
+                      });
+                    }}
+                    onToggleSelect={() => {
+                      setSelectedProducts(prev => {
+                        const newSet = new Set(prev);
+                        if (newSet.has(productId)) {
+                          newSet.delete(productId);
+                          // Remove quantity when deselected
+                          setProductStockInputs(prevInputs => {
+                            const newInputs = { ...prevInputs };
+                            delete newInputs[productId];
+                            return newInputs;
+                          });
+                        } else {
+                          newSet.add(productId);
+                          // Set default quantity of 1 when selected
+                          setProductStockInputs(prevInputs => ({
+                            ...prevInputs,
+                            [productId]: '1'
+                          }));
+                        }
+                        return newSet;
                       });
                     }}
                   />
@@ -1669,6 +1735,7 @@ const InventoryManagement = () => {
                 onPress={() => {
                   setCategoryProductsVisible(false);
                   setProductStockInputs({});
+                  setSelectedProducts(new Set());
                   // Reopen category modal when canceling
                   setAutoPopulateVisible(true);
                 }}
@@ -1677,9 +1744,12 @@ const InventoryManagement = () => {
               </TouchableOpacity>
               
               <TouchableOpacity 
-                style={[styles.applyButton, isLoading && { opacity: 0.6 }]}
+                style={[
+                  styles.applyButton, 
+                  (isLoading || selectedProducts.size === 0) && { opacity: 0.6 }
+                ]}
                 onPress={handleAddProductsToInventory}
-                disabled={isLoading}
+                disabled={isLoading || selectedProducts.size === 0}
               >
                 {isLoading ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />

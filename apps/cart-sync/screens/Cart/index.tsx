@@ -238,7 +238,7 @@ const SelfCartSystem = () => {
     try {
       // First try to load from backend to get latest data
       try {
-        const cart = await cartService.getByStoreAndOwner(store._id, user._id);
+        const cart: any = await cartService.getByStoreAndOwner(store._id, user._id);
         // Skip loading if cart is marked as completed (purchase was saved)
         if (cart && cart.metadata?.completed) {
           console.log('[Cart] Cart is marked as completed, skipping load');
@@ -1010,11 +1010,15 @@ const SelfCartSystem = () => {
   // Cart Modal Component
   // Full Screen Cart View
   const CartViewScreen = () => {
+    const totalItems = getTotalCartItems();
+    const totalProducts = cartItems.length;
+    const subtotal = cartItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+
     return (
-      <View style={styles.container}>
+      <View style={styles.cartContainer}>
         <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
         
-        {/* Header - Consistent with Inventory/Dashboard */}
+        {/* Header - Matching Dashboard/Inventory style */}
         <View style={styles.header}>
           <View style={styles.headerContent}>
             <View style={styles.headerLeft}>
@@ -1027,10 +1031,7 @@ const SelfCartSystem = () => {
               <View>
                 <Text style={styles.headerTitle}>Shopping Cart</Text>
                 <Text style={styles.headerSubtitle}>
-                  {cartItems.length > 0 
-                    ? `${cartItems.length} product${cartItems.length > 1 ? 's' : ''} • ${getTotalCartItems()} item${getTotalCartItems() > 1 ? 's' : ''}`
-                    : 'Ready to start shopping'
-                  }
+                  {totalProducts} product{totalProducts !== 1 ? 's' : ''} • {totalItems} item{totalItems !== 1 ? 's' : ''}
                 </Text>
               </View>
             </View>
@@ -1049,29 +1050,38 @@ const SelfCartSystem = () => {
 
         {cartItems.length > 0 ? (
           <>
-            {/* Cart Summary Cards */}
-            <View style={styles.cartSummary}>
-              <View style={styles.cartModalSummaryItem}>
-                <View style={styles.summaryIconContainer}>
-                  <Package color="#7C3AED" size={24} />
+            {/* Cart Summary Cards - Compact */}
+            <View style={styles.cartSummaryContainer}>
+              <View style={styles.cartSummaryCard}>
+                <View style={[styles.cartSummaryIcon, { backgroundColor: '#EDE9FE' }]}>
+                  <Package color="#8B5CF6" size={20} />
                 </View>
-                <Text style={styles.cartModalSummaryValue}>{getTotalCartItems()}</Text>
-                <Text style={styles.cartModalSummaryLabel}>Total Items</Text>
+                <Text style={styles.cartSummaryNumber}>{totalItems}</Text>
+                <Text style={styles.cartSummaryLabel}>Total Items</Text>
               </View>
-              <View style={styles.cartModalSummaryItem}>
-                <View style={[styles.summaryIconContainer, { backgroundColor: '#D1FAE5' }]}>
-                  <Grid3x3 color="#10B981" size={24} />
+              
+              <View style={styles.cartSummaryCard}>
+                <View style={[styles.cartSummaryIcon, { backgroundColor: '#D1FAE5' }]}>
+                  <Grid3x3 color="#10B981" size={20} />
                 </View>
-                <Text style={styles.cartModalSummaryValue}>{cartItems.length}</Text>
-                <Text style={styles.cartModalSummaryLabel}>Products</Text>
+                <Text style={styles.cartSummaryNumber}>{totalProducts}</Text>
+                <Text style={styles.cartSummaryLabel}>Products</Text>
+              </View>
+
+              <View style={styles.cartSummaryCard}>
+                <View style={[styles.cartSummaryIcon, { backgroundColor: '#FEE2E2' }]}>
+                  <TrendingUp color="#EF4444" size={20} />
+                </View>
+                <Text style={styles.cartSummaryNumber}>${subtotal.toFixed(2)}</Text>
+                <Text style={styles.cartSummaryLabel}>Subtotal</Text>
               </View>
             </View>
 
             {/* Cart Items List */}
             <ScrollView 
-              style={styles.cartList}
+              style={styles.cartScrollView}
               showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.cartListContent}
+              contentContainerStyle={styles.cartScrollContent}
               refreshControl={
                 <RefreshControl 
                   refreshing={isRefreshing} 
@@ -1081,58 +1091,57 @@ const SelfCartSystem = () => {
                 />
               }
             >
-              {cartItems.map(item => (
-                <View key={item.id} style={styles.cartItem}>
-                  <View style={styles.cartItemTop}>
-                    <View style={styles.cartItemIcon}>
-                      <Package color="#7C3AED" size={24} />
+              {/* Cart Items - Compact Design */}
+              {cartItems.map((item) => (
+                <View key={item.id} style={styles.cartItemNew}>
+                  <View style={styles.cartItemHeader}>
+                    <View style={styles.cartItemIconContainer}>
+                      <Package color="#8B5CF6" size={24} />
                     </View>
-                    <View style={styles.cartItemDetails}>
-                      <Text style={styles.cartItemName}>{item.name}</Text>
-                      <Text style={styles.cartItemMeta}>{item.category}</Text>
-                      <View style={styles.cartItemPriceRow}>
-                        <Text style={styles.cartItemPrice}>${item.price}</Text>
-                        <Text style={styles.cartItemPriceLabel}>per unit</Text>
-                      </View>
+                    <View style={styles.cartItemInfo}>
+                      <Text style={styles.cartItemNameNew}>{item.name}</Text>
+                      <Text style={styles.cartItemCategory}>{item.category}</Text>
                     </View>
                     <TouchableOpacity 
-                      style={styles.cartRemoveBtn}
                       onPress={() => removeFromCart(item.productId || item.id)}
+                      style={styles.cartRemoveButton}
                     >
                       <X color="#EF4444" size={20} />
                     </TouchableOpacity>
                   </View>
-                  
-                  <View style={styles.cartItemBottom}>
-                    <View style={styles.cartQuantitySection}>
-                      <Text style={styles.quantityLabelSmall}>Quantity</Text>
-                      <View style={styles.cartQuantity}>
-                        <TouchableOpacity 
-                          style={styles.cartQtyBtn}
-                          onPress={() => updateCartQuantity(item.productId || item.id, -1)}
-                        >
-                          <Minus color="#7C3AED" size={16} />
-                        </TouchableOpacity>
-                        <Text style={styles.cartQtyValue}>{item.quantity}</Text>
-                        <TouchableOpacity 
-                          style={styles.cartQtyBtn}
-                          onPress={() => updateCartQuantity(item.productId || item.id, 1)}
-                        >
-                          <Plus color="#7C3AED" size={16} />
-                        </TouchableOpacity>
-                      </View>
+
+                  <View style={styles.cartItemFooter}>
+                    <View style={styles.cartPriceContainer}>
+                      <Text style={styles.cartPriceLabel}>${item.price}</Text>
+                      <Text style={styles.cartPerUnit}>per unit</Text>
                     </View>
-                    
-                    <View style={styles.cartItemTotalSection}>
-                      <Text style={styles.itemTotalLabel}>Subtotal</Text>
-                      <Text style={styles.itemTotalValue}>${(item.price * item.quantity).toFixed(2)}</Text>
+
+                    <View style={styles.cartQuantityContainer}>
+                      <TouchableOpacity 
+                        onPress={() => updateCartQuantity(item.productId || item.id, -1)}
+                        style={styles.cartQuantityButton}
+                      >
+                        <Minus color="#8B5CF6" size={16} />
+                      </TouchableOpacity>
+                      <Text style={styles.cartQuantity}>{item.quantity}</Text>
+                      <TouchableOpacity 
+                        onPress={() => updateCartQuantity(item.productId || item.id, 1)}
+                        style={styles.cartQuantityButton}
+                      >
+                        <Plus color="#8B5CF6" size={16} />
+                      </TouchableOpacity>
+                    </View>
+
+                    <View style={styles.cartSubtotalContainer}>
+                      <Text style={styles.cartSubtotalLabel}>Subtotal</Text>
+                      <Text style={styles.cartSubtotalPrice}>${(item.price * item.quantity).toFixed(2)}</Text>
                     </View>
                   </View>
                 </View>
               ))}
             </ScrollView>
 
-            {/* Start Shopping Button */}
+            {/* Fixed Bottom Button */}
             <View style={styles.cartFooter}>
               <TouchableOpacity 
                 style={[styles.startShoppingBtn, isLoading && { opacity: 0.6 }]}
@@ -1148,7 +1157,7 @@ const SelfCartSystem = () => {
                   ) : (
                     <>
                       <Text style={styles.startShoppingBtnText}>Start Shopping</Text>
-                      <Text style={styles.startShoppingBtnSubtext}>{cartItems.length} products ready</Text>
+                      <Text style={styles.startShoppingBtnSubtext}>{totalProducts} products ready</Text>
                     </>
                   )}
                 </View>
@@ -1844,7 +1853,10 @@ const SelfCartSystem = () => {
   return (
     <>
       {showCartView ? (
-        <CartViewScreen />
+        
+<CartViewScreen />
+     
+        
       ) : (
         <>
           {currentScreen === 'create' && <CreateCartScreen />}

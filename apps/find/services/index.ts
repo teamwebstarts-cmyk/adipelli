@@ -13,6 +13,7 @@ import { Notification } from "./notification";
 import { CategoryService } from "./category"; // <-- newly added
 
 export * from "./utils";
+export { session } from "./sessionManager";
 
 // Define mount paths
 const userMountPath = "users";

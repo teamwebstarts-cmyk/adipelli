@@ -4,67 +4,213 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  StyleSheet,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
+  StatusBar,
   Image,
-  StyleSheet,
+  ActivityIndicator,
+  Alert,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation } from "@react-navigation/native";
-// import AsyncStorage from "@react-native-async-storage/async-storage"; // optional
+import {styles} from "../styles"
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
+import { authService, session } from "../../../services";
+import { AuthType, UserRole } from "@adipeli/shared-types/src/user";
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// Mock API service
-const userService = {
-  login: async (email: string, password: string) => {
-    // Replace this with real API call
-    if (email === "customer@test.com" && password === "123456") {
-      return { token: "fake-jwt-token", role: "CUSTOMER" };
-    } else {
-      throw new Error("Invalid credentials");
-    }
-  },
+type NavProp = NativeStackNavigationProp<RootStackParamList>;
+
+const StaticDecoration = () => {
+  const circles = [
+    { size: 120, top: -20, left: -40, opacity: 0.08 },
+    { size: 180, top: 80, right: -60, opacity: 0.06 },
+    { size: 90, top: 200, left: 30, opacity: 0.05 },
+    { size: 150, bottom: 50, right: 20, opacity: 0.07 },
+    { size: 100, bottom: -30, left: -30, opacity: 0.06 },
+  ];
+
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      {circles.map((circle, index) => (
+        <View
+          key={index}
+          style={[
+            styles.decorCircle,
+            {
+              width: circle.size,
+              height: circle.size,
+              borderRadius: circle.size / 2,
+              top: circle.top,
+              left: circle.left,
+              right: circle.right,
+              bottom: circle.bottom,
+              opacity: circle.opacity,
+            },
+          ]}
+        />
+      ))}
+    </View>
+  );
 };
 
 const SignIn = () => {
-  const navigation = useNavigation<any>();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [emailFocused, setEmailFocused] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const navigation = useNavigation<NavProp>();
 
- const handleLogin = () => {
-    // Navigate to main app screen
-    navigation.navigate("AppTabs");
+  const showFeedback = (type: 'success' | 'error', message: string) => {
+    if (type === 'success') {
+      Alert.alert('Success', message);
+    } else {
+      Alert.alert('Error', message);
+    }
+  };
+
+  const handleSubmit = async () => { 
+    try {
+      if (!email || !password) {
+        showFeedback('error', "Please fill all fields");
+        return;
+      }
+
+      setIsLoading(true);
+
+      // Adjust the input data to match the server's expected format
+      const inputParams = {
+        username: email,
+        password: password,
+      };
+      console.log('Input Parameters:', inputParams);
+
+      // Step 1: Authenticate with authType 'local'
+      const authResponse = await authService.authenticate(AuthType.local, inputParams);
+
+      console.log("This is the auth response", authResponse)
+      const authToken = authResponse.authToken;
+      console.log("This is the client side authToken", authToken)
+      const user = authResponse.user;
+      console.log("This is the user", user)
+
+      if (!authToken) {
+        throw new Error('Failed to get authToken');
+      }
+
+      await session.start(authToken);
+      console.log("This is the user object", user);
+      const hasLoggedInKey = `user_${user._id}_has_logged_in`;
+      const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));
+
+      if (isFirstLogin) {
+        await AsyncStorage.setItem(hasLoggedInKey, 'true');
+      }
+
+      // Show success notification
+      showFeedback('success', `Welcome! Signed in as ${user.name || email}`);
+
+      // Navigate immediately with reset to prevent flash
+      // Small delay ensures session state is fully updated
+      setTimeout(() => {
+        navigation.reset({
+          index: 0,
+          routes: [{ name: "AppTabs", params: { screen: "home" } }],
+        });
+      }, 200);
+    } catch (err: any) {
+      console.error('Login error:', err);
+      
+      // Check if this is a session conflict error - if so, don't show the credentials error
+      // The session conflict will be handled by the interceptor
+      if (err.response && err.response.status === 409 && err.response.data.code === 'SESSION_CONFLICT') {
+        console.log('Session conflict detected - will be handled by interceptor');
+        return; // Don't show the credentials error message
+      }
+
+      // Also check for the custom error when user chose to stay logged in elsewhere
+      if (err.name === 'SESSION_CONFLICT_USER_CHOICE') {
+        return; // Don't show the credentials error message
+      }
+
+      // Check for authentication errors (401, 403, or specific error messages)
+      const status = err?.response?.status;
+      const errorMessage = err?.response?.data?.message || err?.message || '';
+      
+      let errorText1 = "Sign In Failed";
+      let errorText2 = "Invalid credentials";
+
+      // Check if it's an authentication error (wrong email/password)
+      if (status === 401 || status === 403 || 
+          errorMessage.toLowerCase().includes('invalid') ||
+          errorMessage.toLowerCase().includes('incorrect') ||
+          errorMessage.toLowerCase().includes('wrong') ||
+          errorMessage.toLowerCase().includes('password') ||
+          errorMessage.toLowerCase().includes('email') ||
+          errorMessage.toLowerCase().includes('credentials') ||
+          errorMessage.toLowerCase().includes('authentication failed') ||
+          errorMessage.toLowerCase().includes('username')) {
+        errorText1 = "Invalid Credentials";
+        errorText2 = "You have entered wrong email or password. Please verify and try again.";
+      } else if (errorMessage) {
+        errorText2 = errorMessage;
+      }
+
+      showFeedback('error', `${errorText1}: ${errorText2}`);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
-    <KeyboardAvoidingView
+    <View style={styles.container}>
+      <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
+
+  <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : "height"}
       style={styles.flex1}
     >
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
         <LinearGradient
           colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.gradientHeader}
         >
+          <StaticDecoration />
           <View style={styles.headerContent}>
             <View style={styles.logoCircle}>
-              <Ionicons name="flash" size={40} color="#8B5CF6" />
+              <View style={styles.logoInner}>
+                <Ionicons name="flash" size={40} color="#8B5CF6" />
+              </View>
             </View>
-            <Text style={styles.headerTitle}>Welcome Back</Text>
+            <Text style={styles.headerTitle}>Welcome!</Text>
             <Text style={styles.headerSubtitle}>Sign in to continue</Text>
           </View>
         </LinearGradient>
 
         <View style={styles.formContainer}>
           <View style={styles.formCard}>
-            <View style={[styles.inputWrapper, emailFocused && styles.inputFocused]}>
-              <Ionicons name="mail-outline" size={20} color={emailFocused ? "#8B5CF6" : "#94a3b8"} />
+            <View
+              style={[styles.inputWrapper, emailFocused && styles.inputFocused]}
+            >
+              <View style={styles.inputIconContainer}>
+                <Ionicons
+                  name="mail-outline"
+                  size={20}
+                  color={emailFocused ? "#8B5CF6" : "#94a3b8"}
+                />
+              </View>
               <TextInput
                 style={styles.input}
                 placeholder="Email"
@@ -78,8 +224,19 @@ const SignIn = () => {
               />
             </View>
 
-            <View style={[styles.inputWrapper, passwordFocused && styles.inputFocused]}>
-              <Ionicons name="lock-closed-outline" size={20} color={passwordFocused ? "#8B5CF6" : "#94a3b8"} />
+            <View
+              style={[
+                styles.inputWrapper,
+                passwordFocused && styles.inputFocused,
+              ]}
+            >
+              <View style={styles.inputIconContainer}>
+                <Ionicons
+                  name="lock-closed-outline"
+                  size={20}
+                  color={passwordFocused ? "#8B5CF6" : "#94a3b8"}
+                />
+              </View>
               <TextInput
                 style={styles.input}
                 placeholder="Password"
@@ -90,20 +247,64 @@ const SignIn = () => {
                 onBlur={() => setPasswordFocused(false)}
                 secureTextEntry={!showPassword}
               />
-              <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
-                <Ionicons name={showPassword ? "eye-outline" : "eye-off-outline"} size={20} color="#94a3b8" />
+              <TouchableOpacity
+                onPress={() => setShowPassword(!showPassword)}
+                style={styles.eyeIcon}
+              >
+                <Ionicons
+                  name={showPassword ? "eye-outline" : "eye-off-outline"}
+                  size={20}
+                  color="#94a3b8"
+                />
               </TouchableOpacity>
             </View>
 
-            <TouchableOpacity style={styles.primaryButton} onPress={handleLogin}>
-              <LinearGradient colors={["#8B5CF6", "#7C3AED", "#6D28D9"]} style={styles.gradientButton}>
-                <Text style={styles.primaryButtonText}>Sign In</Text>
+            <TouchableOpacity
+              onPress={() =>  navigation.navigate("forget-password" as any)}
+              style={styles.forgotButton}
+            >
+              <Text style={styles.forgotText}>Forgot Password?</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.primaryButton, isLoading && styles.buttonDisabled]}
+              onPress={handleSubmit}
+              activeOpacity={0.9}
+              disabled={isLoading}
+            >
+              <LinearGradient
+                colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.gradientButton}
+              >
+                {isLoading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.primaryButtonText}>Sign In</Text>
+                )}
               </LinearGradient>
+            </TouchableOpacity>
+
+            <View style={styles.divider}>
+              <View style={styles.dividerLine} />
+              <Text style={styles.dividerText}>OR</Text>
+              <View style={styles.dividerLine} />
+            </View>
+
+            <TouchableOpacity style={styles.googleButton} activeOpacity={0.9}>
+              <Image
+                source={{
+                  uri: "https://cdn-icons-png.flaticon.com/512/300/300221.png",
+                }}
+                style={styles.googleLogo}
+              />
+              <Text style={styles.googleButtonText}>Continue with Google</Text>
             </TouchableOpacity>
 
             <View style={styles.footer}>
               <Text style={styles.footerText}>Don't have an account? </Text>
-              <TouchableOpacity onPress={() => navigation.navigate("sign-up")}>
+              <TouchableOpacity onPress={() =>  navigation.navigate("sign-up" as any)}>
                 <Text style={styles.linkText}>Sign Up</Text>
               </TouchableOpacity>
             </View>
@@ -111,28 +312,8 @@ const SignIn = () => {
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
+    </View>
   );
 };
-
-const styles = StyleSheet.create({
-  flex1: { flex: 1 },
-  scrollContent: { flexGrow: 1 },
-  gradientHeader: { paddingVertical: 60, alignItems: "center", borderBottomLeftRadius: 40, borderBottomRightRadius: 40 },
-  headerContent: { alignItems: "center" },
-  logoCircle: { width: 80, height: 80, backgroundColor: "#fff", borderRadius: 40, alignItems: "center", justifyContent: "center", marginBottom: 15 },
-  headerTitle: { fontSize: 28, color: "#fff", fontWeight: "bold" },
-  headerSubtitle: { fontSize: 16, color: "#f3e8ff", marginTop: 4 },
-  formContainer: { padding: 20, marginTop: 20 },
-  formCard: { backgroundColor: "#fff", padding: 20, borderRadius: 20, elevation: 4 },
-  inputWrapper: { flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: "#d1d5db", borderRadius: 12, paddingHorizontal: 10, marginBottom: 18 },
-  inputFocused: { borderColor: "#8B5CF6" },
-  input: { flex: 1, height: 45, fontSize: 15, marginLeft: 8 },
-  primaryButton: { marginTop: 10 },
-  gradientButton: { paddingVertical: 12, borderRadius: 12, alignItems: "center" },
-  primaryButtonText: { color: "#fff", fontSize: 16, fontWeight: "bold" },
-  footer: { flexDirection: "row", justifyContent: "center", marginTop: 10 },
-  footerText: { color: "#6b7280" },
-  linkText: { color: "#7C3AED", fontWeight: "bold" },
-});
 
 export default SignIn;

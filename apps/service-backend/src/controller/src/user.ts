@@ -341,7 +341,7 @@
   };
 
   router.post("/", json(add)); 
-  router.post("/bulk", json(bulkAdd)); 
+  // router.post("/bulk", json(bulkAdd)); 
   router.get("/", json(find)); 
   router.get("/:id", json(get)); 
   router.put("/:id", json(update)); 

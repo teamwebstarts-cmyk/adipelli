@@ -1,13 +1,18 @@
-import React from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View,
   Text,
   ScrollView,
   TouchableOpacity,
-  StyleSheet,
   StatusBar,
-  SafeAreaView,
+  ActivityIndicator,
+  RefreshControl,
+  Modal,
+  Alert,
 } from 'react-native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Feather } from '@expo/vector-icons';
 import {
   Bell,
   User,
@@ -20,536 +25,891 @@ import {
   TrendingDown,
   Tag,
   ArrowUpRight,
+  X,
+  MoreVertical,
+  Plus,
+  Star,
+  Zap,
 } from 'lucide-react-native';
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
+
+type NavProp = NativeStackNavigationProp<RootStackParamList>;
+
+import { inventoryService, storeService, cartService, productService } from '../../services';
+import { IInventory, InventoryStatus } from '@adipeli/shared-types/src/inventory';
+import { IStore } from '@adipeli/shared-types/src/store';
+import { ICart, CartItemStatus } from '@adipeli/shared-types/src/cart';
+import { IProduct } from '@adipeli/shared-types/src/product';
+import { useAuth } from '../../hooks/useAuth';
+import { useFeedback, handleApiError } from '../../components/FeedbackSystem';
+import { InlineLoader } from '../../components/LoadingIndicator';
+import { styles } from './styles';
 
 export default function SellerDashboard() {
+  const feedback = useFeedback();
+  const navigation = useNavigation<NavProp>();
+  const { user, store: authStore, isLoading: authLoading } = useAuth();
+  const [isLoading, setIsLoading] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  
+  // Dashboard data
+  const [inventoryItems, setInventoryItems] = useState<IInventory[]>([]);
+  const [store, setStore] = useState<IStore | null>(null);
+  const [carts, setCarts] = useState<ICart[]>([]);
+  const [newProducts, setNewProducts] = useState<IProduct[]>([]);
+  const [showAllProductsModal, setShowAllProductsModal] = useState(false);
+  const [selectedProductDropdown, setSelectedProductDropdown] = useState<string | null>(null);
+  const [isAddingProduct, setIsAddingProduct] = useState(false);
+
+  // Fetch dashboard data
+  const fetchDashboardData = async (isRefresh = false) => {
+    // Use authStore if available, otherwise use store from API
+    const currentStore = authStore || store;
+    
+    if (!currentStore?._id) {
+      setIsRefreshing(false);
+      setInventoryItems([]);
+      setCarts([]);
+      return;
+    }
+
+    try {
+      if (isRefresh) {
+        setIsRefreshing(true);
+      } else {
+        setIsLoading(true);
+      }
+      setError(null);
+
+      console.log('[Dashboard] Fetching data for storeId:', currentStore._id);
+
+      // Fetch inventory data - get single inventory for store
+      try {
+        const inventory = await inventoryService.getByStore(currentStore._id);
+        setInventoryItems(inventory ? [inventory] : []);
+        console.log('[Dashboard] Loaded inventory with', inventory?.products?.length || 0, 'products');
+      } catch (inventoryErr: any) {
+        // If inventory doesn't exist yet, that's OK - just set empty array
+        console.log('[Dashboard] No inventory found for store:', inventoryErr?.message);
+        setInventoryItems([]);
+      }
+
+      // Use authStore if available, otherwise fetch from API
+      if (authStore) {
+        setStore(authStore);
+      } else {
+        // Fetch store data (optional - may fail if no stores exist)
+        try {
+          const stores = await storeService.find({ ownerId: user?._id });
+          if (stores && stores.length > 0) {
+            setStore(stores[0]); // Use first store
+            console.log('[Dashboard] Loaded store:', stores[0].name);
+          }
+        } catch (storeErr) {
+          console.log('[Dashboard] No stores found or error fetching stores');
+        }
+      }
+
+      // Fetch shopping cart and update badge count
+      if (user?._id) {
+        try {
+          // Get shopping cart for this user and store
+          const shoppingCart = await cartService.getByStoreAndOwner(currentStore._id, user._id);
+          if (shoppingCart) {
+            // Calculate total items count
+            const totalItems = shoppingCart.items?.reduce((sum, item) => sum + (item.qty || 0), 0) || 0;
+            
+            // Update navigation params to refresh badge count
+            try {
+              (navigation as any).setParams({ cartBadgeCount: totalItems });
+            } catch (navErr) {
+              console.log('[Dashboard] Navigation params update skipped:', navErr);
+            }
+            
+            setCarts([shoppingCart]);
+            console.log('[Dashboard] Loaded shopping cart with', totalItems, 'items');
+          } else {
+            setCarts([]);
+            // Set badge to 0 if no cart exists
+            try {
+              (navigation as any).setParams({ cartBadgeCount: 0 });
+            } catch (navErr) {
+              console.log('[Dashboard] Navigation params update skipped:', navErr);
+            }
+          }
+        } catch (cartErr) {
+          console.log('[Dashboard] No carts found or error fetching carts:', cartErr);
+          setCarts([]);
+          // Set badge to 0 on error
+          try {
+            (navigation as any).setParams({ cartBadgeCount: 0 });
+          } catch (navErr) {
+            console.log('[Dashboard] Navigation params update skipped:', navErr);
+          }
+        }
+      } else {
+        setCarts([]);
+        // Set badge to 0 if no user
+        try {
+          (navigation as any).setParams({ cartBadgeCount: 0 });
+        } catch (navErr) {
+          console.log('[Dashboard] Navigation params update skipped:', navErr);
+        }
+      }
+
+      // Fetch new products (tag = "new")
+      try {
+        const fetchedNewProducts = await productService.find({ tag: 'new' });
+        setNewProducts(fetchedNewProducts || []);
+        console.log('[Dashboard] Loaded', fetchedNewProducts?.length || 0, 'new products');
+      } catch (productErr) {
+        console.log('[Dashboard] Error fetching new products:', productErr);
+        setNewProducts([]);
+      }
+
+    } catch (err: any) {
+      console.error('[Dashboard] Error fetching data:', err);
+      setError(err?.response?.data?.message || err?.message || 'Failed to load dashboard');
+    } finally {
+      setIsLoading(false);
+      setIsRefreshing(false);
+    }
+  };
+
+  const hasLoadedDataRef = useRef(false);
+  const lastStoreIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    // Fetch data when store is available (only on initial load or store change)
+    const currentStoreId = authStore?._id || store?._id;
+    if (currentStoreId && currentStoreId !== lastStoreIdRef.current) {
+      lastStoreIdRef.current = currentStoreId;
+      hasLoadedDataRef.current = false;
+      // Delay to show UI first
+      setTimeout(() => {
+        fetchDashboardData();
+        hasLoadedDataRef.current = true;
+      }, 100);
+    }
+  }, [authStore?._id, user?._id]);
+
+  const onRefresh = () => {
+    fetchDashboardData(true);
+  };
+
+  // Calculate inventory stats from real data
+  const calculateStats = useCallback(() => {
+    // Get the single inventory document (should be one per store)
+    const inventory = inventoryItems.length > 0 ? inventoryItems[0] : null;
+    
+    if (!inventory || !inventory.products || inventory.products.length === 0) {
+      return {
+        totalProducts: 0,
+        outOfStock: 0,
+        lowStock: 0,
+        inStock: 0,
+        categories: 0,
+        totalCarts: carts.length || 0,
+      };
+    }
+
+    // Count products by status from the products array
+    const products = inventory.products;
+    const totalProducts = products.length;
+    
+    let outOfStock = 0;
+    let lowStock = 0;
+    let inStock = 0;
+    
+    // Get unique categories from populated product data
+    // Count both from category field and tags (since some categories like Electronics/Fashion/Sports are stored in tags)
+    const categories = new Set<string>();
+    
+    products.forEach((invProduct: any) => {
+      // Check status from inventory product (handle both enum and string values)
+      const status = invProduct.status || InventoryStatus.IN_STOCK;
+      const statusStr = typeof status === 'string' ? status : status.toString();
+      
+      // Count by status (case-insensitive comparison)
+      if (statusStr === InventoryStatus.OUT_OF_STOCK || statusStr.toLowerCase() === 'out_of_stock') {
+        outOfStock++;
+      } else if (statusStr === InventoryStatus.LOW_STOCK || statusStr.toLowerCase() === 'low_stock') {
+        lowStock++;
+      } else if (statusStr === InventoryStatus.IN_STOCK || statusStr.toLowerCase() === 'in_stock') {
+        inStock++;
+      } else {
+        // Default to in_stock if status is unknown
+        inStock++;
+      }
+      
+      // Get category from populated product data
+      const product = invProduct.productId;
+      if (product) {
+        // Handle both populated object and ObjectId string
+        if (typeof product === 'object' && product !== null) {
+          // Product is populated - get category from category field
+          const categoryValue = product.category ? String(product.category) : null;
+          
+          // If category is "Others", use tags to identify the actual category
+          // (Electronics, Fashion, Sports are stored in tags when category is "Others")
+          if (categoryValue === 'Others' && product.tags && Array.isArray(product.tags) && product.tags.length > 0) {
+            // Use tags to identify the actual category name
+            product.tags.forEach((tag: string) => {
+              if (tag && typeof tag === 'string' && tag.trim()) {
+                // Capitalize first letter to match category names (electronics -> Electronics)
+                const capitalizedTag = tag.charAt(0).toUpperCase() + tag.slice(1).toLowerCase();
+                categories.add(capitalizedTag);
+              }
+            });
+          } else if (categoryValue && categoryValue !== 'Others') {
+            // Use the actual category value if it's not "Others"
+            categories.add(categoryValue);
+          } else if (categoryValue === 'Others' && (!product.tags || product.tags.length === 0)) {
+            // If category is "Others" but no tags, count it as "Others"
+            categories.add('Others');
+          }
+        } else if (typeof product === 'string') {
+          // Product is just an ID - we can't get category without fetching
+          // This shouldn't happen if backend populates correctly, but handle it
+          console.warn('[Dashboard] Product not populated:', product);
+        }
+      }
+    });
+
+    console.log('[Dashboard] Stats calculated:', {
+      totalProducts,
+      outOfStock,
+      lowStock,
+      inStock,
+      categories: categories.size,
+      totalCarts: carts.length,
+    });
+
+    return {
+      totalProducts,
+      outOfStock,
+      lowStock,
+      inStock,
+      categories: categories.size || 0,
+      totalCarts: carts.length || 0,
+    };
+  }, [inventoryItems, carts]);
+
+  // Memoize stats to prevent unnecessary recalculations
+  const stats = useMemo(() => calculateStats(), [inventoryItems, carts]);
+
+  // Update navigation params with alert badge count (out of stock + low stock)
+  // Use ref to track previous value and only update when it changes
+  const prevAlertCountRef = useRef<number | null>(null);
+  
+  useFocusEffect(
+    useCallback(() => {
+      const alertCount = stats.outOfStock + stats.lowStock;
+      
+      // Only update if the count actually changed
+      if (prevAlertCountRef.current !== alertCount) {
+        prevAlertCountRef.current = alertCount;
+        try {
+          (navigation as any).setParams({ badgeCount: alertCount });
+        } catch (error) {
+          // Ignore errors if navigation is not ready
+          console.log('[Dashboard] Navigation params update skipped:', error);
+        }
+      }
+      
+      // Cleanup function
+      return () => {
+        // Optional: Reset on blur if needed
+      };
+    }, [stats.outOfStock, stats.lowStock, navigation])
+  );
+
+  // Handle adding product to inventory
+  const handleAddToInventory = async (product: IProduct) => {
+    if (!user?._id || !authStore?._id) {
+      Alert.alert('Error', 'Please log in and ensure you have a store set up.');
+      return;
+    }
+
+    try {
+      setIsAddingProduct(true);
+
+      // Add product to inventory with default quantity of 1
+      await inventoryService.add({
+        storeId: authStore._id,
+        productId: product._id,
+        quantity: 1,
+        thresholdLow: 5,
+      });
+
+      Alert.alert('Success', `${product.name} has been added to your inventory!`);
+      
+      // Refresh inventory data
+      const inventory = await inventoryService.getByStore(authStore._id);
+      setInventoryItems(inventory ? [inventory] : []);
+    } catch (err: any) {
+      console.error('[Dashboard] Error adding to inventory:', err);
+      const errorMessage = err?.response?.data?.message || err?.message || 'Failed to add product to inventory';
+      Alert.alert('Error', errorMessage);
+    } finally {
+      setIsAddingProduct(false);
+    }
+  };
+
+  // Handle adding product to cart
+  const handleAddToCart = async (product: IProduct) => {
+    if (!user?._id || !authStore?._id) {
+      Alert.alert('Error', 'Please log in and ensure you have a store set up.');
+      return;
+    }
+
+    try {
+      setIsAddingProduct(true);
+
+      // Get or create shopping cart
+      let cart = await cartService.getByStoreAndOwner(authStore._id, user._id);
+      
+      if (!cart || !cart._id) {
+        cart = await cartService.add({
+          storeId: authStore._id,
+          ownerId: user._id,
+          name: 'Shopping Cart',
+          items: [],
+          metadata: {},
+        });
+      }
+
+      const cartId = cart._id || '';
+      
+      // Check if product already in cart
+      const existingItem = cart.items?.find((item: any) => 
+        (item.productId?._id || item.productId) === product._id
+      );
+
+      if (existingItem) {
+        // Update quantity
+        await cartService.updateItem(cartId, product._id, {
+          qty: (existingItem.qty || 1) + 1,
+        });
+      } else {
+        // Add new item
+        await cartService.addItem(cartId, {
+          productId: product._id,
+          qty: 1,
+          status: CartItemStatus.PENDING,
+        });
+      }
+
+      // Refresh cart data to update badge count
+      const updatedCart = await cartService.getByStoreAndOwner(authStore._id, user._id);
+      if (updatedCart) {
+        // Calculate total items count
+        const totalItems = updatedCart.items?.reduce((sum, item) => sum + (item.qty || 0), 0) || 0;
+        
+        // Update navigation params to refresh badge count
+        navigation.setParams({
+          cartBadgeCount: totalItems,
+        } as any);
+      }
+
+      Alert.alert('Success', `${product.name} has been added to your cart!`);
+    } catch (err: any) {
+      console.error('[Dashboard] Error adding to cart:', err);
+      const errorMessage = err?.response?.data?.message || err?.message || 'Failed to add product to cart';
+      Alert.alert('Error', errorMessage);
+    } finally {
+      setIsAddingProduct(false);
+    }
+  };
+  
+  // Dynamic inventory stats from real data - all 4 cards are now fully dynamic
   const inventoryStats = [
     { 
       label: 'Total Products', 
-      value: '1,248', 
-      trend: '+12.5%',
-      icon: Package, 
-      color: '#7C3AED',
-      lightBg: '#F3E8FF',
+      value: stats.totalProducts.toString(), 
+      trend: stats.totalProducts > 0 
+        ? (stats.inStock > 0 ? `${stats.inStock} In Stock` : `${stats.totalProducts} Total`)
+        : 'No Products',
+      icon: 'package', 
+      color: '#8B5CF6',
+      lightBg: '#EDE9FE',
+      badgeColor: '#DCFCE7',
+      badgeTextColor: '#16A34A',
     },
     { 
       label: 'Out of Stock', 
-      value: '23', 
-      trend: 'Critical',
-      icon: AlertTriangle, 
-      color: '#EF4444',
-      lightBg: '#FEE2E2',
+      value: stats.outOfStock.toString(), 
+      trend: stats.outOfStock > 0 
+        ? `${stats.outOfStock} Critical` 
+        : 'All Stocked',
+      icon: 'alert-triangle', 
+      color: stats.outOfStock > 0 ? '#EF4444' : '#10B981',
+      lightBg: stats.outOfStock > 0 ? '#FEE2E2' : '#D1FAE5',
+      badgeColor: '#DCFCE7',
+      badgeTextColor: '#16A34A',
     },
     { 
       label: 'Low Stock', 
-      value: '87', 
-      trend: 'Action Needed',
-      icon: TrendingDown, 
-      color: '#F59E0B',
-      lightBg: '#FEF3C7',
+      value: stats.lowStock.toString(), 
+      trend: stats.lowStock > 0 
+        ? `${stats.lowStock} Need Restock` 
+        : 'Healthy',
+      icon: 'trending-down', 
+      color: stats.lowStock > 0 ? '#F59E0B' : '#10B981',
+      lightBg: stats.lowStock > 0 ? '#FEF3C7' : '#D1FAE5',
+      badgeColor: '#DCFCE7',
+      badgeTextColor: '#16A34A',
     },
     { 
       label: 'Categories', 
-      value: '42', 
-      trend: 'Active',
-      icon: Archive, 
-      color: '#7C3AED',
-      lightBg: '#F3E8FF',
+      value: stats.categories.toString(), 
+      trend: stats.categories > 0 
+        ? `${stats.categories} Active` 
+        : 'No Categories',
+      icon: 'tag', 
+      color: stats.categories > 0 ? '#EC4899' : '#9CA3AF',
+      lightBg: stats.categories > 0 ? '#FCE7F3' : '#F3F4F6',
+      badgeColor: stats.categories > 0 ? '#FCE7F3' : '#DCFCE7',
+      badgeTextColor: stats.categories > 0 ? '#DB2777' : '#16A34A',
     },
   ];
 
-  const quickActions = [
-    { 
-      label: 'Manage Inventory', 
-      description: 'Update stock levels',
-      icon: Package, 
-      color: '#7C3AED',
-      lightBg: '#F3E8FF',
-    },
-    { 
-      label: 'Manage Cart', 
-      description: 'View active carts',
-      icon: ShoppingCart, 
-      color: '#7C3AED',
-      lightBg: '#F3E8FF',
-    },
-    { 
-      label: 'View Purchases', 
-      description: 'Track order history',
-      icon: TrendingUp, 
-      color: '#7C3AED',
-      lightBg: '#F3E8FF',
-    },
-  ];
 
-  return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
-      
+  // Show loading state while auth is being checked
+  if (authLoading) {
+    return (
       <View style={styles.container}>
-        {/* Purple Header with Rounded Bottom */}
+        <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
         <View style={styles.header}>
           <View style={styles.headerLeft}>
             <Text style={styles.headerTitle}>Dashboard</Text>
-            <Text style={styles.headerSubtitle}>My Awesome Store</Text>
+            <Text style={styles.headerSubtitle}>Loading...</Text>
           </View>
-          <View style={styles.headerRight}>
-            <TouchableOpacity style={styles.notificationBtn}>
-              <Bell size={22} color="#FFFFFF" strokeWidth={2} />
+        </View>
+        <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+          <ActivityIndicator size="large" color="#7C3AED" />
+          <Text style={[styles.emptyStateTitle, { marginTop: 16 }]}>Loading dashboard...</Text>
+        </View>
+      </View>
+    );
+  }
+
+  // Show error state if user is not available (only after loading is complete)
+  if (!user) {
+    return (
+      <View style={styles.container}>
+        <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+        <View style={styles.header}>
+          <View style={styles.headerLeft}>
+            <Text style={styles.headerTitle}>Dashboard</Text>
+            <Text style={styles.headerSubtitle}>Authentication required</Text>
+          </View>
+        </View>
+        <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+          <AlertTriangle color="#EF4444" size={64} />
+          <Text style={[styles.emptyStateTitle, { marginTop: 16 }]}>Please log in</Text>
+          <Text style={styles.emptyStateSubtitle}>
+            You need to be logged in to view the dashboard.
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.container}>
+      <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+      
+      {/* Purple Header with Rounded Bottom */}
+      <View style={styles.header}>
+        <View style={styles.headerLeft}>
+          <Text style={styles.headerTitle}>Dashboard</Text>
+          <Text style={styles.headerSubtitle}>
+            {store ? store.name : 'My Store'}
+          </Text>
+        </View>
+        <View style={styles.headerRight}>
+          <TouchableOpacity 
+            style={styles.notificationBtn}
+            onPress={() => navigation.navigate("AppTabs", { screen: "alerts" })}
+          >
+            <Bell size={22} color="#FFFFFF" strokeWidth={2} />
+            {(stats.outOfStock > 0 || stats.lowStock > 0) && (
               <View style={styles.notificationDot} />
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.profileBtn}>
-              <User size={20} color="#7C3AED" strokeWidth={2} />
-            </TouchableOpacity>
+            )}
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.profileBtn} onPress={() => navigation.navigate("AppTabs", { screen: "profile" })}>
+            <User size={20} color="#7C3AED" strokeWidth={2} />
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Error Banner */}
+      {error && (
+        <View style={styles.errorBanner}>
+          <Text style={styles.errorText}>⚠️ {error}</Text>
+          <TouchableOpacity onPress={() => fetchDashboardData()}>
+            <Text style={styles.retryText}>Retry</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      <ScrollView 
+        style={styles.scrollView}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+        refreshControl={
+          <RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} colors={['#8B5CF6']} />
+        }
+        onScrollBeginDrag={() => setSelectedProductDropdown(null)}
+      >
+        {/* Show inline loader at top if loading */}
+        {isLoading && (
+          <InlineLoader message="Loading dashboard data..." />
+        )}
+        
+        {/* Inventory Overview */}
+        <View style={styles.section}>
+          <Text style={styles.pageTitle}>Inventory Overview</Text>
+
+          {/* Inventory Stats - All White Cards */}
+          <View style={styles.statsGrid}>
+          {/* Total Products Card */}
+          <View style={styles.statCard}>
+            <View style={[styles.iconContainer, { backgroundColor: inventoryStats[0].lightBg }]}>
+              <Feather name={inventoryStats[0].icon as any} size={24} color={inventoryStats[0].color} />
+            </View>
+            <Text style={styles.statNumber}>{inventoryStats[0].value}</Text>
+            <Text style={styles.statLabel}>{inventoryStats[0].label}</Text>
+            <View style={[styles.badge, { backgroundColor: inventoryStats[0].badgeColor }]}>
+              <Text style={[styles.badgeText, { color: inventoryStats[0].badgeTextColor }]}>
+                {inventoryStats[0].trend}
+              </Text>
+            </View>
+          </View>
+
+          {/* Out of Stock Card */}
+          <View style={styles.statCard}>
+            <View style={[styles.iconContainer, { backgroundColor: inventoryStats[1].lightBg }]}>
+              <Feather name={inventoryStats[1].icon as any} size={24} color={inventoryStats[1].color} />
+            </View>
+            <Text style={styles.statNumber}>{inventoryStats[1].value}</Text>
+            <Text style={styles.statLabel}>{inventoryStats[1].label}</Text>
+            <View style={[styles.badge, { backgroundColor: inventoryStats[1].badgeColor }]}>
+              <Text style={[styles.badgeText, { color: inventoryStats[1].badgeTextColor }]}>
+                {inventoryStats[1].trend}
+              </Text>
+            </View>
           </View>
         </View>
 
-        <ScrollView 
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}
-        >
-          {/* Inventory Overview */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Inventory Overview</Text>
-            
-            <View style={styles.statsGrid}>
-              {inventoryStats.map((stat, index) => {
-                const IconComponent = stat.icon;
-                return (
-                  <TouchableOpacity 
-                    key={index} 
-                    style={styles.statCard}
-                    activeOpacity={0.7}
-                  >
-                    <View style={styles.statTop}>
-                      <View style={[styles.iconWrapper, { backgroundColor: stat.lightBg }]}>
-                        <IconComponent size={22} color={stat.color} strokeWidth={2} />
-                      </View>
-                    </View>
-                    
-                    <Text style={styles.statValue}>{stat.value}</Text>
-                    <Text style={styles.statLabel}>{stat.label}</Text>
-                    
-                    <View style={styles.statFooter}>
-                      <Text style={[styles.statTrend, { color: stat.color }]}>
-                        {stat.trend}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
+        <View style={styles.statsGrid}>
+          {/* Low Stock Card */}
+          <View style={styles.statCard}>
+            <View style={[styles.iconContainer, { backgroundColor: inventoryStats[2].lightBg }]}>
+              <Feather name={inventoryStats[2].icon as any} size={24} color={inventoryStats[2].color} />
+            </View>
+            <Text style={styles.statNumber}>{inventoryStats[2].value}</Text>
+            <Text style={styles.statLabel}>{inventoryStats[2].label}</Text>
+            <View style={[styles.badge, { backgroundColor: inventoryStats[2].badgeColor }]}>
+              <Text style={[styles.badgeText, { color: inventoryStats[2].badgeTextColor }]}>
+                {inventoryStats[2].trend}
+              </Text>
             </View>
           </View>
 
-          {/* Critical Alerts */}
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Critical Alerts</Text>
-              <TouchableOpacity>
-                <Text style={styles.viewAllText}>View All</Text>
+          {/* Categories Card */}
+          <View style={styles.statCard}>
+            <View style={[styles.iconContainer, { backgroundColor: inventoryStats[3].lightBg }]}>
+              <Feather name={inventoryStats[3].icon as any} size={24} color={inventoryStats[3].color} />
+            </View>
+            <Text style={styles.statNumber}>{inventoryStats[3].value}</Text>
+            <Text style={styles.statLabel}>{inventoryStats[3].label}</Text>
+            <View style={[styles.badge, { backgroundColor: inventoryStats[3].badgeColor }]}>
+              <Text style={[styles.badgeText, { color: inventoryStats[3].badgeTextColor }]}>
+                {inventoryStats[3].trend}
+              </Text>
+            </View>
+          </View>
+        </View>
+        </View>
+
+        {/* New Products Section */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <View style={styles.sectionTitleRow}>
+              <View style={styles.newBadge}>
+                <Feather name="star" size={12} color="#8B5CF6" />
+                <Text style={styles.newBadgeText}>NEW</Text>
+              </View>
+              <Text style={styles.sectionTitle}>New Products</Text>
+            </View>
+            {newProducts.length > 4 && (
+              <TouchableOpacity onPress={() => setShowAllProductsModal(true)}>
+                <Text style={styles.viewAllText}>View All →</Text>
               </TouchableOpacity>
-            </View>
-
-            <View style={styles.alertCard}>
-              <View style={styles.alertLeft}>
-                <View style={styles.alertIconWrapper}>
-                  <AlertTriangle size={20} color="#EF4444" strokeWidth={2.5} />
-                </View>
-                <View style={styles.alertContent}>
-                  <Text style={styles.alertTitle}>Out of Stock Items</Text>
-                  <Text style={styles.alertDescription}>23 products need immediate restock</Text>
-                </View>
-              </View>
-              <ChevronRight size={20} color="#9CA3AF" strokeWidth={2} />
-            </View>
-
-            <View style={styles.alertCard}>
-              <View style={styles.alertLeft}>
-                <View style={[styles.alertIconWrapper, { backgroundColor: '#FEF3C7' }]}>
-                  <TrendingDown size={20} color="#F59E0B" strokeWidth={2.5} />
-                </View>
-                <View style={styles.alertContent}>
-                  <Text style={styles.alertTitle}>Low Stock Warning</Text>
-                  <Text style={styles.alertDescription}>87 items below threshold level</Text>
-                </View>
-              </View>
-              <ChevronRight size={20} color="#9CA3AF" strokeWidth={2} />
-            </View>
+            )}
           </View>
 
-          {/* Promotional Banner */}
-          <View style={styles.section}>
-            <TouchableOpacity style={styles.promoBanner} activeOpacity={0.9}>
-              <View style={styles.promoContent}>
-                <View style={styles.promoBadge}>
-                  <Tag size={14} color="#7C3AED" strokeWidth={2.5} />
-                  <Text style={styles.promoBadgeText}>SPECIAL OFFER</Text>
-                </View>
-                
-                <Text style={styles.promoTitle}>Bulk Order Discount</Text>
-                <Text style={styles.promoDescription}>
-                  Save up to 35% on bulk inventory orders. Free shipping on orders above $500.
-                </Text>
-                
-                <View style={styles.promoFooter}>
-                  <View style={styles.promoDiscount}>
-                    <Text style={styles.promoDiscountText}>35% OFF</Text>
+          {newProducts.length === 0 ? (
+            <View style={styles.emptyProductsCard}>
+              <Package size={32} color="#9CA3AF" strokeWidth={1.5} />
+              <Text style={styles.emptyProductsText}>No new products available</Text>
+            </View>
+          ) : (
+            <ScrollView 
+              horizontal 
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.productsContainer}
+            >
+              {newProducts.slice(0, 4).map((product, index) => (
+                <View key={product._id} style={styles.productCard}>
+                  {product.tag === 'new' && (
+                    <View style={styles.productNewBadge}>
+                      <Feather name="star" size={10} color="#FFFFFF" />
+                      <Text style={styles.productNewText}>NEW</Text>
+                    </View>
+                  )}
+                  
+                  <LinearGradient
+                    colors={['#F3E8FF', '#EDE9FE']}
+                    style={styles.productImageContainer}
+                  >
+                    <Feather name="box" size={40} color="#8B5CF6" />
+                  </LinearGradient>
+                  
+                  <View style={styles.productInfo}>
+                    <Text style={styles.productName} numberOfLines={2}>
+                      {product.name || 'Unnamed Product'}
+                    </Text>
+                    <View style={styles.productMeta}>
+                      <View style={styles.categoryBadge}>
+                        <Feather name="tag" size={12} color="#8B5CF6" />
+                        <Text style={styles.productCategory} numberOfLines={1}>
+                          {product.category || 'Uncategorized'}
+                        </Text>
+                      </View>
+                      {product.brand && (
+                        <Text style={styles.productStock} numberOfLines={1}>
+                          {product.brand}
+                        </Text>
+                      )}
+                    </View>
                   </View>
-                  <View style={styles.promoButton}>
-                    <Text style={styles.promoButtonText}>Learn More</Text>
-                    <ArrowUpRight size={16} color="#7C3AED" strokeWidth={2.5} />
+
+                  <View style={styles.productActions}>
+                    <TouchableOpacity 
+                      style={styles.primaryActionButton}
+                      onPress={() => handleAddToInventory(product)}
+                      disabled={isAddingProduct}
+                    >
+                      <Feather name="plus-circle" size={18} color="#FFFFFF" />
+                      <Text style={styles.primaryActionText}>Add to Inventory</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity 
+                      style={styles.secondaryActionButton}
+                      onPress={() => handleAddToCart(product)}
+                      disabled={isAddingProduct}
+                    >
+                      <Feather name="shopping-cart" size={18} color="#8B5CF6" />
+                      <Feather name="plus" size={12} color="#8B5CF6" style={{ position: 'absolute', top: 8, right: 8 }} />
+                    </TouchableOpacity>
                   </View>
                 </View>
+              ))}
+            </ScrollView>
+          )}
+        </View>
+
+        {/* Special Offer Banner with Pattern */}
+        <View style={styles.section}>
+          <View style={styles.offerWrapper}>
+          <LinearGradient
+            colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.offerCard}
+          >
+            {/* Pattern Circles */}
+            <View style={[styles.patternCircle, { top: -30, right: -30, width: 120, height: 120 }]} />
+            <View style={[styles.patternCircle, { bottom: -20, left: -20, width: 80, height: 80 }]} />
+            <View style={[styles.patternCircle, { top: 40, right: 30, width: 60, height: 60 }]} />
+            
+            <View style={styles.offerContent}>
+              <View style={styles.offerBadge}>
+                <Feather name="zap" size={12} color="#FBBF24" />
+                <Text style={styles.offerBadgeText}>SPECIAL OFFER</Text>
               </View>
-              
-              <View style={styles.promoDecoration}>
-                <View style={styles.promoCircle1} />
-                <View style={styles.promoCircle2} />
+              <Text style={styles.offerTitle}>Bulk Order Discount</Text>
+              <Text style={styles.offerDescription}>
+                Save up to 35% on bulk inventory orders. Free shipping on orders above $500.
+              </Text>
+              <View style={styles.offerFooter}>
+                <View style={styles.discountBadge}>
+                  <Text style={styles.discountText}>35% OFF</Text>
+                </View>
+                <TouchableOpacity style={styles.learnMoreButton}>
+                  <Text style={styles.learnMoreText}>Learn More</Text>
+                  <Feather name="arrow-right" size={16} color="#8B5CF6" />
+                </TouchableOpacity>
               </View>
+            </View>
+          </LinearGradient>
+          </View>
+        </View>
+
+        {/* Quick Actions */}
+        <View style={styles.section}>
+          <Text style={styles.quickSectionTitle}>Quick Actions</Text>
+          
+          <TouchableOpacity 
+            style={styles.actionCard}
+            onPress={() => navigation.navigate("AppTabs", { screen: "inventory" })}
+          >
+            <View style={[styles.actionIcon, { backgroundColor: '#EDE9FE' }]}>
+              <Feather name="package" size={22} color="#8B5CF6" />
+            </View>
+            <View style={styles.actionContent}>
+              <Text style={styles.actionTitle}>Manage Inventory</Text>
+              <Text style={styles.actionSubtitle}>Update stock levels</Text>
+            </View>
+            <Feather name="chevron-right" size={20} color="#D1D5DB" />
+          </TouchableOpacity>
+
+          <TouchableOpacity 
+            style={styles.actionCard}
+            onPress={() => navigation.navigate("AppTabs", { screen: "cart" })}
+          >
+            <View style={[styles.actionIcon, { backgroundColor: '#DBEAFE' }]}>
+              <Feather name="shopping-cart" size={22} color="#3B82F6" />
+            </View>
+            <View style={styles.actionContent}>
+              <Text style={styles.actionTitle}>Manage Cart</Text>
+              <Text style={styles.actionSubtitle}>View active carts</Text>
+            </View>
+            <Feather name="chevron-right" size={20} color="#D1D5DB" />
+          </TouchableOpacity>
+
+          <TouchableOpacity 
+            style={styles.actionCard}
+            onPress={() => navigation.navigate("AppTabs", { screen: "purchase-history" })}
+          >
+            <View style={[styles.actionIcon, { backgroundColor: '#FCE7F3' }]}>
+              <Feather name="trending-up" size={22} color="#EC4899" />
+            </View>
+            <View style={styles.actionContent}>
+              <Text style={styles.actionTitle}>View Purchases</Text>
+              <Text style={styles.actionSubtitle}>Track order history</Text>
+            </View>
+            <Feather name="chevron-right" size={20} color="#D1D5DB" />
+          </TouchableOpacity>
+        </View>
+
+        <View style={{ height: 40 }} />
+      </ScrollView>
+
+      {/* View All Products Modal */}
+      <Modal
+        visible={showAllProductsModal}
+        animationType="slide"
+        transparent={false}
+        onRequestClose={() => setShowAllProductsModal(false)}
+      >
+        <View style={styles.modalContainer}>
+          <View style={styles.modalHeader}>
+            <View style={styles.modalHeaderLeft}>
+              <View style={styles.newBadge}>
+                <Feather name="star" size={12} color="#8B5CF6" />
+                <Text style={styles.newBadgeText}>NEW</Text>
+              </View>
+              <Text style={styles.modalTitle}>All New Products</Text>
+            </View>
+            <TouchableOpacity
+              onPress={() => {
+                setShowAllProductsModal(false);
+                setSelectedProductDropdown(null);
+              }}
+              style={styles.modalCloseButton}
+            >
+              <Feather name="x" size={24} color="#6B7280" />
             </TouchableOpacity>
           </View>
 
-          {/* Quick Actions */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Quick Actions</Text>
-            
-            <View style={styles.actionsContainer}>
-              {quickActions.map((action, index) => {
-                const IconComponent = action.icon;
-                return (
-                  <TouchableOpacity 
-                    key={index} 
-                    style={styles.actionCard}
-                    activeOpacity={0.7}
-                  >
-                    <View style={[styles.actionIcon, { backgroundColor: action.lightBg }]}>
-                      <IconComponent size={24} color={action.color} strokeWidth={2} />
+          <ScrollView
+            style={styles.modalContent}
+            contentContainerStyle={styles.modalContentContainer}
+            showsVerticalScrollIndicator={true}
+            onScrollBeginDrag={() => setSelectedProductDropdown(null)}
+          >
+            {newProducts.length === 0 ? (
+              <View style={styles.emptyProductsCard}>
+                <Package size={32} color="#9CA3AF" strokeWidth={1.5} />
+                <Text style={styles.emptyProductsText}>No new products available</Text>
+              </View>
+            ) : (
+              <View style={styles.modalProductsGrid}>
+                {newProducts.map((product) => (
+                  <View key={product._id} style={styles.modalProductCard}>
+                    {product.tag === 'new' && (
+                      <View style={styles.productNewBadge}>
+                        <Feather name="star" size={10} color="#FFFFFF" />
+                        <Text style={styles.productNewText}>NEW</Text>
+                      </View>
+                    )}
+                    
+                    <LinearGradient
+                      colors={['#F3E8FF', '#EDE9FE']}
+                      style={styles.productImageContainer}
+                    >
+                      <Feather name="box" size={40} color="#8B5CF6" />
+                    </LinearGradient>
+                    
+                    <View style={styles.productInfo}>
+                      <Text style={styles.productName} numberOfLines={2}>
+                        {product.name || 'Unnamed Product'}
+                      </Text>
+                      <View style={styles.productMeta}>
+                        <View style={styles.categoryBadge}>
+                          <Feather name="tag" size={12} color="#8B5CF6" />
+                          <Text style={styles.productCategory} numberOfLines={1}>
+                            {product.category || 'Uncategorized'}
+                          </Text>
+                        </View>
+                        {product.brand && (
+                          <Text style={styles.productStock} numberOfLines={1}>
+                            {product.brand}
+                          </Text>
+                        )}
+                      </View>
                     </View>
-                    <View style={styles.actionContent}>
-                      <Text style={styles.actionLabel}>{action.label}</Text>
-                      <Text style={styles.actionDescription}>{action.description}</Text>
-                    </View>
-                    <ChevronRight size={20} color="#D1D5DB" strokeWidth={2} />
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
 
-          <View style={{ height: 20 }} />
-        </ScrollView>
-      </View>
-    </SafeAreaView>
+                    <View style={styles.productActions}>
+                      <TouchableOpacity 
+                        style={styles.primaryActionButton}
+                        onPress={() => handleAddToInventory(product)}
+                        disabled={isAddingProduct}
+                      >
+                        <Feather name="plus-circle" size={18} color="#FFFFFF" />
+                        <Text style={styles.primaryActionText}>Add to Inventory</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity 
+                        style={styles.secondaryActionButton}
+                        onPress={() => handleAddToCart(product)}
+                        disabled={isAddingProduct}
+                      >
+                        <Feather name="shopping-cart" size={18} color="#8B5CF6" />
+                        <Feather name="plus" size={12} color="#8B5CF6" style={{ position: 'absolute', top: 8, right: 8 }} />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            )}
+          </ScrollView>
+        </View>
+      </Modal>
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#7C3AED',
-    paddingBottom:80
-  },
-  container: {
-    flex: 1,
-    backgroundColor: '#F9FAFB',
-  },
-  header: {
-    flexDirection: 'row',
-    paddingTop: 50,
-    paddingBottom: 30,
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 20,
-    backgroundColor: '#7C3AED',
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
-  },
-  headerLeft: {
-    flex: 1,
-  },
-  headerTitle: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    marginBottom: 4,
-  },
-  headerSubtitle: {
-    fontSize: 14,
-    color: '#E9D5FF',
-    fontWeight: '500',
-  },
-  headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  notificationBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    position: 'relative',
-  },
-  notificationDot: {
-    position: 'absolute',
-    top: 10,
-    right: 10,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#DC2626',
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-  },
-  profileBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#FFFFFF',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  scrollContent: {
-    paddingBottom: 20,
-  },
-  section: {
-    paddingHorizontal: 20,
-    marginTop: 24,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#111827',
-    marginBottom: 16,
-  },
-  viewAllText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#7C3AED',
-  },
-  statsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  statCard: {
-    width: '48%',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#F3F4F6',
-  },
-  statTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 16,
-  },
-  iconWrapper: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  statValue: {
-    fontSize: 26,
-    fontWeight: '700',
-    color: '#111827',
-    marginBottom: 4,
-  },
-  statLabel: {
-    fontSize: 13,
-    color: '#6B7280',
-    fontWeight: '500',
-    marginBottom: 8,
-  },
-  statFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  statTrend: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  alertCard: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#F3F4F6',
-  },
-  alertLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-    gap: 12,
-  },
-  alertIconWrapper: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    backgroundColor: '#FEE2E2',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  alertContent: {
-    flex: 1,
-  },
-  alertTitle: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#111827',
-    marginBottom: 2,
-  },
-  alertDescription: {
-    fontSize: 13,
-    color: '#6B7280',
-  },
-  promoBanner: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    position: 'relative',
-  },
-  promoContent: {
-    padding: 20,
-    zIndex: 1,
-  },
-  promoBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F3E8FF',
-    alignSelf: 'flex-start',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    gap: 6,
-    marginBottom: 12,
-  },
-  promoBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#7C3AED',
-    letterSpacing: 0.5,
-  },
-  promoTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#111827',
-    marginBottom: 8,
-  },
-  promoDescription: {
-    fontSize: 14,
-    color: '#6B7280',
-    lineHeight: 20,
-    marginBottom: 16,
-  },
-  promoFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  promoDiscount: {
-    backgroundColor: '#FEF3C7',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
-  },
-  promoDiscountText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#D97706',
-  },
-  promoButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F3E8FF',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 10,
-    gap: 6,
-  },
-  promoButtonText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#7C3AED',
-  },
-  promoDecoration: {
-    position: 'absolute',
-    right: 0,
-    top: 0,
-    bottom: 0,
-    width: 100,
-    zIndex: 0,
-  },
-  promoCircle1: {
-    position: 'absolute',
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    backgroundColor: '#F3E8FF',
-    top: -30,
-    right: -40,
-    opacity: 0.6,
-  },
-  promoCircle2: {
-    position: 'absolute',
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: '#E9D5FF',
-    bottom: -20,
-    right: 20,
-    opacity: 0.5,
-  },
-  actionsContainer: {
-    gap: 12,
-  },
-  actionCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#F3F4F6',
-  },
-  actionIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  },
-  actionContent: {
-    flex: 1,
-  },
-  actionLabel: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#111827',
-    marginBottom: 2,
-  },
-  actionDescription: {
-    fontSize: 13,
-    color: '#6B7280',
-  },
-});

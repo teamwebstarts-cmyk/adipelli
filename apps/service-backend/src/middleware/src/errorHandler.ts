@@ -6,17 +6,19 @@ import logger from "../../utils/src/logger";
 function getResponseCode(err: any): number {
   switch ((err as Exception)?.type) {
     case Exception.Type.InvalidParam:
-    case Exception.Type.AlreadyExists:
+      return 400; // Bad Request
     case Exception.Type.NotFound:
-      return 404;
+      return 404; // Not Found
+    case Exception.Type.AlreadyExists:
+      return 409; // Conflict
     case Exception.Type.InternalError:
-      return 500;
+      return 500; // Internal Server Error
     case Exception.Type.InvalidData:
-      return 400;
+      return 401; // Unauthorized
     case Exception.Type.AuthFailed:
-      return 403;
+      return 403; // Forbidden
     case Exception.Type.SessionConflict:
-      return 409;
+      return 409; // Conflict
     default:
       return 500;
   }
@@ -45,8 +47,13 @@ process.on("uncaughtException", (err: Error) => {
   logger.error("Uncaught exception", { message: err.message, stack: err.stack });
 });
 
-process.on("unhandledRejection", (reason: any) => {
-  logger.error("Unhandled rejection", reason);
+process.on("unhandledRejection", (reason: any, promise: Promise<any>) => {
+  logger.error("Unhandled rejection", {
+    reason: reason instanceof Error ? { message: reason.message, stack: reason.stack } : reason,
+    promise: promise?.toString(),
+  });
+  // In production, you might want to exit the process
+  // For now, just log it
 });
 
 export function errorHandler(err: any, req: Request, res: Response, next: NextFunction) {

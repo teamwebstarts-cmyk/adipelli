@@ -75,7 +75,7 @@ const StoreVerificationScreen = () => {
  };
 
 
- const changeStatus = (status) => {
+ const changeStatus = (status: 'pending' | 'approved' | 'rejected') => {
    setVerificationStatus(status);
  };
 

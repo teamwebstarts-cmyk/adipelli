@@ -1,5 +1,5 @@
 import { Connection, Model, Schema, Types } from "mongoose";
-import {IUser, UserRole} from "@adipeli/shared-types/src/user"
+import {IUser, UserRole, AuthType} from "@adipeli/shared-types/src/user"
 
 // MongoDB-specific type
 type _User = IUser<Types.ObjectId>;
@@ -27,15 +27,22 @@ const ProfileSchema = new Schema({
   documents: [{ type: Schema.Types.ObjectId, ref: "Media" }],
 });
 
-const AuthSchema = new Schema({
-  passwordHash: { type: String },
-  googleId: { type: String, index: true, sparse: true },
-  verified: { type: Boolean, default: false },
-});
+const LocalSchema = new Schema(
+  {
+    password: { type: String, required: true },
+  },
+  { _id: false } // Disables the automatic creation of _id for subdocuments
+);
 
 const UserSchema: Schema<_User> = new Schema<_User>(
   {
     _id: { type: Schema.Types.ObjectId, auto: true },
+        authType: {
+      type: String,
+      enum: Object.values(AuthType),
+      default: AuthType.local,
+      required: true,
+    },
     role: {
       type: String,
       enum: Object.values(UserRole),
@@ -45,7 +52,8 @@ const UserSchema: Schema<_User> = new Schema<_User>(
     email: { type: String, lowercase: true, index: true, sparse: true },
     phone: { type: String, index: true, sparse: true },
     name: { type: String },
-    auth: { type: AuthSchema, required: true },
+    local: { type: LocalSchema, select: false },
+    gmailRefreshToken: { type: String, select: false },
     profile: { type: ProfileSchema },
     preferences: { type: Map, of: String },
   },

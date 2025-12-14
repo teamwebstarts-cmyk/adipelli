@@ -6,12 +6,12 @@ import {
   TouchableOpacity,
   StyleSheet,
   ScrollView,
-  SafeAreaView,
   KeyboardAvoidingView,
   Platform,
   StatusBar,
   Dimensions,
   Image,
+  ActivityIndicator,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -21,7 +21,7 @@ import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
 import { userService } from "../../../services";
 import {styles} from "../styles"
 import { UserRole } from "@adipeli/shared-types/src/user";
-import Toast from "react-native-toast-message";
+import { useFeedback } from "../../../components/FeedbackSystem";
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -70,48 +70,52 @@ const SignUp = () => {
   const [emailFocused, setEmailFocused] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
   const [nameFocused, setNameFocused] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const otpRefs = [useRef(null), useRef(null), useRef(null), useRef(null)];
   const navigation = useNavigation<NavProp>();
+  const feedback = useFeedback();
 
 
   const handleRegister = async () => {
-    console.log("handle rejister called")
+    console.log("handle register called")
     try {
         if (!name || !email || !password) {
-          Toast.show({ type: "error", text1: "Please fill all fields" });
-        return;
+          feedback.error("Please fill all fields");
+          return;
         }
 
+        setIsLoading(true);
+
         const userDetail = {
-        role: UserRole.OWNER,
-        name,
-        email,
-        auth : {
-          password
-        }
+          role: UserRole.OWNER,
+          name,
+          email,
+          auth : {
+            password
+          }
         };
 
         const response = await userService.add(userDetail);
 
         console.log("response", response)
-        Toast.show({
-        type: "success",
-        text1: "User registered successfully",
-        });
+        
+        // Show success notification
+        feedback.success(`Account Created! Welcome ${name}! Please sign in to continue.`);
 
-        // navigate to login screen
-        navigation.navigate("sign-in");
+        // Navigate to login screen after a short delay
+        setTimeout(() => {
+          navigation.navigate("sign-in");
+        }, 1000);
 
     } catch (err: any) {
-        Toast.show({
-        type: "error",
-        text1: err?.message || "Registration failed",
-        });
+        feedback.error(`Registration Failed: ${err?.message || "Unable to create account"}`);
+    } finally {
+      setIsLoading(false);
     }
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : "height"}
@@ -120,6 +124,7 @@ const SignUp = () => {
           <ScrollView
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
           >
             <LinearGradient
               colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
@@ -222,9 +227,10 @@ const SignUp = () => {
                 </View>
     
                 <TouchableOpacity
-                  style={styles.primaryButton}
+                  style={[styles.primaryButton, isLoading && styles.buttonDisabled]}
                   onPress={()=>handleRegister()}
                   activeOpacity={0.9}
+                  disabled={isLoading}
                 >
                   <LinearGradient
                     colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
@@ -232,7 +238,11 @@ const SignUp = () => {
                     end={{ x: 1, y: 0 }}
                     style={styles.gradientButton}
                   >
-                    <Text style={styles.primaryButtonText}>Create Account</Text>
+                    {isLoading ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <Text style={styles.primaryButtonText}>Create Account</Text>
+                    )}
                   </LinearGradient>
                 </TouchableOpacity>
     
@@ -262,7 +272,7 @@ const SignUp = () => {
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
 };
 

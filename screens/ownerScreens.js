@@ -7236,581 +7236,6 @@ const styles = StyleSheet.create({
 export default SelfCartSystem;
 
 
-
-// Purchase History
-
-
-import React, { useState } from 'react';
-import { 
-  View, 
-  Text, 
-  ScrollView, 
-  TouchableOpacity, 
-  TextInput,
-  StyleSheet,
-  StatusBar,
-  Modal
-} from 'react-native';
-import { Calendar, Filter, ChevronDown, Package, MapPin, Clock, DollarSign } from 'lucide-react-native';
-
-const PurchaseHistoryScreen = () => {
-  const [selectedProduct, setSelectedProduct] = useState('All Products');
-  const [showProductFilter, setShowProductFilter] = useState(false);
-  const [showDateFilter, setShowDateFilter] = useState(false);
-  const [dateRange, setDateRange] = useState('All Time');
-
-  const products = ['All Products', 'Wireless Headphones', 'Smart Watch Pro', 'Gaming Mouse', 'USB-C Cable'];
-  const dateRanges = ['All Time', 'Last 7 Days', 'Last 30 Days', 'Last 3 Months', 'Last Year'];
-
-  const purchaseHistory = [
-    {
-      id: 1,
-      productName: 'Wireless Headphones',
-      date: '2025-11-10',
-      time: '10:30 AM',
-      warehouse: 'Central Warehouse',
-      quantity: 50,
-      pricePerUnit: 149.99,
-      totalPrice: 7499.50,
-      category: 'Electronics'
-    },
-    {
-      id: 2,
-      productName: 'Wireless Headphones',
-      date: '2025-10-25',
-      time: '02:15 PM',
-      warehouse: 'East Distribution Center',
-      quantity: 30,
-      pricePerUnit: 145.00,
-      totalPrice: 4350.00,
-      category: 'Electronics'
-    },
-    {
-      id: 3,
-      productName: 'Smart Watch Pro',
-      date: '2025-11-08',
-      time: '11:45 AM',
-      warehouse: 'West Warehouse',
-      quantity: 25,
-      pricePerUnit: 299.99,
-      totalPrice: 7499.75,
-      category: 'Electronics'
-    },
-    {
-      id: 4,
-      productName: 'Smart Watch Pro',
-      date: '2025-10-15',
-      time: '09:20 AM',
-      warehouse: 'Central Warehouse',
-      quantity: 40,
-      pricePerUnit: 289.99,
-      totalPrice: 11599.60,
-      category: 'Electronics'
-    },
-    {
-      id: 5,
-      productName: 'Gaming Mouse',
-      date: '2025-11-12',
-      time: '03:30 PM',
-      warehouse: 'North Distribution Hub',
-      quantity: 100,
-      pricePerUnit: 79.99,
-      totalPrice: 7999.00,
-      category: 'Electronics'
-    },
-    {
-      id: 6,
-      productName: 'Wireless Headphones',
-      date: '2025-09-20',
-      time: '01:00 PM',
-      warehouse: 'South Warehouse',
-      quantity: 45,
-      pricePerUnit: 149.99,
-      totalPrice: 6749.55,
-      category: 'Electronics'
-    }
-  ];
-
-  const filteredHistory = purchaseHistory.filter(item => {
-    if (selectedProduct !== 'All Products' && item.productName !== selectedProduct) {
-      return false;
-    }
-    return true;
-  });
-
-  // Group by product
-  const groupedHistory = filteredHistory.reduce((acc, item) => {
-    if (!acc[item.productName]) {
-      acc[item.productName] = [];
-    }
-    acc[item.productName].push(item);
-    return acc;
-  }, {});
-
-  const FilterModal = ({ visible, onClose, options, selected, onSelect, title }) => (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-    >
-      <TouchableOpacity 
-        style={styles.modalOverlay} 
-        activeOpacity={1} 
-        onPress={onClose}
-      >
-        <View style={styles.modalContent}>
-          <Text style={styles.modalTitle}>{title}</Text>
-          {options.map((option, index) => (
-            <TouchableOpacity
-              key={index}
-              style={[
-                styles.modalOption,
-                selected === option && styles.modalOptionSelected
-              ]}
-              onPress={() => {
-                onSelect(option);
-                onClose();
-              }}
-            >
-              <Text style={[
-                styles.modalOptionText,
-                selected === option && styles.modalOptionTextSelected
-              ]}>
-                {option}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      </TouchableOpacity>
-    </Modal>
-  );
-
-  return (
-    <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
-      
-      {/* Header */}
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.headerTitle}>Purchase History</Text>
-          <Text style={styles.headerSubtitle}>
-            {filteredHistory.length} transactions • Track your purchases
-          </Text>
-        </View>
-        <TouchableOpacity style={styles.headerIcon}>
-          <Package color="#FFF" size={24} />
-        </TouchableOpacity>
-      </View>
-
-      {/* Search Bar */}
-      <View style={styles.searchContainer}>
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search by product, warehouse..."
-          placeholderTextColor="#94A3B8"
-        />
-      </View>
-
-      {/* Filters */}
-      <View style={styles.filtersContainer}>
-        <TouchableOpacity 
-          style={styles.filterButton}
-          onPress={() => setShowProductFilter(true)}
-        >
-          <Filter color="#7C3AED" size={18} />
-          <Text style={styles.filterButtonText}>{selectedProduct}</Text>
-          <ChevronDown color="#7C3AED" size={18} />
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={styles.filterButton}
-          onPress={() => setShowDateFilter(true)}
-        >
-          <Calendar color="#7C3AED" size={18} />
-          <Text style={styles.filterButtonText}>{dateRange}</Text>
-          <ChevronDown color="#7C3AED" size={18} />
-        </TouchableOpacity>
-      </View>
-
-      {/* Timeline */}
-      <ScrollView style={styles.timeline} showsVerticalScrollIndicator={false}>
-        {Object.entries(groupedHistory).map(([productName, purchases]) => (
-          <View key={productName} style={styles.productGroup}>
-            <View style={styles.productGroupHeader}>
-              <View style={styles.productGroupTitleContainer}>
-                <View style={styles.productIcon}>
-                  <Package color="#7C3AED" size={20} />
-                </View>
-                <Text style={styles.productGroupTitle}>{productName}</Text>
-              </View>
-              <View style={styles.productGroupBadge}>
-                <Text style={styles.productGroupBadgeText}>
-                  {purchases.length} {purchases.length === 1 ? 'purchase' : 'purchases'}
-                </Text>
-              </View>
-            </View>
-
-            {purchases.map((item, index) => (
-              <View key={item.id} style={styles.timelineItem}>
-                <View style={styles.timelineLine}>
-                  <View style={styles.timelineDot} />
-                  {index !== purchases.length - 1 && <View style={styles.timelineConnector} />}
-                </View>
-
-                <View style={styles.card}>
-                  <View style={styles.cardHeader}>
-                    <View style={styles.dateContainer}>
-                      <Clock color="#64748B" size={16} />
-                      <Text style={styles.dateText}>{item.date}</Text>
-                      <Text style={styles.timeText}>{item.time}</Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.cardBody}>
-                    <View style={styles.infoRow}>
-                      <MapPin color="#7C3AED" size={18} />
-                      <View style={styles.infoContent}>
-                        <Text style={styles.infoLabel}>Warehouse</Text>
-                        <Text style={styles.infoValue}>{item.warehouse}</Text>
-                      </View>
-                    </View>
-
-                    <View style={styles.divider} />
-
-                    <View style={styles.statsContainer}>
-                      <View style={styles.statBox}>
-                        <Text style={styles.statLabel}>Quantity</Text>
-                        <Text style={styles.statValue}>{item.quantity} units</Text>
-                      </View>
-
-                      <View style={styles.statDivider} />
-
-                      <View style={styles.statBox}>
-                        <Text style={styles.statLabel}>Unit Price</Text>
-                        <Text style={styles.statValue}>${item.pricePerUnit}</Text>
-                      </View>
-                    </View>
-
-                    <View style={styles.totalContainer}>
-                      <DollarSign color="#10B981" size={20} />
-                      <View>
-                        <Text style={styles.totalLabel}>Total Amount</Text>
-                        <Text style={styles.totalValue}>${item.totalPrice.toFixed(2)}</Text>
-                      </View>
-                    </View>
-                  </View>
-                </View>
-              </View>
-            ))}
-          </View>
-        ))}
-      </ScrollView>
-
-      {/* Filter Modals */}
-      <FilterModal
-        visible={showProductFilter}
-        onClose={() => setShowProductFilter(false)}
-        options={products}
-        selected={selectedProduct}
-        onSelect={setSelectedProduct}
-        title="Filter by Product"
-      />
-
-      <FilterModal
-        visible={showDateFilter}
-        onClose={() => setShowDateFilter(false)}
-        options={dateRanges}
-        selected={dateRange}
-        onSelect={setDateRange}
-        title="Filter by Date Range"
-      />
-    </View>
-  );
-};
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F8FAFC',
-  },
-  header: {
-    backgroundColor: '#7C3AED',
-    paddingTop: 50,
-    paddingBottom: 30,
-    paddingHorizontal: 20,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderBottomLeftRadius: 30,
-    borderBottomRightRadius: 30,
-  },
-  headerTitle: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#FFF',
-  },
-  headerSubtitle: {
-    fontSize: 14,
-    color: '#E9D5FF',
-    marginTop: 4,
-  },
-  headerIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  searchContainer: {
-    paddingHorizontal: 20,
-    marginTop: -20,
-    marginBottom: 20,
-  },
-  searchInput: {
-    backgroundColor: '#FFF',
-    borderRadius: 16,
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    fontSize: 15,
-    color: '#1E293B',
-    shadowColor: '#7C3AED',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 5,
-  },
-  filtersContainer: {
-    flexDirection: 'row',
-    paddingHorizontal: 20,
-    gap: 12,
-    marginBottom: 20,
-  },
-  filterButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFF',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    gap: 8,
-    borderWidth: 1.5,
-    borderColor: '#E9D5FF',
-  },
-  filterButtonText: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#1E293B',
-  },
-  timeline: {
-    flex: 1,
-    paddingHorizontal: 20,
-  },
-  productGroup: {
-    marginBottom: 30,
-  },
-  productGroupHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  productGroupTitleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  productIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: '#F3E8FF',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  productGroupTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1E293B',
-  },
-  productGroupBadge: {
-    backgroundColor: '#F3E8FF',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-  },
-  productGroupBadgeText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#7C3AED',
-  },
-  timelineItem: {
-    flexDirection: 'row',
-    marginBottom: 20,
-  },
-  timelineLine: {
-    alignItems: 'center',
-    marginRight: 16,
-  },
-  timelineDot: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: '#7C3AED',
-    borderWidth: 3,
-    borderColor: '#F3E8FF',
-  },
-  timelineConnector: {
-    width: 2,
-    flex: 1,
-    backgroundColor: '#E9D5FF',
-    marginTop: 4,
-  },
-  card: {
-    flex: 1,
-    backgroundColor: '#FFF',
-    borderRadius: 16,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  cardHeader: {
-    backgroundColor: '#F8FAFC',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
-  },
-  dateContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  dateText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#1E293B',
-  },
-  timeText: {
-    fontSize: 13,
-    color: '#64748B',
-  },
-  cardBody: {
-    padding: 16,
-  },
-  infoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  infoContent: {
-    flex: 1,
-  },
-  infoLabel: {
-    fontSize: 12,
-    color: '#64748B',
-    marginBottom: 2,
-  },
-  infoValue: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#1E293B',
-  },
-  divider: {
-    height: 1,
-    backgroundColor: '#E2E8F0',
-    marginVertical: 16,
-  },
-  statsContainer: {
-    flexDirection: 'row',
-    marginBottom: 16,
-  },
-  statBox: {
-    flex: 1,
-  },
-  statLabel: {
-    fontSize: 12,
-    color: '#64748B',
-    marginBottom: 4,
-  },
-  statValue: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#1E293B',
-  },
-  statDivider: {
-    width: 1,
-    backgroundColor: '#E2E8F0',
-    marginHorizontal: 16,
-  },
-  totalContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F0FDF4',
-    padding: 12,
-    borderRadius: 12,
-    gap: 10,
-  },
-  totalLabel: {
-    fontSize: 12,
-    color: '#15803D',
-    marginBottom: 2,
-  },
-  totalValue: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#10B981',
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  modalContent: {
-    backgroundColor: '#FFF',
-    borderRadius: 20,
-    padding: 20,
-    width: '80%',
-    maxHeight: '70%',
-  },
-  modalTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#1E293B',
-    marginBottom: 16,
-  },
-  modalOption: {
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    marginBottom: 8,
-    backgroundColor: '#F8FAFC',
-  },
-  modalOptionSelected: {
-    backgroundColor: '#F3E8FF',
-  },
-  modalOptionText: {
-    fontSize: 15,
-    color: '#64748B',
-    fontWeight: '500',
-  },
-  modalOptionTextSelected: {
-    color: '#7C3AED',
-    fontWeight: '600',
-  },
-});
-
-export default PurchaseHistoryScreen;
-
-
-
 // Offline & Sync Mode
 
 import React, { useState, useEffect } from 'react';
@@ -10105,3 +9530,812 @@ const styles = StyleSheet.create({
 });
 
 export default App;
+
+
+// purchase history screen
+
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  TextInput,
+  StatusBar,
+  SafeAreaView,
+  Modal,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+
+export default function PurchaseHistory() {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedFilter, setSelectedFilter] = useState('all');
+  const [selectedPurchase, setSelectedPurchase] = useState(null);
+  const [modalVisible, setModalVisible] = useState(false);
+
+  // Sample purchase data with detailed products
+  const purchases = [
+    {
+      id: 1,
+      warehouse: 'Main Warehouse',
+      date: '2024-12-05',
+      time: '09:30 AM',
+      products: 5,
+      totalAmount: '₹1,24,500',
+      status: 'completed',
+      items: [
+        { name: 'Samsung Galaxy S23', qty: 10, price: '₹65,000' },
+        { name: 'iPhone 15 Pro', qty: 8, price: '₹1,20,000' },
+        { name: 'OnePlus 11', qty: 15, price: '₹45,000' },
+        { name: 'Wireless Earbuds', qty: 25, price: '₹12,500' },
+        { name: 'Phone Cases', qty: 50, price: '₹5,000' }
+      ]
+    },
+    {
+      id: 2,
+      warehouse: 'North Distribution Center',
+      date: '2024-12-04',
+      time: '02:15 PM',
+      products: 4,
+      totalAmount: '₹89,200',
+      status: 'completed',
+      items: [
+        { name: 'Nike Air Max', qty: 20, price: '₹35,000' },
+        { name: 'Adidas Running Shoes', qty: 18, price: '₹28,000' },
+        { name: 'T-Shirts', qty: 40, price: '₹18,000' },
+        { name: 'Jeans', qty: 25, price: '₹22,500' }
+      ]
+    },
+    {
+      id: 3,
+      warehouse: 'South Warehouse',
+      date: '2024-12-03',
+      time: '11:45 AM',
+      products: 3,
+      totalAmount: '₹67,800',
+      status: 'pending',
+      items: [
+        { name: 'Washing Machine', qty: 5, price: '₹35,000' },
+        { name: 'Microwave Oven', qty: 8, price: '₹18,000' },
+        { name: 'Water Purifier', qty: 10, price: '₹22,000' }
+      ]
+    },
+    {
+      id: 4,
+      warehouse: 'East Regional Hub',
+      date: '2024-12-02',
+      time: '04:20 PM',
+      products: 6,
+      totalAmount: '₹2,15,300',
+      status: 'completed',
+      items: [
+        { name: 'PlayStation 5', qty: 12, price: '₹55,000' },
+        { name: 'Xbox Series X', qty: 8, price: '₹48,000' },
+        { name: 'Gaming Headset', qty: 20, price: '₹25,000' },
+        { name: 'Gaming Mouse', qty: 30, price: '₹15,000' },
+        { name: 'Mechanical Keyboard', qty: 25, price: '₹32,500' },
+        { name: 'Gaming Chair', qty: 10, price: '₹45,000' }
+      ]
+    },
+    {
+      id: 5,
+      warehouse: 'West Storage Facility',
+      date: '2024-12-01',
+      time: '10:00 AM',
+      products: 4,
+      totalAmount: '₹1,45,600',
+      status: 'completed',
+      items: [
+        { name: 'Face Cream Set', qty: 50, price: '₹35,000' },
+        { name: 'Perfumes', qty: 30, price: '₹45,000' },
+        { name: 'Hair Care Products', qty: 40, price: '₹28,000' },
+        { name: 'Vitamin Supplements', qty: 60, price: '₹42,000' }
+      ]
+    }
+  ];
+
+  const stats = [
+    { label: 'Total Purchases', value: '156', icon: 'cart', color: '#7C3AED', bgColor: '#EDE9FE' },
+    { label: 'This Month', value: '23', icon: 'trending-up', color: '#10B981', bgColor: '#D1FAE5' },
+    { label: 'Pending', value: '5', icon: 'time', color: '#F59E0B', bgColor: '#FEF3C7' },
+  ];
+
+  const filteredPurchases = purchases.filter(purchase => {
+    const matchesSearch = purchase.warehouse.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesFilter = selectedFilter === 'all' || purchase.status === selectedFilter;
+    return matchesSearch && matchesFilter;
+  });
+
+  const handlePurchaseClick = (purchase) => {
+    setSelectedPurchase(purchase);
+    setModalVisible(true);
+  };
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+      
+      {/* Header */}
+      <View style={styles.header}>
+        <TouchableOpacity style={styles.backButton}>
+          <Ionicons name="arrow-back" size={24} color="#fff" />
+        </TouchableOpacity>
+        <View style={styles.headerContent}>
+          <Text style={styles.headerTitle}>Purchase History</Text>
+          <Text style={styles.headerSubtitle}>Track all your purchases</Text>
+        </View>
+      </View>
+
+      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+        {/* Stats Section */}
+        <View style={styles.statsWrapper}>
+          {stats.map((stat, index) => (
+            <View key={index} style={[styles.statCard, { backgroundColor: stat.bgColor }]}>
+              <View style={[styles.statIconWrapper, { backgroundColor: '#fff' }]}>
+                <Ionicons name={stat.icon} size={24} color={stat.color} />
+              </View>
+              <Text style={[styles.statValue, { color: stat.color }]}>{stat.value}</Text>
+              <Text style={styles.statLabel}>{stat.label}</Text>
+            </View>
+          ))}
+        </View>
+
+        {/* Search */}
+        <View style={styles.searchSection}>
+          <View style={styles.searchBar}>
+            <Ionicons name="search" size={20} color="#9CA3AF" />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search warehouse..."
+              placeholderTextColor="#9CA3AF"
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+            />
+          </View>
+        </View>
+
+        {/* Filter Tabs */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterContainer}>
+          <TouchableOpacity
+            style={[styles.filterTab, selectedFilter === 'all' && styles.filterTabActive]}
+            onPress={() => setSelectedFilter('all')}
+          >
+            <Text style={[styles.filterTabText, selectedFilter === 'all' && styles.filterTabTextActive]}>
+              All Purchases
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.filterTab, selectedFilter === 'completed' && styles.filterTabActive]}
+            onPress={() => setSelectedFilter('completed')}
+          >
+            <Text style={[styles.filterTabText, selectedFilter === 'completed' && styles.filterTabTextActive]}>
+              ✓ Completed
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.filterTab, selectedFilter === 'pending' && styles.filterTabActive]}
+            onPress={() => setSelectedFilter('pending')}
+          >
+            <Text style={[styles.filterTabText, selectedFilter === 'pending' && styles.filterTabTextActive]}>
+              ⏱ Pending
+            </Text>
+          </TouchableOpacity>
+        </ScrollView>
+
+        {/* Purchase List */}
+        <View style={styles.listHeader}>
+          <Text style={styles.listTitle}>Recent Transactions</Text>
+          <Text style={styles.listCount}>{filteredPurchases.length} purchases</Text>
+        </View>
+
+        {filteredPurchases.length === 0 ? (
+          <View style={styles.emptyContainer}>
+            <View style={styles.emptyIconWrapper}>
+              <Ionicons name="receipt-outline" size={80} color="#D1D5DB" />
+            </View>
+            <Text style={styles.emptyTitle}>No Purchases Found</Text>
+            <Text style={styles.emptySubtitle}>
+              {searchQuery 
+                ? `No results found for "${searchQuery}"`
+                : selectedFilter === 'pending'
+                ? 'You have no pending purchases'
+                : selectedFilter === 'completed'
+                ? 'No completed purchases yet'
+                : 'Start adding purchases to see them here'}
+            </Text>
+            <TouchableOpacity style={styles.emptyButton}>
+              <Ionicons name="add-circle" size={20} color="#fff" />
+              <Text style={styles.emptyButtonText}>Add Purchase</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          filteredPurchases.map((item) => (
+            <TouchableOpacity 
+              key={item.id} 
+              style={styles.purchaseCard}
+              onPress={() => handlePurchaseClick(item)}
+              activeOpacity={0.7}
+            >
+              {/* Card Header */}
+              <View style={styles.cardHeader}>
+                <View style={styles.warehouseIconContainer}>
+                  <View style={[styles.warehouseIcon, { 
+                    backgroundColor: item.status === 'completed' ? '#EDE9FE' : '#FEF3C7' 
+                  }]}>
+                    <Ionicons 
+                      name="business" 
+                      size={24} 
+                      color={item.status === 'completed' ? '#7C3AED' : '#F59E0B'} 
+                    />
+                  </View>
+                </View>
+                <View style={styles.purchaseInfo}>
+                  <Text style={styles.warehouseName}>{item.warehouse}</Text>
+                  <View style={styles.dateTimeRow}>
+                    <View style={styles.dateTimeItem}>
+                      <Ionicons name="calendar" size={14} color="#7C3AED" />
+                      <Text style={styles.dateTimeText}>{item.date}</Text>
+                    </View>
+                    <View style={styles.dateTimeDivider} />
+                    <View style={styles.dateTimeItem}>
+                      <Ionicons name="time" size={14} color="#7C3AED" />
+                      <Text style={styles.dateTimeText}>{item.time}</Text>
+                    </View>
+                  </View>
+                </View>
+                <View style={[
+                  styles.statusBadge,
+                  { backgroundColor: item.status === 'completed' ? '#D1FAE5' : '#FEF3C7' }
+                ]}>
+                  <View style={[
+                    styles.statusDot,
+                    { backgroundColor: item.status === 'completed' ? '#10B981' : '#F59E0B' }
+                  ]} />
+                </View>
+              </View>
+
+              {/* Card Body */}
+              <View style={styles.cardBody}>
+                <View style={styles.infoRow}>
+                  <View style={styles.infoItem}>
+                    <Text style={styles.infoLabel}>Total Products</Text>
+                    <View style={styles.infoBadge}>
+                      <Ionicons name="cube" size={16} color="#7C3AED" />
+                      <Text style={styles.infoValue}>{item.products} Items</Text>
+                    </View>
+                  </View>
+                  <View style={styles.infoDivider} />
+                  <View style={styles.infoItem}>
+                    <Text style={styles.infoLabel}>Total Amount</Text>
+                    <Text style={styles.amountText}>{item.totalAmount}</Text>
+                  </View>
+                </View>
+              </View>
+
+              {/* Card Footer */}
+              <View style={styles.cardFooter}>
+                <Text style={styles.viewDetailsText}>Tap to view products</Text>
+                <Ionicons name="chevron-forward" size={18} color="#7C3AED" />
+              </View>
+            </TouchableOpacity>
+          ))
+        )}
+
+        <View style={{ height: 20 }} />
+      </ScrollView>
+
+      {/* Product Details Modal */}
+      <Modal
+        animationType="slide"
+        transparent={true}
+        visible={modalVisible}
+        onRequestClose={() => setModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            {/* Modal Header */}
+            <View style={styles.modalHeader}>
+              <View>
+                <Text style={styles.modalTitle}>Purchase Details</Text>
+                <Text style={styles.modalSubtitle}>{selectedPurchase?.warehouse}</Text>
+              </View>
+              <TouchableOpacity 
+                onPress={() => setModalVisible(false)}
+                style={styles.closeButton}
+              >
+                <Ionicons name="close-circle" size={32} color="#9CA3AF" />
+              </TouchableOpacity>
+            </View>
+
+            {/* Purchase Info */}
+            {selectedPurchase && (
+              <>
+                <View style={styles.modalInfoSection}>
+                  <View style={styles.modalInfoCard}>
+                    <Ionicons name="calendar" size={20} color="#7C3AED" />
+                    <View>
+                      <Text style={styles.modalInfoLabel}>Date</Text>
+                      <Text style={styles.modalInfoValue}>{selectedPurchase.date}</Text>
+                    </View>
+                  </View>
+                  <View style={styles.modalInfoCard}>
+                    <Ionicons name="time" size={20} color="#7C3AED" />
+                    <View>
+                      <Text style={styles.modalInfoLabel}>Time</Text>
+                      <Text style={styles.modalInfoValue}>{selectedPurchase.time}</Text>
+                    </View>
+                  </View>
+                  <View style={styles.modalInfoCard}>
+                    <Ionicons name="cash" size={20} color="#10B981" />
+                    <View>
+                      <Text style={styles.modalInfoLabel}>Total</Text>
+                      <Text style={[styles.modalInfoValue, { color: '#10B981', fontWeight: 'bold' }]}>
+                        {selectedPurchase.totalAmount}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+
+                {/* Products List */}
+                <Text style={styles.productsHeader}>Products ({selectedPurchase.products})</Text>
+                <ScrollView style={styles.productsList} showsVerticalScrollIndicator={false}>
+                  {selectedPurchase.items.map((item, index) => (
+                    <View key={index} style={styles.productItem}>
+                      <View style={styles.productIconContainer}>
+                        <Ionicons name="cube-outline" size={24} color="#7C3AED" />
+                      </View>
+                      <View style={styles.productDetails}>
+                        <Text style={styles.productName}>{item.name}</Text>
+                        <Text style={styles.productQty}>Quantity: {item.qty}</Text>
+                      </View>
+                      <Text style={styles.productPrice}>{item.price}</Text>
+                    </View>
+                  ))}
+                </ScrollView>
+              </>
+            )}
+          </View>
+        </View>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#F9FAFB',
+  },
+  header: {
+    backgroundColor: '#7C3AED',
+    paddingHorizontal: 20,
+    paddingTop: 50,
+    paddingBottom: 30,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderBottomLeftRadius: 30,
+    borderBottomRightRadius: 30,
+    shadowColor: '#7C3AED',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  backButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 16,
+  },
+  headerContent: {
+    flex: 1,
+  },
+  headerTitle: {
+    fontSize: 28,
+    fontWeight: 'bold',
+    color: '#fff',
+    letterSpacing: 0.5,
+  },
+  headerSubtitle: {
+    fontSize: 15,
+    color: '#E9D5FF',
+    marginTop: 4,
+    fontWeight: '500',
+  },
+  content: {
+    flex: 1,
+    paddingHorizontal: 20,
+  },
+  statsWrapper: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 28,
+    marginBottom: 24,
+    gap: 12,
+  },
+  statCard: {
+    flex: 1,
+    padding: 18,
+    borderRadius: 16,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  statIconWrapper: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  statValue: {
+    fontSize: 28,
+    fontWeight: 'bold',
+    marginBottom: 4,
+  },
+  statLabel: {
+    fontSize: 12,
+    color: '#6B7280',
+    textAlign: 'center',
+    fontWeight: '600',
+  },
+  searchSection: {
+    marginBottom: 16,
+  },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 12,
+    gap: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 3,
+    elevation: 1,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 15,
+    color: '#1F2937',
+    fontWeight: '400',
+  },
+  filterContainer: {
+    marginBottom: 24,
+  },
+  filterTab: {
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 8,
+    backgroundColor: '#F3F4F6',
+    marginRight: 10,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  filterTabActive: {
+    backgroundColor: '#7C3AED',
+    borderColor: '#7C3AED',
+  },
+  filterTabText: {
+    fontSize: 14,
+    color: '#6B7280',
+    fontWeight: '600',
+  },
+  filterTabTextActive: {
+    color: '#fff',
+  },
+  listHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  listTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#1F2937',
+  },
+  listCount: {
+    fontSize: 14,
+    color: '#7C3AED',
+    fontWeight: '600',
+  },
+  emptyContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 80,
+    paddingHorizontal: 40,
+  },
+  emptyIconWrapper: {
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    backgroundColor: '#F3F4F6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 24,
+  },
+  emptyTitle: {
+    fontSize: 22,
+    fontWeight: 'bold',
+    color: '#1F2937',
+    marginBottom: 8,
+  },
+  emptySubtitle: {
+    fontSize: 15,
+    color: '#6B7280',
+    textAlign: 'center',
+    lineHeight: 22,
+    marginBottom: 32,
+  },
+  emptyButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#7C3AED',
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+    borderRadius: 12,
+    gap: 8,
+    shadowColor: '#7C3AED',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  emptyButtonText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#fff',
+  },
+  purchaseCard: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 18,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 16,
+  },
+  warehouseIconContainer: {
+    marginRight: 12,
+  },
+  warehouseIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  purchaseInfo: {
+    flex: 1,
+  },
+  warehouseName: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#1F2937',
+    marginBottom: 10,
+    letterSpacing: 0.3,
+  },
+  dateTimeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  dateTimeItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  dateTimeDivider: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#D1D5DB',
+    marginHorizontal: 8,
+  },
+  dateTimeText: {
+    fontSize: 13,
+    color: '#6B7280',
+    fontWeight: '500',
+  },
+  statusBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  statusDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  cardBody: {
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  infoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  infoItem: {
+    flex: 1,
+  },
+  infoLabel: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginBottom: 6,
+    fontWeight: '500',
+  },
+  infoBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#EDE9FE',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  infoValue: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#1F2937',
+  },
+  infoDivider: {
+    width: 1,
+    height: 40,
+    backgroundColor: '#E5E7EB',
+    marginHorizontal: 16,
+  },
+  amountText: {
+    fontSize: 22,
+    fontWeight: 'bold',
+    color: '#10B981',
+    letterSpacing: -0.5,
+  },
+  cardFooter: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 8,
+    gap: 6,
+  },
+  viewDetailsText: {
+    fontSize: 14,
+    color: '#7C3AED',
+    fontWeight: '600',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'flex-end',
+  },
+  modalContent: {
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingTop: 24,
+    paddingHorizontal: 20,
+    paddingBottom: 40,
+    maxHeight: '85%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 24,
+  },
+  modalTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#1F2937',
+  },
+  modalSubtitle: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginTop: 4,
+  },
+  closeButton: {
+    padding: 4,
+  },
+  modalInfoSection: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 24,
+    gap: 10,
+  },
+  modalInfoCard: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#F9FAFB',
+    padding: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  modalInfoLabel: {
+    fontSize: 11,
+    color: '#6B7280',
+    marginBottom: 2,
+  },
+  modalInfoValue: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#1F2937',
+  },
+  productsHeader: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#1F2937',
+    marginBottom: 16,
+  },
+  productsList: {
+    maxHeight: 400,
+  },
+  productItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  productIconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 10,
+    backgroundColor: '#F3F4F6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  productDetails: {
+    flex: 1,
+  },
+  productName: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#1F2937',
+    marginBottom: 5,
+    letterSpacing: 0.2,
+  },
+  productQty: {
+    fontSize: 14,
+    color: '#6B7280',
+    fontWeight: '500',
+  },
+  productPrice: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#7C3AED',
+    letterSpacing: -0.3,
+  },
+});

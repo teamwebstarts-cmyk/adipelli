@@ -3,56 +3,57 @@
   import Crypt from "../../utils/src/crypt";
   import { authTokenizer } from "../../auth/src/tokenizers";
   import { json } from "../../middleware/src/middlewareFactory";
-  import {IUser, UserRole } from "@adipeli/shared-types/src/user";
+  import {AuthType, IUser, UserRole } from "@adipeli/shared-types/src/user";
   const crypt = new Crypt();
   const router = express.Router();
 
   const add = async (req: Request) => {
     const { userDetails } = req.body;
-    // const { role, email, phone, name, password, googleId, profile } = req.body;
-
-    console.log("userDetails", userDetails)
     const { role, email, phone, name, profile, auth } = userDetails;
 
     const password = auth?.password;
-    const googleId = auth?.googleId;
+    const googleId = auth?.googleId; // Not part of IUser but still used for creating Google users
     const User = (req as any).models.user;
 
-    // Validate required fields
+    // ---- Validations ----
     if (!role || !Object.values(UserRole).includes(role)) {
-      throw new Exception("Valid role is required (owner, customer, warehouse, manufacturer, admin)", Exception.Type.InvalidParam);
+      throw new Exception(
+        "Valid role is required (owner, customer, warehouse, manufacturer, admin)",
+        Exception.Type.InvalidParam
+      );
     }
 
     if (!email && !phone) {
       throw new Exception("Either email or phone is required", Exception.Type.InvalidParam);
     }
 
-
+    // ---- Prepare new user ----
     const newUser: Partial<IUser> = {
       role,
       email: email?.toLowerCase(),
       phone,
       name,
-      auth: {
-        verified: false,
-      },
       profile: profile || {},
+      preferences: new Map(),
     };
 
     try {
-      // Handle authentication method
+      // ---- Handle Authentication Type ----
       if (password) {
-        // Local authentication with password
-        newUser.auth!.passwordHash = await crypt.encrypt(password);
+        // Local user
+        newUser.authType = AuthType.local;
+        newUser.local = {
+          password: await crypt.encrypt(password), // Hash password
+        };
       } else if (googleId) {
-        // Google authentication
-        newUser.auth!.googleId = googleId;
-        newUser.auth!.verified = true; // Auto-verify Google users
+        // Google user
+        newUser.authType = AuthType.google;
+        newUser.gmailRefreshToken = googleId; // storing Google token
       } else {
         throw new Exception("Either password or googleId is required", Exception.Type.InvalidParam);
       }
 
-      // Check if user already exists
+      // ---- Check if user already exists ----
       const existingUser = await User.findOne({
         $or: [
           ...(email ? [{ email: email.toLowerCase() }] : []),
@@ -61,123 +62,129 @@
       });
 
       if (existingUser) {
-        throw new Exception("User with this email or phone already exists", Exception.Type.InvalidParam);
+        throw new Exception(
+          "User with this email or phone already exists",
+          Exception.Type.InvalidParam
+        );
       }
 
-      // Save the user to the database
+      // ---- Save User ----
       const userInstance = new User(newUser);
       const savedUser = await userInstance.save();
 
-      // Generate token for the new user
-      // Note: Update authType and orgId based on your authentication system
+      // ---- Generate Auth Token ----
       const authToken = authTokenizer.generate({
         userId: savedUser._id.toString(),
-        authType: password ? "local" : "google",
-        orgId: "default", // Update this if you have organization support
+        authType: savedUser.authType,
       });
 
-      return { 
-        authToken, 
+      // ---- Return Registered User ----
+      return {
+        authToken,
         user: {
           _id: savedUser._id,
           role: savedUser.role,
           email: savedUser.email,
           phone: savedUser.phone,
           name: savedUser.name,
+          authType: savedUser.authType,
         }
       };
+
     } catch (err: any) {
       console.error(err);
-      throw new Exception(`User registration failed: ${err.message}`, Exception.Type.InternalError);
+      throw new Exception(
+        `User registration failed: ${err.message}`,
+        Exception.Type.InternalError
+      );
     }
   };
 
-  const bulkAdd = async (req: Request) => {
-    const { users } = req.body;
-    const User = (req as any).models.user;
+  // const bulkAdd = async (req: Request) => {
+  //   const { users } = req.body;
+  //   const User = (req as any).models.user;
 
-    if (!users || users.length === 0) {
-      throw new Exception("No users provided", Exception.Type.InvalidParam);
-    }
+  //   if (!users || users.length === 0) {
+  //     throw new Exception("No users provided", Exception.Type.InvalidParam);
+  //   }
 
-    const results: { email?: string; phone?: string; authToken: string; _id: string }[] = [];
-    const errors: { email?: string; phone?: string; error: string }[] = [];
+  //   const results: { email?: string; phone?: string; authToken: string; _id: string }[] = [];
+  //   const errors: { email?: string; phone?: string; error: string }[] = [];
 
-    for (const userDetails of users) {
-      try {
-        // Validate required fields
-        if (!userDetails.role || !Object.values(UserRole).includes(userDetails.role)) {
-          throw new Exception("Valid role is required", Exception.Type.InvalidParam);
-        }
+  //   for (const userDetails of users) {
+  //     try {
+  //       // Validate required fields
+  //       if (!userDetails.role || !Object.values(UserRole).includes(userDetails.role)) {
+  //         throw new Exception("Valid role is required", Exception.Type.InvalidParam);
+  //       }
 
-        if (!userDetails.email && !userDetails.phone) {
-          throw new Exception("Either email or phone is required", Exception.Type.InvalidParam);
-        }
+  //       if (!userDetails.email && !userDetails.phone) {
+  //         throw new Exception("Either email or phone is required", Exception.Type.InvalidParam);
+  //       }
 
-        if (!userDetails.password && !userDetails.googleId) {
-          throw new Exception("Either password or googleId is required", Exception.Type.InvalidParam);
-        }
+  //       if (!userDetails.password && !userDetails.googleId) {
+  //         throw new Exception("Either password or googleId is required", Exception.Type.InvalidParam);
+  //       }
 
-        // Check if user already exists
-        const existingUser = await User.findOne({
-          $or: [
-            ...(userDetails.email ? [{ email: userDetails.email.toLowerCase() }] : []),
-            ...(userDetails.phone ? [{ phone: userDetails.phone }] : []),
-          ]
-        });
+  //       // Check if user already exists
+  //       const existingUser = await User.findOne({
+  //         $or: [
+  //           ...(userDetails.email ? [{ email: userDetails.email.toLowerCase() }] : []),
+  //           ...(userDetails.phone ? [{ phone: userDetails.phone }] : []),
+  //         ]
+  //       });
 
-        if (existingUser) {
-          throw new Exception("User already exists", Exception.Type.InvalidParam);
-        }
+  //       if (existingUser) {
+  //         throw new Exception("User already exists", Exception.Type.InvalidParam);
+  //       }
 
-        // Build new user object
-        const newUser: Partial<IUser> = {
-          role: userDetails.role,
-          email: userDetails.email?.toLowerCase(),
-          phone: userDetails.phone,
-          name: userDetails.name,
-          auth: {
-            verified: userDetails.googleId ? true : false,
-          },
-          profile: userDetails.profile || {},
-        };
+  //       // Build new user object
+  //       const newUser: Partial<IUser> = {
+  //         role: userDetails.role,
+  //         email: userDetails.email?.toLowerCase(),
+  //         phone: userDetails.phone,
+  //         name: userDetails.name,
+  //         auth: {
+  //           verified: userDetails.googleId ? true : false,
+  //         },
+  //         profile: userDetails.profile || {},
+  //       };
 
-        // Handle authentication
-        if (userDetails.password) {
-          newUser.auth!.passwordHash = await crypt.encrypt(userDetails.password);
-        } else if (userDetails.googleId) {
-          newUser.auth!.googleId = userDetails.googleId;
-        }
+  //       // Handle authentication
+  //       if (userDetails.password) {
+  //         newUser.auth!.passwordHash = await crypt.encrypt(userDetails.password);
+  //       } else if (userDetails.googleId) {
+  //         newUser.auth!.googleId = userDetails.googleId;
+  //       }
 
-        // Save user to DB
-        const userInstance = new User(newUser);
-        const savedUser = await userInstance.save();
+  //       // Save user to DB
+  //       const userInstance = new User(newUser);
+  //       const savedUser = await userInstance.save();
 
-        // Generate auth token
-        // Note: Update authType and orgId based on your authentication system
-        const authToken = authTokenizer.generate({
-          userId: savedUser._id.toString(),
-          authType: userDetails.password ? "local" : "google",
-          orgId: "default", // Update this if you have organization support
-        });
+  //       // Generate auth token
+  //       // Note: Update authType and orgId based on your authentication system
+  //       const authToken = authTokenizer.generate({
+  //         userId: savedUser._id.toString(),
+  //         authType: userDetails.password ? "local" : "google",
+  //       });
 
-        results.push({ 
-          email: savedUser.email,
-          phone: savedUser.phone,
-          authToken,
-          _id: savedUser._id.toString()
-        });
-      } catch (error: any) {
-        errors.push({ 
-          email: userDetails.email,
-          phone: userDetails.phone,
-          error: error.message 
-        });
-      }
-    }
+  //       results.push({ 
+  //         email: savedUser.email,
+  //         phone: savedUser.phone,
+  //         authToken,
+  //         _id: savedUser._id.toString()
+  //       });
+  //     } catch (error: any) {
+  //       errors.push({ 
+  //         email: userDetails.email,
+  //         phone: userDetails.phone,
+  //         error: error.message 
+  //       });
+  //     }
+  //   }
 
-    return { results, errors };
-  };
+  //   return { results, errors };
+  // };
 
   const find = async (req: Request) => {
     const User = (req as any).models.user;
@@ -259,13 +266,78 @@
   const remove = async (req: Request) => {
     const { id } = req.params;
     const User = (req as any).models.user;
+    const Store = (req as any).models.store;
+    const Inventory = (req as any).models.inventory;
+    const Cart = (req as any).models.cart;
+    const Purchase = (req as any).models.purchase;
+    const Session = (req as any).models.session;
 
-    const user = await User.findByIdAndDelete(id);
+    // Verify user exists
+    const user = await User.findById(id);
     if (!user) {
       throw new Exception("User not found", Exception.Type.NotFound);
     }
 
-    return { message: "User deleted successfully", _id: id };
+    // Get all stores owned by this user
+    const stores = await Store.find({ ownerId: id });
+    const storeIds = stores.map((store: any) => store._id);
+
+    // Delete all related data
+    const deletionResults = {
+      stores: 0,
+      inventories: 0,
+      carts: 0,
+      purchases: 0,
+      sessions: 0,
+    };
+
+    try {
+      // Delete all stores owned by user
+      if (storeIds.length > 0) {
+        const storeResult = await Store.deleteMany({ ownerId: id });
+        deletionResults.stores = storeResult.deletedCount || 0;
+
+        // Delete all inventories for these stores
+        const inventoryResult = await Inventory.deleteMany({ storeId: { $in: storeIds } });
+        deletionResults.inventories = inventoryResult.deletedCount || 0;
+
+        // Delete all carts for these stores
+        const cartResult = await Cart.deleteMany({ storeId: { $in: storeIds } });
+        deletionResults.carts = cartResult.deletedCount || 0;
+
+        // Delete all purchases for these stores
+        const purchaseResult = await Purchase.deleteMany({ storeId: { $in: storeIds } });
+        deletionResults.purchases = purchaseResult.deletedCount || 0;
+      }
+
+      // Delete all carts owned by user (in case there are carts without stores)
+      const userCartResult = await Cart.deleteMany({ ownerId: id });
+      deletionResults.carts += userCartResult.deletedCount || 0;
+
+      // Delete all purchases owned by user
+      const userPurchaseResult = await Purchase.deleteMany({ ownerId: id });
+      deletionResults.purchases += userPurchaseResult.deletedCount || 0;
+
+      // Delete all sessions for this user
+      if (Session) {
+        const sessionResult = await Session.deleteMany({ userId: id });
+        deletionResults.sessions = sessionResult.deletedCount || 0;
+      }
+
+      // Finally, delete the user
+      await User.findByIdAndDelete(id);
+
+      return {
+        message: "User and all related data deleted successfully",
+        _id: id,
+        deleted: deletionResults,
+      };
+    } catch (error: any) {
+      throw new Exception(
+        `Error deleting user and related data: ${error.message}`,
+        Exception.Type.InternalError
+      );
+    }
   };
 
   router.post("/", json(add)); 

@@ -12,7 +12,7 @@ export const styles = StyleSheet.create({
     flexGrow: 1,
   },
   gradientHeader: {
-    paddingTop: 60,
+    paddingTop: 90,
     paddingBottom: 80,
     paddingHorizontal: 24,
     borderBottomLeftRadius: 40,
@@ -69,7 +69,7 @@ export const styles = StyleSheet.create({
   },
   backButtonHeader: {
     position: "absolute",
-    top: 60,
+    top: 50,
     left: 24,
     zIndex: 10,
     width: 40,
@@ -150,6 +150,9 @@ export const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 12,
     elevation: 6,
+  },
+  buttonDisabled: {
+    opacity: 0.6,
   },
   gradientButton: {
     flexDirection: "row",

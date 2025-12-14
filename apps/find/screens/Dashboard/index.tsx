@@ -1,39 +1,37 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import {IProduct} from "@adipeli/shared-types/src/product";
+import {IStore} from "@adipeli/shared-types/src/store";
 import {
-  View,
   Text,
   TextInput,
   ScrollView,
   TouchableOpacity,
   StyleSheet,
+  View,
   StatusBar,
   Dimensions,
-  ActivityIndicator,
-} from "react-native";
-import {
-  Search,
-  Cigarette,
-  Wine,
-  Coffee,
-  Package,
-  MapPin,
-  Clock,
-  Star,
-  Zap,
-  TrendingUp,
-  Heart,
-  User,
-  Bell,
-  Navigation,
-  Info,
-} from "lucide-react-native";
+  ActivityIndicator
+} from 'react-native';
+import { Search, Package, MapPin, Clock, Star, Zap, TrendingUp, Heart, User, Bell, Navigation, Info } from 'lucide-react-native';
+import * as LucideIcons from "lucide-react-native";
 import { styles } from "./styles";
-import { useNavigation } from "@react-navigation/native";
-const { width } = Dimensions.get("window");
+import { useNavigation } from '@react-navigation/native';
+
+//category service import (not used in current code but kept for future use)
+import { categoryService } from "../../services";
+import type { ICategory } from "@adipeli/shared-types/src/category";
+
+const { width } = Dimensions.get('window');
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { AppTabParamList } from "@adipeli/shared-types/src/navigation";
+
+type NavProp = NativeStackNavigationProp<AppTabParamList>;
 
 export default function CustomerHomeScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState(null);
+  const [categories, setCategories] = useState([]);
+  // const [uiCategories, setUiCategories] = useState([]);
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [selectedLocation, setSelectedLocation] = useState("Bhopal");
   const [showSearchResults, setShowSearchResults] = useState(false);
@@ -42,13 +40,14 @@ export default function CustomerHomeScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [locationSearchQuery, setLocationSearchQuery] = useState("");
   const [activeFilter, setActiveFilter] = useState('all');
-  const navigation = useNavigation();
-  const categories = [
-    { id: 1, name: "Vape", icon: Cigarette, gradient: ["#A78BFA", "#7C3AED"] },
-    { id: 2, name: "Cigar", icon: Coffee, gradient: ["#FB7185", "#E11D48"] },
-    { id: 3, name: "Drinks", icon: Wine, gradient: ["#38BDF8", "#0284C7"] },
-    { id: 4, name: "Snacks", icon: Package, gradient: ["#FBBF24", "#F59E0B"] },
-  ];
+  const navigation = useNavigation<NavProp>();
+
+  // const categories = [
+  //   { id: 1, name: "Vape", icon: Cigarette, gradient: ["#A78BFA", "#7C3AED"] },
+  //   { id: 2, name: "Cigar", icon: Coffee, gradient: ["#FB7185", "#E11D48"] },
+  //   { id: 3, name: "Drinks", icon: Wine, gradient: ["#38BDF8", "#0284C7"] },
+  //   { id: 4, name: "Snacks", icon: Package, gradient: ["#FBBF24", "#F59E0B"] },
+  // ];
 
   const nearbyLocations = [
     { id: 1, name: "Bhopal", state: "Madhya Pradesh", distance: "Current" },
@@ -308,6 +307,35 @@ export default function CustomerHomeScreen() {
     },
   ];
 
+
+  useEffect(() => {
+    let mounted = true;
+    const load = async () => {
+      try {
+        setIsLoading(true);
+        const res = await categoryService.find();
+        if (!mounted) return;
+        const ui : any[] = res.map((c) => {
+          const Icon = LucideIcons[c.icon] || LucideIcons["Cigarette"];
+          return {
+            id: c._id?.toString() || c.name,
+            name: c.name,
+            icon: Icon,
+            gradient: c.bgGradient || "#7C3AED",
+          };
+        });
+        setCategories(ui)
+      } catch (err) {
+        console.error("Failed to load categories", err);
+      } finally {
+        if (mounted) setIsLoading(false);
+      }
+    };
+    load();
+    return () => { mounted = false; };
+  }, []);
+
+
   // Get search suggestions (both products and stations)
   const getSearchSuggestions = () => {
     if (!searchQuery.trim()) return { products: [], stations: [] };
@@ -335,30 +363,30 @@ export default function CustomerHomeScreen() {
   const filteredProducts =
     selectedSearchType === "product" && searchQuery.trim()
       ? allProducts.filter(
-          (product) =>
-            product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            product.category.toLowerCase().includes(searchQuery.toLowerCase())
-        )
+        (product) =>
+          product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          product.category.toLowerCase().includes(searchQuery.toLowerCase())
+      )
       : [];
 
   const filteredStations =
     selectedSearchType === "station" && searchQuery.trim()
       ? nearbyStations.filter((station) =>
-          station.name.toLowerCase().includes(searchQuery.toLowerCase())
-        )
+        station.name.toLowerCase().includes(searchQuery.toLowerCase())
+      )
       : [];
 
   // Filter locations based on search
   const filteredLocations = locationSearchQuery.trim()
     ? nearbyLocations.filter(
-        (location) =>
-          location.name
-            .toLowerCase()
-            .includes(locationSearchQuery.toLowerCase()) ||
-          location.state
-            .toLowerCase()
-            .includes(locationSearchQuery.toLowerCase())
-      )
+      (location) =>
+        location.name
+          .toLowerCase()
+          .includes(locationSearchQuery.toLowerCase()) ||
+        location.state
+          .toLowerCase()
+          .includes(locationSearchQuery.toLowerCase())
+    )
     : nearbyLocations;
 
   const handleSearch = (productName) => {
@@ -385,7 +413,7 @@ export default function CustomerHomeScreen() {
         <View
           style={[
             styles.categoryGradient,
-            { backgroundColor: item.gradient[0] },
+            { backgroundColor: item.gradient },
           ]}
         >
           <View style={styles.categoryShine} />
@@ -394,20 +422,31 @@ export default function CustomerHomeScreen() {
         <Text style={styles.categoryName}>{item.name}</Text>
         {isSelected && (
           <View
-            style={[styles.selectedDot, { backgroundColor: item.gradient[0] }]}
+            style={[styles.selectedDot, { backgroundColor: item.gradient }]}
           />
         )}
       </TouchableOpacity>
     );
   };
 
-  const ProductStationCard = ({ product, station }) => {
+
+  interface productStationCardProps {
+    product: IProduct,
+    station:IStore
+
+  }
+
+  const ProductStationCard: React.FC<productStationCardProps>= ({ product , station }) => {
     const stationDetails = nearbyStations.find(
-      (s) => s.id === station.stationId
+      (s) => s.id.toString() === station._id.toString()
     );
 
     return (
-      <TouchableOpacity style={styles.productStationCard} activeOpacity={0.95}>
+      <TouchableOpacity 
+        style={styles.productStationCard}
+        activeOpacity={0.95}
+        onPress={()=>navigation.navigate("station-profile")}
+      >
         <View style={styles.productStationHeader}>
           <View style={styles.productStationLeft}>
             <View style={styles.productImageContainer}>
@@ -515,6 +554,7 @@ export default function CustomerHomeScreen() {
         isSearchResult && styles.searchResultStationCard,
       ]}
       activeOpacity={0.95}
+      onPress={()=>navigation.navigate("station-profile")}
     >
       <View
         style={[styles.stationGlassTop, { backgroundColor: station.color }]}
@@ -744,8 +784,8 @@ export default function CustomerHomeScreen() {
               <Bell color="#FFFFFF" size={20} strokeWidth={2.5} />
               <View style={styles.notificationDot} />
             </TouchableOpacity>
-
-            <TouchableOpacity style={styles.profileButton}>
+            
+            <TouchableOpacity style={styles.profileButton} onPress={()=>navigation.navigate("profile")}>
               <User color="#7C3AED" size={20} strokeWidth={2.5} />
             </TouchableOpacity>
           </View>
@@ -919,9 +959,9 @@ export default function CustomerHomeScreen() {
                     <Text style={styles.sectionSubtitle}>
                       {filteredProducts.length > 0
                         ? `Found at ${filteredProducts.reduce(
-                            (acc, p) => acc + p.availability.length,
-                            0
-                          )} locations`
+                          (acc, p) => acc + p.availability.length,
+                          0
+                        )} locations`
                         : "No results found"}
                     </Text>
                   </View>
@@ -1009,7 +1049,7 @@ export default function CustomerHomeScreen() {
               contentContainerStyle={styles.categoriesScroll}
             >
               {categories.map((category) => (
-                <CategoryCard key={category.id} item={category} />
+                <CategoryCard key={category._id} item={category} />
               ))}
             </ScrollView>
           </View>

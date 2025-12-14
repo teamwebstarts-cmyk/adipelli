@@ -6,6 +6,7 @@ import {
   addSession, 
   removeSession, 
   checkSessionConflicts,
+  removeAllUserSessions,
 } from '../../auth/src/sessionManager';
 import { AccessProfile, AccessPayload } from '../../auth/src/session';
 import logger from '../../utils/src/logger';
@@ -125,22 +126,72 @@ const logout = async (req: Request) => {
     return { message: 'No active session' };
   }
 
-  const sessionId = (req.user as any).sessionId;
-  if (!sessionId) {
-    return { message: 'No active session' };
+  // Extract userId from req.user (could be _id or userId field)
+  const userId = (req.user as any)._id?.toString() || 
+                 (req.user as any).userId?.toString() || 
+                 (req.user as any).id?.toString();
+  
+  let sessionId: string | null = null;
+  
+  // Extract sessionId from the JWT token (it's not on req.user)
+  if (req.headers.authorization) {
+    try {
+      const token = req.headers.authorization.replace('Bearer ', '');
+      const decryptedPayload = accessTokenizer.verify(token);
+      sessionId = (decryptedPayload as AccessPayload).sessionId;
+      logger.info(`[Logout] Extracted sessionId from token: ${sessionId}`);
+    } catch (error) {
+      logger.warn('[Logout] Could not extract sessionId from token:', error);
+    }
   }
 
-  const success = await removeSession(sessionId);
+  let removedCount = 0;
   
-  // Also remove from MongoDB
-  await removePersistedSession(req, sessionId);
+  // If we have a specific sessionId, remove that one first
+  if (sessionId) {
+    const success = await removeSession(sessionId);
+    if (success) {
+      removedCount++;
+      // Also remove from MongoDB
+      await removePersistedSession(req, sessionId);
+      logger.info(`[Logout] Removed session ${sessionId} from in-memory store and MongoDB`);
+    } else {
+      logger.warn(`[Logout] Session ${sessionId} not found in in-memory store (may have expired)`);
+    }
+  }
   
-  if (success) {
-    logger.info(`Logout successful for session ${sessionId}`);
-    return { message: 'Logout successful' };
+  // CRITICAL: Remove ALL sessions for this user to prevent conflicts on next login
+  // This ensures that when they login again, there won't be any leftover sessions
+  if (userId) {
+    try {
+      logger.info(`[Logout] Removing all sessions for user ${userId}`);
+      
+      // Remove all from in-memory store
+      const allRemoved = await removeAllUserSessions(userId);
+      logger.info(`[Logout] Removed all sessions from in-memory store for user ${userId}, result: ${allRemoved}`);
+      
+      // Also remove all from MongoDB
+      const Session = (req as any).models.session;
+      if (Session) {
+        const mongoResult = await Session.deleteMany({ userId });
+        logger.info(`[Logout] Removed ${mongoResult.deletedCount} sessions from MongoDB for user ${userId}`);
+      }
+    } catch (error) {
+      logger.error('[Logout] Error removing all user sessions:', error);
+    }
   } else {
-    logger.warn(`Failed to remove session ${sessionId}`);
-    return { message: 'Session not found' };
+    logger.warn('[Logout] Could not determine userId, cannot remove all user sessions');
+  }
+  
+  // Always return success if we have a user (even if session wasn't found, we cleared everything)
+  if (userId) {
+    return { 
+      message: 'Logout successful', 
+      sessionsRemoved: removedCount,
+      allSessionsCleared: true
+    };
+  } else {
+    return { message: 'Logout completed (user info not available)' };
   }
 };
 

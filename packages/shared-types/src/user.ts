@@ -11,21 +11,17 @@ export enum UserRole {
 export enum AuthType {
   local = 'local',
   google = 'google',
-  partner = 'partner',
-  // Add more types as per requirement
 }
 // ---- Interfaces ----
 export interface IUser<_Id = string> {
   _id: _Id;
   role: UserRole;
-  email?: string;
+  email: string;
   phone?: string;
   name?: string;
-  auth: {
-    passwordHash?: string;
-    googleId?: string;
-    verified: boolean;
-  };
+  authType: AuthType;
+  local?: { password: string };
+  gmailRefreshToken?: string;
   profile?: {
     address?: {
       street?: string;

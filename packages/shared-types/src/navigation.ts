@@ -1,9 +1,12 @@
 export type AppTabParamList = {
   home: undefined;
+  inventory: undefined;
+  cart: undefined;
+  alerts: undefined;
   profile: undefined;
-  settings: undefined;
+  'store-setup': undefined;
+  'purchase-history': undefined;
 };
-
 
 export type RootStackParamList = {
   "sign-in": undefined;

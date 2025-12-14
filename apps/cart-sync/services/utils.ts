@@ -1,78 +1,9 @@
 import axios, { AxiosInstance, AxiosError, AxiosResponse } from "axios";
-import { sessionService } from ".";
-import { makeSseApi } from "./sse";
-
-const AUTHINFO_KEY = 'authInfo';
-
-class Session {
-    private get authInfo() {
-        console.log("[Session] Reading authInfo from storage");
-        return JSON.parse(sessionStorage.getItem(AUTHINFO_KEY) ?? "null");
-    }
-
-    private isEndingSession = false;
-
-    get active() {
-        const active = this.authInfo != null;
-        console.log("[Session] Active:", active);
-        return active;
-    }
-
-    get user() {
-        console.log("[Session] Get user:", this.authInfo?.user);
-        return this.authInfo?.user;
-    }
-
-    get token() {
-        console.log("[Session] Get token:", this.authInfo?.token);
-        return this.authInfo?.token;
-    }
-
-    async start(authToken: string, force: boolean = false) {
-        console.log(`[Session] Starting session with authToken=${authToken}, force=${force}`);
-        try {
-            const { token, user } = await sessionService.add(authToken, force);
-            sessionStorage.setItem(AUTHINFO_KEY, JSON.stringify({ token, user }));
-            console.log("[Session] Session started successfully:", { token, user });
-            return { token, user };
-        } catch (error) {
-            console.error("[Session] Failed to start session:", error);
-            throw error;
-        }
-    }
-
-    async end(): Promise<string> {
-        console.log("[Session] Ending session...");
-        if (this.isEndingSession) {
-            console.warn("[Session] Session end already in progress");
-            return '#/home/login';
-        }
-
-        this.isEndingSession = true;
-        const authInfo = this.authInfo;
-        console.log("[Session] Current authInfo:", authInfo);
-
-        try {
-            if (authInfo) {
-                try {
-                    await sessionService.remove();
-                    console.log("[Session] Session removed from server");
-                } catch (error) {
-                    console.error("[Session] Error removing session:", error);
-                }
-                sessionStorage.removeItem(AUTHINFO_KEY);
-                console.log("[Session] Session removed from storage");
-            }
-            return authInfo?.user?.orgId?.loginURL ?? '#/home/login';
-        } finally {
-            this.isEndingSession = false;
-        }
-    }
-}
-
-export const session = new Session();
-
-export const apiBaseUrl = "http://192.168.1.4:8000/api/v1";
+import { session } from "./sessionManager";
+import { apiBaseUrl } from "./config";
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AUTHINFO_KEY } from "./sessionManager";
+import { logger } from "../utils/logger";
 
 export function showErrorToast(
   errorCode: "403" | "500",
@@ -88,7 +19,7 @@ export function showErrorToast(
   } else if (errorCode === "500") {
     message = errorMsg || "Server is currently unavailable. Try again later.";
   }
-  console.error("[API ERROR]", message);
+  logger.error("[API ERROR]", { errorCode, type, message });
 }
 
 export function makeApi(
@@ -96,56 +27,82 @@ export function makeApi(
   options: { baseUrl?: string; contentType?: string } = {}
 ): AxiosInstance {
   const { baseUrl = apiBaseUrl, contentType = "application/json" } = options;
-  console.log("[makeApi] Creating API instance, withAuth =", withAuth, "baseUrl =", baseUrl);
+  logger.debug("[makeApi] Creating API instance", { withAuth, baseUrl });
 
   const api = axios.create({
     baseURL: baseUrl,
     headers: { "Content-Type": contentType },
-    withCredentials: true,
+    withCredentials: withAuth, // Only use credentials for authenticated requests
+    timeout: 30000, // 30 seconds timeout
   });
 
   if (withAuth) {
-    console.log("[makeApi] Adding auth interceptors");
+    logger.debug("[makeApi] Adding auth interceptors");
 
     // Request interceptor
     api.interceptors.request.use(
-      (config: any) => {
-        const token = session.token;
-        console.log("[API Request] URL:", config.url, "Method:", config.method);
-        console.log("[API Request] Token:", token);
+        async (config: any) => {
+            const token = await session.getToken();
+            logger.debug('[API Request] Token retrieved', { hasToken: !!token });
 
-        if (!token) {
-          console.error("[API Request] No token found! Throwing error.");
-          throw new Error("Your session is not active. Please login again.");
-        }
+            if (!token) {
+                throw new Error('Your session is not active. Please login again.');
+            }
 
-        if (!config.headers) config.headers = {};
-        config.headers["Authorization"] = `Bearer ${token}`;
-        console.log("[API Request] Headers after adding auth:", config.headers);
-        return config;
-      },
-      (error: AxiosError) => {
-        console.error("[API Request] Error in request interceptor:", error);
-        return Promise.reject(error);
-      }
+            if (!config.headers) config.headers = {};
+            config.headers['Authorization'] = `Bearer ${token}`;
+            return config;
+        },
+        (error: AxiosError) => Promise.reject(error)
     );
+
 
     // Response interceptor
     api.interceptors.response.use(
       (response: AxiosResponse) => {
-        console.log("[API Response] Success:", response.config.url, response.data);
+        logger.debug("[API Response] Success", { url: response.config.url });
         return response.data;
       },
       async (error: AxiosError) => {
-        console.error("[API Response] Error intercepted:", error?.response?.status, error?.response?.data);
+        logger.error("[API Response] Error intercepted", { 
+          status: error?.response?.status, 
+          url: error?.config?.url 
+        });
 
         if (error.response) {
           const status = error.response.status;
           const data: any = error.response.data;
           const errorMessage = data?.message || "Unexpected error";
+          const isSessionEndpoint = error.config?.url?.includes("/session");
 
           if (status === 401) {
-            console.warn("[API Response] Session expired. Navigate to login.");
+            // If 401 is from session removal endpoint, it's expected (session already expired)
+            // Don't try to call session.end() again to avoid loops
+            if (isSessionEndpoint && error.config?.method === 'delete') {
+              logger.debug("[API Response] 401 from session removal - session already expired, skipping cleanup");
+            } else {
+              logger.warn("[API Response] Session expired (401). Clearing session and triggering logout.");
+              // Clear session and trigger invalidation callbacks
+              try {
+                await session.end();
+                logger.info("[API Response] Session cleared successfully");
+              } catch (sessionError: any) {
+                // Silently handle errors during session cleanup (401s are expected)
+                if (sessionError?.response?.status === 401) {
+                  logger.debug("[API Response] Session already expired during cleanup");
+                } else {
+                  logger.warn("[API Response] Error clearing session (non-critical)", { message: sessionError?.message });
+                }
+                // Still try to clear from storage directly
+                try {
+                  await AsyncStorage.removeItem(AUTHINFO_KEY);
+                  // Trigger invalidation manually
+                  session.triggerInvalidation();
+                } catch (clearError) {
+                  logger.warn("[API Response] Error clearing storage", { error: clearError });
+                }
+              }
+            }
           } else if (status === 403) {
             showErrorToast("403", "subscription", errorMessage);
           } else if (status >= 500) {
@@ -157,36 +114,77 @@ export function makeApi(
       }
     );
   } else {
-    console.log("[makeApi] Adding response interceptor for no-auth API");
+    logger.debug("[makeApi] Adding response interceptor for no-auth API");
+
+    // Add request interceptor to log requests and REMOVE any auth headers
+    api.interceptors.request.use(
+      (config: any) => {
+        // COMPLETELY REMOVE Authorization header to prevent any auth checks
+        if (config.headers) {
+          delete config.headers['Authorization'];
+          delete config.headers['authorization'];
+        }
+        logger.debug("[API Request (no auth)]", { 
+          url: config.baseURL + config.url, 
+          method: config.method 
+        });
+        return config;
+      },
+      (error: AxiosError) => {
+        logger.error("[API Request (no auth)] Error", { error });
+        return Promise.reject(error);
+      }
+    );
 
     api.interceptors.response.use(
       (response: AxiosResponse) => {
-        console.log("[API Response] Success (no auth):", response.config.url, response.data);
+        logger.debug("[API Response] Success (no auth)", { 
+          url: response.config.url, 
+          status: response.status 
+        });
         return response.data;
       },
       (error: AxiosError) => {
-        console.error("[API Response] Error (no auth):", error?.response?.status, error?.response?.data);
+        logger.error("[API Response] Error (no auth)", {
+          url: error.config?.url,
+          status: error?.response?.status,
+          statusText: error?.response?.statusText,
+          message: error.message,
+          code: error.code,
+        });
+
+        // Network errors (no response from server)
+        if (!error.response) {
+          logger.error("[API Response] Network Error - Backend might not be running or unreachable", {
+            message: error.message,
+            code: error.code,
+            baseURL: error.config?.baseURL,
+            url: error.config?.url,
+          });
+        }
 
         if (
           error.response &&
           error.response.status === 409 &&
           (error.response.data as any)?.code === "SESSION_CONFLICT"
         ) {
-          console.warn("[API Response] Session conflict detected", error.response.data);
+          logger.warn("[API Response] Session conflict detected", { data: error.response.data });
         }
         return Promise.reject(error);
       }
     );
   }
 
-  console.log("[makeApi] API instance created successfully");
+  logger.debug("[makeApi] API instance created successfully");
   return api;
 }
 
 // Pre-made instances
 export const apiWithAuth = makeApi(true);
 export const apiWithoutAuth = makeApi(false);
-export const sseWithAuth = makeSseApi(true);
+
+// Export session and apiBaseUrl for use in other modules
+export { session, apiBaseUrl };
 
 // import axios, {
 //   AxiosInstance,

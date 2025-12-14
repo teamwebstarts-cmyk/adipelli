@@ -78,56 +78,76 @@ export function addGoogleStrategy(name: string, callbackUrl: string) {
 
 
 export function addJWTStrategy(models: Models) {
-  const User = models.user;
-
   const jwtOptions = {
     jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
     secretOrKey: config('AUTH_JWT_SECRET'),
+    passReqToCallback: true as const,
   };
 
   passport.use(
-    new JwtStrategy(jwtOptions, async (jwtPayload, done) => {
-      try {
-        // Decrypt the JWT payload
-        const payload = accessTokenizer.decrypt(jwtPayload.data);
+    'jwt',
+    new JwtStrategy(
+      jwtOptions,
+      async (req: any, jwtPayload: any, done: any) => {
+        try {
+          // The jwtPayload from Passport contains { data: "encrypted_string" }
+          // We need to decrypt it using accessTokenizer to get the actual payload
+          const { accessTokenizer } = await import('./tokenizers');
+          
+          // Extract the token from the request to decrypt it
+          const token = ExtractJwt.fromAuthHeaderAsBearerToken()(req);
+          if (!token) {
+            logger.warn('[JWT Strategy] No token found in request');
+            return done(null, false);
+          }
 
-        // Extract sessionId from token
-        const { sessionId } = payload;
+          // Verify and decrypt the token using accessTokenizer
+          // This will decrypt the encrypted data field and return { sessionId: "..." }
+          const accessPayload = accessTokenizer.verify(token);
+          const { sessionId } = accessPayload as { sessionId: string };
+          
+          if (!sessionId) {
+            logger.warn('[JWT Strategy] No sessionId in decrypted token payload');
+            return done(null, false);
+          }
 
-        // If sessionId is not in the token, reject the authentication
-        if (!sessionId) {
-          return done(null, false, { message: 'Invalid session: Missing session ID' });
+          // Get the session from session store
+          const { getSession } = await import('./sessionManager');
+          const session = await getSession(sessionId);
+
+          if (!session) {
+            logger.warn('[JWT Strategy] Session not found or expired:', sessionId);
+            return done(null, false);
+          }
+
+          // Attach user from session to request
+          // Also attach sessionId to user object for easier access in logout
+          if (session.user) {
+            const userWithSession = { ...session.user, sessionId };
+            req.user = userWithSession;
+            return done(null, userWithSession);
+          }
+
+          // Fallback: get user from database if not in session
+          const User = models.user;
+          const user = await User.findById(session.userId);
+          
+          if (!user) {
+            logger.warn('[JWT Strategy] User not found:', session.userId);
+            return done(null, false);
+          }
+
+          const plainUser = user && typeof user.toObject === 'function' ? user.toObject() : user;
+          // Attach sessionId to user object
+          const userWithSession = { ...plainUser, sessionId };
+          req.user = userWithSession;
+          return done(null, userWithSession);
+        } catch (err: any) {
+          logger.error('[JWT Strategy] Error during authentication:', err);
+          return done(err, false);
         }
-
-        // Get the session from the store (non-async for compatibility)
-        const session = await getSession(sessionId);
-        if (!session) {
-          return done(null, false, { 
-            message: 'Session expired or logged out'
-          });
-        }
-
-        // Fetch user details from session
-        const user = session.user;
-
-        if (!user) {
-          return done(null, false, { message: 'User not found' });
-        }
-
-        // Attach session info to user object
-        const userWithSession = {
-          ...user,
-          sessionId: session.sessionId,
-          accessProfile: session.accessProfile
-        };
-
-        return done(null, userWithSession);
-      } catch (err) {
-        logger.error('JWT Strategy: Authentication error', err);
-        done(new Exception('Passport JWT strategy', err));
-        return done(err);
       }
-    })
+    )
   );
 }
 

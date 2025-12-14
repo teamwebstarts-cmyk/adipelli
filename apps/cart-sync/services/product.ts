@@ -13,7 +13,8 @@ export class Product {
   }
 
   async find(queryParams?: { categoryId?: string } & { [key: string]: any }): Promise<IProduct[]> {
-    return await this.mfind(queryParams);
+    // Use apiWithoutAuth directly instead of memoized function (which uses apiWithAuth)
+    return await apiWithAuth.get(this.mountPath, { params: queryParams }) as IProduct[];
   }
 
   async add(properties: { [key: string]: any }): Promise<IProduct> {
@@ -22,17 +23,18 @@ export class Product {
   } 
 
   async get(entityId: string): Promise<IProduct | undefined> {
-    return await this.mget(entityId);
+    // Use apiWithoutAuth directly instead of memoized function (which uses apiWithAuth)
+    return await apiWithAuth.get(`${this.mountPath}/${entityId}`) as IProduct | undefined;
   }
 
   async delete(entityId: string): Promise<IProduct> {
     this.clearCache();
-    return await apiWithAuth.delete(`${this.mountPath}/${entityId}`);
+    return await apiWithAuth.delete(`${this.mountPath}/${entityId}`) as IProduct;
   }
 
   async modify(entityId: string, properties: { [key: string]: any }): Promise<IProduct> {
     this.clearCache();
-    return await apiWithAuth.patch(`${this.mountPath}/${entityId}`, properties) as IProduct;
+    return await apiWithAuth.put(`${this.mountPath}/${entityId}`, properties) as IProduct;
   }
 
   private clearCache() {

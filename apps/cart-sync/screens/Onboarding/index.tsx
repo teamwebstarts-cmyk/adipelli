@@ -154,7 +154,8 @@ const TrendingIcon = ({ size = 70, color = "#5EC4FF" }) => (
   </View>
 );
 
-const ChevronRightIcon = ({ size = 32, color = "#FFFFFF" }) => (
+// Chevron Right Icon for Next button
+const ChevronRightIcon = ({ size = 24, color = "#FFFFFF" }) => (
   <View
     style={{
       width: size,
@@ -165,10 +166,10 @@ const ChevronRightIcon = ({ size = 32, color = "#FFFFFF" }) => (
   >
     <View
       style={{
-        width: size * 0.4,
-        height: size * 0.4,
-        borderRightWidth: 3,
+        width: size * 0.6,
+        height: size * 0.6,
         borderTopWidth: 3,
+        borderRightWidth: 3,
         borderColor: color,
         transform: [{ rotate: "45deg" }],
       }}
@@ -212,8 +213,13 @@ const OnboardingScreen = () => {
     },
   ];
 
-  const handleNext = () => {
-    if (currentIndex < slides.length - 1) {
+
+  // Handle scroll end to update current index based on swipe gesture
+  const handleScrollEnd = (event: any) => {
+    const offsetX = event.nativeEvent.contentOffset.x;
+    const newIndex = Math.round(offsetX / width);
+    
+    if (newIndex !== currentIndex && newIndex >= 0 && newIndex < slides.length) {
       Animated.sequence([
         Animated.timing(fadeAnim, {
           toValue: 0.3,
@@ -226,23 +232,24 @@ const OnboardingScreen = () => {
           useNativeDriver: true,
         }),
       ]).start();
+      
+      setCurrentIndex(newIndex);
+    }
+  };
 
+  const handleNext = () => {
+    if (currentIndex < slides.length - 1) {
       const nextIndex = currentIndex + 1;
       setCurrentIndex(nextIndex);
       scrollViewRef.current?.scrollTo({
-        x: width * nextIndex,
+        x: nextIndex * width,
         animated: true,
       });
     }
   };
 
   const handleSkip = () => {
-    const lastIndex = slides.length - 1;
-    setCurrentIndex(lastIndex);
-    scrollViewRef.current?.scrollTo({
-      x: width * lastIndex,
-      animated: true,
-    });
+    navigation.navigate("sign-in");
   };
 
   const handleGetStarted = () => {
@@ -277,7 +284,11 @@ const OnboardingScreen = () => {
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
-        scrollEnabled={false}
+        scrollEnabled={true}
+        onMomentumScrollEnd={handleScrollEnd}
+        decelerationRate="fast"
+        snapToInterval={width}
+        snapToAlignment="center"
         style={styles.scrollView}
       >
         {slides.map((slide, index) => (
@@ -385,7 +396,7 @@ const OnboardingScreen = () => {
               ]}
               activeOpacity={0.8}
             >
-              <ChevronRightIcon size={32} color="#FFFFFF" />
+              <ChevronRightIcon size={24} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
         )}
@@ -517,24 +528,25 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   skipButton: {
-    padding: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
   },
   skipText: {
-    color: "#9CA3AF",
     fontSize: 16,
-    fontWeight: "500",
+    fontWeight: "600",
+    color: "#6B7280",
   },
   nextButton: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     justifyContent: "center",
     alignItems: "center",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 8 },
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
-    shadowRadius: 16,
-    elevation: 8,
+    shadowRadius: 8,
+    elevation: 6,
   },
   getStartedButton: {
     paddingVertical: 18,

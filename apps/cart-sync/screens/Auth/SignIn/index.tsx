@@ -6,12 +6,12 @@ import {
   TouchableOpacity,
   StyleSheet,
   ScrollView,
-  SafeAreaView,
   KeyboardAvoidingView,
   Platform,
   StatusBar,
   Dimensions,
   Image,
+  ActivityIndicator,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -19,6 +19,10 @@ import { useNavigation } from "@react-navigation/native";
 import {styles} from "../styles"
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
+import { authService, session, userService } from "../../../services";
+import { AuthType, UserRole } from "@adipeli/shared-types/src/user";
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useFeedback } from "../../../components/FeedbackSystem";
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -67,16 +71,136 @@ const SignIn = () => {
   const [emailFocused, setEmailFocused] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
   const [nameFocused, setNameFocused] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const otpRefs = [useRef(null), useRef(null), useRef(null), useRef(null)];
   const navigation = useNavigation<NavProp>();
+  const feedback = useFeedback();
 
-  const handleLogin = () => {
+  const handleSubmit = async () => { 
+    try {
+      if (!email || !password) {
+        feedback.error("Please fill all fields");
+        return;
+      }
+
+      setIsLoading(true);
+
+      // Adjust the input data to match the server's expected format
+      const inputParams = {
+        username: email,
+        password: password,
+      };
+      console.log('Input Parameters:', inputParams);
+
+      // Step 1: Authenticate with authType 'local'
+      const authResponse = await authService.authenticate(AuthType.local, inputParams);
+
+      console.log("This is the auth response", authResponse)
+      const authToken = authResponse.authToken;
+      console.log("This is the client side authToken", authToken)
+      const user = authResponse.user;
+      console.log("This is the user", user)
+
+      if (!authToken) {
+        throw new Error('Failed to get authToken');
+      }
+
+      await session.start(authToken);
+      console.log("This is the user object", user);
+      const hasLoggedInKey = `user_${user._id}_has_logged_in`;
+      const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));
+
+      if (isFirstLogin) {
+        await AsyncStorage.setItem(hasLoggedInKey, 'true');
+      }
+
+      // Show success notification
+      feedback.success(`Welcome! Signed in as ${user.name || email}`);
+
+      // Navigate immediately with reset to prevent flash
+      // Small delay ensures session state is fully updated
+      setTimeout(() => {
+        navigation.reset({
+          index: 0,
+          routes: [{ name: "AppTabs", params: { screen: "home" } }],
+        });
+      }, 200);
+    } catch (err: any) {
+      console.error('Login error:', err);
+      
+      // Check if this is a session conflict error - if so, don't show the credentials error
+      // The session conflict will be handled by the interceptor
+      if (err.response && err.response.status === 409 && err.response.data.code === 'SESSION_CONFLICT') {
+        console.log('Session conflict detected - will be handled by interceptor');
+        return; // Don't show the credentials error message
+      }
+
+      // Also check for the custom error when user chose to stay logged in elsewhere
+      if (err.name === 'SESSION_CONFLICT_USER_CHOICE') {
+        return; // Don't show the credentials error message
+      }
+
+      // Check for authentication errors (401, 403, or specific error messages)
+      const status = err?.response?.status;
+      const errorMessage = err?.response?.data?.message || err?.message || '';
+      
+      let errorText1 = "Sign In Failed";
+      let errorText2 = "Invalid credentials";
+
+      // Check if it's an authentication error (wrong email/password)
+      if (status === 401 || status === 403 || 
+          errorMessage.toLowerCase().includes('invalid') ||
+          errorMessage.toLowerCase().includes('incorrect') ||
+          errorMessage.toLowerCase().includes('wrong') ||
+          errorMessage.toLowerCase().includes('password') ||
+          errorMessage.toLowerCase().includes('email') ||
+          errorMessage.toLowerCase().includes('credentials') ||
+          errorMessage.toLowerCase().includes('authentication failed') ||
+          errorMessage.toLowerCase().includes('username')) {
+        errorText1 = "Invalid Credentials";
+        errorText2 = "You have entered wrong email or password. Please verify and try again.";
+      } else if (errorMessage) {
+        errorText2 = errorMessage;
+      }
+
+      feedback.error(`${errorText1}: ${errorText2}`);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+  const handleLogin = async () => {
     // Navigate to main app screen
-    navigation.navigate("AppTabs", { screen: "home" });
+        try {
+            if (!email || !password) {
+              feedback.error("Please fill all fields");
+            return;
+            }
+    
+            const userDetail = {
+            role: UserRole.OWNER,
+            name,
+            email,
+            auth : {
+              password
+            }
+            };
+    
+            const response = await userService.add(userDetail);
+    
+            console.log("response", response)
+            feedback.success("User registered successfully");
+    
+            // navigate to login screen
+            navigation.navigate("AppTabs", { screen: "home" });
+    
+        } catch (err: any) {
+            feedback.error(err?.message || "Registration failed");
+        }
+    
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
 
   <KeyboardAvoidingView
@@ -86,6 +210,7 @@ const SignIn = () => {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         <LinearGradient
           colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
@@ -100,7 +225,7 @@ const SignIn = () => {
                 <Ionicons name="flash" size={40} color="#8B5CF6" />
               </View>
             </View>
-            <Text style={styles.headerTitle}>Welcome Back</Text>
+            <Text style={styles.headerTitle}>Welcome!</Text>
             <Text style={styles.headerSubtitle}>Sign in to continue</Text>
           </View>
         </LinearGradient>
@@ -173,9 +298,10 @@ const SignIn = () => {
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.primaryButton}
-              onPress={handleLogin}
+              style={[styles.primaryButton, isLoading && styles.buttonDisabled]}
+              onPress={handleSubmit}
               activeOpacity={0.9}
+              disabled={isLoading}
             >
               <LinearGradient
                 colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
@@ -183,7 +309,11 @@ const SignIn = () => {
                 end={{ x: 1, y: 0 }}
                 style={styles.gradientButton}
               >
-                <Text style={styles.primaryButtonText}>Sign In</Text>
+                {isLoading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.primaryButtonText}>Sign In</Text>
+                )}
               </LinearGradient>
             </TouchableOpacity>
 
@@ -213,7 +343,7 @@ const SignIn = () => {
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
 };
 

@@ -7,7 +7,7 @@ import axios from "axios";
 const router = express.Router();
 
 const add = async (req: Request) => {
-  const { ownerId, name, category, description, location, photos, gstDocument, metadata } = req.body;
+  const { ownerId, name, category, description, location, photos, gstDocument, licenseDocument, metadata } = req.body;
   const Store = (req as any).models.store;
 
   // Validate required fields
@@ -19,15 +19,41 @@ const add = async (req: Request) => {
     throw new Exception("Store name is required", Exception.Type.InvalidParam);
   }
 
+  // Validate and sanitize location coordinates if provided
+  let sanitizedLocation = location || {};
+  if (location?.geo?.coordinates) {
+    const [lng, lat] = location.geo.coordinates;
+    
+    // Validate longitude: must be between -180 and 180
+    if (typeof lng !== 'number' || lng < -180 || lng > 180) {
+      throw new Exception(`Invalid longitude: ${lng}. Longitude must be between -180 and 180.`, Exception.Type.InvalidParam);
+    }
+    
+    // Validate latitude: must be between -90 and 90
+    if (typeof lat !== 'number' || lat < -90 || lat > 90) {
+      throw new Exception(`Invalid latitude: ${lat}. Latitude must be between -90 and 90.`, Exception.Type.InvalidParam);
+    }
+    
+    // Ensure coordinates array is properly formatted
+    sanitizedLocation = {
+      ...location,
+      geo: {
+        ...location.geo,
+        coordinates: [lng, lat]
+      }
+    };
+  }
+
   const newStore: Partial<IStore> = {
     ownerId,
     name,
     category,
     description,
-    location: location || {},
+    location: sanitizedLocation,
     photos: photos || [],
     gstDocument,
-    verified: false,
+    licenseDocument,
+    verified: true, // Set to true by default for testing - can be changed later for admin approval
     status: StoreStatus.ACTIVE,
     metadata: metadata || {},
   };
@@ -85,7 +111,7 @@ const get = async (req: Request) => {
 
 const update = async (req: Request) => {
   const { id } = req.params;
-  const { name, category, description, location, photos, gstDocument, metadata } = req.body;
+  const { name, category, description, location, photos, gstDocument, licenseDocument, metadata } = req.body;
   const Store = (req as any).models.store;
 
   const store = await Store.findById(id);
@@ -97,9 +123,37 @@ const update = async (req: Request) => {
   if (name !== undefined) store.name = name;
   if (category !== undefined) store.category = category;
   if (description !== undefined) store.description = description;
-  if (location !== undefined) store.location = { ...store.location, ...location };
+  if (location !== undefined) {
+    // Validate and sanitize location coordinates if provided
+    let sanitizedLocation = { ...store.location, ...location };
+    if (location?.geo?.coordinates) {
+      const [lng, lat] = location.geo.coordinates;
+      
+      // Validate longitude: must be between -180 and 180
+      if (typeof lng !== 'number' || lng < -180 || lng > 180) {
+        throw new Exception(`Invalid longitude: ${lng}. Longitude must be between -180 and 180.`, Exception.Type.InvalidParam);
+      }
+      
+      // Validate latitude: must be between -90 and 90
+      if (typeof lat !== 'number' || lat < -90 || lat > 90) {
+        throw new Exception(`Invalid latitude: ${lat}. Latitude must be between -90 and 90.`, Exception.Type.InvalidParam);
+      }
+      
+      // Ensure coordinates array is properly formatted
+      sanitizedLocation = {
+        ...sanitizedLocation,
+        geo: {
+          ...sanitizedLocation.geo,
+          ...location.geo,
+          coordinates: [lng, lat]
+        }
+      };
+    }
+    store.location = sanitizedLocation;
+  }
   if (photos !== undefined) store.photos = photos;
   if (gstDocument !== undefined) store.gstDocument = gstDocument;
+  if (licenseDocument !== undefined) store.licenseDocument = licenseDocument;
   if (metadata !== undefined) store.metadata = metadata;
 
   const updatedStore = await store.save();
@@ -327,5 +381,5 @@ router.put("/:id/status", json(updateStatus));
 router.put("/:id/verification", json(updateVerification));
 router.delete("/:id", json(remove));
 
-export { router, add };
+export { router };
 

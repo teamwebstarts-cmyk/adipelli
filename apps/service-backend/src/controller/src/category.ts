@@ -3,7 +3,18 @@ import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
 import { ICategory } from "@adipeli/shared-types/src/category";
 
-const icons = require("lucide-static/icon-nodes.json");
+// Try to load icons, fallback to empty object if not available
+let icons: Record<string, any> = {};
+try {
+  // Try to require the icon nodes JSON file
+  icons = require("lucide-static/icon-nodes.json");
+} catch (error: any) {
+  // If the file doesn't exist at that path, the icons endpoint will return an empty list
+  // This is not a critical error - the app can still function without the icon list
+  console.warn("[Category] Could not load lucide icons from lucide-static/icon-nodes.json");
+  console.warn("[Category] The /icons endpoint will return an empty list. Error:", error?.message || error);
+}
+
 const router = express.Router();
 
 // Add category

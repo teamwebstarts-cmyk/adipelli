@@ -582,7 +582,7 @@ export default function CustomerHomeScreen() {
     );
   };
 
-  const StationCard = ({ station:, isSearchResult }) => (
+  const StationCard = ({ station, isSearchResult }) => (
     <TouchableOpacity
       style={[styles.stationCard, isSearchResult && styles.searchResultStationCard]}
       activeOpacity={0.95}

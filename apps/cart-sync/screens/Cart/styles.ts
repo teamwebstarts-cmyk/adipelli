@@ -12,15 +12,9 @@ export const styles = StyleSheet.create({
     backgroundColor: '#7C3AED',
     paddingHorizontal: 20,
     paddingTop: 50,
-    paddingBottom: 30,
+    paddingBottom: 20,
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,
-    shadowColor: '#7C3AED',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-    elevation: 8,
-    zIndex: 1,
   },
   appBarContent: {
     flexDirection: 'row',
@@ -40,7 +34,7 @@ export const styles = StyleSheet.create({
     flex: 1,
   },
   appBarTitle: {
-    fontSize: 26,
+    fontSize: 28,
     fontWeight: '700',
     color: '#FFF',
     letterSpacing: -0.5,
@@ -50,6 +44,72 @@ export const styles = StyleSheet.create({
     fontSize: 14,
     color: 'rgba(255,255,255,0.85)',
     fontWeight: '500',
+  },
+  
+  // Header Styles (consistent with Dashboard/Inventory)
+ 
+  header: {
+    backgroundColor: '#7C3AED',
+    paddingTop: 50,
+    paddingBottom: 20,
+    paddingHorizontal: 20,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+  },
+  headerContent: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  headerTitle: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    marginBottom: 4,
+    letterSpacing: -0.5,
+  },
+  headerSubtitle: {
+    fontSize: 14,
+    color: 'rgba(255, 255, 255, 0.85)',
+    fontWeight: '500',
+  },
+  headerButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  errorBanner: {
+    backgroundColor: '#FEE2E2',
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginHorizontal: 20,
+    marginTop: 16,
+    borderRadius: 12,
+    borderLeftWidth: 4,
+    borderLeftColor: '#EF4444',
+  },
+  errorText: {
+    color: '#DC2626',
+    fontSize: 14,
+    fontWeight: '600',
+    flex: 1,
+  },
+  retryText: {
+    color: '#7C3AED',
+    fontSize: 14,
+    fontWeight: '700',
+    marginLeft: 12,
   },
   quickActionButton: {
     width: 44,
@@ -61,7 +121,8 @@ export const styles = StyleSheet.create({
   },
   
   progressContainer: {
-    marginTop: 20,
+    paddingTop: 16,
+    marginTop: 0,
   },
   progressBar: {
     height: 6,
@@ -83,12 +144,21 @@ export const styles = StyleSheet.create({
 
   // Search Section
   searchSection: {
+    paddingHorizontal: 24,
+    marginTop: 24,
+  },
+  searchContainer: {
     flexDirection: 'row',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    gap: 12,
     alignItems: 'center',
-    backgroundColor: '#F9FAFB',
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
   },
   searchBar: {
     flex: 1,
@@ -107,31 +177,64 @@ export const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    fontSize: 15,
+    marginLeft: 12,
+    fontSize: 16,
     color: '#111827',
     fontWeight: '500',
   },
-  viewToggle: {
+  actionRow: {
     flexDirection: 'row',
-    backgroundColor: '#FFF',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 16,
+  },
+  filterButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 20,
+    paddingVertical: 12,
     borderRadius: 12,
-    padding: 4,
-    gap: 4,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
+    shadowOpacity: 0.05,
     shadowRadius: 8,
-    elevation: 3,
+    elevation: 2,
+  },
+  filterButtonText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#111827',
+    marginLeft: 8,
+  },
+  filterBadge: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#EF4444',
+    marginLeft: 8,
+  },
+  filterBadgeText: {
+    color: '#EF4444',
+  },
+  viewToggle: {
+    flexDirection: 'row',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
   },
   viewButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 8,
   },
   viewButtonActive: {
-    backgroundColor: '#F3F4F6',
+    backgroundColor: '#7C3AED',
   },
 
   scrollContent: {
@@ -279,10 +382,40 @@ export const styles = StyleSheet.create({
     elevation: 3,
   },
 
-  // Floating Cart Button
-  floatingCartBtn: {
+  // Header Cart Button (replaces floating button)
+  headerCartButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    position: 'relative',
+  },
+  headerCartBadge: {
     position: 'absolute',
-    bottom: 110,
+    top: -4,
+    right: -4,
+    backgroundColor: '#EF4444',
+    borderRadius: 10,
+    minWidth: 20,
+    height: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 5,
+    borderWidth: 2,
+    borderColor: '#7C3AED',
+  },
+  headerCartBadgeText: {
+    color: '#FFF',
+    fontSize: 10,
+    fontWeight: '700',
+  },
+
+  // Floating Cart Button
+  floatingCartButton: {
+    position: 'absolute',
+    bottom: 100,
     right: 20,
     width: 64,
     height: 64,
@@ -291,18 +424,16 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     shadowColor: '#7C3AED',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.5,
-    shadowRadius: 20,
-    elevation: 10,
-  },
-  floatingCartIcon: {
-    position: 'relative',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.4,
+    shadowRadius: 12,
+    elevation: 8,
+    zIndex: 1000,
   },
   floatingCartBadge: {
     position: 'absolute',
-    top: -8,
-    right: -8,
+    top: -4,
+    right: -4,
     backgroundColor: '#EF4444',
     borderRadius: 12,
     minWidth: 24,
@@ -310,38 +441,29 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 6,
-    borderWidth: 2,
+    borderWidth: 3,
     borderColor: '#FFF',
   },
   floatingCartBadgeText: {
     color: '#FFF',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
 
-  // Cart Modal - New Full Screen Design
-  modalFullScreen: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 85,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+  // Full Screen Cart View Styles
+  headerBackButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
   },
-  modalContentNew: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: '#FFF',
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
-    height: '75%',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 20,
-    elevation: 20,
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
   },
 
   // Cart Modal (Old - Keep for reference)
@@ -422,6 +544,21 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  closeButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#F3F4F6',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  cartSummary: {
+    flexDirection: 'row',
+    marginHorizontal: 24,
+    marginTop: 20,
+    marginBottom: 20,
+    gap: 12,
+  },
   cartModalSummary: {
     flexDirection: 'row',
     marginHorizontal: 24,
@@ -456,6 +593,14 @@ export const styles = StyleSheet.create({
     color: '#6B7280',
     fontWeight: '600',
   },
+  cartList: {
+    flex: 1,
+    paddingHorizontal: 24,
+  },
+  cartListContent: {
+    paddingBottom: 20,
+    flexGrow: 1,
+  },
   cartModalList: {
     flex: 1,
     paddingHorizontal: 24,
@@ -463,6 +608,19 @@ export const styles = StyleSheet.create({
   cartModalListContent: {
     paddingBottom: 20,
     flexGrow: 1,
+  },
+  cartItem: {
+    backgroundColor: '#FFF',
+    borderRadius: 20,
+    padding: 20,
+    marginBottom: 16,
+    borderWidth: 2,
+    borderColor: '#F3F4F6',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
   },
   cartModalItem: {
     backgroundColor: '#FFF',
@@ -477,10 +635,24 @@ export const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 2,
   },
+  cartItemTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 16,
+  },
   cartModalItemTop: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     marginBottom: 16,
+  },
+  cartItemIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 14,
+    backgroundColor: '#F3F4F6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
   },
   cartModalItemIcon: {
     width: 56,
@@ -491,8 +663,18 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     marginRight: 14,
   },
+  cartItemDetails: {
+    flex: 1,
+  },
   cartModalItemDetails: {
     flex: 1,
+  },
+  cartItemName: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 6,
+    letterSpacing: -0.2,
   },
   cartModalItemName: {
     fontSize: 16,
@@ -501,24 +683,52 @@ export const styles = StyleSheet.create({
     marginBottom: 6,
     letterSpacing: -0.2,
   },
+  cartItemMeta: {
+    fontSize: 13,
+    color: '#6B7280',
+    marginBottom: 8,
+  },
   cartModalItemMeta: {
     fontSize: 13,
     color: '#6B7280',
     marginBottom: 8,
+  },
+  cartItemPriceRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 6,
   },
   cartModalItemPriceRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
     gap: 6,
   },
+  cartItemPrice: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#7C3AED',
+  },
   cartModalItemPrice: {
     fontSize: 18,
     fontWeight: '700',
     color: '#7C3AED',
   },
+  cartItemPriceLabel: {
+    fontSize: 12,
+    color: '#9CA3AF',
+  },
   cartModalItemPriceLabel: {
     fontSize: 12,
     color: '#9CA3AF',
+  },
+  cartRemoveBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#FEF2F2',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 8,
   },
   cartModalRemoveBtn: {
     width: 36,
@@ -529,6 +739,14 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     marginLeft: 8,
   },
+  cartItemBottom: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#F3F4F6',
+  },
   cartModalItemBottom: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -536,6 +754,9 @@ export const styles = StyleSheet.create({
     paddingTop: 16,
     borderTopWidth: 1,
     borderTopColor: '#F3F4F6',
+  },
+  cartQuantitySection: {
+    flex: 1,
   },
   cartModalQuantitySection: {
     flex: 1,
@@ -546,6 +767,14 @@ export const styles = StyleSheet.create({
     fontWeight: '600',
     marginBottom: 8,
   },
+  cartQuantity: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    padding: 4,
+    alignSelf: 'flex-start',
+  },
   cartModalQuantity: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -553,6 +782,19 @@ export const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 4,
     alignSelf: 'flex-start',
+  },
+  cartQtyBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#FFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
   },
   cartModalQtyBtn: {
     width: 36,
@@ -567,6 +809,14 @@ export const styles = StyleSheet.create({
     shadowRadius: 2,
     elevation: 1,
   },
+  cartQtyValue: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#111827',
+    minWidth: 40,
+    textAlign: 'center',
+    marginHorizontal: 8,
+  },
   cartModalQtyValue: {
     fontSize: 16,
     fontWeight: '700',
@@ -574,6 +824,9 @@ export const styles = StyleSheet.create({
     minWidth: 40,
     textAlign: 'center',
     marginHorizontal: 8,
+  },
+  cartItemTotalSection: {
+    alignItems: 'flex-end',
   },
   cartModalItemTotalSection: {
     alignItems: 'flex-end',
@@ -588,12 +841,34 @@ export const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#111827',
   },
+  cartFooter: {
+    paddingHorizontal: 24,
+    paddingTop: 20,
+    paddingBottom: 20,
+    borderTopWidth: 1,
+    borderTopColor: '#F3F4F6',
+    backgroundColor: '#FFF',
+  },
   modalFooter: {
     paddingHorizontal: 24,
     paddingTop: 20,
     paddingBottom:20,
     borderTopWidth: 1,
     borderTopColor: '#F3F4F6',
+  },
+  startShoppingBtn: {
+    backgroundColor: '#7C3AED',
+    borderRadius: 16,
+    paddingVertical: 18,
+    paddingHorizontal: 24,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    shadowColor: '#7C3AED',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.4,
+    shadowRadius: 16,
+    elevation: 8,
   },
   modalStartShoppingBtn: {
     backgroundColor: '#7C3AED',
@@ -612,12 +887,24 @@ export const styles = StyleSheet.create({
   startShoppingBtnContent: {
     flex: 1,
   },
+  startShoppingBtnText: {
+    color: '#FFF',
+    fontSize: 18,
+    fontWeight: '700',
+    letterSpacing: 0.3,
+    marginBottom: 4,
+  },
   modalStartShoppingBtnText: {
     color: '#FFF',
     fontSize: 18,
     fontWeight: '700',
     letterSpacing: 0.3,
     marginBottom: 4,
+  },
+  startShoppingBtnSubtext: {
+    color: 'rgba(255, 255, 255, 0.9)',
+    fontSize: 13,
+    fontWeight: '500',
   },
   modalStartShoppingBtnSubtext: {
     color: 'rgba(255,255,255,0.85)',
@@ -1129,5 +1416,132 @@ export const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#7C3AED',
     textAlign: 'center',
+  },
+
+  // Loading and Empty States
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 60,
+    minHeight: 200,
+  },
+  loadingText: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginTop: 16,
+    fontWeight: '500',
+  },
+  emptyState: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 60,
+    paddingHorizontal: 32,
+    minHeight: 200,
+  },
+  emptyStateTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#111827',
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  emptyStateSubtitle: {
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  stockInfo: {
+    fontSize: 11,
+    color: '#6B7280',
+    marginTop: 6,
+    fontWeight: '500',
+  },
+  stockInfoList: {
+    fontSize: 11,
+    color: '#6B7280',
+    marginTop: 4,
+    fontWeight: '500',
+  },
+
+  // Filter Modal Styles
+  filterModal: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    padding: 24,
+    paddingBottom: 40,
+  },
+  filterSection: {
+    marginBottom: 24,
+  },
+  filterLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 12,
+  },
+  chipContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  chip: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: '#F3F4F6',
+    borderWidth: 1.5,
+    borderColor: '#E5E7EB',
+  },
+  chipActive: {
+    backgroundColor: '#EDE9FE',
+    borderColor: '#7C3AED',
+  },
+  chipText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#6B7280',
+  },
+  chipTextActive: {
+    color: '#7C3AED',
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  resetButton: {
+    flex: 1,
+    paddingVertical: 16,
+    borderRadius: 16,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+  },
+  resetButtonText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#6B7280',
+  },
+  applyButton: {
+    flex: 2,
+    flexDirection: 'row',
+    paddingVertical: 16,
+    borderRadius: 16,
+    backgroundColor: '#7C3AED',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    shadowColor: '#7C3AED',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  applyButtonText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 });

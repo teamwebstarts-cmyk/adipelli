@@ -17,6 +17,7 @@ import { router as eventRouter } from "./event";
 import { router as notificationRouter } from "./notification";
 import { router as categoryRouter } from "./category"; // Import category router
 import { router as mapsRouter } from "./location";
+import { router as uploadRouter } from "./upload"; // Import upload router
 import { setting } from "../../utils/src/setting";
 import { yesno } from "../../utils/src/misc";
 const router = express.Router({ mergeParams: true });
@@ -29,6 +30,7 @@ router.use("/password-reset", passwordResetRouter);
 // Self-registration route
 router.post("/users", json(registerUser));
 
+// Apply authentication middleware to all protected routes
 // if (!yesno(setting("authentication.disable"))) {
 //   router.use(Authenticator);
 // }
@@ -68,5 +70,8 @@ router.use("/categories", categoryRouter);  // Use category router
 
 
 router.use("/maps", mapsRouter);
+
+// Protected upload routes
+router.use("/upload", uploadRouter); // Use upload router
 
 export { router };

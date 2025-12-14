@@ -5,6 +5,7 @@ import InventoryScreen from "./screens/Inventory";
 import CartScreen from "./screens/Cart";
 import NotificationScreen from "./screens/Notifications";
 import SettingsScreen from "./screens/Settings";
+import PurchaseHistoryScreen from "./screens/PurchaseHistory";
 
 import BottomBar from "./components/BottomBar";
 import StoreSetupWizard from "./screens/StoreSetup";
@@ -20,9 +21,10 @@ export default function AppTabs() {
       <Tab.Screen name="home" component={HomeScreen} />
       <Tab.Screen name="inventory" component={InventoryScreen} />
       <Tab.Screen name="cart" component={CartScreen} />
-      <Tab.Screen name="alerts" component={NotificationScreen} />
+      <Tab.Screen name="purchase-history" component={PurchaseHistoryScreen} />
       <Tab.Screen name="profile" component={SettingsScreen} />
       <Tab.Screen name="store-setup" component={StoreSetupWizard} />
+      <Tab.Screen name="alerts" component={NotificationScreen} />
     </Tab.Navigator>
   );
 }

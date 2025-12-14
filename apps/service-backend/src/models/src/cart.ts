@@ -6,17 +6,8 @@ type _CartItem = ICartItem<Types.ObjectId>;
 type _Cart = ICart<Types.ObjectId>;
 
 // ---- Sub-schemas ----
-const ProductSnapshotSchema = new Schema({
-  name: { type: String },
-  price: { type: Number },
-  sku: { type: String },
-  brand: { type: String },
-  images: { type: String}
-});
-
 const CartItemSchema = new Schema({
   productId: { type: Schema.Types.ObjectId, ref: "Product", required: true },
-  productSnapshot: { type: ProductSnapshotSchema },
   qty: { type: Number, default: 1 },
   status: {
     type: String,
@@ -48,6 +39,7 @@ const CartSchema: Schema<_Cart> = new Schema<_Cart>(
 );
 
 // ---- Indexes ----
+CartSchema.index({ ownerId: 1, storeId: 1 }, { unique: true }); // One cart per owner+store combination
 CartSchema.index({ ownerId: 1, name: 1 });
 CartSchema.index({ "items.productId": 1 });
 

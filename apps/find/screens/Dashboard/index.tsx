@@ -8,7 +8,6 @@ import {
   Platform,
   UIManager,
   LayoutAnimation,
-  PermissionsAndroid,
   ScrollView,
   TouchableOpacity,
   StyleSheet,
@@ -22,7 +21,7 @@ import { Search, Package, MapPin, Clock, Star, Zap, TrendingUp, Heart, User, Bel
 import * as LucideIcons from "lucide-react-native";
 import { styles } from "./styles";
 import { useNavigation } from '@react-navigation/native';
-
+import { LocationModal } from "../Dashboard/LocationModal";
 //category service import (not used in current code but kept for future use)
 import { categoryService, storeService, locationService } from "../../services";
 import type { ICategory } from "@adipeli/shared-types/src/category";
@@ -46,19 +45,6 @@ function useDebounced<T>(value: T, delay = 300) {
     return () => clearTimeout(t);
   }, [value, delay]);
   return v;
-}
-
-// Haversine distance (meters)
-function distanceMeters(lat1: number, lon1: number, lat2: number, lon2: number) {
-  const toRad = (v: number) => (v * Math.PI) / 180;
-  const R = 6371000;
-  const dLat = toRad(lat2 - lat1);
-  const dLon = toRad(lon2 - lon1);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c;
 }
 
 export default function CustomerHomeScreen() {
@@ -86,7 +72,7 @@ export default function CustomerHomeScreen() {
   const [isFetchingSuggestions, setIsFetchingSuggestions] = useState(false); // for network in-flight
   const [lastSuggestions, setLastSuggestions] = useState<any[]>([]); // keep previously shown suggestions
   const [showSuggestionSpinner, setShowSuggestionSpinner] = useState(false); // delayed spinner flag
-  
+
   const reqIdRef = useRef<number>(0); // request-id pattern to ignore stale responses
 
   // sample nearbyStations/product data kept for other UI
@@ -139,9 +125,10 @@ export default function CustomerHomeScreen() {
         lng,
         radius: 500000,
       });
-  
-      console.log("loadNearestStores API returned:", data);
-      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+
+      if (Platform.OS === "ios") {
+        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      }
       setNearestStores(Array.isArray(data) ? data : []);
       if (label) setSelectedLocation(label);
     } catch (err) {
@@ -151,7 +138,7 @@ export default function CustomerHomeScreen() {
       setLoadingStores(false);
     }
   };
-  
+
   // When user selects an autocomplete suggestion
   const onSelectPlaceSuggestion = async (suggestion: any) => {
     try {
@@ -165,7 +152,10 @@ export default function CustomerHomeScreen() {
       const pd = await locationService.fetchPlaceDetailsOnce(suggestion.placeId);
       if (!pd) throw new Error("Place details not found");
 
-      setSelectedLocation(suggestion.description);
+      // Some Google suggestions have city inside structured_formatting.main_text
+      const cityName = suggestion.structured_formatting?.main_text ?? suggestion.description?.split(",")[0]?.trim() ?? "";
+
+      setSelectedLocation(cityName);
       setLocationSearchQuery("");
       setLocationSuggestions([]);
       setShowLocationModal(false);
@@ -179,7 +169,6 @@ export default function CustomerHomeScreen() {
   };
 
   // Use device location (returns coords)
-  // Replace existing getDeviceLocation with this implementation
   const getDeviceLocation = async () => {
     try {
       // request permission
@@ -188,14 +177,14 @@ export default function CustomerHomeScreen() {
         console.warn("Permission not granted");
         return undefined;
       }
-  
+
       // get current position
       const loc = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.High,
       });
-  
+
       console.log("Current location:", loc.coords);
-  
+
       return {
         lat: loc.coords.latitude,
         lng: loc.coords.longitude,
@@ -207,60 +196,59 @@ export default function CustomerHomeScreen() {
   };
 
   // Current Location action used in modal
-const handleUseCurrentLocation = async () => {
-  try {
-    // indicate modal-level loading
-    setIsSearchingLocations(true);
+  const handleUseCurrentLocation = async () => {
+    try {
+      // indicate modal-level loading
+      setIsSearchingLocations(true);
 
-    // request coords
-    const coords = await getDeviceLocation();
+      // request coords
+      const coords = await getDeviceLocation();
 
-    if (!coords) {
-      console.warn("handleUseCurrentLocation: could not get coords");
-      // keep modal open and show message if you want (user denied/failed)
+      if (!coords) {
+        console.warn("handleUseCurrentLocation: could not get coords");
+        // keep modal open and show message if you want (user denied/failed)
+        setIsSearchingLocations(false);
+        return;
+      }
+
+      // we have coords — start loading stores while modal remains open and shows spinner
+      console.log("Using device coords:", coords);
+
+      await loadNearestStores(coords.lat, coords.lng, "Current Location");
+
+      // after stores loaded, update location state and close modal
+      setSelectedLocation("Current Location");
       setIsSearchingLocations(false);
-      return;
+      setShowLocationModal(false);
+    } catch (err) {
+      console.error("handleUseCurrentLocation error:", err);
+      setIsSearchingLocations(false);
+    }
+  };
+
+
+  const modalListData = useMemo(() => {
+    const q = debouncedLocationQuery?.trim();
+
+    // If there's no typing, return an empty list (no nearestStores fallback)
+    if (!q) {
+      return [];
     }
 
-    // we have coords — start loading stores while modal remains open and shows spinner
-    console.log("Using device coords:", coords);
+    // When typing, prefer live suggestions; fallback to lastSuggestions if none
+    const activeSuggestions = locationSuggestions.length ? locationSuggestions : lastSuggestions;
 
-    await loadNearestStores(coords.lat, coords.lng, "Current Location");
-
-    // after stores loaded, update location state and close modal
-    setSelectedLocation("Current Location");
-    setIsSearchingLocations(false);
-    setShowLocationModal(false);
-  } catch (err) {
-    console.error("handleUseCurrentLocation error:", err);
-    setIsSearchingLocations(false);
-  }
-};
-// ----------------------------------------------------------------
-
-  // modalListData: show suggestions if debounced query exists, else show nearestStores fallback
-const modalListData = useMemo(() => {
-  const hasQuery = !!(debouncedLocationQuery?.trim());
-  const activeSuggestions = (hasQuery ? (locationSuggestions.length ? locationSuggestions : lastSuggestions) : []);
-  if (hasQuery && activeSuggestions.length > 0) {
     return activeSuggestions.map((s: any) => ({
       id: s.placeId,
       name: s.description,
-      raw: s
+      state: s.structured_formatting?.secondary_text || "",
+      distance: "—",
+      lat: s.lat,
+      lng: s.lng,
+      raw: s,
     }));
-  }
+  }, [debouncedLocationQuery, locationSuggestions, lastSuggestions]);
 
-  // fallback to nearestStores when there are no suggestions to show
-  return (nearestStores ?? []).map((s) => ({
-    id: s.id ?? s._id ?? s.name,
-    name: s.name,
-    state: (s as any).city || (s as any).address || "",
-    distance: (s as any)._distanceText,
-    lat: (s as any).lat,
-    lng: (s as any).lng
-  }));
-}, [debouncedLocationQuery, locationSuggestions, lastSuggestions, nearestStores]);
-// -------------------------------------------------------------------------
 
   // mountedRef to avoid setting state after unmount
   const mountedRef = useRef(true);
@@ -272,71 +260,67 @@ const modalListData = useMemo(() => {
   }, []);
 
   // AUTOCOMPLETE: debounced effect (single, robust)
-useEffect(() => {
-  const q = debouncedLocationQuery?.trim();
-  console.log("DEBUG debounced query =", q);
+  useEffect(() => {
+    const q = debouncedLocationQuery?.trim();
+    console.log("DEBUG debounced query =", q);
 
-  // cancel/clear when query empty
-  if (!q) {
-    setLocationSuggestions([]);
-    setIsSearchingLocations(false);
-    setIsFetchingSuggestions(false);
-    setShowSuggestionSpinner(false);
-    return;
-  }
-
-  let mounted = true;
-  let localReqId = ++reqIdRef.current;
-
-  // small delay so we don't show spinner for very-fast responses (avoid micro-flash)
-  const spinnerTimer = setTimeout(() => {
-    if (mounted && localReqId === reqIdRef.current) setShowSuggestionSpinner(true);
-  }, 180);
-
-  (async () => {
-    try {
-      setIsSearchingLocations(true);
-      setIsFetchingSuggestions(true);
-
-      const results = await locationService.searchOnce(q);
-
-      // ignore stale responses
-      if (!mounted || reqIdRef.current !== localReqId) {
-        return;
-      }
-
-      const safe: any[] = Array.isArray(results) ? results : [];
-
-      // update both live and last-known good suggestions
-      setLocationSuggestions(safe);
-      setLastSuggestions(safe);
-    } catch (err) {
-      console.warn("autocomplete error:", err);
-      // on error: keep lastSuggestions (do NOT clear) so UI remains stable
-      if (mounted && reqIdRef.current === localReqId) {
-        setLocationSuggestions([]); // keep current suggestions empty but lastSuggestions remains
-      }
-    } finally {
-      if (mounted && reqIdRef.current === localReqId) {
-        clearTimeout(spinnerTimer);
-        setShowSuggestionSpinner(false);
-        setIsSearchingLocations(false);
-        setIsFetchingSuggestions(false);
-      }
+    // cancel/clear when query empty
+    if (!q) {
+      setLocationSuggestions([]);
+      setIsSearchingLocations(false);
+      setIsFetchingSuggestions(false);
+      setShowSuggestionSpinner(false);
+      return;
     }
-  })();
 
-  return () => {
-    mounted = false;
-    // stale request will be ignored via reqIdRef check
-    clearTimeout(spinnerTimer);
-  };
-}, [debouncedLocationQuery]);
+    let mounted = true;
+    let localReqId = ++reqIdRef.current;
 
-  // Animate next layout change
-  const animateLayout = () => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-  };
+    // small delay so we don't show spinner for very-fast responses (avoid micro-flash)
+    const spinnerTimer = setTimeout(() => {
+      if (mounted && localReqId === reqIdRef.current) setShowSuggestionSpinner(true);
+    }, 180);
+
+    (async () => {
+      try {
+        setIsSearchingLocations(true);
+        setIsFetchingSuggestions(true);
+
+        const results = await locationService.searchOnce(q);
+
+        // ignore stale responses
+        if (!mounted || reqIdRef.current !== localReqId) {
+          return;
+        }
+
+        const safe: any[] = Array.isArray(results) ? results : [];
+
+        // update both live and last-known good suggestions
+        setLocationSuggestions(safe);
+        setLastSuggestions(safe);
+      } catch (err) {
+        console.warn("autocomplete error:", err);
+        // on error: keep lastSuggestions (do NOT clear) so UI remains stable
+        if (mounted && reqIdRef.current === localReqId) {
+          setLocationSuggestions([]); // keep current suggestions empty but lastSuggestions remains
+        }
+      } finally {
+        if (mounted && reqIdRef.current === localReqId) {
+          clearTimeout(spinnerTimer);
+          setShowSuggestionSpinner(false);
+          setIsSearchingLocations(false);
+          setIsFetchingSuggestions(false);
+        }
+      }
+    })();
+
+    return () => {
+      mounted = false;
+      // stale request will be ignored via reqIdRef check
+      clearTimeout(spinnerTimer);
+    };
+  }, [debouncedLocationQuery]);
+
 
   useEffect(() => {
     let mounted = true;
@@ -355,7 +339,6 @@ useEffect(() => {
           };
         });
         setCategories(ui)
-        // initial load nearest stores (optional: you can use device location here)
         await loadNearestStores(22.9678, 76.0536);
       } catch (err) {
         console.error("Failed to load categories", err);
@@ -402,38 +385,11 @@ useEffect(() => {
 
   const filteredStations =
     selectedSearchType === "station" && searchQuery.trim()
-      ? nearbyStations.filter((station) =>
-        station.name.toLowerCase().includes(searchQuery.toLowerCase())
-      )
+      ? (nearbyStations ?? []).filter((station) => {
+        const name = station?.name?.toLowerCase() ?? "";
+        return name.includes(searchQuery.toLowerCase());
+      })
       : [];
-
-  // Filter locations based on search (used when not typing for autocomplete)
-  const filteredLocations = locationSearchQuery.trim()
-    ? (nearestStores ?? []).map((s) => ({
-        id: s.id ?? s._id ?? s.name,
-        name: s.name,
-        state: (s as any).city || (s as any).address || "",
-        distance: (s as any)._distanceText,
-        lat: (s as any).lat,
-        lng: (s as any).lng
-      })).filter(
-      (location) =>
-        location.name
-          .toLowerCase()
-          .includes(locationSearchQuery.toLowerCase()) ||
-        location.state
-          .toLowerCase()
-          .includes(locationSearchQuery.toLowerCase())
-    )
-    : (nearestStores ?? []).map((s) => ({
-      id: s.id ?? s._id ?? s.name,
-      name: s.name,
-      state: (s as any).city || (s as any).address || "",
-      distance: (s as any)._distanceText,
-      lat: (s as any).lat,
-      lng: (s as any).lng
-    }));
-
   const handleSearch = (productName) => {
     setIsLoading(true);
     setTimeout(() => {
@@ -469,45 +425,75 @@ useEffect(() => {
     );
   };
 
-  // --- Add this inside the CustomerHomeScreen function (before return) ---
-const transformStoreToStation = (store: any) => {
-  if (!store) {
+  const transformStoreToStation = (store: any) => {
+    if (!store) return null;
+
+    // --- Distance ---
+    const distanceText =
+      store._distanceText ??
+      (typeof store._distanceMeters === "number"
+        ? (store._distanceMeters < 1000
+          ? `${Math.round(store._distanceMeters)} min`
+          : `${(store._distanceMeters / 1000).toFixed(1)} km`)
+        : "—");
+
+    // --- Short Time Format (inline, no helper function) ---
+    let timeText = "N/A";
+
+    if (store._durationText) {
+      // Convert "1 hour 20 mins" → "1h 20m"
+      timeText = store._durationText
+        .replace(/hours?/gi, "h")
+        .replace(/mins?/gi, "min")
+        .replace(/\s+/g, " ")
+        .trim();
+    } else if (typeof store._durationSeconds === "number") {
+      const mins = Math.round(store._durationSeconds / 60);
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+
+      if (h > 0 && m > 0) timeText = `${h}h ${m}min`;
+      else if (h > 0) timeText = `${h}h`;
+      else timeText = `${m}min`;
+    } else if (typeof store._distanceMeters === "number") {
+      // Fallback duration based on walking-ish speed (80m/min)
+      const mins = Math.round(store._distanceMeters / 80);
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+
+      if (h > 0 && m > 0) timeText = `${h}h ${m}min`;
+      else if (h > 0) timeText = `${h}h`;
+      else timeText = `${m}min`;
+    }
+
+    // --- Ratings ---
+    const ratingAvg =
+      store.rating && typeof store.rating.avg === "number"
+        ? store.rating.avg
+        : 0;
+
+    const ratingCount =
+      store.rating && typeof store.rating.count === "number"
+        ? store.rating.count
+        : 0;
+
+    // --- Final object ---
     return {
-      id: "unknown",
-      name: "Unknown",
-      distance: "N/A",
-      rating: 0,
-      reviews: 0,
-      openNow: false,
-      time: "N/A",
-      discount: null,
-      popular: [],
-      color: "#8B5CF6",
+      id: store.id ?? store._id ?? String(Math.random()).slice(2),
+      name: store.name ?? store.storeName ?? "Unknown",
+      distance: distanceText,
+      time: timeText, // ❤️ short time text
+      rating: ratingAvg,
+      reviews: ratingCount,
+      lat: store.lat ?? null,
+      lng: store.lng ?? null,
+      mapsUrl: store.mapsUrl ?? null,
+      openNow: typeof store.openNow === "boolean" ? store.openNow : true,
+      discount: store.discount ?? null,
+      popular: Array.isArray(store.popular) ? store.popular : ["Snacks", "Drinks"],
+      color: store.color ?? "#8B5CF6",
     };
-  }
-
-  const meters = store._distanceMeters ?? store.distanceMeters ?? Number.POSITIVE_INFINITY;
-  const distanceText =
-    meters === Number.POSITIVE_INFINITY
-      ? "—"
-      : meters < 1000
-      ? `${Math.round(meters)} m`
-      : `${(meters / 1000).toFixed(1)} km`;
-
-  return {
-    id: store._id ?? store.id ?? String(Math.random()).slice(2),
-    name: store.name ?? store.storeName ?? "Unknown",
-    distance: distanceText,
-    rating: store.rating?.avg ?? 4.5,
-    reviews: store.rating?.count ?? 0,
-    openNow: store.openNow ?? true,
-    time: store.distanceMeters ? `${Math.round((store.distanceMeters ?? 0) / 80)} min` : "10 min",
-    discount: store.discount ?? null,
-    popular: store.popular ?? ["Snacks", "Drinks"],
-    color: store.color ?? "#8B5CF6",
   };
-};
-
 
   interface productStationCardProps {
     product: IProduct,
@@ -596,7 +582,7 @@ const transformStoreToStation = (store: any) => {
     );
   };
 
-  const StationCard = ({ station, isSearchResult }) => (
+  const StationCard = ({ station:, isSearchResult }) => (
     <TouchableOpacity
       style={[styles.stationCard, isSearchResult && styles.searchResultStationCard]}
       activeOpacity={0.95}
@@ -703,123 +689,6 @@ const transformStoreToStation = (store: any) => {
     </View>
   );
 
-  const LocationModal = () => (
-    <View style={styles.modalOverlay}>
-      {/* Close when clicking outside */}
-      <TouchableOpacity
-  style={styles.modalBackdrop}
-  activeOpacity={1}
-  onPress={() => {
-    if (!isSearchingLocations) setShowLocationModal(false);
-    // when loading, ignore backdrop taps
-  }}
-/>
-
-
-      <View style={styles.modalContent}>
-        {/* HEADER */}
-        <View style={styles.modalHeader}>
-  <Text style={styles.modalTitle}>Select Location</Text>
-
-  {isSearchingLocations ? (
-    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-      <ActivityIndicator size="small" color="#8B5CF6" style={{ marginRight: 8 }} />
-      <Text style={{ color: '#6B7280' }}>Finding nearby stores…</Text>
-    </View>
-  ) : (
-    <TouchableOpacity onPress={() => setShowLocationModal(false)}>
-      <Text style={styles.modalClose}>✕</Text>
-    </TouchableOpacity>
-  )}
-</View>
-
-
-        {/* USE CURRENT LOCATION */}
-        <TouchableOpacity
-          style={styles.currentLocationButton}
-          onPress={handleUseCurrentLocation}
-        >
-          <View style={styles.currentLocationIcon}>
-            <MapPin color="#FFFFFF" size={20} strokeWidth={2.5} fill="#8B5CF6" />
-          </View>
-
-          <View style={styles.currentLocationInfo}>
-            <Text style={styles.currentLocationTitle}>Use Current Location</Text>
-            <Text style={styles.currentLocationSubtitle}>Auto-detect your location</Text>
-          </View>
-
-          <Zap color="#8B5CF6" size={20} strokeWidth={2.5} />
-        </TouchableOpacity>
-
-        {/* DIVIDER */}
-        <View style={styles.modalDivider}>
-          <View style={styles.dividerLine} />
-          <Text style={styles.dividerText}>OR SELECT</Text>
-          <View style={styles.dividerLine} />
-        </View>
-
-        {/* SEARCH BOX */}
-        <View style={styles.modalSearch}>
-          <Search color="#8B5CF6" size={18} strokeWidth={2.5} />
-          <TextInput
-            style={styles.modalSearchInput}
-            placeholder="Search location (India or USA)..."
-            placeholderTextColor="#94A3B8"
-            value={locationSearchQuery}
-            onChangeText={setLocationSearchQuery}
-          />
-        </View>
-
-        {/* RESULT LIST */}
-        <ScrollView
-          style={styles.locationList}
-          showsVerticalScrollIndicator={false}
-          nestedScrollEnabled={true}
-        >
-          {isSearchingLocations ? (
-            <ActivityIndicator size="small" color="#8B5CF6" style={{ marginTop: 20 }} />
-          ) : modalListData.length > 0 ? (
-            modalListData.map((item) => (
-              <TouchableOpacity
-                key={item.id}
-                style={styles.locationItem}
-                onPress={async () => {
-                  // If item is from Google predictions
-                  if (item.raw) {
-                    await onSelectPlaceSuggestion(item.raw);
-                    return;
-                  }
-
-                  // If item is from nearest stores fallback
-                  setSelectedLocation(item.name);
-                  setShowLocationModal(false);
-                }}
-              >
-                <View style={styles.locationIcon}>
-                  <MapPin color="#8B5CF6" size={20} strokeWidth={2.5} />
-                </View>
-
-                <View style={styles.locationDetails}>
-                  <Text style={styles.locationName}>{item.name}</Text>
-                  <Text style={styles.locationState}>{item.state || ""}</Text>
-                </View>
-
-                {item.distance && (
-                  <Text style={styles.locationDistance}>{item.distance}</Text>
-                )}
-              </TouchableOpacity>
-            ))
-          ) : (
-            <View style={styles.emptyLocationState}>
-              <MapPin color="#CBD5E1" size={48} strokeWidth={1.5} />
-              <Text style={styles.emptyLocationText}>No locations found</Text>
-            </View>
-          )}
-        </ScrollView>
-      </View>
-    </View>
-  );
-
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
@@ -892,6 +761,7 @@ const transformStoreToStation = (store: any) => {
         style={styles.scrollView}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
       >
         {/* Loading State */}
         {isLoading && <LoadingState />}
@@ -1110,7 +980,16 @@ const transformStoreToStation = (store: any) => {
       </ScrollView>
 
       {/* Location Modal */}
-      {showLocationModal && <LocationModal />}
+      {showLocationModal && <LocationModal
+        locationSearchQuery={locationSearchQuery}
+        setLocationSearchQuery={setLocationSearchQuery}
+        isSearchingLocations={isSearchingLocations}
+        modalListData={modalListData}
+        onSelectPlaceSuggestion={onSelectPlaceSuggestion}
+        handleUseCurrentLocation={handleUseCurrentLocation}
+        setShowLocationModal={setShowLocationModal}
+      />}
+
     </View>
   );
 }

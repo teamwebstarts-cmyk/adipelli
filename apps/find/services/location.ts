@@ -61,8 +61,6 @@ export class LocationService {
         }
       }
       
-      
-
     async fetchPlaceDetailsOnce(placeId: string): Promise<PlaceDetails | undefined> {
         try {
             const resp = await apiWithoutAuth.get(`${this.mountPath}/place-details`, { params: { placeId } });

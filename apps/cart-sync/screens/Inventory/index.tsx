@@ -987,9 +987,9 @@ const InventoryManagement = () => {
       setIsLoading(false);
       
       // Refresh inventory list in background and restore scroll position
-      setTimeout(() => {
-        fetchInventory(false).then(() => {
-          // Restore scroll position after render
+      fetchInventory(false).then(() => {
+        // Restore scroll position after render - use requestAnimationFrame for better timing
+        requestAnimationFrame(() => {
           setTimeout(() => {
             if (scrollViewRef.current && savedScrollY > 0) {
               scrollViewRef.current.scrollTo({
@@ -998,9 +998,9 @@ const InventoryManagement = () => {
               });
             }
             isUpdatingStockRef.current = false;
-          }, 100);
+          }, 50);
         });
-      }, 100);
+      });
     } catch (err: any) {
       console.error('[QuickStockUpdate] Error:', err);
       setError(err?.response?.data?.message || err?.message || 'Failed to update stock');

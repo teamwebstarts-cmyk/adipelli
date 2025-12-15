@@ -70,7 +70,9 @@ const SelfCartSystem = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const scrollViewRef = useRef(null);
+  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollPositionRef = useRef(0);
+  const isAddingToCartRef = useRef(false);
   const hasLoadedShoppingModeRef = useRef(false);
   const isLoadingCartRef = useRef(false);
   const lastSavedCartRef = useRef<string>('');
@@ -481,11 +483,23 @@ const SelfCartSystem = () => {
     }
   };
 
+  // Track scroll position for cart screen
+  const handleScroll = useCallback((event: any) => {
+    if (!isAddingToCartRef.current) {
+      scrollPositionRef.current = event.nativeEvent.contentOffset.y;
+    }
+  }, []);
+
   const addToCart = async (item: any) => {
     if (!user?._id || !store?._id) {
       Alert.alert('Error', 'Please log in and ensure you have a store set up.');
       return;
     }
+    
+    // Save current scroll position before adding to cart
+    isAddingToCartRef.current = true;
+    const savedScrollY = scrollPositionRef.current;
+    
     try {
       setIsLoading(true);
       setError(null);
@@ -596,6 +610,17 @@ const SelfCartSystem = () => {
         await saveCartToStorage(newItems, cartId);
         console.log('[Cart] Item added successfully, total items:', newItems.length);
       }
+      
+      // Restore scroll position after state update
+      setTimeout(() => {
+        if (scrollViewRef.current && savedScrollY > 0) {
+          scrollViewRef.current.scrollTo({
+            y: savedScrollY,
+            animated: false
+          });
+        }
+        isAddingToCartRef.current = false;
+      }, 50);
     } catch (err: any) {
       console.error('[Cart] Error adding to cart:', err);
       console.error('[Cart] Error details:', err?.response?.data || err?.message);
@@ -603,8 +628,16 @@ const SelfCartSystem = () => {
       setError(errorMessage);
       Alert.alert('Error', errorMessage);
       
-      // Don't update local state on error - let user retry
-      // The error message will guide them
+      // Restore scroll position even on error
+      setTimeout(() => {
+        if (scrollViewRef.current && savedScrollY > 0) {
+          scrollViewRef.current.scrollTo({
+            y: savedScrollY,
+            animated: false
+          });
+        }
+        isAddingToCartRef.current = false;
+      }, 50);
     } finally {
       setIsLoading(false);
     }
@@ -1365,6 +1398,8 @@ const SelfCartSystem = () => {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContentContainer}
         keyboardShouldPersistTaps="handled"
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
         refreshControl={
           <RefreshControl 
             refreshing={isRefreshing} 

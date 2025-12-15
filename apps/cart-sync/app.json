@@ -28,8 +28,10 @@
       ]
     ],
     "extra": {
-      "googleMapsApiKey": "AIzaSyALAzGyO5yhPn9ycIpZ7mibWfao4Br22oo"
+      "googleMapsApiKey": "AIzaSyALAzGyO5yhPn9ycIpZ7mibWfao4Br22oo",
+      "googleClientId": "121760455325-qhscmk8i4isha2mggiegskg2uptm7673.apps.googleusercontent.com"
     },
+    "scheme": "nativeapppoc",
     "ios": {
       "supportsTablet": true,
       "infoPlist": {

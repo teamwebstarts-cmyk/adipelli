@@ -18,10 +18,12 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
-import { userService } from "../../../services";
+import { userService, authService, session } from "../../../services";
 import {styles} from "../styles"
-import { UserRole } from "@adipeli/shared-types/src/user";
+import { UserRole, AuthType } from "@adipeli/shared-types/src/user";
 import { useFeedback } from "../../../components/FeedbackSystem";
+import { authenticateWithGoogle } from "../../../utils/googleAuth";
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -109,6 +111,84 @@ const SignUp = () => {
 
     } catch (err: any) {
         feedback.error(`Registration Failed: ${err?.message || "Unable to create account"}`);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleGoogleSignUp = async () => {
+    try {
+      setIsLoading(true);
+
+      // Authenticate with Google
+      const googleUser = await authenticateWithGoogle();
+      console.log("Google user info:", googleUser);
+
+      // Try to create user with Google authType
+      const userDetail = {
+        role: UserRole.OWNER,
+        name: googleUser.name,
+        email: googleUser.email,
+        auth: {
+          googleId: googleUser.id, // Using Google ID as googleId
+        },
+      };
+
+      try {
+        const response = await userService.add(userDetail);
+        console.log("Google signup response:", response);
+
+        // If user creation is successful, we get authToken and user
+        // The response structure from backend is { authToken, user }
+        const authToken = (response as any).authToken || response.user?._id;
+        const user = response.user || (response as any).user;
+        
+        if (authToken && user) {
+          await session.start(authToken);
+          
+          const hasLoggedInKey = `user_${user._id}_has_logged_in`;
+          const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));
+
+          if (isFirstLogin) {
+            await AsyncStorage.setItem(hasLoggedInKey, 'true');
+          }
+
+          feedback.success(`Welcome! Account created and signed in as ${user.name || googleUser.email}`);
+
+          setTimeout(() => {
+            navigation.reset({
+              index: 0,
+              routes: [{ name: "AppTabs", params: { screen: "home" } }],
+            });
+          }, 200);
+        } else {
+          // If no authToken in response, navigate to sign in
+          feedback.success(`Account Created! Welcome ${googleUser.name}! Please sign in to continue.`);
+          setTimeout(() => {
+            navigation.navigate("sign-in");
+          }, 1000);
+        }
+      } catch (createError: any) {
+        // Check if error is due to user already existing
+        const errorMessage = createError?.response?.data?.message || createError?.message || '';
+        
+        if (errorMessage.toLowerCase().includes('already exists') || 
+            errorMessage.toLowerCase().includes('email') && 
+            errorMessage.toLowerCase().includes('phone')) {
+          feedback.error("This email is already registered. Please sign in instead.");
+          setTimeout(() => {
+            navigation.navigate("sign-in");
+          }, 1500);
+        } else {
+          throw createError;
+        }
+      }
+    } catch (err: any) {
+      console.error('Google signup error:', err);
+      const errorMessage = err?.message || "Google sign up failed";
+      if (!errorMessage.includes("cancelled")) {
+        feedback.error(`Google Sign Up Failed: ${errorMessage}`);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -252,7 +332,12 @@ const SignUp = () => {
                   <View style={styles.dividerLine} />
                 </View>
     
-                <TouchableOpacity style={styles.googleButton} activeOpacity={0.9}>
+                <TouchableOpacity 
+                  style={[styles.googleButton, isLoading && styles.buttonDisabled]} 
+                  onPress={handleGoogleSignUp}
+                  activeOpacity={0.9}
+                  disabled={isLoading}
+                >
                   <Image
                     source={{
                       uri: "https://cdn-icons-png.flaticon.com/512/300/300221.png",

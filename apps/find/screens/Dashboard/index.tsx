@@ -1,9 +1,13 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import { IProduct } from "@adipeli/shared-types/src/product";
 import { IStore } from "@adipeli/shared-types/src/store";
 import {
   Text,
   TextInput,
+  FlatList,
+  Platform,
+  UIManager,
+  LayoutAnimation,
   ScrollView,
   TouchableOpacity,
   StyleSheet,
@@ -12,13 +16,14 @@ import {
   Dimensions,
   ActivityIndicator
 } from 'react-native';
+import * as Location from 'expo-location';
 import { Search, Package, MapPin, Clock, Star, Zap, TrendingUp, Heart, User, Bell, Navigation, Info } from 'lucide-react-native';
 import * as LucideIcons from "lucide-react-native";
 import { styles } from "./styles";
 import { useNavigation } from '@react-navigation/native';
-
-//category service import (not used in current code but kept for future use)
-import { categoryService } from "../../services";
+import { LocationModal } from "../Dashboard/LocationModal";
+//category service import
+import { categoryService, storeService, locationService } from "../../services";
 import type { ICategory } from "@adipeli/shared-types/src/category";
 
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -26,14 +31,27 @@ import { AppTabParamList } from "@adipeli/shared-types/src/navigation";
 import { searchService } from "../../services";
 
 type NavProp = NativeStackNavigationProp<AppTabParamList>;
+const { width } = Dimensions.get('window');
 
-const { width } = Dimensions.get("window");
+// Enable LayoutAnimation on Android
+if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
+// Simple debounce hook
+function useDebounced<T>(value: T, delay = 300) {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setV(value), delay);
+    return () => clearTimeout(t);
+  }, [value, delay]);
+  return v;
+}
 
 export default function CustomerHomeScreen() {
-  const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [categories, setCategories] = useState([]);
-  // const [uiCategories, setUiCategories] = useState([]);
+  const [categories, setCategories] = useState<ICategory[]>([]);
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [selectedLocation, setSelectedLocation] = useState("Bhopal");
   const [showSearchResults, setShowSearchResults] = useState(false);
@@ -42,7 +60,6 @@ export default function CustomerHomeScreen() {
     "product" | "station" | null
   >(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [locationSearchQuery, setLocationSearchQuery] = useState("");
   const [activeFilter, setActiveFilter] = useState("all");
   const [suggestions, setSuggestions] = useState<{
     products: any[];
@@ -52,6 +69,8 @@ export default function CustomerHomeScreen() {
     stations: [],
   });
 
+  const [nearestStores, setNearestStores] = useState<(IStore & { distanceMeters?: number })[]>([]);
+  const [loadingStores, setLoadingStores] = useState(false);
   const navigation = useNavigation<NavProp>();
 
   
@@ -59,22 +78,20 @@ export default function CustomerHomeScreen() {
   // API-driven products (state the UI reads)
   const [filteredProducts, setFilteredProducts] = useState<any[]>([]);
 
-  // const categories = [
-  //   { id: 1, name: "Vape", icon: Cigarette, gradient: ["#A78BFA", "#7C3AED"] },
-  //   { id: 2, name: "Cigar", icon: Coffee, gradient: ["#FB7185", "#E11D48"] },
-  //   { id: 3, name: "Drinks", icon: Wine, gradient: ["#38BDF8", "#0284C7"] },
-  //   { id: 4, name: "Snacks", icon: Package, gradient: ["#FBBF24", "#F59E0B"] },
-  // ];
+  // location modal state
+  const [locationSearchQuery, setLocationSearchQuery] = useState("");
+  const debouncedLocationQuery = useDebounced(locationSearchQuery, 320);
+  const [locationSuggestions, setLocationSuggestions] = useState<any[]>([]);
+  const [isSearchingLocations, setIsSearchingLocations] = useState(false);
 
-  const nearbyLocations = [
-    { id: 1, name: "Bhopal", state: "Madhya Pradesh", distance: "Current" },
-    { id: 2, name: "New Market", state: "Bhopal", distance: "2.3 km" },
-    { id: 3, name: "MP Nagar", state: "Bhopal", distance: "5.1 km" },
-    { id: 4, name: "Arera Colony", state: "Bhopal", distance: "7.8 km" },
-    { id: 5, name: "Indore", state: "Madhya Pradesh", distance: "195 km" },
-  ];
+  // keep a ref to the current fetch controller + results
+  const [isFetchingSuggestions, setIsFetchingSuggestions] = useState(false); 
+  const [lastSuggestions, setLastSuggestions] = useState<any[]>([]);
+  const [showSuggestionSpinner, setShowSuggestionSpinner] = useState(false);
 
-  // demo nearbyStations — UI uses color/rating/popular/time etc.
+  const reqIdRef = useRef<number>(0);
+
+  // sample nearbyStations/product data kept for other UI
   const nearbyStations = [
     {
       id: 1,
@@ -114,217 +131,211 @@ export default function CustomerHomeScreen() {
     },
   ];
 
-  // static demo products (kept as-is)
-  const allProducts = [
-    {
-      _id: "6932ec3fa88b5caf8e84d713",
-      name: "Red Bull Energy Drink",
-      category: "Drinks",
-      price: "₹120",
-      image: "🥤",
-      availability: [
-        {
-          stationId: 1,
-          stationName: "Shell Gas Station",
-          distance: "0.5 mi",
-          inStock: true,
-          quantity: 24,
-          price: "₹120",
-        },
-        {
-          stationId: 2,
-          stationName: "BP Express",
-          distance: "1.2 mi",
-          inStock: true,
-          quantity: 12,
-          price: "₹115",
-        },
-      ],
-    },
-    {
-      id: 2,
-      name: "Marlboro Red",
-      category: "Cigar",
-      price: "₹350",
-      image: "🚬",
-      availability: [
-        {
-          stationId: 1,
-          stationName: "Shell Gas Station",
-          distance: "0.5 mi",
-          inStock: true,
-          quantity: 48,
-          price: "₹350",
-        },
-        {
-          stationId: 3,
-          stationName: "Chevron Mart",
-          distance: "1.8 mi",
-          inStock: false,
-          quantity: 0,
-          price: "₹345",
-        },
-      ],
-    },
-    {
-      id: 3,
-      name: "Doritos Nacho Cheese",
-      category: "Snacks",
-      price: "₹40",
-      image: "🌮",
-      availability: [
-        {
-          stationId: 1,
-          stationName: "Shell Gas Station",
-          distance: "0.5 mi",
-          inStock: true,
-          quantity: 36,
-          price: "₹40",
-        },
-        {
-          stationId: 2,
-          stationName: "BP Express",
-          distance: "1.2 mi",
-          inStock: true,
-          quantity: 28,
-          price: "₹38",
-        },
-        {
-          stationId: 3,
-          stationName: "Chevron Mart",
-          distance: "1.8 mi",
-          inStock: true,
-          quantity: 15,
-          price: "₹42",
-        },
-      ],
-    },
-    {
-      id: 4,
-      name: "Juul Mint Pods",
-      category: "Vape",
-      price: "₹899",
-      image: "💨",
-      availability: [
-        {
-          stationId: 2,
-          stationName: "BP Express",
-          distance: "1.2 mi",
-          inStock: true,
-          quantity: 8,
-          price: "₹899",
-        },
-      ],
-    },
-    {
-      id: 5,
-      name: "Monster Energy",
-      category: "Drinks",
-      price: "₹150",
-      image: "⚡",
-      availability: [
-        {
-          stationId: 2,
-          stationName: "BP Express",
-          distance: "1.2 mi",
-          inStock: true,
-          quantity: 18,
-          price: "₹150",
-        },
-        {
-          stationId: 3,
-          stationName: "Chevron Mart",
-          distance: "1.8 mi",
-          inStock: true,
-          quantity: 22,
-          price: "₹145",
-        },
-      ],
-    },
-    {
-      id: 6,
-      name: "Coca-Cola 500ml",
-      category: "Drinks",
-      price: "₹40",
-      image: "🥤",
-      availability: [
-        {
-          stationId: 1,
-          stationName: "Shell Gas Station",
-          distance: "0.5 mi",
-          inStock: true,
-          quantity: 50,
-          price: "₹40",
-        },
-        {
-          stationId: 2,
-          stationName: "BP Express",
-          distance: "1.2 mi",
-          inStock: true,
-          quantity: 45,
-          price: "₹40",
-        },
-        {
-          stationId: 3,
-          stationName: "Chevron Mart",
-          distance: "1.8 mi",
-          inStock: true,
-          quantity: 38,
-          price: "₹42",
-        },
-      ],
-    },
-    {
-      id: 7,
-      name: "Pringles Original",
-      category: "Snacks",
-      price: "₹99",
-      image: "🥔",
-      availability: [
-        {
-          stationId: 2,
-          stationName: "BP Express",
-          distance: "1.2 mi",
-          inStock: true,
-          quantity: 20,
-          price: "₹99",
-        },
-        {
-          stationId: 3,
-          stationName: "Chevron Mart",
-          distance: "1.8 mi",
-          inStock: true,
-          quantity: 16,
-          price: "₹95",
-        },
-      ],
-    },
-    {
-      id: 8,
-      name: "Camel Blue",
-      category: "Cigar",
-      price: "₹320",
-      image: "🚬",
-      availability: [
-        {
-          stationId: 1,
-          stationName: "Shell Gas Station",
-          distance: "0.5 mi",
-          inStock: true,
-          quantity: 32,
-          price: "₹320",
-        },
-        {
-          stationId: 3,
-          stationName: "Chevron Mart",
-          distance: "1.8 mi",
-          inStock: true,
-          quantity: 28,
-          price: "₹315",
-        },
-      ],
-    },
-  ];
+  // loadNearestStores: query backend with the given coords (used when user selects a place)
+  const loadNearestStores = async (lat: number, lng: number, label?: string) => {
+    try {
+      setLoadingStores(true);
+      console.log("loadNearestStores called with", { lat, lng });
+      const data = await storeService.getNearestStores({
+        lat,
+        lng,
+        radius: 500000,
+      });
+
+      if (Platform.OS === "ios") {
+        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      }
+      setNearestStores(Array.isArray(data) ? data : []);
+      if (label) setSelectedLocation(label);
+    } catch (err) {
+      console.error("loadNearestStores error:", err);
+      setNearestStores([]);
+    } finally {
+      setLoadingStores(false);
+    }
+  };
+
+  // When user selects an autocomplete suggestion
+  const onSelectPlaceSuggestion = async (suggestion: any) => {
+    try {
+      setIsSearchingLocations(true);
+
+      if (!suggestion?.placeId) {
+        console.warn("Invalid suggestion selected", suggestion);
+        return;
+      }
+
+      const pd = await locationService.fetchPlaceDetailsOnce(suggestion.placeId);
+      if (!pd) throw new Error("Place details not found");
+
+      // Some Google suggestions have city inside structured_formatting.main_text
+      const cityName = suggestion.structured_formatting?.main_text ?? suggestion.description?.split(",")[0]?.trim() ?? "";
+
+      setSelectedLocation(cityName);
+      setLocationSearchQuery("");
+      setLocationSuggestions([]);
+      setShowLocationModal(false);
+
+      await loadNearestStores(pd.lat, pd.lng, suggestion.description);
+    } catch (err) {
+      console.error("select place error:", err);
+    } finally {
+      setIsSearchingLocations(false);
+    }
+  };
+
+  // Use device location (returns coords)
+  const getDeviceLocation = async () => {
+    try {
+      // request permission
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== "granted") {
+        console.warn("Permission not granted");
+        return undefined;
+      }
+
+      // get current position
+      const loc = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.High,
+      });
+
+      console.log("Current location:", loc.coords);
+
+      return {
+        lat: loc.coords.latitude,
+        lng: loc.coords.longitude,
+      };
+    } catch (err) {
+      console.warn("getDeviceLocation error", err);
+      return undefined;
+    }
+  };
+
+  // Current Location action used in modal
+  const handleUseCurrentLocation = async () => {
+    try {
+      // indicate modal-level loading
+      setIsSearchingLocations(true);
+
+      // request coords
+      const coords = await getDeviceLocation();
+
+      if (!coords) {
+        console.warn("handleUseCurrentLocation: could not get coords");
+        // keep modal open and show message if you want (user denied/failed)
+        setIsSearchingLocations(false);
+        return;
+      }
+
+      // we have coords — start loading stores while modal remains open and shows spinner
+      console.log("Using device coords:", coords);
+
+      await loadNearestStores(coords.lat, coords.lng, "Current Location");
+
+      // after stores loaded, update location state and close modal
+      setSelectedLocation("Current Location");
+      setIsSearchingLocations(false);
+      setShowLocationModal(false);
+    } catch (err) {
+      console.error("handleUseCurrentLocation error:", err);
+      setIsSearchingLocations(false);
+    }
+  };
+
+
+  const modalListData = useMemo(() => {
+    const q = debouncedLocationQuery?.trim();
+
+    // If there's no typing, return an empty list (no nearestStores fallback)
+    if (!q) {
+      return [];
+    }
+
+    // When typing, prefer live suggestions; fallback to lastSuggestions if none
+    const activeSuggestions = locationSuggestions.length ? locationSuggestions : lastSuggestions;
+
+    return activeSuggestions.map((s: any) => ({
+      id: s.placeId,
+      name: s.description,
+      state: s.structured_formatting?.secondary_text || "",
+      distance: "—",
+      lat: s.lat,
+      lng: s.lng,
+      raw: s,
+    }));
+  }, [debouncedLocationQuery, locationSuggestions, lastSuggestions]);
+
+
+  // mountedRef to avoid setting state after unmount
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  // AUTOCOMPLETE: debounced effect (single, robust)
+  useEffect(() => {
+    const q = debouncedLocationQuery?.trim();
+    console.log("DEBUG debounced query =", q);
+
+    // cancel/clear when query empty
+    if (!q) {
+      setLocationSuggestions([]);
+      setIsSearchingLocations(false);
+      setIsFetchingSuggestions(false);
+      setShowSuggestionSpinner(false);
+      return;
+    }
+
+    let mounted = true;
+    let localReqId = ++reqIdRef.current;
+
+    // small delay so we don't show spinner for very-fast responses (avoid micro-flash)
+    const spinnerTimer = setTimeout(() => {
+      if (mounted && localReqId === reqIdRef.current) setShowSuggestionSpinner(true);
+    }, 180);
+
+    (async () => {
+      try {
+        setIsSearchingLocations(true);
+        setIsFetchingSuggestions(true);
+
+        const results = await locationService.searchOnce(q);
+
+        // ignore stale responses
+        if (!mounted || reqIdRef.current !== localReqId) {
+          return;
+        }
+
+        const safe: any[] = Array.isArray(results) ? results : [];
+
+        // update both live and last-known good suggestions
+        setLocationSuggestions(safe);
+        setLastSuggestions(safe);
+      } catch (err) {
+        console.warn("autocomplete error:", err);
+        // on error: keep lastSuggestions (do NOT clear) so UI remains stable
+        if (mounted && reqIdRef.current === localReqId) {
+          setLocationSuggestions([]); // keep current suggestions empty but lastSuggestions remains
+        }
+      } finally {
+        if (mounted && reqIdRef.current === localReqId) {
+          clearTimeout(spinnerTimer);
+          setShowSuggestionSpinner(false);
+          setIsSearchingLocations(false);
+          setIsFetchingSuggestions(false);
+        }
+      }
+    })();
+
+    return () => {
+      mounted = false;
+      // stale request will be ignored via reqIdRef check
+      clearTimeout(spinnerTimer);
+    };
+  }, [debouncedLocationQuery]);
 
 
   useEffect(() => {
@@ -334,16 +345,18 @@ export default function CustomerHomeScreen() {
         setIsLoading(true);
         const res = await categoryService.find();
         if (!mounted) return;
-        const ui : any[] = res.map((c) => {
-          const Icon = LucideIcons[c.icon] || LucideIcons["Cigarette"];
+        const ui: any[] = res.map((c) => {
+          // cast LucideIcons to any for dynamic index to avoid TS7053
+          const Icon = (LucideIcons as any)[c.icon] || (LucideIcons as any)["Cigarette"];
           return {
-            id: c._id?.toString() || c.name,
+            _id: c._id?.toString() || c.name,
             name: c.name,
             icon: Icon,
             gradient: c.bgGradient || "#7C3AED",
           };
         });
         setCategories(ui)
+        await loadNearestStores(22.9678, 76.0536);
       } catch (err) {
         console.error("Failed to load categories", err);
       } finally {
@@ -353,7 +366,6 @@ export default function CustomerHomeScreen() {
     load();
     return () => { mounted = false; };
   }, []);
-
 
   // Get search suggestions (both products and stations)
   const getSearchSuggestions = async () => {
@@ -410,17 +422,13 @@ export default function CustomerHomeScreen() {
     suggestions.products?.length > 0 || suggestions.stations?.length > 0;
 
   // Filter locations based on search
-  const filteredLocations = locationSearchQuery.trim()
-    ? nearbyLocations.filter(
-      (location) =>
-        location.name
-          .toLowerCase()
-          .includes(locationSearchQuery.toLowerCase()) ||
-        location.state
-          .toLowerCase()
-          .includes(locationSearchQuery.toLowerCase())
-    )
-    : nearbyLocations;
+  const filteredStations =
+    selectedSearchType === "station" && searchQuery.trim()
+      ? (nearbyStations ?? []).filter((station) => {
+        const name = station?.name?.toLowerCase() ?? "";
+        return name.includes(searchQuery.toLowerCase());
+      })
+      : [];
 
   // When user taps a suggestion item -> call this
   const handleSearch = async (productId: string) => {
@@ -480,36 +488,98 @@ export default function CustomerHomeScreen() {
     }
   };
 
-  const filteredStations =
-    selectedSearchType === "station" ? suggestions.stations || [] : [];
-
   const CategoryCard = ({ item }: any) => {
     const Icon = item.icon;
-    const isSelected = selectedCategory === item.id;
+    const isSelected = selectedCategory === item._id;
 
     return (
       <TouchableOpacity
         style={styles.categoryCard}
-        onPress={() => setSelectedCategory(isSelected ? null : item.id)}
+        onPress={() => setSelectedCategory(isSelected ? null : item._id)}
         activeOpacity={0.8}
       >
         <View
-          style={[
-            styles.categoryGradient,
-            { backgroundColor: item.gradient },
-          ]}
+          style={[styles.categoryGradient, { backgroundColor: item.gradient }]}
         >
           <View style={styles.categoryShine} />
           <Icon color="#FFFFFF" size={36} strokeWidth={2.5} />
         </View>
         <Text style={styles.categoryName}>{item.name}</Text>
         {isSelected && (
-          <View
-            style={[styles.selectedDot, { backgroundColor: item.gradient }]}
-          />
+          <View style={[styles.selectedDot, { backgroundColor: item.gradient }]} />
         )}
       </TouchableOpacity>
     );
+  };
+
+  const transformStoreToStation = (store: any) => {
+    if (!store) return null;
+
+    // --- Distance ---
+    const distanceText =
+      store._distanceText ??
+      (typeof store._distanceMeters === "number"
+        ? (store._distanceMeters < 1000
+          ? `${Math.round(store._distanceMeters)} min`
+          : `${(store._distanceMeters / 1000).toFixed(1)} km`)
+        : "—");
+
+    // --- Short Time Format (inline, no helper function) ---
+    let timeText = "N/A";
+
+    if (store._durationText) {
+      // Convert "1 hour 20 mins" → "1h 20m"
+      timeText = store._durationText
+        .replace(/hours?/gi, "h")
+        .replace(/mins?/gi, "min")
+        .replace(/\s+/g, " ")
+        .trim();
+    } else if (typeof store._durationSeconds === "number") {
+      const mins = Math.round(store._durationSeconds / 60);
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+
+      if (h > 0 && m > 0) timeText = `${h}h ${m}min`;
+      else if (h > 0) timeText = `${h}h`;
+      else timeText = `${m}min`;
+    } else if (typeof store._distanceMeters === "number") {
+      // Fallback duration based on walking-ish speed (80m/min)
+      const mins = Math.round(store._distanceMeters / 80);
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+
+      if (h > 0 && m > 0) timeText = `${h}h ${m}min`;
+      else if (h > 0) timeText = `${h}h`;
+      else timeText = `${m}min`;
+    }
+
+    // --- Ratings ---
+    const ratingAvg =
+      store.rating && typeof store.rating.avg === "number"
+        ? store.rating.avg
+        : 0;
+
+    const ratingCount =
+      store.rating && typeof store.rating.count === "number"
+        ? store.rating.count
+        : 0;
+
+    // --- Final object ---
+    return {
+      id: store.id ?? store._id ?? String(Math.random()).slice(2),
+      name: store.name ?? store.storeName ?? "Unknown",
+      distance: distanceText,
+      time: timeText, // ❤️ short time text
+      rating: ratingAvg,
+      reviews: ratingCount,
+      lat: store.lat ?? null,
+      lng: store.lng ?? null,
+      mapsUrl: store.mapsUrl ?? null,
+      openNow: typeof store.openNow === "boolean" ? store.openNow : true,
+      discount: store.discount ?? null,
+      popular: Array.isArray(store.popular) ? store.popular : ["Snacks", "Drinks"],
+      color: store.color ?? "#8B5CF6",
+    };
   };
 
   interface productStationCardProps {
@@ -641,23 +711,17 @@ export default function CustomerHomeScreen() {
       </View>
     </TouchableOpacity>
   );
-};
-
+  };
 
   const StationCard = ({ station, isSearchResult }: any) => (
     <TouchableOpacity
-      style={[
-        styles.stationCard,
-        isSearchResult && styles.searchResultStationCard,
-      ]}
+      style={[styles.stationCard, isSearchResult && styles.searchResultStationCard]}
       activeOpacity={0.95}
       onPress={() =>
         navigation.navigate("station-profile", { stationId: station.id })
       }
     >
-      <View
-        style={[styles.stationGlassTop, { backgroundColor: station.color }]}
-      >
+      <View style={[styles.stationGlassTop, { backgroundColor: station.color }]}>
         <View style={styles.glassPattern}>
           <View style={[styles.glassCircle, { top: -20, left: -20 }]} />
           <View style={[styles.glassCircle, { bottom: -30, right: -30 }]} />
@@ -699,12 +763,7 @@ export default function CustomerHomeScreen() {
         <View style={styles.metricsRow}>
           <View style={styles.metric}>
             <View style={styles.metricIcon}>
-              <Star
-                color="#FBBF24"
-                size={14}
-                strokeWidth={2.5}
-                fill="#FBBF24"
-              />
+              <Star color="#FBBF24" size={14} strokeWidth={2.5} fill="#FBBF24" />
             </View>
             <Text style={styles.metricText}>{station.rating}</Text>
             <Text style={styles.metricSubtext}>({station.reviews})</Text>
@@ -760,101 +819,6 @@ export default function CustomerHomeScreen() {
     <View style={styles.loadingContainer}>
       <ActivityIndicator size="large" color="#8B5CF6" />
       <Text style={styles.loadingText}>Searching...</Text>
-    </View>
-  );
-
-  const LocationModal = () => (
-    <View style={styles.modalOverlay}>
-      <TouchableOpacity
-        style={styles.modalBackdrop}
-        activeOpacity={1}
-        onPress={() => setShowLocationModal(false)}
-      />
-      <View style={styles.modalContent}>
-        <View style={styles.modalHeader}>
-          <Text style={styles.modalTitle}>Select Location</Text>
-          <TouchableOpacity onPress={() => setShowLocationModal(false)}>
-            <Text style={styles.modalClose}>✕</Text>
-          </TouchableOpacity>
-        </View>
-
-        <TouchableOpacity
-          style={styles.currentLocationButton}
-          onPress={() => {
-            setSelectedLocation("Current Location");
-            setShowLocationModal(false);
-          }}
-        >
-          <View style={styles.currentLocationIcon}>
-            <MapPin
-              color="#FFFFFF"
-              size={20}
-              strokeWidth={2.5}
-              fill="#8B5CF6"
-            />
-          </View>
-          <View style={styles.currentLocationInfo}>
-            <Text style={styles.currentLocationTitle}>
-              Use Current Location
-            </Text>
-            <Text style={styles.currentLocationSubtitle}>
-              Auto-detect your location
-            </Text>
-          </View>
-          <Zap color="#8B5CF6" size={20} strokeWidth={2.5} />
-        </TouchableOpacity>
-
-        <View style={styles.modalDivider}>
-          <View style={styles.dividerLine} />
-          <Text style={styles.dividerText}>OR SELECT</Text>
-          <View style={styles.dividerLine} />
-        </View>
-
-        <View style={styles.modalSearch}>
-          <Search color="#8B5CF6" size={18} strokeWidth={2.5} />
-          <TextInput
-            style={styles.modalSearchInput}
-            placeholder="Search location..."
-            placeholderTextColor="#94A3B8"
-            value={locationSearchQuery}
-            onChangeText={setLocationSearchQuery}
-          />
-        </View>
-
-        <ScrollView
-          style={styles.locationList}
-          showsVerticalScrollIndicator={true}
-          nestedScrollEnabled={true}
-        >
-          {filteredLocations.length > 0 ? (
-            filteredLocations.map((location) => (
-              <TouchableOpacity
-                key={location.id}
-                style={styles.locationItem}
-                onPress={() => {
-                  setSelectedLocation(location.name);
-                  setShowLocationModal(false);
-                  setLocationSearchQuery("");
-                }}
-              >
-                <View style={styles.locationIcon}>
-                  <MapPin color="#8B5CF6" size={20} strokeWidth={2.5} />
-                </View>
-                <View style={styles.locationDetails}>
-                  <Text style={styles.locationName}>{location.name}</Text>
-                  <Text style={styles.locationState}>{location.state}</Text>
-                </View>
-                <Text style={styles.locationDistance}>{location.distance}</Text>
-              </TouchableOpacity>
-            ))
-          ) : (
-            <View style={styles.emptyLocationState}>
-              <MapPin color="#CBD5E1" size={48} strokeWidth={1.5} />
-              <Text style={styles.emptyLocationText}>No locations found</Text>
-            </View>
-          )}
-        </ScrollView>
-      </View>
     </View>
   );
 
@@ -933,6 +897,7 @@ export default function CustomerHomeScreen() {
         style={styles.scrollView}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
       >
         {/* Loading State */}
         {isLoading && <LoadingState />}
@@ -1011,30 +976,14 @@ export default function CustomerHomeScreen() {
                     <View style={styles.suggestionContent}>
                       <Text style={styles.suggestionName}>{station.name}</Text>
                       <View style={styles.suggestionMeta}>
-                        <Star
-                          color="#FBBF24"
-                          size={12}
-                          strokeWidth={2.5}
-                          fill="#FBBF24"
-                        />
-                        <Text style={styles.suggestionMetaText}>
-                          {station.rating}
-                        </Text>
+                        <Star color="#FBBF24" size={12} strokeWidth={2.5} fill="#FBBF24" />
+                        <Text style={styles.suggestionMetaText}>{station.rating}</Text>
                         <Text style={styles.suggestionMetaDivider}>•</Text>
-                        <Text style={styles.suggestionMetaText}>
-                          {station.distance ?? "1.2 mi"}
-                        </Text>
+                        <Text style={styles.suggestionMetaText}>{station.distance}</Text>
                         {station.openNow && (
                           <>
                             <Text style={styles.suggestionMetaDivider}>•</Text>
-                            <Text
-                              style={[
-                                styles.suggestionMetaText,
-                                styles.openNowText,
-                              ]}
-                            >
-                              Open
-                            </Text>
+                            <Text style={[styles.suggestionMetaText, styles.openNowText]}>Open</Text>
                           </>
                         )}
                       </View>
@@ -1102,49 +1051,38 @@ export default function CustomerHomeScreen() {
           )}
 
         {/* Search Results for Stations */}
-        {!isLoading &&
-          showSearchResults &&
-          selectedSearchType === "station" && (
-            <View style={styles.searchResultsSection}>
-              <View style={styles.sectionHeader}>
-                <View style={styles.resultHeaderLeft}>
-                  <TouchableOpacity
-                    style={styles.backButton}
-                    onPress={() => {
-                      setShowSearchResults(false);
-                      setSelectedSearchType(null);
-                      setSearchQuery("");
-                    }}
-                  >
-                    <Text style={styles.backButtonText}>←</Text>
-                  </TouchableOpacity>
-                  <View>
-                    <Text style={styles.sectionTitle}>Stations</Text>
-                    <Text style={styles.sectionSubtitle}>
-                      {filteredStations.length} station
-                      {filteredStations.length !== 1 ? "s" : ""} found
-                    </Text>
-                  </View>
+        {!isLoading && showSearchResults && selectedSearchType === "station" && (
+          <View style={styles.searchResultsSection}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.resultHeaderLeft}>
+                <TouchableOpacity
+                  style={styles.backButton}
+                  onPress={() => {
+                    setShowSearchResults(false);
+                    setSelectedSearchType(null);
+                    setSearchQuery("");
+                  }}
+                >
+                  <Text style={styles.backButtonText}>←</Text>
+                </TouchableOpacity>
+                <View>
+                  <Text style={styles.sectionTitle}>Stations</Text>
+                  <Text style={styles.sectionSubtitle}>
+                    {filteredStations.length} station{filteredStations.length !== 1 ? "s" : ""} found
+                  </Text>
                 </View>
               </View>
-
-              {filteredStations.length > 0 ? (
-                filteredStations.map((station) => (
-                  <StationCard
-                    key={station.id}
-                    station={station}
-                    isSearchResult={true}
-                  />
-                ))
-              ) : (
-                <EmptyState
-                  icon={MapPin}
-                  title="No stations found"
-                  subtitle="Try searching with different keywords"
-                />
-              )}
             </View>
-          )}
+
+            {filteredStations.length > 0 ? (
+              filteredStations.map((station) => (
+                <StationCard key={station.id} station={station} isSearchResult={true} />
+              ))
+            ) : (
+              <EmptyState icon={MapPin} title="No stations found" subtitle="Try searching with different keywords" />
+            )}
+          </View>
+        )}
 
         {/* Categories */}
         {!isLoading && !showSearchResults && !showSuggestions && (
@@ -1154,11 +1092,7 @@ export default function CustomerHomeScreen() {
               <Text style={styles.sectionSubtitle}>Browse by type</Text>
             </View>
 
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.categoriesScroll}
-            >
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoriesScroll}>
               {categories.map((category) => (
                 <CategoryCard key={category._id} item={category} />
               ))}
@@ -1173,99 +1107,40 @@ export default function CustomerHomeScreen() {
               <View>
                 <Text style={styles.sectionTitle}>Nearby Stations</Text>
                 <Text style={styles.sectionSubtitle}>
-                  {nearbyStations.filter((s) => s.openNow).length} open • Best
-                  deals inside
+                  {(nearestStores ?? []).map(transformStoreToStation).filter((s):s is NonNullable<typeof s> => !!s && s.openNow).length} open • Best deals inside
                 </Text>
               </View>
             </View>
 
             {/* Filters */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.filtersContainer}
-              contentContainerStyle={styles.filtersContent}
-            >
-              <TouchableOpacity
-                style={[
-                  styles.filterChip,
-                  activeFilter === "all" && styles.filterChipActive,
-                ]}
-                onPress={() => setActiveFilter("all")}
-              >
-                <Text
-                  style={[
-                    styles.filterText,
-                    activeFilter === "all" && styles.filterTextActive,
-                  ]}
-                >
-                  All Stations
-                </Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filtersContainer} contentContainerStyle={styles.filtersContent}>
+              <TouchableOpacity style={[styles.filterChip, activeFilter === "all" && styles.filterChipActive]} onPress={() => setActiveFilter("all")}>
+                <Text style={[styles.filterText, activeFilter === "all" && styles.filterTextActive]}>All Stations</Text>
               </TouchableOpacity>
 
-              <TouchableOpacity
-                style={[
-                  styles.filterChip,
-                  activeFilter === "open" && styles.filterChipActive,
-                ]}
-                onPress={() => setActiveFilter("open")}
-              >
-                <Text
-                  style={[
-                    styles.filterText,
-                    activeFilter === "open" && styles.filterTextActive,
-                  ]}
-                >
-                  Open Now
-                </Text>
+              <TouchableOpacity style={[styles.filterChip, activeFilter === "open" && styles.filterChipActive]} onPress={() => setActiveFilter("open")}>
+                <Text style={[styles.filterText, activeFilter === "open" && styles.filterTextActive]}>Open Now</Text>
               </TouchableOpacity>
 
-              <TouchableOpacity
-                style={[
-                  styles.filterChip,
-                  activeFilter === "bestPrice" && styles.filterChipActive,
-                ]}
-                onPress={() => setActiveFilter("bestPrice")}
-              >
-                <Text
-                  style={[
-                    styles.filterText,
-                    activeFilter === "bestPrice" && styles.filterTextActive,
-                  ]}
-                >
-                  Best Price
-                </Text>
+              <TouchableOpacity style={[styles.filterChip, activeFilter === "bestPrice" && styles.filterChipActive]} onPress={() => setActiveFilter("bestPrice")}>
+                <Text style={[styles.filterText, activeFilter === "bestPrice" && styles.filterTextActive]}>Best Price</Text>
               </TouchableOpacity>
 
-              <TouchableOpacity
-                style={[
-                  styles.filterChip,
-                  activeFilter === "nearest" && styles.filterChipActive,
-                ]}
-                onPress={() => setActiveFilter("nearest")}
-              >
-                <Text
-                  style={[
-                    styles.filterText,
-                    activeFilter === "nearest" && styles.filterTextActive,
-                  ]}
-                >
-                  Nearest
-                </Text>
+              <TouchableOpacity style={[styles.filterChip, activeFilter === "nearest" && styles.filterChipActive]} onPress={() => setActiveFilter("nearest")}>
+                <Text style={[styles.filterText, activeFilter === "nearest" && styles.filterTextActive]}>Nearest</Text>
               </TouchableOpacity>
             </ScrollView>
 
-            {nearbyStations.length > 0 ? (
-              nearbyStations.map((station) => (
-                <StationCard key={station.id} station={station} />
-              ))
+            {(nearestStores ?? []).length > 0 ? (
+              nearestStores.map((store) => {
+                const station = transformStoreToStation(store);
+                if (!station) return null;
+                return <StationCard key={station.id} station={station} isSearchResult={false} />;
+              })
             ) : (
-              <EmptyState
-                icon={MapPin}
-                title="No stations nearby"
-                subtitle="Try changing your location to see more stations"
-              />
+              <EmptyState icon={MapPin} title="No stations nearby" subtitle="Try changing your location to see more stations" />
             )}
+
           </View>
         )}
 
@@ -1273,7 +1148,16 @@ export default function CustomerHomeScreen() {
       </ScrollView>
 
       {/* Location Modal */}
-      {showLocationModal && <LocationModal />}
+      {showLocationModal && <LocationModal
+        locationSearchQuery={locationSearchQuery}
+        setLocationSearchQuery={setLocationSearchQuery}
+        isSearchingLocations={isSearchingLocations}
+        modalListData={modalListData}
+        onSelectPlaceSuggestion={onSelectPlaceSuggestion}
+        handleUseCurrentLocation={handleUseCurrentLocation}
+        setShowLocationModal={setShowLocationModal}
+      />}
+
     </View>
   );
 }

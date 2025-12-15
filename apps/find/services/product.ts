@@ -42,6 +42,5 @@ export class Product {
     const c2 = this.mget.cache;
     c2 && typeof c2.clear === "function" && c2.clear();
   }
-
 }
 

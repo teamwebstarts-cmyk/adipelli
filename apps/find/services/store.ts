@@ -35,26 +35,28 @@ export class Store {
     }
 
 
+    // services/storeService.ts
     async getNearestStores(opts: {
         lat: number;
         lng: number;
         radius?: number;
         limit?: number;
-    }): Promise<(IStore & { distanceMeters?: number })[]> {
+        mode?: "driving" | "walking" | "bicycling" | "transit";
+    }): Promise<(IStore & { _distanceMeters?: number; _distanceText?: string; _durationSeconds?: number; _durationText?: string })[]> {
         try {
             const resp = await apiWithAuth.post(`${this.mountPath}/nearby-stores`, {
                 lat: opts.lat,
                 lng: opts.lng,
                 radius: opts.radius ?? 5000,
                 limit: opts.limit ?? 50,
+                mode: opts.mode ?? "driving",
             });
-            const candidate = Array.isArray(resp) ? resp : resp?.data ?? resp;
+            const candidate = resp?.data ?? resp;
 
             if (Array.isArray(candidate)) {
                 return candidate;
             }
 
-            // Defensive fallback: log then return empty array
             console.warn("StoreService.getNearestStores: unexpected response:", resp);
             return [];
         } catch (err) {
@@ -62,7 +64,6 @@ export class Store {
             return [];
         }
     }
-
 
     private clearCache() {
         const c1 = this.mfind.cache;

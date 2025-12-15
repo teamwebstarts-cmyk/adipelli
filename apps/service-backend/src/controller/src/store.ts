@@ -2,6 +2,7 @@ import express, { Request } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
 import { IStore, StoreStatus } from "@adipeli/shared-types/src/store";
+import axios from "axios";
 
 const router = express.Router();
 
@@ -211,6 +212,167 @@ const remove = async (req: Request) => {
   return store;
 };
 
+const getNearestStores = async (req: Request) => {
+  const Store = (req as any).models.store;
+  const {
+    lat,
+    lng,
+    radius = 5000,
+    limit = 50,
+    mode = "driving",
+  } = req.body;
+
+  if (typeof lat !== "number" || typeof lng !== "number") {
+    throw new Exception("Latitude and longitude required", Exception.Type.InvalidParam);
+  }
+
+  const GOOGLE_API_KEY = process.env.GOOGLE_MAPS_API_KEY;
+  if (!GOOGLE_API_KEY) {
+    throw new Error("GOOGLE_MAPS_API_KEY missing");
+  }
+
+  try {
+    // ---- 1) Load stores with Mongo distance ----
+    const candidates: any[] = await Store.aggregate([
+      {
+        $geoNear: {
+          near: { type: "Point", coordinates: [lng, lat] },
+          distanceField: "distanceMeters",
+          spherical: true,
+          maxDistance: radius,
+        },
+      },
+      {
+        $addFields: {
+          "rating": { $ifNull: ["$rating", { avg: null, count: 0 }] },
+          "location.geo.coordinates": { $ifNull: ["$location.geo.coordinates", []] }
+        }
+      },
+      { $limit: limit },
+    ]);
+
+    if (!candidates.length) return [];
+
+    // ---- 2) Extract coords from store (returns lat/lng only, no structure changes) ----
+    const extractCoords = (s: any) => {
+      if (s.location?.geo?.coordinates?.length >= 2) {
+        return { lat: s.location.geo.coordinates[1], lng: s.location.geo.coordinates[0] };
+      }
+      if (s.location?.coordinates?.length >= 2) {
+        return { lat: s.location.coordinates[1], lng: s.location.coordinates[0] };
+      }
+      if (typeof s.lat === "number" && typeof s.lng === "number") {
+        return { lat: s.lat, lng: s.lng };
+      }
+      return null;
+    };
+
+    // ---- 3) Build Google DM destination list ----
+    const destList: { index: number; dest: string }[] = [];
+    candidates.forEach((s, i) => {
+      const c = extractCoords(s);
+      if (c) destList.push({ index: i, dest: `${c.lat},${c.lng}` });
+    });
+
+    // If no coords, fallback to mongo-only
+    if (destList.length === 0) {
+      return candidates.map((s) => {
+        const c = extractCoords(s);
+        if (c) {
+          s.lat = c.lat;
+          s.lng = c.lng;
+          s.mapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${lat},${lng}&destination=${c.lat},${c.lng}&travelmode=${mode}`;
+        }
+
+        s._distanceMeters = s.distanceMeters ?? null;
+        s._distanceText = s._distanceMeters
+          ? s._distanceMeters < 1000
+            ? `${Math.round(s._distanceMeters)} m`
+            : `${(s._distanceMeters / 1000).toFixed(1)} km`
+          : null;
+        s._durationSeconds = null;
+        s._durationText = s._distanceMeters ? `${Math.round((s._distanceMeters ?? 0) / 80)} min` : null;
+
+        return s; // return original store object unchanged
+      });
+    }
+
+    // ---- 4) Google DM ----
+    const MAX = 25;
+    const dmByIndex: Record<number, any> = {};
+
+    for (let i = 0; i < destList.length; i += MAX) {
+      const chunk = destList.slice(i, i + MAX);
+      try {
+        const dm = await axios.get(
+          "https://maps.googleapis.com/maps/api/distancematrix/json",
+          {
+            params: {
+              origins: `${lat},${lng}`,
+              destinations: chunk.map((d) => d.dest).join("|"),
+              key: GOOGLE_API_KEY,
+              mode,
+              units: "metric",
+            },
+            timeout: 10000,
+          }
+        );
+
+        const elements = dm?.data?.rows?.[0]?.elements ?? [];
+        chunk.forEach((c, idx) => {
+          dmByIndex[c.index] = elements[idx];
+        });
+      } catch (err: any) {
+        console.error("DM chunk error:", err?.message ?? err);
+      }
+    }
+
+    // ---- 5) Merge Google results WITHOUT modifying store structure ----
+    const enriched = candidates.map((s, idx) => {
+      const c = extractCoords(s);
+      if (c) {
+        s.lat = c.lat;
+        s.lng = c.lng;
+        s.mapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${lat},${lng}&destination=${c.lat},${c.lng}&travelmode=${mode}`;
+      }
+
+      const elem = dmByIndex[idx];
+      if (elem?.status === "OK") {
+        s._distanceMeters = elem.distance?.value ?? s.distanceMeters ?? null;
+        s._distanceText = elem.distance?.text ?? null;
+        s._durationSeconds = elem.duration?.value ?? null;
+        s._durationText = elem.duration?.text ?? null;
+      } else {
+        s._distanceMeters = s.distanceMeters ?? null;
+        s._distanceText =
+          typeof s._distanceMeters === "number"
+            ? s._distanceMeters < 1000
+              ? `${Math.round(s._distanceMeters)} m`
+              : `${(s._distanceMeters / 1000).toFixed(1)} km`
+            : null;
+        s._durationSeconds = null;
+        s._durationText = s._distanceMeters
+          ? `${Math.round((s._distanceMeters ?? 0) / 80)} min`
+          : null;
+      }
+
+      return s; // return original DB object with added fields
+    });
+
+    // ---- 6) Sort by best distance ----
+    enriched.sort(
+      (a: any, b: any) =>
+        (a._distanceMeters ?? Infinity) - (b._distanceMeters ?? Infinity)
+    );
+
+    return enriched;
+  } catch (ex: any) {
+    console.error("getNearestStores error:", ex?.message ?? ex);
+    return [];
+  }
+};
+
+router.post("/nearby-stores", json(getNearestStores)); // New route for nearest stores
 router.post("/", json(add));
 router.get("/", json(find));
 router.get("/:id", json(get));

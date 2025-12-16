@@ -44,6 +44,7 @@ import { IProduct } from '@adipeli/shared-types/src/product';
 import { useAuth } from '../../hooks/useAuth';
 import { useFeedback, handleApiError } from '../../components/FeedbackSystem';
 import { InlineLoader } from '../../components/LoadingIndicator';
+import { LoadingScreen } from '../../components/LoadingScreen';
 import { styles } from './styles';
 
 export default function SellerDashboard() {
@@ -183,17 +184,18 @@ export default function SellerDashboard() {
 
   useEffect(() => {
     // Fetch data when store is available (only on initial load or store change)
+    // UI loads first, then data fetches asynchronously
     const currentStoreId = authStore?._id || store?._id;
-    if (currentStoreId && currentStoreId !== lastStoreIdRef.current) {
+    if (currentStoreId && currentStoreId !== lastStoreIdRef.current && !authLoading) {
       lastStoreIdRef.current = currentStoreId;
       hasLoadedDataRef.current = false;
-      // Delay to show UI first
-      setTimeout(() => {
+      // Use requestAnimationFrame to ensure UI renders first
+      requestAnimationFrame(() => {
         fetchDashboardData();
         hasLoadedDataRef.current = true;
-      }, 100);
+      });
     }
-  }, [authStore?._id, user?._id]);
+  }, [authStore?._id, user?._id, authLoading]);
 
   const onRefresh = () => {
     fetchDashboardData(true);
@@ -479,21 +481,7 @@ export default function SellerDashboard() {
 
   // Show loading state while auth is being checked
   if (authLoading) {
-    return (
-      <View style={styles.container}>
-        <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
-        <View style={styles.header}>
-          <View style={styles.headerLeft}>
-            <Text style={styles.headerTitle}>Dashboard</Text>
-            <Text style={styles.headerSubtitle}>Loading...</Text>
-          </View>
-        </View>
-        <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
-          <ActivityIndicator size="large" color="#7C3AED" />
-          <Text style={[styles.emptyStateTitle, { marginTop: 16 }]}>Loading dashboard...</Text>
-        </View>
-      </View>
-    );
+    return <LoadingScreen message="Loading dashboard..." />;
   }
 
   // Show error state if user is not available (only after loading is complete)

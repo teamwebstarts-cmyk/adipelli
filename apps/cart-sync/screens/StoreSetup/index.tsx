@@ -31,6 +31,7 @@ import { useEffect } from "react";
 import { pickImage, pickMultipleImages, pickDocument, validateFileSize } from "../../utils/imagePickerHelper";
 import { getCurrentLocation, geocodeAddress, reverseGeocode } from "../../utils/locationHelper";
 import { LocationPicker } from "../../components/LocationPicker";
+import { LoadingScreen } from "../../components/LoadingScreen";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 interface UploadedFile {
@@ -997,14 +998,7 @@ const StoreSetupWizard = () => {
 
   // Show loading state while checking auth
   if (authLoading) {
-    return (
-      <View style={styles.container}>
-        <View style={styles.approvalContainer}>
-          <ActivityIndicator size="large" color="#7C3AED" />
-          <Text style={styles.approvalSubtitle}>Loading...</Text>
-        </View>
-      </View>
-    );
+    return <LoadingScreen message="Loading store setup..." />;
   }
 
   // Show message if store already exists

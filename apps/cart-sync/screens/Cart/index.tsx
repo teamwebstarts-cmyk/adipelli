@@ -11,6 +11,7 @@ import { IInventory, InventoryStatus, IInventoryProduct } from '@adipeli/shared-
 import { IPurchaseItem, PaymentType, PurchaseStatus } from '@adipeli/shared-types/src/purchase';
 import { useAuth } from '../../hooks/useAuth';
 import { InlineLoader } from '../../components/LoadingIndicator';
+import { LoadingScreen } from '../../components/LoadingScreen';
 
 const STATUSBAR_HEIGHT = Platform.OS === 'ios' ? 44 : StatusBar.currentHeight || 0;
 
@@ -61,7 +62,7 @@ const SelfCartSystem = () => {
   const handleSearchChange = useCallback((text: string) => {
     setSearchQuery(text);
   }, []);
-  const [viewMode, setViewMode] = useState('grid');
+  const [viewMode, setViewMode] = useState('list');
   const [filterVisible, setFilterVisible] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedStatus, setSelectedStatus] = useState('All');
@@ -187,8 +188,13 @@ const SelfCartSystem = () => {
 
   // Fetch products on mount
   React.useEffect(() => {
-    fetchInventoryProducts();
-  }, [fetchInventoryProducts]);
+    // UI loads first, then fetch products asynchronously
+    if (!authLoading && user?._id && store?._id) {
+      requestAnimationFrame(() => {
+        fetchInventoryProducts();
+      });
+    }
+  }, [fetchInventoryProducts, authLoading, user?._id, store?._id]);
 
   // Storage key for cart persistence (per user/store combination)
   const getCartStorageKey = useCallback(() => {
@@ -374,13 +380,13 @@ const SelfCartSystem = () => {
 
   // Load cart from storage when component mounts or when user/store becomes available
   useEffect(() => {
-    if (user?._id && store?._id) {
-      // Delay to show UI first
-      setTimeout(() => {
+    // UI loads first, then load cart asynchronously
+    if (user?._id && store?._id && !authLoading) {
+      requestAnimationFrame(() => {
         loadCartFromStorage();
-      }, 100);
+      });
     }
-  }, [user?._id, store?._id, loadCartFromStorage]);
+  }, [user?._id, store?._id, loadCartFromStorage, authLoading]);
 
   // Listen for app state changes to refresh cart count when app comes to foreground
   const lastAppStateRef = useRef<AppStateStatus>(AppState.currentState);
@@ -940,22 +946,79 @@ const SelfCartSystem = () => {
         taxRate: 0,
       });
 
-      // Clear cart items from backend before resetting
+      // Update cart: Remove only taken items, keep forgotten and not available items
       if (currentCartId) {
         try {
-          // Clear all items from backend cart
-          await cartService.clearItems(currentCartId);
-          // Update cart metadata to mark as completed
+          // Get forgotten and not available items to keep in cart
+          const forgottenItems = getForgottenItems();
+          const notAvailableItems = getNotAvailableItems();
+          
+          // Remove only taken items from backend cart
+          for (const takenItem of takenItems) {
+            if (takenItem.productId) {
+              try {
+                await cartService.removeItem(currentCartId, takenItem.productId);
+              } catch (removeErr) {
+                console.error('[Cart] Error removing taken item:', removeErr);
+              }
+            }
+          }
+          
+          // Ensure forgotten items have FORGOTTEN status in cart
+          for (const forgottenItem of forgottenItems) {
+            if (forgottenItem.productId) {
+              try {
+                await cartService.updateItem(currentCartId, forgottenItem.productId, {
+                  status: CartItemStatus.FORGOTTEN,
+                  qty: forgottenItem.quantity || forgottenItem.takenQuantity || 0
+                });
+              } catch (updateErr) {
+                console.error('[Cart] Error updating forgotten item:', updateErr);
+              }
+            }
+          }
+          
+          // Ensure not available items have appropriate status
+          for (const notAvailableItem of notAvailableItems) {
+            if (notAvailableItem.productId) {
+              try {
+                await cartService.updateItem(currentCartId, notAvailableItem.productId, {
+                  status: CartItemStatus.PENDING, // Keep as PENDING so they can be retried
+                  qty: notAvailableItem.quantity || 0
+                });
+              } catch (updateErr) {
+                console.error('[Cart] Error updating not available item:', updateErr);
+              }
+            }
+          }
+          
+          // Update cart metadata
           await cartService.update(currentCartId, {
             metadata: {
               lastSyncedAt: new Date(),
-              completed: true,
               purchaseId: purchase._id,
+              // Don't mark as completed - keep cart active for forgotten/not available items
             }
           });
-        } catch (clearErr) {
-          console.error('[Cart] Error clearing cart items from backend:', clearErr);
-          // Continue even if clearing fails - we'll still reset local state
+          
+          // Update local cart items to reflect remaining items (forgotten + not available)
+          const remainingItems = [...forgottenItems, ...notAvailableItems].map(item => ({
+            id: item.id,
+            productId: item.productId,
+            quantity: item.quantity || 0,
+            name: item.name,
+            price: item.price,
+            category: item.category,
+            sku: item.sku || '',
+            brand: item.brand || '',
+          }));
+          
+          setCartItems(remainingItems);
+          await saveCartToStorage(remainingItems, currentCartId);
+          
+        } catch (updateErr) {
+          console.error('[Cart] Error updating cart after purchase:', updateErr);
+          // Continue even if update fails
         }
       }
 
@@ -963,16 +1026,15 @@ const SelfCartSystem = () => {
         {
           text: 'OK',
           onPress: async () => {
-            // Reset cart and return to create screen
+            // Return to create screen but keep cart with forgotten/not available items
             isInShoppingModeRef.current = false;
             setCurrentScreen('create');
-            setCartItems([]);
             setShoppingItems([]);
-            setCurrentCartId(null);
-            // Clear cart from storage
-            await clearCartFromStorage();
-            // Reset the last saved cart hash to prevent reloading
+            // Don't clear cartItems or currentCartId - they contain forgotten/not available items
+            // Reset the last saved cart hash to allow reloading
             lastSavedCartRef.current = '';
+            // Reload cart to sync with backend
+            await loadCartFromStorage();
           }
         }
       ]);
@@ -1021,16 +1083,60 @@ const SelfCartSystem = () => {
 
       // Mark forgotten items for retry
       const forgottenItems = getForgottenItems();
+      const notAvailableItems = getNotAvailableItems();
+      
       if (currentCartId) {
+        // Mark forgotten items as FORGOTTEN status
         for (const item of forgottenItems) {
           if (item.productId) {
             await cartService.updateItem(currentCartId, item.productId, {
-              status: CartItemStatus.FORGOTTEN
+              status: CartItemStatus.FORGOTTEN,
+              qty: item.quantity || item.takenQuantity || 0
             });
           }
         }
+        
+        // Keep not available items in cart with PENDING status (so they can be retried)
+        for (const item of notAvailableItems) {
+          if (item.productId) {
+            await cartService.updateItem(currentCartId, item.productId, {
+              status: CartItemStatus.PENDING,
+              qty: item.quantity || 0
+            });
+          }
+        }
+        
+        // Update local cart items to reflect remaining items
+        const remainingItems = [...forgottenItems, ...notAvailableItems].map(item => ({
+          id: item.id,
+          productId: item.productId,
+          quantity: item.quantity || 0,
+          name: item.name,
+          price: item.price,
+          category: item.category,
+          sku: item.sku || '',
+          brand: item.brand || '',
+        }));
+        
+        setCartItems(remainingItems);
+        await saveCartToStorage(remainingItems, currentCartId);
       }
-      Alert.alert('Success', 'Items marked for retry later!');
+      
+      Alert.alert('Success', 'Items marked for retry later!', [
+        {
+          text: 'OK',
+          onPress: async () => {
+            // Return to create screen but keep cart with forgotten/not available items
+            isInShoppingModeRef.current = false;
+            setCurrentScreen('create');
+            setShoppingItems([]);
+            // Don't clear cartItems or currentCartId - they contain forgotten/not available items
+            lastSavedCartRef.current = '';
+            // Reload cart to sync with backend
+            await loadCartFromStorage();
+          }
+        }
+      ]);
     } catch (err: any) {
       console.error('Error marking items for retry:', err);
       setError(err?.response?.data?.message || err?.message || 'Failed to mark items');
@@ -1260,17 +1366,17 @@ const SelfCartSystem = () => {
             <View style={styles.headerContent}>
               <View style={styles.headerLeft}>
                 <Text style={styles.headerTitle}>Self Cart</Text>
-                <Text style={styles.headerSubtitle}>Loading...</Text>
+                <Text style={styles.headerSubtitle}>Loading cart...</Text>
               </View>
             </View>
           </View>
           <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
             <ActivityIndicator size="large" color="#7C3AED" />
             <Text style={[styles.emptyStateTitle, { marginTop: 16 }]}>
-              Loading...
+              Loading cart...
             </Text>
             <Text style={styles.emptyStateSubtitle}>
-              Please wait while we load your store information.
+              Please wait while we load your cart information.
             </Text>
           </View>
         </View>
@@ -1279,23 +1385,7 @@ const SelfCartSystem = () => {
 
     // Show loading state while auth is being checked
     if (authLoading) {
-      return (
-        <View style={styles.container}>
-          <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
-          <View style={styles.header}>
-            <View style={styles.headerContent}>
-              <View style={styles.headerLeft}>
-                <Text style={styles.headerTitle}>Self Cart</Text>
-                <Text style={styles.headerSubtitle}>Loading...</Text>
-              </View>
-            </View>
-          </View>
-          <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
-            <ActivityIndicator size="large" color="#7C3AED" />
-            <Text style={[styles.emptyStateTitle, { marginTop: 16 }]}>Loading cart...</Text>
-          </View>
-        </View>
-      );
+      return <LoadingScreen message="Loading cart..." />;
     }
 
     // Show error state if user or store is not available (only after loading is complete)
@@ -1337,7 +1427,7 @@ const SelfCartSystem = () => {
               <Text style={styles.headerTitle}>Self Cart</Text>
               <Text style={styles.headerSubtitle}>
                 {isLoading && availableProducts.length === 0 
-                  ? 'Loading...' 
+                  ? 'Loading cart...' 
                   : `${availableProducts.length} products available`}
               </Text>
             </View>
@@ -1417,7 +1507,7 @@ const SelfCartSystem = () => {
           {isLoading && availableProducts.length === 0 ? (
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="large" color="#7C3AED" />
-              <Text style={styles.loadingText}>Loading products from inventory...</Text>
+              <Text style={styles.loadingText}>Loading cart products...</Text>
             </View>
           ) : availableProducts.length === 0 ? (
             <View style={styles.emptyState}>

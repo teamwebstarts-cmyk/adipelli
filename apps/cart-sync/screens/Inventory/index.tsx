@@ -44,6 +44,7 @@ import { IInventory, InventoryStatus } from '@adipeli/shared-types/src/inventory
 import { IProduct } from '@adipeli/shared-types/src/product';
 import { useAuth } from '../../hooks/useAuth';
 import { InlineLoader } from '../../components/LoadingIndicator';
+import { LoadingScreen } from '../../components/LoadingScreen';
 import { pickImage, validateFileSize } from '../../utils/imagePickerHelper';
 import { Image } from 'react-native';
 
@@ -203,7 +204,7 @@ ProductStockInput.displayName = 'ProductStockInput';
 const InventoryManagement = () => {
   const { user, store, isLoading: authLoading } = useAuth();
   const [currentScreen, setCurrentScreen] = useState('list');
-  const [viewMode, setViewMode] = useState('grid');
+  const [viewMode, setViewMode] = useState('list');
   const [searchQuery, setSearchQuery] = useState('');
   // Stable handler for search input to prevent re-renders
   const handleSearchChange = useCallback((text: string) => {
@@ -416,19 +417,25 @@ const InventoryManagement = () => {
   }, []);
 
   useEffect(() => {
-    if (store?._id) {
-      fetchInventory();
+    // UI loads first, then fetch data asynchronously
+    if (store?._id && !authLoading) {
+      requestAnimationFrame(() => {
+        fetchInventory();
+      });
     }
-  }, [store?._id, fetchInventory]);
+  }, [store?._id, fetchInventory, authLoading]);
 
   // Fetch products when store is available - only once on mount
   useEffect(() => {
-    if (store?._id && !hasFetchedProductsRef.current && !fetchingProductsRef.current) {
+    // UI loads first, then fetch products asynchronously
+    if (store?._id && !hasFetchedProductsRef.current && !fetchingProductsRef.current && !authLoading) {
       hasFetchedProductsRef.current = true;
-      fetchAllProducts();
+      requestAnimationFrame(() => {
+        fetchAllProducts();
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [store?._id]); // Fetch when store is available
+  }, [store?._id, authLoading]); // Fetch when store is available
 
   // Memoize category product counts to prevent recalculation - optimized version
   const categoryProductCounts = useMemo(() => {
@@ -1016,23 +1023,7 @@ const InventoryManagement = () => {
   const ProductListScreen = () => {
     // Show loading state while auth is being checked
     if (authLoading) {
-      return (
-        <View style={styles.container}>
-          <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
-          <View style={styles.header}>
-            <View style={styles.headerContent}>
-              <View>
-                <Text style={styles.headerTitle}>Inventory</Text>
-                <Text style={styles.headerSubtitle}>Loading...</Text>
-              </View>
-            </View>
-          </View>
-          <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
-            <ActivityIndicator size="large" color="#7C3AED" />
-            <Text style={[styles.emptyStateTitle, { marginTop: 16 }]}>Loading inventory...</Text>
-          </View>
-        </View>
-      );
+      return <LoadingScreen message="Loading inventory..." />;
     }
 
     // Show error state if user or store is not available (only after loading is complete)
@@ -1072,7 +1063,7 @@ const InventoryManagement = () => {
           <View>
             <Text style={styles.headerTitle}>Inventory</Text>
             <Text style={styles.headerSubtitle}>
-              {isLoading ? 'Loading...' : `${products.length} products • Quick Actions`}
+              {isLoading ? 'Loading inventory...' : `${products.length} products • Quick Actions`}
             </Text>
           </View>
           <TouchableOpacity 

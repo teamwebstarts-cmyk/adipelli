@@ -2,6 +2,9 @@ import express, { Request, Response } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
 import { IStore, StoreStatus } from "@adipeli/shared-types/src/store";
+import { UserRole, AuthType } from "@adipeli/shared-types/src/user";
+import Crypt from "../../utils/src/crypt";
+const crypt = new Crypt();
 
 const router = express.Router();
 
@@ -211,12 +214,89 @@ const remove = async (req: Request) => {
   return store;
 };
 
+const addStoreManager = async (req: Request) => {
+  const { id } = req.params;
+  const { name, email, password } = req.body;
+  const Store = (req as any).models.store;
+  const User = (req as any).models.user;
+
+  // Validate required fields
+  if (!name || !email || !password) {
+    throw new Exception("Name, email, and password are required", Exception.Type.InvalidParam);
+  }
+
+  // Find store
+  const store = await Store.findById(id);
+  if (!store) {
+    throw new Exception("Store not found", Exception.Type.NotFound);
+  }
+
+  // Check if user with email already exists
+  const existingUser = await User.findOne({ email: email.toLowerCase() });
+  if (existingUser) {
+    throw new Exception("User with this email already exists", Exception.Type.InvalidParam);
+  }
+
+  // Create store manager user
+  const newUser = new User({
+    role: UserRole.STORE_MANAGER,
+    email: email.toLowerCase(),
+    name,
+    authType: AuthType.local,
+    local: {
+      password: await crypt.encrypt(password),
+    },
+  });
+
+  const savedUser = await newUser.save();
+
+  // Add store manager to store
+  if (!store.storeManagers) {
+    store.storeManagers = [];
+  }
+  if (!store.storeManagers.includes(savedUser._id)) {
+    store.storeManagers.push(savedUser._id);
+    await store.save();
+  }
+
+  return {
+    storeManager: {
+      _id: savedUser._id,
+      name: savedUser.name,
+      email: savedUser.email,
+      role: savedUser.role,
+    },
+    store: store,
+  };
+};
+
+const removeStoreManager = async (req: Request) => {
+  const { id, managerId } = req.params;
+  const Store = (req as any).models.store;
+
+  const store = await Store.findById(id);
+  if (!store) {
+    throw new Exception("Store not found", Exception.Type.NotFound);
+  }
+
+  if (store.storeManagers) {
+    store.storeManagers = store.storeManagers.filter(
+      (mId: any) => mId.toString() !== managerId
+    );
+    await store.save();
+  }
+
+  return store;
+};
+
 router.post("/", json(add));
 router.get("/", json(find));
 router.get("/:id", json(get));
 router.put("/:id", json(update));
 router.put("/:id/status", json(updateStatus));
 router.put("/:id/verification", json(updateVerification));
+router.post("/:id/store-managers", json(addStoreManager));
+router.delete("/:id/store-managers/:managerId", json(removeStoreManager));
 router.delete("/:id", json(remove));
 
 export { router };

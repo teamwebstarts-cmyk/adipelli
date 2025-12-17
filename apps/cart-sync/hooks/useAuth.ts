@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { session } from '../services/utils';
-import { IUser } from '@adipeli/shared-types/src/user';
+import { IUser, UserRole } from '@adipeli/shared-types/src/user';
 import { storeService } from '../services';
 import { IStore } from '@adipeli/shared-types/src/store';
 
@@ -37,14 +37,27 @@ export function useAuth(): AuthInfo {
 
       setUser(currentUser);
 
-      // Get store for this user (owner)
+      // Get store for this user
       try {
-        const stores = await storeService.find({ ownerId: currentUser._id });
-        if (stores && stores.length > 0) {
-          setStore(stores[0]); // Use the first store
-        } else {
-          setStore(null);
+        let store: IStore | null = null;
+        
+        if (currentUser.role === UserRole.OWNER) {
+          // Owner: find store by ownerId
+          const stores = await storeService.find({ ownerId: currentUser._id });
+          if (stores && stores.length > 0) {
+            store = stores[0];
+          }
+        } else if (currentUser.role === UserRole.STORE_MANAGER) {
+          // Store Manager: find store where user is in storeManagers array
+          const allStores = await storeService.find();
+          store = allStores.find((s: IStore) => 
+            s.storeManagers && s.storeManagers.some((managerId: any) => 
+              managerId.toString() === currentUser._id.toString()
+            )
+          ) || null;
         }
+        
+        setStore(store);
       } catch (storeErr: any) {
         console.warn('[useAuth] Error fetching store:', storeErr);
         setStore(null);

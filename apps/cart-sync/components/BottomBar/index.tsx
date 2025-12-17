@@ -17,6 +17,7 @@ import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../../hooks/useAuth';
 import { cartService } from '../../services';
+import { UserRole } from '@adipeli/shared-types/src/user';
 import { styles } from "./styles"
 
 const { width } = Dimensions.get('window');
@@ -176,13 +177,19 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
     };
   }, [loadCartCount]);
 
-  const navItems = [
+  // Filter nav items based on user role
+  const allNavItems = [
     { id: 'home', icon: 'home', iconOutline: 'home-outline', label: 'Home' },
     { id: 'inventory', icon: 'cube', iconOutline: 'cube-outline', label: 'Inventory' },
     { id: 'cart', icon: 'cart', iconOutline: 'cart-outline', label: 'Cart', badge: cartBadgeCount > 0 ? cartBadgeCount : undefined },
     { id: 'purchase-history', icon: 'trending-up', iconOutline: 'trending-up-outline', label: 'Purchases' },
     { id: 'profile', icon: 'person', iconOutline: 'person-outline', label: 'Profile' },
   ];
+
+  // Store managers only see Inventory, Cart, and Profile
+  const navItems = user?.role === UserRole.STORE_MANAGER
+    ? allNavItems.filter(item => ['inventory', 'cart', 'profile'].includes(item.id))
+    : allNavItems;
 
   const handleTabPress = (tabId: string) => {
     // Navigate to the screen

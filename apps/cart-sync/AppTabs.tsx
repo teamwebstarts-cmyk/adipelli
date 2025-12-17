@@ -1,5 +1,7 @@
 import React from "react";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import { useAuth } from "./hooks/useAuth";
+import { UserRole } from "@adipeli/shared-types/src/user";
 
 import HomeScreen from "./screens/Dashboard";
 import InventoryScreen from "./screens/Inventory";
@@ -14,8 +16,8 @@ import StoreSetupWizard from "./screens/StoreSetup";
 const Tab = createBottomTabNavigator();
 
 export default function AppTabs() {
-  // No need to check session here - App.tsx already handles it
-  // This prevents duplicate session checks and infinite loops
+  const { user } = useAuth();
+  const isStoreManager = user?.role === UserRole.STORE_MANAGER;
 
   return (
     <Tab.Navigator
@@ -26,13 +28,13 @@ export default function AppTabs() {
       }}
       tabBar={(props) => <BottomBar {...props} />}
     >
-      <Tab.Screen name="home" component={HomeScreen} />
+      {!isStoreManager && <Tab.Screen name="home" component={HomeScreen} />}
       <Tab.Screen name="inventory" component={InventoryScreen} />
       <Tab.Screen name="cart" component={CartScreen} />
-      <Tab.Screen name="purchase-history" component={PurchaseHistoryScreen} />
+      {!isStoreManager && <Tab.Screen name="purchase-history" component={PurchaseHistoryScreen} />}
       <Tab.Screen name="profile" component={SettingsScreen} />
-      <Tab.Screen name="store-setup" component={StoreSetupWizard} />
-      <Tab.Screen name="alerts" component={NotificationScreen} />
+      {!isStoreManager && <Tab.Screen name="store-setup" component={StoreSetupWizard} />}
+      {!isStoreManager && <Tab.Screen name="alerts" component={NotificationScreen} />}
     </Tab.Navigator>
   );
 }

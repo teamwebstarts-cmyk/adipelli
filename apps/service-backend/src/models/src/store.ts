@@ -41,6 +41,7 @@ const StoreSchema: Schema<_Store> = new Schema<_Store>(
       index: true,
     },
     rating: { type: RatingSchema },
+    storeManagers: [{ type: Schema.Types.ObjectId, ref: "User" }], // Array of store manager user IDs
     metadata: { type: Map, of: String },
   },
   {

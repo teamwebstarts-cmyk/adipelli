@@ -5,6 +5,7 @@ export enum UserRole {
   WAREHOUSE = "warehouse",
   MANUFACTURER = "manufacturer",
   ADMIN = "admin",
+  STORE_MANAGER = "store_manager",
 }
 
 // Define an enum for authentication types

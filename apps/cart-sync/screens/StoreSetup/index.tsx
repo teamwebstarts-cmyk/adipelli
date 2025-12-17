@@ -9,6 +9,7 @@ import {
   Platform,
   ActivityIndicator,
   Alert,
+  Modal,
 } from "react-native";
 // import { Camera, MapPin, Upload, CheckCircle, Clock, ChevronRight, Store, FileText } from 'lucide-react';
 import {
@@ -22,10 +23,13 @@ import {
   FileText,
   ChevronLeft,
   X,
+  UserPlus,
+  Users,
+  Trash2,
 } from "lucide-react-native";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import {styles} from "./styles"
-import { storeService, uploadService } from "../../services";
+import { storeService, uploadService, userService } from "../../services";
 import { useAuth } from "../../hooks/useAuth";
 import { useEffect } from "react";
 import { pickImage, pickMultipleImages, pickDocument, validateFileSize } from "../../utils/imagePickerHelper";
@@ -77,6 +81,12 @@ const StoreSetupWizard = () => {
   const [error, setError] = useState<string | null>(null);
   const [showLocationPicker, setShowLocationPicker] = useState(false);
   const [isGettingLocation, setIsGettingLocation] = useState(false);
+  const [showStoreManagers, setShowStoreManagers] = useState(false);
+  const [storeManagers, setStoreManagers] = useState<any[]>([]);
+  const [isLoadingManagers, setIsLoadingManagers] = useState(false);
+  const [showAddManagerModal, setShowAddManagerModal] = useState(false);
+  const [newManagerData, setNewManagerData] = useState({ name: '', email: '', password: '' });
+  const [isAddingManager, setIsAddingManager] = useState(false);
   const navigation = useNavigation();
   const isInitialMount = useRef(true);
   const isRestoringState = useRef(false);
@@ -965,35 +975,173 @@ const StoreSetupWizard = () => {
     </View>
   );
 
+  // Fetch store managers
+  const fetchStoreManagers = useCallback(async () => {
+    if (!existingStore?._id) return;
+    
+    setIsLoadingManagers(true);
+    try {
+      const store = await storeService.get(existingStore._id);
+      if (store?.storeManagers && store.storeManagers.length > 0) {
+        // Fetch user details for each manager
+        const managerPromises = store.storeManagers.map((managerId: string) => 
+          userService.get(managerId).catch(() => null)
+        );
+        const managers = await Promise.all(managerPromises);
+        setStoreManagers(managers.filter(Boolean));
+      } else {
+        setStoreManagers([]);
+      }
+    } catch (err: any) {
+      console.error('Error fetching store managers:', err);
+      setStoreManagers([]);
+    } finally {
+      setIsLoadingManagers(false);
+    }
+  }, [existingStore?._id]);
+
+  // Load store managers when store exists
+  useEffect(() => {
+    if (existingStore?._id && !showStoreManagers) {
+      fetchStoreManagers();
+    }
+  }, [existingStore?._id, fetchStoreManagers, showStoreManagers]);
+
+  // Add store manager
+  const handleAddStoreManager = async () => {
+    if (!existingStore?._id) return;
+    
+    if (!newManagerData.name || !newManagerData.email || !newManagerData.password) {
+      Alert.alert('Error', 'Please fill in all fields');
+      return;
+    }
+
+    setIsAddingManager(true);
+    try {
+      await storeService.addStoreManager(existingStore._id, newManagerData);
+      Alert.alert('Success', 'Store manager added successfully');
+      setNewManagerData({ name: '', email: '', password: '' });
+      setShowAddManagerModal(false);
+      fetchStoreManagers();
+      await refreshAuthInfo();
+    } catch (err: any) {
+      Alert.alert('Error', err?.response?.data?.message || err?.message || 'Failed to add store manager');
+    } finally {
+      setIsAddingManager(false);
+    }
+  };
+
+  // Remove store manager
+  const handleRemoveStoreManager = async (managerId: string) => {
+    if (!existingStore?._id) return;
+    
+    Alert.alert(
+      'Remove Store Manager',
+      'Are you sure you want to remove this store manager?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await storeService.removeStoreManager(existingStore._id, managerId);
+              Alert.alert('Success', 'Store manager removed successfully');
+              fetchStoreManagers();
+              await refreshAuthInfo();
+            } catch (err: any) {
+              Alert.alert('Error', err?.response?.data?.message || err?.message || 'Failed to remove store manager');
+            }
+          }
+        }
+      ]
+    );
+  };
+
   const ApprovalPending = () => (
-    <View style={styles.approvalContainer}>
-      <View style={styles.approvalIcon}>
-        <CheckCircle size={64} color="#10B981" />
-      </View>
-      <Text style={styles.approvalTitle}>Store Setup Complete!</Text>
-      <Text style={styles.approvalSubtitle}>
-        Your store has been set up successfully and is now verified. You can start managing your inventory and carts.
-      </Text>
-      <View style={styles.approvalInfo}>
-        <View style={styles.approvalInfoItem}>
-          <Text style={styles.approvalInfoLabel}>Status</Text>
-          <View style={[styles.statusBadge, { backgroundColor: '#D1FAE5' }]}>
-            <Text style={[styles.statusText, { color: '#10B981' }]}>Verified</Text>
+    <ScrollView style={styles.approvalScrollView} showsVerticalScrollIndicator={false}>
+      <View style={styles.approvalContainer}>
+        <View style={styles.approvalIcon}>
+          <CheckCircle size={64} color="#10B981" />
+        </View>
+        <Text style={styles.approvalTitle}>Store Setup Complete!</Text>
+        <Text style={styles.approvalSubtitle}>
+          Your store has been set up successfully and is now verified. You can start managing your inventory and carts.
+        </Text>
+        <View style={styles.approvalInfo}>
+          <View style={styles.approvalInfoItem}>
+            <Text style={styles.approvalInfoLabel}>Status</Text>
+            <View style={[styles.statusBadge, { backgroundColor: '#D1FAE5' }]}>
+              <Text style={[styles.statusText, { color: '#10B981' }]}>Verified</Text>
+            </View>
+          </View>
+          <View style={styles.approvalInfoItem}>
+            <Text style={styles.approvalInfoLabel}>Store Name</Text>
+            <Text style={styles.approvalInfoValue}>{existingStore?.name || formData.storeName}</Text>
           </View>
         </View>
-        <View style={styles.approvalInfoItem}>
-          <Text style={styles.approvalInfoLabel}>Store Name</Text>
-          <Text style={styles.approvalInfoValue}>{existingStore?.name || formData.storeName}</Text>
+
+        {/* Store Managers Section */}
+        <View style={styles.storeManagersSection}>
+          <View style={styles.sectionHeader}>
+            <View style={styles.sectionHeaderLeft}>
+              <Users size={24} color="#7C3AED" />
+              <Text style={styles.sectionTitle}>Store Managers</Text>
+            </View>
+            <TouchableOpacity
+              style={styles.addManagerButton}
+              onPress={() => setShowAddManagerModal(true)}
+            >
+              <UserPlus size={20} color="#FFFFFF" />
+              <Text style={styles.addManagerButtonText}>Add Manager</Text>
+            </TouchableOpacity>
+          </View>
+
+          {isLoadingManagers ? (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator size="small" color="#7C3AED" />
+              <Text style={styles.loadingText}>Loading managers...</Text>
+            </View>
+          ) : storeManagers.length === 0 ? (
+            <View style={styles.emptyManagersContainer}>
+              <Users size={48} color="#9CA3AF" />
+              <Text style={styles.emptyManagersText}>No store managers added yet</Text>
+              <Text style={styles.emptyManagersSubtext}>Add store managers to help manage your store</Text>
+            </View>
+          ) : (
+            <View style={styles.managersList}>
+              {storeManagers.map((manager: any) => (
+                <View key={manager._id} style={styles.managerCard}>
+                  <View style={styles.managerInfo}>
+                    <View style={styles.managerAvatar}>
+                      <Users size={20} color="#7C3AED" />
+                    </View>
+                    <View style={styles.managerDetails}>
+                      <Text style={styles.managerName}>{manager.name || 'No name'}</Text>
+                      <Text style={styles.managerEmail}>{manager.email}</Text>
+                    </View>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.removeManagerButton}
+                    onPress={() => handleRemoveStoreManager(manager._id)}
+                  >
+                    <Trash2 size={18} color="#EF4444" />
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </View>
+          )}
         </View>
+
+        <TouchableOpacity
+          style={styles.approvalButton}
+          onPress={() => navigation.goBack()}
+        >
+          <Text style={styles.approvalButtonText}>Go to Dashboard</Text>
+          <ChevronRight size={20} color="#fff" />
+        </TouchableOpacity>
       </View>
-      <TouchableOpacity
-        style={styles.approvalButton}
-        onPress={() => navigation.goBack()}
-      >
-        <Text style={styles.approvalButtonText}>Go to Dashboard</Text>
-        <ChevronRight size={20} color="#fff" />
-      </TouchableOpacity>
-    </View>
+    </ScrollView>
   );
 
   // Show loading state while checking auth
@@ -1016,6 +1164,99 @@ const StoreSetupWizard = () => {
           <View style={styles.globalPlaceholder} />
         </View>
         <ApprovalPending />
+
+        {/* Add Store Manager Modal */}
+        <Modal
+          visible={showAddManagerModal}
+          transparent
+          animationType="slide"
+          onRequestClose={() => setShowAddManagerModal(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <View style={styles.modalContent}>
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>Add Store Manager</Text>
+                <TouchableOpacity
+                  onPress={() => {
+                    setShowAddManagerModal(false);
+                    setNewManagerData({ name: '', email: '', password: '' });
+                  }}
+                  style={styles.modalCloseButton}
+                >
+                  <X size={24} color="#6B7280" />
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.modalBody}>
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>Name *</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Enter manager name"
+                    value={newManagerData.name}
+                    onChangeText={(text) => setNewManagerData({ ...newManagerData, name: text })}
+                    placeholderTextColor="#9CA3AF"
+                    autoCapitalize="words"
+                  />
+                </View>
+
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>Email *</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Enter manager email"
+                    value={newManagerData.email}
+                    onChangeText={(text) => setNewManagerData({ ...newManagerData, email: text })}
+                    placeholderTextColor="#9CA3AF"
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
+                </View>
+
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>Password *</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Enter password"
+                    value={newManagerData.password}
+                    onChangeText={(text) => setNewManagerData({ ...newManagerData, password: text })}
+                    placeholderTextColor="#9CA3AF"
+                    secureTextEntry
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
+                </View>
+              </View>
+
+              <View style={styles.modalFooter}>
+                <TouchableOpacity
+                  style={styles.modalCancelButton}
+                  onPress={() => {
+                    setShowAddManagerModal(false);
+                    setNewManagerData({ name: '', email: '', password: '' });
+                  }}
+                >
+                  <Text style={styles.modalCancelButtonText}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.modalSaveButton, isAddingManager && { opacity: 0.6 }]}
+                  onPress={handleAddStoreManager}
+                  disabled={isAddingManager}
+                >
+                  {isAddingManager ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <>
+                      <CheckCircle size={20} color="#FFFFFF" />
+                      <Text style={styles.modalSaveButtonText}>Add Manager</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </Modal>
       </View>
     );
   }

@@ -29,6 +29,7 @@ export interface IStore<_Id = string> {
     avg?: number;
     count?: number;
   };
+  storeManagers?: _Id[]; // Array of user IDs with STORE_MANAGER role
   metadata?: Map<string, string>;
   createdAt?: Date;
   updatedAt?: Date;

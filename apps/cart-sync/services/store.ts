@@ -44,6 +44,16 @@ export class Store {
     return await apiWithAuth.delete(`${this.mountPath}/${entityId}`) as IStore;
   }
 
+  async addStoreManager(storeId: string, managerData: { name: string; email: string; password: string }): Promise<{ storeManager: any; store: IStore }> {
+    this.clearCache();
+    return await apiWithAuth.post(`${this.mountPath}/${storeId}/store-managers`, managerData) as { storeManager: any; store: IStore };
+  }
+
+  async removeStoreManager(storeId: string, managerId: string): Promise<IStore> {
+    this.clearCache();
+    return await apiWithAuth.delete(`${this.mountPath}/${storeId}/store-managers/${managerId}`) as IStore;
+  }
+
   private clearCache() {
     const c1 = this.mfind.cache;
     c1 && typeof c1.clear === "function" && c1.clear();

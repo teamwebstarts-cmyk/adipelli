@@ -601,6 +601,12 @@ const SettingsScreen = () => {
 
         {/* App Preferences */}
         <SettingsSection title="App Preferences">
+          <SettingsItem
+            IconComponent={Bell}
+            title="Notifications"
+            subtitle="View all alerts and updates"
+            onPress={() => navigation.navigate("AppTabs", { screen: "alerts" })}
+          />
           <ToggleItem
             IconComponent={Bell}
             title="Push Notifications"

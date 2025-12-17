@@ -35,6 +35,35 @@ export class Notification {
     return await apiWithAuth.patch(`${this.mountPath}/${entityId}`, properties) as INotification;
   }
 
+  async getUnread(userId: string, channel?: string): Promise<INotification[]> {
+    const params: any = { userId };
+    if (channel) params.channel = channel;
+    return await apiWithAuth.get(`${this.mountPath}/unread`, { params }) as INotification[];
+  }
+
+  async getUnreadCount(userId: string, channel?: string): Promise<{ userId: string; count: number }> {
+    const params: any = { userId };
+    if (channel) params.channel = channel;
+    return await apiWithAuth.get(`${this.mountPath}/unread-count`, { params }) as { userId: string; count: number };
+  }
+
+  async markAsRead(notificationId: string): Promise<INotification> {
+    this.clearCache();
+    return await apiWithAuth.put(`${this.mountPath}/${notificationId}/read`) as INotification;
+  }
+
+  async markAsUnread(notificationId: string): Promise<INotification> {
+    this.clearCache();
+    return await apiWithAuth.put(`${this.mountPath}/${notificationId}/unread`) as INotification;
+  }
+
+  async markAllAsRead(userId: string, channel?: string): Promise<{ modifiedCount: number }> {
+    this.clearCache();
+    const body: any = { userId };
+    if (channel) body.channel = channel;
+    return await apiWithAuth.put(`${this.mountPath}/mark-all-read`, body) as { modifiedCount: number };
+  }
+
   private clearCache() {
     const c1 = this.mfind.cache;
     c1 && typeof c1.clear === "function" && c1.clear();

@@ -1,18 +1,21 @@
-// src/controller/src/suggestions.ts
 import express, { Request } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
 import { Types } from "mongoose";
 
+import { 
+  googleMapsService, 
+  DistanceMatrixResult, 
+  LatLng 
+} from "./googleMaps"; 
+
 const router = express.Router();
 
-/**
- * Defensive helpers & types
- */
+// --- HELPERS ---
+
 type ModelsOnReq = {
   product?: any;
   store?: any;
-  station?: any;
   inventory?: any;
   [key: string]: any;
 };
@@ -20,350 +23,330 @@ type ModelsOnReq = {
 const ensureModels = (req: Request): ModelsOnReq => {
   const models = (req as any).models as ModelsOnReq | undefined;
   if (!models) {
-    console.error("suggestions.getSuggestions: req.models is undefined");
-    throw new Exception(
-      "Server misconfiguration: models not available on request",
-      Exception.Type.InternalError
-    );
+    throw new Exception("Server misconfiguration", Exception.Type.InternalError);
   }
   return models;
 };
 
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/**
- * GET / -> get suggestions for products and stations.
- * Query params:
- *  - q (required): search query
- *  - limit (optional): overall limit (default 10)
- *  - types (optional): 'product', 'station', 'both' (default both)
- */
+const extractCoords = (store: any): LatLng | null => {
+  if (!store) return null;
+  if (store.location?.geo?.coordinates?.length >= 2) {
+    return { lat: Number(store.location.geo.coordinates[1]), lng: Number(store.location.geo.coordinates[0]) };
+  }
+  return null;
+};
+
+// RELAXED MATCHER (Distance Only ~5km)
+const matchGooglePlacesToMongoStores = (googlePlaces: any[], mongoStores: any[]) => {
+  const matchedStoreIds: string[] = []; 
+  const placeMap = new Map<string, any>();
+  const DISTANCE_THRESHOLD = 0.05; // ~5.5 km buffer for test data
+
+  for (const ms of mongoStores) {
+    const coords = extractCoords(ms);
+    if(!coords) continue;
+
+    const bestMatch = googlePlaces.find(gp => {
+        const latDiff = Math.abs(coords.lat - gp.lat);
+        const lngDiff = Math.abs(coords.lng - gp.lng);
+        return latDiff < DISTANCE_THRESHOLD && lngDiff < DISTANCE_THRESHOLD;
+    });
+
+    if (bestMatch) {
+      const idStr = ms._id.toString();
+      matchedStoreIds.push(idStr);
+      placeMap.set(idStr, bestMatch);
+    }
+  }
+
+  return { matchedStoreIds, placeMap };
+};
+
+// --- CONTROLLERS ---
+
 export const getSuggestions = async (req: Request) => {
   const models = ensureModels(req);
-
-  // prefer these keys; station may be an alias for store
   const Product = models.product;
-  const Station = models.station ?? models.store;
-
-  if (!Product || !Station) {
-    console.error(
-      "suggestions.getSuggestions: missing model(s). product:",
-      !!Product,
-      "station/store:",
-      !!Station
-    );
-    throw new Exception(
-      "Server misconfiguration: product or station model missing",
-      Exception.Type.InternalError
-    );
-  }
+  const Store = models.store; 
+  const Inventory = models.inventory;
 
   const q = (req.query.q as string) || "";
   const types = (req.query.types as string) || "both";
-  const limit = Math.max(
-    1,
-    Math.min(100, parseInt((req.query.limit as string) || "10", 10))
-  );
+  const limit = Math.min(20, parseInt((req.query.limit as string) || "10", 10));
+  const lat = req.query.lat ? parseFloat(req.query.lat as string) : NaN;
+  const lng = req.query.lng ? parseFloat(req.query.lng as string) : NaN;
 
-  if (!q || !q.trim()) {
-    return { products: [], stations: [] };
-  }
+  if (!q || !q.trim()) return { products: [], stations: [] };
+  
+  const searchTerms = q.trim().split(/\s+/).filter(t => t.length > 0);
+  const regexTerms = searchTerms.map(t => new RegExp(escapeRegex(t), "i"));
 
-  const tryTextSearch = async (model: any, projection: any) => {
-    try {
-      const docs = await model
-        .find({ $text: { $search: q } }, projection)
-        .limit(limit)
-        .lean()
-        .exec();
-      if (docs && docs.length) return docs;
-      return null;
-    } catch (e) {
-      return null;
-    }
+  // --- PARALLEL EXECUTION ---
+  
+  const searchLocationPromise = (async () => {
+      if (Number.isNaN(lat) || Number.isNaN(lng)) return { matchedStoreIds: [], placeMap: new Map(), candidateStores: [] };
+
+      // 1. Fetch Google Places
+      const googlePlaces = await googleMapsService.getNearbyPlaces(lat, lng, 50000);
+      if (googlePlaces.length === 0) return { matchedStoreIds: [], placeMap: new Map(), candidateStores: [] };
+
+      // 2. Fetch Mongo Stores
+      const bboxBuffer = 0.5;
+      const candidateStores = await Store.find({
+          "location.geo.coordinates.1": { $gte: lat - bboxBuffer, $lte: lat + bboxBuffer }, 
+          "location.geo.coordinates.0": { $gte: lng - bboxBuffer, $lte: lng + bboxBuffer },
+          status: "active"
+      }).select("_id name location status rating metadata").lean();
+
+      // 3. Match
+      const { matchedStoreIds, placeMap } = matchGooglePlacesToMongoStores(googlePlaces, candidateStores);
+      return { matchedStoreIds, placeMap, candidateStores };
+  })();
+
+  const searchProductPromise = (async () => {
+      if (types !== "both" && types !== "product") return [];
+
+      const andQuery = searchTerms.map(term => {
+          const r = new RegExp(escapeRegex(term), "i");
+          return { 
+              $or: [ { name: { $regex: r } }, { brand: { $regex: r } }, { category: { $regex: r } } ] 
+          };
+      });
+
+      let products = await Product.find({ $and: andQuery })
+          .select("_id name category brand images")
+          .limit(30) 
+          .lean();
+
+      if (products.length === 0) {
+          const orQuery = { 
+              $or: regexTerms.map(r => ({ name: { $regex: r } })) 
+          };
+          products = await Product.find(orQuery)
+             .select("_id name category brand images")
+             .limit(20)
+             .lean();
+      }
+      return products;
+  })();
+
+  const [locationResult, matchedProducts] = await Promise.all([searchLocationPromise, searchProductPromise]);
+  
+  const { matchedStoreIds, placeMap, candidateStores } = locationResult as { 
+      matchedStoreIds: string[]; 
+      placeMap: Map<string, any>; 
+      candidateStores: any[] 
   };
 
-  // PRODUCTS
   let productResults: any[] = [];
-  if (types === "both" || types === "product") {
-    const prodProjection = { _id: 1, productId: 1, name: 1, category: 1, images: 1, price: 1, currency: 1 };
-    const fromText = await tryTextSearch(Product, prodProjection);
-    if (fromText && fromText.length) {
-      productResults = fromText.slice(0, limit).map((p: any) => ({
-        id: p._id,
-        productId: p.productId,
-        name: p.name,
-        category: p.category,
-        image: (p.images && p.images[0]) || null,
-        price: p.price ?? null,
-        currency: p.currency ?? "INR",
-      }));
-    } else {
-      const regex = new RegExp(escapeRegex(q), "i");
-      const prods = await Product.find({
-        $or: [
-          { name: { $regex: regex } },
-          { category: { $regex: regex } },
-          { brand: { $regex: regex } },
-          { tags: { $regex: regex } },
-        ],
-      }, prodProjection)
-        .limit(limit)
-        .lean()
-        .exec();
+  let stationResults: any[] = [];
 
-      productResults = prods.map((p: any) => ({
-        id: p._id,
-        productId: p.productId,
-        name: p.name,
-        category: p.category,
-        image: (p.images && p.images[0]) || null,
-        price: p.price ?? null,
-        currency: p.currency ?? "INR",
-      }));
-    }
+  // --- STATION RESULTS ---
+  if ((types === "both" || types === "station") && candidateStores.length > 0) {
+      const stationRegex = new RegExp(escapeRegex(q), "i");
+      
+      stationResults = candidateStores
+          .filter((s: any) => matchedStoreIds.includes(s._id.toString()))
+          .filter((s: any) => stationRegex.test(s.name) || stationRegex.test(s.location?.address || ""))
+          .slice(0, limit)
+          .map((s: any) => {
+              const gp = placeMap.get(s._id.toString());
+              return {
+                  id: s._id,
+                  name: s.name,
+                  address: s.location?.address || gp?.vicinity,
+                  rating: s.rating?.avg ?? 0,
+                  openNow: true, 
+                  distance: "Nearby",
+                  lat: s.location?.geo?.coordinates?.[1],
+                  lng: s.location?.geo?.coordinates?.[0]
+              };
+          });
   }
 
-  // STATIONS (alias: store)
-  let stationResults: any[] = [];
-  if (types === "both" || types === "station") {
-    const storeProjection = { _id: 1, name: 1, location: 1, rating: 1, metadata: 1, status: 1 };
-    const fromText = await tryTextSearch(Station, storeProjection);
-    if (fromText && fromText.length) {
-      stationResults = fromText.slice(0, limit).map((s: any) => ({
-        id: s._id,
-        name: s.name,
-        address: s.location ? s.location.address ?? null : null,
-        location: s.location ? s.location.geo ?? null : null,
-        // enrich with front-end friendly fields (use metadata if available)
-        color: (s.metadata && s.metadata.get && s.metadata.get("color")) || (s.metadata && s.metadata.color) || "#8B5CF6",
-        rating: s.rating?.avg ?? 0,
-        reviews: s.rating?.count ?? 0,
-        distance: null,
-        openNow: s.status === "ACTIVE" || s.status === "active" || s.status === undefined,
-        time: null,
-        popular: (s.metadata && s.metadata.get && s.metadata.get("popular") ? (String(s.metadata.get("popular")).split(",") ) : (s.metadata && s.metadata.popular ? s.metadata.popular : [])),
-        discount: (s.metadata && s.metadata.get && s.metadata.get("discount")) || (s.metadata && s.metadata.discount) || null,
-      }));
-    } else {
-      const regex = new RegExp(escapeRegex(q), "i");
-      const stations = await Station.find({
-        $or: [
-          { name: { $regex: regex } },
-          { "location.address": { $regex: regex } },
-          { category: { $regex: regex } },
-        ],
-      }, storeProjection)
-        .limit(limit)
-        .lean()
-        .exec();
+  // --- PRODUCT RESULTS ---
+  if ((types === "both" || types === "product") && matchedProducts.length > 0 && matchedStoreIds.length > 0) {
+      const matchedProductIds = matchedProducts.map((p:any) => p._id);
 
-      stationResults = stations.map((s: any) => ({
-        id: s._id,
-        name: s.name,
-        address: s.location ? s.location.address ?? null : null,
-        location: s.location ? s.location.geo ?? null : null,
-        color: (s.metadata && s.metadata.get && s.metadata.get("color")) || (s.metadata && s.metadata.color) || "#8B5CF6",
-        rating: s.rating?.avg ?? 0,
-        reviews: s.rating?.count ?? 0,
-        distance: null,
-        openNow: s.status === "ACTIVE" || s.status === "active" || s.status === undefined,
-        time: null,
-        popular: (s.metadata && s.metadata.get && s.metadata.get("popular") ? (String(s.metadata.get("popular")).split(",") ) : (s.metadata && s.metadata.popular ? s.metadata.popular : [])),
-        discount: (s.metadata && s.metadata.get && s.metadata.get("discount")) || (s.metadata && s.metadata.discount) || null,
-      }));
-    }
+      const inventoryMatches = await Inventory.find({
+          storeId: { $in: matchedStoreIds.map(id => new Types.ObjectId(id)) },
+          "products.productId": { $in: matchedProductIds },
+          "products.quantity": { $gt: 0 }
+      }).select("products.productId").lean();
+
+      const availableProductIds = new Set();
+      inventoryMatches.forEach((inv: any) => {
+          inv.products.forEach((p: any) => {
+             if(matchedProductIds.find((mp: any) => mp.toString() === p.productId.toString())) {
+                 availableProductIds.add(p.productId.toString());
+             }
+          });
+      });
+
+      productResults = matchedProducts
+          .filter((v: any, i: number, a: any[]) => 
+              a.findIndex((v2: any) => v2._id.toString() === v._id.toString()) === i
+          )
+          .filter((p: any) => availableProductIds.has(p._id.toString()))
+          .slice(0, limit)
+          .map((p: any) => ({
+              id: p._id,
+              name: p.name,
+              category: p.category,
+              image: (p.images && p.images[0]) || null
+          }));
   }
 
   return { products: productResults, stations: stationResults };
 };
 
-/**
- * POST /reindex - stubbed admin endpoint
- */
-export const reindex = async (_req: Request) => {
-  // Implement reindexing if needed
-  return { ok: true, reindexed: true };
-};
 
-
-// getInventoryByProduct (robust, matches your schemas)
 export const getInventoryByProduct = async (req: Request) => {
-  const productIdParam = (req.params.productId || "").toString();
-  const inStockOnly = ["1", "true", "yes"].includes(
-    ((req.query.inStockOnly as string) || "").toLowerCase()
-  );
   const models = ensureModels(req);
-
   const Inventory = models.inventory;
   const Product = models.product;
-  const Store = models.station ?? models.store;
+  const Store = models.store;
 
-  if (!Inventory || !Product || !Store) {
-    console.error(
-      "getInventoryByProduct: missing model(s). inventory:",
-      !!Inventory,
-      "product:",
-      !!Product,
-      "store/station:",
-      !!Store
-    );
-    throw new Exception(
-      "Server misconfiguration: missing inventory/product/store",
-      Exception.Type.InternalError
-    );
-  }
+  const productIdParam = req.params.productId;
+  const lat = parseFloat((req.query.lat as string) || "");
+  const lng = parseFloat((req.query.lng as string) || "");
+  
+  if (!productIdParam) throw new Exception("productId required", Exception.Type.InvalidParam);
+  if (Number.isNaN(lat) || Number.isNaN(lng)) throw new Exception("User location (lat, lng) required", Exception.Type.InvalidParam);
 
-  if (!productIdParam.trim()) {
-    throw new Exception("productId is required", Exception.Type.InvalidParam);
-  }
-
-  // Resolve product either by _id (ObjectId) or productId (string)
   const isObjectId = Types.ObjectId.isValid(productIdParam);
-  const productMatch = isObjectId
-    ? { $or: [{ _id: new Types.ObjectId(productIdParam) }, { productId: productIdParam }] }
+  const productMatch = isObjectId 
+    ? { $or: [{ _id: new Types.ObjectId(productIdParam) }, { productId: productIdParam }] } 
     : { productId: productIdParam };
 
-  const product = await Product.findOne(productMatch)
-    .select("_id productId name images category price currency")
-    .lean()
-    .exec();
-  if (!product) {
-    throw new Exception("Product not found", Exception.Type.NotFound);
-  }
+  // 1. Parallel Fetch
+  const [product, googlePlaces] = await Promise.all([
+      Product.findOne(productMatch).lean(),
+      googleMapsService.getNearbyPlaces(lat, lng, 50000)
+  ]);
 
-  // Build pipeline
-  const pipeline: any[] = [];
-
-  // 1) match docs that may contain the product inside products array (or legacy root field)
-  pipeline.push({
-    $match: {
-      $or: [
-        { "products.productId": product._id },
-        { "products.productId": product.productId },
-      ],
-    },
-  });
-
-  // 2) unwind products array so we can normalize fields from either shape
-  pipeline.push({ $unwind: { path: "$products", preserveNullAndEmptyArrays: true } });
-
-  // 3) filter a second time to ensure unwound item corresponds to our product
-  pipeline.push({
-    $match: {
-      $or: [{ "products.productId": product._id }, { "products.productId": product.productId }],
-      ...(inStockOnly ? { "products.quantity": { $gt: 0 } } : {}),
-    },
-  });
-
-  // 4) lookup store details
-  pipeline.push({
-    $lookup: {
-      from: Store.collection.name,
-      localField: "storeId",
-      foreignField: "_id",
-      as: "store",
-    },
-  });
-
-  pipeline.push({ $unwind: { path: "$store", preserveNullAndEmptyArrays: true } });
-
-  // 5) project normalized UI-friendly fields
-  pipeline.push({
-    $project: {
-      inventoryId: "$_id",
-      stationId: "$store._id",
-      stationName: "$store.name",
-      address: "$store.location.address",
-      location: "$store.location.geo",
-      // quantity, status come from the unwound products subdoc
-      quantity: "$products.quantity",
-      sku: "$products.sku",
-      status: "$products.status",
-      thresholdLow: "$products.thresholdLow",
-      lastUpdatedAt: "$lastUpdatedAt",
-      // add helpful UI fields
-      inStock: { $gt: ["$products.quantity", 0] },
-      // choose per-station price: prefer products.priceOnStore if present else global product.price
-      price: { $ifNull: ["$products.price", product.price, null] },
-      currency: product.currency || "INR",
-      // include some store metadata for UI
-      storeMeta: "$store.metadata",
-      storeRating: "$store.rating",
-    },
-  });
-
-  // 6) sort (prefer in-stock and higher quantity)
-  pipeline.push({
-    $sort: { inStock: -1, quantity: -1, lastUpdatedAt: -1 },
-  });
-
-  // 7) group by stationId and keep best row per station
-  pipeline.push({
-    $group: {
-      _id: "$stationId",
-      doc: { $first: "$$ROOT" },
-    },
-  });
-
-  // 8) replace root & final sort
-  pipeline.push({ $replaceRoot: { newRoot: "$doc" } });
-  pipeline.push({
-    $sort: { inStock: -1, quantity: -1, lastUpdatedAt: -1 },
-  });
-
-  // Execute aggregation
-  const availability = await Inventory.aggregate(pipeline).exec();
-
-  // Normalize to what the frontend expects
-  const cleanedAvailability = (availability || []).map((row: any) => {
-    const storeMeta = row.storeMeta || {};
-    const popular = storeMeta && (storeMeta.get ? storeMeta.get("popular") : storeMeta.popular);
-    const discount = storeMeta && (storeMeta.get ? storeMeta.get("discount") : storeMeta.discount);
-    const color = storeMeta && (storeMeta.get ? storeMeta.get("color") : storeMeta.color);
-
-    return {
-      inventoryId: row.inventoryId,
-      stationId: row.stationId,
-      stationName: row.stationName,
-      address: row.address ?? null,
-      location: row.location ?? null,
-      quantity: row.quantity ?? 0,
-      sku: row.sku ?? null,
-      status: row.status ?? null,
-      thresholdLow: row.thresholdLow ?? null,
-      lastUpdatedAt: row.lastUpdatedAt ?? null,
-      inStock: !!row.inStock,
-      price: row.price ?? null,
-      currency: row.currency ?? "INR",
-      // Helpful UI extras (defaults)
-      color: color || "#8B5CF6",
-      rating: row.storeRating?.avg ?? 0,
-      reviews: row.storeRating?.count ?? 0,
-      distance: null,
-      openNow: (row.storeRating || {}).status === "ACTIVE" || true,
-      time: null,
-      popular: (typeof popular === "string" && popular.length) ? popular.split(",") : (Array.isArray(popular) ? popular : []),
-      discount: discount || null,
-    };
-  });
-
-  return {
-    product: {
+  if (!product) throw new Exception("Product not found", Exception.Type.NotFound);
+  
+  // Helper to return valid product even if no stores found
+  const baseProductResponse = {
       _id: product._id,
       productId: product.productId,
       name: product.name,
       images: product.images || [],
-      category: product.category ?? null,
-      price: product.price ?? null,
-      currency: product.currency ?? "INR",
+      category: product.category,
+      price: product.price,
+      currency: product.currency || "INR",
+      // DYNAMIC FIELDS from Schema
+      description: product.description || "",
+      brand: product.brand || "",
+      skuOrUpc: product.skuOrUPC || null,
+  };
+
+  if (googlePlaces.length === 0) return { product: baseProductResponse, availability: [] };
+
+  // 2. Fetch Candidates
+  const bboxBuffer = 0.5;
+  const candidateStores = await Store.find({
+      "location.geo.coordinates.1": { $gte: lat - bboxBuffer, $lte: lat + bboxBuffer },
+      "location.geo.coordinates.0": { $gte: lng - bboxBuffer, $lte: lng + bboxBuffer },
+      status: "active"
+  }).lean();
+
+  // 3. Match
+  const { matchedStoreIds } = matchGooglePlacesToMongoStores(googlePlaces, candidateStores);
+  
+  if (matchedStoreIds.length === 0) return { product: baseProductResponse, availability: [] };
+
+  // 4. Inventory
+  const pipeline = [
+    {
+      $match: {
+        storeId: { $in: matchedStoreIds.map(id => new Types.ObjectId(id)) },
+        $or: [ { "products.productId": product._id }, { "products.productId": product.productId } ]
+      }
     },
-    availability: cleanedAvailability,
+    { $unwind: "$products" },
+    {
+      $match: {
+        $or: [ { "products.productId": product._id }, { "products.productId": product.productId } ],
+        "products.quantity": { $gt: 0 }
+      }
+    },
+    {
+      $lookup: {
+        from: "stores",
+        localField: "storeId",
+        foreignField: "_id",
+        as: "store"
+      }
+    },
+    { $unwind: "$store" },
+    {
+      $project: {
+        inventoryId: "$_id",
+        stationId: "$store._id",
+        stationName: "$store.name",
+        address: "$store.location.address",
+        location: "$store.location.geo",
+        quantity: "$products.quantity",
+        price: { $ifNull: ["$products.price", product.price] },
+        storeMeta: "$store.metadata",
+        rating: "$store.rating"
+      }
+    }
+  ];
+
+  const inventoryResults = await Inventory.aggregate(pipeline);
+  if (inventoryResults.length === 0) return { product: baseProductResponse, availability: [] };
+
+  // 5. Distance Matrix
+  const origin = { lat, lng };
+  const destinations: LatLng[] = [];
+  const resultsToEnrich: any[] = [];
+
+  inventoryResults.forEach((inv: any) => {
+      const coords = extractCoords({ location: { geo: inv.location } });
+      if (coords) {
+          destinations.push(coords);
+          resultsToEnrich.push(inv);
+      }
+  });
+
+  let distanceData: DistanceMatrixResult[] = [];
+  if (destinations.length > 0) {
+      distanceData = await googleMapsService.getDistanceMatrix(origin, destinations);
+  }
+
+  // 6. Format Final Response
+  const finalAvailability = resultsToEnrich.map((inv: any, index: number) => {
+      const gData = distanceData[index] || {};
+      return {
+          ...inv,
+          // Explicitly use Product model price as base
+          price: product.price, 
+          currency: product.currency || "INR",
+          inStock: true,
+          color: inv.storeMeta?.color || "#8B5CF6",
+          rating: inv.rating?.avg ?? 0,
+          reviews: inv.rating?.count ?? 0,
+          distance: gData.distanceText || "N/A",
+          time: gData.durationText || "N/A",
+          _distanceMeters: gData.distanceValue,
+          _durationSeconds: gData.durationValue
+      };
+  });
+
+  finalAvailability.sort((a: any, b: any) => (a._durationSeconds || 9999999) - (b._durationSeconds || 9999999));
+
+  return {
+    product: baseProductResponse,
+    availability: finalAvailability
   };
 };
 
 router.get("/", json(getSuggestions));
-router.post("/reindex", json(reindex));
 router.get("/inventory/by-product/:productId", json(getInventoryByProduct));
 
 export { router };

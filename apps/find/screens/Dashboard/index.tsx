@@ -33,6 +33,10 @@ import { searchService } from "../../services";
 type NavProp = NativeStackNavigationProp<AppTabParamList>;
 const { width } = Dimensions.get('window');
 
+// --- CONSTANTS ---
+// 1. Defined consistent radius for ALL searches (50km)
+const SEARCH_RADIUS_METERS = 50000;
+
 // Enable LayoutAnimation on Android
 if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -73,7 +77,11 @@ export default function CustomerHomeScreen() {
   const [loadingStores, setLoadingStores] = useState(false);
   const navigation = useNavigation<NavProp>();
 
-  
+  // 2. Initialize State
+  const [selectedCoords, setSelectedCoords] = useState<{
+    lat: number;
+    lng: number;
+  } | null>({ lat: 22.9678, lng: 76.0536 });
 
   // API-driven products (state the UI reads)
   const [filteredProducts, setFilteredProducts] = useState<any[]>([]);
@@ -83,63 +91,26 @@ export default function CustomerHomeScreen() {
   const debouncedLocationQuery = useDebounced(locationSearchQuery, 320);
   const [locationSuggestions, setLocationSuggestions] = useState<any[]>([]);
   const [isSearchingLocations, setIsSearchingLocations] = useState(false);
+  const [stationResults, setStationResults] = useState<any[]>([]);
 
   // keep a ref to the current fetch controller + results
-  const [isFetchingSuggestions, setIsFetchingSuggestions] = useState(false); 
+  const [isFetchingSuggestions, setIsFetchingSuggestions] = useState(false);
   const [lastSuggestions, setLastSuggestions] = useState<any[]>([]);
   const [showSuggestionSpinner, setShowSuggestionSpinner] = useState(false);
 
   const reqIdRef = useRef<number>(0);
 
-  // sample nearbyStations/product data kept for other UI
-  const nearbyStations = [
-    {
-      id: 1,
-      name: "Shell Gas Station",
-      distance: "0.5 mi",
-      rating: 4.8,
-      reviews: 234,
-      popular: ["Red Bull", "Marlboro", "Doritos"],
-      openNow: true,
-      time: "5 min",
-      discount: "20% OFF",
-      color: "#EC4899",
-    },
-    {
-      id: 2,
-      name: "BP Express",
-      distance: "1.2 mi",
-      rating: 4.6,
-      reviews: 189,
-      popular: ["Monster", "Juul Pods", "Snickers"],
-      openNow: true,
-      time: "8 min",
-      discount: "FREE Delivery",
-      color: "#8B5CF6",
-    },
-    {
-      id: 3,
-      name: "Chevron Mart",
-      distance: "1.8 mi",
-      rating: 4.7,
-      reviews: 312,
-      popular: ["Coca-Cola", "Pringles", "Camel"],
-      openNow: false,
-      time: "12 min",
-      discount: null,
-      color: "#06B6D4",
-    },
-  ];
-
   // loadNearestStores: query backend with the given coords (used when user selects a place)
   const loadNearestStores = async (lat: number, lng: number, label?: string) => {
     try {
       setLoadingStores(true);
-      console.log("loadNearestStores called with", { lat, lng });
+      console.log("loadNearestStores called with", { lat, lng, radius: SEARCH_RADIUS_METERS });
+
+      // 3. Use Consistent Radius
       const data = await storeService.getNearestStores({
         lat,
         lng,
-        radius: 500000,
+        radius: SEARCH_RADIUS_METERS,
       });
 
       if (Platform.OS === "ios") {
@@ -168,7 +139,12 @@ export default function CustomerHomeScreen() {
       const pd = await locationService.fetchPlaceDetailsOnce(suggestion.placeId);
       if (!pd) throw new Error("Place details not found");
 
-      // Some Google suggestions have city inside structured_formatting.main_text
+      // Update State
+      setSelectedCoords({
+        lat: pd.lat,
+        lng: pd.lng,
+      });
+
       const cityName = suggestion.structured_formatting?.main_text ?? suggestion.description?.split(",")[0]?.trim() ?? "";
 
       setSelectedLocation(cityName);
@@ -176,6 +152,7 @@ export default function CustomerHomeScreen() {
       setLocationSuggestions([]);
       setShowLocationModal(false);
 
+      // Trigger store load with new coords
       await loadNearestStores(pd.lat, pd.lng, suggestion.description);
     } catch (err) {
       console.error("select place error:", err);
@@ -187,14 +164,12 @@ export default function CustomerHomeScreen() {
   // Use device location (returns coords)
   const getDeviceLocation = async () => {
     try {
-      // request permission
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== "granted") {
         console.warn("Permission not granted");
         return undefined;
       }
 
-      // get current position
       const loc = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.High,
       });
@@ -214,25 +189,20 @@ export default function CustomerHomeScreen() {
   // Current Location action used in modal
   const handleUseCurrentLocation = async () => {
     try {
-      // indicate modal-level loading
       setIsSearchingLocations(true);
-
-      // request coords
       const coords = await getDeviceLocation();
 
       if (!coords) {
         console.warn("handleUseCurrentLocation: could not get coords");
-        // keep modal open and show message if you want (user denied/failed)
         setIsSearchingLocations(false);
         return;
       }
 
-      // we have coords — start loading stores while modal remains open and shows spinner
+      setSelectedCoords(coords);
       console.log("Using device coords:", coords);
 
       await loadNearestStores(coords.lat, coords.lng, "Current Location");
 
-      // after stores loaded, update location state and close modal
       setSelectedLocation("Current Location");
       setIsSearchingLocations(false);
       setShowLocationModal(false);
@@ -245,15 +215,8 @@ export default function CustomerHomeScreen() {
 
   const modalListData = useMemo(() => {
     const q = debouncedLocationQuery?.trim();
-
-    // If there's no typing, return an empty list (no nearestStores fallback)
-    if (!q) {
-      return [];
-    }
-
-    // When typing, prefer live suggestions; fallback to lastSuggestions if none
+    if (!q) return [];
     const activeSuggestions = locationSuggestions.length ? locationSuggestions : lastSuggestions;
-
     return activeSuggestions.map((s: any) => ({
       id: s.placeId,
       name: s.description,
@@ -266,7 +229,6 @@ export default function CustomerHomeScreen() {
   }, [debouncedLocationQuery, locationSuggestions, lastSuggestions]);
 
 
-  // mountedRef to avoid setting state after unmount
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
@@ -275,12 +237,9 @@ export default function CustomerHomeScreen() {
     };
   }, []);
 
-  // AUTOCOMPLETE: debounced effect (single, robust)
+  // AUTOCOMPLETE
   useEffect(() => {
     const q = debouncedLocationQuery?.trim();
-    console.log("DEBUG debounced query =", q);
-
-    // cancel/clear when query empty
     if (!q) {
       setLocationSuggestions([]);
       setIsSearchingLocations(false);
@@ -291,8 +250,6 @@ export default function CustomerHomeScreen() {
 
     let mounted = true;
     let localReqId = ++reqIdRef.current;
-
-    // small delay so we don't show spinner for very-fast responses (avoid micro-flash)
     const spinnerTimer = setTimeout(() => {
       if (mounted && localReqId === reqIdRef.current) setShowSuggestionSpinner(true);
     }, 180);
@@ -301,24 +258,15 @@ export default function CustomerHomeScreen() {
       try {
         setIsSearchingLocations(true);
         setIsFetchingSuggestions(true);
-
         const results = await locationService.searchOnce(q);
-
-        // ignore stale responses
-        if (!mounted || reqIdRef.current !== localReqId) {
-          return;
-        }
-
+        if (!mounted || reqIdRef.current !== localReqId) return;
         const safe: any[] = Array.isArray(results) ? results : [];
-
-        // update both live and last-known good suggestions
         setLocationSuggestions(safe);
         setLastSuggestions(safe);
       } catch (err) {
         console.warn("autocomplete error:", err);
-        // on error: keep lastSuggestions (do NOT clear) so UI remains stable
         if (mounted && reqIdRef.current === localReqId) {
-          setLocationSuggestions([]); // keep current suggestions empty but lastSuggestions remains
+          setLocationSuggestions([]);
         }
       } finally {
         if (mounted && reqIdRef.current === localReqId) {
@@ -329,15 +277,13 @@ export default function CustomerHomeScreen() {
         }
       }
     })();
-
     return () => {
       mounted = false;
-      // stale request will be ignored via reqIdRef check
       clearTimeout(spinnerTimer);
     };
   }, [debouncedLocationQuery]);
 
-
+  // Initial Data Load
   useEffect(() => {
     let mounted = true;
     const load = async () => {
@@ -346,7 +292,6 @@ export default function CustomerHomeScreen() {
         const res = await categoryService.find();
         if (!mounted) return;
         const ui: any[] = res.map((c) => {
-          // cast LucideIcons to any for dynamic index to avoid TS7053
           const Icon = (LucideIcons as any)[c.icon] || (LucideIcons as any)["Cigarette"];
           return {
             _id: c._id?.toString() || c.name,
@@ -356,7 +301,11 @@ export default function CustomerHomeScreen() {
           };
         });
         setCategories(ui)
-        await loadNearestStores(22.9678, 76.0536);
+
+        // 4. Load stores using the initial selectedCoords state, NOT hardcoded values
+        if (selectedCoords) {
+          await loadNearestStores(selectedCoords.lat, selectedCoords.lng);
+        }
       } catch (err) {
         console.error("Failed to load categories", err);
       } finally {
@@ -367,20 +316,23 @@ export default function CustomerHomeScreen() {
     return () => { mounted = false; };
   }, []);
 
-  // Get search suggestions (both products and stations)
+  // Get search suggestions
   const getSearchSuggestions = async () => {
     if (!searchQuery.trim()) {
       return { products: [], stations: [] };
     }
 
+    // 5. Pass Radius and use selectedCoords for consistency
     try {
       const response = await searchService.suggest({
         q: searchQuery,
         limit: 10,
         types: "both",
+        lat: selectedCoords?.lat,
+        lng: selectedCoords?.lng,
+        radius: SEARCH_RADIUS_METERS
       });
 
-      // ensure array shape
       return {
         products: response.products || [],
         stations: response.stations || [],
@@ -394,53 +346,58 @@ export default function CustomerHomeScreen() {
   // debounce logic
   const debounceRef = useRef<number | null>(null);
   useEffect(() => {
-    if (!searchQuery.trim()) {
-      setSuggestions({ products: [], stations: [] });
-      return;
-    }
-
-    // clear previous
-    if (debounceRef.current) {
-      clearTimeout(debounceRef.current);
-    }
-
-    // debounce 300ms
     debounceRef.current = setTimeout(async () => {
       const result: any = await getSearchSuggestions();
-      setSuggestions(result);
-    }, 300) as unknown as number;
 
-    return () => {
-      if (debounceRef.current) {
-        clearTimeout(debounceRef.current);
+      setSuggestions(result);
+
+      if (result.stations) {
+        setStationResults(result.stations.map((s: any) => ({
+          id: s.id,
+          name: s.name,
+          address: s.address,
+          rating: s.rating,
+          distance: s.distance,
+          time: s.time,
+          openNow: s.openNow,
+          color: s.color || "#8B5CF6",
+          popular: ["Store"],
+          reviews: s.reviews || 0
+        })));
       }
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchQuery]);
+    }, 300) as unknown as number;
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    }
+  }, [searchQuery]); // Note: If selectedCoords changes, we might want to re-trigger this, add selectedCoords to dep array if desired
 
   const hasAnySuggestions =
     suggestions.products?.length > 0 || suggestions.stations?.length > 0;
 
-  // Filter locations based on search
   const filteredStations =
-    selectedSearchType === "station" && searchQuery.trim()
-      ? (nearbyStations ?? []).filter((station) => {
-        const name = station?.name?.toLowerCase() ?? "";
-        return name.includes(searchQuery.toLowerCase());
-      })
-      : [];
+    selectedSearchType === "station" ? stationResults : [];
 
-  // When user taps a suggestion item -> call this
+  // Handle Product Search
   const handleSearch = async (productId: string) => {
     if (!productId || !productId.toString().trim()) return;
 
+    if (!selectedCoords?.lat || !selectedCoords?.lng) {
+      alert("Please enable location to find nearby products.");
+      return;
+    }
+
     setIsLoading(true);
     try {
-      const data = await searchService.getByProductId(productId);
+      // 6. Pass Radius and selectedCoords
+      const data = await searchService.getByProductId(productId, {
+        lat: selectedCoords?.lat,
+        lng: selectedCoords?.lng,
+        radius: SEARCH_RADIUS_METERS
+      });
+
 
       const mapped: any[] = [];
       if (data && data.product) {
-        // create product entry with availability array normalized for UI
         const productObj: any = {
           id: data.product._id ?? data.product.productId ?? productId,
           productId: data.product.productId ?? null,
@@ -467,6 +424,8 @@ export default function CustomerHomeScreen() {
             discount: a.discount ?? null,
             time: a.time ?? null,
             popular: a.popular ?? [],
+            _distanceMeters: a._distanceMeters,
+            _durationSeconds: a._durationSeconds
           })),
         };
 
@@ -515,7 +474,6 @@ export default function CustomerHomeScreen() {
   const transformStoreToStation = (store: any) => {
     if (!store) return null;
 
-    // --- Distance ---
     const distanceText =
       store._distanceText ??
       (typeof store._distanceMeters === "number"
@@ -524,11 +482,9 @@ export default function CustomerHomeScreen() {
           : `${(store._distanceMeters / 1000).toFixed(1)} km`)
         : "—");
 
-    // --- Short Time Format (inline, no helper function) ---
     let timeText = "N/A";
 
     if (store._durationText) {
-      // Convert "1 hour 20 mins" → "1h 20m"
       timeText = store._durationText
         .replace(/hours?/gi, "h")
         .replace(/mins?/gi, "min")
@@ -543,7 +499,6 @@ export default function CustomerHomeScreen() {
       else if (h > 0) timeText = `${h}h`;
       else timeText = `${m}min`;
     } else if (typeof store._distanceMeters === "number") {
-      // Fallback duration based on walking-ish speed (80m/min)
       const mins = Math.round(store._distanceMeters / 80);
       const h = Math.floor(mins / 60);
       const m = mins % 60;
@@ -553,7 +508,6 @@ export default function CustomerHomeScreen() {
       else timeText = `${m}min`;
     }
 
-    // --- Ratings ---
     const ratingAvg =
       store.rating && typeof store.rating.avg === "number"
         ? store.rating.avg
@@ -564,12 +518,11 @@ export default function CustomerHomeScreen() {
         ? store.rating.count
         : 0;
 
-    // --- Final object ---
     return {
       id: store.id ?? store._id ?? String(Math.random()).slice(2),
       name: store.name ?? store.storeName ?? "Unknown",
       distance: distanceText,
-      time: timeText, // ❤️ short time text
+      time: timeText,
       rating: ratingAvg,
       reviews: ratingCount,
       lat: store.lat ?? null,
@@ -587,130 +540,127 @@ export default function CustomerHomeScreen() {
     station: any;
   }
 
+  // Updated to use stationDetails safely without mock data
   const ProductStationCard: React.FC<productStationCardProps> = ({
-  product,
-  station,
-}) => {
-  // station.stationId may be number or string/objectid; compare as string
-  const stationDetails = nearbyStations.find(
-    (s) =>
-      String(s.id) === String(station.stationId) ||
-      String(s.id) === String(station.stationId?._id) ||
-      String(s.id) === String(station.stationId?.toString?.())
-  );
+    product,
+    station,
+  }) => {
+    // We don't have mock nearbyStations anymore, so we rely on what the API sent us in `station` prop.
+    // If we need fallback details, we should find them in `stationResults` or `nearestStores`.
+    const stationDetails = nearestStores.find(
+      (s) => String(s._id) === String(station.stationId)
+    ) || {}; // fallback to empty object if not found
 
-  return (
-    <TouchableOpacity
-      style={styles.productStationCard}
-      activeOpacity={0.95}
-      onPress={() =>
-        navigation.navigate("product-details", {
-          productId: product.id ?? product._id ?? product.productId,
-          stationId: station.stationId,
-        })
-      }
-    >
-      <View style={styles.productStationHeader}>
-        <View style={styles.productStationLeft}>
-          <View style={styles.productImageContainer}>
-            {/* If you want to show emoji fallback */}
-            <Text style={styles.productEmoji}>{product?.image ?? "🛍️"}</Text>
-          </View>
+    return (
+      <TouchableOpacity
+        style={styles.productStationCard}
+        activeOpacity={0.95}
+        onPress={() =>
+          navigation.navigate("product-details", {
+            productId: product.id ?? product._id ?? product.productId,
+            stationId: station.stationId,
+          })
+        }
+      >
+        <View style={styles.productStationHeader}>
+          <View style={styles.productStationLeft}>
+            <View style={styles.productImageContainer}>
+              <Text style={styles.productEmoji}>{product?.image ?? "🛍️"}</Text>
+            </View>
 
-          <View style={styles.productStationInfo}>
-            <Text style={styles.productName}>{product.name}</Text>
-            <Text style={styles.productCategory}>{product.category}</Text>
-          </View>
-        </View>
-      </View>
-
-      <View style={styles.stationDetailsSection}>
-        <View style={styles.stationHeaderRow}>
-          <View
-            style={[
-              styles.stationColorDot,
-              {
-                backgroundColor:
-                  stationDetails?.color || station.color || "#8B5CF6",
-              },
-            ]}
-          />
-          <Text style={styles.stationNameText}>{station.stationName}</Text>
-        </View>
-
-        <View style={styles.productStationMetrics}>
-          <View style={styles.metricItem}>
-            <MapPin color="#8B5CF6" size={14} strokeWidth={2.5} />
-            <Text style={styles.metricItemText}>
-              {station.distance ?? stationDetails?.distance ?? "0.5 mi"}
-            </Text>
-          </View>
-
-          <View style={styles.metricDivider} />
-
-          <View style={styles.metricItem}>
-            <Clock color="#06B6D4" size={14} strokeWidth={2.5} />
-            <Text style={styles.metricItemText}>
-              {station.time ?? stationDetails?.time ?? "5 min"}
-            </Text>
-          </View>
-
-          <View style={styles.metricDivider} />
-
-          <View style={styles.metricItem}>
-            <Star color="#FBBF24" size={14} strokeWidth={2.5} fill="#FBBF24" />
-            <Text style={styles.metricItemText}>
-              {station.rating ?? stationDetails?.rating ?? "4.5"}
-            </Text>
+            <View style={styles.productStationInfo}>
+              <Text style={styles.productName}>{product.name}</Text>
+              <Text style={styles.productCategory}>{product.category}</Text>
+            </View>
           </View>
         </View>
 
-        <View style={styles.productStationFooter}>
-          <View style={styles.priceStockSection}>
-            {/* Price removed — show stock badge here instead */}
-            <View style={styles.stockBadge}>
-              <View
-                style={[
-                  styles.stockDot,
-                  {
-                    backgroundColor: station.inStock ? "#10B981" : "#EF4444",
-                  },
-                ]}
-              />
-              <Text
-                style={[
-                  styles.stockText,
-                  { color: station.inStock ? "#10B981" : "#EF4444" },
-                ]}
-              >
-                {station.inStock
-                  ? `${station.quantity ?? 0} in stock`
-                  : "Out of Stock"}
+        <View style={styles.stationDetailsSection}>
+          <View style={styles.stationHeaderRow}>
+            <View
+              style={[
+                styles.stationColorDot,
+                {
+                  backgroundColor:
+                    station.color || "#8B5CF6",
+                },
+              ]}
+            />
+            <Text style={styles.stationNameText}>{station.stationName}</Text>
+          </View>
+
+          <View style={styles.productStationMetrics}>
+            <View style={styles.metricItem}>
+              <MapPin color="#8B5CF6" size={14} strokeWidth={2.5} />
+              <Text style={styles.metricItemText}>
+                {station.distance ?? "—"}
+              </Text>
+            </View>
+
+            <View style={styles.metricDivider} />
+
+            <View style={styles.metricItem}>
+              <Clock color="#06B6D4" size={14} strokeWidth={2.5} />
+              <Text style={styles.metricItemText}>
+                {station.time ?? "—"}
+              </Text>
+            </View>
+
+            <View style={styles.metricDivider} />
+
+            <View style={styles.metricItem}>
+              <Star color="#FBBF24" size={14} strokeWidth={2.5} fill="#FBBF24" />
+              <Text style={styles.metricItemText}>
+                {station.rating ?? "—"}
               </Text>
             </View>
           </View>
 
-          <View style={styles.actionButtons}>
-            <TouchableOpacity
-              style={styles.detailsButton}
-              onPress={() =>
-                navigation.navigate("station-profile", {
-                  stationId: station.stationId,
-                })
-              }
-            >
-              <Info color="#8B5CF6" size={18} strokeWidth={2.5} />
-              <Text style={styles.detailsButtonText}>Details</Text>
-            </TouchableOpacity>
+          <View style={styles.productStationFooter}>
+            <View style={styles.priceStockSection}>
+              <View style={styles.stockBadge}>
+                <View
+                  style={[
+                    styles.stockDot,
+                    {
+                      backgroundColor: station.inStock ? "#10B981" : "#EF4444",
+                    },
+                  ]}
+                />
+                <Text
+                  style={[
+                    styles.stockText,
+                    { color: station.inStock ? "#10B981" : "#EF4444" },
+                  ]}
+                >
+                  {station.inStock
+                    ? `${station.quantity ?? 0} in stock`
+                    : "Out of Stock"}
+                </Text>
+              </View>
+            </View>
 
-            <TouchableOpacity style={styles.directionButton}>
-              <Navigation color="#FFFFFF" size={18} strokeWidth={2.5} />
-            </TouchableOpacity>
+            <View style={styles.actionButtons}>
+              <TouchableOpacity
+                style={styles.detailsButton}
+                onPress={() =>
+                  navigation.navigate("station-profile", {
+                    stationId: station.stationId,
+                  })
+                }
+              >
+                <Info color="#8B5CF6" size={18} strokeWidth={2.5} />
+                <Text style={styles.detailsButtonText}>Details</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity style={styles.directionButton}>
+                <Navigation color="#FFFFFF" size={18} strokeWidth={2.5} />
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
-      </View>
-    </TouchableOpacity>
-  );
+      </TouchableOpacity>
+    );
   };
 
   const StationCard = ({ station, isSearchResult }: any) => (
@@ -718,7 +668,11 @@ export default function CustomerHomeScreen() {
       style={[styles.stationCard, isSearchResult && styles.searchResultStationCard]}
       activeOpacity={0.95}
       onPress={() =>
-        navigation.navigate("station-profile", { stationId: station.id })
+        navigation.navigate("station-profile", { 
+            stationId: station.id,
+            userLat: selectedCoords?.lat,
+            userLng: selectedCoords?.lng
+        })
       }
     >
       <View style={[styles.stationGlassTop, { backgroundColor: station.color }]}>
@@ -887,7 +841,7 @@ export default function CustomerHomeScreen() {
               onPress={() => setShowLocationModal(true)}
             >
               <MapPin color="#8B5CF6" size={16} strokeWidth={2.5} />
-              <Text style={styles.locationText}>{selectedLocation}</Text>
+              <Text style={styles.locationText}>{selectedLocation.split(',')[0].trim()}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -1019,9 +973,9 @@ export default function CustomerHomeScreen() {
                     <Text style={styles.sectionSubtitle}>
                       {filteredProducts.length > 0
                         ? `Found at ${filteredProducts.reduce(
-                            (acc, p) => acc + (p.availability?.length || 0),
-                            0
-                          )} locations`
+                          (acc, p) => acc + (p.availability?.length || 0),
+                          0
+                        )} locations`
                         : "No results found"}
                     </Text>
                   </View>
@@ -1031,9 +985,9 @@ export default function CustomerHomeScreen() {
               {filteredProducts.length > 0 ? (
                 filteredProducts.map((product) => (
                   <View key={product.id} style={styles.productResultGroup}>
-                    {product.availability.map((station: any) => (
+                    {product.availability.map((station: any, index: number) => (
                       <ProductStationCard
-                        key={`${product.id}-${station.stationId}`}
+                        key={`${product.id}-${station.stationId}-${index}`}
                         product={product}
                         station={station}
                       />
@@ -1107,7 +1061,7 @@ export default function CustomerHomeScreen() {
               <View>
                 <Text style={styles.sectionTitle}>Nearby Stations</Text>
                 <Text style={styles.sectionSubtitle}>
-                  {(nearestStores ?? []).map(transformStoreToStation).filter((s):s is NonNullable<typeof s> => !!s && s.openNow).length} open • Best deals inside
+                  {(nearestStores ?? []).map(transformStoreToStation).filter((s): s is NonNullable<typeof s> => !!s && s.openNow).length} open • Best deals inside
                 </Text>
               </View>
             </View>

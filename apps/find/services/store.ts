@@ -20,7 +20,15 @@ export class Store {
         return await apiWithAuth.post(this.mountPath, properties) as IStore;
     }
 
-    async get(entityId: string): Promise<IStore | undefined> {
+    async get(entityId: string, lat?: number, lng?: number): Promise<IStore | undefined> {
+        if (lat !== undefined && lng !== undefined) {
+            try {
+                const res = await apiWithAuth.get(`${this.mountPath}/${entityId}?lat=${lat}&lng=${lng}`);
+                return res?.data ?? res;
+            } catch (err) {
+                console.warn("StoreService.get with location failed, falling back to cache", err);
+            }
+        }
         return await this.mget(entityId);
     }
 

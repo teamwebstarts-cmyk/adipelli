@@ -235,7 +235,6 @@ export const LocationModal = React.memo(function LocationModal({
                     <Text style={externalStyles.locationName}>{item.name}</Text>
                     <Text style={externalStyles.locationState}>{item.state || ""}</Text>
                   </View>
-                  {item.distance && <Text style={externalStyles.locationDistance}>{item.distance}</Text>}
                 </TouchableOpacity>
               ))
             ) : (

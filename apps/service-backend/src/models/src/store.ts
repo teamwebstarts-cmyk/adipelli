@@ -41,7 +41,7 @@ const StoreSchema: Schema<_Store> = new Schema<_Store>(
       index: true,
     },
     rating: { type: RatingSchema },
-    metadata: { type: Map, of: String },
+    metadata: { type: Map, of: String },  
     inventory: {
       inventoryId: { type: Schema.Types.ObjectId, ref: "Inventory", index: true }
     },

@@ -2,108 +2,150 @@ import express, { Request } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
 import { IStore, StoreStatus } from "@adipeli/shared-types/src/store";
-import axios from "axios";
+// Import Google Service
+import { googleMapsService, LatLng } from "./googleMaps";
 
 const router = express.Router();
+
+// --- HELPERS ---
+
+const extractCoords = (store: any): LatLng | null => {
+  if (!store) return null;
+  if (store.location?.geo?.coordinates?.length >= 2) {
+    return { lat: Number(store.location.geo.coordinates[1]), lng: Number(store.location.geo.coordinates[0]) };
+  }
+  if (store.location?.coordinates?.length >= 2) {
+    return { lat: Number(store.location.coordinates[1]), lng: Number(store.location.coordinates[0]) };
+  }
+  if (store.lat != null && store.lng != null) {
+    return { lat: Number(store.lat), lng: Number(store.lng) };
+  }
+  return null;
+};
+
+// Fallback calculation in case Google Matrix fails/limits reached
+function calculateHaversineDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
+  if (lat1 == null || lon1 == null || lat2 == null || lon2 == null) return 0;
+  const R = 6371e3; 
+  const φ1 = lat1 * Math.PI/180;
+  const φ2 = lat2 * Math.PI/180;
+  const Δφ = (lat2-lat1) * Math.PI/180;
+  const Δλ = (lon2-lon1) * Math.PI/180;
+  const a = Math.sin(Δφ/2) * Math.sin(Δφ/2) + Math.cos(φ1) * Math.cos(φ2) * Math.sin(Δλ/2) * Math.sin(Δλ/2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  return R * c;
+}
+
+// Relaxed Matcher (Consistent with Search Controller)
+const matchGooglePlacesToMongoStores = (googlePlaces: any[], mongoStores: any[]) => {
+  const matchedStoreIds: string[] = [];
+  const placeMap = new Map<string, any>();
+  const DISTANCE_THRESHOLD = 0.05; // ~5.5 km buffer
+
+  for (const ms of mongoStores) {
+    const coords = extractCoords(ms);
+    if(!coords) continue;
+
+    const bestMatch = googlePlaces.find(gp => {
+        const latDiff = Math.abs(coords.lat - gp.lat);
+        const lngDiff = Math.abs(coords.lng - gp.lng);
+        return latDiff < DISTANCE_THRESHOLD && lngDiff < DISTANCE_THRESHOLD;
+    });
+
+    if (bestMatch) {
+      const idStr = ms._id.toString();
+      matchedStoreIds.push(idStr);
+      placeMap.set(idStr, bestMatch);
+    }
+  }
+  return { matchedStoreIds, placeMap };
+};
+
+// --- CRUD HANDLERS ---
 
 const add = async (req: Request) => {
   const { ownerId, name, category, description, location, photos, gstDocument, licenseDocument, metadata } = req.body;
   const Store = (req as any).models.store;
 
-  // Validate required fields
-  if (!ownerId) {
-    throw new Exception("Owner ID is required", Exception.Type.InvalidParam);
-  }
+  if (!ownerId) throw new Exception("Owner ID is required", Exception.Type.InvalidParam);
+  if (!name) throw new Exception("Store name is required", Exception.Type.InvalidParam);
 
-  if (!name) {
-    throw new Exception("Store name is required", Exception.Type.InvalidParam);
-  }
-
-  // Validate and sanitize location coordinates if provided
   let sanitizedLocation = location || {};
   if (location?.geo?.coordinates) {
     const [lng, lat] = location.geo.coordinates;
-    
-    // Validate longitude: must be between -180 and 180
-    if (typeof lng !== 'number' || lng < -180 || lng > 180) {
-      throw new Exception(`Invalid longitude: ${lng}. Longitude must be between -180 and 180.`, Exception.Type.InvalidParam);
-    }
-    
-    // Validate latitude: must be between -90 and 90
-    if (typeof lat !== 'number' || lat < -90 || lat > 90) {
-      throw new Exception(`Invalid latitude: ${lat}. Latitude must be between -90 and 90.`, Exception.Type.InvalidParam);
-    }
-    
-    // Ensure coordinates array is properly formatted
-    sanitizedLocation = {
-      ...location,
-      geo: {
-        ...location.geo,
-        coordinates: [lng, lat]
-      }
-    };
+    if (typeof lng !== 'number' || lng < -180 || lng > 180) throw new Exception(`Invalid longitude: ${lng}`, Exception.Type.InvalidParam);
+    if (typeof lat !== 'number' || lat < -90 || lat > 90) throw new Exception(`Invalid latitude: ${lat}`, Exception.Type.InvalidParam);
+    sanitizedLocation = { ...location, geo: { ...location.geo, coordinates: [lng, lat] } };
   }
 
   const newStore: Partial<IStore> = {
-    ownerId,
-    name,
-    category,
-    description,
-    location: sanitizedLocation,
-    photos: photos || [],
-    gstDocument,
-    licenseDocument,
-    verified: true, // Set to true by default for testing - can be changed later for admin approval
-    status: StoreStatus.ACTIVE,
-    metadata: metadata || {},
+    ownerId, name, category, description, location: sanitizedLocation, photos: photos || [],
+    gstDocument, licenseDocument, verified: true, status: StoreStatus.ACTIVE, metadata: metadata || {},
   };
 
   try {
-    // Check if store with same name already exists for this owner
-    const existingStore = await Store.findOne({
-      ownerId,
-      name: { $regex: new RegExp(`^${name}$`, 'i') }
-    });
-
-    if (existingStore) {
-      throw new Exception("Store with this name already exists for this owner", Exception.Type.InvalidParam);
-    }
-
-    // Save the store to the database
+    const existingStore = await Store.findOne({ ownerId, name: { $regex: new RegExp(`^${name}$`, 'i') } });
+    if (existingStore) throw new Exception("Store with this name already exists", Exception.Type.InvalidParam);
+    
     const storeInstance = new Store(newStore);
-    const savedStore = await storeInstance.save();
-
-    return savedStore;
+    return await storeInstance.save();
   } catch (err: any) {
-    console.error(err);
     throw new Exception(`Store creation failed: ${err.message}`, Exception.Type.InternalError);
   }
 };
 
-
 const find = async (req: Request) => {
   const Store = (req as any).models.store;
   const { ownerId, name, category, verified, status } = req.query;
-
-  // Build filter object
   const filter: any = {};
   if (ownerId) filter.ownerId = ownerId;
   if (name) filter.name = { $regex: new RegExp(name as string, 'i') };
   if (category) filter.category = category;
   if (verified !== undefined) filter.verified = verified === "true";
   if (status) filter.status = status;
-
-  const stores = await Store.find(filter).populate('ownerId', 'name email phone');
-  return stores;
+  return await Store.find(filter).populate('ownerId', 'name email phone');
 };
 
+// UPDATED GET: Calculates Google Distance/Time if lat/lng provided
 const get = async (req: Request) => {
   const { id } = req.params;
-  const Store = (req as any).models.store;
-  const store = await Store.findById(id).populate('ownerId', 'name email phone');
+  const lat = req.query.lat ? parseFloat(req.query.lat as string) : NaN;
+  const lng = req.query.lng ? parseFloat(req.query.lng as string) : NaN;
 
-  if (!store) {
-    throw new Exception("Store not found", Exception.Type.NotFound);
+  const Store = (req as any).models.store;
+  const store = await Store.findById(id).populate('ownerId', 'name email phone').lean();
+  
+  if (!store) throw new Exception("Store not found", Exception.Type.NotFound);
+
+  // If user location is provided, calculate real-time distance
+  if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
+      const storeCoords = extractCoords(store);
+      
+      if (storeCoords) {
+          try {
+              // Call Google Matrix API for accurate ETA
+              const matrix = await googleMapsService.getDistanceMatrix(
+                  { lat, lng }, 
+                  [storeCoords]
+              );
+              
+              // FIX: Check for distanceValue instead of status
+              if (matrix && matrix[0] && matrix[0].distanceValue) {
+                  store._distanceText = matrix[0].distanceText; 
+                  store._durationText = matrix[0].durationText; 
+                  store._distanceMeters = matrix[0].distanceValue;
+                  store._durationSeconds = matrix[0].durationValue;
+              } else {
+                  throw new Error("Google Matrix returned no valid route");
+              }
+          } catch (e) {
+              // Fallback to Haversine
+              const dist = calculateHaversineDistance(lat, lng, storeCoords.lat, storeCoords.lng);
+              store._distanceText = dist < 1000 ? `${Math.round(dist)} m` : `${(dist / 1000).toFixed(1)} km`;
+              store._durationText = `${Math.ceil(dist / 500)} min`;
+              store._distanceMeters = dist;
+          }
+      }
   }
 
   return store;
@@ -113,41 +155,17 @@ const update = async (req: Request) => {
   const { id } = req.params;
   const { name, category, description, location, photos, gstDocument, licenseDocument, metadata } = req.body;
   const Store = (req as any).models.store;
-
   const store = await Store.findById(id);
-  if (!store) {
-    throw new Exception("Store not found", Exception.Type.NotFound);
-  }
+  if (!store) throw new Exception("Store not found", Exception.Type.NotFound);
 
-  // Update allowed fields
   if (name !== undefined) store.name = name;
   if (category !== undefined) store.category = category;
   if (description !== undefined) store.description = description;
   if (location !== undefined) {
-    // Validate and sanitize location coordinates if provided
     let sanitizedLocation = { ...store.location, ...location };
     if (location?.geo?.coordinates) {
       const [lng, lat] = location.geo.coordinates;
-      
-      // Validate longitude: must be between -180 and 180
-      if (typeof lng !== 'number' || lng < -180 || lng > 180) {
-        throw new Exception(`Invalid longitude: ${lng}. Longitude must be between -180 and 180.`, Exception.Type.InvalidParam);
-      }
-      
-      // Validate latitude: must be between -90 and 90
-      if (typeof lat !== 'number' || lat < -90 || lat > 90) {
-        throw new Exception(`Invalid latitude: ${lat}. Latitude must be between -90 and 90.`, Exception.Type.InvalidParam);
-      }
-      
-      // Ensure coordinates array is properly formatted
-      sanitizedLocation = {
-        ...sanitizedLocation,
-        geo: {
-          ...sanitizedLocation.geo,
-          ...location.geo,
-          coordinates: [lng, lat]
-        }
-      };
+      sanitizedLocation = { ...sanitizedLocation, geo: { ...sanitizedLocation.geo, ...location.geo, coordinates: [lng, lat] } };
     }
     store.location = sanitizedLocation;
   }
@@ -155,224 +173,132 @@ const update = async (req: Request) => {
   if (gstDocument !== undefined) store.gstDocument = gstDocument;
   if (licenseDocument !== undefined) store.licenseDocument = licenseDocument;
   if (metadata !== undefined) store.metadata = metadata;
-
-  const updatedStore = await store.save();
-  return updatedStore;
+  return await store.save();
 };
 
 const updateStatus = async (req: Request) => {
   const { id } = req.params;
   const { status } = req.body;
   const Store = (req as any).models.store;
-
-  if (!status || !Object.values(StoreStatus).includes(status)) {
-    throw new Exception("Valid status is required (active, inactive, suspended)", Exception.Type.InvalidParam);
-  }
-
+  if (!status || !Object.values(StoreStatus).includes(status)) throw new Exception("Valid status required", Exception.Type.InvalidParam);
   const store = await Store.findById(id);
-  if (!store) {
-    throw new Exception("Store not found", Exception.Type.NotFound);
-  }
-
+  if (!store) throw new Exception("Store not found", Exception.Type.NotFound);
   store.status = status;
-  await store.save();
-
-  return store;
+  return await store.save();
 };
 
 const updateVerification = async (req: Request) => {
   const { id } = req.params;
   const { verified } = req.body;
   const Store = (req as any).models.store;
-
-  if (verified === undefined) {
-    throw new Exception("Verified status is required", Exception.Type.InvalidParam);
-  }
-
+  if (verified === undefined) throw new Exception("Verified status required", Exception.Type.InvalidParam);
   const store = await Store.findById(id);
-  if (!store) {
-    throw new Exception("Store not found", Exception.Type.NotFound);
-  }
-
+  if (!store) throw new Exception("Store not found", Exception.Type.NotFound);
   store.verified = verified;
-  await store.save();
-
-  return store;
+  return await store.save();
 };
 
 const remove = async (req: Request) => {
   const { id } = req.params;
   const Store = (req as any).models.store;
-
   const store = await Store.findByIdAndDelete(id);
-  if (!store) {
-    throw new Exception("Store not found", Exception.Type.NotFound);
-  }
-
+  if (!store) throw new Exception("Store not found", Exception.Type.NotFound);
   return store;
 };
 
-const getNearestStores = async (req: Request) => {
+export const getNearestStores = async (req: Request) => {
   const Store = (req as any).models.store;
-  const {
-    lat,
-    lng,
-    radius = 5000,
-    limit = 50,
-    mode = "driving",
-  } = req.body;
+  const { lat, lng, radius = 50000, limit = 50 } = req.body;
 
   if (typeof lat !== "number" || typeof lng !== "number") {
     throw new Exception("Latitude and longitude required", Exception.Type.InvalidParam);
   }
 
-  const GOOGLE_API_KEY = process.env.GOOGLE_MAPS_API_KEY;
-  if (!GOOGLE_API_KEY) {
-    throw new Error("GOOGLE_MAPS_API_KEY missing");
-  }
-
   try {
-    // ---- 1) Load stores with Mongo distance ----
-    const candidates: any[] = await Store.aggregate([
-      {
-        $geoNear: {
-          near: { type: "Point", coordinates: [lng, lat] },
-          distanceField: "distanceMeters",
-          spherical: true,
-          maxDistance: radius,
-        },
-      },
-      {
-        $addFields: {
-          "rating": { $ifNull: ["$rating", { avg: null, count: 0 }] },
-          "location.geo.coordinates": { $ifNull: ["$location.geo.coordinates", []] }
-        }
-      },
-      { $limit: limit },
-    ]);
+    // 1. FETCH GOOGLE PLACES
+    const googlePlaces = await googleMapsService.getNearbyPlaces(lat, lng, Number(radius));
 
-    if (!candidates.length) return [];
+    if (googlePlaces.length === 0) return [];
 
-    // ---- 2) Extract coords from store (returns lat/lng only, no structure changes) ----
-    const extractCoords = (s: any) => {
-      if (s.location?.geo?.coordinates?.length >= 2) {
-        return { lat: s.location.geo.coordinates[1], lng: s.location.geo.coordinates[0] };
-      }
-      if (s.location?.coordinates?.length >= 2) {
-        return { lat: s.location.coordinates[1], lng: s.location.coordinates[0] };
-      }
-      if (typeof s.lat === "number" && typeof s.lng === "number") {
-        return { lat: s.lat, lng: s.lng };
-      }
-      return null;
-    };
+    // 2. FETCH MONGO STORES (Bounding Box)
+    const bboxBuffer = 0.5; // ~55km
+    const candidateStores = await Store.find({
+        "location.geo.coordinates.1": { $gte: lat - bboxBuffer, $lte: lat + bboxBuffer },
+        "location.geo.coordinates.0": { $gte: lng - bboxBuffer, $lte: lng + bboxBuffer },
+        status: StoreStatus.ACTIVE
+    }).lean();
 
-    // ---- 3) Build Google DM destination list ----
-    const destList: { index: number; dest: string }[] = [];
-    candidates.forEach((s, i) => {
-      const c = extractCoords(s);
-      if (c) destList.push({ index: i, dest: `${c.lat},${c.lng}` });
-    });
+    if (candidateStores.length === 0) return [];
 
-    // If no coords, fallback to mongo-only
-    if (destList.length === 0) {
-      return candidates.map((s) => {
-        const c = extractCoords(s);
-        if (c) {
-          s.lat = c.lat;
-          s.lng = c.lng;
-          s.mapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${lat},${lng}&destination=${c.lat},${c.lng}&travelmode=${mode}`;
-        }
+    // 3. MATCH (Relaxed Matcher)
+    const { matchedStoreIds } = matchGooglePlacesToMongoStores(googlePlaces, candidateStores);
 
-        s._distanceMeters = s.distanceMeters ?? null;
-        s._distanceText = s._distanceMeters
-          ? s._distanceMeters < 1000
-            ? `${Math.round(s._distanceMeters)} m`
-            : `${(s._distanceMeters / 1000).toFixed(1)} km`
-          : null;
-        s._durationSeconds = null;
-        s._durationText = s._distanceMeters ? `${Math.round((s._distanceMeters ?? 0) / 80)} min` : null;
+    if (matchedStoreIds.length === 0) return [];
 
-        return s; // return original store object unchanged
-      });
-    }
+    // Filter to verified only
+    const verifiedStores = candidateStores
+        .filter((s: any) => matchedStoreIds.includes(s._id.toString()))
+        .slice(0, Number(limit));
 
-    // ---- 4) Google DM ----
-    const MAX = 25;
-    const dmByIndex: Record<number, any> = {};
+    // 4. GOOGLE DISTANCE MATRIX
+    const destinations: LatLng[] = [];
+    const storesToEnrich: any[] = [];
 
-    for (let i = 0; i < destList.length; i += MAX) {
-      const chunk = destList.slice(i, i + MAX);
-      try {
-        const dm = await axios.get(
-          "https://maps.googleapis.com/maps/api/distancematrix/json",
-          {
-            params: {
-              origins: `${lat},${lng}`,
-              destinations: chunk.map((d) => d.dest).join("|"),
-              key: GOOGLE_API_KEY,
-              mode,
-              units: "metric",
-            },
-            timeout: 10000,
-          }
-        );
-
-        const elements = dm?.data?.rows?.[0]?.elements ?? [];
-        chunk.forEach((c, idx) => {
-          dmByIndex[c.index] = elements[idx];
-        });
-      } catch (err: any) {
-        console.error("DM chunk error:", err?.message ?? err);
-      }
-    }
-
-    // ---- 5) Merge Google results WITHOUT modifying store structure ----
-    const enriched = candidates.map((s, idx) => {
+    verifiedStores.forEach((s: any) => {
       const c = extractCoords(s);
       if (c) {
-        s.lat = c.lat;
-        s.lng = c.lng;
-        s.mapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${lat},${lng}&destination=${c.lat},${c.lng}&travelmode=${mode}`;
+        destinations.push(c);
+        storesToEnrich.push(s);
       }
-
-      const elem = dmByIndex[idx];
-      if (elem?.status === "OK") {
-        s._distanceMeters = elem.distance?.value ?? s.distanceMeters ?? null;
-        s._distanceText = elem.distance?.text ?? null;
-        s._durationSeconds = elem.duration?.value ?? null;
-        s._durationText = elem.duration?.text ?? null;
-      } else {
-        s._distanceMeters = s.distanceMeters ?? null;
-        s._distanceText =
-          typeof s._distanceMeters === "number"
-            ? s._distanceMeters < 1000
-              ? `${Math.round(s._distanceMeters)} m`
-              : `${(s._distanceMeters / 1000).toFixed(1)} km`
-            : null;
-        s._durationSeconds = null;
-        s._durationText = s._distanceMeters
-          ? `${Math.round((s._distanceMeters ?? 0) / 80)} min`
-          : null;
-      }
-
-      return s; // return original DB object with added fields
     });
 
-    // ---- 6) Sort by best distance ----
-    enriched.sort(
-      (a: any, b: any) =>
-        (a._distanceMeters ?? Infinity) - (b._distanceMeters ?? Infinity)
-    );
+    let distanceData: any[] = [];
+    if (destinations.length > 0) {
+        // Fetch accurate Distance/Time from Google
+        distanceData = await googleMapsService.getDistanceMatrix({ lat, lng }, destinations);
+    }
 
+    // 5. MERGE & FORMAT
+    const enriched = storesToEnrich.map((s: any, idx: number) => {
+      const gData = distanceData[idx] || {};
+      
+      // Add Maps URL
+      if (destinations[idx]) {
+        s.mapsUrl = `http://googleusercontent.com/maps.google.com/?saddr=${lat},${lng}&daddr=${destinations[idx].lat},${destinations[idx].lng}`;
+      } else {
+        s.mapsUrl = null;
+      }
+
+      if (gData.distanceValue) {
+        // Use Google API Data
+        s._distanceMeters = gData.distanceValue;
+        s._distanceText = gData.distanceText;
+        s._durationSeconds = gData.durationValue;
+        s._durationText = gData.durationText;
+      } else {
+        // Fallback: Haversine
+        const dist = calculateHaversineDistance(lat, lng, destinations[idx]?.lat || 0, destinations[idx]?.lng || 0);
+        s._distanceMeters = dist;
+        s._distanceText = dist < 1000 ? `${Math.round(dist)} m` : `${(dist / 1000).toFixed(1)} km`;
+        s._durationSeconds = null;
+        s._durationText = `${Math.ceil(dist / 500)} min`;
+      }
+
+      return s;
+    });
+
+    // Sort by Distance
+    enriched.sort((a: any, b: any) => (a._distanceMeters ?? Infinity) - (b._distanceMeters ?? Infinity));
+    
     return enriched;
+
   } catch (ex: any) {
     console.error("getNearestStores error:", ex?.message ?? ex);
     return [];
   }
 };
 
-router.post("/nearby-stores", json(getNearestStores)); // New route for nearest stores
+router.post("/nearby-stores", json(getNearestStores));
 router.post("/", json(add));
 router.get("/", json(find));
 router.get("/:id", json(get));

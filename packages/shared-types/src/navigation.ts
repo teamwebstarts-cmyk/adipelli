@@ -8,6 +8,8 @@ export type AppTabParamList = {
   'purchase-history': undefined; 
   "station-profile": {          
     stationId?: string;
+    userLat?: number;
+    userLng?: number;
   } | undefined;
   
   "product-details": {

@@ -1,8 +1,9 @@
-// services/search.ts
-import { apiWithoutAuth,apiWithAuth } from "./utils";
+import { apiWithoutAuth, apiWithAuth } from "./utils";
 import { memoizeFind } from "./cache";
 import { IProduct } from "@adipeli/shared-types/src/product";
 import { IStore } from "@adipeli/shared-types/src/store";
+// NEW IMPORT: Required to fetch location automatically
+import * as Location from 'expo-location'; 
 
 export type SuggestionTypes = "product" | "station" | "both";
 
@@ -10,11 +11,14 @@ export type SuggestRequest = {
   q: string;
   limit?: number;
   types?: SuggestionTypes;
-  // keep extensible for future params
+  lat?: number;
+  lng?: number;
+  radius?: number;
   [key: string]: any;
 };
 
-export type ProductSuggestion = { 
+// ... (Keep ProductSuggestion, StationSuggestion types as they are) ...
+export type ProductSuggestion = {
   id: string;
   productId?: string;
   name: string;
@@ -27,6 +31,12 @@ export type StationSuggestion = {
   name: string;
   address?: any;
   location?: any;
+  distance?: string; 
+  time?: string;
+  openNow?: boolean;
+  rating?: number;
+  reviews?: number;
+  color?: string;
 };
 
 export type SuggestResponse = {
@@ -56,6 +66,18 @@ export type InventoryAvailabilityItem = {
   sku?: string;
   status?: string | null;
   lastUpdatedAt?: string | Date | null;
+  inStock?: boolean;
+  price?: number | null;
+  currency?: string;
+  distance?: string | null; 
+  time?: string | null;     
+  _distanceMeters?: number; 
+  _durationSeconds?: number; 
+  color?: string;
+  rating?: { avg: number; count: number } | number;
+  reviews?: number;
+  discount?: string | null;
+  popular?: string[];
 };
 
 
@@ -65,62 +87,92 @@ export class Search {
 
   constructor(mountPath = "/suggestions") {
     this.mountPath = mountPath;
-    // cache suggestions by query params
     this.mfind = memoizeFind<SuggestResponse>(this.mountPath);
   }
 
-  /**
-   * Fetch suggestions from server
-   * q is required
-   */
   async suggest(req: SuggestRequest): Promise<SuggestResponse> {
     if (!req || !req.q || !req.q.toString().trim()) {
       return { products: [], stations: [] };
     }
-
-    // memoized fetch uses the query object as cache key (depends on your memoizeFind implementation)
     return await this.mfind(req);
   }
 
-  /**
-   * Admin: reindex suggestion metadata (optional)
-   */
   async reindex(force = false): Promise<{ ok: boolean; reindexed: boolean }> {
-    // clear cache before reindex so subsequent requests are fresh
     this.clearCache();
     const res = await apiWithAuth.post(`${this.mountPath}/reindex`, { force });
     return res.data as { ok: boolean; reindexed: boolean };
   }
 
-  async getByProductId(productId: string): Promise<InventoryByProductResponse> {
-  if (!productId || !productId.toString().trim()) {
-    return { product: null, availability: [] };
+  /**
+   * UPDATED: Automatically fetches current location if params are missing.
+   */
+  async getByProductId(
+    productId: string,
+    params?: { lat?: number; lng?: number; radius?: number }
+  ): Promise<InventoryByProductResponse> {
+    if (!productId || !productId.toString().trim()) {
+      return { product: null, availability: [] };
+    }
+
+    let lat = params?.lat;
+    let lng = params?.lng;
+    const radius = params?.radius ?? 50000;
+
+    // AUTO-FETCH LOCATION IF MISSING
+    if (lat === undefined || lng === undefined) {
+      try {
+        // Check permissions (fast check)
+        const { status } = await Location.getForegroundPermissionsAsync();
+        if (status === 'granted') {
+             // Get last known location (faster than current position)
+             let loc = await Location.getLastKnownPositionAsync({});
+             if (!loc) {
+                // Fallback to current position if last known is null
+                loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+             }
+             
+             if (loc) {
+                 lat = loc.coords.latitude;
+                 lng = loc.coords.longitude;
+             }
+        } else {
+             // Request permission if not granted yet
+             const req = await Location.requestForegroundPermissionsAsync();
+             if (req.status === 'granted') {
+                 const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+                 lat = loc.coords.latitude;
+                 lng = loc.coords.longitude;
+             }
+        }
+      } catch (err) {
+        console.warn("[SearchService] Location fetch failed, using fallback/null:", err);
+      }
+    }
+
+    // Default Fallback (Indore/Dewas Area) for Development if location fails entirely
+    // Remove this in Production if you want it to fail strictly
+    if (!lat || !lng) {
+        lat = 22.7196; 
+        lng = 75.8577;
+    }
+
+    const query = new URLSearchParams();
+    if (lat != null) query.append("lat", String(lat));
+    if (lng != null) query.append("lng", String(lng));
+    if (radius != null) query.append("radius", String(radius));
+
+    const url =
+      `${this.mountPath}/inventory/by-product/` +
+      encodeURIComponent(productId) +
+      (query.toString() ? `?${query.toString()}` : "");
+
+    const res = await apiWithoutAuth.get(url);
+
+    return res?.data?.data ?? res?.data ?? res;
   }
 
-  const url = `${this.mountPath}/inventory/by-product/${encodeURIComponent(productId)}`;
-  const res = await apiWithoutAuth.get(url);
-
-  // DEBUG: inspect the entire response object
-  console.log("[getByProductId] url:", url);
-  console.log("[getByProductId] res:", res);
-
-  // attempt to locate payload in common locations
-  const payload = res?.data?.product ? res.data
-                : res?.data?.data ? res.data.data
-                : res?.data ? res.data
-                : res;
-
-  console.log("[getByProductId] resolved payload:", payload);
-
-  return payload as InventoryByProductResponse;
-}
-
-  /**
-   * Clear cached suggestion responses
-   */
   clearCache() {
     const cache = (this.mfind as any).cache;
     if (cache && typeof cache.clear === "function") cache.clear();
   }
-  
 }

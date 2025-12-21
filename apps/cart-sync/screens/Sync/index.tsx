@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -6,6 +6,7 @@ import {
   ScrollView,
   StatusBar,
   SafeAreaView,
+  RefreshControl,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SyncItem } from '../../types/product';
@@ -15,6 +16,7 @@ const OfflineSyncScreen: React.FC = () => {
   const [isOnline, setIsOnline] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncProgress, setSyncProgress] = useState(0);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [syncItems, setSyncItems] = useState<SyncItem[]>([
     { id: 1, name: 'Cart items', status: 'pending' },
     { id: 2, name: 'Inventory updates', status: 'pending' },
@@ -61,6 +63,18 @@ const OfflineSyncScreen: React.FC = () => {
     );
   };
 
+  const onRefresh = useCallback(() => {
+    setIsRefreshing(true);
+    // Refresh sync status - trigger sync if online
+    if (isOnline && !isSyncing) {
+      handleGoOnline();
+    }
+    // Simulate refresh delay
+    setTimeout(() => {
+      setIsRefreshing(false);
+    }, 1000);
+  }, [isOnline, isSyncing]);
+
   const getStatusIcon = (status: SyncItem['status']) => {
     switch (status) {
       case 'completed':
@@ -82,7 +96,18 @@ const OfflineSyncScreen: React.FC = () => {
         <Text style={styles.headerTitle}>Sync Status</Text>
       </View>
 
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView 
+        style={styles.content} 
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl 
+            refreshing={isRefreshing} 
+            onRefresh={onRefresh} 
+            colors={['#7C3AED']}
+            tintColor="#7C3AED"
+          />
+        }
+      >
         {/* Status Card */}
         <View style={styles.statusCard}>
           <View style={[styles.statusIcon, { backgroundColor: isOnline ? '#D1FAE5' : '#FEE2E2' }]}>

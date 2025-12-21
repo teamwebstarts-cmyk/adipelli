@@ -214,7 +214,7 @@ import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { styles } from './styles';
 import { useAuth } from '../../hooks/useAuth';
 import { session } from '../../services/utils';
-import { useSession } from '../../hooks/useSession';
+import { useSession } from '../../contexts/SessionContext';
 import { Alert, Platform, ActivityIndicator } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { userService } from '../../services';
@@ -600,23 +600,24 @@ const SettingsScreen = () => {
           <SettingsItem IconComponent={FileText} title="Terms of Service" />
         </SettingsSection>
 
-        {/* Logout */}
-        <View style={styles.section}>
+        {/* Account Actions */}
+        <View style={styles.accountActionsSection}>
           <TouchableOpacity 
             style={[styles.logoutButton, isLoggingOut && { opacity: 0.6 }]} 
             activeOpacity={0.8}
             onPress={handleLogout}
             disabled={isLoggingOut}
           >
-            <LogOut size={20} color="#FF3B30" strokeWidth={2} />
+            {isLoggingOut ? (
+              <ActivityIndicator size="small" color="#FF3B30" style={{ marginRight: 10 }} />
+            ) : (
+              <LogOut size={20} color="#FF3B30" strokeWidth={2.5} />
+            )}
             <Text style={styles.logoutText}>
               {isLoggingOut ? 'Logging out...' : 'Logout'}
             </Text>
           </TouchableOpacity>
-        </View>
 
-        {/* Delete Account */}
-        <View style={styles.section}>
           <TouchableOpacity 
             style={[styles.deleteAccountButton, isDeletingAccount && { opacity: 0.6 }]} 
             activeOpacity={0.8}
@@ -624,9 +625,9 @@ const SettingsScreen = () => {
             disabled={isDeletingAccount}
           >
             {isDeletingAccount ? (
-              <ActivityIndicator size="small" color="#EF4444" style={{ marginRight: 8 }} />
+              <ActivityIndicator size="small" color="#EF4444" style={{ marginRight: 10 }} />
             ) : (
-              <Trash2 size={20} color="#EF4444" strokeWidth={2} />
+              <Trash2 size={20} color="#EF4444" strokeWidth={2.5} />
             )}
             <Text style={styles.deleteAccountText}>
               {isDeletingAccount ? 'Deleting account...' : 'Delete Account'}

@@ -16,6 +16,7 @@ import { CategoryService } from "./category"; // <-- newly added
 import {LocationService} from "./location"; // <-- newly added
 
 export * from "./utils";
+export { session } from "./sessionManager";
 
 // Define mount paths
 const userMountPath = "users";

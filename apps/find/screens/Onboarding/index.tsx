@@ -69,7 +69,7 @@ const OnboardingScreen = () => {
   const handleGetStarted = () => {
     console.log("Get Started pressed!");
     // Navigate to main app screen
-    navigation.navigate("Auth");
+    navigation.navigate("sign-in");
   };
   const Illustration1 = () => (
     <View style={styles.illustrationContainer}>

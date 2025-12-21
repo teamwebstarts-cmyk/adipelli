@@ -1,4 +1,5 @@
-import { apiBaseUrl, session } from './utils'; // Import session correctly
+import { apiBaseUrl } from './config';
+import { session } from './sessionManager';
 
 export function makeSseApi(withAuth = true) {
     return async function* api(
@@ -76,7 +77,7 @@ export function makeSseApi(withAuth = true) {
         if (method === 'POST' || method === 'PATCH') {
             const headers: Record<string, string> = { 'Content-Type': 'application/json' };
             if (withAuth) {
-                const token = session.token;
+                const token = await session.getToken();
                 if (!token) {
                     throw new Error('Your login session is no longer active; please log in again.');
                 }

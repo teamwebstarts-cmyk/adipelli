@@ -117,10 +117,14 @@ const SignIn = () => {
       // Show success notification
       feedback.success(`Welcome! Signed in as ${user.name || email}`);
 
-      // Navigate after a short delay to show the notification
+      // Navigate immediately with reset to prevent flash
+      // Small delay ensures session state is fully updated
       setTimeout(() => {
-        navigation.navigate("AppTabs", { screen: "home" });
-      }, 500);
+        navigation.reset({
+          index: 0,
+          routes: [{ name: "AppTabs", params: { screen: "home" } }],
+        });
+      }, 200);
     } catch (err: any) {
       console.error('Login error:', err);
       

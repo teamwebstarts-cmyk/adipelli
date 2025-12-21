@@ -8,7 +8,7 @@ type _Notification = INotification<Types.ObjectId>;
 const NotificationSchema = new Schema<_Notification>(
   {
     _id: { type: Schema.Types.ObjectId, auto: true },
-    userId: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
+    userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
     channel: {
       type: String,
       enum: [...NOTIFICATION_CHANNELS],
@@ -18,7 +18,7 @@ const NotificationSchema = new Schema<_Notification>(
     body: { type: String },
     data: { type: Map, of: String },
     read: { type: Boolean, default: false },
-    createdAt: { type: Date, default: Date.now, index: true },
+    createdAt: { type: Date, default: Date.now },
   },
   { versionKey: false }
 );

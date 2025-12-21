@@ -35,14 +35,17 @@ import {
   Zap,
   Layers,
   AlertCircle,
-  Eye
+  Eye,
+  Info
 } from 'lucide-react-native';
 import {styles} from "./styles"
-import { inventoryService, productService } from '../../services';
+import { inventoryService, productService, uploadService } from '../../services';
 import { IInventory, InventoryStatus } from '@adipeli/shared-types/src/inventory';
 import { IProduct } from '@adipeli/shared-types/src/product';
 import { useAuth } from '../../hooks/useAuth';
 import { InlineLoader } from '../../components/LoadingIndicator';
+import { pickImage, validateFileSize } from '../../utils/imagePickerHelper';
+import { Image } from 'react-native';
 
 // Memoized Search Input Component to prevent re-renders and fix typing issues
 const SearchInput = React.memo(({ 
@@ -54,9 +57,15 @@ const SearchInput = React.memo(({
   onChangeText: (text: string) => void; 
   placeholder: string;
 }) => {
-  const handleChange = useCallback((text: string) => {
-    onChangeText(text);
+  // Use ref to avoid dependency on onChangeText which might change
+  const onChangeTextRef = useRef(onChangeText);
+  useEffect(() => {
+    onChangeTextRef.current = onChangeText;
   }, [onChangeText]);
+
+  const handleChange = useCallback((text: string) => {
+    onChangeTextRef.current(text);
+  }, []); // No dependencies - stable function
 
   return (
     <TextInput
@@ -68,6 +77,7 @@ const SearchInput = React.memo(({
       blurOnSubmit={false}
       autoCorrect={false}
       autoCapitalize="none"
+      returnKeyType="search"
     />
   );
 });
@@ -92,9 +102,15 @@ const FormTextInput = React.memo(({
   keyboardType?: 'default' | 'numeric' | 'decimal-pad' | 'number-pad';
   textAlignVertical?: 'auto' | 'top' | 'bottom' | 'center';
 }) => {
-  const handleChange = useCallback((text: string) => {
-    onChangeText(text);
+  // Use ref to avoid dependency on onChangeText which might change
+  const onChangeTextRef = useRef(onChangeText);
+  useEffect(() => {
+    onChangeTextRef.current = onChangeText;
   }, [onChangeText]);
+
+  const handleChange = useCallback((text: string) => {
+    onChangeTextRef.current(text);
+  }, []); // No dependencies - stable function
 
   return (
     <TextInput
@@ -107,8 +123,9 @@ const FormTextInput = React.memo(({
       numberOfLines={numberOfLines}
       keyboardType={keyboardType}
       textAlignVertical={textAlignVertical}
-      blurOnSubmit={false}
+      blurOnSubmit={multiline ? false : true}
       autoCorrect={false}
+      returnKeyType={multiline ? "default" : "done"}
     />
   );
 });
@@ -119,13 +136,17 @@ const ProductStockInput = React.memo(({
   productId, 
   stockValue, 
   isLoading, 
-  onStockChange 
+  isSelected,
+  onStockChange,
+  onToggleSelect
 }: { 
   product: IProduct; 
   productId: string; 
   stockValue: string; 
-  isLoading: boolean; 
+  isLoading: boolean;
+  isSelected: boolean;
   onStockChange: (value: string) => void;
+  onToggleSelect: () => void;
 }) => {
   const handleChange = useCallback((text: string) => {
     const numericValue = text.replace(/[^0-9]/g, '');
@@ -133,41 +154,54 @@ const ProductStockInput = React.memo(({
   }, [onStockChange]);
 
   return (
-    <View style={styles.productCard}>
+    <TouchableOpacity 
+      style={[
+        styles.productCard,
+        isSelected && styles.productCardSelected
+      ]}
+      onPress={onToggleSelect}
+      activeOpacity={0.7}
+    >
       <View style={styles.productCardLeft}>
-        <View style={styles.productCardImage}>
+        <View style={[styles.productCardImage, isSelected && styles.productCardImageSelected]}>
           <Text style={styles.productEmoji}>📦</Text>
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.productCardTitle} numberOfLines={2}>{product.name || 'Unnamed Product'}</Text>
-          <Text style={styles.productCardBrand} numberOfLines={1}>{product.brand || 'No brand'}</Text>
-          <Text style={styles.productCardPrice}>
+          <Text style={[styles.productCardTitle, isSelected && styles.productCardTitleSelected]} numberOfLines={2}>
+            {product.name || 'Unnamed Product'}
+          </Text>
+          <Text style={[styles.productCardBrand, isSelected && styles.productCardBrandSelected]} numberOfLines={1}>
+            {product.brand || 'No brand'}
+          </Text>
+          <Text style={[styles.productCardPrice, isSelected && styles.productCardPriceSelected]}>
             {product.currency || 'INR'} {product.price?.toFixed(2) || '0.00'}
           </Text>
         </View>
       </View>
       <View style={styles.productStockInput}>
         <TextInput
-          style={styles.stockInput}
+          style={[styles.stockInput, isSelected && styles.stockInputSelected]}
           placeholder="Qty"
-          placeholderTextColor="#9CA3AF"
+          placeholderTextColor={isSelected ? "#FFFFFF" : "#9CA3AF"}
           keyboardType="number-pad"
           value={stockValue}
           onChangeText={handleChange}
-          editable={!isLoading}
+          editable={!isLoading && isSelected}
           selectTextOnFocus={false}
           autoCorrect={false}
           autoCapitalize="none"
+          caretHidden={false}
+          showSoftInputOnFocus={true}
         />
       </View>
-    </View>
+    </TouchableOpacity>
   );
 });
 
 ProductStockInput.displayName = 'ProductStockInput';
 
 const InventoryManagement = () => {
-  const { user, store } = useAuth();
+  const { user, store, isLoading: authLoading } = useAuth();
   const [currentScreen, setCurrentScreen] = useState('list');
   const [viewMode, setViewMode] = useState('grid');
   const [searchQuery, setSearchQuery] = useState('');
@@ -196,7 +230,10 @@ const InventoryManagement = () => {
   const [selectedCategoryForView, setSelectedCategoryForView] = useState<string>('');
   const [categoryProducts, setCategoryProducts] = useState<IProduct[]>([]);
   const [productStockInputs, setProductStockInputs] = useState<{ [key: string]: string }>({});
+  const [selectedProducts, setSelectedProducts] = useState<Set<string>>(new Set());
   const [isLoadingProducts, setIsLoadingProducts] = useState(false);
+  const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
   
   // Map inventory status to UI status
   const mapStatusToUI = (status: InventoryStatus): string => {
@@ -437,16 +474,17 @@ const InventoryManagement = () => {
       setIsLoading(true);
       setError(null);
 
-      // Get products with stock inputs
-      const productsToAdd = Object.entries(productStockInputs)
-        .filter(([_, stock]) => stock && parseInt(stock) > 0)
-        .map(([productId, stock]) => ({
-          productId,
-          quantity: parseInt(stock)
-        }));
+      // Get products that are selected and have valid stock inputs
+      const productsToAdd = Array.from(selectedProducts)
+        .map(productId => {
+          const stock = productStockInputs[productId] || '1';
+          const quantity = parseInt(stock);
+          return quantity > 0 ? { productId, quantity } : null;
+        })
+        .filter((item): item is { productId: string; quantity: number } => item !== null);
 
       if (productsToAdd.length === 0) {
-        Alert.alert('Error', 'Please enter stock quantities for at least one product');
+        Alert.alert('Error', 'Please select at least one product to add to inventory');
         setIsLoading(false);
         return;
       }
@@ -469,7 +507,9 @@ const InventoryManagement = () => {
 
       // Reset form
       setProductStockInputs({});
+      setSelectedProducts(new Set());
       setCategoryProductsVisible(false);
+      setAutoPopulateVisible(false); // Close all modals after successful add
       setIsLoading(false);
 
       // Show success message
@@ -574,6 +614,40 @@ const InventoryManagement = () => {
   }, []);
   const handleNotesChange = useCallback((text: string) => {
     setFormData(prev => ({ ...prev, notes: text }));
+  }, []);
+
+  // Handle image upload
+  const handleImageUpload = useCallback(async () => {
+    try {
+      setIsUploadingImage(true);
+      setError(null);
+
+      // Pick image
+      const pickedFile = await pickImage();
+      if (!pickedFile) {
+        setIsUploadingImage(false);
+        return;
+      }
+
+      // Validate file size
+      if (!validateFileSize(pickedFile, 5)) {
+        setIsUploadingImage(false);
+        return;
+      }
+
+      // Upload image
+      const uploadedFile = await uploadService.uploadFile(pickedFile);
+      setUploadedImageUrl(uploadedFile.url);
+      
+      console.log('[Inventory] Image uploaded successfully:', uploadedFile.url);
+    } catch (err: any) {
+      console.error('[Inventory] Image upload error:', err);
+      const errorMessage = err?.response?.data?.message || err?.message || 'Failed to upload image';
+      setError(errorMessage);
+      Alert.alert('Upload Error', errorMessage);
+    } finally {
+      setIsUploadingImage(false);
+    }
   }, []);
 
   const statuses = ['All', 'In Stock', 'Low Stock', 'Out of Stock'];
@@ -715,6 +789,7 @@ const InventoryManagement = () => {
           sizeOrVariant: formData.variants ? formData.variants.split(',').map((s: string) => s.trim()) : [],
           weight: formData.weight ? parseFloat(String(formData.weight)) : undefined,
           tags: formData.tags ? formData.tags.split(',').map((s: string) => s.trim()) : [],
+          images: uploadedImageUrl ? [uploadedImageUrl] : undefined,
           isCoreCatalog: false,
         });
 
@@ -816,6 +891,12 @@ const InventoryManagement = () => {
       notes: product.notes || '',
       image: product.image || '📦'
     });
+    // Set image URL if product has images
+    if (product.images && product.images.length > 0 && typeof product.images[0] === 'string') {
+      setUploadedImageUrl(product.images[0]);
+    } else {
+      setUploadedImageUrl(null);
+    }
     setCurrentScreen('form');
   };
 
@@ -874,11 +955,27 @@ const InventoryManagement = () => {
       notes: '',
       image: '📦'
     });
+    setUploadedImageUrl(null);
     setSelectedProduct(null);
   };
 
-  // Quick Stock Adjustment
-  const handleQuickStockUpdate = async (inventoryId: string, productId: string, adjustment: number) => {
+  // ScrollView ref to preserve scroll position
+  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollPositionRef = useRef(0);
+  const isUpdatingStockRef = useRef(false);
+
+  // Track scroll position
+  const handleScroll = useCallback((event: any) => {
+    if (!isUpdatingStockRef.current) {
+      scrollPositionRef.current = event.nativeEvent.contentOffset.y;
+    }
+  }, []);
+
+  // Quick Stock Adjustment - wrapped to preserve scroll position
+  const handleQuickStockUpdate = useCallback(async (inventoryId: string, productId: string, adjustment: number) => {
+    isUpdatingStockRef.current = true;
+    const savedScrollY = scrollPositionRef.current;
+
     try {
       setIsLoading(true);
       setError(null);
@@ -889,24 +986,56 @@ const InventoryManagement = () => {
       
       setIsLoading(false);
       
-      // Refresh inventory list in background
+      // Refresh inventory list in background and restore scroll position
       setTimeout(() => {
-        fetchInventory(false);
+        fetchInventory(false).then(() => {
+          // Restore scroll position after render
+          setTimeout(() => {
+            if (scrollViewRef.current && savedScrollY > 0) {
+              scrollViewRef.current.scrollTo({
+                y: savedScrollY,
+                animated: false
+              });
+            }
+            isUpdatingStockRef.current = false;
+          }, 100);
+        });
       }, 100);
     } catch (err: any) {
       console.error('[QuickStockUpdate] Error:', err);
       setError(err?.response?.data?.message || err?.message || 'Failed to update stock');
       Alert.alert('Error', err?.response?.data?.message || err?.message || 'Failed to update stock');
+      isUpdatingStockRef.current = false;
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [fetchInventory]);
 
 
   // Product List Screen
   const ProductListScreen = () => {
+    // Show loading state while auth is being checked
+    if (authLoading) {
+      return (
+        <View style={styles.container}>
+          <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+          <View style={styles.header}>
+            <View style={styles.headerContent}>
+              <View>
+                <Text style={styles.headerTitle}>Inventory</Text>
+                <Text style={styles.headerSubtitle}>Loading...</Text>
+              </View>
+            </View>
+          </View>
+          <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+            <ActivityIndicator size="large" color="#7C3AED" />
+            <Text style={[styles.emptyStateTitle, { marginTop: 16 }]}>Loading inventory...</Text>
+          </View>
+        </View>
+      );
+    }
 
-    // Show error state if user or store is not available
+    // Show error state if user or store is not available (only after loading is complete)
     if (!user || !store) {
       return (
         <View style={styles.container}>
@@ -1017,10 +1146,13 @@ const InventoryManagement = () => {
       </View>
 
       <ScrollView 
+        ref={scrollViewRef}
         style={styles.productList}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.productListContent}
         keyboardShouldPersistTaps="handled"
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
         refreshControl={
           <RefreshControl 
             refreshing={isRefreshing} 
@@ -1315,7 +1447,7 @@ const InventoryManagement = () => {
 
       {/* Auto-populate Modal - Show Categories */}
      <Modal 
-  visible={autoPopulateVisible} 
+  visible={autoPopulateVisible && !categoryProductsVisible} 
   transparent 
   animationType="slide"
   onRequestClose={() => {
@@ -1455,6 +1587,9 @@ const InventoryManagement = () => {
   onRequestClose={() => {
     setCategoryProductsVisible(false);
     setProductStockInputs({});
+    setSelectedProducts(new Set());
+    // Reopen category modal when closing product list
+    setAutoPopulateVisible(true);
   }}
 >
   <View style={styles.modalOverlay}>
@@ -1464,31 +1599,67 @@ const InventoryManagement = () => {
       onPress={() => {
         setCategoryProductsVisible(false);
         setProductStockInputs({});
+        setSelectedProducts(new Set());
+        // Reopen category modal when closing product list
+        setAutoPopulateVisible(true);
       }}
     />
     <View style={[styles.autoPopulateModal, { height: '85%', maxHeight: 700 }]}>
-      <View style={styles.modalHeader}>
-        <View style={styles.modalHeaderLeft}>
-          <View style={styles.modalHeaderIconContainer}>
-            <Package color="#7C3AED" size={28} />
-          </View>
-          <View style={styles.modalHeaderText}>
-            <Text style={styles.modalTitle} numberOfLines={1}>{selectedCategoryForView}</Text>
-            <Text style={styles.modalSubtitle}>
-              {categoryProducts.length} product{categoryProducts.length !== 1 ? 's' : ''} • Enter quantities
-            </Text>
-          </View>
-        </View>
-        <TouchableOpacity 
+      <View style={styles.modalHeaderOptimized}>
+        <TouchableOpacity
           onPress={() => {
             setCategoryProductsVisible(false);
             setProductStockInputs({});
+            setSelectedProducts(new Set());
+            // Reopen category modal when going back
+            setAutoPopulateVisible(true);
           }}
-          style={styles.modalCloseBtn}
+          style={styles.modalHeaderActionButton}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
-          <X color="#6B7280" size={24} />
+          <ChevronLeft color="#6B7280" size={22} />
         </TouchableOpacity>
+        
+        <View style={styles.modalHeaderCenter}>
+          <View style={styles.modalHeaderText}>
+            <Text style={styles.modalTitle} numberOfLines={1}>{selectedCategoryForView}</Text>
+            <Text style={styles.modalSubtitle}>
+              {selectedProducts.size > 0 
+                ? `${selectedProducts.size} selected • ${categoryProducts.length} total`
+                : `${categoryProducts.length} product${categoryProducts.length !== 1 ? 's' : ''} • Select to add`
+              }
+            </Text>
+          </View>
+        </View>
+        
+        <View style={styles.modalHeaderRight}>
+          <TouchableOpacity
+            onPress={() => {
+              Alert.alert(
+                'Category Details',
+                `Category: ${selectedCategoryForView}\n\nTotal Products: ${categoryProducts.length}\nSelected: ${selectedProducts.size}\n\nSelect products and set quantities to add them to your inventory.`,
+                [{ text: 'OK' }]
+              );
+            }}
+            style={styles.modalHeaderActionButton}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <Info color="#7C3AED" size={20} />
+          </TouchableOpacity>
+          <TouchableOpacity 
+            onPress={() => {
+              setCategoryProductsVisible(false);
+              setProductStockInputs({});
+              setSelectedProducts(new Set());
+              // Close all modals when using X button
+              setAutoPopulateVisible(false);
+            }}
+            style={styles.modalHeaderActionButton}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <X color="#6B7280" size={22} />
+          </TouchableOpacity>
+        </View>
       </View>
 
       <View style={{ flex: 1, paddingHorizontal: 10 }}>
@@ -1510,7 +1681,8 @@ const InventoryManagement = () => {
             >
               {categoryProducts.map((product, index) => {
                 const productId = product._id as string;
-                const stockValue = productStockInputs[productId] || '';
+                const isSelected = selectedProducts.has(productId);
+                const stockValue = productStockInputs[productId] || (isSelected ? '1' : '');
                 return (
                   <ProductStockInput
                     key={`product-${productId}-${index}`}
@@ -1518,15 +1690,38 @@ const InventoryManagement = () => {
                     productId={productId}
                     stockValue={stockValue}
                     isLoading={isLoading}
+                    isSelected={isSelected}
                     onStockChange={(value) => {
                       setProductStockInputs(prev => {
                         const newInputs = { ...prev };
-                        if (value === '') {
+                        if (value === '' || value === '0') {
                           delete newInputs[productId];
                         } else {
                           newInputs[productId] = value;
                         }
                         return newInputs;
+                      });
+                    }}
+                    onToggleSelect={() => {
+                      setSelectedProducts(prev => {
+                        const newSet = new Set(prev);
+                        if (newSet.has(productId)) {
+                          newSet.delete(productId);
+                          // Remove quantity when deselected
+                          setProductStockInputs(prevInputs => {
+                            const newInputs = { ...prevInputs };
+                            delete newInputs[productId];
+                            return newInputs;
+                          });
+                        } else {
+                          newSet.add(productId);
+                          // Set default quantity of 1 when selected
+                          setProductStockInputs(prevInputs => ({
+                            ...prevInputs,
+                            [productId]: '1'
+                          }));
+                        }
+                        return newSet;
                       });
                     }}
                   />
@@ -1540,15 +1735,21 @@ const InventoryManagement = () => {
                 onPress={() => {
                   setCategoryProductsVisible(false);
                   setProductStockInputs({});
+                  setSelectedProducts(new Set());
+                  // Reopen category modal when canceling
+                  setAutoPopulateVisible(true);
                 }}
               >
                 <Text style={styles.cancelButtonText}>Cancel</Text>
               </TouchableOpacity>
               
               <TouchableOpacity 
-                style={[styles.applyButton, isLoading && { opacity: 0.6 }]}
+                style={[
+                  styles.applyButton, 
+                  (isLoading || selectedProducts.size === 0) && { opacity: 0.6 }
+                ]}
                 onPress={handleAddProductsToInventory}
-                disabled={isLoading}
+                disabled={isLoading || selectedProducts.size === 0}
               >
                 {isLoading ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
@@ -1682,14 +1883,45 @@ const InventoryManagement = () => {
         keyboardShouldPersistTaps="handled"
       >
         {/* Image Upload Section */}
-        <TouchableOpacity style={styles.imageUploadSection} activeOpacity={0.7}>
-          <View style={styles.imageUploadIcon}>
-            <Camera color="#6C2BD9" size={32} />
-          </View>
-          <Text style={styles.imageUploadTitle}>Upload Product Image</Text>
-          <Text style={styles.imageUploadSubtitle}>JPG, PNG or WEBP (Max 5MB)</Text>
-          <Text style={styles.imageUploadHint}>Tap to select image from gallery</Text>
-        </TouchableOpacity>
+        <View style={styles.imageUploadSection}>
+          {uploadedImageUrl ? (
+            <View style={styles.uploadedImageContainer}>
+              <Image
+                source={{ uri: uploadedImageUrl }}
+                style={styles.uploadedImage}
+                resizeMode="cover"
+              />
+              <TouchableOpacity
+                style={styles.removeImageButton}
+                onPress={() => {
+                  setUploadedImageUrl(null);
+                }}
+              >
+                <X size={20} color="#FFFFFF" />
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <TouchableOpacity
+              style={styles.imageUploadButton}
+              activeOpacity={0.7}
+              onPress={handleImageUpload}
+              disabled={isUploadingImage}
+            >
+              {isUploadingImage ? (
+                <ActivityIndicator size="large" color="#6C2BD9" />
+              ) : (
+                <>
+                  <View style={styles.imageUploadIcon}>
+                    <Camera color="#6C2BD9" size={32} />
+                  </View>
+                  <Text style={styles.imageUploadTitle}>Upload Product Image</Text>
+                  <Text style={styles.imageUploadSubtitle}>JPG, PNG or WEBP (Max 5MB)</Text>
+                  <Text style={styles.imageUploadHint}>Tap to select image from gallery</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          )}
+        </View>
 
         {/* Basic Information */}
         <View style={styles.formCard}>

@@ -166,7 +166,6 @@ export const getSuggestions = async (req: Request) => {
           });
   }
 
-  // --- PRODUCT RESULTS ---
   if ((types === "both" || types === "product") && matchedProducts.length > 0 && matchedStoreIds.length > 0) {
       const matchedProductIds = matchedProducts.map((p:any) => p._id);
 
@@ -229,7 +228,6 @@ export const getInventoryByProduct = async (req: Request) => {
 
   if (!product) throw new Exception("Product not found", Exception.Type.NotFound);
   
-  // Helper to return valid product even if no stores found
   const baseProductResponse = {
       _id: product._id,
       productId: product.productId,
@@ -238,7 +236,6 @@ export const getInventoryByProduct = async (req: Request) => {
       category: product.category,
       price: product.price,
       currency: product.currency || "INR",
-      // DYNAMIC FIELDS from Schema
       description: product.description || "",
       brand: product.brand || "",
       skuOrUpc: product.skuOrUPC || null,
@@ -324,7 +321,6 @@ export const getInventoryByProduct = async (req: Request) => {
       const gData = distanceData[index] || {};
       return {
           ...inv,
-          // Explicitly use Product model price as base
           price: product.price, 
           currency: product.currency || "INR",
           inStock: true,

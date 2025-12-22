@@ -1,10 +1,11 @@
 import axios from 'axios';
-// Ensure you have this Exception class or remove/replace it with standard Error
 import { Exception } from "../../utils/src/exception"; 
+import { config } from "../../utils/src/config";
 
-const GOOGLE_MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY;
+// const GOOGLE_MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY;
 
-// --- Exported Interfaces ---
+const GOOGLE_MAPS_API_KEY = config("GOOGLE_MAPS_API_KEY");
+
 export interface LatLng {
   lat: number;
   lng: number;
@@ -20,26 +21,76 @@ export interface GooglePlace {
 
 export interface DistanceMatrixResult {
   distanceText: string;
-  distanceValue: number; // meters
+  distanceValue: number;
   durationText: string;
-  durationValue: number; // seconds
+  durationValue: number; 
 }
 
 export const googleMapsService = {
-  /**
-   * 1. Get List of Nearby Places (Source of Truth for "What is near")
-   */
-  /**
-   * 1. Get List of Nearby Places (Using Places API New)
-   */
+
+  async autocomplete(input: string, opts?: { regionCode?: string; includedPrimaryTypes?: string[]; sessionToken?: string }) {
+    if (!GOOGLE_MAPS_API_KEY) {
+      throw new Exception("Google Maps API key missing", Exception.Type.InternalError);
+    }
+    if (!input) {
+      throw new Exception("input is required", Exception.Type.InvalidParam);
+    }
+
+    const body: any = { input };
+    if (opts?.includedPrimaryTypes) body.includedPrimaryTypes = opts.includedPrimaryTypes;
+    if (opts?.regionCode) body.regionCode = opts.regionCode;
+    if (opts?.sessionToken) body.sessionToken = opts.sessionToken;
+
+      const resp = await axios.post(
+        "https://places.googleapis.com/v1/places:autocomplete",
+        body,
+        {
+          headers: {
+            "Content-Type": "application/json",
+            "X-Goog-Api-Key": GOOGLE_MAPS_API_KEY,
+            "X-Goog-FieldMask": "suggestions.placePrediction.placeId,suggestions.placePrediction.text"
+          }
+        }
+      );
+
+      const suggestions = resp.data?.suggestions || [];
+      return suggestions.map((s: any) => ({
+        placeId: s.placePrediction?.placeId || s.placePrediction?.place,
+        description: s.placePrediction?.text?.text || ""
+      }));
+  },
+
+  async getPlaceDetails(placeId: string) {
+    if (!GOOGLE_MAPS_API_KEY) {
+      throw new Exception("Google Maps API key missing", Exception.Type.InternalError);
+    }
+    if (!placeId) {
+      throw new Exception("placeId is required", Exception.Type.InvalidParam);
+    }
+      const resp = await axios.get(
+        `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`,
+        {
+          headers: {
+            "X-Goog-Api-Key": GOOGLE_MAPS_API_KEY,
+            "X-Goog-FieldMask": "id,displayName,formattedAddress,location"
+          }
+        }
+      );
+
+      const data = resp.data || {};
+      return {
+        formattedAddress: data.formattedAddress,
+        lat: data.location?.latitude,
+        lng: data.location?.longitude,
+      };
+  },
+
+
   async getNearbyPlaces(lat: number, lng: number, radiusMeters: number = 5000): Promise<GooglePlace[]> {
     if (!GOOGLE_MAPS_API_KEY) {
       console.warn("Google Maps API Key missing");
       return [];
     }
-
-    try {
-      // NEW API Endpoint
       const url = `https://places.googleapis.com/v1/places:searchNearby`;
       
       const requestBody = {
@@ -56,7 +107,6 @@ export const googleMapsService = {
         }
       };
 
-      // FieldMask is required for the New API to control billing/response size
       const config = {
         headers: {
           'Content-Type': 'application/json',
@@ -79,23 +129,12 @@ export const googleMapsService = {
         lng: p.location?.longitude,
       }));
 
-    } catch (error: any) {
-      console.error("Failed to fetch Google Places (New API)", error.response?.data || error.message);
-      return [];
-    }
   },
 
-  /**
-   * 2. Calculate Distance Matrix
-   * Takes one origin (user) and multiple destinations (stores)
-   */
   async getDistanceMatrix(origin: LatLng, destinations: LatLng[]): Promise<DistanceMatrixResult[]> {
     if (destinations.length === 0) return [];
     if (!GOOGLE_MAPS_API_KEY) return [];
 
-    // Format destinations as "lat,lng|lat,lng"
-    // Note: Google API allows max 25 destinations per call. 
-    // If you have >25, you would need to batch this. Assuming <25 for search results.
     const destString = destinations.map(d => `${d.lat},${d.lng}`).join('|');
     
     try {
@@ -111,7 +150,6 @@ export const googleMapsService = {
       const rows = response.data.rows;
       if (!rows || rows.length === 0) return [];
 
-      // We only have 1 origin, so we look at rows[0].elements
       const elements = rows[0].elements;
 
       return elements.map((element: any) => ({
@@ -122,7 +160,6 @@ export const googleMapsService = {
       }));
     } catch (error) {
       console.error("Distance Matrix Error", error);
-      // Return empty defaults to prevent crash, maintaining array length matching destinations
       return destinations.map(() => ({
         distanceText: "", distanceValue: 0, durationText: "", durationValue: 0
       }));

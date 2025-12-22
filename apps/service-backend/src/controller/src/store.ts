@@ -2,13 +2,11 @@ import express, { Request } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
 import { IStore, StoreStatus } from "@adipeli/shared-types/src/store";
-// Import Google Service
 import { googleMapsService, LatLng } from "./googleMaps";
 
 const router = express.Router();
 
 // --- HELPERS ---
-
 const extractCoords = (store: any): LatLng | null => {
   if (!store) return null;
   if (store.location?.geo?.coordinates?.length >= 2) {
@@ -82,16 +80,11 @@ const add = async (req: Request) => {
     ownerId, name, category, description, location: sanitizedLocation, photos: photos || [],
     gstDocument, licenseDocument, verified: true, status: StoreStatus.ACTIVE, metadata: metadata || {},
   };
-
-  try {
     const existingStore = await Store.findOne({ ownerId, name: { $regex: new RegExp(`^${name}$`, 'i') } });
     if (existingStore) throw new Exception("Store with this name already exists", Exception.Type.InvalidParam);
     
     const storeInstance = new Store(newStore);
     return await storeInstance.save();
-  } catch (err: any) {
-    throw new Exception(`Store creation failed: ${err.message}`, Exception.Type.InternalError);
-  }
 };
 
 const find = async (req: Request) => {
@@ -106,7 +99,6 @@ const find = async (req: Request) => {
   return await Store.find(filter).populate('ownerId', 'name email phone');
 };
 
-// UPDATED GET: Calculates Google Distance/Time if lat/lng provided
 const get = async (req: Request) => {
   const { id } = req.params;
   const lat = req.query.lat ? parseFloat(req.query.lat as string) : NaN;
@@ -129,14 +121,13 @@ const get = async (req: Request) => {
                   [storeCoords]
               );
               
-              // FIX: Check for distanceValue instead of status
               if (matrix && matrix[0] && matrix[0].distanceValue) {
                   store._distanceText = matrix[0].distanceText; 
                   store._durationText = matrix[0].durationText; 
                   store._distanceMeters = matrix[0].distanceValue;
                   store._durationSeconds = matrix[0].durationValue;
               } else {
-                  throw new Error("Google Matrix returned no valid route");
+                  throw new Exception("Google Matrix returned no valid route");
               }
           } catch (e) {
               // Fallback to Haversine
@@ -214,8 +205,6 @@ export const getNearestStores = async (req: Request) => {
     throw new Exception("Latitude and longitude required", Exception.Type.InvalidParam);
   }
 
-  try {
-    // 1. FETCH GOOGLE PLACES
     const googlePlaces = await googleMapsService.getNearbyPlaces(lat, lng, Number(radius));
 
     if (googlePlaces.length === 0) return [];
@@ -230,17 +219,14 @@ export const getNearestStores = async (req: Request) => {
 
     if (candidateStores.length === 0) return [];
 
-    // 3. MATCH (Relaxed Matcher)
     const { matchedStoreIds } = matchGooglePlacesToMongoStores(googlePlaces, candidateStores);
 
     if (matchedStoreIds.length === 0) return [];
 
-    // Filter to verified only
     const verifiedStores = candidateStores
         .filter((s: any) => matchedStoreIds.includes(s._id.toString()))
         .slice(0, Number(limit));
 
-    // 4. GOOGLE DISTANCE MATRIX
     const destinations: LatLng[] = [];
     const storesToEnrich: any[] = [];
 
@@ -254,15 +240,12 @@ export const getNearestStores = async (req: Request) => {
 
     let distanceData: any[] = [];
     if (destinations.length > 0) {
-        // Fetch accurate Distance/Time from Google
         distanceData = await googleMapsService.getDistanceMatrix({ lat, lng }, destinations);
     }
 
-    // 5. MERGE & FORMAT
     const enriched = storesToEnrich.map((s: any, idx: number) => {
       const gData = distanceData[idx] || {};
       
-      // Add Maps URL
       if (destinations[idx]) {
         s.mapsUrl = `http://googleusercontent.com/maps.google.com/?saddr=${lat},${lng}&daddr=${destinations[idx].lat},${destinations[idx].lng}`;
       } else {
@@ -270,13 +253,11 @@ export const getNearestStores = async (req: Request) => {
       }
 
       if (gData.distanceValue) {
-        // Use Google API Data
         s._distanceMeters = gData.distanceValue;
         s._distanceText = gData.distanceText;
         s._durationSeconds = gData.durationValue;
         s._durationText = gData.durationText;
       } else {
-        // Fallback: Haversine
         const dist = calculateHaversineDistance(lat, lng, destinations[idx]?.lat || 0, destinations[idx]?.lng || 0);
         s._distanceMeters = dist;
         s._distanceText = dist < 1000 ? `${Math.round(dist)} m` : `${(dist / 1000).toFixed(1)} km`;
@@ -291,11 +272,6 @@ export const getNearestStores = async (req: Request) => {
     enriched.sort((a: any, b: any) => (a._distanceMeters ?? Infinity) - (b._distanceMeters ?? Infinity));
     
     return enriched;
-
-  } catch (ex: any) {
-    console.error("getNearestStores error:", ex?.message ?? ex);
-    return [];
-  }
 };
 
 router.post("/nearby-stores", json(getNearestStores));

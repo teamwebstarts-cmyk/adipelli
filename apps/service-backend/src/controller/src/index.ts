@@ -16,7 +16,7 @@ import { router as adCampaignRouter } from "./adCampaign";
 import { router as eventRouter } from "./event";
 import { router as notificationRouter } from "./notification";
 import { router as categoryRouter } from "./category"; // Import category router
-import { router as mapsRouter } from "./location";
+import { router as locationRouter } from "./location";
 import { router as uploadRouter } from "./upload"; // Import upload router
 import { setting } from "../../utils/src/setting";
 import { yesno } from "../../utils/src/misc";
@@ -78,7 +78,7 @@ router.use("/search", searchRouter);
 router.use("/categories", categoryRouter);  // Use category router
 
 
-router.use("/maps", mapsRouter);
+router.use("/location", locationRouter);
 
 // Protected upload routes
 router.use("/upload", uploadRouter); // Use upload router

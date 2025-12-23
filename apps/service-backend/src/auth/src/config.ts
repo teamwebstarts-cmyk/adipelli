@@ -149,6 +149,29 @@ export function addJWTStrategy(models: Models) {
       }
     )
   );
+
+  passport.use(
+  'jwt-read',
+  new JwtStrategy(
+    {
+      jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
+      secretOrKey: config('AUTH_JWT_SECRET'),
+    },
+    async (payload, done) => {
+      try {
+        // IMPORTANT: no session lookup here
+        const User = models.user;
+        const user = await User.findById(payload.userId || payload.sub).lean();
+
+        if (!user) return done(null, false);
+        return done(null, user);
+      } catch (err) {
+        return done(err, false);
+      }
+    }
+  )
+);
+
 }
 
 const configurePassport = (models: Models) => {

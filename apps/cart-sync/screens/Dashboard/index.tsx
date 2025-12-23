@@ -11,6 +11,8 @@ import {
   Alert,
 } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Feather } from '@expo/vector-icons';
 import {
   Bell,
   User,
@@ -26,6 +28,8 @@ import {
   X,
   MoreVertical,
   Plus,
+  Star,
+  Zap,
 } from 'lucide-react-native';
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
@@ -45,7 +49,7 @@ import { styles } from './styles';
 export default function SellerDashboard() {
   const feedback = useFeedback();
   const navigation = useNavigation<NavProp>();
-  const { user, store: authStore } = useAuth();
+  const { user, store: authStore, isLoading: authLoading } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -108,13 +112,51 @@ export default function SellerDashboard() {
         }
       }
 
-      // Fetch carts (optional)
-      try {
-        const fetchedCarts = await cartService.find({ storeId: currentStore._id });
-        setCarts(fetchedCarts);
-        console.log('[Dashboard] Loaded', fetchedCarts.length, 'carts');
-      } catch (cartErr) {
-        console.log('[Dashboard] No carts found or error fetching carts');
+      // Fetch shopping cart and update badge count
+      if (user?._id) {
+        try {
+          // Get shopping cart for this user and store
+          const shoppingCart = await cartService.getByStoreAndOwner(currentStore._id, user._id);
+          if (shoppingCart) {
+            // Calculate total items count
+            const totalItems = shoppingCart.items?.reduce((sum, item) => sum + (item.qty || 0), 0) || 0;
+            
+            // Update navigation params to refresh badge count
+            try {
+              (navigation as any).setParams({ cartBadgeCount: totalItems });
+            } catch (navErr) {
+              console.log('[Dashboard] Navigation params update skipped:', navErr);
+            }
+            
+            setCarts([shoppingCart]);
+            console.log('[Dashboard] Loaded shopping cart with', totalItems, 'items');
+          } else {
+            setCarts([]);
+            // Set badge to 0 if no cart exists
+            try {
+              (navigation as any).setParams({ cartBadgeCount: 0 });
+            } catch (navErr) {
+              console.log('[Dashboard] Navigation params update skipped:', navErr);
+            }
+          }
+        } catch (cartErr) {
+          console.log('[Dashboard] No carts found or error fetching carts:', cartErr);
+          setCarts([]);
+          // Set badge to 0 on error
+          try {
+            (navigation as any).setParams({ cartBadgeCount: 0 });
+          } catch (navErr) {
+            console.log('[Dashboard] Navigation params update skipped:', navErr);
+          }
+        }
+      } else {
+        setCarts([]);
+        // Set badge to 0 if no user
+        try {
+          (navigation as any).setParams({ cartBadgeCount: 0 });
+        } catch (navErr) {
+          console.log('[Dashboard] Navigation params update skipped:', navErr);
+        }
       }
 
       // Fetch new products (tag = "new")
@@ -136,12 +178,19 @@ export default function SellerDashboard() {
     }
   };
 
+  const hasLoadedDataRef = useRef(false);
+  const lastStoreIdRef = useRef<string | null>(null);
+
   useEffect(() => {
-    // Fetch data when store is available
-    if (authStore?._id || user?._id) {
+    // Fetch data when store is available (only on initial load or store change)
+    const currentStoreId = authStore?._id || store?._id;
+    if (currentStoreId && currentStoreId !== lastStoreIdRef.current) {
+      lastStoreIdRef.current = currentStoreId;
+      hasLoadedDataRef.current = false;
       // Delay to show UI first
       setTimeout(() => {
         fetchDashboardData();
+        hasLoadedDataRef.current = true;
       }, 100);
     }
   }, [authStore?._id, user?._id]);
@@ -319,7 +368,7 @@ export default function SellerDashboard() {
     try {
       setIsAddingProduct(true);
 
-      // Get or create cart
+      // Get or create shopping cart
       let cart = await cartService.getByStoreAndOwner(authStore._id, user._id);
       
       if (!cart || !cart._id) {
@@ -344,7 +393,6 @@ export default function SellerDashboard() {
         await cartService.updateItem(cartId, product._id, {
           qty: (existingItem.qty || 1) + 1,
         });
-        Alert.alert('Success', `${product.name} quantity updated in cart!`);
       } else {
         // Add new item
         await cartService.addItem(cartId, {
@@ -352,8 +400,21 @@ export default function SellerDashboard() {
           qty: 1,
           status: CartItemStatus.PENDING,
         });
-        Alert.alert('Success', `${product.name} has been added to your cart!`);
       }
+
+      // Refresh cart data to update badge count
+      const updatedCart = await cartService.getByStoreAndOwner(authStore._id, user._id);
+      if (updatedCart) {
+        // Calculate total items count
+        const totalItems = updatedCart.items?.reduce((sum, item) => sum + (item.qty || 0), 0) || 0;
+        
+        // Update navigation params to refresh badge count
+        navigation.setParams({
+          cartBadgeCount: totalItems,
+        } as any);
+      }
+
+      Alert.alert('Success', `${product.name} has been added to your cart!`);
     } catch (err: any) {
       console.error('[Dashboard] Error adding to cart:', err);
       const errorMessage = err?.response?.data?.message || err?.message || 'Failed to add product to cart';
@@ -371,9 +432,11 @@ export default function SellerDashboard() {
       trend: stats.totalProducts > 0 
         ? (stats.inStock > 0 ? `${stats.inStock} In Stock` : `${stats.totalProducts} Total`)
         : 'No Products',
-      icon: Package, 
-      color: '#7C3AED',
-      lightBg: '#F3E8FF',
+      icon: 'package', 
+      color: '#8B5CF6',
+      lightBg: '#EDE9FE',
+      badgeColor: '#DCFCE7',
+      badgeTextColor: '#16A34A',
     },
     { 
       label: 'Out of Stock', 
@@ -381,9 +444,11 @@ export default function SellerDashboard() {
       trend: stats.outOfStock > 0 
         ? `${stats.outOfStock} Critical` 
         : 'All Stocked',
-      icon: AlertTriangle, 
+      icon: 'alert-triangle', 
       color: stats.outOfStock > 0 ? '#EF4444' : '#10B981',
       lightBg: stats.outOfStock > 0 ? '#FEE2E2' : '#D1FAE5',
+      badgeColor: '#DCFCE7',
+      badgeTextColor: '#16A34A',
     },
     { 
       label: 'Low Stock', 
@@ -391,9 +456,11 @@ export default function SellerDashboard() {
       trend: stats.lowStock > 0 
         ? `${stats.lowStock} Need Restock` 
         : 'Healthy',
-      icon: TrendingDown, 
+      icon: 'trending-down', 
       color: stats.lowStock > 0 ? '#F59E0B' : '#10B981',
       lightBg: stats.lowStock > 0 ? '#FEF3C7' : '#D1FAE5',
+      badgeColor: '#DCFCE7',
+      badgeTextColor: '#16A34A',
     },
     { 
       label: 'Categories', 
@@ -401,39 +468,35 @@ export default function SellerDashboard() {
       trend: stats.categories > 0 
         ? `${stats.categories} Active` 
         : 'No Categories',
-      icon: Archive, 
-      color: stats.categories > 0 ? '#7C3AED' : '#9CA3AF',
-      lightBg: stats.categories > 0 ? '#F3E8FF' : '#F3F4F6',
+      icon: 'tag', 
+      color: stats.categories > 0 ? '#EC4899' : '#9CA3AF',
+      lightBg: stats.categories > 0 ? '#FCE7F3' : '#F3F4F6',
+      badgeColor: stats.categories > 0 ? '#FCE7F3' : '#DCFCE7',
+      badgeTextColor: stats.categories > 0 ? '#DB2777' : '#16A34A',
     },
   ];
 
-  const quickActions = [
-    { 
-      label: 'Manage Inventory', 
-      description: 'Update stock levels',
-      icon: Package, 
-      color: '#7C3AED',
-      lightBg: '#F3E8FF',
-    },
-    { 
-      label: 'Manage Cart', 
-      description: 'View active carts',
-      icon: ShoppingCart, 
-      color: '#7C3AED',
-      lightBg: '#F3E8FF',
-    },
-    { 
-      label: 'View Purchases', 
-      description: 'Track order history',
-      icon: TrendingUp, 
-      color: '#7C3AED',
-      lightBg: '#F3E8FF',
-    },
-  ];
 
-  // Note: Removed authLoading check - UI loads first, data loads asynchronously
+  // Show loading state while auth is being checked
+  if (authLoading) {
+    return (
+      <View style={styles.container}>
+        <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+        <View style={styles.header}>
+          <View style={styles.headerLeft}>
+            <Text style={styles.headerTitle}>Dashboard</Text>
+            <Text style={styles.headerSubtitle}>Loading...</Text>
+          </View>
+        </View>
+        <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+          <ActivityIndicator size="large" color="#7C3AED" />
+          <Text style={[styles.emptyStateTitle, { marginTop: 16 }]}>Loading dashboard...</Text>
+        </View>
+      </View>
+    );
+  }
 
-  // Show error state if user is not available
+  // Show error state if user is not available (only after loading is complete)
   if (!user) {
     return (
       <View style={styles.container}>
@@ -458,371 +521,395 @@ export default function SellerDashboard() {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
-        {/* Purple Header with Rounded Bottom */}
-        <View style={styles.header}>
-          <View style={styles.headerLeft}>
-            <Text style={styles.headerTitle}>Dashboard</Text>
-            <Text style={styles.headerSubtitle}>
-              {store ? store.name : 'My Store'}
-            </Text>
+      
+      {/* Purple Header with Rounded Bottom */}
+      <View style={styles.header}>
+        <View style={styles.headerLeft}>
+          <Text style={styles.headerTitle}>Dashboard</Text>
+          <Text style={styles.headerSubtitle}>
+            {store ? store.name : 'My Store'}
+          </Text>
+        </View>
+        <View style={styles.headerRight}>
+          <TouchableOpacity 
+            style={styles.notificationBtn}
+            onPress={() => navigation.navigate("AppTabs", { screen: "alerts" })}
+          >
+            <Bell size={22} color="#FFFFFF" strokeWidth={2} />
+            {(stats.outOfStock > 0 || stats.lowStock > 0) && (
+              <View style={styles.notificationDot} />
+            )}
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.profileBtn} onPress={() => navigation.navigate("AppTabs", { screen: "profile" })}>
+            <User size={20} color="#7C3AED" strokeWidth={2} />
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Error Banner */}
+      {error && (
+        <View style={styles.errorBanner}>
+          <Text style={styles.errorText}>⚠️ {error}</Text>
+          <TouchableOpacity onPress={() => fetchDashboardData()}>
+            <Text style={styles.retryText}>Retry</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      <ScrollView 
+        style={styles.scrollView}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+        refreshControl={
+          <RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} colors={['#8B5CF6']} />
+        }
+        onScrollBeginDrag={() => setSelectedProductDropdown(null)}
+      >
+        {/* Show inline loader at top if loading */}
+        {isLoading && (
+          <InlineLoader message="Loading dashboard data..." />
+        )}
+        
+        {/* Inventory Overview */}
+        <View style={styles.section}>
+          <Text style={styles.pageTitle}>Inventory Overview</Text>
+
+          {/* Inventory Stats - All White Cards */}
+          <View style={styles.statsGrid}>
+          {/* Total Products Card */}
+          <View style={styles.statCard}>
+            <View style={[styles.iconContainer, { backgroundColor: inventoryStats[0].lightBg }]}>
+              <Feather name={inventoryStats[0].icon as any} size={24} color={inventoryStats[0].color} />
+            </View>
+            <Text style={styles.statNumber}>{inventoryStats[0].value}</Text>
+            <Text style={styles.statLabel}>{inventoryStats[0].label}</Text>
+            <View style={[styles.badge, { backgroundColor: inventoryStats[0].badgeColor }]}>
+              <Text style={[styles.badgeText, { color: inventoryStats[0].badgeTextColor }]}>
+                {inventoryStats[0].trend}
+              </Text>
+            </View>
           </View>
-          <View style={styles.headerRight}>
-            <TouchableOpacity 
-              style={styles.notificationBtn}
-              onPress={() => navigation.navigate("AppTabs", { screen: "alerts" })}
-            >
-              <Bell size={22} color="#FFFFFF" strokeWidth={2} />
-              {(stats.outOfStock > 0 || stats.lowStock > 0) && (
-                <View style={styles.notificationDot} />
-              )}
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.profileBtn} onPress={() => navigation.navigate("AppTabs", { screen: "profile" })}>
-              <User size={20} color="#7C3AED" strokeWidth={2} />
-            </TouchableOpacity>
+
+          {/* Out of Stock Card */}
+          <View style={styles.statCard}>
+            <View style={[styles.iconContainer, { backgroundColor: inventoryStats[1].lightBg }]}>
+              <Feather name={inventoryStats[1].icon as any} size={24} color={inventoryStats[1].color} />
+            </View>
+            <Text style={styles.statNumber}>{inventoryStats[1].value}</Text>
+            <Text style={styles.statLabel}>{inventoryStats[1].label}</Text>
+            <View style={[styles.badge, { backgroundColor: inventoryStats[1].badgeColor }]}>
+              <Text style={[styles.badgeText, { color: inventoryStats[1].badgeTextColor }]}>
+                {inventoryStats[1].trend}
+              </Text>
+            </View>
           </View>
         </View>
 
-        {/* Error Banner */}
-        {error && (
-          <View style={styles.errorBanner}>
-            <Text style={styles.errorText}>⚠️ {error}</Text>
-            <TouchableOpacity onPress={() => fetchDashboardData()}>
-              <Text style={styles.retryText}>Retry</Text>
+        <View style={styles.statsGrid}>
+          {/* Low Stock Card */}
+          <View style={styles.statCard}>
+            <View style={[styles.iconContainer, { backgroundColor: inventoryStats[2].lightBg }]}>
+              <Feather name={inventoryStats[2].icon as any} size={24} color={inventoryStats[2].color} />
+            </View>
+            <Text style={styles.statNumber}>{inventoryStats[2].value}</Text>
+            <Text style={styles.statLabel}>{inventoryStats[2].label}</Text>
+            <View style={[styles.badge, { backgroundColor: inventoryStats[2].badgeColor }]}>
+              <Text style={[styles.badgeText, { color: inventoryStats[2].badgeTextColor }]}>
+                {inventoryStats[2].trend}
+              </Text>
+            </View>
+          </View>
+
+          {/* Categories Card */}
+          <View style={styles.statCard}>
+            <View style={[styles.iconContainer, { backgroundColor: inventoryStats[3].lightBg }]}>
+              <Feather name={inventoryStats[3].icon as any} size={24} color={inventoryStats[3].color} />
+            </View>
+            <Text style={styles.statNumber}>{inventoryStats[3].value}</Text>
+            <Text style={styles.statLabel}>{inventoryStats[3].label}</Text>
+            <View style={[styles.badge, { backgroundColor: inventoryStats[3].badgeColor }]}>
+              <Text style={[styles.badgeText, { color: inventoryStats[3].badgeTextColor }]}>
+                {inventoryStats[3].trend}
+              </Text>
+            </View>
+          </View>
+        </View>
+        </View>
+
+        {/* New Products Section */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <View style={styles.sectionTitleRow}>
+              <View style={styles.newBadge}>
+                <Feather name="star" size={12} color="#8B5CF6" />
+                <Text style={styles.newBadgeText}>NEW</Text>
+              </View>
+              <Text style={styles.sectionTitle}>New Products</Text>
+            </View>
+            {newProducts.length > 4 && (
+              <TouchableOpacity onPress={() => setShowAllProductsModal(true)}>
+                <Text style={styles.viewAllText}>View All →</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {newProducts.length === 0 ? (
+            <View style={styles.emptyProductsCard}>
+              <Package size={32} color="#9CA3AF" strokeWidth={1.5} />
+              <Text style={styles.emptyProductsText}>No new products available</Text>
+            </View>
+          ) : (
+            <ScrollView 
+              horizontal 
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.productsContainer}
+            >
+              {newProducts.slice(0, 4).map((product, index) => (
+                <View key={product._id} style={styles.productCard}>
+                  {product.tag === 'new' && (
+                    <View style={styles.productNewBadge}>
+                      <Feather name="star" size={10} color="#FFFFFF" />
+                      <Text style={styles.productNewText}>NEW</Text>
+                    </View>
+                  )}
+                  
+                  <LinearGradient
+                    colors={['#F3E8FF', '#EDE9FE']}
+                    style={styles.productImageContainer}
+                  >
+                    <Feather name="box" size={40} color="#8B5CF6" />
+                  </LinearGradient>
+                  
+                  <View style={styles.productInfo}>
+                    <Text style={styles.productName} numberOfLines={2}>
+                      {product.name || 'Unnamed Product'}
+                    </Text>
+                    <View style={styles.productMeta}>
+                      <View style={styles.categoryBadge}>
+                        <Feather name="tag" size={12} color="#8B5CF6" />
+                        <Text style={styles.productCategory} numberOfLines={1}>
+                          {product.category || 'Uncategorized'}
+                        </Text>
+                      </View>
+                      {product.brand && (
+                        <Text style={styles.productStock} numberOfLines={1}>
+                          {product.brand}
+                        </Text>
+                      )}
+                    </View>
+                  </View>
+
+                  <View style={styles.productActions}>
+                    <TouchableOpacity 
+                      style={styles.primaryActionButton}
+                      onPress={() => handleAddToInventory(product)}
+                      disabled={isAddingProduct}
+                    >
+                      <Feather name="plus-circle" size={18} color="#FFFFFF" />
+                      <Text style={styles.primaryActionText}>Add to Inventory</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity 
+                      style={styles.secondaryActionButton}
+                      onPress={() => handleAddToCart(product)}
+                      disabled={isAddingProduct}
+                    >
+                      <Feather name="shopping-cart" size={18} color="#8B5CF6" />
+                      <Feather name="plus" size={12} color="#8B5CF6" style={{ position: 'absolute', top: 8, right: 8 }} />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ))}
+            </ScrollView>
+          )}
+        </View>
+
+        {/* Special Offer Banner with Pattern */}
+        <View style={styles.section}>
+          <View style={styles.offerWrapper}>
+          <LinearGradient
+            colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.offerCard}
+          >
+            {/* Pattern Circles */}
+            <View style={[styles.patternCircle, { top: -30, right: -30, width: 120, height: 120 }]} />
+            <View style={[styles.patternCircle, { bottom: -20, left: -20, width: 80, height: 80 }]} />
+            <View style={[styles.patternCircle, { top: 40, right: 30, width: 60, height: 60 }]} />
+            
+            <View style={styles.offerContent}>
+              <View style={styles.offerBadge}>
+                <Feather name="zap" size={12} color="#FBBF24" />
+                <Text style={styles.offerBadgeText}>SPECIAL OFFER</Text>
+              </View>
+              <Text style={styles.offerTitle}>Bulk Order Discount</Text>
+              <Text style={styles.offerDescription}>
+                Save up to 35% on bulk inventory orders. Free shipping on orders above $500.
+              </Text>
+              <View style={styles.offerFooter}>
+                <View style={styles.discountBadge}>
+                  <Text style={styles.discountText}>35% OFF</Text>
+                </View>
+                <TouchableOpacity style={styles.learnMoreButton}>
+                  <Text style={styles.learnMoreText}>Learn More</Text>
+                  <Feather name="arrow-right" size={16} color="#8B5CF6" />
+                </TouchableOpacity>
+              </View>
+            </View>
+          </LinearGradient>
+          </View>
+        </View>
+
+        {/* Quick Actions */}
+        <View style={styles.section}>
+          <Text style={styles.quickSectionTitle}>Quick Actions</Text>
+          
+          <TouchableOpacity 
+            style={styles.actionCard}
+            onPress={() => navigation.navigate("AppTabs", { screen: "inventory" })}
+          >
+            <View style={[styles.actionIcon, { backgroundColor: '#EDE9FE' }]}>
+              <Feather name="package" size={22} color="#8B5CF6" />
+            </View>
+            <View style={styles.actionContent}>
+              <Text style={styles.actionTitle}>Manage Inventory</Text>
+              <Text style={styles.actionSubtitle}>Update stock levels</Text>
+            </View>
+            <Feather name="chevron-right" size={20} color="#D1D5DB" />
+          </TouchableOpacity>
+
+          <TouchableOpacity 
+            style={styles.actionCard}
+            onPress={() => navigation.navigate("AppTabs", { screen: "cart" })}
+          >
+            <View style={[styles.actionIcon, { backgroundColor: '#DBEAFE' }]}>
+              <Feather name="shopping-cart" size={22} color="#3B82F6" />
+            </View>
+            <View style={styles.actionContent}>
+              <Text style={styles.actionTitle}>Manage Cart</Text>
+              <Text style={styles.actionSubtitle}>View active carts</Text>
+            </View>
+            <Feather name="chevron-right" size={20} color="#D1D5DB" />
+          </TouchableOpacity>
+
+          <TouchableOpacity 
+            style={styles.actionCard}
+            onPress={() => navigation.navigate("AppTabs", { screen: "purchase-history" })}
+          >
+            <View style={[styles.actionIcon, { backgroundColor: '#FCE7F3' }]}>
+              <Feather name="trending-up" size={22} color="#EC4899" />
+            </View>
+            <View style={styles.actionContent}>
+              <Text style={styles.actionTitle}>View Purchases</Text>
+              <Text style={styles.actionSubtitle}>Track order history</Text>
+            </View>
+            <Feather name="chevron-right" size={20} color="#D1D5DB" />
+          </TouchableOpacity>
+        </View>
+
+        <View style={{ height: 40 }} />
+      </ScrollView>
+
+      {/* View All Products Modal */}
+      <Modal
+        visible={showAllProductsModal}
+        animationType="slide"
+        transparent={false}
+        onRequestClose={() => setShowAllProductsModal(false)}
+      >
+        <View style={styles.modalContainer}>
+          <View style={styles.modalHeader}>
+            <View style={styles.modalHeaderLeft}>
+              <View style={styles.newBadge}>
+                <Feather name="star" size={12} color="#8B5CF6" />
+                <Text style={styles.newBadgeText}>NEW</Text>
+              </View>
+              <Text style={styles.modalTitle}>All New Products</Text>
+            </View>
+            <TouchableOpacity
+              onPress={() => {
+                setShowAllProductsModal(false);
+                setSelectedProductDropdown(null);
+              }}
+              style={styles.modalCloseButton}
+            >
+              <Feather name="x" size={24} color="#6B7280" />
             </TouchableOpacity>
           </View>
-        )}
 
-        <ScrollView 
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}
-          refreshControl={
-            <RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} colors={['#7C3AED']} />
-          }
-          onScrollBeginDrag={() => setSelectedProductDropdown(null)}
-        >
-          {/* Show inline loader at top if loading */}
-          {isLoading && (
-            <InlineLoader message="Loading dashboard data..." />
-          )}
-          
-          {/* Inventory Overview */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Inventory Overview</Text>
-            
-            <View style={styles.statsGrid}>
-              {inventoryStats.map((stat, index) => {
-                const IconComponent = stat.icon;
-                return (
-                  <TouchableOpacity 
-                    key={index} 
-                    style={styles.statCard}
-                    activeOpacity={0.7}
-                  >
-                    <View style={styles.statTop}>
-                      <View style={[styles.iconWrapper, { backgroundColor: stat.lightBg }]}>
-                        <IconComponent size={22} color={stat.color} strokeWidth={2} />
-                      </View>
-                    </View>
-                    
-                    <Text style={styles.statValue}>{stat.value}</Text>
-                    <Text style={styles.statLabel}>{stat.label}</Text>
-                    
-                    <View style={styles.statFooter}>
-                      <Text style={[styles.statTrend, { color: stat.color }]}>
-                        {stat.trend}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-
-          {/* New Products Arrived */}
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <View style={styles.sectionHeaderLeft}>
-                <View style={styles.newBadge}>
-                  <Tag size={14} color="#FFFFFF" strokeWidth={2.5} />
-                  <Text style={styles.newBadgeText}>NEW</Text>
-                </View>
-                <Text style={[styles.sectionTitle, { marginBottom: 0 }]}>New Products Arrived</Text>
-              </View>
-              {newProducts.length > 4 && (
-                <TouchableOpacity
-                  onPress={() => setShowAllProductsModal(true)}
-                  style={styles.viewAllButton}
-                >
-                  <Text style={styles.viewAllButtonText}>View All</Text>
-                  <ChevronRight size={16} color="#7C3AED" />
-                </TouchableOpacity>
-              )}
-            </View>
-
+          <ScrollView
+            style={styles.modalContent}
+            contentContainerStyle={styles.modalContentContainer}
+            showsVerticalScrollIndicator={true}
+            onScrollBeginDrag={() => setSelectedProductDropdown(null)}
+          >
             {newProducts.length === 0 ? (
               <View style={styles.emptyProductsCard}>
                 <Package size={32} color="#9CA3AF" strokeWidth={1.5} />
                 <Text style={styles.emptyProductsText}>No new products available</Text>
               </View>
             ) : (
-              <View style={styles.productsGrid}>
-                {newProducts.slice(0, 4).map((product, index) => (
-                  <View 
-                    key={product._id} 
-                    style={[
-                      styles.productCard,
-                      selectedProductDropdown === product._id && { zIndex: 10000 }
-                    ]}
-                  >
-                    <View style={styles.productCardHeader}>
-                      <View style={styles.productIconWrapper}>
-                        <Package size={20} color="#7C3AED" strokeWidth={2} />
+              <View style={styles.modalProductsGrid}>
+                {newProducts.map((product) => (
+                  <View key={product._id} style={styles.modalProductCard}>
+                    {product.tag === 'new' && (
+                      <View style={styles.productNewBadge}>
+                        <Feather name="star" size={10} color="#FFFFFF" />
+                        <Text style={styles.productNewText}>NEW</Text>
                       </View>
-                      <View style={styles.newProductTag}>
-                        <Text style={styles.newProductTagText}>NEW</Text>
-                      </View>
-                    </View>
-                    <View style={styles.productCardBody}>
-                      <Text style={styles.productCardName} numberOfLines={2}>
+                    )}
+                    
+                    <LinearGradient
+                      colors={['#F3E8FF', '#EDE9FE']}
+                      style={styles.productImageContainer}
+                    >
+                      <Feather name="box" size={40} color="#8B5CF6" />
+                    </LinearGradient>
+                    
+                    <View style={styles.productInfo}>
+                      <Text style={styles.productName} numberOfLines={2}>
                         {product.name || 'Unnamed Product'}
                       </Text>
-                      <Text style={styles.productCardCategory} numberOfLines={1}>
-                        {product.category || 'Uncategorized'}
-                      </Text>
-                      {product.brand && (
-                        <Text style={styles.productCardBrand} numberOfLines={1}>
-                          {product.brand}
-                        </Text>
-                      )}
-                    </View>
-                    <View style={styles.productCardFooter}>
-                      <View style={styles.productActionContainer}>
-                        <TouchableOpacity
-                          style={styles.productActionButton}
-                          onPress={() => setSelectedProductDropdown(
-                            selectedProductDropdown === product._id ? null : product._id
-                          )}
-                          disabled={isAddingProduct}
-                        >
-                          <MoreVertical size={18} color="#7C3AED" />
-                        </TouchableOpacity>
-                        {selectedProductDropdown === product._id && (
-                          <View style={styles.productDropdown}>
-                            <TouchableOpacity
-                              style={styles.dropdownItem}
-                              onPress={() => {
-                                setSelectedProductDropdown(null);
-                                handleAddToInventory(product);
-                              }}
-                              disabled={isAddingProduct}
-                            >
-                              <Package size={16} color="#7C3AED" />
-                              <Text style={styles.dropdownItemText}>Add to Inventory</Text>
-                            </TouchableOpacity>
-                            <View style={styles.dropdownDivider} />
-                            <TouchableOpacity
-                              style={styles.dropdownItem}
-                              onPress={() => {
-                                setSelectedProductDropdown(null);
-                                handleAddToCart(product);
-                              }}
-                              disabled={isAddingProduct}
-                            >
-                              <ShoppingCart size={16} color="#7C3AED" />
-                              <Text style={styles.dropdownItemText}>Add to Cart</Text>
-                            </TouchableOpacity>
-                          </View>
+                      <View style={styles.productMeta}>
+                        <View style={styles.categoryBadge}>
+                          <Feather name="tag" size={12} color="#8B5CF6" />
+                          <Text style={styles.productCategory} numberOfLines={1}>
+                            {product.category || 'Uncategorized'}
+                          </Text>
+                        </View>
+                        {product.brand && (
+                          <Text style={styles.productStock} numberOfLines={1}>
+                            {product.brand}
+                          </Text>
                         )}
                       </View>
+                    </View>
+
+                    <View style={styles.productActions}>
+                      <TouchableOpacity 
+                        style={styles.primaryActionButton}
+                        onPress={() => handleAddToInventory(product)}
+                        disabled={isAddingProduct}
+                      >
+                        <Feather name="plus-circle" size={18} color="#FFFFFF" />
+                        <Text style={styles.primaryActionText}>Add to Inventory</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity 
+                        style={styles.secondaryActionButton}
+                        onPress={() => handleAddToCart(product)}
+                        disabled={isAddingProduct}
+                      >
+                        <Feather name="shopping-cart" size={18} color="#8B5CF6" />
+                        <Feather name="plus" size={12} color="#8B5CF6" style={{ position: 'absolute', top: 8, right: 8 }} />
+                      </TouchableOpacity>
                     </View>
                   </View>
                 ))}
               </View>
             )}
-          </View>
-
-          {/* Promotional Banner */}
-          <View style={styles.section}>
-            <TouchableOpacity style={styles.promoBanner} activeOpacity={0.9}>
-              <View style={styles.promoContent}>
-                <View style={styles.promoBadge}>
-                  <Tag size={14} color="#7C3AED" strokeWidth={2.5} />
-                  <Text style={styles.promoBadgeText}>SPECIAL OFFER</Text>
-                </View>
-                
-                <Text style={styles.promoTitle}>Bulk Order Discount</Text>
-                <Text style={styles.promoDescription}>
-                  Save up to 35% on bulk inventory orders. Free shipping on orders above $500.
-                </Text>
-                
-                <View style={styles.promoFooter}>
-                  <View style={styles.promoDiscount}>
-                    <Text style={styles.promoDiscountText}>35% OFF</Text>
-                  </View>
-                  <View style={styles.promoButton}>
-                    <Text style={styles.promoButtonText}>Learn More</Text>
-                    <ArrowUpRight size={16} color="#FFFFFF" strokeWidth={2.5} />
-                  </View>
-                </View>
-              </View>
-              
-              <View style={styles.promoDecoration}>
-                <View style={styles.promoCircle1} />
-                <View style={styles.promoCircle2} />
-              </View>
-            </TouchableOpacity>
-          </View>
-
-          {/* Quick Actions */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Quick Actions</Text>
-            
-            <View style={styles.actionsContainer}>
-              {quickActions.map((action, index) => {
-                const IconComponent = action.icon;
-                const handlePress = () => {
-                  if (action.label === 'Manage Inventory') {
-                    navigation.navigate("AppTabs", { screen: "inventory" });
-                  } else if (action.label === 'Manage Cart') {
-                    navigation.navigate("AppTabs", { screen: "cart" });
-                  } else if (action.label === 'View Purchases') {
-                    navigation.navigate("AppTabs", { screen: "purchase-history" });
-                  }
-                };
-                return (
-                  <TouchableOpacity 
-                    key={index} 
-                    style={styles.actionCard}
-                    activeOpacity={0.7}
-                    onPress={handlePress}
-                  >
-                    <View style={[styles.actionIcon, { backgroundColor: action.lightBg }]}>
-                      <IconComponent size={24} color={action.color} strokeWidth={2} />
-                    </View>
-                    <View style={styles.actionContent}>
-                      <Text style={styles.actionLabel}>{action.label}</Text>
-                      <Text style={styles.actionDescription}>{action.description}</Text>
-                    </View>
-                    <ChevronRight size={20} color="#D1D5DB" strokeWidth={2} />
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-
-          <View style={{ height: 20 }} />
-        </ScrollView>
-
-        {/* View All Products Modal */}
-        <Modal
-          visible={showAllProductsModal}
-          animationType="slide"
-          transparent={false}
-          onRequestClose={() => setShowAllProductsModal(false)}
-        >
-          <View style={styles.modalContainer}>
-            <View style={styles.modalHeader}>
-              <View style={styles.modalHeaderLeft}>
-                <View style={styles.newBadge}>
-                  <Tag size={14} color="#FFFFFF" strokeWidth={2.5} />
-                  <Text style={styles.newBadgeText}>NEW</Text>
-                </View>
-                <Text style={styles.modalTitle}>All New Products</Text>
-              </View>
-              <TouchableOpacity
-                onPress={() => {
-                  setShowAllProductsModal(false);
-                  setSelectedProductDropdown(null);
-                }}
-                style={styles.modalCloseButton}
-              >
-                <X size={24} color="#6B7280" />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView
-              style={styles.modalContent}
-              contentContainerStyle={styles.modalContentContainer}
-              showsVerticalScrollIndicator={true}
-              onScrollBeginDrag={() => setSelectedProductDropdown(null)}
-            >
-              {newProducts.length === 0 ? (
-                <View style={styles.emptyProductsCard}>
-                  <Package size={32} color="#9CA3AF" strokeWidth={1.5} />
-                  <Text style={styles.emptyProductsText}>No new products available</Text>
-                </View>
-              ) : (
-                <View style={styles.modalProductsGrid}>
-                  {newProducts.map((product) => (
-                    <View 
-                      key={product._id} 
-                      style={[
-                        styles.modalProductCard,
-                        selectedProductDropdown === product._id && { zIndex: 10000 }
-                      ]}
-                    >
-                      <View style={styles.productCardHeader}>
-                        <View style={styles.productIconWrapper}>
-                          <Package size={20} color="#7C3AED" strokeWidth={2} />
-                        </View>
-                        <View style={styles.newProductTag}>
-                          <Text style={styles.newProductTagText}>NEW</Text>
-                        </View>
-                      </View>
-                      <View style={styles.productCardBody}>
-                        <Text style={styles.productCardName} numberOfLines={2}>
-                          {product.name || 'Unnamed Product'}
-                        </Text>
-                        <Text style={styles.productCardCategory} numberOfLines={1}>
-                          {product.category || 'Uncategorized'}
-                        </Text>
-                        {product.brand && (
-                          <Text style={styles.productCardBrand} numberOfLines={1}>
-                            {product.brand}
-                          </Text>
-                        )}
-                      </View>
-                      <View style={styles.productCardFooter}>
-                        <View style={styles.productActionContainer}>
-                          <TouchableOpacity
-                            style={styles.productActionButton}
-                            onPress={() => setSelectedProductDropdown(
-                              selectedProductDropdown === product._id ? null : product._id
-                            )}
-                            disabled={isAddingProduct}
-                          >
-                            <MoreVertical size={18} color="#7C3AED" />
-                          </TouchableOpacity>
-                          {selectedProductDropdown === product._id && (
-                            <View style={styles.productDropdown}>
-                              <TouchableOpacity
-                                style={styles.dropdownItem}
-                                onPress={() => handleAddToInventory(product)}
-                                disabled={isAddingProduct}
-                              >
-                                <Package size={16} color="#7C3AED" />
-                                <Text style={styles.dropdownItemText}>Add to Inventory</Text>
-                              </TouchableOpacity>
-                              <View style={styles.dropdownDivider} />
-                              <TouchableOpacity
-                                style={styles.dropdownItem}
-                                onPress={() => handleAddToCart(product)}
-                                disabled={isAddingProduct}
-                              >
-                                <ShoppingCart size={16} color="#7C3AED" />
-                                <Text style={styles.dropdownItemText}>Add to Cart</Text>
-                              </TouchableOpacity>
-                            </View>
-                          )}
-                        </View>
-                      </View>
-                    </View>
-                  ))}
-                </View>
-              )}
-            </ScrollView>
-          </View>
-        </Modal>
+          </ScrollView>
+        </View>
+      </Modal>
     </View>
   );
 }

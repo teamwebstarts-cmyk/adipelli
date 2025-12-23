@@ -11,7 +11,7 @@ const InventoryProductSchema = new Schema<_InventoryProduct>({
     ref: "Product",
     required: true,
   },
-  quantity: { 
+  quantity: {   
     type: Number, 
     default: 0, 
     required: true,

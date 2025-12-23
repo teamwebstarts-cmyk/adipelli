@@ -22,6 +22,7 @@ export interface IUser<_Id = string> {
   authType: AuthType;
   local?: { password: string };
   gmailRefreshToken?: string;
+  history?: _Id[];
   profile?: {
     address?: {
       street?: string;

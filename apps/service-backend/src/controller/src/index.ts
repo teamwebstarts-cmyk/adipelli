@@ -16,18 +16,23 @@ import { router as adCampaignRouter } from "./adCampaign";
 import { router as eventRouter } from "./event";
 import { router as notificationRouter } from "./notification";
 import { router as categoryRouter } from "./category"; // Import category router
-import { router as mapsRouter } from "./location";
+import { router as locationRouter } from "./location";
 import { router as uploadRouter } from "./upload"; // Import upload router
 import { setting } from "../../utils/src/setting";
 import { yesno } from "../../utils/src/misc";
+import { apiLimiter, authLimiter, passwordResetLimiter } from "../../middleware/src/rateLimiter";
+
 import {router as searchRouter} from "./search"
 
 const router = express.Router({ mergeParams: true });
 
-// Public routes
-router.use("/auth", authRouter);
-router.use("/session", sessionRouter);
-router.use("/password-reset", passwordResetRouter);
+// Apply general rate limiting to all routes
+router.use(apiLimiter);
+
+// Public routes with specific rate limiters
+router.use("/auth", authLimiter, authRouter);
+router.use("/session", authLimiter, sessionRouter);
+router.use("/password-reset", passwordResetLimiter, passwordResetRouter);
 
 // Self-registration route
 router.post("/users", json(registerUser));
@@ -73,9 +78,11 @@ router.use("/search", searchRouter);
 router.use("/categories", categoryRouter);  // Use category router
 
 
-router.use("/maps", mapsRouter);
+router.use("/location", locationRouter);
 
 // Protected upload routes
 router.use("/upload", uploadRouter); // Use upload router
+
+
 
 export { router };

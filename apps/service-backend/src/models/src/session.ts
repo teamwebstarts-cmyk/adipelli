@@ -9,7 +9,7 @@ const SessionSchema = new Schema<_Session>(
   {
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
     deviceId: { type: String },
-    jwtId: { type: String, required: true, unique: true },
+    jwtId: { type: String, required: true },
     lastSeenAt: { type: Date, default: Date.now },
   },
   { versionKey: false }

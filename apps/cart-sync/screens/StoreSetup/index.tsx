@@ -598,6 +598,8 @@ const StoreSetupWizard = () => {
           onChangeText={(text) => updateField("storeName", text)}
           placeholderTextColor="#9CA3AF"
           autoCapitalize="words"
+          blurOnSubmit={false}
+          returnKeyType="next"
         />
       </View>
 
@@ -641,6 +643,7 @@ const StoreSetupWizard = () => {
           numberOfLines={4}
           placeholderTextColor="#9CA3AF"
           autoCapitalize="sentences"
+          blurOnSubmit={false}
         />
       </View>
     </View>
@@ -667,6 +670,7 @@ const StoreSetupWizard = () => {
           numberOfLines={3}
           placeholderTextColor="#9CA3AF"
           autoCapitalize="words"
+          blurOnSubmit={false}
         />
       </View>
 
@@ -679,6 +683,8 @@ const StoreSetupWizard = () => {
           onChangeText={(text) => updateField("zipCode", text)}
           keyboardType="numeric"
           placeholderTextColor="#9CA3AF"
+          blurOnSubmit={false}
+          returnKeyType="next"
         />
       </View>
 
@@ -727,6 +733,8 @@ const StoreSetupWizard = () => {
             onChangeText={(text) => updateField("latitude", text)}
             keyboardType="decimal-pad"
             placeholderTextColor="#9CA3AF"
+            blurOnSubmit={false}
+            returnKeyType="next"
           />
         </View>
         <View style={styles.coordinateInput}>
@@ -738,6 +746,8 @@ const StoreSetupWizard = () => {
             onChangeText={(text) => updateField("longitude", text)}
             keyboardType="decimal-pad"
             placeholderTextColor="#9CA3AF"
+            blurOnSubmit={false}
+            returnKeyType="done"
           />
         </View>
       </View>

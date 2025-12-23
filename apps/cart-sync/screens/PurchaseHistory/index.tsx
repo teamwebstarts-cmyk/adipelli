@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -18,6 +18,7 @@ import { purchaseService } from '../../services';
 import { IPurchase, PurchaseStatus } from '@adipeli/shared-types/src/purchase';
 import { useAuth } from '../../hooks/useAuth';
 import { InlineLoader } from '../../components/LoadingIndicator';
+import { Package } from 'lucide-react-native';
 
 // Memoized Search Input Component to prevent re-renders and fix typing issues
 const SearchInput = React.memo(({ 
@@ -29,9 +30,15 @@ const SearchInput = React.memo(({
   onChangeText: (text: string) => void; 
   placeholder: string;
 }) => {
-  const handleChange = useCallback((text: string) => {
-    onChangeText(text);
+  // Use ref to avoid dependency on onChangeText which might change
+  const onChangeTextRef = useRef(onChangeText);
+  useEffect(() => {
+    onChangeTextRef.current = onChangeText;
   }, [onChangeText]);
+
+  const handleChange = useCallback((text: string) => {
+    onChangeTextRef.current(text);
+  }, []); // No dependencies - stable function
 
   return (
     <TextInput
@@ -43,13 +50,14 @@ const SearchInput = React.memo(({
       blurOnSubmit={false}
       autoCorrect={false}
       autoCapitalize="none"
+      returnKeyType="search"
     />
   );
 });
 
 export default function PurchaseHistory() {
   const navigation = useNavigation();
-  const { user, store } = useAuth();
+  const { user, store, isLoading: authLoading } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState<'all' | 'fulfilled' | 'created' | 'partial'>('all');
   const [selectedPurchase, setSelectedPurchase] = useState<any>(null);
@@ -97,28 +105,40 @@ export default function PurchaseHistory() {
     fetchPurchases(true);
   }, [fetchPurchases]);
 
-  // Initial check: if no store, immediately show empty state
+  // Initial check: if no store, show empty state only after auth loading is complete
   useEffect(() => {
-    if (!store?._id) {
+    if (!authLoading && !store?._id) {
       setPurchases([]);
       setIsLoading(false);
     }
-  }, [store?._id]);
+  }, [store?._id, authLoading]);
 
-  // Fetch purchases asynchronously when screen is focused
+  const hasLoadedDataRef = useRef(false);
+  const lastStoreIdRef = useRef<string | null>(null);
+
+  // Fetch purchases asynchronously when screen is focused (only if needed)
   useFocusEffect(
     useCallback(() => {
-      if (store?._id) {
+      if (authLoading) {
+        // Don't fetch if auth is still loading
+        return;
+      }
+      const currentStoreId = store?._id;
+      
+      // Only fetch if store changed or data hasn't been loaded yet
+      if (currentStoreId && (currentStoreId !== lastStoreIdRef.current || !hasLoadedDataRef.current)) {
+        lastStoreIdRef.current = currentStoreId;
         // Delay to show UI first
         setTimeout(() => {
           fetchPurchases();
+          hasLoadedDataRef.current = true;
         }, 100);
-      } else {
-        // If no store, immediately show empty state (no loading)
+      } else if (!currentStoreId) {
+        // If no store, show empty state (no loading) only after auth is loaded
         setPurchases([]);
         setIsLoading(false);
       }
-    }, [store?._id, fetchPurchases])
+    }, [store?._id, fetchPurchases, authLoading])
   );
 
   // Calculate stats from real data
@@ -185,23 +205,30 @@ export default function PurchaseHistory() {
     setModalVisible(true);
   };
 
-  // Loading state
-  if (isLoading && purchases.length === 0) {
+  // Loading state - show loader while auth is loading or data is loading
+  if (authLoading || (isLoading && purchases.length === 0)) {
     return (
       <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
         <View style={styles.header}>
           <View style={styles.headerContent}>
-            <TouchableOpacity 
+            {/* <TouchableOpacity 
               style={styles.backButton}
               onPress={() => navigation.goBack()}
             >
               <Ionicons name="arrow-back" size={24} color="#fff" />
-            </TouchableOpacity>
+            </TouchableOpacity> */}
             <View style={styles.headerLeft}>
               <Text style={styles.headerTitle}>Purchase History</Text>
               <Text style={styles.headerSubtitle}>Track all your purchases</Text>
             </View>
+
+            <TouchableOpacity 
+            style={styles.quickActionButton}
+            onPress={() => setSearchQuery('')}
+          >
+            <Package color="#FFF" size={24} />
+          </TouchableOpacity>
           </View>
         </View>
         <View style={styles.loadingContainer}>
@@ -219,16 +246,22 @@ export default function PurchaseHistory() {
       {/* Header */}
       <View style={styles.header}>
         <View style={styles.headerContent}>
-          <TouchableOpacity 
+          {/* <TouchableOpacity 
             style={styles.backButton}
             onPress={() => navigation.goBack()}
           >
             <Ionicons name="arrow-back" size={24} color="#fff" />
-          </TouchableOpacity>
+          </TouchableOpacity> */}
           <View style={styles.headerLeft}>
             <Text style={styles.headerTitle}>Purchase History</Text>
             <Text style={styles.headerSubtitle}>Track all your purchases</Text>
           </View>
+          <TouchableOpacity 
+            style={styles.quickActionButton}
+            onPress={() => setSearchQuery('')}
+          >
+            <Package color="#FFF" size={24} />
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -615,6 +648,14 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#E9D5FF',
     fontWeight: '500',
+  },
+  quickActionButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   content: {
     flex: 1,

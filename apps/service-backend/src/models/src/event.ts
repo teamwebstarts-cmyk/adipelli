@@ -12,12 +12,11 @@ const EventSchema = new Schema<_Event>(
       type: String,
       enum: [...EVENT_TYPES], // FIX: Spread tuple for Mongoose compatibility
       required: true,
-      index: true,
     },
     refId: { type: Schema.Types.ObjectId },
     userId: { type: Schema.Types.ObjectId, ref: "User", index: true },
     storeId: { type: Schema.Types.ObjectId, ref: "Store" },
-    createdAt: { type: Date, default: Date.now, index: true },
+    createdAt: { type: Date, default: Date.now },
     meta: { type: Map, of: String },
   },
   { versionKey: false }

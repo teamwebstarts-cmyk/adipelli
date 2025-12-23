@@ -27,8 +27,8 @@ const MetadataSchema = new Schema({
 const CartSchema: Schema<_Cart> = new Schema<_Cart>(
   {
     _id: { type: Schema.Types.ObjectId, auto: true },
-    ownerId: { type: Schema.Types.ObjectId, ref: "User", index: true },
-    storeId: { type: Schema.Types.ObjectId, ref: "Store", index: true },
+    ownerId: { type: Schema.Types.ObjectId, ref: "User" },
+    storeId: { type: Schema.Types.ObjectId, ref: "Store" },
     name: { type: String },
     items: { type: [CartItemSchema], default: [] },
     metadata: { type: MetadataSchema },

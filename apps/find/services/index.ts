@@ -16,6 +16,7 @@ import { CategoryService } from "./category"; // <-- newly added
 import {LocationService} from "./location"; // <-- newly added
 
 export * from "./utils";
+export { session } from "./sessionManager";
 
 // Define mount paths
 const userMountPath = "users";
@@ -28,7 +29,7 @@ const inventoryMountPath = "inventories"; // <-- matches backend router prefix (
 
 const categoryMountPath = "categories"; // <-- newly added
 const storeMountPath = "stores"; // <-- newly added
-const locationMountPath = "maps"; // <-- newly added
+const locationMountPath = "location"; // <-- newly added
 
 // Export APIs centrally
 

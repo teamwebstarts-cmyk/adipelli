@@ -4,9 +4,9 @@ import {IUser, AuthType} from "@adipeli/shared-types/src/user"
 export class User {
   constructor(private readonly mountPath: string) {}
 
-  //FIXME: change this to apiWithAuth when selfService is split from userService
+  // User registration is a public endpoint, so it uses apiWithoutAuth
+  // This allows new users to register without being authenticated
   async add(userDetails: { [key: string]: any }): Promise<{ user: IUser}> {
-    console.log("userDetails", userDetails)
     return await apiWithoutAuth.post(this.mountPath, {userDetails});
   }
   async bulkAdd(users:any): Promise<IUser[]> {

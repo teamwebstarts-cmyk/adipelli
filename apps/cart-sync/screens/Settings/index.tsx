@@ -186,7 +186,7 @@
 
 // export default SettingsScreen;
 
-import React, { useState, useEffect, ReactNode } from 'react';
+import React, { useState, ReactNode } from 'react';
 import {
   View,
   Text,
@@ -194,8 +194,6 @@ import {
   TouchableOpacity,
   StatusBar,
   Switch,
-  Modal,
-  TextInput,
 } from 'react-native';
 import {
   ChevronLeft,
@@ -255,8 +253,6 @@ const SettingsScreen = () => {
   const [pushNotifications, setPushNotifications] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
-  const [showDeleteConfirmModal, setShowDeleteConfirmModal] = useState(false);
-  const [deleteConfirmText, setDeleteConfirmText] = useState('');
 
   const handleLogout = async () => {
     // Show platform-native confirmation alert
@@ -379,34 +375,10 @@ const SettingsScreen = () => {
       return;
     }
 
-    // First step: Show modal asking user to type "DELETE"
-    setDeleteConfirmText('');
-    setShowDeleteConfirmModal(true);
-  };
-
-  const handleDeleteConfirmSubmit = () => {
-    // Check if user exists
-    if (!user?._id) {
-      Alert.alert('Error', 'User information not available');
-      setShowDeleteConfirmModal(false);
-      setDeleteConfirmText('');
-      return;
-    }
-
-    // Check if user typed "DELETE" correctly
-    if (deleteConfirmText.trim().toUpperCase() !== 'DELETE') {
-      Alert.alert('Invalid Input', 'Please type "DELETE" to confirm account deletion.');
-      return;
-    }
-
     // Store user ID for use in async callback
     const userId = user._id;
 
-    // Close the modal
-    setShowDeleteConfirmModal(false);
-    setDeleteConfirmText('');
-
-    // Second step: Show the existing confirmation alert
+    // Show confirmation alert
     Alert.alert(
       'Delete Account',
       'Are you sure you want to delete your account? This action cannot be undone.\n\nThis will permanently delete:\n• Your store\n• All inventory\n• All carts\n• All purchase history\n• Your account\n\nYour account will be completely removed from the system.',
@@ -675,58 +647,6 @@ const SettingsScreen = () => {
         <Text style={styles.versionText}>Version 1.2.0 (Build 45)</Text>
         <View style={styles.bottomSpacer} />
       </ScrollView>
-
-      {/* Delete Confirmation Modal */}
-      <Modal
-        visible={showDeleteConfirmModal}
-        transparent={true}
-        animationType="fade"
-        onRequestClose={() => {
-          setShowDeleteConfirmModal(false);
-          setDeleteConfirmText('');
-        }}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Confirm Account Deletion</Text>
-            <Text style={styles.modalMessage}>
-              To confirm that you want to delete your account, please type{' '}
-              <Text style={styles.deleteTextHighlight}>DELETE</Text> below:
-            </Text>
-            <TextInput
-              style={styles.modalInput}
-              placeholder="Type DELETE"
-              placeholderTextColor="#9CA3AF"
-              value={deleteConfirmText}
-              onChangeText={setDeleteConfirmText}
-              autoCapitalize="characters"
-              autoCorrect={false}
-            />
-            <View style={styles.modalButtons}>
-              <TouchableOpacity
-                style={[styles.modalButton, styles.modalButtonCancel]}
-                onPress={() => {
-                  setShowDeleteConfirmModal(false);
-                  setDeleteConfirmText('');
-                }}
-              >
-                <Text style={styles.modalButtonCancelText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  styles.modalButton,
-                  styles.modalButtonConfirm,
-                  deleteConfirmText.trim().toUpperCase() !== 'DELETE' && styles.modalButtonDisabled,
-                ]}
-                onPress={handleDeleteConfirmSubmit}
-                disabled={deleteConfirmText.trim().toUpperCase() !== 'DELETE'}
-              >
-                <Text style={styles.modalButtonConfirmText}>OK</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 };

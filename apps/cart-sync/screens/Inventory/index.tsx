@@ -1664,6 +1664,35 @@ const InventoryManagement = () => {
           </View>
         ) : (
           <View style={{ flex: 1 }}>
+            {/* Select All Button */}
+            <View style={styles.selectAllContainer}>
+              <TouchableOpacity
+                style={styles.selectAllButton}
+                onPress={() => {
+                  const allSelected = selectedProducts.size === categoryProducts.length;
+                  if (allSelected) {
+                    // Deselect all
+                    setSelectedProducts(new Set());
+                    setProductStockInputs({});
+                  } else {
+                    // Select all
+                    const allProductIds = new Set(categoryProducts.map(p => p._id as string));
+                    setSelectedProducts(allProductIds);
+                    // Set default quantity of 1 for all products
+                    const defaultInputs: { [key: string]: string } = {};
+                    categoryProducts.forEach(product => {
+                      defaultInputs[product._id as string] = '1';
+                    });
+                    setProductStockInputs(defaultInputs);
+                  }
+                }}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.selectAllButtonText}>
+                  {selectedProducts.size === categoryProducts.length ? 'Deselect All' : 'Select All'}
+                </Text>
+              </TouchableOpacity>
+            </View>
             <ScrollView 
               style={{ flex: 1 }}
               showsVerticalScrollIndicator={true}

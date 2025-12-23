@@ -9,6 +9,8 @@ import {
   RefreshControl,
   Modal,
   Alert,
+  Dimensions,
+  StyleSheet,
 } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -30,6 +32,8 @@ import {
   Plus,
   Star,
   Zap,
+  Sparkles,
+  ArrowLeft,
 } from 'lucide-react-native';
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
@@ -46,6 +50,322 @@ import { useFeedback, handleApiError } from '../../components/FeedbackSystem';
 import { InlineLoader } from '../../components/LoadingIndicator';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { styles } from './styles';
+
+const { width } = Dimensions.get('window');
+const CARD_WIDTH = (width - 48) / 2;
+
+const ProductCard = ({ 
+  product, 
+  onAddToInventory, 
+  onAddToCart, 
+  isAddingProduct 
+}: { 
+  product: IProduct; 
+  onAddToInventory: (product: IProduct) => void;
+  onAddToCart: (product: IProduct) => void;
+  isAddingProduct: boolean;
+}) => (
+  <View style={[allNewProductsStyles.productCard, { width: CARD_WIDTH }]}>
+    <View style={allNewProductsStyles.newBadge}>
+      <Sparkles size={10} color="#FFFFFF" strokeWidth={3} />
+      <Text style={allNewProductsStyles.newBadgeText}>NEW</Text>
+    </View>
+    
+    <View style={allNewProductsStyles.productIconContainer}>
+      <View style={allNewProductsStyles.iconGradient}>
+        <Package size={38} color="#7C3AED" strokeWidth={2} />
+      </View>
+    </View>
+    
+    <View style={allNewProductsStyles.cardContent}>
+      <Text style={allNewProductsStyles.productTitle} numberOfLines={1}>
+        {product.name || 'Unnamed Product'}
+      </Text>
+      <View style={allNewProductsStyles.categoryRow}>
+        <View style={allNewProductsStyles.categoryDot} />
+        <Text style={allNewProductsStyles.categoryText}>
+          {product.category || 'Others'}
+        </Text>
+      </View>
+      <Text style={allNewProductsStyles.productPrice}>
+        {product.brand || product.description || ''}
+      </Text>
+    </View>
+    
+    <View style={allNewProductsStyles.buttonGroup}>
+      <TouchableOpacity 
+        style={allNewProductsStyles.inventoryButton} 
+        activeOpacity={0.7}
+        onPress={() => onAddToInventory(product)}
+        disabled={isAddingProduct}
+      >
+        <Text style={allNewProductsStyles.buttonText}>Add to Inventory</Text>
+      </TouchableOpacity>
+      
+      <TouchableOpacity 
+        style={allNewProductsStyles.cartButton} 
+        activeOpacity={0.7}
+        onPress={() => onAddToCart(product)}
+        disabled={isAddingProduct}
+      >
+        <Text style={allNewProductsStyles.cartButtonText}>Add to Cart</Text>
+      </TouchableOpacity>
+    </View>
+  </View>
+);
+
+const AllNewProductsModal = ({
+  products,
+  onClose,
+  onAddToInventory,
+  onAddToCart,
+  isAddingProduct,
+}: {
+  products: IProduct[];
+  onClose: () => void;
+  onAddToInventory: (product: IProduct) => void;
+  onAddToCart: (product: IProduct) => void;
+  isAddingProduct: boolean;
+}) => {
+  return (
+    <View style={allNewProductsStyles.container}>
+      <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+      
+      {/* Header */}
+      <View style={allNewProductsStyles.header}>
+        <View style={allNewProductsStyles.headerContent}>
+          <View style={allNewProductsStyles.headerRow}>
+            <TouchableOpacity 
+              style={allNewProductsStyles.backButton} 
+              activeOpacity={0.8}
+              onPress={onClose}
+            >
+              <ArrowLeft size={22} color="#FFFFFF" strokeWidth={2.5} />
+            </TouchableOpacity>
+            
+            <View style={allNewProductsStyles.headerTextContainer}>
+              <Text style={allNewProductsStyles.headerTitle}>All New Products</Text>
+              <Text style={allNewProductsStyles.headerSubtitle}>
+                {products.length} fresh items added today
+              </Text>
+            </View>
+          </View>
+        </View>
+      </View>
+
+      {/* Products Grid */}
+      <ScrollView 
+        style={allNewProductsStyles.scrollView}
+        contentContainerStyle={allNewProductsStyles.productsContainer}
+        showsVerticalScrollIndicator={false}
+      >
+        {products.length === 0 ? (
+          <View style={allNewProductsStyles.emptyState}>
+            <Package size={48} color="#9CA3AF" strokeWidth={1.5} />
+            <Text style={allNewProductsStyles.emptyStateText}>No new products available</Text>
+          </View>
+        ) : (
+          <View style={allNewProductsStyles.productsGrid}>
+            {products.map((product) => (
+              <ProductCard
+                key={product._id}
+                product={product}
+                onAddToInventory={onAddToInventory}
+                onAddToCart={onAddToCart}
+                isAddingProduct={isAddingProduct}
+              />
+            ))}
+          </View>
+        )}
+      </ScrollView>
+    </View>
+  );
+};
+
+const allNewProductsStyles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#F8F9FB',
+  },
+  header: {
+    backgroundColor: '#7C3AED',
+    paddingTop: 48,
+    paddingBottom: 20,
+    paddingHorizontal: 20,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+  },
+  headerContent: {
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 14,
+  },
+  backButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  headerTextContainer: {
+    flex: 1,
+  },
+  headerTitle: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    marginBottom: 4,
+    letterSpacing: -0.5,
+  },
+  headerSubtitle: {
+    fontSize: 14,
+    color: 'rgba(255, 255, 255, 0.85)',
+    fontWeight: '500',
+  },
+  scrollView: {
+    flex: 1,
+  },
+  productsContainer: {
+    padding: 16,
+    paddingTop: 24,
+    paddingBottom: 30,
+  },
+  productsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: 16,
+  },
+  productCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    padding: 16,
+    shadowColor: '#7C3AED',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 4,
+    borderWidth: 1,
+    borderColor: '#F3F4F6',
+  },
+  newBadge: {
+    position: 'absolute',
+    top: 14,
+    right: 14,
+    backgroundColor: '#10B981',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
+    zIndex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    shadowColor: '#10B981',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  newBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+  productIconContainer: {
+    width: '100%',
+    height: 100,
+    marginBottom: 14,
+    marginTop: 6,
+  },
+  iconGradient: {
+    width: '100%',
+    height: '100%',
+    backgroundColor: '#FAF5FF',
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: '#F3E8FF',
+  },
+  cardContent: {
+    marginBottom: 14,
+  },
+  productTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#1F2937',
+    marginBottom: 8,
+    letterSpacing: 0.3,
+  },
+  categoryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  categoryDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#7C3AED',
+    marginRight: 6,
+  },
+  categoryText: {
+    fontSize: 12,
+    color: '#7C3AED',
+    fontWeight: '600',
+  },
+  productPrice: {
+    fontSize: 18,
+    color: '#1F2937',
+    fontWeight: '800',
+  },
+  buttonGroup: {
+    gap: 8,
+  },
+  inventoryButton: {
+    backgroundColor: '#7C3AED',
+    paddingVertical: 10,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  buttonText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  cartButton: {
+    backgroundColor: '#FFFFFF',
+    paddingVertical: 10,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  cartButtonText: {
+    color: '#6B7280',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  emptyState: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 60,
+  },
+  emptyStateText: {
+    fontSize: 16,
+    color: '#6B7280',
+    marginTop: 16,
+    fontWeight: '500',
+  },
+});
 
 export default function SellerDashboard() {
   const feedback = useFeedback();
@@ -805,98 +1125,16 @@ export default function SellerDashboard() {
         transparent={false}
         onRequestClose={() => setShowAllProductsModal(false)}
       >
-        <View style={styles.modalContainer}>
-          <View style={styles.modalHeader}>
-            <View style={styles.modalHeaderLeft}>
-              <View style={styles.newBadge}>
-                <Feather name="star" size={12} color="#8B5CF6" />
-                <Text style={styles.newBadgeText}>NEW</Text>
-              </View>
-              <Text style={styles.modalTitle}>All New Products</Text>
-            </View>
-            <TouchableOpacity
-              onPress={() => {
-                setShowAllProductsModal(false);
-                setSelectedProductDropdown(null);
-              }}
-              style={styles.modalCloseButton}
-            >
-              <Feather name="x" size={24} color="#6B7280" />
-            </TouchableOpacity>
-          </View>
-
-          <ScrollView
-            style={styles.modalContent}
-            contentContainerStyle={styles.modalContentContainer}
-            showsVerticalScrollIndicator={true}
-            onScrollBeginDrag={() => setSelectedProductDropdown(null)}
-          >
-            {newProducts.length === 0 ? (
-              <View style={styles.emptyProductsCard}>
-                <Package size={32} color="#9CA3AF" strokeWidth={1.5} />
-                <Text style={styles.emptyProductsText}>No new products available</Text>
-              </View>
-            ) : (
-              <View style={styles.modalProductsGrid}>
-                {newProducts.map((product) => (
-                  <View key={product._id} style={styles.modalProductCard}>
-                    {product.tag === 'new' && (
-                      <View style={styles.productNewBadge}>
-                        <Feather name="star" size={10} color="#FFFFFF" />
-                        <Text style={styles.productNewText}>NEW</Text>
-                      </View>
-                    )}
-                    
-                    <LinearGradient
-                      colors={['#F3E8FF', '#EDE9FE']}
-                      style={styles.productImageContainer}
-                    >
-                      <Feather name="box" size={40} color="#8B5CF6" />
-                    </LinearGradient>
-                    
-                    <View style={styles.productInfo}>
-                      <Text style={styles.productName} numberOfLines={2}>
-                        {product.name || 'Unnamed Product'}
-                      </Text>
-                      <View style={styles.productMeta}>
-                        <View style={styles.categoryBadge}>
-                          <Feather name="tag" size={12} color="#8B5CF6" />
-                          <Text style={styles.productCategory} numberOfLines={1}>
-                            {product.category || 'Uncategorized'}
-                          </Text>
-                        </View>
-                        {product.brand && (
-                          <Text style={styles.productStock} numberOfLines={1}>
-                            {product.brand}
-                          </Text>
-                        )}
-                      </View>
-                    </View>
-
-                    <View style={styles.productActions}>
-                      <TouchableOpacity 
-                        style={styles.primaryActionButton}
-                        onPress={() => handleAddToInventory(product)}
-                        disabled={isAddingProduct}
-                      >
-                        <Feather name="plus-circle" size={18} color="#FFFFFF" />
-                        <Text style={styles.primaryActionText}>Add to Inventory</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity 
-                        style={styles.secondaryActionButton}
-                        onPress={() => handleAddToCart(product)}
-                        disabled={isAddingProduct}
-                      >
-                        <Feather name="shopping-cart" size={18} color="#8B5CF6" />
-                        <Feather name="plus" size={12} color="#8B5CF6" style={{ position: 'absolute', top: 8, right: 8 }} />
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                ))}
-              </View>
-            )}
-          </ScrollView>
-        </View>
+        <AllNewProductsModal
+          products={newProducts}
+          onClose={() => {
+            setShowAllProductsModal(false);
+            setSelectedProductDropdown(null);
+          }}
+          onAddToInventory={handleAddToInventory}
+          onAddToCart={handleAddToCart}
+          isAddingProduct={isAddingProduct}
+        />
       </Modal>
     </View>
   );

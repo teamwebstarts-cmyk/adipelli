@@ -1,0 +1,94 @@
+.page {
+    padding: 28px;
+    background: var(--bg-page);
+    min-height: 100vh;
+    font-family: var(--font-sans);
+}
+
+.filters {
+    padding: 20px;
+    border-bottom: 1px solid #f1f5f9;
+    display: flex;
+    gap: 16px;
+    align-items: center;
+}
+
+.filterSelect {
+    width: 200px;
+}
+
+.filterSearch {
+    width: 300px;
+}
+
+.productCell {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.productImage {
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    object-fit: cover;
+    background: #f1f5f9;
+}
+
+.productName {
+    font-weight: 500;
+    color: var(--text-primary);
+}
+
+.productId {
+    font-size: 12px;
+    color: var(--text-tertiary);
+}
+
+.actionCell {
+    display: flex;
+    gap: 8px;
+}
+
+.modalContent {
+    padding: 12px;
+}
+
+.formGrid {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.label {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-secondary);
+}
+
+.textarea {
+    width: 100%;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 12px;
+    min-height: 100px;
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--text-primary);
+    outline: none;
+    background: #fff;
+    resize: vertical;
+}
+
+.textarea:focus {
+    border-color: var(--primary-accent);
+}
+
+.modalActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 20px;
+}

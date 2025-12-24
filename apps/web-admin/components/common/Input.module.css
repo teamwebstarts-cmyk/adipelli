@@ -1,0 +1,75 @@
+.wrapper {
+    /* margin-bottom: 16px; */
+    width: auto;
+    font-family: var(--font-sans);
+}
+
+.fullWidth {
+    width: 100%;
+}
+
+.label {
+    display: block;
+    font-size: 13px;
+    font-weight: 500;
+    color: #374151;
+    margin-bottom: 6px;
+}
+
+.inputWrapper {
+    position: relative;
+}
+
+.iconWrapper {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #9ca3af;
+    display: flex;
+    align-items: center;
+}
+
+.input {
+    width: 100%;
+    padding: 8px 16px;
+    padding-left: 40px;
+    /* Adjusted icon space */
+    font-size: 15px;
+    line-height: 20px;
+    color: #111827;
+    background: #ffffff;
+    /* White bg */
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    /* Slightly softer */
+    outline: none;
+    transition: all 0.2s ease;
+    box-sizing: border-box;
+    min-height: 42px;
+    /* Uniform Height */
+    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    /* Subtle base shadow */
+}
+
+.hasIcon {
+    padding-left: 40px;
+}
+
+.errorBorder {
+    border-color: #ef4444;
+}
+
+.input:focus {
+    background: #ffffff;
+    border-color: #6366f1;
+    /* Purple theme */
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+    /* Purple shadow */
+}
+
+.errorMessage {
+    margin-top: 4px;
+    font-size: 12px;
+    color: #ef4444;
+}

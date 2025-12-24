@@ -1,0 +1,58 @@
+.loading {
+    padding: 24px;
+    text-align: center;
+    color: #6b7280;
+    font-family: var(--font-sans);
+}
+
+.noData {
+    padding: 48px;
+    text-align: center;
+    color: #9ca3af;
+    font-family: var(--font-sans);
+}
+
+.container {
+    overflow-x: auto;
+    font-family: var(--font-sans);
+}
+
+.table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.th {
+    padding: 16px 24px;
+    text-align: left;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #6b7280;
+    background: #f9fafb;
+    border-bottom: 1px solid #e5e7eb;
+    white-space: nowrap;
+}
+
+.td {
+    padding: 16px 24px;
+    font-size: 14px;
+    color: #374151;
+    border-bottom: 1px solid #f3f4f6;
+    vertical-align: middle;
+}
+
+.row {
+    cursor: default;
+    transition: background-color 0.15s;
+}
+
+.rowClickable {
+    cursor: pointer;
+}
+
+.row:hover {
+    background-color: #f9fafb;
+}

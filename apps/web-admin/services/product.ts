@@ -1,0 +1,55 @@
+import { apiWithAuth } from "./utils";
+import { memoizeFind, memoizeGet } from "./cache";
+import { type IProduct } from "@adipeli/shared-types/src/product";
+
+class ProductService {
+    private readonly mountPath: string;
+    private readonly mfind: ReturnType<typeof memoizeFind<IProduct[]>>;
+    private readonly mget: ReturnType<typeof memoizeGet<IProduct>>;
+
+    constructor(mountPath: string) {
+        this.mountPath = mountPath;
+        this.mfind = memoizeFind<IProduct[]>(this.mountPath);
+        this.mget = memoizeGet<IProduct>(this.mountPath);
+        this.clearCache = this.clearCache.bind(this);
+    }
+
+    private clearCache() {
+        const c1 = this.mfind.cache;
+        c1 && typeof c1.clear === "function" && c1.clear();
+
+        const c2 = this.mget.cache;
+        c2 && typeof c2.clear === "function" && c2.clear();
+    }
+
+    async find(query: any = {}): Promise<IProduct[]> {
+        return this.mfind(query);
+    }
+
+    async get(id: string): Promise<IProduct | null> {
+        return this.mget(id);
+    }
+
+    async create(data: Partial<IProduct>): Promise<IProduct> {
+        this.clearCache();
+        return apiWithAuth.post(this.mountPath, data);
+    }
+
+    async update(id: string, data: Partial<IProduct>): Promise<IProduct> {
+        this.clearCache();
+        return apiWithAuth.patch(`${this.mountPath}/${id}`, data);
+    }
+
+    async remove(id: string): Promise<IProduct> {
+        this.clearCache();
+        return apiWithAuth.delete(`${this.mountPath}/${id}`);
+    }
+
+    async bulkUpdateStatus(ids: string[], status: 'active' | 'inactive'): Promise<any> {
+        this.clearCache();
+        return apiWithAuth.patch(`${this.mountPath}/bulk/status`, { ids, status });
+    }
+}
+
+export const productService = new ProductService("/products");
+

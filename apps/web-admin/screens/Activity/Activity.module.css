@@ -1,0 +1,63 @@
+.page {
+    padding: 28px;
+    background: var(--bg-page);
+    min-height: 100vh;
+    font-family: var(--font-sans);
+}
+
+.filters {
+    padding: 20px;
+    border-bottom: 1px solid #f1f5f9;
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    flex-wrap: wrap;
+    background: #fff;
+}
+
+.filterSelect {
+    width: 150px;
+}
+
+.filterDate {
+    width: 180px;
+}
+
+.filterSearch {
+    width: 300px;
+    flex: 1;
+}
+
+.actionCell {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.actionContent {
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.moduleText {
+    font-size: 11px;
+    font-weight: 400;
+    color: #64748b;
+}
+
+.userText {
+    color: #475569;
+    font-weight: 500;
+}
+
+.dateCell {
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.timeText {
+    font-size: 11px;
+    color: #94a3b8;
+}

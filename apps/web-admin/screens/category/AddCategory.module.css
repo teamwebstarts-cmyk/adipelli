@@ -1,0 +1,11 @@
+.wrapper {
+    padding: 28px;
+    background: var(--bg-page);
+    min-height: 100vh;
+    font-family: var(--font-sans);
+}
+
+.formContainer {
+    max-width: 800px;
+    margin: 0 auto;
+}

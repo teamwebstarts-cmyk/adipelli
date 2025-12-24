@@ -1,0 +1,102 @@
+.page {
+    padding: 28px;
+    background: var(--bg-page);
+    min-height: 100vh;
+    font-family: var(--font-sans);
+}
+
+.filters {
+    padding: 20px;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.filterSearch {
+    width: 300px;
+}
+
+.productCell {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.productImage {
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    object-fit: cover;
+    background: #f1f5f9;
+}
+
+.productName {
+    font-weight: 500;
+    color: var(--text-primary);
+}
+
+.productId {
+    font-size: 12px;
+    color: var(--text-tertiary);
+}
+
+.actionCell {
+    display: flex;
+    gap: 8px;
+}
+
+/* Modal */
+.modalContainer {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.modalHeader {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+}
+
+.modalImage {
+    width: 100px;
+    height: 100px;
+    border-radius: 12px;
+    object-fit: cover;
+    background: #f1f5f9;
+}
+
+.modalTitle {
+    margin: 0 0 8px 0;
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.modalDetail {
+    margin-top: 8px;
+    color: var(--text-secondary);
+    font-size: 14px;
+}
+
+.modalSectionLabel {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+}
+
+.modalDescription {
+    margin: 0;
+    color: #334155;
+    line-height: 1.5;
+    font-size: 14px;
+}
+
+.modalActions {
+    margin-top: 12px;
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+    border-top: 1px solid #f1f5f9;
+    padding-top: 16px;
+}

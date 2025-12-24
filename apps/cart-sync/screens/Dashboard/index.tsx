@@ -724,13 +724,14 @@ export default function SellerDashboard() {
         });
       }
 
-      // Refresh cart data to update badge count
+      // Refresh cart data - Cart screen will reload when focused, and BottomBar will update badge
+      // when user navigates to Cart or when BottomBar refreshes (on mount/app state changes)
       const updatedCart = await cartService.getByStoreAndOwner(authStore._id, user._id);
       if (updatedCart) {
         // Calculate total items count
         const totalItems = updatedCart.items?.reduce((sum, item) => sum + (item.qty || 0), 0) || 0;
         
-        // Update navigation params to refresh badge count
+        // Update navigation params on current route (for potential future use)
         navigation.setParams({
           cartBadgeCount: totalItems,
         } as any);

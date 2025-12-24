@@ -13,60 +13,6 @@ import { LoadingScreen } from '../../components/LoadingScreen';
 
 const STATUSBAR_HEIGHT = Platform.OS === 'ios' ? 44 : StatusBar.currentHeight || 0;
 
-// Search Input Component - Uses ref to maintain TextInput instance and prevent keyboard closing
-const SearchInput = ({ 
-  value = '', 
-  onChangeText, 
-  placeholder = '' 
-}: { 
-  value?: string; 
-  onChangeText: (text: string) => void; 
-  placeholder?: string;
-}) => {
-  const inputRef = useRef<TextInput>(null);
-  const onChangeTextRef = useRef(onChangeText);
-  const [internalValue, setInternalValue] = useState(value);
-  
-  // Update ref when onChangeText changes
-  useEffect(() => {
-    onChangeTextRef.current = onChangeText;
-  }, [onChangeText]);
-
-  // Sync internal value with prop value only when prop changes externally
-  useEffect(() => {
-    if (value !== internalValue) {
-      setInternalValue(value);
-    }
-  }, [value]);
-
-  const handleChange = useCallback((text: string) => {
-    // Update internal state immediately for responsive UI
-    setInternalValue(text);
-    
-    // Update parent state via ref (non-blocking)
-    // Use requestAnimationFrame to ensure it happens after render
-    requestAnimationFrame(() => {
-      onChangeTextRef.current(text);
-    });
-  }, []);
-
-  return (
-    <TextInput
-      ref={inputRef}
-      style={styles.searchInput}
-      placeholder={placeholder}
-      placeholderTextColor="#9CA3AF"
-      value={internalValue}
-      onChangeText={handleChange}
-      blurOnSubmit={false}
-      autoCorrect={false}
-      autoCapitalize="none"
-      returnKeyType="search"
-      editable={true}
-    />
-  );
-};
-
 const SelfCartSystem = () => {
   const navigation = useNavigation();
   const { user, store, isLoading: authLoading } = useAuth();
@@ -388,6 +334,13 @@ const SelfCartSystem = () => {
           if (cart._id) {
             setCurrentCartId(cart._id);
           }
+          // Update navigation params with cart count for BottomBar badge
+          const totalCount = mappedItems.reduce((sum: number, item: any) => sum + (item.quantity || 0), 0);
+          try {
+            (navigation as any).setParams({ badgeCount: totalCount });
+          } catch (error) {
+            // Ignore navigation errors
+          }
           // Update storage with latest data (directly, not using saveCartToStorage to avoid dependency loop)
           const cartData = {
             cartItems: mappedItems,
@@ -413,6 +366,13 @@ const SelfCartSystem = () => {
         
         if (cartData.cartItems && Array.isArray(cartData.cartItems) && cartData.cartItems.length > 0) {
           setCartItems(cartData.cartItems);
+          // Update navigation params with cart count for BottomBar badge
+          const totalCount = cartData.cartItems.reduce((sum: number, item: any) => sum + (item.quantity || 0), 0);
+          try {
+            (navigation as any).setParams({ badgeCount: totalCount });
+          } catch (error) {
+            // Ignore navigation errors
+          }
         }
         if (cartData.currentCartId) {
           setCurrentCartId(cartData.currentCartId);
@@ -514,20 +474,16 @@ const SelfCartSystem = () => {
     };
   }, [user?._id, store?._id, loadCartFromStorage, cartItems, navigation]);
 
-  const hasLoadedCartRef = useRef(false);
   const lastCartKeyRef = useRef<string | null>(null);
 
-  // Load cart when screen is focused (only if needed)
+  // Load cart when screen is focused (always reload to ensure sync with backend)
   useFocusEffect(
     useCallback(() => {
       if (user?._id && store?._id) {
         const cartKey = `${user._id}_${store._id}`;
-        // Only load if cart key changed or hasn't been loaded yet
-        if (cartKey !== lastCartKeyRef.current || !hasLoadedCartRef.current) {
-          lastCartKeyRef.current = cartKey;
-          loadCartFromStorage();
-          hasLoadedCartRef.current = true;
-        }
+        lastCartKeyRef.current = cartKey;
+        // Always reload from backend when screen is focused to ensure cart is up-to-date
+        loadCartFromStorage();
       }
     }, [user?._id, store?._id, loadCartFromStorage])
   );
@@ -637,13 +593,6 @@ const SelfCartSystem = () => {
       setIsLoading(true);
       setError(null);
 
-      // Check if product is out of stock (only if quantity is available)
-      if (item.status === InventoryStatus.OUT_OF_STOCK || (item.quantity !== undefined && item.quantity <= 0)) {
-        Alert.alert('Out of Stock', `${item.name} is currently out of stock.`);
-        setIsLoading(false);
-        return;
-      }
-
       // Get or create cart for this storeId/ownerId combination
       let cartId = currentCartId;
       if (!cartId) {
@@ -706,12 +655,6 @@ const SelfCartSystem = () => {
       if (existingItem && existingItem.productId) {
         // Item exists in cart - update quantity via API using the existing productId
         const newQuantity = existingItem.quantity + 1;
-        // Check against available inventory quantity only if it exists
-        if (item.quantity !== undefined && newQuantity > item.quantity) {
-          Alert.alert('Not Enough Stock', `Only ${item.quantity} units of ${item.name} are available.`);
-          setIsLoading(false);
-          return;
-        }
         console.log('[Cart] Updating existing item:', existingItem.productId, 'new qty:', newQuantity);
         await cartService.updateItem(cartId, existingItem.productId, {
           qty: newQuantity
@@ -1575,10 +1518,16 @@ const SelfCartSystem = () => {
       <View style={styles.searchSection} collapsable={false}>
         <View style={styles.searchContainer} collapsable={false}>
           <Search color="#9CA3AF" size={20} />
-          <SearchInput
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search products or SKU..."
+            placeholderTextColor="#9CA3AF"
             value={searchInputValue}
             onChangeText={handleSearchChange}
-            placeholder="Search products or SKU..."
+            blurOnSubmit={false}
+            autoCorrect={false}
+            autoCapitalize="none"
+            returnKeyType="search"
           />
         </View>
 

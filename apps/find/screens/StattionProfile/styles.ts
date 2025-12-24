@@ -1,10 +1,9 @@
-import { StyleSheet,Platform } from "react-native";
+import { StyleSheet, Platform } from "react-native";
 
 export const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F5F5F5',
-    paddingBottom:80
   },
   scrollView: {
     flex: 1,
@@ -507,5 +506,10 @@ export const styles = StyleSheet.create({
     fontSize: 14,
     color: '#666',
     lineHeight: 20,
+  },
+  itemSku: {
+    fontSize: 12,
+    color: "#94A3B8", // Subtle gray
+    marginTop: 4,
   },
 });

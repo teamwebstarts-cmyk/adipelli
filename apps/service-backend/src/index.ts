@@ -9,6 +9,7 @@ import { config } from "./utils/src/config";
 import { router as controllerRouter } from "./controller/src";
 import { errorHandler } from "./middleware/src/errorHandler";
 
+
 const DEFAULT_CLIENT_URL = config("CLIENT_URL");
 if (!DEFAULT_CLIENT_URL) {
     logger.error("CLIENT_URL is not defined in the .env file");
@@ -81,6 +82,19 @@ connectDB()
     // Initialize Passport with authentication strategies
     initialize(models);
     logger.info("[Auth] Passport initialized successfully");
+    // In development, clear any leftover sessions on startup to avoid stale session conflicts
+    if (!isProduction) {
+      (async () => {
+        try {
+          if (models && (models as any).session) {
+            const deleted = await (models as any).session.deleteMany({});
+            logger.info(`[Startup] Cleared sessions on startup, deleted count: ${deleted?.deletedCount ?? 0}`);
+          }
+        } catch (err) {
+          logger.warn('[Startup] Failed to clear sessions on startup', { error: err });
+        }
+      })();
+    }
   })
   .catch((error) => {
     logger.error("Failed to connect to database:", error);

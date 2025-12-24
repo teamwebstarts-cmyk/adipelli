@@ -1,0 +1,38 @@
+import express, { Request } from "express";
+import { Exception } from "../../utils/src/exception";
+import { json } from "../../middleware/src/middlewareFactory";
+import { googleMapsService } from "./googleMaps";
+
+const router = express.Router();
+
+const autocomplete = async (req: Request) => {
+    const { query } = req.query;
+
+    if (!query) {
+        throw new Exception("Query is required", Exception.Type.InvalidParam);
+    }
+
+    const results = await googleMapsService.autocomplete(String(query), {
+      includedPrimaryTypes: ["locality"],
+      regionCode: "in"
+    });
+
+    return results;
+};
+
+const placeDetails = async (req: Request) => {
+    const { placeId } = req.query;
+
+    if (!placeId) {
+        throw new Exception("placeId is required", Exception.Type.InvalidParam);
+    }
+
+    const details = await googleMapsService.getPlaceDetails(String(placeId));
+
+    return details;
+};
+
+router.get("/autocomplete", json(autocomplete));
+router.get("/place-details", json(placeDetails));
+
+export { router };

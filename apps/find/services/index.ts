@@ -10,18 +10,26 @@ import { Organization } from "./organization";
 import { Event } from "./event";
 import { AdCampaign } from "./adCampaign";
 import { Notification } from "./notification";
+import { Search } from "./search";
+import {Store} from "./store"
 import { CategoryService } from "./category"; // <-- newly added
+import {LocationService} from "./location"; // <-- newly added
 
 export * from "./utils";
+export { session } from "./sessionManager";
 
 // Define mount paths
 const userMountPath = "users";
 const authMountPath = "auth";
 const sessionMountPath = "session";
-const productMountPath = "product"
+const productMountPath = "products"
+const searchMountPath = "search"
+const inventoryMountPath = "inventories"; // <-- matches backend router prefix ('/inventory')
+
+
 const categoryMountPath = "categories"; // <-- newly added
-
-
+const storeMountPath = "stores"; // <-- newly added
+const locationMountPath = "location"; // <-- newly added
 
 // Export APIs centrally
 
@@ -29,5 +37,9 @@ export const userService = new User(userMountPath);
 export const authService = new Auth(authMountPath);
 export const sessionService = new Session(sessionMountPath)
 export const productService = new Product(productMountPath)
+export const searchService = new Search(searchMountPath)
+export const storeService = new Store(storeMountPath)
+// new export for inventoryService
+export const inventoryService = new Inventory(inventoryMountPath);
 export const categoryService = new CategoryService(categoryMountPath); // <-- newly added
-
+export const locationService = new LocationService(locationMountPath); // <-- newly added

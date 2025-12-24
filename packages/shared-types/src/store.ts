@@ -31,6 +31,9 @@ export interface IStore<_Id = string> {
   };
   storeManagers?: _Id[]; // Array of user IDs with STORE_MANAGER role
   metadata?: Map<string, string>;
+    inventory?: {
+    inventoryId?: _Id;
+  };
   createdAt?: Date;
   updatedAt?: Date;
 }

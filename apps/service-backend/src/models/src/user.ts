@@ -34,7 +34,7 @@ const LocalSchema = new Schema(
   { _id: false } // Disables the automatic creation of _id for subdocuments
 );
 
-const UserSchema: Schema<_User> = new Schema<_User>(
+const UserSchema = new Schema(
   {
     _id: { type: Schema.Types.ObjectId, auto: true },
         authType: {
@@ -56,6 +56,7 @@ const UserSchema: Schema<_User> = new Schema<_User>(
     gmailRefreshToken: { type: String, select: false },
     profile: { type: ProfileSchema },
     preferences: { type: Map, of: String },
+    history: [{ type: Schema.Types.ObjectId, ref: "History" }],
   },
   {
     timestamps: { createdAt: "createdAt", updatedAt: "updatedAt" },

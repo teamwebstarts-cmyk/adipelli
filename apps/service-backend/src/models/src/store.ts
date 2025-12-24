@@ -7,7 +7,7 @@ type _Store = IStore<Types.ObjectId>;
 // ---- Sub-schemas ----
 const GeoSchema = new Schema({
   type: { type: String, default: "Point" },
-  coordinates: [Number],
+  coordinates: { type: [Number], required: true },
 });
 
 const LocationSchema = new Schema({
@@ -41,6 +41,10 @@ const StoreSchema: Schema<_Store> = new Schema<_Store>(
       index: true,
     },
     rating: { type: RatingSchema },
+    metadata: { type: Map, of: String },  
+    inventory: {
+      inventoryId: { type: Schema.Types.ObjectId, ref: "Inventory", index: true }
+    },
     storeManagers: [{ type: Schema.Types.ObjectId, ref: "User" }], // Array of store manager user IDs
     metadata: { type: Map, of: String },
   },

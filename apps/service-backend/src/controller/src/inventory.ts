@@ -1,7 +1,8 @@
-import express, { Request, Response } from "express";
+import express, { Request } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
 import { IInventory, IInventoryProduct, InventoryStatus } from "@adipeli/shared-types/src/inventory";
+import { Types } from "mongoose";
 
 const router = express.Router();
 
@@ -14,6 +15,12 @@ const calculateStatus = (quantity: number, thresholdLow: number): InventoryStatu
   } else {
     return InventoryStatus.IN_STOCK;
   }
+};
+
+// Normalize a productId param (could be ObjectId or productId string)
+const normalizeProductId = (productId: string) => {
+  if (!productId) return null;
+  return Types.ObjectId.isValid(productId) ? new Types.ObjectId(productId) : productId;
 };
 
 // Add or update a product in inventory
@@ -35,8 +42,12 @@ const add = async (req: Request) => {
     throw new Exception("Valid quantity is required", Exception.Type.InvalidParam);
   }
 
-  // Verify product exists
-  const product = await Product.findById(productId);
+  // Verify product exists (allow lookup by _id or productId)
+  const productMatch = Types.ObjectId.isValid(productId)
+    ? { $or: [{ _id: new Types.ObjectId(productId) }, { productId }] }
+    : { productId };
+
+  const product = await Product.findOne(productMatch).lean().exec();
   if (!product) {
     throw new Exception("Product not found", Exception.Type.NotFound);
   }
@@ -45,12 +56,10 @@ const add = async (req: Request) => {
   const status = calculateStatus(quantity, thresholdValue);
 
   try {
-    // Use findOneAndUpdate with upsert to handle race conditions
-    // This ensures we either find existing inventory or create new one atomically
+    // Find existing inventory by storeId. Use findOne to handle existing doc and create if absent
     let inventory = await Inventory.findOne({ storeId });
-    
+
     if (!inventory) {
-      // Try to create new inventory for this store
       try {
         inventory = new Inventory({
           storeId,
@@ -59,7 +68,7 @@ const add = async (req: Request) => {
         });
         await inventory.save();
       } catch (createErr: any) {
-        // If duplicate key error (inventory was created by another request), find it
+        // Duplicate key may happen if concurrent request created it
         if (createErr.code === 11000) {
           inventory = await Inventory.findOne({ storeId });
           if (!inventory) {
@@ -71,20 +80,23 @@ const add = async (req: Request) => {
       }
     }
 
-    // Check if product already exists in inventory
-    const productIndex = inventory.products.findIndex(
-      (p: any) => p.productId.toString() === productId
-    );
+    // Product match in inventory: try by ObjectId or productId string
+    const productIndex = inventory.products.findIndex((p: any) => {
+      try {
+        // p.productId might be ObjectId
+        return String(p.productId) === String(product._id) || String(p.productId) === String(product.productId) || String(p.productId) === String(productId);
+      } catch (e) {
+        return false;
+      }
+    });
 
     if (productIndex !== -1) {
-      // Update existing product in inventory
       inventory.products[productIndex].quantity = quantity;
       inventory.products[productIndex].thresholdLow = thresholdValue;
       inventory.products[productIndex].status = status;
     } else {
-      // Add new product to inventory
       inventory.products.push({
-        productId,
+        productId: product._id,
         quantity,
         thresholdLow: thresholdValue,
         status,
@@ -94,46 +106,41 @@ const add = async (req: Request) => {
     inventory.lastUpdatedAt = new Date();
     const savedInventory = await inventory.save();
 
-    // Populate product details for response
-    await savedInventory.populate('products.productId', 'name productId price category brand description barcode variants');
-    await savedInventory.populate('storeId', 'name ownerId verified');
+    // Populate product and store for the response like you had
+    await savedInventory.populate('products.productId', 'name productId price category brand description barcode variants images');
+    await savedInventory.populate('storeId', 'name ownerId verified location metadata rating');
 
     return savedInventory;
   } catch (err: any) {
     console.error('[Inventory Add] Error:', err);
-    // If it's a duplicate key error, try to find and update existing inventory
+    // Retry flow in case of duplicate key
     if (err.code === 11000) {
       try {
-        // Find existing inventory
         const existingInventory = await Inventory.findOne({ storeId });
         if (existingInventory) {
-          // Check if product already exists
           const productIndex = existingInventory.products.findIndex(
-            (p: any) => p.productId.toString() === productId
+            (p: any) => String(p.productId) === String(productId) || String(p.productId) === String((req.body.productId || ""))
           );
 
           if (productIndex !== -1) {
-            // Update existing product
             existingInventory.products[productIndex].quantity = quantity;
-            existingInventory.products[productIndex].thresholdLow = thresholdValue;
-            existingInventory.products[productIndex].status = status;
+            existingInventory.products[productIndex].thresholdLow = thresholdLow !== undefined ? thresholdLow : existingInventory.products[productIndex].thresholdLow;
+            existingInventory.products[productIndex].status = calculateStatus(existingInventory.products[productIndex].quantity, existingInventory.products[productIndex].thresholdLow);
           } else {
-            // Add new product
             existingInventory.products.push({
-              productId,
+              productId: normalizeProductId(productId) || productId,
               quantity,
-              thresholdLow: thresholdValue,
+              thresholdLow: thresholdLow !== undefined ? thresholdLow : 0,
               status,
             });
           }
 
           existingInventory.lastUpdatedAt = new Date();
           const savedInventory = await existingInventory.save();
-          
-          // Populate for response
-          await savedInventory.populate('products.productId', 'name productId price category brand description barcode variants');
-          await savedInventory.populate('storeId', 'name ownerId verified');
-          
+
+          await savedInventory.populate('products.productId', 'name productId price category brand description barcode variants images');
+          await savedInventory.populate('storeId', 'name ownerId verified location metadata rating');
+
           return savedInventory;
         }
       } catch (retryErr: any) {
@@ -154,9 +161,14 @@ const find = async (req: Request) => {
   const filter: any = {};
   if (storeId) filter.storeId = storeId;
   
-  // Filter by productId in products array
+  // Filter by productId in products array - allow both ObjectId and string productId
   if (productId) {
-    filter["products.productId"] = productId;
+    const pid = productId as string;
+    if (Types.ObjectId.isValid(pid)) {
+      filter["products.productId"] = new Types.ObjectId(pid);
+    } else {
+      filter["products.productId"] = pid;
+    }
   }
   
   // Filter by status in products array
@@ -172,8 +184,8 @@ const find = async (req: Request) => {
   }
 
   const inventories = await Inventory.find(filter)
-    .populate('storeId', 'name ownerId verified')
-    .populate('products.productId', 'name productId price category brand description barcode variants');
+    .populate('storeId', 'name ownerId verified location metadata rating')
+    .populate('products.productId', 'name productId price category brand description barcode variants images');
   
   return inventories;
 };
@@ -183,8 +195,8 @@ const get = async (req: Request) => {
   const { id } = req.params;
   const Inventory = (req as any).models.inventory;
   const inventory = await Inventory.findById(id)
-    .populate('storeId', 'name ownerId verified')
-    .populate('products.productId', 'name productId price category brand description barcode variants');
+    .populate('storeId', 'name ownerId verified location metadata rating')
+    .populate('products.productId', 'name productId price category brand description barcode variants images');
 
   if (!inventory) {
     throw new Exception("Inventory not found", Exception.Type.NotFound);
@@ -198,8 +210,8 @@ const getByStore = async (req: Request) => {
   const { storeId } = req.params;
   const Inventory = (req as any).models.inventory;
   const inventory = await Inventory.findOne({ storeId })
-    .populate('storeId', 'name ownerId verified')
-    .populate('products.productId', 'name productId price category brand description barcode variants');
+    .populate('storeId', 'name ownerId verified location metadata rating')
+    .populate('products.productId', 'name productId price category brand description barcode variants images');
 
   if (!inventory) {
     // Return empty inventory structure if not found
@@ -228,9 +240,9 @@ const update = async (req: Request) => {
     throw new Exception("Inventory not found", Exception.Type.NotFound);
   }
 
-  // Find the product in the products array
+  // Find the product in the products array (support both objectid & string)
   const productIndex = inventory.products.findIndex(
-    (p: any) => p.productId.toString() === productId
+    (p: any) => String(p.productId) === String(productId)
   );
 
   if (productIndex === -1) {
@@ -259,8 +271,8 @@ const update = async (req: Request) => {
   const updatedInventory = await inventory.save();
   
   // Populate for response
-  await updatedInventory.populate('products.productId', 'name productId price category brand description barcode variants');
-  await updatedInventory.populate('storeId', 'name ownerId verified');
+  await updatedInventory.populate('products.productId', 'name productId price category brand description barcode variants images');
+  await updatedInventory.populate('storeId', 'name ownerId verified location metadata rating');
 
   return updatedInventory;
 };
@@ -286,7 +298,7 @@ const updateQuantity = async (req: Request) => {
 
   // Find the product in the products array
   const productIndex = inventory.products.findIndex(
-    (p: any) => p.productId.toString() === productId
+    (p: any) => String(p.productId) === String(productId)
   );
 
   if (productIndex === -1) {
@@ -318,8 +330,8 @@ const updateQuantity = async (req: Request) => {
   await inventory.save();
 
   // Populate for response
-  await inventory.populate('products.productId', 'name productId price category brand description barcode variants');
-  await inventory.populate('storeId', 'name ownerId verified');
+  await inventory.populate('products.productId', 'name productId price category brand description barcode variants images');
+  await inventory.populate('storeId', 'name ownerId verified location metadata rating');
 
   return inventory;
 };
@@ -345,7 +357,7 @@ const updateStatus = async (req: Request) => {
 
   // Find the product in the products array
   const productIndex = inventory.products.findIndex(
-    (p: any) => p.productId.toString() === productId
+    (p: any) => String(p.productId) === String(productId)
   );
 
   if (productIndex === -1) {
@@ -357,8 +369,8 @@ const updateStatus = async (req: Request) => {
   await inventory.save();
 
   // Populate for response
-  await inventory.populate('products.productId', 'name productId price category brand description barcode variants');
-  await inventory.populate('storeId', 'name ownerId verified');
+  await inventory.populate('products.productId', 'name productId price category brand description barcode variants images');
+  await inventory.populate('storeId', 'name ownerId verified location metadata rating');
 
   return inventory;
 };
@@ -379,7 +391,7 @@ const remove = async (req: Request) => {
 
   // Find and remove the product from the products array
   const productIndex = inventory.products.findIndex(
-    (p: any) => p.productId.toString() === productId
+    (p: any) => String(p.productId) === String(productId)
   );
 
   if (productIndex === -1) {

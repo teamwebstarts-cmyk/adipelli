@@ -5,10 +5,19 @@ import { makeSseApi } from "./sse";
 const AUTHINFO_KEY = 'authInfo';
 
 class Session {
-    private get authInfo() {
-        console.log("[Session] Reading authInfo from storage");
+  private get authInfo() {
+    console.log("[Session] Reading authInfo from storage");
+    if (typeof sessionStorage !== "undefined") {
+      try {
         return JSON.parse(sessionStorage.getItem(AUTHINFO_KEY) ?? "null");
+      } catch (e) {
+        console.warn('[Session] Failed to parse authInfo from sessionStorage', e);
+        return null;
+      }
     }
+    console.log('[Session] sessionStorage not available; returning null');
+    return null;
+  }
 
     private isEndingSession = false;
 
@@ -32,7 +41,16 @@ class Session {
         console.log(`[Session] Starting session with authToken=${authToken}, force=${force}`);
         try {
             const { token, user } = await sessionService.add(authToken, force);
-            sessionStorage.setItem(AUTHINFO_KEY, JSON.stringify({ token, user }));
+        if (typeof sessionStorage !== "undefined") {
+          sessionStorage.setItem(AUTHINFO_KEY, JSON.stringify({ token, user }));
+        } else {
+          try {
+            const AsyncStorage = (await import('@react-native-async-storage/async-storage')).default;
+            await AsyncStorage.setItem(AUTHINFO_KEY, JSON.stringify({ token, user }));
+          } catch (e) {
+            console.warn('[Session] AsyncStorage not available to persist authInfo', e);
+          }
+        }
             console.log("[Session] Session started successfully:", { token, user });
             return { token, user };
         } catch (error) {
@@ -67,7 +85,16 @@ class Session {
                         console.warn("[Session] Error removing session (non-critical):", error?.response?.status || error?.message);
                     }
                 }
-                sessionStorage.removeItem(AUTHINFO_KEY);
+                if (typeof sessionStorage !== "undefined") {
+                  sessionStorage.removeItem(AUTHINFO_KEY);
+                } else {
+                  try {
+                    const AsyncStorage = (await import('@react-native-async-storage/async-storage')).default;
+                    await AsyncStorage.removeItem(AUTHINFO_KEY);
+                  } catch (e) {
+                    console.warn('[Session] AsyncStorage not available to remove authInfo', e);
+                  }
+                }
                 console.log("[Session] Session removed from storage");
             }
             return authInfo?.user?.orgId?.loginURL ?? '#/home/login';
@@ -79,7 +106,7 @@ class Session {
 
 export const session = new Session();
 
-export const apiBaseUrl = "http://192.168.1.6:8000/api/v1";
+export const apiBaseUrl = "http://172.20.214.241:8000/api/v1";
 
 export function showErrorToast(
   errorCode: "403" | "500",
@@ -114,25 +141,38 @@ export function makeApi(
   if (withAuth) {
     console.log("[makeApi] Adding auth interceptors");
 
-    // Request interceptor
+    // Request interceptor (async to support AsyncStorage in React Native)
     api.interceptors.request.use(
-      (config: any) => {
-        const token = session.token;
-        console.log("[API Request] URL:", config.url, "Method:", config.method);
-        console.log("[API Request] Token:", token);
+      async (config: any) => {
+        // Try to read token from sessionStorage (web) or AsyncStorage (RN)
+        let token: string | null = null;
+        try {
+          if (typeof sessionStorage !== 'undefined') {
+            const info = JSON.parse(sessionStorage.getItem(AUTHINFO_KEY) ?? 'null');
+            token = info?.token ?? null;
+          } else {
+            const AsyncStorage = (await import('@react-native-async-storage/async-storage')).default;
+            const json = await AsyncStorage.getItem(AUTHINFO_KEY);
+            token = json ? JSON.parse(json).token : null;
+          }
+        } catch (e) {
+          console.warn('[API Request] Failed to read token from storage', e);
+        }
+
+        console.log('[API Request] URL:', config.url, 'Method:', config.method);
+        console.log('[API Request] Token:', !!token);
 
         if (!token) {
-          console.error("[API Request] No token found! Throwing error.");
-          throw new Error("Your session is not active. Please login again.");
+          console.error('[API Request] No token found! Throwing error.');
+          throw new Error('Your session is not active. Please login again.');
         }
 
         if (!config.headers) config.headers = {};
-        config.headers["Authorization"] = `Bearer ${token}`;
-        console.log("[API Request] Headers after adding auth:", config.headers);
+        config.headers['Authorization'] = `Bearer ${token}`;
         return config;
       },
       (error: AxiosError) => {
-        console.error("[API Request] Error in request interceptor:", error);
+        console.error('[API Request] Error in request interceptor:', error);
         return Promise.reject(error);
       }
     );

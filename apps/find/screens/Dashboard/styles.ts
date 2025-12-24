@@ -4,7 +4,6 @@ export const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#F8F9FF",
-    paddingBottom: 80,
   },
 
   // Header Styles
@@ -471,20 +470,23 @@ export const styles = StyleSheet.create({
     backgroundColor: "rgba(0, 0, 0, 0.5)",
   },
   modalContent: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: "#FFFFFF",
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
-    maxHeight: "80%",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 20,
-    elevation: 20,
-  },
+  position: "absolute",
+  bottom: 0,
+  left: 0,
+  right: 0,
+  // fixed-ish height handled by component (we still keep maxHeight fallback)
+  maxHeight: "92%",
+  backgroundColor: "#FFFFFF",
+  borderTopLeftRadius: 30,
+  borderTopRightRadius: 30,
+  shadowColor: "#000",
+  shadowOffset: { width: 0, height: -4 },
+  shadowOpacity: 0.2,
+  shadowRadius: 20,
+  elevation: 20,
+  overflow: "hidden",
+},
+
   modalHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -522,10 +524,11 @@ export const styles = StyleSheet.create({
     fontWeight: "500",
   },
   locationList: {
-    maxHeight: 400,
-    paddingHorizontal: 20,
-    paddingVertical: 8,
-  },
+  // let the ScrollView flex and be keyboard-aware; the component overrides exact height
+  flex: 1,
+  paddingHorizontal: 20,
+  paddingVertical: 8,
+},
   locationItem: {
     flexDirection: "row",
     alignItems: "center",

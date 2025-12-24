@@ -13,7 +13,8 @@ export enum ProductCategory {
   HotFoods = "HotFoods",
   AlcoholModerate = "AlcoholModerate",
   Cigarettes = "Cigarettes",
-  Others ="Others"
+  Others ="Others",
+  Beverages = "Beverages"
 }
 
 // ---- Interfaces ----
@@ -40,7 +41,7 @@ export interface IProduct<_Id = string> {
     value: string;
   }[];
   tags?: string[];
-  images?: _Id[];
+  images?: string[];
   seo?: {
     keywords?: string[];
   };

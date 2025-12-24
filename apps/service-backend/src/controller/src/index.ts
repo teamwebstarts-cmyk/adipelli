@@ -6,7 +6,7 @@ import { router as passwordResetRouter } from "./passwordReset";
 import Authenticator from "../../middleware/src/authenticator";
 import { json } from "../../middleware/src/middlewareFactory";
 import { add as registerUser, router as userRouter } from "./user";
-import { router as storeRouter } from "./store";
+import { router as storeRouter } from "./store"; // Import store router
 import { router as productRouter } from "./product";
 import { router as inventoryRouter } from "./inventory";
 import { router as cartRouter } from "./cart";
@@ -16,10 +16,13 @@ import { router as adCampaignRouter } from "./adCampaign";
 import { router as eventRouter } from "./event";
 import { router as notificationRouter } from "./notification";
 import { router as categoryRouter } from "./category"; // Import category router
+import { router as locationRouter } from "./location";
 import { router as uploadRouter } from "./upload"; // Import upload router
 import { setting } from "../../utils/src/setting";
 import { yesno } from "../../utils/src/misc";
 import { apiLimiter, authLimiter, passwordResetLimiter } from "../../middleware/src/rateLimiter";
+
+import {router as searchRouter} from "./search"
 
 const router = express.Router({ mergeParams: true });
 
@@ -35,9 +38,9 @@ router.use("/password-reset", passwordResetLimiter, passwordResetRouter);
 router.post("/users", json(registerUser));
 
 // Apply authentication middleware to all protected routes
-if (!yesno(setting("authentication.disable"))) {
-  router.use(Authenticator);
-}
+// if (!yesno(setting("authentication.disable"))) {
+//   router.use(Authenticator);
+// }
 
 // Protected user management routes
 router.use("/users", userRouter);
@@ -69,10 +72,17 @@ router.use("/events", eventRouter);
 // Protected notification management routes
 router.use("/notifications", notificationRouter);
 
+router.use("/search", searchRouter);
+
 // Protected category management routes
 router.use("/categories", categoryRouter);  // Use category router
 
+
+router.use("/location", locationRouter);
+
 // Protected upload routes
 router.use("/upload", uploadRouter); // Use upload router
+
+
 
 export { router };

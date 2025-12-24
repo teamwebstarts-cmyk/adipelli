@@ -1,4 +1,4 @@
-import { Routes, Route, Outlet, Navigate } from "react-router-dom";
+import { Routes, Route, Outlet } from "react-router-dom";
 
 // Layout Components (Placeholders)
 const Nav = () => <nav style={{ padding: '1rem', background: '#eee' }}>Sidebar & Header</nav>;

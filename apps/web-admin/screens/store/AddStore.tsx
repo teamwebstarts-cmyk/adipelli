@@ -23,8 +23,8 @@ const AddStore: React.FC = () => {
     return (
         <div className={styles.wrapper}>
             <SectionHeader
-                title="Add New Store"
-                breadcrumb="Store Management / Add Store"
+                title="Store Management"
+                breadcrumb="Add Store"
             />
 
             <div className={styles.card}>

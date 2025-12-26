@@ -5,23 +5,22 @@ import { authService, session } from '../../services';
 import { AuthType } from '@adipeli/shared-types/src/user';
 import { useSession } from '../../contexts/SessionContext';
 import toast from 'react-hot-toast';
-import { Mail, Lock, LayoutDashboard, Loader2, ArrowRight } from 'lucide-react';
+import { Mail, Lock, LayoutDashboard, ArrowRight } from 'lucide-react';
+import { Loader } from '../../components/Loader/Loader';
 
 const Login: React.FC = () => {
     const navigate = useNavigate();
     const { checkSession } = useSession();
     const [credentials, setCredentials] = useState({ email: '', password: '' });
-    const [error, setError] = useState('');
+    // Error state removed, relying on toasts
     const [isLoading, setIsLoading] = useState(false);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setCredentials({ ...credentials, [e.target.name]: e.target.value });
-        setError(''); // Clear error on input
     };
 
     const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
-        setError('');
         setIsLoading(true);
 
         try {
@@ -47,7 +46,6 @@ const Login: React.FC = () => {
         } catch (err: any) {
             console.error("Login failed", err);
             const msg = err?.response?.data?.message || err.message || "Invalid email or password";
-            setError(msg);
             toast.error(msg);
         } finally {
             setIsLoading(false);
@@ -65,11 +63,7 @@ const Login: React.FC = () => {
                     <p className={styles.subtitle}>Welcome back! Please sign in to continue.</p>
                 </div>
 
-                {error && (
-                    <div className={styles.errorAlert}>
-                        <p>{error}</p>
-                    </div>
-                )}
+
 
                 <form onSubmit={handleLogin} className={styles.form}>
                     <div className={styles.inputGroup}>
@@ -109,10 +103,7 @@ const Login: React.FC = () => {
 
                     <button type="submit" className={styles.submitButton} disabled={isLoading}>
                         {isLoading ? (
-                            <>
-                                <Loader2 className={styles.spinner} size={20} />
-                                <span>Signing in...</span>
-                            </>
+                            <Loader inline message="Signing in..." />
                         ) : (
                             <>
                                 <span>Sign In</span>

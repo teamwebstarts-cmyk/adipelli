@@ -27,8 +27,8 @@ const AddCategory: React.FC = () => {
     return (
         <div className={styles.wrapper}>
             <SectionHeader
-                title="Add New Category"
-                breadcrumb="Category Management / Add Category"
+                title="Category Management"
+                breadcrumb="Add Category"
             />
 
             <div className={styles.formContainer}>

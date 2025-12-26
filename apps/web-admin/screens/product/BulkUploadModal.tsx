@@ -53,8 +53,13 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ onClose, onSuc
             const jsonData: any[] = XLSX.utils.sheet_to_json(sheet);
 
             // Fetch categories for validation
+            // Refresh categories for validation - Fix for Stale Data
+            categoryService.resetCache();
             const existingCategories = await categoryService.find();
-            const categoryNames = new Set(existingCategories.map((c: any) => c.name.toLowerCase()));
+
+            // Fix for Whitespace/Case sensitivity
+            // Store lowercased and trimmed names for validation
+            const categoryNames = new Set(existingCategories.map((c: any) => c.name.trim().toLowerCase()));
 
             const validRows: any[] = [];
             const validationErrors: { row: number; reason: string }[] = [];
@@ -73,14 +78,14 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ onClose, onSuc
 
                 if (!category) {
                     validationErrors.push({ row: rowNum, reason: "Missing Category" });
-                } else if (!categoryNames.has(category.toString().toLowerCase())) {
+                } else if (!categoryNames.has(category.toString().trim().toLowerCase())) {
                     validationErrors.push({ row: rowNum, reason: `Invalid Category: '${category}'` });
                 }
 
-                if (name && brand && description && category && categoryNames.has(category.toString().toLowerCase())) {
+                if (name && brand && description && category && categoryNames.has(category.toString().trim().toLowerCase())) {
                     validRows.push({
                         name,
-                        category, // Keep original case? or match DB? Best to send as is if lenient, or match DB casing.
+                        category: category.toString().trim(), // Normalize category to trimmed version
                         brand,
                         description,
 

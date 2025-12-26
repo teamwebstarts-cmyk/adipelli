@@ -3,8 +3,50 @@ import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
 import { IProduct } from "@adipeli/shared-types/src/product";
 import { UserRole } from "@adipeli/shared-types/src/user";
+import { bucket, bucketName } from "../../config/storage";
 
 const router = express.Router();
+
+// Helper to sign a single URL
+const signDocumentUrl = async (url: string | undefined): Promise<string | undefined> => {
+  if (!url) return undefined;
+
+  // Check if it's a GCS URL
+  if (typeof url !== 'string' || !url.includes('storage.googleapis.com')) return url;
+
+  try {
+    // Extract filename from URL
+    const parts = url.split(`${bucketName}/`);
+    if (parts.length < 2) return url;
+
+    const filename = parts[1];
+
+    // Generate Signed URL
+    const [signedUrl] = await bucket.file(filename).getSignedUrl({
+      version: 'v4',
+      action: 'read',
+      expires: Date.now() + 60 * 60 * 1000, // 1 hour
+    });
+
+    return signedUrl;
+  } catch (error) {
+    console.error("Error signing URL:", error);
+    return url; // Fallback to original
+  }
+};
+
+// Helper to sign all images in a product
+const signProductImages = async (product: any) => {
+  if (!product) return product;
+
+  // Handle Mongoose document -> Object conversion if needed
+  const p = product.toObject ? product.toObject() : product;
+
+  if (p.images && Array.isArray(p.images) && p.images.length > 0) {
+    p.images = await Promise.all(p.images.map((img: string) => signDocumentUrl(img)));
+  }
+  return p;
+};
 
 const add = async (req: Request) => {
   const {
@@ -87,7 +129,7 @@ const add = async (req: Request) => {
     const productInstance = new Product(newProduct);
     const savedProduct = await productInstance.save();
 
-    return savedProduct;
+    return await signProductImages(savedProduct);
   } catch (err: any) {
     console.error(err);
     throw new Exception(`Product creation failed: ${err.message}`, Exception.Type.InternalError);
@@ -133,7 +175,11 @@ const find = async (req: Request) => {
   // Otherwise, show all products (since all are now auto-verified)
 
   const products = await Product.find(filter).sort({ 'meta.createdAt': -1 }); // Sort by newest first
-  return products;
+
+  // Sign images for all products
+  const signedProducts = await Promise.all(products.map(async (p: any) => await signProductImages(p)));
+
+  return signedProducts;
 };
 
 const get = async (req: Request) => {
@@ -145,7 +191,7 @@ const get = async (req: Request) => {
     throw new Exception("Product not found", Exception.Type.NotFound);
   }
 
-  return product;
+  return await signProductImages(product);
 };
 
 const update = async (req: Request) => {
@@ -196,7 +242,7 @@ const update = async (req: Request) => {
   product.meta.updatedAt = new Date();
 
   const updatedProduct = await product.save();
-  return updatedProduct;
+  return await signProductImages(updatedProduct);
 };
 
 const updatePrice = async (req: Request) => {
@@ -274,7 +320,9 @@ const findPending = async (req: Request) => {
     .populate('meta.createdBy', 'name email')
     .sort({ 'meta.createdAt': -1 }); // Sort by creation date, newest first
 
-  return products;
+  const signedProducts = await Promise.all(products.map(async (p: any) => await signProductImages(p)));
+
+  return signedProducts;
 };
 
 const bulkUpdateStatus = async (req: Request) => {

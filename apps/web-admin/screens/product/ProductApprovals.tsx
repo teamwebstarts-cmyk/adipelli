@@ -8,7 +8,7 @@ import { Badge } from '../../components/common/Badge';
 import { Input } from '../../components/common/Input';
 import { Modal } from '../../components/common/Modal';
 import { Loader } from '../../components/Loader/Loader';
-import { CheckCircle, XCircle, Search, Check, X } from 'lucide-react';
+import { CheckCircle, XCircle, Search, Check, X, Package } from 'lucide-react';
 import { productService } from '../../services/product';
 import { type IProduct } from '@adipeli/shared-types/src/product';
 import styles from './ProductApprovals.module.css';
@@ -77,7 +77,13 @@ const ProductApprovals: React.FC = () => {
             header: 'Product',
             cell: (row) => (
                 <div className={styles.productCell}>
-                    <img src={row.images?.[0] || 'https://via.placeholder.com/40'} alt="" className={styles.productImage} />
+                    {row.images?.[0] ? (
+                        <img src={row.images[0]} alt="" className={styles.productImage} loading="lazy" />
+                    ) : (
+                        <div className={styles.productImage} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f1f5f9', color: '#94a3b8' }}>
+                            <Package size={20} />
+                        </div>
+                    )}
                     <div>
                         <div className={styles.productName} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '160px' }}>{row.name}</div>
                         <div className={styles.productId}>ID: {row._id}</div>
@@ -119,8 +125,8 @@ const ProductApprovals: React.FC = () => {
     return (
         <div className={styles.page}>
             <SectionHeader
-                title="Product Approvals"
-                breadcrumb="Product Management / Approvals"
+                title="Product Management"
+                breadcrumb="Product Approvals"
             />
 
             <Card noPadding>
@@ -161,7 +167,13 @@ const ProductApprovals: React.FC = () => {
                 {selectedProduct && (
                     <div className={styles.modalContainer}>
                         <div className={styles.modalHeader}>
-                            <img src={selectedProduct.images?.[0] || 'https://via.placeholder.com/150'} alt="" className={styles.modalImage} />
+                            {selectedProduct.images?.[0] ? (
+                                <img src={selectedProduct.images[0]} alt="" className={styles.modalImage} />
+                            ) : (
+                                <div className={styles.modalImage} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f1f5f9', color: '#94a3b8', minWidth: '100px', height: '100px' }}>
+                                    <Package size={48} />
+                                </div>
+                            )}
                             <div>
                                 <h3 className={styles.modalTitle}>{selectedProduct.name}</h3>
                                 <Badge variant="warning">Pending Approval</Badge>

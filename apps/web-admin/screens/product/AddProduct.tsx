@@ -38,8 +38,8 @@ const AddProduct: React.FC = () => {
     return (
         <div className={styles.wrapper}>
             <SectionHeader
-                title="Add New Product"
-                breadcrumb="Product Management / Add Product"
+                title="Product Management"
+                breadcrumb="Add Product"
             />
             <ProductForm
                 key={formKey}

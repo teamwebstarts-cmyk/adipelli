@@ -93,8 +93,8 @@ const CategoryList: React.FC = () => {
     return (
         <div className={styles.page}>
             <SectionHeader
-                title="Category List"
-                breadcrumb="Category Management / All Categories"
+                title="Category Management"
+                breadcrumb="Category List"
             />
 
             <Card noPadding>

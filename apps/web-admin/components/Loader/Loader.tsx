@@ -20,9 +20,7 @@ export const Loader: React.FC<LoaderProps> = ({ message = 'Loading...', overlay 
 
     const content = (
         <>
-            <div className={styles.gradientCircle}>
-                <div className={styles.spinner} />
-            </div>
+            <div className={styles.spinner} />
             {message && <div className={styles.message}>{message}</div>}
         </>
     );

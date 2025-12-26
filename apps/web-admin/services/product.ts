@@ -11,10 +11,10 @@ class ProductService {
         this.mountPath = mountPath;
         this.mfind = memoizeFind<IProduct[]>(this.mountPath);
         this.mget = memoizeGet<IProduct>(this.mountPath);
-        this.clearCache = this.clearCache.bind(this);
+        this.resetCache = this.resetCache.bind(this);
     }
 
-    private clearCache() {
+    public resetCache() {
         const c1 = this.mfind.cache;
         c1 && typeof c1.clear === "function" && c1.clear();
 
@@ -31,27 +31,27 @@ class ProductService {
     }
 
     async create(data: Partial<IProduct>): Promise<IProduct> {
-        this.clearCache();
+        this.resetCache();
         return apiWithAuth.post(this.mountPath, data);
     }
 
     async bulkCreate(data: any[]): Promise<{ count: number, message: string }> {
-        this.clearCache();
+        this.resetCache();
         return apiWithAuth.post(`${this.mountPath}/bulk`, data);
     }
 
     async update(id: string, data: Partial<IProduct>): Promise<IProduct> {
-        this.clearCache();
+        this.resetCache();
         return apiWithAuth.put(`${this.mountPath}/${id}`, data);
     }
 
     async remove(id: string): Promise<IProduct> {
-        this.clearCache();
+        this.resetCache();
         return apiWithAuth.delete(`${this.mountPath}/${id}`);
     }
 
     async bulkUpdateStatus(ids: string[], status: 'active' | 'inactive'): Promise<any> {
-        this.clearCache();
+        this.resetCache();
         return apiWithAuth.patch(`${this.mountPath}/bulk/status`, { ids, status });
     }
 }

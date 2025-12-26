@@ -192,7 +192,7 @@ const StoreApprovals: React.FC = () => {
 
     return (
         <div className={styles.page}>
-            <SectionHeader title="Store Approvals" breadcrumb="Store Management / Approvals" />
+            <SectionHeader title="Store Management" breadcrumb="Store Approvals" />
 
             <Card noPadding>
                 <div className={styles.filters}>

@@ -229,7 +229,7 @@ const StoreList: React.FC = () => {
 
   return (
     <div className={styles.page}>
-      <SectionHeader title="Store List" breadcrumb="Store Management / List" />
+      <SectionHeader title="Store Management" breadcrumb="Store List" />
 
       <Card noPadding>
         {/* Filters */}

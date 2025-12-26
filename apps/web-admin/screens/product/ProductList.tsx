@@ -7,7 +7,7 @@ import { Button } from '../../components/common/Button';
 import { Input } from '../../components/common/Input';
 import { SearchableSelect } from '../../components/common/SearchableSelect/SearchableSelect';
 import { Loader } from '../../components/Loader/Loader';
-import { Edit2, Search } from 'lucide-react';
+import { Edit2, Search, Package } from 'lucide-react';
 import { productService } from '../../services/product';
 import { categoryService } from '../../services/category';
 import { type IProduct } from '@adipeli/shared-types/src/product';
@@ -70,7 +70,13 @@ const ProductList: React.FC = () => {
             header: 'Product',
             cell: (row) => (
                 <div className={styles.productCell}>
-                    <img src={row.images?.[0] || 'https://via.placeholder.com/40'} alt="" className={styles.productImage} />
+                    {row.images?.[0] ? (
+                        <img src={row.images[0]} alt="" className={styles.productImage} loading="lazy" />
+                    ) : (
+                        <div className={styles.productImage} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f1f5f9', color: '#94a3b8' }}>
+                            <Package size={20} />
+                        </div>
+                    )}
                     <div>
                         <div className={styles.productName} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '160px' }}>{row.name}</div>
                         <div className={styles.productId}>ID: {row._id}</div>
@@ -102,8 +108,8 @@ const ProductList: React.FC = () => {
     return (
         <div className={styles.page}>
             <SectionHeader
-                title="Product List"
-                breadcrumb="Product Management / List"
+                title="Product Management"
+                breadcrumb="Product List"
             />
 
             <Card noPadding>

@@ -1,17 +1,58 @@
 .page {
     padding: 28px;
     background: var(--bg-page);
-    min-height: 100vh;
+    /* min-height: 100vh; - Removed to prevent vertical overflow */
     font-family: var(--font-sans);
+}
+
+@media (max-width: 768px) {
+    .page {
+        padding: 8px;
+        /* Reduced to very little padding */
+    }
+
+    .filters {
+        padding: 12px;
+    }
 }
 
 .filters {
     padding: 20px;
     border-bottom: 1px solid #f1f5f9;
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.filterSelect {
+    width: 200px;
 }
 
 .filterSearch {
     width: 300px;
+}
+
+@media (max-width: 768px) {
+    .filters {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .filterSelect,
+    .filterSearch {
+        width: 100%;
+    }
+}
+
+.productName {
+    font-weight: 500;
+    color: var(--text-primary);
+}
+
+.productId {
+    font-size: 12px;
+    color: var(--text-tertiary);
 }
 
 .productCell {
@@ -28,22 +69,12 @@
     background: #f1f5f9;
 }
 
-.productName {
-    font-weight: 500;
-    color: var(--text-primary);
-}
-
-.productId {
-    font-size: 12px;
-    color: var(--text-tertiary);
-}
-
 .actionCell {
     display: flex;
     gap: 8px;
 }
 
-/* Modal */
+/* Modal Stylings compatible with StoreList structure */
 .modalContainer {
     display: flex;
     flex-direction: column;

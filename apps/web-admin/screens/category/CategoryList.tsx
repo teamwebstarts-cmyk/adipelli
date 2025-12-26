@@ -3,23 +3,21 @@ import { Pagination } from '../../components/common/Pagination';
 import SectionHeader from '../../components/Header/SectionHeader';
 import { Card } from '../../components/common/Card';
 import { Table, type Column } from '../../components/common/Table';
-import { Modal } from '../../components/common/Modal';
 import { Button } from '../../components/common/Button';
 import { Input } from '../../components/common/Input';
 import { Loader } from '../../components/Loader/Loader';
 import { Search, Edit2 } from 'lucide-react';
-import { CategoryForm } from './CategoryForm';
 import * as LucideIcons from 'lucide-react';
 import { categoryService } from '../../services/category';
 import { type ICategory } from '@adipeli/shared-types/src/category';
 import styles from './CategoryList.module.css';
+import { useNavigate } from 'react-router-dom';
 
 const CategoryList: React.FC = () => {
+    const navigate = useNavigate();
     const [categories, setCategories] = useState<ICategory[]>([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
-    const [selectedCategory, setSelectedCategory] = useState<ICategory | null>(null);
-    const [isEditMode, setIsEditMode] = useState(false);
     const [pageSize, setPageSize] = useState(10);
     const [currentPage, setCurrentPage] = useState(1);
 
@@ -49,17 +47,7 @@ const CategoryList: React.FC = () => {
     }, [filtered, currentPage, pageSize]);
 
 
-    const handleUpdate = async (values: Partial<ICategory>) => {
-        if (!selectedCategory || !selectedCategory._id) return;
-        try {
-            await categoryService.update(selectedCategory._id, values);
-            setCategories(prev => prev.map(c => c._id === selectedCategory._id ? { ...c, ...values } : c));
-            setSelectedCategory(null);
-            setIsEditMode(false);
-        } catch (error) {
-            console.error("Failed to update category", error);
-        }
-    };
+
 
     const columns: Column<ICategory>[] = [
         {
@@ -82,15 +70,17 @@ const CategoryList: React.FC = () => {
         {
             header: 'Icon Name',
             accessorKey: 'icon',
+            width: 150,
             cell: (row) => <span className={styles.iconName}>{row.icon}</span>
         },
         {
             header: 'Actions',
+            width: 100,
             cell: (row) => (
                 <Button size="sm" variant="ghost" icon={<Edit2 size={16} />} onClick={(e) => {
                     e.stopPropagation();
-                    setSelectedCategory(row);
-                    setIsEditMode(true);
+                    const categoryId = row._id || (row as any).id;
+                    navigate(`/category/edit/${categoryId}`);
                 }}>Edit</Button>
             )
         }
@@ -135,26 +125,6 @@ const CategoryList: React.FC = () => {
                     onPageChange={setCurrentPage}
                 />
             </Card>
-
-            <Modal
-                isOpen={!!selectedCategory}
-                onClose={() => { setSelectedCategory(null); setIsEditMode(false); }}
-                title={isEditMode ? "Edit Category" : "Category Details"}
-                size="md"
-            >
-                {selectedCategory && (
-                    isEditMode ? (
-                        <CategoryForm
-                            initialValues={selectedCategory as any}
-                            onSubmit={handleUpdate}
-                            isModal
-                        />
-                    ) : (
-                        <div>
-                        </div>
-                    )
-                )}
-            </Modal>
         </div>
     );
 };

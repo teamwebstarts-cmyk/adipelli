@@ -1,11 +1,10 @@
 .wrapper {
-    padding: 28px;
-    background: var(--bg-page);
-    min-height: 100vh;
-    font-family: var(--font-sans);
+    max-width: 100%;
+    padding: 24px;
 }
 
 .formContainer {
-    max-width: 800px;
+    max-width: 900px;
     margin: 0 auto;
+    /* Increased from 20px */
 }

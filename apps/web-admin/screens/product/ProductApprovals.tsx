@@ -12,6 +12,7 @@ import { CheckCircle, XCircle, Search, Check, X } from 'lucide-react';
 import { productService } from '../../services/product';
 import { type IProduct } from '@adipeli/shared-types/src/product';
 import styles from './ProductApprovals.module.css';
+import toast from 'react-hot-toast';
 
 const ProductApprovals: React.FC = () => {
     const [products, setProducts] = useState<IProduct[]>([]);
@@ -32,6 +33,7 @@ const ProductApprovals: React.FC = () => {
             setProducts(data);
         } catch (error) {
             console.error("Failed to fetch pending products", error);
+            toast.error("Failed to fetch pending products");
         } finally {
             setLoading(false);
         }
@@ -51,9 +53,10 @@ const ProductApprovals: React.FC = () => {
             await productService.bulkUpdateStatus([id], 'active');
             setProducts(prev => prev.filter(p => p._id !== id));
             setSelectedProduct(null);
+            toast.success("Product Approved Successfully");
         } catch (error) {
             console.error("Failed to approve product", error);
-            alert("Failed to approve product");
+            toast.error("Failed to approve product");
         }
     };
 
@@ -62,9 +65,10 @@ const ProductApprovals: React.FC = () => {
             await productService.bulkUpdateStatus([id], 'inactive'); // Or deleted/rejected
             setProducts(prev => prev.filter(p => p._id !== id));
             setSelectedProduct(null);
+            toast.success("Product Rejected Successfully");
         } catch (error) {
             console.error("Failed to reject product", error);
-            alert("Failed to reject product");
+            toast.error("Failed to reject product");
         }
     };
 
@@ -75,20 +79,34 @@ const ProductApprovals: React.FC = () => {
                 <div className={styles.productCell}>
                     <img src={row.images?.[0] || 'https://via.placeholder.com/40'} alt="" className={styles.productImage} />
                     <div>
-                        <div className={styles.productName}>{row.name}</div>
+                        <div className={styles.productName} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '160px' }}>{row.name}</div>
                         <div className={styles.productId}>ID: {row._id}</div>
                     </div>
                 </div>
             ),
-            width: '40%'
+            // width: '40%' - Removed to match StoreList behavior
         },
         { header: 'Category', accessorKey: 'category' },
         {
             header: 'Actions',
             cell: (row) => (
-                <div className={styles.actionCell}>
-                    <Button size="sm" variant="primary" onClick={(e) => { e.stopPropagation(); handleApprove(row._id); }} icon={<Check size={14} />}>Approve</Button>
-                    <Button size="sm" variant="danger" onClick={(e) => { e.stopPropagation(); handleReject(row._id); }} icon={<X size={14} />}>Reject</Button>
+                <div style={{ display: 'flex', gap: '8px' }} onClick={(e) => e.stopPropagation()}>
+                    <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => handleApprove(row._id)}
+                        icon={<Check size={14} />}
+                    >
+                        Approve
+                    </Button>
+                    <Button
+                        variant="danger"
+                        size="sm"
+                        onClick={() => handleReject(row._id)}
+                        icon={<X size={14} />}
+                    >
+                        Reject
+                    </Button>
                 </div>
             )
         }

@@ -12,7 +12,40 @@
     padding-bottom: 18px;
     box-sizing: border-box;
     font-family: var(--font-sans);
+    transition: transform 0.3s ease;
 }
+
+.overlay {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(0, 0, 0, 0.5);
+    z-index: 90;
+    opacity: 0;
+    transition: opacity 0.3s;
+}
+
+@media (max-width: 768px) {
+    .sidebar {
+        transform: translateX(-100%);
+        z-index: 200;
+        /* Higher than content */
+        box-shadow: 4px 0 10px rgba(0, 0, 0, 0.1);
+    }
+
+    .sidebar.open {
+        transform: translateX(0);
+    }
+
+    .overlay.open {
+        display: block;
+        opacity: 1;
+    }
+}
+
 
 .headerLabel {
     padding: 18px 22px 10px;

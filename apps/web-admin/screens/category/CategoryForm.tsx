@@ -7,6 +7,7 @@ import { ColorPicker } from '../../components/common/ColorPicker';
 import * as LucideIcons from 'lucide-react';
 import { Check } from 'lucide-react';
 import styles from './CategoryForm.module.css';
+import toast from 'react-hot-toast';
 
 interface CategoryFormProps {
     initialValues?: {
@@ -20,7 +21,7 @@ interface CategoryFormProps {
 }
 
 export const CategoryForm: React.FC<CategoryFormProps> = ({
-    initialValues = { name: '', icon: '', bgGradient: 'linear-gradient(135deg, #6366f1 0%, #a855f7 100%)' },
+    initialValues = { name: '', icon: '', bgGradient: '#4F46E5' },
     onSubmit,
     submitLabel = 'Save Category',
     isModal = false
@@ -29,16 +30,19 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
     const [icon, setIcon] = useState(initialValues.icon);
     const [gradient, setGradient] = useState(initialValues.bgGradient);
 
+    // Only update state if initialValues changes drastically or on mount
+    // Simple deep check or just ID check would be better, but for now allow external reset
     useEffect(() => {
-        if (initialValues) {
-            setName(initialValues.name);
-            setIcon(initialValues.icon);
-            setGradient(initialValues.bgGradient);
-        }
+        if (initialValues.name !== name && !name) setName(initialValues.name);
+        if (initialValues.icon !== icon && !icon) setIcon(initialValues.icon);
+        if (initialValues.bgGradient !== gradient && !gradient) setGradient(initialValues.bgGradient);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [initialValues]);
 
     const handleSubmit = () => {
-        if (!name) return alert('Category Name is required');
+        if (!name) return toast.error('Category Name is required');
+        if (!icon) return toast.error('Category Icon is required');
+        if (!gradient) return toast.error('Category Color is required');
         onSubmit({ name, icon, bgGradient: gradient });
     };
 
@@ -53,6 +57,7 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     fullWidth
+                    style={{ height: '42px' }} // Slightly taller for form
                 />
 
                 <IconPicker
@@ -74,15 +79,15 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
                 </div>
             </div>
 
-            {/* Preview Section - Square Box with Icon + Name outside */}
+            {/* Preview Section */}
             <div className={`${styles.previewSection} ${isModal ? styles.previewSectionModal : ''}`}>
                 <div className={styles.previewLabel}>
-                    Preview Card
+                    Live Preview
                 </div>
 
                 <div className={styles.previewCard}>
                     <div className={styles.previewIconBox} style={{ background: gradient }}>
-                        <SelectedIcon size={48} strokeWidth={1.5} />
+                        <SelectedIcon size={isModal ? 24 : 48} strokeWidth={1.5} />
                     </div>
                     <div className={styles.previewName}>
                         {name || 'Category Name'}

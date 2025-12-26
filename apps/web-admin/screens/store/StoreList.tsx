@@ -17,8 +17,8 @@ import { categoryService } from '../../services/category';
 import { type ICategory } from '@adipeli/shared-types/src/category';
 
 import { Button } from '../../components/common/Button';
-
 import { Trash2 } from 'lucide-react';
+import toast from 'react-hot-toast';
 
 const StoreList: React.FC = () => {
   const [stores, setStores] = useState<IStore[]>([]);
@@ -51,11 +51,11 @@ const StoreList: React.FC = () => {
       setCategories(categoriesData);
     } catch (error) {
       console.error("Failed to fetch data", error);
+      toast.error("Failed to fetch stores");
     } finally {
       setLoading(false);
     }
   };
-
 
 
   const handleDelete = async () => {
@@ -64,9 +64,10 @@ const StoreList: React.FC = () => {
       await storeService.remove(showDeleteConfirm);
       await fetchData();
       setShowDeleteConfirm(null);
+      toast.success("Store deleted successfully");
     } catch (err) {
       console.error("Delete failed", err);
-      alert("Failed to delete store");
+      toast.error("Failed to delete store");
     }
   };
 
@@ -82,9 +83,10 @@ const StoreList: React.FC = () => {
       await storeService.updateVerification(verifyConfirm.id, verifyConfirm.newStatus);
       await fetchData();
       setVerifyConfirm(null);
+      toast.success(`Store ${verifyConfirm.newStatus ? 'Verified' : 'Unverified'} Successfully`);
     } catch (err) {
       console.error("Verify update failed", err);
-      alert("Failed to update verification status");
+      toast.error("Failed to update verification status");
     }
   };
 

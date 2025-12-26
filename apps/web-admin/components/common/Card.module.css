@@ -4,8 +4,18 @@
     box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05),
         0 2px 4px -1px rgba(0, 0, 0, 0.03);
     border: 1px solid #f3f4f6;
-    overflow: hidden;
+    overflow: visible;
+    /* Changed from hidden to allow dropdowns */
     font-family: var(--font-sans);
+}
+
+@media (max-width: 768px) {
+    .card {
+        background: transparent;
+        border-radius: 0;
+        box-shadow: none;
+        border: none;
+    }
 }
 
 .header {
@@ -14,6 +24,23 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+}
+
+@media (max-width: 768px) {
+    .header {
+        padding: 16px;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+    }
+
+    .header>div:last-child {
+        width: 100%;
+        /* Make button container full width if desired, or just let it sit there */
+        display: flex;
+        justify-content: flex-end;
+        /* Or keep it start? User might want it nicely placed. Let's keep default but full width usually looks better for actions */
+    }
 }
 
 .title {
@@ -25,6 +52,12 @@
 
 .content {
     padding: 24px;
+}
+
+@media (max-width: 768px) {
+    .content {
+        padding: 0;
+    }
 }
 
 .noPadding {

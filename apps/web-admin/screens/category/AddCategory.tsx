@@ -2,15 +2,26 @@ import React from 'react';
 import SectionHeader from '../../components/Header/SectionHeader';
 import { CategoryForm } from './CategoryForm';
 import styles from './AddCategory.module.css';
+import { categoryService } from '../../services/category';
+import toast from 'react-hot-toast';
 
 const AddCategory: React.FC = () => {
     const [key, setKey] = React.useState(0);
+    const [loading, setLoading] = React.useState(false);
 
-    const handleCreate = (values: { name: string; icon: string; bgGradient: string }) => {
-        console.log('Creating Category:', values);
-        // API call goes here
-        alert('Category Created Successfully!');
-        setKey(prev => prev + 1); // Reset form
+    const handleCreate = async (values: { name: string; icon: string; bgGradient: string }) => {
+        try {
+            setLoading(true);
+            console.log('Creating Category:', values);
+            await categoryService.create(values);
+            toast.success("Category Created!");
+            setKey(prev => prev + 1); // Reset form
+        } catch (error) {
+            console.error("Failed to create category", error);
+            toast.error("Failed to create category. Please try again.");
+        } finally {
+            setLoading(false);
+        }
     };
 
     return (
@@ -21,7 +32,7 @@ const AddCategory: React.FC = () => {
             />
 
             <div className={styles.formContainer}>
-                <CategoryForm key={key} onSubmit={handleCreate} />
+                <CategoryForm key={key} onSubmit={handleCreate} submitLabel={loading ? "Saving..." : "Save Category"} />
             </div>
         </div>
     );

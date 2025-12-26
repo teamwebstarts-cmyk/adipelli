@@ -44,6 +44,11 @@ class CategoryService {
         this.clearCache();
         return apiWithAuth.delete(`${this.mountPath}/${id}`);
     }
+
+    async getIcons(query: string = ""): Promise<{ count: number; icons: string[] }> {
+        // Cache could be added here if needed, but search is dynamic
+        return apiWithAuth.get(`${this.mountPath}/icons?q=${encodeURIComponent(query)}`);
+    }
 }
 
 export const categoryService = new CategoryService("/categories");

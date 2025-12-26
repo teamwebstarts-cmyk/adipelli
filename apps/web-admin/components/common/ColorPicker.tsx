@@ -1,5 +1,4 @@
-import React from 'react';
-import { Check } from 'lucide-react';
+import React, { useState } from 'react';
 import styles from './ColorPicker.module.css';
 
 interface ColorPickerProps {
@@ -9,19 +8,22 @@ interface ColorPickerProps {
 }
 
 export const ColorPicker: React.FC<ColorPickerProps> = ({ value, onChange, label }) => {
-    // Curated high-quality gradients/colors for premium look
-    const presets = [
-        'linear-gradient(135deg, #6366f1 0%, #a855f7 100%)', // Indigo-Purple
-        'linear-gradient(135deg, #3b82f6 0%, #2dd4bf 100%)', // Blue-Teal
-        'linear-gradient(135deg, #f59e0b 0%, #ef4444 100%)', // Amber-Red
-        'linear-gradient(135deg, #10b981 0%, #3b82f6 100%)', // Emerald-Blue
-        'linear-gradient(135deg, #ec4899 0%, #8b5cf6 100%)', // Pink-Violet
-        'linear-gradient(135deg, #f43f5e 0%, #e11d48 100%)', // Rose
-        'linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%)', // Violet-Indigo
-        'linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%)', // Cyan-Blue
-        'linear-gradient(135deg, #84cc16 0%, #10b981 100%)', // Lime-Emerald
-        'linear-gradient(135deg, #64748b 0%, #475569 100%)', // Slate
-    ];
+    // Determine if the current value is a gradient or solid color
+    const isGradient = value.includes('gradient');
+
+    // For the color input, we need a hex value. If it's a gradient, fallback to a default or try to extract.
+    // For simplicity, if it's a gradient, we'll show black in the picker but keep the text value.
+    const [hexColor, setHexColor] = useState(isGradient ? '#000000' : value);
+
+    const handleColorChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const newColor = e.target.value;
+        setHexColor(newColor);
+        onChange(newColor);
+    };
+
+    const handleTextChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        onChange(e.target.value);
+    };
 
     return (
         <div className={styles.wrapper}>
@@ -31,24 +33,32 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({ value, onChange, label
                 </label>
             )}
 
-            <div className={styles.presetsContainer}>
-                {presets.map((color, i) => (
+            <div className={styles.container}>
+                <div className={styles.previewGroup}>
                     <div
-                        key={i}
-                        onClick={() => onChange(color)}
-                        className={`${styles.colorOption} ${value === color ? styles.selected : ''}`}
-                        style={{ background: color }}
-                    >
-                        {value === color && <Check size={20} color="white" strokeWidth={3} />}
+                        className={styles.colorPreview}
+                        style={{ background: value }}
+                    />
+                    <div className={styles.inputWrapper}>
+                        <input
+                            type="color"
+                            className={styles.nativePicker}
+                            value={hexColor}
+                            onChange={handleColorChange}
+                        />
+                        <span className={styles.pickLabel}>Pick Color</span>
                     </div>
-                ))}
-            </div>
+                </div>
 
-            <div className={styles.footer}>
-                <span>Selected Value:</span>
-                <code className={styles.code}>
-                    {value}
-                </code>
+                <div className={styles.textInputWrapper}>
+                    <input
+                        type="text"
+                        className={styles.textInput}
+                        value={value}
+                        onChange={handleTextChange}
+                        placeholder="#RRGGBB or linear-gradient(...)"
+                    />
+                </div>
             </div>
         </div>
     );

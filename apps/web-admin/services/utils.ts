@@ -2,6 +2,8 @@ import axios, { type AxiosInstance, type AxiosError, type AxiosResponse } from "
 import { session } from "./sessionManager";
 import { apiBaseUrl } from "./config";
 
+import toast from "react-hot-toast";
+
 // Simple toast/alert placeholder - replace with actual UI library later
 function showErrorToast(
     errorCode: "403" | "500",
@@ -18,7 +20,7 @@ function showErrorToast(
         message = errorMsg || "Server is currently unavailable. Try again later.";
     }
     console.error("[API ERROR]", { errorCode, type, message });
-    // In future, integrate with a Toast component here
+    toast.error(message);
 }
 
 export function makeApi(

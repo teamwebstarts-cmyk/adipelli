@@ -35,9 +35,14 @@ class ProductService {
         return apiWithAuth.post(this.mountPath, data);
     }
 
+    async bulkCreate(data: any[]): Promise<{ count: number, message: string }> {
+        this.clearCache();
+        return apiWithAuth.post(`${this.mountPath}/bulk`, data);
+    }
+
     async update(id: string, data: Partial<IProduct>): Promise<IProduct> {
         this.clearCache();
-        return apiWithAuth.patch(`${this.mountPath}/${id}`, data);
+        return apiWithAuth.put(`${this.mountPath}/${id}`, data);
     }
 
     async remove(id: string): Promise<IProduct> {

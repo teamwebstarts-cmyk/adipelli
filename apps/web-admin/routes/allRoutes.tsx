@@ -12,9 +12,11 @@ const StoreApprovals = lazy(() => import('../screens/store/StoreApprovals.tsx'))
 
 const CategoryList = lazy(() => import('../screens/category/CategoryList.tsx'));
 const AddCategory = lazy(() => import('../screens/category/AddCategory.tsx'));
+const EditCategory = lazy(() => import('../screens/category/EditCategory.tsx'));
 
 const ProductList = lazy(() => import('../screens/product/ProductList.tsx'));
 const AddProduct = lazy(() => import('../screens/product/AddProduct.tsx'));
+const EditProduct = lazy(() => import('../screens/product/EditProduct.tsx'));
 const ProductApprovals = lazy(() => import('../screens/product/ProductApprovals.tsx'));
 
 // Dummy Login/Register for public routes
@@ -31,10 +33,12 @@ export const privateRoutes: IRoute[] = [
     // Category
     { path: 'category/list', element: <CategoryList /> },
     { path: 'category/add', element: <AddCategory /> },
+    { path: 'category/edit/:id', element: <EditCategory /> },
 
     // Product
     { path: 'product/list', element: <ProductList /> },
     { path: 'product/add', element: <AddProduct /> },
+    { path: 'product/edit/:id', element: <EditProduct /> },
     { path: 'product/approvals', element: <ProductApprovals /> },
 ];
 

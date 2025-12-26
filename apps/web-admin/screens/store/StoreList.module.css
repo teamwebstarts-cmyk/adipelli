@@ -5,12 +5,24 @@
     font-family: var(--font-sans);
 }
 
+@media (max-width: 768px) {
+    .page {
+        padding: 8px;
+        /* Reduced to very little padding */
+    }
+
+    .filters {
+        padding: 12px;
+    }
+}
+
 .filters {
     padding: 20px;
     border-bottom: 1px solid #f1f5f9;
     display: flex;
     gap: 16px;
     align-items: center;
+    flex-wrap: wrap;
 }
 
 .filterSelect {
@@ -19,6 +31,22 @@
 
 .filterSearch {
     width: 300px;
+}
+
+@media (max-width: 768px) {
+    .filters {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .filterSelect,
+    .filterSearch {
+        width: 100%;
+    }
+
+    .gridTwo {
+        grid-template-columns: 1fr;
+    }
 }
 
 .storeName {

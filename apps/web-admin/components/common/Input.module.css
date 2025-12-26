@@ -32,8 +32,8 @@
 
 .input {
     width: 100%;
-    padding: 8px 16px;
-    padding-left: 40px;
+    padding: 8px 1px;
+    padding-left: 15px;
     /* Adjusted icon space */
     font-size: 15px;
     line-height: 20px;

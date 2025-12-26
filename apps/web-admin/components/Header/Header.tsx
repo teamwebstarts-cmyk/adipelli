@@ -1,62 +1,74 @@
-import React, { useState } from 'react';
-import { Calculator, X } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { User, LogOut, ChevronDown, Menu } from 'lucide-react';
 import styles from './Header.module.css';
+import { session } from '../../services/sessionManager';
 
-const Header: React.FC = () => {
-    const [open, setOpen] = useState(false);
-    const [value, setValue] = useState('');
+interface HeaderProps {
+    onMenuClick?: () => void;
+}
 
-    const handleClick = (val: string) => {
-        if (val === 'C') return setValue('');
-        if (val === '=') {
-            try {
-                // eslint-disable-next-line no-eval
-                setValue(eval(value).toString());
-            } catch {
-                setValue('Error');
+const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
+    const navigate = useNavigate();
+    const [isProfileOpen, setIsProfileOpen] = useState(false);
+    const dropdownRef = useRef<HTMLDivElement>(null);
+    const user = session.getUser();
+
+    // Close dropdown when clicking outside
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+                setIsProfileOpen(false);
             }
-            return;
-        }
-        setValue(prev => (prev === 'Error' ? val : prev + val));
+        };
+
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside);
+        };
+    }, []);
+
+    const handleLogout = async () => {
+        await session.end();
+        navigate('/login');
     };
 
     return (
         <header className={styles.header}>
-            <div className={styles.logo}>
-                Admin<span className={styles.logoAccent}>Panel</span>
+            <div className={styles.leftSection}>
+                <button className={styles.menuBtn} onClick={onMenuClick}>
+                    <Menu size={24} />
+                </button>
+                <div className={styles.logo}>
+                    Admin<span className={styles.logoAccent}>Panel</span>
+                </div>
             </div>
 
-
-            <div style={{ position: 'relative' }}>
-                <button className={styles.iconBtn} onClick={() => setOpen(!open)}>
-                    {open ? <X size={20} /> : <Calculator size={20} />}
+            <div className={styles.actions} ref={dropdownRef}>
+                <button
+                    className={`${styles.profileButton} ${isProfileOpen ? styles.active : ''}`}
+                    onClick={() => setIsProfileOpen(!isProfileOpen)}
+                >
+                    <div className={styles.avatar}>
+                        <User size={20} color="#4F46E5" />
+                    </div>
+                    <div className={styles.userInfo}>
+                        <span className={styles.userName}>{user?.name || 'Admin User'}</span>
+                        <ChevronDown size={14} className={styles.chevron} />
+                    </div>
                 </button>
 
-                {open && (
-                    <div className={styles.calcBox}>
-                        {/* Safe display – no overflow */}
-                        <input
-                            className={styles.display}
-                            value={value || '0'}
-                            readOnly
-                        />
-
-                        <div className={styles.grid}>
-                            {['7', '8', '9', '/', '4', '5', '6', '*', '1', '2', '3', '-', '0', '.', 'C', '+'].map(b => (
-                                <button
-                                    key={b}
-                                    className={`
-                                        ${styles.btn}
-                                        ${b === 'C' ? styles.clear : ''}
-                                        ${['+', '-', '*', '/'].includes(b) ? styles.operator : ''}
-                                        ${b === '=' ? styles.equal : ''}
-                                    `}
-                                    onClick={() => handleClick(b)}
-                                >
-                                    {b === '*' ? '×' : b === '/' ? '÷' : b}
-                                </button>
-                            ))}
+                {isProfileOpen && (
+                    <div className={styles.dropdown}>
+                        <div className={styles.dropdownHeader}>
+                            <div className={styles.dropdownName}>{user?.name || 'Admin User'}</div>
+                            <div className={styles.dropdownEmail}>{user?.email || (user?.role || 'Administrator')}</div>
                         </div>
+                        <div className={styles.dropdownDivider} />
+                        <button className={styles.dropdownItem} onClick={handleLogout}>
+                            <LogOut size={16} />
+                            <span>Logout</span>
+                        </button>
                     </div>
                 )}
             </div>

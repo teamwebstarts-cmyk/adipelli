@@ -5,22 +5,50 @@
     font-family: var(--font-sans);
 }
 
+/* Mimic AddStore.module.css .card style */
 .container {
-    display: grid;
-    grid-template-columns: 2fr 1fr;
-    gap: 24px;
-    max-width: 1200px;
+    background: #ffffff;
+    /* Store uses var(--bg-card) which is likely white */
+    border-radius: 14px;
+    padding: 24px;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+    /* Match generic card shadow */
+    max-width: 800px;
+    /* Match AddStore max-width */
     margin: 0 auto;
+    display: block;
+    /* Remove grid */
 }
 
-.leftColumn {
+@media (max-width: 768px) {
+    .wrapper {
+        padding: 10px;
+    }
+
+    .container {
+        padding: 0;
+        border-radius: 0;
+        /* Flat on mobile? AddStore didn't seem to have this but StoreList does. Let's keep it clean. */
+        box-shadow: none;
+        background: transparent;
+    }
+}
+
+/* Columns now just stack */
+.leftColumn,
+.rightColumn {
     display: flex;
     flex-direction: column;
     gap: 24px;
+    width: 100%;
+}
+
+.rightColumn {
+    margin-top: 24px;
 }
 
 .descriptionSection {
-    margin-bottom: 16px;
+    margin-bottom: 24px;
 }
 
 .label {
@@ -29,11 +57,12 @@
     font-weight: 500;
     color: var(--text-secondary);
     margin-bottom: 6px;
+    margin-top: 16px;
 }
 
 .textarea {
-    width: 100%;
-    padding: 10px 12px;
+    width: 95%;
+    padding: 10px 14px;
     border-radius: 8px;
     border: 1px solid #d1d5db;
     font-size: 14px;
@@ -102,7 +131,6 @@
 
 .uploadBoxError {
     border-color: var(--danger);
-    color: var(--danger);
 }
 
 .uploadBox:hover {
@@ -114,15 +142,10 @@
     margin-top: 4px;
 }
 
-/* Right Column */
-.rightColumn {
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
-}
-
 .actions {
-    margin-top: 24px;
+    margin-top: 32px;
+    padding-top: 20px;
+    border-top: 1px solid #f1f5f9;
 }
 
 .errorBox {
@@ -132,4 +155,52 @@
     color: var(--danger);
     font-size: 13px;
     margin-bottom: 12px;
+}
+
+.spinner {
+    animation: spin 1s linear infinite;
+    color: var(--primary-accent);
+}
+
+@keyframes spin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.hiddenInput {
+    display: none;
+}
+
+.inputGroup {
+    display: block;
+}
+
+.inputError {
+    border-color: var(--danger) !important;
+}
+
+.errorMessage {
+    color: var(--danger);
+    font-size: 12px;
+    margin-top: 4px;
+}
+
+.formRow {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+@media (max-width: 768px) {
+    .formRow {
+        grid-template-columns: 1fr;
+        gap: 24px;
+        margin-bottom: 0px;
+    }
 }

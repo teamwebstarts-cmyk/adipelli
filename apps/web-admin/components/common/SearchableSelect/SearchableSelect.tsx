@@ -14,6 +14,7 @@ interface SearchableSelectProps {
     placeholder?: string;
     className?: string;
     label?: string;
+    showAllOption?: boolean;
 }
 
 export const SearchableSelect: React.FC<SearchableSelectProps> = ({
@@ -22,7 +23,8 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
     onChange,
     placeholder = "Select...",
     className,
-    label
+    label,
+    showAllOption = true
 }) => {
     const [isOpen, setIsOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState("");
@@ -88,7 +90,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                     </div>
 
                     <div className={styles.optionsList}>
-                        {options.length > 0 && (
+                        {showAllOption && options.length > 0 && (
                             <div
                                 className={`${styles.option} ${value === "" ? styles.selected : ''}`}
                                 onClick={() => {

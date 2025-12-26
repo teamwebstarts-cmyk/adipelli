@@ -7,24 +7,24 @@ import { UserRole } from "@adipeli/shared-types/src/user";
 const router = express.Router();
 
 const add = async (req: Request) => {
-  const { 
-    productId, 
-    name, 
-    description, 
-    category, 
-    brand, 
-    price, 
-    currency, 
-    skuOrUPC, 
-    barcode, 
-    dimensions, 
-    weight, 
-    sizeOrVariant, 
-    tags, 
-    images, 
-    seo, 
+  const {
+    productId,
+    name,
+    description,
+    category,
+    brand,
+    price,
+    currency,
+    skuOrUPC,
+    barcode,
+    dimensions,
+    weight,
+    sizeOrVariant,
+    tags,
+    images,
+    seo,
     isCoreCatalog,
-    createdBy 
+    createdBy
   } = req.body;
   const Product = (req as any).models.product;
 
@@ -37,16 +37,16 @@ const add = async (req: Request) => {
     throw new Exception("Product name is required", Exception.Type.InvalidParam);
   }
 
-  if (!price || price < 0) {
+  if (price !== undefined && price < 0) {
     throw new Exception("Valid price is required", Exception.Type.InvalidParam);
   }
 
   // All products are automatically verified/approved
   const user = (req as any).user;
   const isVerified = true; // Auto-approve all products
-  
+
   // Set tag based on user role: "new" for admin, "old" for others
-  const isAdmin = user && user.role === UserRole.ADMIN;
+  const isAdmin = user && (user.role === UserRole.ADMIN || user.role === UserRole.OWNER);
   const productTag: "new" | "old" = isAdmin ? "new" : "old";
 
   const newProduct: Partial<IProduct> = {
@@ -101,7 +101,7 @@ const find = async (req: Request) => {
 
   // Check if user is admin
   const user = (req as any).user;
-  const isAdmin = user && user.role === UserRole.ADMIN;
+  const isAdmin = user && (user.role === UserRole.ADMIN || user.role === UserRole.OWNER);
 
   // Build filter object
   const filter: any = {};
@@ -111,7 +111,7 @@ const find = async (req: Request) => {
   if (brand) filter.brand = brand;
   if (isCoreCatalog !== undefined) filter.isCoreCatalog = isCoreCatalog === "true";
   if (tag) filter.tag = tag; // Filter by tag (new/old)
-  
+
   // Price range filter
   if (minPrice || maxPrice) {
     filter.price = {};
@@ -150,22 +150,22 @@ const get = async (req: Request) => {
 
 const update = async (req: Request) => {
   const { id } = req.params;
-  const { 
-    name, 
-    description, 
-    category, 
-    brand, 
-    price, 
-    currency, 
-    sku, 
-    barcode, 
-    dimensions, 
-    weight, 
-    variants, 
-    tags, 
-    images, 
-    seo, 
-    isCoreCatalog 
+  const {
+    name,
+    description,
+    category,
+    brand,
+    price,
+    currency,
+    sku,
+    barcode,
+    dimensions,
+    weight,
+    variants,
+    tags,
+    images,
+    seo,
+    isCoreCatalog
   } = req.body;
   const Product = (req as any).models.product;
 
@@ -215,7 +215,7 @@ const updatePrice = async (req: Request) => {
 
   product.price = price;
   if (currency) product.currency = currency;
-  
+
   if (!product.meta) product.meta = {};
   product.meta.updatedAt = new Date();
 
@@ -243,7 +243,7 @@ const verify = async (req: Request) => {
   const user = (req as any).user;
 
   // Check if user is admin
-  if (!user || user.role !== UserRole.ADMIN) {
+  if (!user || (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER)) {
     throw new Exception("Only admins can verify products", Exception.Type.AuthFailed);
   }
 
@@ -266,7 +266,7 @@ const findPending = async (req: Request) => {
   const user = (req as any).user;
 
   // Check if user is admin
-  if (!user || user.role !== UserRole.ADMIN) {
+  if (!user || (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER)) {
     throw new Exception("Only admins can view pending products", Exception.Type.AuthFailed);
   }
 
@@ -277,14 +277,97 @@ const findPending = async (req: Request) => {
   return products;
 };
 
+const bulkUpdateStatus = async (req: Request) => {
+  const { ids, status } = req.body;
+  const Product = (req as any).models.product;
+  const user = (req as any).user;
+
+  // Check if user is admin
+  if (!user || (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER)) {
+    throw new Exception("Only admins can update product status", Exception.Type.AuthFailed);
+  }
+
+  if (!ids || !Array.isArray(ids) || ids.length === 0) {
+    throw new Exception("IDs array is required", Exception.Type.InvalidParam);
+  }
+
+  if (!['active', 'inactive', 'archived'].includes(status)) {
+    throw new Exception("Valid status is required", Exception.Type.InvalidParam);
+  }
+
+  // Update status and isVerified based on status
+  // If active, we also verify it. If inactive, we just set status.
+  const updates: any = {
+    status: status.toUpperCase(), // Store status as uppercase in DB if that's the convention, typically PENDING/ACTIVE/INACTIVE
+  };
+
+  if (status === 'active') {
+    updates.isVerified = true;
+  }
+
+  updates['meta.updatedAt'] = new Date();
+
+  const result = await Product.updateMany(
+    { _id: { $in: ids } },
+    { $set: updates }
+  );
+
+  return { count: result.modifiedCount };
+};
+
+const bulkAdd = async (req: Request) => {
+  const productsData = req.body;
+  const Product = (req as any).models.product;
+  const user = (req as any).user;
+
+  if (!Array.isArray(productsData) || productsData.length === 0) {
+    throw new Exception("Request body must be a non-empty array of products", Exception.Type.InvalidParam);
+  }
+
+  // Pre-process and basic validation
+  const productsToInsert = productsData.map((p: any) => {
+    if (!p.name || !p.category || !p.brand) {
+      // Should have been caught by frontend, but valid safeguard
+      throw new Exception(`Product ${p.name || 'Unknown'} is missing required fields`, Exception.Type.InvalidParam);
+    }
+
+    // Auto-generate ID if missing
+    const productId = p.productId || `PROD-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+
+    return {
+      ...p,
+      productId,
+      currency: p.currency || "INR",
+      images: [], // Images are excluded from bulk upload
+      isVerified: true, // Auto-verify
+      tag: user && (user.role === UserRole.ADMIN || user.role === UserRole.OWNER) ? "new" : "old",
+      meta: {
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        createdBy: user ? user._id : undefined
+      }
+    };
+  });
+
+  try {
+    const result = await Product.insertMany(productsToInsert);
+    return { count: result.length, message: "Bulk upload successful" };
+  } catch (err: any) {
+    console.error(err);
+    throw new Exception(`Bulk creation failed: ${err.message}`, Exception.Type.InternalError);
+  }
+};
+
 router.post("/", json(add));
+router.post("/bulk", json(bulkAdd));
 router.get("/", json(find));
 router.get("/pending", json(findPending)); // Admin only - get unverified products
 router.get("/:id", json(get));
 router.put("/:id", json(update));
 router.put("/:id/price", json(updatePrice));
 router.put("/:id/verify", json(verify)); // Admin only - verify a product
+router.patch("/bulk/status", json(bulkUpdateStatus)); // Bulk status update
 router.delete("/:id", json(remove));
 
-export { router, add };
+export { router, add, bulkAdd };
 

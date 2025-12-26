@@ -3,10 +3,40 @@ import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
 import { IStore, StoreStatus } from "@adipeli/shared-types/src/store";
 import { googleMapsService, LatLng } from "./googleMaps";
+import { bucket, bucketName } from "../../config/storage";
 
 const router = express.Router();
 
 // --- HELPERS ---
+
+const signDocumentUrl = async (url: string | undefined): Promise<string | undefined> => {
+  if (!url) return undefined;
+
+  // Check if it's a GCS URL
+  if (typeof url !== 'string' || !url.includes('storage.googleapis.com')) return url;
+
+  try {
+    // Extract filename from URL
+    // Format: https://storage.googleapis.com/BUCKET_NAME/FILENAME
+    const parts = url.split(`${bucketName}/`);
+    if (parts.length < 2) return url;
+
+    const filename = parts[1];
+
+    // Generate Signed URL
+    const [signedUrl] = await bucket.file(filename).getSignedUrl({
+      version: 'v4',
+      action: 'read',
+      expires: Date.now() + 60 * 60 * 1000, // 1 hour
+    });
+
+    return signedUrl;
+  } catch (error) {
+    console.error("Error signing URL:", error);
+    return url; // Fallback to original
+  }
+};
+
 const extractCoords = (store: any): LatLng | null => {
   if (!store) return null;
   if (store.location?.geo?.coordinates?.length >= 2) {
@@ -24,13 +54,13 @@ const extractCoords = (store: any): LatLng | null => {
 // Fallback calculation in case Google Matrix fails/limits reached
 function calculateHaversineDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
   if (lat1 == null || lon1 == null || lat2 == null || lon2 == null) return 0;
-  const R = 6371e3; 
-  const φ1 = lat1 * Math.PI/180;
-  const φ2 = lat2 * Math.PI/180;
-  const Δφ = (lat2-lat1) * Math.PI/180;
-  const Δλ = (lon2-lon1) * Math.PI/180;
-  const a = Math.sin(Δφ/2) * Math.sin(Δφ/2) + Math.cos(φ1) * Math.cos(φ2) * Math.sin(Δλ/2) * Math.sin(Δλ/2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  const R = 6371e3;
+  const φ1 = lat1 * Math.PI / 180;
+  const φ2 = lat2 * Math.PI / 180;
+  const Δφ = (lat2 - lat1) * Math.PI / 180;
+  const Δλ = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(Δφ / 2) * Math.sin(Δφ / 2) + Math.cos(φ1) * Math.cos(φ2) * Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return R * c;
 }
 
@@ -42,12 +72,12 @@ const matchGooglePlacesToMongoStores = (googlePlaces: any[], mongoStores: any[])
 
   for (const ms of mongoStores) {
     const coords = extractCoords(ms);
-    if(!coords) continue;
+    if (!coords) continue;
 
     const bestMatch = googlePlaces.find(gp => {
-        const latDiff = Math.abs(coords.lat - gp.lat);
-        const lngDiff = Math.abs(coords.lng - gp.lng);
-        return latDiff < DISTANCE_THRESHOLD && lngDiff < DISTANCE_THRESHOLD;
+      const latDiff = Math.abs(coords.lat - gp.lat);
+      const lngDiff = Math.abs(coords.lng - gp.lng);
+      return latDiff < DISTANCE_THRESHOLD && lngDiff < DISTANCE_THRESHOLD;
     });
 
     if (bestMatch) {
@@ -80,11 +110,11 @@ const add = async (req: Request) => {
     ownerId, name, category, description, location: sanitizedLocation, photos: photos || [],
     gstDocument, licenseDocument, verified: true, status: StoreStatus.ACTIVE, metadata: metadata || {},
   };
-    const existingStore = await Store.findOne({ ownerId, name: { $regex: new RegExp(`^${name}$`, 'i') } });
-    if (existingStore) throw new Exception("Store with this name already exists", Exception.Type.InvalidParam);
-    
-    const storeInstance = new Store(newStore);
-    return await storeInstance.save();
+  const existingStore = await Store.findOne({ ownerId, name: { $regex: new RegExp(`^${name}$`, 'i') } });
+  if (existingStore) throw new Exception("Store with this name already exists", Exception.Type.InvalidParam);
+
+  const storeInstance = new Store(newStore);
+  return await storeInstance.save();
 };
 
 const find = async (req: Request) => {
@@ -96,7 +126,16 @@ const find = async (req: Request) => {
   if (category) filter.category = category;
   if (verified !== undefined) filter.verified = verified === "true";
   if (status) filter.status = status;
-  return await Store.find(filter).populate('ownerId', 'name email phone');
+
+  const stores = await Store.find(filter).populate('ownerId', 'name email phone').lean();
+
+  // Sign documents for each store
+  await Promise.all(stores.map(async (store: any) => {
+    if (store.gstDocument) store.gstDocument = await signDocumentUrl(store.gstDocument);
+    if (store.licenseDocument) store.licenseDocument = await signDocumentUrl(store.licenseDocument);
+  }));
+
+  return stores;
 };
 
 const get = async (req: Request) => {
@@ -106,38 +145,41 @@ const get = async (req: Request) => {
 
   const Store = (req as any).models.store;
   const store = await Store.findById(id).populate('ownerId', 'name email phone').lean();
-  
+
   if (!store) throw new Exception("Store not found", Exception.Type.NotFound);
 
   // If user location is provided, calculate real-time distance
   if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
-      const storeCoords = extractCoords(store);
-      
-      if (storeCoords) {
-          try {
-              // Call Google Matrix API for accurate ETA
-              const matrix = await googleMapsService.getDistanceMatrix(
-                  { lat, lng }, 
-                  [storeCoords]
-              );
-              
-              if (matrix && matrix[0] && matrix[0].distanceValue) {
-                  store._distanceText = matrix[0].distanceText; 
-                  store._durationText = matrix[0].durationText; 
-                  store._distanceMeters = matrix[0].distanceValue;
-                  store._durationSeconds = matrix[0].durationValue;
-              } else {
-                  throw new Exception("Google Matrix returned no valid route");
-              }
-          } catch (e) {
-              // Fallback to Haversine
-              const dist = calculateHaversineDistance(lat, lng, storeCoords.lat, storeCoords.lng);
-              store._distanceText = dist < 1000 ? `${Math.round(dist)} m` : `${(dist / 1000).toFixed(1)} km`;
-              store._durationText = `${Math.ceil(dist / 500)} min`;
-              store._distanceMeters = dist;
-          }
+    const storeCoords = extractCoords(store);
+
+    if (storeCoords) {
+      try {
+        // Call Google Matrix API for accurate ETA
+        const matrix = await googleMapsService.getDistanceMatrix(
+          { lat, lng },
+          [storeCoords]
+        );
+
+        if (matrix && matrix[0] && matrix[0].distanceValue) {
+          store._distanceText = matrix[0].distanceText;
+          store._durationText = matrix[0].durationText;
+          store._distanceMeters = matrix[0].distanceValue;
+          store._durationSeconds = matrix[0].durationValue;
+        } else {
+          throw new Exception("Google Matrix returned no valid route");
+        }
+      } catch (e) {
+        // Fallback to Haversine
+        const dist = calculateHaversineDistance(lat, lng, storeCoords.lat, storeCoords.lng);
+        store._distanceText = dist < 1000 ? `${Math.round(dist)} m` : `${(dist / 1000).toFixed(1)} km`;
+        store._durationText = `${Math.ceil(dist / 500)} min`;
+        store._distanceMeters = dist;
       }
+    }
   }
+
+  if (store.gstDocument) store.gstDocument = await signDocumentUrl(store.gstDocument);
+  if (store.licenseDocument) store.licenseDocument = await signDocumentUrl(store.licenseDocument);
 
   return store;
 };
@@ -205,73 +247,73 @@ export const getNearestStores = async (req: Request) => {
     throw new Exception("Latitude and longitude required", Exception.Type.InvalidParam);
   }
 
-    const googlePlaces = await googleMapsService.getNearbyPlaces(lat, lng, Number(radius));
+  const googlePlaces = await googleMapsService.getNearbyPlaces(lat, lng, Number(radius));
 
-    if (googlePlaces.length === 0) return [];
+  if (googlePlaces.length === 0) return [];
 
-    // 2. FETCH MONGO STORES (Bounding Box)
-    const bboxBuffer = 0.5; // ~55km
-    const candidateStores = await Store.find({
-        "location.geo.coordinates.1": { $gte: lat - bboxBuffer, $lte: lat + bboxBuffer },
-        "location.geo.coordinates.0": { $gte: lng - bboxBuffer, $lte: lng + bboxBuffer },
-        status: StoreStatus.ACTIVE
-    }).lean();
+  // 2. FETCH MONGO STORES (Bounding Box)
+  const bboxBuffer = 0.5; // ~55km
+  const candidateStores = await Store.find({
+    "location.geo.coordinates.1": { $gte: lat - bboxBuffer, $lte: lat + bboxBuffer },
+    "location.geo.coordinates.0": { $gte: lng - bboxBuffer, $lte: lng + bboxBuffer },
+    status: StoreStatus.ACTIVE
+  }).lean();
 
-    if (candidateStores.length === 0) return [];
+  if (candidateStores.length === 0) return [];
 
-    const { matchedStoreIds } = matchGooglePlacesToMongoStores(googlePlaces, candidateStores);
+  const { matchedStoreIds } = matchGooglePlacesToMongoStores(googlePlaces, candidateStores);
 
-    if (matchedStoreIds.length === 0) return [];
+  if (matchedStoreIds.length === 0) return [];
 
-    const verifiedStores = candidateStores
-        .filter((s: any) => matchedStoreIds.includes(s._id.toString()))
-        .slice(0, Number(limit));
+  const verifiedStores = candidateStores
+    .filter((s: any) => matchedStoreIds.includes(s._id.toString()))
+    .slice(0, Number(limit));
 
-    const destinations: LatLng[] = [];
-    const storesToEnrich: any[] = [];
+  const destinations: LatLng[] = [];
+  const storesToEnrich: any[] = [];
 
-    verifiedStores.forEach((s: any) => {
-      const c = extractCoords(s);
-      if (c) {
-        destinations.push(c);
-        storesToEnrich.push(s);
-      }
-    });
+  verifiedStores.forEach((s: any) => {
+    const c = extractCoords(s);
+    if (c) {
+      destinations.push(c);
+      storesToEnrich.push(s);
+    }
+  });
 
-    let distanceData: any[] = [];
-    if (destinations.length > 0) {
-        distanceData = await googleMapsService.getDistanceMatrix({ lat, lng }, destinations);
+  let distanceData: any[] = [];
+  if (destinations.length > 0) {
+    distanceData = await googleMapsService.getDistanceMatrix({ lat, lng }, destinations);
+  }
+
+  const enriched = storesToEnrich.map((s: any, idx: number) => {
+    const gData = distanceData[idx] || {};
+
+    if (destinations[idx]) {
+      s.mapsUrl = `http://googleusercontent.com/maps.google.com/?saddr=${lat},${lng}&daddr=${destinations[idx].lat},${destinations[idx].lng}`;
+    } else {
+      s.mapsUrl = null;
     }
 
-    const enriched = storesToEnrich.map((s: any, idx: number) => {
-      const gData = distanceData[idx] || {};
-      
-      if (destinations[idx]) {
-        s.mapsUrl = `http://googleusercontent.com/maps.google.com/?saddr=${lat},${lng}&daddr=${destinations[idx].lat},${destinations[idx].lng}`;
-      } else {
-        s.mapsUrl = null;
-      }
+    if (gData.distanceValue) {
+      s._distanceMeters = gData.distanceValue;
+      s._distanceText = gData.distanceText;
+      s._durationSeconds = gData.durationValue;
+      s._durationText = gData.durationText;
+    } else {
+      const dist = calculateHaversineDistance(lat, lng, destinations[idx]?.lat || 0, destinations[idx]?.lng || 0);
+      s._distanceMeters = dist;
+      s._distanceText = dist < 1000 ? `${Math.round(dist)} m` : `${(dist / 1000).toFixed(1)} km`;
+      s._durationSeconds = null;
+      s._durationText = `${Math.ceil(dist / 500)} min`;
+    }
 
-      if (gData.distanceValue) {
-        s._distanceMeters = gData.distanceValue;
-        s._distanceText = gData.distanceText;
-        s._durationSeconds = gData.durationValue;
-        s._durationText = gData.durationText;
-      } else {
-        const dist = calculateHaversineDistance(lat, lng, destinations[idx]?.lat || 0, destinations[idx]?.lng || 0);
-        s._distanceMeters = dist;
-        s._distanceText = dist < 1000 ? `${Math.round(dist)} m` : `${(dist / 1000).toFixed(1)} km`;
-        s._durationSeconds = null;
-        s._durationText = `${Math.ceil(dist / 500)} min`;
-      }
+    return s;
+  });
 
-      return s;
-    });
+  // Sort by Distance
+  enriched.sort((a: any, b: any) => (a._distanceMeters ?? Infinity) - (b._distanceMeters ?? Infinity));
 
-    // Sort by Distance
-    enriched.sort((a: any, b: any) => (a._distanceMeters ?? Infinity) - (b._distanceMeters ?? Infinity));
-    
-    return enriched;
+  return enriched;
 };
 
 router.post("/nearby-stores", json(getNearestStores));

@@ -1,5 +1,5 @@
 .wrapper {
-    margin-bottom: 16px;
+    margin-bottom: 20px;
     font-family: var(--font-sans);
 }
 
@@ -11,47 +11,79 @@
     margin-bottom: 8px;
 }
 
-.presetsContainer {
+.container {
     display: flex;
+    flex-direction: column;
     gap: 12px;
-    flex-wrap: wrap;
 }
 
-.colorOption {
-    width: 48px;
-    height: 48px;
-    border-radius: 12px;
+.previewGroup {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.colorPreview {
+    width: 42px;
+    height: 42px;
+    border-radius: 8px;
+    border: 1px solid #e5e7eb;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.inputWrapper {
+    position: relative;
+    overflow: hidden;
+    background: #fff;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    padding: 8px 12px;
     cursor: pointer;
-    border: 2px solid transparent;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    transition: all 0.2s;
+    flex: 1;
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: transform 0.1s;
 }
 
-.selected {
-    border-color: #1e293b;
-}
-
-.colorOption:hover {
-    transform: scale(1.05);
-}
-
-.footer {
-    margin-top: 12px;
-    padding: 12px;
+.inputWrapper:hover {
     background: #f9fafb;
-    border-radius: 8px;
-    font-size: 12px;
-    color: #6b7280;
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    border-color: #9ca3af;
 }
 
-.code {
-    background: #e5e7eb;
-    padding: 2px 6px;
-    border-radius: 4px;
+.nativePicker {
+    position: absolute;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.pickLabel {
+    font-size: 14px;
+    color: #4b5563;
+    font-weight: 500;
+    pointer-events: none;
+}
+
+.textInputWrapper {
+    width: 100%;
+}
+
+.textInput {
+    width: 100%;
+    padding: 10px 12px;
+    font-size: 14px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    color: #111827;
+    font-family: monospace;
+}
+
+.textInput:focus {
+    outline: none;
+    border-color: #6366f1;
+    box-shadow: 0 0 0 1px #6366f1;
 }

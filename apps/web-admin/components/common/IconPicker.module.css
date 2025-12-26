@@ -1,5 +1,5 @@
 .wrapper {
-    margin-bottom: 16px;
+    margin-bottom: 20px;
     font-family: var(--font-sans);
 }
 
@@ -8,25 +8,30 @@
     font-size: 13px;
     font-weight: 500;
     color: #374151;
-    margin-bottom: 6px;
+    margin-bottom: 8px;
 }
 
 .trigger {
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 10px 12px;
+    padding: 3px 14px;
     border: 1px solid #d1d5db;
     border-radius: 8px;
     cursor: pointer;
     background: #fff;
+    transition: all 0.2s;
+    height: 42px;
+}
+
+.trigger:hover {
+    border-color: #9ca3af;
+    background: #f9fafb;
 }
 
 .iconPreview {
-    width: 32px;
-    height: 32px;
-    background: #f3f4f6;
-    border-radius: 6px;
+    width: 24px;
+    height: 24px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -37,6 +42,7 @@
     font-size: 14px;
     color: #111827;
     flex: 1;
+    font-weight: 500;
 }
 
 .placeholderText {
@@ -47,46 +53,101 @@
 
 .searchContainer {
     padding-bottom: 16px;
+    border-bottom: 1px solid #f3f4f6;
+    margin-bottom: 16px;
 }
 
 .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
     gap: 12px;
+    padding-right: 4px;
     max-height: 400px;
     overflow-y: auto;
-    padding: 4px;
+}
+
+/* Custom Scrollbar for the grid */
+.grid::-webkit-scrollbar {
+    width: 6px;
+}
+
+.grid::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.grid::-webkit-scrollbar-thumb {
+    background-color: #e5e7eb;
+    border-radius: 20px;
 }
 
 .iconItem {
-    height: 60px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 4px;
+    padding: 16px 8px;
     border-radius: 8px;
-    border: 1px solid #e5e7eb;
     cursor: pointer;
-    background: white;
+    border: 1px solid transparent;
     transition: all 0.2s;
-}
-
-.iconItemSelected {
-    border: 2px solid var(--primary);
-    background: #eef2ff;
+    background: #F9FAFB;
+    gap: 8px;
+    height: 80px;
 }
 
 .iconItem:hover {
-    background: #f9fafb;
+    background: #EEF2FF;
+    border-color: #C7D2FE;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
 }
 
-.iconItemSelected:hover {
-    background: #eef2ff;
+.iconItemSelected {
+    background: #EEF2FF;
+    border-color: #6366F1;
+    box-shadow: 0 0 0 1px #6366F1;
+}
+
+.iconNameSmall {
+    font-size: 11px;
+    color: #6B7280;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    width: 100%;
+}
+
+.loadingState {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 60px 0;
+    color: #6B7280;
+    gap: 16px;
+}
+
+.spinner {
+    animation: spin 1s linear infinite;
+    color: #4F46E5;
+}
+
+@keyframes spin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
 }
 
 .noIcons {
+    padding: 60px 0;
     text-align: center;
-    padding: 20px;
-    color: #6b7280;
+    color: #6B7280;
+    font-size: 14px;
+    grid-column: 1 / -1;
 }

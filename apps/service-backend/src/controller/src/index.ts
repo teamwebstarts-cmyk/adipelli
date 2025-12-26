@@ -22,7 +22,7 @@ import { setting } from "../../utils/src/setting";
 import { yesno } from "../../utils/src/misc";
 import { apiLimiter, authLimiter, passwordResetLimiter } from "../../middleware/src/rateLimiter";
 
-import {router as searchRouter} from "./search"
+import { router as searchRouter } from "./search"
 
 const router = express.Router({ mergeParams: true });
 
@@ -38,9 +38,10 @@ router.use("/password-reset", passwordResetLimiter, passwordResetRouter);
 router.post("/users", json(registerUser));
 
 // Apply authentication middleware to all protected routes
-// if (!yesno(setting("authentication.disable"))) {
-//   router.use(Authenticator);
-// }
+// Apply authentication middleware to all protected routes
+if (!yesno(setting("authentication.disable"))) {
+    router.use(Authenticator);
+}
 
 // Protected user management routes
 router.use("/users", userRouter);

@@ -3,11 +3,12 @@ import passport from 'passport';
 import { Exception } from '../../utils/src/exception';
 import Authenticator from '../../middleware/src/authenticator';
 import { addGoogleStrategy, addLocalStrategy } from '../../auth/src/config';
-import Crypt from '../../utils/src/crypt'; 
+import Crypt from '../../utils/src/crypt';
 import { config } from '../../utils/src/config';
 import { IOrganization } from '@adipeli/shared-types/src/organization';
 import { IUser } from '@adipeli/shared-types/user';
-import { authTokenizer } from '../../auth/src/tokenizers';
+import { authTokenizer, accessTokenizer } from '../../auth/src/tokenizers';
+import { addSession } from '../../auth/src/sessionManager';
 const crypt = new Crypt();
 const router = express.Router();
 
@@ -17,7 +18,7 @@ export async function getPartner(req: Request): Promise<IOrganization> {
   if (partner) {
     return partner as IOrganization;
   }
-  
+
   // Fallback to default organization
   partner = await (req as any).models.organization.findOne({ partnerId: 'solveit' });
 
@@ -29,8 +30,8 @@ export async function getPartner(req: Request): Promise<IOrganization> {
 
 const checkUser = async (req: Request, username: string, password: string) => {
   const User = (req as any).models.user;
-  
-  
+
+
   if (!User) {
     throw new Error('User model is not available.');
   }
@@ -38,7 +39,7 @@ const checkUser = async (req: Request, username: string, password: string) => {
     email: username,
     authType: 'local',
   }).select('+local');
-  
+
   console.log("user in checkUser", user, username)
   const local = user?.local;
   const isMatch = local && password && await crypt.compare(password, local.password);
@@ -51,38 +52,43 @@ addLocalStrategy(checkUser);
 router.post('/', async (req: Request, res: Response, next) => {
   const { authType, username, password, authToken } = req.body;
   // const organization = await getPartner(req);
-  
+
   try {
     switch (authType) {
       case 'local':
-      passport.authenticate('local', { session: false }, async (err:any, user: IUser, info:any) => {
-        if (err || !user) {
-          return res.status(401).json({ message: 'Invalid username or password' });
-        }
+        passport.authenticate('local', { session: false }, async (err: any, user: IUser, info: any) => {
+          if (err || !user) {
+            return res.status(401).json({ message: 'Invalid username or password' });
+          }
 
-        console.log('user', user);
+          console.log('user', user);
 
-        const authToken = authTokenizer.generate({
-          userId: user._id,
-          authType: user.authType
-        });
+          // Create a new session for the user
+          const session = await addSession(req, user._id.toString(), { role: user.role }, user);
 
-        res.json({ authToken, user });
-      })(req, res, next);
-      break;
+          // Generate access token properly signed with accessTokenizer and containing sessionId
+          const authToken = accessTokenizer.generate({
+            sessionId: session.sessionId,
+            userId: user._id,
+            authType: user.authType
+          });
+
+          res.json({ authToken, user });
+        })(req, res, next);
+        break;
 
 
       case 'google': {
         // Verify the provided authToken
         const authPayload = authTokenizer.verify(authToken);
-      
+
         // Extract the userId from authPayload
         const userId = authPayload.userId;
 
         // Get the SolveIt user from the database
         const User = (req as any).models.user; // Assuming req.models.user is set up
-        const user = await User.findOne({ id: userId, authType: 'google'});
-        
+        const user = await User.findOne({ id: userId, authType: 'google' });
+
         if (!user) {
           return res.status(401).json({ message: 'User not found' });
         }
@@ -90,7 +96,7 @@ router.post('/', async (req: Request, res: Response, next) => {
         // await loginAttempt(req, user.id, true, 'google', organization._id.toString());
         // Generate a new authToken for the SolveIt user
         const newAuthToken = authTokenizer.generate({ userId: user.id, authType: user.authType });
-        
+
         // Return the new authToken and user info (safely convert MongoDB document to plain object)
         res.json({ authToken: newAuthToken, user: user && typeof user.toObject === 'function' ? user.toObject() : user });
         break;

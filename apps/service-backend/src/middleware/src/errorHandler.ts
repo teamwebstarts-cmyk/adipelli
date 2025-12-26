@@ -38,7 +38,7 @@ function logRequestContext(req: Request) {
       referrer: headers.referer,
     },
     protocol,
-    body: JSON.stringify(body, null, 2).slice(0, 500), // Limit body size
+    body: (JSON.stringify(body, null, 2) || "").slice(0, 500), // Limit body size
   };
   logger.error("Request Context", requestDetails);
 }

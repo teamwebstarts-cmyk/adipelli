@@ -8,7 +8,7 @@ import { config } from '../utils/src/config';
 const getStorageConfig = () => {
   const projectId = process.env.GCS_PROJECT_ID;
   const bucketName = process.env.GCS_BUCKET_NAME;
-  
+
   if (!projectId || !bucketName) {
     throw new Error('GCS_PROJECT_ID and GCS_BUCKET_NAME must be set in environment variables');
   }
@@ -17,10 +17,10 @@ const getStorageConfig = () => {
   const keyFile = process.env.GCS_KEY_FILE;
   if (keyFile) {
     // Resolve path relative to project root (apps/service-backend/)
-    const keyFilePath = path.isAbsolute(keyFile) 
-      ? keyFile 
+    const keyFilePath = path.isAbsolute(keyFile)
+      ? keyFile
       : path.resolve(__dirname, '../../', keyFile);
-    
+
     return {
       storage: new Storage({
         projectId,
@@ -33,11 +33,11 @@ const getStorageConfig = () => {
   // Option 2: Use credentials from environment variables
   const clientEmail = process.env.GCS_CLIENT_EMAIL;
   const privateKey = process.env.GCS_PRIVATE_KEY;
-  
+
   if (clientEmail && privateKey) {
     // Replace escaped newlines in private key
     const formattedPrivateKey = privateKey.replace(/\\n/g, '\n');
-    
+
     return {
       storage: new Storage({
         projectId,
@@ -105,7 +105,7 @@ export const uploadToGCS = async (
 
   // Create a blob in the bucket
   const blob = bucket.file(filename);
-  
+
   // Check if bucket has uniform bucket-level access
   // If it does, we don't need to set ACL per file
   let uploadOptions: any = {
@@ -120,7 +120,7 @@ export const uploadToGCS = async (
   try {
     const [metadata] = await bucket.getMetadata();
     const uniformBucketLevelAccess = metadata.iamConfiguration?.uniformBucketLevelAccess?.enabled;
-    
+
     if (!uniformBucketLevelAccess) {
       // Bucket uses ACLs - set file as public during upload
       uploadOptions.predefinedAcl = 'publicRead';
@@ -159,12 +159,12 @@ export const uploadToGCS = async (
           // Log but don't fail - file might already be public or bucket might have public access policy
           const errorMessage = makePublicErr?.message || String(makePublicErr);
           console.warn(`Could not make file public (this is OK if bucket has public access): ${errorMessage}`);
-          
+
           // Check if file is already public by trying to get metadata
           try {
             const [metadata] = await blob.getMetadata();
             console.log('File uploaded successfully, metadata retrieved');
-            
+
             // Check if file is already public
             const acl = await blob.acl.get({ entity: 'allUsers' }).catch(() => null);
             if (acl) {
@@ -175,7 +175,7 @@ export const uploadToGCS = async (
             // Continue anyway - file exists, URL should work if bucket allows public access
           }
         }
-        
+
         // Get public URL (works even if makePublic() failed, as long as bucket allows public access)
         const publicUrl = `https://storage.googleapis.com/${bucketName}/${filename}`;
         console.log(`File uploaded successfully: ${publicUrl}`);
@@ -203,10 +203,10 @@ export const deleteFromGCS = async (fileUrl: string): Promise<void> => {
     if (urlParts.length < 2) {
       throw new Error('Invalid file URL');
     }
-    
+
     const filename = urlParts[1];
     const file = bucket.file(filename);
-    
+
     await file.delete();
     console.log(`File ${filename} deleted successfully`);
   } catch (err) {
@@ -215,5 +215,5 @@ export const deleteFromGCS = async (fileUrl: string): Promise<void> => {
   }
 };
 
-export { bucket, storage };
+export { bucket, storage, bucketName };
 

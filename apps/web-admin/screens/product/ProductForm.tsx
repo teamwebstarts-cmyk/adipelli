@@ -35,6 +35,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
     const [description, setDescription] = useState(initialValues.description || '');
     const [category, setCategory] = useState(initialValues.category || '');
     const [brand, setBrand] = useState(initialValues.brand || '');
+    const [sku, setSku] = useState(initialValues.sku || '');
 
     // UI State
     const [categories, setCategories] = useState<{ value: string, label: string }[]>([]);
@@ -82,9 +83,10 @@ export const ProductForm: React.FC<ProductFormProps> = ({
     const validate = () => {
         const newErrors: { [key: string]: string } = {};
         if (!name.trim()) newErrors.name = 'Product Name is required';
-        if (!description.trim()) newErrors.description = 'Description is required';
+        // Description is optional now
         if (!category) newErrors.category = 'Category is required';
         if (!brand.trim()) newErrors.brand = 'Brand is required';
+        if (!sku.trim()) newErrors.sku = 'SKU is required';
         // Images are now optional
 
         setErrors(newErrors);
@@ -155,6 +157,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                 description,
                 category,
                 brand,
+                sku,
                 images: finalImageUrls,
             };
 
@@ -211,10 +214,49 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                             error={errors.brand}
                             fullWidth
                         />
+
+                    </div>
+
+                    <div className={styles.formRow} style={{ marginBottom: '24px' }}>
+                        <div style={{ position: 'relative', zIndex: 50 }}>
+                            <SearchableSelect
+                                label="Category *"
+                                options={categories}
+                                value={category}
+                                onChange={(val) => {
+                                    setCategory(val);
+                                    setErrors(prev => {
+                                        const newErrors = { ...prev };
+                                        delete newErrors.category;
+                                        return newErrors;
+                                    });
+                                }}
+                                placeholder="Select Category"
+                                showAllOption={false}
+                            />
+                            {errors.category && <p className={styles.errorMessage} style={{ color: 'red', fontSize: '12px', marginTop: '4px' }}>{errors.category}</p>}
+                        </div>
+                        <Input
+                            label="SKU *"
+                            placeholder="e.g. SKU-12345"
+                            value={sku}
+                            onChange={(e) => {
+                                setSku(e.target.value);
+                                if (errors.sku) {
+                                    setErrors(prev => {
+                                        const newErrors = { ...prev };
+                                        delete newErrors.sku;
+                                        return newErrors;
+                                    });
+                                }
+                            }}
+                            error={errors.sku}
+                            fullWidth
+                        />
                     </div>
 
                     <div className={styles.descriptionSection}>
-                        <label className={styles.label}>Description *</label>
+                        <label className={styles.label}>Description</label>
                         <textarea
                             className={`${styles.textarea} ${errors.description ? styles.inputError : ''}`}
                             placeholder="Detailed product description..."
@@ -276,27 +318,8 @@ export const ProductForm: React.FC<ProductFormProps> = ({
 
             {/* Right Column */}
             <div className={styles.rightColumn}>
-                <Card title="Organization">
-                    <div style={{ position: 'relative', zIndex: 50 }}>
-                        <SearchableSelect
-                            label="Category *"
-                            options={categories}
-                            value={category}
-                            onChange={(val) => {
-                                setCategory(val);
-                                setErrors(prev => {
-                                    const newErrors = { ...prev };
-                                    delete newErrors.category;
-                                    return newErrors;
-                                });
-                            }}
-                            placeholder="Select Category"
-                            showAllOption={false}
-                        />
-                        {errors.category && <p className={styles.errorMessage} style={{ color: 'red', fontSize: '12px', marginTop: '4px' }}>{errors.category}</p>}
-                    </div>
-
-                    <div className={styles.actions}>
+                <Card>
+                    <div className={styles.actions} style={{ marginTop: 0, borderTop: 'none', paddingTop: 0 }}>
                         {hasErrors && (
                             <div className={styles.errorBox}>
                                 <AlertCircle size={16} />

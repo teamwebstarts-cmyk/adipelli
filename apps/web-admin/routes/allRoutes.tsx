@@ -1,0 +1,48 @@
+import React, { lazy } from 'react';
+
+export interface IRoute {
+    path: string;
+    element: React.ReactNode;
+}
+
+// Lazy imports for pages
+const Dashboard = lazy(() => import('../screens/Dashboard/Dashboard'));
+const StoreList = lazy(() => import('../screens/store/StoreList'));
+const StoreApprovals = lazy(() => import('../screens/store/StoreApprovals.tsx'));
+
+const CategoryList = lazy(() => import('../screens/category/CategoryList.tsx'));
+const AddCategory = lazy(() => import('../screens/category/AddCategory.tsx'));
+const EditCategory = lazy(() => import('../screens/category/EditCategory.tsx'));
+
+const ProductList = lazy(() => import('../screens/product/ProductList.tsx'));
+const AddProduct = lazy(() => import('../screens/product/AddProduct.tsx'));
+const EditProduct = lazy(() => import('../screens/product/EditProduct.tsx'));
+const ProductApprovals = lazy(() => import('../screens/product/ProductApprovals.tsx'));
+
+// Dummy Login/Register for public routes
+const Login = lazy(() => import('../screens/LogIn/Login'));
+
+// Private Routes
+export const privateRoutes: IRoute[] = [
+    { path: 'dashboard', element: <Dashboard /> },
+
+    // Store
+    { path: 'store/list', element: <StoreList /> },
+    { path: 'store/approvals', element: <StoreApprovals /> },
+
+    // Category
+    { path: 'category/list', element: <CategoryList /> },
+    { path: 'category/add', element: <AddCategory /> },
+    { path: 'category/edit/:id', element: <EditCategory /> },
+
+    // Product
+    { path: 'product/list', element: <ProductList /> },
+    { path: 'product/add', element: <AddProduct /> },
+    { path: 'product/edit/:id', element: <EditProduct /> },
+    { path: 'product/approvals', element: <ProductApprovals /> },
+];
+
+// Public Routes
+export const publicRoutes: IRoute[] = [
+    { path: 'login', element: <Login /> },
+];

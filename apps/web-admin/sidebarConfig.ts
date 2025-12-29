@@ -1,0 +1,33 @@
+import {
+    LayoutDashboard,
+    Store,
+    List,
+    CheckCircle,
+    Box,
+    Layers
+} from 'lucide-react';
+
+export interface SidebarItem {
+    title: string;
+    to?: string;
+    isHeader?: boolean;
+    icon?: React.ElementType;
+}
+
+export const sidebarConfig: SidebarItem[] = [
+    { title: 'MAIN MENU', isHeader: true },
+    { title: 'Dashboard', to: '/dashboard', icon: LayoutDashboard },
+
+    { title: 'STORE MANAGEMENT', isHeader: true },
+    { title: 'Store List', to: '/store/list', icon: Store },
+    { title: 'Approval Requests', to: '/store/approvals', icon: CheckCircle },
+
+    { title: 'CATEGORY MANAGEMENT', isHeader: true },
+    { title: 'Add Category', to: '/category/add', icon: Layers },
+    { title: 'Category List', to: '/category/list', icon: List },
+
+    { title: 'PRODUCT MANAGEMENT', isHeader: true },
+    { title: 'Add Product', to: '/product/add', icon: Box },
+    { title: 'Product List', to: '/product/list', icon: List },
+    { title: 'Approval Requests', to: '/product/approvals', icon: CheckCircle },
+];

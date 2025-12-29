@@ -1,5 +1,5 @@
 import { Connection, Model, Schema, Types } from "mongoose";
-import {IProduct ,ProductCategory} from "@adipeli/shared-types/src/product"
+import { IProduct, ProductCategory } from "@adipeli/shared-types/src/product"
 
 // MongoDB-specific type
 type _Product = IProduct<Types.ObjectId>;
@@ -29,17 +29,18 @@ const ProductSchema: Schema<_Product> = new Schema<_Product>(
     productId: { type: String, index: true, unique: true },
     name: { type: String, required: true },
     description: { type: String },
-    category: { type: String, enum: Object.values(ProductCategory), required:true},
+    category: { type: String, required: true },
     brand: { type: String },
-    price: { type: Number},
+    price: { type: Number },
     currency: { type: String, default: "INR" },
+    sku: { type: String, index: true },
     skuOrUPC: { type: String },
     barcode: { type: String },
     dimensions: { type: DimensionsSchema },
     weight: { type: Number },
     sizeOrVariant: [{ type: String }],
     tags: [{ type: String }],
-    images: [{ type: String}],
+    images: [{ type: String }],
     seo: { type: SeoSchema },
     isCoreCatalog: { type: Boolean, default: false },
     isVerified: { type: Boolean, default: false, index: true }, // Admin verification flag

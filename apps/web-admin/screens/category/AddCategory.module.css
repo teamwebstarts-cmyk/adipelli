@@ -1,0 +1,10 @@
+.wrapper {
+    max-width: 100%;
+    padding: 24px;
+}
+
+.formContainer {
+    max-width: 900px;
+    margin: 0 auto;
+    /* Increased from 20px */
+}

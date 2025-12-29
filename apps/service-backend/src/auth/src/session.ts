@@ -22,4 +22,6 @@ export type Session = {
 
 export type AccessPayload = {
   sessionId: string;
+  userId?: string;
+  authType?: string;
 }; 

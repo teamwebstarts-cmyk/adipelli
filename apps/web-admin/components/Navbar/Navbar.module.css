@@ -1,0 +1,50 @@
+.nav {
+    \
+ height: 60px;
+    \
+ width: 100%;
+    \
+ background-color: #ffffff;
+    \
+ display: flex;
+    \
+ align-items: center;
+    \
+ justify-content: space-between;
+    \
+ padding: 0 20px;
+    \
+ box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    \
+ position: fixed;
+    \
+ top: 0;
+    \
+ z-index: 1000;
+    \
+ font-family: var(--font-sans);
+    \
+
+}
+
+\
+\
+.logo {
+    \
+ font-weight: 700;
+    \
+
+}
+
+\
+\
+.userMenu {
+    \
+ display: flex;
+    \
+ gap: 15px;
+    \
+
+}
+
+\

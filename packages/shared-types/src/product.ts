@@ -13,7 +13,7 @@ export enum ProductCategory {
   HotFoods = "HotFoods",
   AlcoholModerate = "AlcoholModerate",
   Cigarettes = "Cigarettes",
-  Others ="Others",
+  Others = "Others",
   Beverages = "Beverages"
 }
 
@@ -24,10 +24,11 @@ export interface IProduct<_Id = string> {
   name: string;
   description?: string;
   category: ProductCategory;
-  sizeOrVariant?:string;
+  sizeOrVariant?: string;
   brand?: string;
   price?: number;
   currency?: string;
+  sku?: string;
   skuOrUPC?: string;
   barcode?: string;
   dimensions?: {

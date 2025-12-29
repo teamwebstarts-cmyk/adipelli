@@ -1,0 +1,142 @@
+.page {
+    padding: 28px;
+    background: var(--bg-page);
+    /* min-height: 100vh; - Removed to prevent double scrollbar with Layout */
+    font-family: var(--font-sans);
+}
+
+@media (max-width: 768px) {
+    .page {
+        padding: 8px;
+        /* Reduced to very little padding */
+    }
+
+    .filters {
+        padding: 12px;
+    }
+}
+
+.filters {
+    padding: 20px;
+    border-bottom: 1px solid #f1f5f9;
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.filterSelect {
+    width: 200px;
+}
+
+.filterSearch {
+    width: 300px;
+}
+
+@media (max-width: 768px) {
+    .filters {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .filterSelect,
+    .filterSearch {
+        width: 100%;
+    }
+
+    .gridTwo {
+        grid-template-columns: 1fr;
+    }
+}
+
+.productName {
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.productId {
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+/* Reusing generic classes from StoreList template */
+.rating {
+    font-size: 14px;
+    color: var(--text-primary);
+}
+
+.detailView {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.detailHeader {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    padding-bottom: 20px;
+    border-bottom: 1px solid #f3f4f6;
+}
+
+.detailGrid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+}
+
+.detailCard {
+    background: #f9fafb;
+    padding: 16px;
+    border-radius: 8px;
+    border: 1px solid #f3f4f6;
+}
+
+.detailLabel {
+    font-size: 12px;
+    font-weight: 500;
+    color: #6b7280;
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.detailValue {
+    font-size: 14px;
+    color: #111827;
+    font-weight: 500;
+    line-height: 1.5;
+}
+
+/* Modal Content - Copied exactly to ensure same layout */
+.modalHeader {
+    margin-bottom: 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.modalTitle {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.productCell {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.productImage {
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    object-fit: cover;
+    background: #f1f5f9;
+}
+
+.actionCell {
+    display: flex;
+    gap: 8px;
+}

@@ -1,0 +1,206 @@
+.wrapper {
+    padding: 28px;
+    background: var(--bg-page);
+    min-height: 100vh;
+    font-family: var(--font-sans);
+}
+
+/* Mimic AddStore.module.css .card style */
+.container {
+    background: #ffffff;
+    /* Store uses var(--bg-card) which is likely white */
+    border-radius: 14px;
+    padding: 24px;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+    /* Match generic card shadow */
+    max-width: 800px;
+    /* Match AddStore max-width */
+    margin: 0 auto;
+    display: block;
+    /* Remove grid */
+}
+
+@media (max-width: 768px) {
+    .wrapper {
+        padding: 10px;
+    }
+
+    .container {
+        padding: 0;
+        border-radius: 0;
+        /* Flat on mobile? AddStore didn't seem to have this but StoreList does. Let's keep it clean. */
+        box-shadow: none;
+        background: transparent;
+    }
+}
+
+/* Columns now just stack */
+.leftColumn,
+.rightColumn {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    width: 100%;
+}
+
+.rightColumn {
+    margin-top: 24px;
+}
+
+.descriptionSection {
+    margin-bottom: 24px;
+}
+
+.label {
+    display: block;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+    margin-top: 16px;
+}
+
+.textarea {
+    width: 95%;
+    padding: 10px 14px;
+    border-radius: 8px;
+    border: 1px solid #d1d5db;
+    font-size: 14px;
+    outline: none;
+    min-height: 120px;
+    font-family: inherit;
+    background: #fff;
+    color: var(--text-primary);
+    resize: vertical;
+}
+
+.textarea:focus {
+    border-color: var(--primary-accent);
+}
+
+.imageGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.imagePreview {
+    position: relative;
+    height: 100px;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid #e2e8f0;
+}
+
+.previewImg {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.removeBtn {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    background: rgba(0, 0, 0, 0.5);
+    color: white;
+    border-radius: 50%;
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    border: none;
+}
+
+.uploadBox {
+    border: 2px dashed #e2e8f0;
+    border-radius: 8px;
+    height: 100px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    background: #f8fafc;
+    color: var(--text-secondary);
+    transition: border-color 0.2s;
+}
+
+.uploadBoxError {
+    border-color: var(--danger);
+}
+
+.uploadBox:hover {
+    border-color: var(--primary-accent);
+}
+
+.uploadText {
+    font-size: 11px;
+    margin-top: 4px;
+}
+
+.actions {
+    margin-top: 32px;
+    padding-top: 20px;
+    border-top: 1px solid #f1f5f9;
+}
+
+.errorBox {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--danger);
+    font-size: 13px;
+    margin-bottom: 12px;
+}
+
+.spinner {
+    animation: spin 1s linear infinite;
+    color: var(--primary-accent);
+}
+
+@keyframes spin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.hiddenInput {
+    display: none;
+}
+
+.inputGroup {
+    display: block;
+}
+
+.inputError {
+    border-color: var(--danger) !important;
+}
+
+.errorMessage {
+    color: var(--danger);
+    font-size: 12px;
+    margin-top: 4px;
+}
+
+.formRow {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+@media (max-width: 768px) {
+    .formRow {
+        grid-template-columns: 1fr;
+        gap: 24px;
+        margin-bottom: 0px;
+    }
+}

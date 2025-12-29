@@ -1,0 +1,57 @@
+.page {
+    padding: 28px;
+    background: var(--bg-page);
+    min-height: 100vh;
+    font-family: var(--font-sans);
+}
+
+@media (max-width: 768px) {
+    .page {
+        padding: 8px;
+        /* Reduced padding for mobile */
+    }
+
+    .filters {
+        padding: 12px;
+    }
+
+    .searchWrapper {
+        width: 100%;
+    }
+}
+
+.filters {
+    padding: 20px;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.searchWrapper {
+    width: 300px;
+}
+
+.iconPreview {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+}
+
+.categoryName {
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.iconName {
+    font-family: monospace;
+    color: #64748b;
+}
+
+/* Modal View Mode (if needed later) */
+.viewContainer {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}

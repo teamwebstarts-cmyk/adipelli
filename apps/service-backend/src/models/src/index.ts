@@ -12,6 +12,7 @@ import { event } from "./event";
 import { notification } from "./notification";
 import { session } from "./session";
 import { category } from "./category"; // new model import
+import { history } from "./history";
 
 export class Models {
  readonly organization;
@@ -26,7 +27,8 @@ export class Models {
   readonly event;
   readonly notification;
   readonly session;
-  readonly category; // new model added
+  readonly category;
+  readonly history;
 
   constructor(readonly connection: Connection) {
    this.organization = organization(this.connection);
@@ -42,6 +44,7 @@ export class Models {
     this.notification = notification(this.connection);
     this.session = session(this.connection);
     this.category = category(this.connection); // new model added
+    this.history = history(this.connection);
   }
 }
 

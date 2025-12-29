@@ -18,6 +18,7 @@ import { purchaseService } from '../../services';
 import { IPurchase, PurchaseStatus } from '@adipeli/shared-types/src/purchase';
 import { useAuth } from '../../hooks/useAuth';
 import { InlineLoader } from '../../components/LoadingIndicator';
+import { LoadingScreen } from '../../components/LoadingScreen';
 import { Package } from 'lucide-react-native';
 
 // Memoized Search Input Component to prevent re-renders and fix typing issues
@@ -128,11 +129,11 @@ export default function PurchaseHistory() {
       // Only fetch if store changed or data hasn't been loaded yet
       if (currentStoreId && (currentStoreId !== lastStoreIdRef.current || !hasLoadedDataRef.current)) {
         lastStoreIdRef.current = currentStoreId;
-        // Delay to show UI first
-        setTimeout(() => {
+        // UI loads first, then fetch data asynchronously
+        requestAnimationFrame(() => {
           fetchPurchases();
           hasLoadedDataRef.current = true;
-        }, 100);
+        });
       } else if (!currentStoreId) {
         // If no store, show empty state (no loading) only after auth is loaded
         setPurchases([]);
@@ -205,38 +206,9 @@ export default function PurchaseHistory() {
     setModalVisible(true);
   };
 
-  // Loading state - show loader while auth is loading or data is loading
-  if (authLoading || (isLoading && purchases.length === 0)) {
-    return (
-      <View style={styles.container}>
-        <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
-        <View style={styles.header}>
-          <View style={styles.headerContent}>
-            {/* <TouchableOpacity 
-              style={styles.backButton}
-              onPress={() => navigation.goBack()}
-            >
-              <Ionicons name="arrow-back" size={24} color="#fff" />
-            </TouchableOpacity> */}
-            <View style={styles.headerLeft}>
-              <Text style={styles.headerTitle}>Purchase History</Text>
-              <Text style={styles.headerSubtitle}>Track all your purchases</Text>
-            </View>
-
-            <TouchableOpacity 
-            style={styles.quickActionButton}
-            onPress={() => setSearchQuery('')}
-          >
-            <Package color="#FFF" size={24} />
-          </TouchableOpacity>
-          </View>
-        </View>
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#7C3AED" />
-          <Text style={styles.loadingText}>Loading purchases...</Text>
-        </View>
-      </View>
-    );
+  // Loading state - show loader while auth is loading
+  if (authLoading) {
+    return <LoadingScreen message="Loading purchase history..." />;
   }
 
   return (

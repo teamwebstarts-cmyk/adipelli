@@ -4,6 +4,64 @@
   "description": "types shared between frontend and server",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./src/user": {
+      "types": "./dist/user.d.ts",
+      "default": "./dist/user.js"
+    },
+    "./src/store": {
+      "types": "./dist/store.d.ts",
+      "default": "./dist/store.js"
+    },
+    "./src/product": {
+      "types": "./dist/product.d.ts",
+      "default": "./dist/product.js"
+    },
+    "./src/inventory": {
+      "types": "./dist/inventory.d.ts",
+      "default": "./dist/inventory.js"
+    },
+    "./src/session": {
+      "types": "./dist/session.d.ts",
+      "default": "./dist/session.js"
+    },
+    "./src/notification": {
+      "types": "./dist/notification.d.ts",
+      "default": "./dist/notification.js"
+    },
+    "./src/cart": {
+      "types": "./dist/cart.d.ts",
+      "default": "./dist/cart.js"
+    },
+    "./src/event": {
+      "types": "./dist/event.d.ts",
+      "default": "./dist/event.js"
+    },
+    "./src/category": {
+      "types": "./dist/category.d.ts",
+      "default": "./dist/category.js"
+    },
+    "./src/warehouse": {
+      "types": "./dist/warehouse.d.ts",
+      "default": "./dist/warehouse.js"
+    },
+    "./src/purchase": {
+      "types": "./dist/purchase.d.ts",
+      "default": "./dist/purchase.js"
+    },
+    "./src/organization": {
+      "types": "./dist/organization.d.ts",
+      "default": "./dist/organization.js"
+    },
+    "./src/adCampaign": {
+      "types": "./dist/adCampaign.d.ts",
+      "default": "./dist/adCampaign.js"
+    }
+  },
   "scripts": {
     "build": "tsc"
   }

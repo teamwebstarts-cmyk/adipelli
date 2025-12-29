@@ -45,6 +45,7 @@ const StoreSchema: Schema<_Store> = new Schema<_Store>(
     inventory: {
       inventoryId: { type: Schema.Types.ObjectId, ref: "Inventory", index: true }
     },
+    storeManagers: [{ type: Schema.Types.ObjectId, ref: "User" }], // Array of store manager user IDs
   },
   {
     timestamps: { createdAt: "createdAt", updatedAt: "updatedAt" },

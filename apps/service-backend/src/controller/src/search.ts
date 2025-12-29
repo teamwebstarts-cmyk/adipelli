@@ -2,6 +2,8 @@ import express, { Request } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
 import { Types } from "mongoose";
+import Authenticator from "../../middleware/src/authenticator";
+import passport from "passport";
 
 import { 
   googleMapsService, 
@@ -66,6 +68,7 @@ const matchGooglePlacesToMongoStores = (googlePlaces: any[], mongoStores: any[])
 
 // --- CONTROLLERS ---
 
+
 export const getSuggestions = async (req: Request) => {
   const models = ensureModels(req);
   const Product = models.product;
@@ -78,128 +81,202 @@ export const getSuggestions = async (req: Request) => {
   const lat = req.query.lat ? parseFloat(req.query.lat as string) : NaN;
   const lng = req.query.lng ? parseFloat(req.query.lng as string) : NaN;
 
-  if (!q || !q.trim()) return { products: [], stations: [] };
-  
-  const searchTerms = q.trim().split(/\s+/).filter(t => t.length > 0);
-  const regexTerms = searchTerms.map(t => new RegExp(escapeRegex(t), "i"));
-
-  // --- PARALLEL EXECUTION ---
-  
-  const searchLocationPromise = (async () => {
-      if (Number.isNaN(lat) || Number.isNaN(lng)) return { matchedStoreIds: [], placeMap: new Map(), candidateStores: [] };
-
-      // 1. Fetch Google Places
-      const googlePlaces = await googleMapsService.getNearbyPlaces(lat, lng, 50000);
-      if (googlePlaces.length === 0) return { matchedStoreIds: [], placeMap: new Map(), candidateStores: [] };
-
-      // 2. Fetch Mongo Stores
-      const bboxBuffer = 0.5;
-      const candidateStores = await Store.find({
-          "location.geo.coordinates.1": { $gte: lat - bboxBuffer, $lte: lat + bboxBuffer }, 
-          "location.geo.coordinates.0": { $gte: lng - bboxBuffer, $lte: lng + bboxBuffer },
-          status: "active"
-      }).select("_id name location status rating metadata").lean();
-
-      // 3. Match
-      const { matchedStoreIds, placeMap } = matchGooglePlacesToMongoStores(googlePlaces, candidateStores);
-      return { matchedStoreIds, placeMap, candidateStores };
-  })();
-
-  const searchProductPromise = (async () => {
-      if (types !== "both" && types !== "product") return [];
-
-      const andQuery = searchTerms.map(term => {
-          const r = new RegExp(escapeRegex(term), "i");
-          return { 
-              $or: [ { name: { $regex: r } }, { brand: { $regex: r } }, { category: { $regex: r } } ] 
-          };
-      });
-
-      let products = await Product.find({ $and: andQuery })
-          .select("_id name category brand images")
-          .limit(30) 
-          .lean();
-
-      if (products.length === 0) {
-          const orQuery = { 
-              $or: regexTerms.map(r => ({ name: { $regex: r } })) 
-          };
-          products = await Product.find(orQuery)
-             .select("_id name category brand images")
-             .limit(20)
-             .lean();
-      }
-      return products;
-  })();
-
-  const [locationResult, matchedProducts] = await Promise.all([searchLocationPromise, searchProductPromise]);
-  
-  const { matchedStoreIds, placeMap, candidateStores } = locationResult as { 
-      matchedStoreIds: string[]; 
-      placeMap: Map<string, any>; 
-      candidateStores: any[] 
-  };
-
+  // 🔧 FIX 1: declare result variables EARLY
   let productResults: any[] = [];
   let stationResults: any[] = [];
 
+  console.log("USER IN SEARCH:", req.user);
+
+
+  if (!q || !q.trim()) {
+    const userId = (req as any).user?._id;
+    if (userId && (req as any).models?.history) {
+      const recent = await (req as any).models.history
+        .find({ user: userId })
+        .sort({ createdAt: -1 })
+        .limit(10)
+        .lean();
+        console.log("recent" , recent);
+
+      return { historyFirst: recent, products: [], stations: [] };
+    }
+    return { historyFirst: [], products: [], stations: [] };
+  }
+
+  const searchTerms = q.trim().split(/\s+/).filter(t => t.length > 0);
+  const regexTerms = searchTerms.map(t => new RegExp(escapeRegex(t), "i"));
+
+  // --- HISTORY FIRST ---
+  const HistoryModel = (req as any).models?.history;
+  let historyMatches: any[] = [];
+  const userId = (req as any).user?._id;
+
+  if (userId && HistoryModel) {
+    try {
+      // 🔧 FIX 2: prefix-only (^q) → partial match
+      const regexAny = new RegExp(escapeRegex(q), "i");
+
+      historyMatches = await HistoryModel.find({
+        user: userId,
+        term: { $regex: regexAny }
+      })
+        .sort({ createdAt: -1 })
+        .limit(10)
+        .lean();
+    } catch {
+      historyMatches = [];
+    }
+  }
+
+  // --- PARALLEL EXECUTION ---
+  const searchLocationPromise = (async () => {
+    if (Number.isNaN(lat) || Number.isNaN(lng)) {
+      return { matchedStoreIds: [], placeMap: new Map(), candidateStores: [] };
+    }
+
+    const googlePlaces = await googleMapsService.getNearbyPlaces(lat, lng, 50000);
+    if (googlePlaces.length === 0) {
+      return { matchedStoreIds: [], placeMap: new Map(), candidateStores: [] };
+    }
+
+    const bboxBuffer = 0.5;
+    const candidateStores = await Store.find({
+      "location.geo.coordinates.1": { $gte: lat - bboxBuffer, $lte: lat + bboxBuffer },
+      "location.geo.coordinates.0": { $gte: lng - bboxBuffer, $lte: lng + bboxBuffer },
+      status: "active"
+    })
+      .select("_id name location status rating metadata")
+      .lean();
+
+    const { matchedStoreIds, placeMap } =
+      matchGooglePlacesToMongoStores(googlePlaces, candidateStores);
+
+    return { matchedStoreIds, placeMap, candidateStores };
+  })();
+
+  const searchProductPromise = (async () => {
+    if (types !== "both" && types !== "product") return [];
+
+    const andQuery = searchTerms.map(term => {
+      const r = new RegExp(escapeRegex(term), "i");
+      return {
+        $or: [
+          { name: { $regex: r } },
+          { brand: { $regex: r } },
+          { category: { $regex: r } }
+        ]
+      };
+    });
+
+    let products = await Product.find({ $and: andQuery })
+      .select("_id name category brand images")
+      .limit(30)
+      .lean();
+
+    if (products.length === 0) {
+      products = await Product.find({
+        $or: regexTerms.map(r => ({ name: { $regex: r } }))
+      })
+        .select("_id name category brand images")
+        .limit(20)
+        .lean();
+    }
+
+    return products;
+  })();
+
+  const [locationResult, matchedProducts] = await Promise.all([
+    searchLocationPromise,
+    searchProductPromise
+  ]);
+
+  const { matchedStoreIds, placeMap, candidateStores } = locationResult as {
+    matchedStoreIds: string[];
+    placeMap: Map<string, any>;
+    candidateStores: any[];
+  };
+
   // --- STATION RESULTS ---
   if ((types === "both" || types === "station") && candidateStores.length > 0) {
-      const stationRegex = new RegExp(escapeRegex(q), "i");
-      
-      stationResults = candidateStores
-          .filter((s: any) => matchedStoreIds.includes(s._id.toString()))
-          .filter((s: any) => stationRegex.test(s.name) || stationRegex.test(s.location?.address || ""))
-          .slice(0, limit)
-          .map((s: any) => {
-              const gp = placeMap.get(s._id.toString());
-              return {
-                  id: s._id,
-                  name: s.name,
-                  address: s.location?.address || gp?.vicinity,
-                  rating: s.rating?.avg ?? 0,
-                  openNow: true, 
-                  distance: "Nearby",
-                  lat: s.location?.geo?.coordinates?.[1],
-                  lng: s.location?.geo?.coordinates?.[0]
-              };
-          });
-  }
+    const stationRegex = new RegExp(escapeRegex(q), "i");
 
-  if ((types === "both" || types === "product") && matchedProducts.length > 0 && matchedStoreIds.length > 0) {
-      const matchedProductIds = matchedProducts.map((p:any) => p._id);
-
-      const inventoryMatches = await Inventory.find({
-          storeId: { $in: matchedStoreIds.map(id => new Types.ObjectId(id)) },
-          "products.productId": { $in: matchedProductIds },
-          "products.quantity": { $gt: 0 }
-      }).select("products.productId").lean();
-
-      const availableProductIds = new Set();
-      inventoryMatches.forEach((inv: any) => {
-          inv.products.forEach((p: any) => {
-             if(matchedProductIds.find((mp: any) => mp.toString() === p.productId.toString())) {
-                 availableProductIds.add(p.productId.toString());
-             }
-          });
+    stationResults = candidateStores
+      .filter(s => matchedStoreIds.includes(s._id.toString()))
+      .filter(
+        s =>
+          stationRegex.test(s.name) ||
+          stationRegex.test(s.location?.address || "")
+      )
+      .slice(0, limit)
+      .map(s => {
+        const gp = placeMap.get(s._id.toString());
+        return {
+          id: s._id,
+          name: s.name,
+          address: s.location?.address || gp?.vicinity,
+          rating: s.rating?.avg ?? 0,
+          openNow: true,
+          distance: "Nearby",
+          lat: s.location?.geo?.coordinates?.[1],
+          lng: s.location?.geo?.coordinates?.[0]
+        };
       });
-
-      productResults = matchedProducts
-          .filter((v: any, i: number, a: any[]) => 
-              a.findIndex((v2: any) => v2._id.toString() === v._id.toString()) === i
-          )
-          .filter((p: any) => availableProductIds.has(p._id.toString()))
-          .slice(0, limit)
-          .map((p: any) => ({
-              id: p._id,
-              name: p.name,
-              category: p.category,
-              image: (p.images && p.images[0]) || null
-          }));
   }
 
-  return { products: productResults, stations: stationResults };
+  // --- PRODUCT RESULTS ---
+  if (
+    (types === "both" || types === "product") &&
+    matchedProducts.length > 0 &&
+    matchedStoreIds.length > 0
+  ) {
+    const matchedProductIds = matchedProducts.map((p: any) => p._id);
+
+    const inventoryMatches = await Inventory.find({
+      storeId: { $in: matchedStoreIds.map(id => new Types.ObjectId(id)) },
+      "products.productId": { $in: matchedProductIds },
+      "products.quantity": { $gt: 0 }
+    })
+      .select("products.productId")
+      .lean();
+
+    const availableProductIds = new Set<string>();
+
+(inventoryMatches as any[]).forEach((inv: any) => {
+  (inv.products as any[]).forEach((p: any) => {
+    if (
+      matchedProductIds.find(
+        (mp: any) => mp.toString() === p.productId.toString()
+      )
+    ) {
+      availableProductIds.add(p.productId.toString());
+    }
+  });
+});
+
+    productResults = matchedProducts
+  .filter((p: any, index: number, arr: any[]) => {
+    return arr.findIndex(
+      (x: any) => x._id.toString() === p._id.toString()
+    ) === index;
+  })
+  .filter((p: any) => availableProductIds.has(p._id.toString()))
+  .slice(0, limit)
+  .map((p: any) => ({
+    id: p._id,
+    name: p.name,
+    category: p.category,
+    image: p.images?.[0] || null
+  }));
+
+  }
+
+  return {
+    historyFirst: historyMatches,
+    products: productResults,
+    stations: stationResults
+  };
 };
+
 
 
 export const getInventoryByProduct = async (req: Request) => {
@@ -342,7 +419,102 @@ export const getInventoryByProduct = async (req: Request) => {
   };
 };
 
-router.get("/", json(getSuggestions));
+
+
+// --- HISTORY CONTROLLERS ---
+// Utility to normalize term
+const normalizeTerm = (s: string) => (s || "").toString().trim().toLowerCase();
+
+export const recordHistory = async (req: Request) => {
+  const models = ensureModels(req);
+  const History = models.history;
+  const User = models.user;
+  if (!History) throw new Exception("History model not available", Exception.Type.InternalError);
+
+  const userId = (req as any).user?._id;
+  if (!userId) throw new Exception("Authentication required", Exception.Type.AuthFailed);
+
+  const { term, type = "query", targetId } = req.body;
+  if (!term || !term.toString().trim()) throw new Exception("term required", Exception.Type.InvalidParam);
+
+  const normalized = normalizeTerm(term);
+
+  // Upsert history entry for this user+term
+  const entry = await History.findOneAndUpdate(
+    { user: userId, term: normalized, type },
+    { $set: { user: userId, term: normalized, type, target: targetId || null, createdAt: new Date() } },
+    { upsert: true, new: true, setDefaultsOnInsert: true }
+  );
+
+  // Maintain user.history (push to front, remove duplicates and trim to 50)
+  try {
+    await User.findByIdAndUpdate(userId, { $pull: { history: entry._id } }).exec();
+    await User.findByIdAndUpdate(userId, { $push: { history: { $each: [entry._id], $position: 0 } } }).exec();
+
+    // Trim to 50
+    const u = await User.findById(userId).select("history").exec();
+    if (u && Array.isArray((u as any).history) && (u as any).history.length > 50) {
+      (u as any).history = (u as any).history.slice(0, 50);
+      await u.save();
+    }
+  } catch (err) {
+    // non-fatal - log if you have logger
+    console.warn("recordHistory: failed to maintain user.history", err);
+  }
+
+  return { ok: true, entry };
+};
+
+export const getHistory = async (req: Request) => {
+  const models = ensureModels(req);
+  const History = models.history;
+  if (!History) throw new Exception("History model not available", Exception.Type.InternalError);
+
+  const userId = (req as any).user?._id;
+  console.log(userId);
+  if (!userId) return { history: [] };
+
+
+  const limit = Math.min(50, parseInt((req.query.limit as string) || "20", 10));
+
+  // Return latest history entries (most recent first)
+  const history = await History.find({ user: userId })
+    .sort({ createdAt: -1 })
+    .limit(limit)
+    .lean();
+
+    console.log(history);
+
+  return { history };
+};
+
+export const deleteHistory = async (req: Request) => {
+  const models = ensureModels(req);
+  const History = models.history;
+  const User = models.user;
+  const userId = (req as any).user?._id;
+  if (!userId) throw new Exception("Authentication required", Exception.Type.AuthFailed);
+
+  const id = req.params.id;
+  if (!id) throw new Exception("id required", Exception.Type.InvalidParam);
+
+  await History.deleteOne({ _id: id, user: userId }).exec();
+  await User.findByIdAndUpdate(userId, { $pull: { history: new Types.ObjectId(id) } }).exec();
+
+  return { ok: true };
+};
+
+
+router.use(passport.initialize());
+
+
+router.get("/",Authenticator, json(getSuggestions));
 router.get("/inventory/by-product/:productId", json(getInventoryByProduct));
+
+router.post("/history", Authenticator, json(recordHistory));
+router.get("/history", Authenticator, json(getHistory));
+router.delete("/history/:id", Authenticator, json(deleteHistory));
+
+
 
 export { router };

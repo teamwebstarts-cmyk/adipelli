@@ -84,4 +84,6 @@ router.use("/location", locationRouter);
 // Protected upload routes
 router.use("/upload", uploadRouter); // Use upload router
 
+
+
 export { router };

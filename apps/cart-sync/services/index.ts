@@ -28,6 +28,7 @@ const storeMountPath = "stores";
 const inventoryMountPath = "inventories";
 const cartMountPath = "carts";
 const purchaseMountPath = "purchases";
+const notificationMountPath = "notifications";
 
 // Export APIs centrally
 
@@ -39,5 +40,6 @@ export const inventoryService = new Inventory(inventoryMountPath);
 export const storeService = new Store(storeMountPath);
 export const cartService = new Cart(cartMountPath);
 export const purchaseService = new Purchase(purchaseMountPath);
+export const notificationService = new Notification(notificationMountPath);
 export const uploadService = new Upload("upload");
 

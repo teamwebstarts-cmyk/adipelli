@@ -1,53 +1,17 @@
 import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, StatusBar, Platform, ActivityIndicator, Alert, Modal, RefreshControl, AppState, AppStateStatus } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { Plus, Minus, ShoppingCart, Check, X, AlertCircle, ArrowLeft, Search, Package, Clock, Grid3x3, List, ChevronRight, TrendingUp, Filter } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {styles} from "./styles"
-import { cartService, inventoryService, purchaseService } from '../../services';
+import { cartService, inventoryService, purchaseService, productService } from '../../services';
 import { ICart, ICartItem, CartItemStatus } from '@adipeli/shared-types/src/cart';
-import { IInventory, InventoryStatus, IInventoryProduct } from '@adipeli/shared-types/src/inventory'; // Import Inventory types
+import { InventoryStatus } from '@adipeli/shared-types/src/inventory'; // Import Inventory types
 import { IPurchaseItem, PaymentType, PurchaseStatus } from '@adipeli/shared-types/src/purchase';
 import { useAuth } from '../../hooks/useAuth';
-import { InlineLoader } from '../../components/LoadingIndicator';
+import { LoadingScreen } from '../../components/LoadingScreen';
 
 const STATUSBAR_HEIGHT = Platform.OS === 'ios' ? 44 : StatusBar.currentHeight || 0;
-
-// Memoized Search Input Component to prevent re-renders and fix typing issues
-const SearchInput = React.memo(({ 
-  value, 
-  onChangeText, 
-  placeholder 
-}: { 
-  value: string; 
-  onChangeText: (text: string) => void; 
-  placeholder: string;
-}) => {
-  // Use ref to avoid dependency on onChangeText which might change
-  const onChangeTextRef = useRef(onChangeText);
-  useEffect(() => {
-    onChangeTextRef.current = onChangeText;
-  }, [onChangeText]);
-
-  const handleChange = useCallback((text: string) => {
-    onChangeTextRef.current(text);
-  }, []); // No dependencies - stable function
-
-  return (
-    <TextInput
-      style={styles.searchInput}
-      placeholder={placeholder}
-      placeholderTextColor="#9CA3AF"
-      value={value}
-      onChangeText={handleChange}
-      blurOnSubmit={false}
-      autoCorrect={false}
-      autoCapitalize="none"
-      returnKeyType="search"
-    />
-  );
-});
 
 const SelfCartSystem = () => {
   const navigation = useNavigation();
@@ -55,26 +19,80 @@ const SelfCartSystem = () => {
   const [currentScreen, setCurrentScreen] = useState('create');
   const [cartItems, setCartItems] = useState<any[]>([]);
   const [shoppingItems, setShoppingItems] = useState<any[]>([]);
-  const [availableProducts, setAvailableProducts] = useState<any[]>([]); // Products from inventory
-  const [searchQuery, setSearchQuery] = useState('');
-  // Stable handler for search input to prevent re-renders
+  const [allProducts, setAllProducts] = useState<any[]>([]); // All products fetched from API
+  const [categories, setCategories] = useState<string[]>([]); // Available categories
+  const [searchInputValue, setSearchInputValue] = useState(''); // Immediate value for TextInput
+  const [searchQuery, setSearchQuery] = useState(''); // Debounced value for filtering
+  const searchDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  
+  // Stable handler for search input - updates input immediately, filters after delay
   const handleSearchChange = useCallback((text: string) => {
-    setSearchQuery(text);
+    // Update input value immediately for responsive UI
+    setSearchInputValue(text);
+    
+    // Clear existing timer
+    if (searchDebounceTimerRef.current) {
+      clearTimeout(searchDebounceTimerRef.current);
+    }
+    
+    // Debounce the actual search query update to prevent excessive filtering
+    searchDebounceTimerRef.current = setTimeout(() => {
+      setSearchQuery(text);
+      if (text === '' || searchQuery === '') {
+        setItemsToShow(18);
+        isLoadingMoreRef.current = false;
+      }
+    }, 400); // 400ms delay for filtering - longer delay to prevent keyboard closing
+  }, [searchQuery]);
+  
+  // Cleanup timer on unmount
+  useEffect(() => {
+    return () => {
+      if (searchDebounceTimerRef.current) {
+        clearTimeout(searchDebounceTimerRef.current);
+      }
+    };
   }, []);
-  const [viewMode, setViewMode] = useState('grid');
+  
+  // Reset itemsToShow only when search is cleared (empty string)
+  useEffect(() => {
+    if (searchQuery === '') {
+      setItemsToShow(18);
+      isLoadingMoreRef.current = false;
+    }
+  }, [searchQuery]);
+  
+  // Clear search handler
+  const handleClearSearch = useCallback(() => {
+    setSearchInputValue('');
+    setSearchQuery('');
+    setItemsToShow(18);
+    isLoadingMoreRef.current = false;
+    if (searchDebounceTimerRef.current) {
+      clearTimeout(searchDebounceTimerRef.current);
+      searchDebounceTimerRef.current = null;
+    }
+  }, []);
+  const [viewMode, setViewMode] = useState('list');
   const [filterVisible, setFilterVisible] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedStatus, setSelectedStatus] = useState('All');
+  const [itemsToShow, setItemsToShow] = useState(18); // Initial items to show for infinite scroll
+  const ITEMS_INCREMENT = 18; // Load 18 more items each time
   const [showCartView, setShowCartView] = useState(false);
   const [currentCartId, setCurrentCartId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const scrollViewRef = useRef(null);
+  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollPositionRef = useRef(0);
+  const isAddingToCartRef = useRef(false);
   const hasLoadedShoppingModeRef = useRef(false);
   const isLoadingCartRef = useRef(false);
   const lastSavedCartRef = useRef<string>('');
   const isInShoppingModeRef = useRef(false);
+  const isLoadingMoreRef = useRef(false);
+  const scrollOffsetBeforeLoadRef = useRef(0);
 
   // Calculate total cart items count (memoized to prevent recalculation)
   const totalCartItems = useMemo(() => {
@@ -105,27 +123,9 @@ const SelfCartSystem = () => {
     }, [totalCartItems, navigation])
   );
 
-  // Generate temp IDs for testing
-  const generateObjectId = useCallback((): string => {
-    const timestamp = Math.floor(new Date().getTime() / 1000).toString(16);
-    const machineId = '123456';
-    const processId = '1234';
-    const counter = Math.floor(Math.random() * 16777215).toString(16).padStart(6, '0');
-    return (timestamp + machineId + processId + counter).padEnd(24, '0').substring(0, 24);
-  }, []);
-
-  // Fetch products from inventory
-  const fetchInventoryProducts = useCallback(async (isRefresh: boolean = false) => {
-    if (!store?._id) {
-      setAvailableProducts([]);
-      if (isRefresh) {
-        setIsRefreshing(false);
-      } else {
-        setIsLoading(false);
-      }
-      return;
-    }
-
+ 
+  // Fetch ALL products from product service (not just inventory)
+  const fetchAllProducts = useCallback(async (isRefresh: boolean = false) => {
     try {
       if (isRefresh) {
         setIsRefreshing(true);
@@ -134,59 +134,112 @@ const SelfCartSystem = () => {
       }
       setError(null);
       
-      console.log('[Cart] Fetching products from inventory for storeId:', store._id);
-      const inventory = await inventoryService.getByStore(store._id);
+      console.log('[Cart] Fetching ALL products...');
+      const products = await productService.find();
       
-      if (!inventory || !inventory.products || inventory.products.length === 0) {
-        console.log('[Cart] No products found in inventory');
-        setAvailableProducts([]);
-        // Reset refreshing state before returning
+      if (!products || products.length === 0) {
+        console.log('[Cart] No products found');
+        setAllProducts([]);
+        setCategories([]);
         if (isRefresh) {
           setIsRefreshing(false);
         }
         return;
       }
 
-      // Map inventory products to cart product format
-      const products = inventory.products.map((invProduct: any, index: number) => {
-        const product = invProduct.productId || {};
-        const productId = typeof invProduct.productId === 'string' 
-          ? invProduct.productId 
-          : (invProduct.productId?._id || invProduct.productId);
+      // Map products to cart product format
+      const mappedProducts = products.map((product: any, index: number) => {
+        const productId = product._id || product.id || `product-${index}`;
         
         return {
-          id: productId || `product-${index}`,
+          id: productId,
           productId: productId,
           name: product.name || 'Unknown Product',
           category: product.category || 'Uncategorized',
           price: product.price || 0,
-          sku: product.skuOrUPC || '',
+          sku: product.skuOrUPC || product.sku || '',
           brand: product.brand || '',
-          quantity: invProduct.quantity || 0,
-          status: invProduct.status || 'in_stock',
-          thresholdLow: invProduct.thresholdLow || 0,
+          quantity: 0, // Not from inventory, so no quantity
+          status: 'in_stock', // Default status
+          thresholdLow: 0,
         };
       });
 
-      console.log('[Cart] Found', products.length, 'products in inventory');
-      setAvailableProducts(products);
+      // Extract unique categories
+      const uniqueCategories = Array.from(new Set(
+        mappedProducts.map(p => p.category).filter(Boolean)
+      )).sort();
+
+      console.log('[Cart] Found', mappedProducts.length, 'products');
+      console.log('[Cart] Found', uniqueCategories.length, 'categories');
+      
+      setAllProducts(mappedProducts);
+      setCategories(uniqueCategories);
+      setItemsToShow(18); // Reset to initial items when fetching new products
+      isLoadingMoreRef.current = false; // Reset loading more flag
     } catch (err: any) {
-      console.error('[Cart] Error fetching inventory products:', err);
+      console.error('[Cart] Error fetching products:', err);
       setError(err?.response?.data?.message || err?.message || 'Failed to load products');
-      setAvailableProducts([]);
+      setAllProducts([]);
+      setCategories([]);
     } finally {
-      // Always reset both loading states
       setIsLoading(false);
       if (isRefresh) {
         setIsRefreshing(false);
       }
     }
-  }, [store?._id]);
+  }, []);
+
+  // Use useMemo to compute filtered products - only recalculates when searchQuery (debounced) changes
+  const availableProducts = useMemo(() => {
+    if (allProducts.length === 0) {
+      return [];
+    }
+
+    // Filter products using debounced searchQuery
+    let filtered = allProducts.filter(item => {
+      const matchesSearch = searchQuery === '' || 
+        item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (item.sku && item.sku.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (item.category && item.category.toLowerCase().includes(searchQuery.toLowerCase()));
+      const matchesCategory = selectedCategory === 'All' || item.category === selectedCategory;
+      const matchesStatus = selectedStatus === 'All' || 
+        (selectedStatus === 'In Stock' && item.status === 'in_stock') ||
+        (selectedStatus === 'Low Stock' && item.status === 'low_stock') ||
+        (selectedStatus === 'Out of Stock' && item.status === 'out_of_stock');
+      return matchesSearch && matchesCategory && matchesStatus;
+    });
+
+    // Apply infinite scroll - show items up to itemsToShow
+    return filtered.slice(0, itemsToShow);
+  }, [allProducts, selectedCategory, selectedStatus, searchQuery, itemsToShow]);
+  
+  // Handle content size change to restore scroll position for infinite scroll
+  const handleContentSizeChange = useCallback((contentWidth: number, contentHeight: number) => {
+    if (isLoadingMoreRef.current && scrollViewRef.current && scrollOffsetBeforeLoadRef.current > 0) {
+      // Restore the exact scroll position that was saved before loading more
+      // This maintains the user's visual position when new items are added at the bottom
+      requestAnimationFrame(() => {
+        if (scrollViewRef.current) {
+          scrollViewRef.current.scrollTo({
+            y: scrollOffsetBeforeLoadRef.current,
+            animated: false
+          });
+          isLoadingMoreRef.current = false;
+        }
+      });
+    }
+  }, []);
 
   // Fetch products on mount
   React.useEffect(() => {
-    fetchInventoryProducts();
-  }, [fetchInventoryProducts]);
+    // UI loads first, then fetch products asynchronously
+    if (!authLoading && user?._id) {
+      requestAnimationFrame(() => {
+        fetchAllProducts();
+      });
+    }
+  }, [fetchAllProducts, authLoading, user?._id]);
 
   // Storage key for cart persistence (per user/store combination)
   const getCartStorageKey = useCallback(() => {
@@ -281,6 +334,13 @@ const SelfCartSystem = () => {
           if (cart._id) {
             setCurrentCartId(cart._id);
           }
+          // Update navigation params with cart count for BottomBar badge
+          const totalCount = mappedItems.reduce((sum: number, item: any) => sum + (item.quantity || 0), 0);
+          try {
+            (navigation as any).setParams({ badgeCount: totalCount });
+          } catch (error) {
+            // Ignore navigation errors
+          }
           // Update storage with latest data (directly, not using saveCartToStorage to avoid dependency loop)
           const cartData = {
             cartItems: mappedItems,
@@ -306,6 +366,13 @@ const SelfCartSystem = () => {
         
         if (cartData.cartItems && Array.isArray(cartData.cartItems) && cartData.cartItems.length > 0) {
           setCartItems(cartData.cartItems);
+          // Update navigation params with cart count for BottomBar badge
+          const totalCount = cartData.cartItems.reduce((sum: number, item: any) => sum + (item.quantity || 0), 0);
+          try {
+            (navigation as any).setParams({ badgeCount: totalCount });
+          } catch (error) {
+            // Ignore navigation errors
+          }
         }
         if (cartData.currentCartId) {
           setCurrentCartId(cartData.currentCartId);
@@ -372,13 +439,13 @@ const SelfCartSystem = () => {
 
   // Load cart from storage when component mounts or when user/store becomes available
   useEffect(() => {
-    if (user?._id && store?._id) {
-      // Delay to show UI first
-      setTimeout(() => {
+    // UI loads first, then load cart asynchronously
+    if (user?._id && store?._id && !authLoading) {
+      requestAnimationFrame(() => {
         loadCartFromStorage();
-      }, 100);
+      });
     }
-  }, [user?._id, store?._id, loadCartFromStorage]);
+  }, [user?._id, store?._id, loadCartFromStorage, authLoading]);
 
   // Listen for app state changes to refresh cart count when app comes to foreground
   const lastAppStateRef = useRef<AppStateStatus>(AppState.currentState);
@@ -407,20 +474,16 @@ const SelfCartSystem = () => {
     };
   }, [user?._id, store?._id, loadCartFromStorage, cartItems, navigation]);
 
-  const hasLoadedCartRef = useRef(false);
   const lastCartKeyRef = useRef<string | null>(null);
 
-  // Load cart when screen is focused (only if needed)
+  // Load cart when screen is focused (always reload to ensure sync with backend)
   useFocusEffect(
     useCallback(() => {
       if (user?._id && store?._id) {
         const cartKey = `${user._id}_${store._id}`;
-        // Only load if cart key changed or hasn't been loaded yet
-        if (cartKey !== lastCartKeyRef.current || !hasLoadedCartRef.current) {
-          lastCartKeyRef.current = cartKey;
-          loadCartFromStorage();
-          hasLoadedCartRef.current = true;
-        }
+        lastCartKeyRef.current = cartKey;
+        // Always reload from backend when screen is focused to ensure cart is up-to-date
+        loadCartFromStorage();
       }
     }, [user?._id, store?._id, loadCartFromStorage])
   );
@@ -481,21 +544,54 @@ const SelfCartSystem = () => {
     }
   };
 
+  // Track scroll position for cart screen and handle infinite scroll
+  const handleScroll = useCallback((event: any) => {
+    if (!isAddingToCartRef.current) {
+      scrollPositionRef.current = event.nativeEvent.contentOffset.y;
+      
+      // Infinite scroll: detect when near bottom
+      const { layoutMeasurement, contentOffset, contentSize } = event.nativeEvent;
+      const paddingToBottom = 200; // Trigger 200px before bottom
+      const isNearBottom = layoutMeasurement.height + contentOffset.y >= contentSize.height - paddingToBottom;
+      
+      if (isNearBottom && !isLoadingMoreRef.current) {
+        // Calculate filtered products count
+        const filteredProducts = allProducts.filter(item => {
+          const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            (item.sku && item.sku.toLowerCase().includes(searchQuery.toLowerCase())) ||
+            (item.category && item.category.toLowerCase().includes(searchQuery.toLowerCase()));
+          const matchesCategory = selectedCategory === 'All' || item.category === selectedCategory;
+          const matchesStatus = selectedStatus === 'All' || 
+            (selectedStatus === 'In Stock' && item.status === 'in_stock') ||
+            (selectedStatus === 'Low Stock' && item.status === 'low_stock') ||
+            (selectedStatus === 'Out of Stock' && item.status === 'out_of_stock');
+          return matchesSearch && matchesCategory && matchesStatus;
+        });
+        
+        // Load more if there are more items to show
+        if (itemsToShow < filteredProducts.length) {
+          // Save scroll position before loading more
+          isLoadingMoreRef.current = true;
+          scrollOffsetBeforeLoadRef.current = contentOffset.y;
+          setItemsToShow(prev => Math.min(prev + ITEMS_INCREMENT, filteredProducts.length));
+        }
+      }
+    }
+  }, [allProducts, searchQuery, selectedCategory, selectedStatus, itemsToShow]);
+
   const addToCart = async (item: any) => {
     if (!user?._id || !store?._id) {
       Alert.alert('Error', 'Please log in and ensure you have a store set up.');
       return;
     }
+    
+    // Save current scroll position before adding to cart
+    isAddingToCartRef.current = true;
+    const savedScrollY = scrollPositionRef.current;
+    
     try {
       setIsLoading(true);
       setError(null);
-
-      // Check if product is out of stock
-      if (item.status === InventoryStatus.OUT_OF_STOCK || item.quantity <= 0) {
-        Alert.alert('Out of Stock', `${item.name} is currently out of stock.`);
-        setIsLoading(false);
-        return;
-      }
 
       // Get or create cart for this storeId/ownerId combination
       let cartId = currentCartId;
@@ -559,11 +655,6 @@ const SelfCartSystem = () => {
       if (existingItem && existingItem.productId) {
         // Item exists in cart - update quantity via API using the existing productId
         const newQuantity = existingItem.quantity + 1;
-        if (newQuantity > item.quantity) { // Check against available inventory quantity
-          Alert.alert('Not Enough Stock', `Only ${item.quantity} units of ${item.name} are available.`);
-          setIsLoading(false);
-          return;
-        }
         console.log('[Cart] Updating existing item:', existingItem.productId, 'new qty:', newQuantity);
         await cartService.updateItem(cartId, existingItem.productId, {
           qty: newQuantity
@@ -596,6 +687,17 @@ const SelfCartSystem = () => {
         await saveCartToStorage(newItems, cartId);
         console.log('[Cart] Item added successfully, total items:', newItems.length);
       }
+      
+      // Restore scroll position after state update
+      setTimeout(() => {
+        if (scrollViewRef.current && savedScrollY > 0) {
+          scrollViewRef.current.scrollTo({
+            y: savedScrollY,
+            animated: false
+          });
+        }
+        isAddingToCartRef.current = false;
+      }, 50);
     } catch (err: any) {
       console.error('[Cart] Error adding to cart:', err);
       console.error('[Cart] Error details:', err?.response?.data || err?.message);
@@ -603,8 +705,16 @@ const SelfCartSystem = () => {
       setError(errorMessage);
       Alert.alert('Error', errorMessage);
       
-      // Don't update local state on error - let user retry
-      // The error message will guide them
+      // Restore scroll position even on error
+      setTimeout(() => {
+        if (scrollViewRef.current && savedScrollY > 0) {
+          scrollViewRef.current.scrollTo({
+            y: savedScrollY,
+            animated: false
+          });
+        }
+        isAddingToCartRef.current = false;
+      }, 50);
     } finally {
       setIsLoading(false);
     }
@@ -907,22 +1017,79 @@ const SelfCartSystem = () => {
         taxRate: 0,
       });
 
-      // Clear cart items from backend before resetting
+      // Update cart: Remove only taken items, keep forgotten and not available items
       if (currentCartId) {
         try {
-          // Clear all items from backend cart
-          await cartService.clearItems(currentCartId);
-          // Update cart metadata to mark as completed
+          // Get forgotten and not available items to keep in cart
+          const forgottenItems = getForgottenItems();
+          const notAvailableItems = getNotAvailableItems();
+          
+          // Remove only taken items from backend cart
+          for (const takenItem of takenItems) {
+            if (takenItem.productId) {
+              try {
+                await cartService.removeItem(currentCartId, takenItem.productId);
+              } catch (removeErr) {
+                console.error('[Cart] Error removing taken item:', removeErr);
+              }
+            }
+          }
+          
+          // Ensure forgotten items have FORGOTTEN status in cart
+          for (const forgottenItem of forgottenItems) {
+            if (forgottenItem.productId) {
+              try {
+                await cartService.updateItem(currentCartId, forgottenItem.productId, {
+                  status: CartItemStatus.FORGOTTEN,
+                  qty: forgottenItem.quantity || forgottenItem.takenQuantity || 0
+                });
+              } catch (updateErr) {
+                console.error('[Cart] Error updating forgotten item:', updateErr);
+              }
+            }
+          }
+          
+          // Ensure not available items have appropriate status
+          for (const notAvailableItem of notAvailableItems) {
+            if (notAvailableItem.productId) {
+              try {
+                await cartService.updateItem(currentCartId, notAvailableItem.productId, {
+                  status: CartItemStatus.PENDING, // Keep as PENDING so they can be retried
+                  qty: notAvailableItem.quantity || 0
+                });
+              } catch (updateErr) {
+                console.error('[Cart] Error updating not available item:', updateErr);
+              }
+            }
+          }
+          
+          // Update cart metadata
           await cartService.update(currentCartId, {
             metadata: {
               lastSyncedAt: new Date(),
-              completed: true,
               purchaseId: purchase._id,
+              // Don't mark as completed - keep cart active for forgotten/not available items
             }
           });
-        } catch (clearErr) {
-          console.error('[Cart] Error clearing cart items from backend:', clearErr);
-          // Continue even if clearing fails - we'll still reset local state
+          
+          // Update local cart items to reflect remaining items (forgotten + not available)
+          const remainingItems = [...forgottenItems, ...notAvailableItems].map(item => ({
+            id: item.id,
+            productId: item.productId,
+            quantity: item.quantity || 0,
+            name: item.name,
+            price: item.price,
+            category: item.category,
+            sku: item.sku || '',
+            brand: item.brand || '',
+          }));
+          
+          setCartItems(remainingItems);
+          await saveCartToStorage(remainingItems, currentCartId);
+          
+        } catch (updateErr) {
+          console.error('[Cart] Error updating cart after purchase:', updateErr);
+          // Continue even if update fails
         }
       }
 
@@ -930,16 +1097,15 @@ const SelfCartSystem = () => {
         {
           text: 'OK',
           onPress: async () => {
-            // Reset cart and return to create screen
+            // Return to create screen but keep cart with forgotten/not available items
             isInShoppingModeRef.current = false;
             setCurrentScreen('create');
-            setCartItems([]);
             setShoppingItems([]);
-            setCurrentCartId(null);
-            // Clear cart from storage
-            await clearCartFromStorage();
-            // Reset the last saved cart hash to prevent reloading
+            // Don't clear cartItems or currentCartId - they contain forgotten/not available items
+            // Reset the last saved cart hash to allow reloading
             lastSavedCartRef.current = '';
+            // Reload cart to sync with backend
+            await loadCartFromStorage();
           }
         }
       ]);
@@ -988,16 +1154,60 @@ const SelfCartSystem = () => {
 
       // Mark forgotten items for retry
       const forgottenItems = getForgottenItems();
+      const notAvailableItems = getNotAvailableItems();
+      
       if (currentCartId) {
+        // Mark forgotten items as FORGOTTEN status
         for (const item of forgottenItems) {
           if (item.productId) {
             await cartService.updateItem(currentCartId, item.productId, {
-              status: CartItemStatus.FORGOTTEN
+              status: CartItemStatus.FORGOTTEN,
+              qty: item.quantity || item.takenQuantity || 0
             });
           }
         }
+        
+        // Keep not available items in cart with PENDING status (so they can be retried)
+        for (const item of notAvailableItems) {
+          if (item.productId) {
+            await cartService.updateItem(currentCartId, item.productId, {
+              status: CartItemStatus.PENDING,
+              qty: item.quantity || 0
+            });
+          }
+        }
+        
+        // Update local cart items to reflect remaining items
+        const remainingItems = [...forgottenItems, ...notAvailableItems].map(item => ({
+          id: item.id,
+          productId: item.productId,
+          quantity: item.quantity || 0,
+          name: item.name,
+          price: item.price,
+          category: item.category,
+          sku: item.sku || '',
+          brand: item.brand || '',
+        }));
+        
+        setCartItems(remainingItems);
+        await saveCartToStorage(remainingItems, currentCartId);
       }
-      Alert.alert('Success', 'Items marked for retry later!');
+      
+      Alert.alert('Success', 'Items marked for retry later!', [
+        {
+          text: 'OK',
+          onPress: async () => {
+            // Return to create screen but keep cart with forgotten/not available items
+            isInShoppingModeRef.current = false;
+            setCurrentScreen('create');
+            setShoppingItems([]);
+            // Don't clear cartItems or currentCartId - they contain forgotten/not available items
+            lastSavedCartRef.current = '';
+            // Reload cart to sync with backend
+            await loadCartFromStorage();
+          }
+        }
+      ]);
     } catch (err: any) {
       console.error('Error marking items for retry:', err);
       setError(err?.response?.data?.message || err?.message || 'Failed to mark items');
@@ -1085,7 +1295,10 @@ const SelfCartSystem = () => {
               refreshControl={
                 <RefreshControl 
                   refreshing={isRefreshing} 
-                  onRefresh={() => fetchInventoryProducts(true)} 
+                  onRefresh={() => {
+                setItemsToShow(18);
+                fetchAllProducts(true);
+              }} 
                   colors={['#7C3AED']}
                   tintColor="#7C3AED"
                 />
@@ -1123,7 +1336,7 @@ const SelfCartSystem = () => {
                       >
                         <Minus color="#8B5CF6" size={16} />
                       </TouchableOpacity>
-                      <Text style={styles.cartQuantity}>{item.quantity}</Text>
+                      <Text style={styles.cartQuantityText}>{item.quantity}</Text>
                       <TouchableOpacity 
                         onPress={() => updateCartQuantity(item.productId || item.id, 1)}
                         style={styles.cartQuantityButton}
@@ -1227,17 +1440,17 @@ const SelfCartSystem = () => {
             <View style={styles.headerContent}>
               <View style={styles.headerLeft}>
                 <Text style={styles.headerTitle}>Self Cart</Text>
-                <Text style={styles.headerSubtitle}>Loading...</Text>
+                <Text style={styles.headerSubtitle}>Loading cart...</Text>
               </View>
             </View>
           </View>
           <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
             <ActivityIndicator size="large" color="#7C3AED" />
             <Text style={[styles.emptyStateTitle, { marginTop: 16 }]}>
-              Loading...
+              Loading cart...
             </Text>
             <Text style={styles.emptyStateSubtitle}>
-              Please wait while we load your store information.
+              Please wait while we load your cart information.
             </Text>
           </View>
         </View>
@@ -1246,23 +1459,7 @@ const SelfCartSystem = () => {
 
     // Show loading state while auth is being checked
     if (authLoading) {
-      return (
-        <View style={styles.container}>
-          <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
-          <View style={styles.header}>
-            <View style={styles.headerContent}>
-              <View style={styles.headerLeft}>
-                <Text style={styles.headerTitle}>Self Cart</Text>
-                <Text style={styles.headerSubtitle}>Loading...</Text>
-              </View>
-            </View>
-          </View>
-          <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
-            <ActivityIndicator size="large" color="#7C3AED" />
-            <Text style={[styles.emptyStateTitle, { marginTop: 16 }]}>Loading cart...</Text>
-          </View>
-        </View>
-      );
+      return <LoadingScreen message="Loading cart..." />;
     }
 
     // Show error state if user or store is not available (only after loading is complete)
@@ -1303,32 +1500,38 @@ const SelfCartSystem = () => {
             <View>
               <Text style={styles.headerTitle}>Self Cart</Text>
               <Text style={styles.headerSubtitle}>
-                {isLoading && availableProducts.length === 0 
-                  ? 'Loading...' 
-                  : `${availableProducts.length} products available`}
+                {isLoading && allProducts.length === 0 
+                  ? 'Loading products...' 
+                  : `${allProducts.length} products available`}
               </Text>
             </View>
             <TouchableOpacity 
             style={styles.quickActionButton}
-            onPress={() => setSearchQuery('')}
+            onPress={handleClearSearch}
           >
             <Package color="#FFF" size={24} />
           </TouchableOpacity>
           </View>
         </View>
 
-      {/* Search and Filter Bar - Same as Inventory */}
-      <View style={styles.searchSection}>
-        <View style={styles.searchContainer}>
+      {/* Search and Filter Bar - Outside ScrollView to prevent re-renders */}
+      <View style={styles.searchSection} collapsable={false}>
+        <View style={styles.searchContainer} collapsable={false}>
           <Search color="#9CA3AF" size={20} />
-          <SearchInput
-            value={searchQuery}
-            onChangeText={handleSearchChange}
+          <TextInput
+            style={styles.searchInput}
             placeholder="Search products or SKU..."
+            placeholderTextColor="#9CA3AF"
+            value={searchInputValue}
+            onChangeText={handleSearchChange}
+            blurOnSubmit={false}
+            autoCorrect={false}
+            autoCapitalize="none"
+            returnKeyType="search"
           />
         </View>
 
-        <View style={styles.actionRow}>
+        <View style={styles.actionRow} collapsable={false}>
           <TouchableOpacity 
             style={styles.filterButton}
             onPress={() => setFilterVisible(true)}
@@ -1365,10 +1568,18 @@ const SelfCartSystem = () => {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContentContainer}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="none"
+        removeClippedSubviews={false}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
+        onContentSizeChange={handleContentSizeChange}
         refreshControl={
           <RefreshControl 
             refreshing={isRefreshing} 
-            onRefresh={() => fetchInventoryProducts(true)} 
+            onRefresh={() => {
+              setItemsToShow(18);
+              fetchAllProducts(true);
+            }} 
             colors={['#7C3AED']}
             tintColor="#7C3AED"
           />
@@ -1379,17 +1590,25 @@ const SelfCartSystem = () => {
           <Text style={styles.catalogTitle}>Available Products</Text>
           
           {/* Loading State */}
-          {isLoading && availableProducts.length === 0 ? (
+          {isLoading && allProducts.length === 0 ? (
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="large" color="#7C3AED" />
-              <Text style={styles.loadingText}>Loading products from inventory...</Text>
+              <Text style={styles.loadingText}>Loading products...</Text>
             </View>
-          ) : availableProducts.length === 0 ? (
+          ) : availableProducts.length === 0 && allProducts.length === 0 ? (
             <View style={styles.emptyState}>
               <Package color="#9CA3AF" size={48} />
               <Text style={styles.emptyStateTitle}>No Products Available</Text>
               <Text style={styles.emptyStateSubtitle}>
-                Add products to your inventory first to see them here
+                No products found in the catalog
+              </Text>
+            </View>
+          ) : availableProducts.length === 0 ? (
+            <View style={styles.emptyState}>
+              <Package color="#9CA3AF" size={48} />
+              <Text style={styles.emptyStateTitle}>No Products Found</Text>
+              <Text style={styles.emptyStateSubtitle}>
+                Try adjusting your filters or search query
               </Text>
             </View>
           ) : (
@@ -1397,17 +1616,7 @@ const SelfCartSystem = () => {
               {/* Grid View */}
               {viewMode === 'grid' && (
                 <View style={styles.catalogGrid}>
-                  {availableProducts.filter(item => {
-                    const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                      (item.sku && item.sku.toLowerCase().includes(searchQuery.toLowerCase())) ||
-                      (item.category && item.category.toLowerCase().includes(searchQuery.toLowerCase()));
-                    const matchesCategory = selectedCategory === 'All' || item.category === selectedCategory;
-                    const matchesStatus = selectedStatus === 'All' || 
-                      (selectedStatus === 'In Stock' && item.status === 'in_stock') ||
-                      (selectedStatus === 'Low Stock' && item.status === 'low_stock') ||
-                      (selectedStatus === 'Out of Stock' && item.status === 'out_of_stock');
-                    return matchesSearch && matchesCategory && matchesStatus;
-                  }).map(item => (
+                  {availableProducts.map(item => (
                     <View key={item.productId || item.id} style={styles.productCardGrid}>
                       <View style={styles.productImagePlaceholder}>
                         <Text style={{ fontSize: 48 }}>📦</Text>
@@ -1420,7 +1629,7 @@ const SelfCartSystem = () => {
                           <TouchableOpacity 
                             style={styles.addToCartBtn}
                             onPress={() => addToCart(item)}
-                            disabled={isLoading || item.status === 'out_of_stock'}
+                            disabled={isLoading}
                           >
                             <Plus color="#FFF" size={18} />
                           </TouchableOpacity>
@@ -1435,21 +1644,11 @@ const SelfCartSystem = () => {
                   ))}
                 </View>
               )}
-
+              
               {/* List View */}
               {viewMode === 'list' && (
                 <View style={styles.catalogList}>
-                  {availableProducts.filter(item => {
-                    const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                      (item.sku && item.sku.toLowerCase().includes(searchQuery.toLowerCase())) ||
-                      (item.category && item.category.toLowerCase().includes(searchQuery.toLowerCase()));
-                    const matchesCategory = selectedCategory === 'All' || item.category === selectedCategory;
-                    const matchesStatus = selectedStatus === 'All' || 
-                      (selectedStatus === 'In Stock' && item.status === 'in_stock') ||
-                      (selectedStatus === 'Low Stock' && item.status === 'low_stock') ||
-                      (selectedStatus === 'Out of Stock' && item.status === 'out_of_stock');
-                    return matchesSearch && matchesCategory && matchesStatus;
-                  }).map(item => (
+                  {availableProducts.map(item => (
                     <View key={item.productId || item.id} style={styles.productCardList}>
                       <View style={styles.productImagePlaceholderList}>
                         <Text style={{ fontSize: 40 }}>📦</Text>
@@ -1465,11 +1664,13 @@ const SelfCartSystem = () => {
                             Stock: {item.quantity} {item.status === 'low_stock' && '⚠️ Low Stock'}
                           </Text>
                         )} */}
+                      
                       </View>
+                      
                       <TouchableOpacity 
                         style={[styles.addToCartBtnList, (isLoading || item.status === 'out_of_stock') && { opacity: 0.5 }]}
                         onPress={() => addToCart(item)}
-                        disabled={isLoading || item.status === 'out_of_stock'}
+                        disabled={isLoading}
                       >
                         <Plus color="#FFF" size={20} />
                       </TouchableOpacity>
@@ -1479,6 +1680,7 @@ const SelfCartSystem = () => {
               )}
             </>
           )}
+
         </View>
 
         <View style={{ height: 100 }} />
@@ -1882,11 +2084,28 @@ const SelfCartSystem = () => {
             <View style={styles.filterSection}>
               <Text style={styles.filterLabel}>Category</Text>
               <View style={styles.chipContainer}>
-                {['All', 'Electronics', 'Fashion', 'Sports', 'Home', 'Drinks', 'Snacks', 'Candy', 'BakeryPackaged', 'Frozen', 'OTCMed', 'PersonalCare', 'Household', 'Automotive', 'TobaccoAlternatives', 'HotFoods', 'AlcoholModerate', 'Cigarettes', 'Others'].map(cat => (
+                <TouchableOpacity
+                  style={[styles.chip, selectedCategory === 'All' && styles.chipActive]}
+                  onPress={() => {
+                    setSelectedCategory('All');
+                    setItemsToShow(18);
+                    isLoadingMoreRef.current = false;
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <Text style={[styles.chipText, selectedCategory === 'All' && styles.chipTextActive]}>
+                    All
+                  </Text>
+                </TouchableOpacity>
+                {categories.map(cat => (
                   <TouchableOpacity
                     key={cat}
                     style={[styles.chip, selectedCategory === cat && styles.chipActive]}
-                    onPress={() => setSelectedCategory(cat)}
+                    onPress={() => {
+                      setSelectedCategory(cat);
+                      setItemsToShow(18); // Reset to initial items when category changes
+                      isLoadingMoreRef.current = false;
+                    }}
                     activeOpacity={0.7}
                   >
                     <Text style={[styles.chipText, selectedCategory === cat && styles.chipTextActive]}>
@@ -1921,6 +2140,8 @@ const SelfCartSystem = () => {
                 onPress={() => {
                   setSelectedCategory('All');
                   setSelectedStatus('All');
+                  setItemsToShow(18);
+                  isLoadingMoreRef.current = false;
                 }}
               >
                 <Text style={styles.resetButtonText}>Reset</Text>
@@ -1928,7 +2149,11 @@ const SelfCartSystem = () => {
               
               <TouchableOpacity 
                 style={styles.applyButton}
-                onPress={() => setFilterVisible(false)}
+                onPress={() => {
+                  setItemsToShow(18);
+                  setFilterVisible(false);
+                  isLoadingMoreRef.current = false;
+                }}
               >
                 <Check color="#FFFFFF" size={20} />
                 <Text style={styles.applyButtonText}>Apply Filters</Text>

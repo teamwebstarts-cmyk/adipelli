@@ -5,6 +5,7 @@ export enum UserRole {
   WAREHOUSE = "warehouse",
   MANUFACTURER = "manufacturer",
   ADMIN = "admin",
+  STORE_MANAGER = "store_manager",
 }
 
 // Define an enum for authentication types
@@ -22,6 +23,7 @@ export interface IUser<_Id = string> {
   authType: AuthType;
   local?: { password: string };
   gmailRefreshToken?: string;
+  history?: _Id[];
   profile?: {
     address?: {
       street?: string;

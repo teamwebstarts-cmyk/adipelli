@@ -23,6 +23,7 @@ import { authService, session, userService } from "../../../services";
 import { AuthType, UserRole } from "@adipeli/shared-types/src/user";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFeedback } from "../../../components/FeedbackSystem";
+import { authenticateWithGoogle } from "../../../utils/googleAuth";
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -168,35 +169,84 @@ const SignIn = () => {
       setIsLoading(false);
     }
   };
-  const handleLogin = async () => {
-    // Navigate to main app screen
+  const handleGoogleSignIn = async () => {
+    try {
+      setIsLoading(true);
+
+      // Authenticate with Google
+      const googleUser = await authenticateWithGoogle();
+      console.log("Google user info:", googleUser);
+
+      // Try to authenticate with Google authType
+      // Note: The backend expects an authToken, but we'll try to work around this
+      // by first checking if user exists, then creating if needed for SignIn flow
+      try {
+        // Try to create user first - if it fails with "already exists", user exists
+        const userDetail = {
+          role: UserRole.OWNER,
+          name: googleUser.name,
+          email: googleUser.email,
+          auth: {
+            googleId: googleUser.id,
+          },
+        };
+
         try {
-            if (!email || !password) {
-              feedback.error("Please fill all fields");
-            return;
+          // Try to create - if user exists, this will fail
+          const createResponse = await userService.add(userDetail);
+          
+          // If creation succeeds, user didn't exist - sign them in
+          // The response structure from backend is { authToken, user }
+          const authToken = (createResponse as any).authToken;
+          const user = createResponse.user || (createResponse as any).user;
+          
+          if (authToken && user) {
+            await session.start(authToken);
+            
+            const hasLoggedInKey = `user_${user._id}_has_logged_in`;
+            const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));
+
+            if (isFirstLogin) {
+              await AsyncStorage.setItem(hasLoggedInKey, 'true');
             }
-    
-            const userDetail = {
-            role: UserRole.OWNER,
-            name,
-            email,
-            auth : {
-              password
-            }
-            };
-    
-            const response = await userService.add(userDetail);
-    
-            console.log("response", response)
-            feedback.success("User registered successfully");
-    
-            // navigate to login screen
-            navigation.navigate("AppTabs", { screen: "home" });
-    
-        } catch (err: any) {
-            feedback.error(err?.message || "Registration failed");
+
+            feedback.success(`Welcome! Signed in as ${user.name || googleUser.email}`);
+
+            setTimeout(() => {
+              navigation.reset({
+                index: 0,
+                routes: [{ name: "AppTabs", params: { screen: "home" } }],
+              });
+            }, 200);
+          }
+        } catch (createError: any) {
+          // If user already exists, check the error message
+          const errorMessage = createError?.response?.data?.message || createError?.message || '';
+          
+          if (errorMessage.toLowerCase().includes('already exists') || 
+              (errorMessage.toLowerCase().includes('email') && 
+               errorMessage.toLowerCase().includes('phone'))) {
+            // User exists - this could be a Google user or a local user
+            // For now, inform the user to try email/password or contact support
+            // In a production app, you'd want to check the authType and handle accordingly
+            feedback.error("This email is already registered. If you signed up with Google before, please try again. Otherwise, please sign in with your email and password.");
+          } else {
+            throw createError;
+          }
         }
-    
+      } catch (authError: any) {
+        console.error('Google signin error:', authError);
+        throw authError;
+      }
+    } catch (err: any) {
+      console.error('Google signin error:', err);
+      const errorMessage = err?.message || "Google sign in failed";
+      if (!errorMessage.includes("cancelled")) {
+        feedback.error(`Google Sign In Failed: ${errorMessage}`);
+      }
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -323,7 +373,12 @@ const SignIn = () => {
               <View style={styles.dividerLine} />
             </View>
 
-            <TouchableOpacity style={styles.googleButton} activeOpacity={0.9}>
+            <TouchableOpacity 
+              style={[styles.googleButton, isLoading && styles.buttonDisabled]} 
+              onPress={handleGoogleSignIn}
+              activeOpacity={0.9}
+              disabled={isLoading}
+            >
               <Image
                 source={{
                   uri: "https://cdn-icons-png.flaticon.com/512/300/300221.png",

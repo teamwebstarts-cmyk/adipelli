@@ -186,7 +186,7 @@
 
 // export default SettingsScreen;
 
-import React, { useState, useEffect, ReactNode } from 'react';
+import React, { useState, ReactNode } from 'react';
 import {
   View,
   Text,
@@ -369,11 +369,14 @@ const SettingsScreen = () => {
     );
   };
 
-  const handleDeleteAccount = async () => {
+  const handleDeleteAccount = () => {
     if (!user?._id) {
       Alert.alert('Error', 'User information not available');
       return;
     }
+
+    // Store user ID for use in async callback
+    const userId = user._id;
 
     // Show confirmation alert
     Alert.alert(
@@ -393,7 +396,7 @@ const SettingsScreen = () => {
               console.log('[Settings] Starting account deletion...');
 
               // Call backend to delete account and all related data
-              await userService.deleteAccount(user._id);
+              await userService.deleteAccount(userId);
               console.log('[Settings] Account deleted successfully');
 
               // Clear local storage
@@ -570,6 +573,12 @@ const SettingsScreen = () => {
 
         {/* App Preferences */}
         <SettingsSection title="App Preferences">
+          <SettingsItem
+            IconComponent={Bell}
+            title="Notifications"
+            subtitle="View all alerts and updates"
+            onPress={() => navigation.navigate("AppTabs", { screen: "alerts" })}
+          />
           <ToggleItem
             IconComponent={Bell}
             title="Push Notifications"

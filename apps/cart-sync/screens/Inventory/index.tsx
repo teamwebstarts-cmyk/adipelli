@@ -44,93 +44,13 @@ import { IInventory, InventoryStatus } from '@adipeli/shared-types/src/inventory
 import { IProduct } from '@adipeli/shared-types/src/product';
 import { useAuth } from '../../hooks/useAuth';
 import { InlineLoader } from '../../components/LoadingIndicator';
+import { LoadingScreen } from '../../components/LoadingScreen';
 import { pickImage, validateFileSize } from '../../utils/imagePickerHelper';
 import { Image } from 'react-native';
 
-// Memoized Search Input Component to prevent re-renders and fix typing issues
-const SearchInput = React.memo(({ 
-  value, 
-  onChangeText, 
-  placeholder 
-}: { 
-  value: string; 
-  onChangeText: (text: string) => void; 
-  placeholder: string;
-}) => {
-  // Use ref to avoid dependency on onChangeText which might change
-  const onChangeTextRef = useRef(onChangeText);
-  useEffect(() => {
-    onChangeTextRef.current = onChangeText;
-  }, [onChangeText]);
 
-  const handleChange = useCallback((text: string) => {
-    onChangeTextRef.current(text);
-  }, []); // No dependencies - stable function
 
-  return (
-    <TextInput
-      style={styles.searchInput}
-      placeholder={placeholder}
-      placeholderTextColor="#9CA3AF"
-      value={value}
-      onChangeText={handleChange}
-      blurOnSubmit={false}
-      autoCorrect={false}
-      autoCapitalize="none"
-      returnKeyType="search"
-    />
-  );
-});
-
-// Memoized Form Input Component to prevent re-renders and fix typing issues
-const FormTextInput = React.memo(({ 
-  value, 
-  onChangeText, 
-  placeholder,
-  style,
-  multiline,
-  numberOfLines,
-  keyboardType,
-  textAlignVertical
-}: { 
-  value: string; 
-  onChangeText: (text: string) => void; 
-  placeholder: string;
-  style?: any;
-  multiline?: boolean;
-  numberOfLines?: number;
-  keyboardType?: 'default' | 'numeric' | 'decimal-pad' | 'number-pad';
-  textAlignVertical?: 'auto' | 'top' | 'bottom' | 'center';
-}) => {
-  // Use ref to avoid dependency on onChangeText which might change
-  const onChangeTextRef = useRef(onChangeText);
-  useEffect(() => {
-    onChangeTextRef.current = onChangeText;
-  }, [onChangeText]);
-
-  const handleChange = useCallback((text: string) => {
-    onChangeTextRef.current(text);
-  }, []); // No dependencies - stable function
-
-  return (
-    <TextInput
-      style={style || styles.formInput}
-      placeholder={placeholder}
-      placeholderTextColor="#9CA3AF"
-      value={value}
-      onChangeText={handleChange}
-      multiline={multiline}
-      numberOfLines={numberOfLines}
-      keyboardType={keyboardType}
-      textAlignVertical={textAlignVertical}
-      blurOnSubmit={multiline ? false : true}
-      autoCorrect={false}
-      returnKeyType={multiline ? "default" : "done"}
-    />
-  );
-});
-
-// Memoized Product Stock Input Component to prevent re-renders and fix typing issues
+// Product Stock Input Component with internal state to prevent keyboard closing
 const ProductStockInput = React.memo(({ 
   product, 
   productId, 
@@ -148,10 +68,32 @@ const ProductStockInput = React.memo(({
   onStockChange: (value: string) => void;
   onToggleSelect: () => void;
 }) => {
-  const handleChange = useCallback((text: string) => {
-    const numericValue = text.replace(/[^0-9]/g, '');
-    onStockChange(numericValue);
+  const [internalValue, setInternalValue] = useState(stockValue);
+  const onStockChangeRef = useRef(onStockChange);
+  const isControlledRef = useRef(false);
+  
+  // Update ref when onStockChange changes
+  useEffect(() => {
+    onStockChangeRef.current = onStockChange;
   }, [onStockChange]);
+
+  // Only sync with prop value if it changes externally
+  // This prevents re-renders when typing
+  useEffect(() => {
+    if (stockValue !== internalValue && !isControlledRef.current) {
+      setInternalValue(stockValue);
+    }
+    isControlledRef.current = false;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stockValue]);
+
+  const handleChange = useCallback((text: string) => {
+    isControlledRef.current = true;
+    const numericValue = text.replace(/[^0-9]/g, '');
+    setInternalValue(numericValue);
+    // Call parent handler immediately
+    onStockChangeRef.current(numericValue);
+  }, []);
 
   return (
     <TouchableOpacity 
@@ -184,7 +126,7 @@ const ProductStockInput = React.memo(({
           placeholder="Qty"
           placeholderTextColor={isSelected ? "#FFFFFF" : "#9CA3AF"}
           keyboardType="number-pad"
-          value={stockValue}
+          value={internalValue}
           onChangeText={handleChange}
           editable={!isLoading && isSelected}
           selectTextOnFocus={false}
@@ -203,7 +145,7 @@ ProductStockInput.displayName = 'ProductStockInput';
 const InventoryManagement = () => {
   const { user, store, isLoading: authLoading } = useAuth();
   const [currentScreen, setCurrentScreen] = useState('list');
-  const [viewMode, setViewMode] = useState('grid');
+  const [viewMode, setViewMode] = useState('list');
   const [searchQuery, setSearchQuery] = useState('');
   // Stable handler for search input to prevent re-renders
   const handleSearchChange = useCallback((text: string) => {
@@ -416,19 +358,25 @@ const InventoryManagement = () => {
   }, []);
 
   useEffect(() => {
-    if (store?._id) {
-      fetchInventory();
+    // UI loads first, then fetch data asynchronously
+    if (store?._id && !authLoading) {
+      requestAnimationFrame(() => {
+        fetchInventory();
+      });
     }
-  }, [store?._id, fetchInventory]);
+  }, [store?._id, fetchInventory, authLoading]);
 
   // Fetch products when store is available - only once on mount
   useEffect(() => {
-    if (store?._id && !hasFetchedProductsRef.current && !fetchingProductsRef.current) {
+    // UI loads first, then fetch products asynchronously
+    if (store?._id && !hasFetchedProductsRef.current && !fetchingProductsRef.current && !authLoading) {
       hasFetchedProductsRef.current = true;
-      fetchAllProducts();
+      requestAnimationFrame(() => {
+        fetchAllProducts();
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [store?._id]); // Fetch when store is available
+  }, [store?._id, authLoading]); // Fetch when store is available
 
   // Memoize category product counts to prevent recalculation - optimized version
   const categoryProductCounts = useMemo(() => {
@@ -528,7 +476,7 @@ const InventoryManagement = () => {
       Alert.alert('Error', errorMessage);
       setIsLoading(false);
     }
-  }, [store?._id, productStockInputs, fetchInventory]);
+  }, [store?._id, selectedProducts, productStockInputs, fetchInventory]);
 
   // Convert inventory to products for UI - Memoized to prevent unnecessary recalculations
   const products = useMemo(() => inventoryToProducts(inventoryItems), [inventoryItems]);
@@ -556,64 +504,9 @@ const InventoryManagement = () => {
     image: '📦'
   });
 
-  // Memoized update handlers to prevent re-renders and input focus issues
-  // Using useCallback to ensure stable function references
-  const handleNameChange = useCallback((text: string) => {
-    setFormData(prev => ({ ...prev, name: text }));
-  }, []);
-  const handleDescriptionChange = useCallback((text: string) => {
-    setFormData(prev => ({ ...prev, description: text }));
-  }, []);
-  const handleCategoryChange = useCallback((text: string) => {
-    setFormData(prev => ({ ...prev, category: text }));
-  }, []);
-  const handleBrandChange = useCallback((text: string) => {
-    setFormData(prev => ({ ...prev, brand: text }));
-  }, []);
-  const handleTagsChange = useCallback((text: string) => {
-    setFormData(prev => ({ ...prev, tags: text }));
-  }, []);
-  const handlePriceChange = useCallback((text: string) => {
-    setFormData(prev => ({ ...prev, price: text }));
-  }, []);
-  const handleCostPriceChange = useCallback((text: string) => {
-    setFormData(prev => ({ ...prev, costPrice: text }));
-  }, []);
-  const handleStockChange = useCallback((text: string) => {
-    setFormData(prev => ({ ...prev, stock: text }));
-  }, []);
-  const handleMinStockChange = useCallback((text: string) => {
-    setFormData(prev => ({ ...prev, minStock: text }));
-  }, []);
-  const handleMaxStockChange = useCallback((text: string) => {
-    setFormData(prev => ({ ...prev, maxStock: text }));
-  }, []);
-  const handleSkuChange = useCallback((text: string) => {
-    setFormData(prev => ({ ...prev, sku: text }));
-  }, []);
-  const handleBarcodeChange = useCallback((text: string) => {
-    setFormData(prev => ({ ...prev, barcode: text }));
-  }, []);
-  const handleVariantsChange = useCallback((text: string) => {
-    setFormData(prev => ({ ...prev, variants: text }));
-  }, []);
-  const handleWeightChange = useCallback((text: string) => {
-    setFormData(prev => ({ ...prev, weight: text }));
-  }, []);
-  const handleDimensionsChange = useCallback((text: string) => {
-    setFormData(prev => ({ ...prev, dimensions: text }));
-  }, []);
-  const handleManufacturerChange = useCallback((text: string) => {
-    setFormData(prev => ({ ...prev, manufacturer: text }));
-  }, []);
-  const handleSupplierChange = useCallback((text: string) => {
-    setFormData(prev => ({ ...prev, supplier: text }));
-  }, []);
-  const handleWarrantyChange = useCallback((text: string) => {
-    setFormData(prev => ({ ...prev, warranty: text }));
-  }, []);
-  const handleNotesChange = useCallback((text: string) => {
-    setFormData(prev => ({ ...prev, notes: text }));
+  // Single update handler like Store Setup - matches their pattern exactly
+  const updateField = useCallback((field: keyof typeof formData, value: string) => {
+    setFormData((prev) => ({ ...prev, [field]: value }));
   }, []);
 
   // Handle image upload
@@ -987,9 +880,9 @@ const InventoryManagement = () => {
       setIsLoading(false);
       
       // Refresh inventory list in background and restore scroll position
-      setTimeout(() => {
-        fetchInventory(false).then(() => {
-          // Restore scroll position after render
+      fetchInventory(false).then(() => {
+        // Restore scroll position after render - use requestAnimationFrame for better timing
+        requestAnimationFrame(() => {
           setTimeout(() => {
             if (scrollViewRef.current && savedScrollY > 0) {
               scrollViewRef.current.scrollTo({
@@ -998,9 +891,9 @@ const InventoryManagement = () => {
               });
             }
             isUpdatingStockRef.current = false;
-          }, 100);
+          }, 50);
         });
-      }, 100);
+      });
     } catch (err: any) {
       console.error('[QuickStockUpdate] Error:', err);
       setError(err?.response?.data?.message || err?.message || 'Failed to update stock');
@@ -1016,23 +909,7 @@ const InventoryManagement = () => {
   const ProductListScreen = () => {
     // Show loading state while auth is being checked
     if (authLoading) {
-      return (
-        <View style={styles.container}>
-          <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
-          <View style={styles.header}>
-            <View style={styles.headerContent}>
-              <View>
-                <Text style={styles.headerTitle}>Inventory</Text>
-                <Text style={styles.headerSubtitle}>Loading...</Text>
-              </View>
-            </View>
-          </View>
-          <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
-            <ActivityIndicator size="large" color="#7C3AED" />
-            <Text style={[styles.emptyStateTitle, { marginTop: 16 }]}>Loading inventory...</Text>
-          </View>
-        </View>
-      );
+      return <LoadingScreen message="Loading inventory..." />;
     }
 
     // Show error state if user or store is not available (only after loading is complete)
@@ -1072,7 +949,7 @@ const InventoryManagement = () => {
           <View>
             <Text style={styles.headerTitle}>Inventory</Text>
             <Text style={styles.headerSubtitle}>
-              {isLoading ? 'Loading...' : `${products.length} products • Quick Actions`}
+              {isLoading ? 'Loading inventory...' : `${products.length} products • Quick Actions`}
             </Text>
           </View>
           <TouchableOpacity 
@@ -1107,10 +984,16 @@ const InventoryManagement = () => {
       <View style={styles.searchSection}>
         <View style={styles.searchContainer}>
           <Search color="#9CA3AF" size={20} />
-          <SearchInput
-            value={searchQuery}
-            onChangeText={handleSearchChange}
+          <TextInput
+            style={styles.searchInput}
             placeholder="Search products or SKU..."
+            placeholderTextColor="#9CA3AF"
+            value={searchQuery}
+            onChangeText={(text) => setSearchQuery(text)}
+            blurOnSubmit={false}
+            autoCorrect={false}
+            autoCapitalize="none"
+            returnKeyType="search"
           />
         </View>
 
@@ -1673,6 +1556,35 @@ const InventoryManagement = () => {
           </View>
         ) : (
           <View style={{ flex: 1 }}>
+            {/* Select All Button */}
+            <View style={styles.selectAllContainer}>
+              <TouchableOpacity
+                style={styles.selectAllButton}
+                onPress={() => {
+                  const allSelected = selectedProducts.size === categoryProducts.length;
+                  if (allSelected) {
+                    // Deselect all
+                    setSelectedProducts(new Set());
+                    setProductStockInputs({});
+                  } else {
+                    // Select all
+                    const allProductIds = new Set(categoryProducts.map(p => p._id as string));
+                    setSelectedProducts(allProductIds);
+                    // Set default quantity of 1 for all products
+                    const defaultInputs: { [key: string]: string } = {};
+                    categoryProducts.forEach(product => {
+                      defaultInputs[product._id as string] = '1';
+                    });
+                    setProductStockInputs(defaultInputs);
+                  }
+                }}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.selectAllButtonText}>
+                  {selectedProducts.size === categoryProducts.length ? 'Deselect All' : 'Select All'}
+                </Text>
+              </TouchableOpacity>
+            </View>
             <ScrollView 
               style={{ flex: 1 }}
               showsVerticalScrollIndicator={true}
@@ -1932,52 +1844,70 @@ const InventoryManagement = () => {
 
           <View style={styles.formGroup}>
             <Text style={styles.inputLabel}>Product Name *</Text>
-            <FormTextInput
-              value={formData.name}
-              onChangeText={handleNameChange}
+            <TextInput
+              style={styles.formInput}
               placeholder="Enter product name"
+              value={formData.name}
+              onChangeText={(text) => updateField("name", text)}
+              placeholderTextColor="#9CA3AF"
+              blurOnSubmit={false}
+              returnKeyType="next"
             />
           </View>
 
           <View style={styles.formGroup}>
             <Text style={styles.inputLabel}>Description *</Text>
-            <FormTextInput
-              value={formData.description}
-              onChangeText={handleDescriptionChange}
-              placeholder="Enter detailed product description"
+            <TextInput
               style={[styles.formInput, styles.textArea]}
+              placeholder="Enter detailed product description"
+              value={formData.description}
+              onChangeText={(text) => updateField("description", text)}
               multiline
               numberOfLines={4}
               textAlignVertical="top"
+              placeholderTextColor="#9CA3AF"
+              blurOnSubmit={false}
             />
           </View>
 
           <View style={styles.formRow}>
             <View style={styles.formHalf}>
               <Text style={styles.inputLabel}>Category *</Text>
-              <FormTextInput
-                value={formData.category}
-                onChangeText={handleCategoryChange}
+              <TextInput
+                style={styles.formInput}
                 placeholder="e.g., Electronics"
+                value={formData.category}
+                onChangeText={(text) => updateField("category", text)}
+                placeholderTextColor="#9CA3AF"
+                blurOnSubmit={false}
+                returnKeyType="next"
               />
             </View>
 
             <View style={styles.formHalf}>
               <Text style={styles.inputLabel}>Brand *</Text>
-              <FormTextInput
-                value={formData.brand}
-                onChangeText={handleBrandChange}
+              <TextInput
+                style={styles.formInput}
                 placeholder="Enter brand name"
+                value={formData.brand}
+                onChangeText={(text) => updateField("brand", text)}
+                placeholderTextColor="#9CA3AF"
+                blurOnSubmit={false}
+                returnKeyType="next"
               />
             </View>
           </View>
 
           <View style={styles.formGroup}>
             <Text style={styles.inputLabel}>Tags</Text>
-            <FormTextInput
-              value={formData.tags}
-              onChangeText={handleTagsChange}
+            <TextInput
+              style={styles.formInput}
               placeholder="e.g., wireless, premium, bestseller"
+              value={formData.tags}
+              onChangeText={(text) => updateField("tags", text)}
+              placeholderTextColor="#9CA3AF"
+              blurOnSubmit={false}
+              returnKeyType="done"
             />
             <Text style={styles.inputHint}>Separate tags with commas</Text>
           </View>
@@ -1995,12 +1925,15 @@ const InventoryManagement = () => {
               <Text style={styles.inputLabel}>Selling Price *</Text>
               <View style={styles.inputWithIcon}>
                 <Text style={styles.inputIcon}>$</Text>
-                <FormTextInput
+                <TextInput
                   value={formData.price}
-                  onChangeText={handlePriceChange}
+                  onChangeText={(text) => updateField("price", text)}
                   placeholder="0.00"
                   style={[styles.formInput, styles.inputWithPadding]}
                   keyboardType="decimal-pad"
+                  placeholderTextColor="#9CA3AF"
+                  blurOnSubmit={false}
+                  returnKeyType="next"
                 />
               </View>
             </View>
@@ -2009,12 +1942,15 @@ const InventoryManagement = () => {
               <Text style={styles.inputLabel}>Cost Price</Text>
               <View style={styles.inputWithIcon}>
                 <Text style={styles.inputIcon}>$</Text>
-                <FormTextInput
+                <TextInput
                   value={formData.costPrice}
-                  onChangeText={handleCostPriceChange}
+                  onChangeText={(text) => updateField("costPrice", text)}
                   placeholder="0.00"
                   style={[styles.formInput, styles.inputWithPadding]}
                   keyboardType="decimal-pad"
+                  placeholderTextColor="#9CA3AF"
+                  blurOnSubmit={false}
+                  returnKeyType="next"
                 />
               </View>
             </View>
@@ -2040,32 +1976,44 @@ const InventoryManagement = () => {
           <View style={styles.formRow}>
             <View style={styles.formHalf}>
               <Text style={styles.inputLabel}>Current Stock *</Text>
-              <FormTextInput
+              <TextInput
                 value={formData.stock}
-                onChangeText={handleStockChange}
+                onChangeText={(text) => updateField("stock", text)}
                 placeholder="0"
                 keyboardType="number-pad"
+                style={styles.formInput}
+                placeholderTextColor="#9CA3AF"
+                blurOnSubmit={false}
+                returnKeyType="next"
               />
             </View>
 
             <View style={styles.formHalf}>
               <Text style={styles.inputLabel}>Min Stock Alert</Text>
-              <FormTextInput
+              <TextInput
                 value={formData.minStock}
-                onChangeText={handleMinStockChange}
+                onChangeText={(text) => updateField("minStock", text)}
                 placeholder="0"
                 keyboardType="number-pad"
+                style={styles.formInput}
+                placeholderTextColor="#9CA3AF"
+                blurOnSubmit={false}
+                returnKeyType="next"
               />
             </View>
           </View>
 
           <View style={styles.formGroup}>
             <Text style={styles.inputLabel}>Max Stock Capacity</Text>
-            <FormTextInput
+            <TextInput
               value={formData.maxStock}
-              onChangeText={handleMaxStockChange}
+              onChangeText={(text) => updateField("maxStock", text)}
               placeholder="0"
               keyboardType="number-pad"
+              style={styles.formInput}
+              placeholderTextColor="#9CA3AF"
+              blurOnSubmit={false}
+              returnKeyType="done"
             />
           </View>
         </View>
@@ -2080,30 +2028,42 @@ const InventoryManagement = () => {
           <View style={styles.formRow}>
             <View style={styles.formHalf}>
               <Text style={styles.inputLabel}>SKU *</Text>
-              <FormTextInput
+              <TextInput
                 value={formData.sku}
-                onChangeText={handleSkuChange}
+                onChangeText={(text) => updateField("sku", text)}
                 placeholder="e.g., WH-001"
+                style={styles.formInput}
+                placeholderTextColor="#9CA3AF"
+                blurOnSubmit={false}
+                returnKeyType="next"
               />
             </View>
 
             <View style={styles.formHalf}>
               <Text style={styles.inputLabel}>Barcode/EAN</Text>
-              <FormTextInput
+              <TextInput
                 value={formData.barcode}
-                onChangeText={handleBarcodeChange}
+                onChangeText={(text) => updateField("barcode", text)}
                 placeholder="Enter barcode"
                 keyboardType="number-pad"
+                style={styles.formInput}
+                placeholderTextColor="#9CA3AF"
+                blurOnSubmit={false}
+                returnKeyType="next"
               />
             </View>
           </View>
 
           <View style={styles.formGroup}>
             <Text style={styles.inputLabel}>Variants</Text>
-            <FormTextInput
+            <TextInput
               value={formData.variants}
-              onChangeText={handleVariantsChange}
+              onChangeText={(text) => updateField("variants", text)}
               placeholder="e.g., Small, Medium, Large OR Black, White, Blue"
+              style={styles.formInput}
+              placeholderTextColor="#9CA3AF"
+              blurOnSubmit={false}
+              returnKeyType="done"
             />
             <Text style={styles.inputHint}>Separate variants with commas</Text>
           </View>
@@ -2118,19 +2078,27 @@ const InventoryManagement = () => {
 
           <View style={styles.formGroup}>
             <Text style={styles.inputLabel}>Weight</Text>
-            <FormTextInput
+            <TextInput
               value={formData.weight}
-              onChangeText={handleWeightChange}
+              onChangeText={(text) => updateField("weight", text)}
               placeholder="e.g., 500g or 1.5kg"
+              style={styles.formInput}
+              placeholderTextColor="#9CA3AF"
+              blurOnSubmit={false}
+              returnKeyType="next"
             />
           </View>
 
           <View style={styles.formGroup}>
             <Text style={styles.inputLabel}>Dimensions (L × W × H)</Text>
-            <FormTextInput
+            <TextInput
               value={formData.dimensions}
-              onChangeText={handleDimensionsChange}
+              onChangeText={(text) => updateField("dimensions", text)}
               placeholder="e.g., 20cm × 15cm × 10cm"
+              style={styles.formInput}
+              placeholderTextColor="#9CA3AF"
+              blurOnSubmit={false}
+              returnKeyType="next"
             />
           </View>
         </View>
@@ -2144,28 +2112,40 @@ const InventoryManagement = () => {
 
           <View style={styles.formGroup}>
             <Text style={styles.inputLabel}>Manufacturer</Text>
-            <FormTextInput
+            <TextInput
               value={formData.manufacturer}
-              onChangeText={handleManufacturerChange}
+              onChangeText={(text) => updateField("manufacturer", text)}
               placeholder="Enter manufacturer name"
+              style={styles.formInput}
+              placeholderTextColor="#9CA3AF"
+              blurOnSubmit={false}
+              returnKeyType="next"
             />
           </View>
 
           <View style={styles.formGroup}>
             <Text style={styles.inputLabel}>Supplier</Text>
-            <FormTextInput
+            <TextInput
               value={formData.supplier}
-              onChangeText={handleSupplierChange}
+              onChangeText={(text) => updateField("supplier", text)}
               placeholder="Enter supplier name"
+              style={styles.formInput}
+              placeholderTextColor="#9CA3AF"
+              blurOnSubmit={false}
+              returnKeyType="next"
             />
           </View>
 
           <View style={styles.formGroup}>
             <Text style={styles.inputLabel}>Warranty Period</Text>
-            <FormTextInput
+            <TextInput
               value={formData.warranty}
-              onChangeText={handleWarrantyChange}
+              onChangeText={(text) => updateField("warranty", text)}
               placeholder="e.g., 1 year, 6 months, No warranty"
+              style={styles.formInput}
+              placeholderTextColor="#9CA3AF"
+              blurOnSubmit={false}
+              returnKeyType="next"
             />
           </View>
         </View>
@@ -2179,14 +2159,16 @@ const InventoryManagement = () => {
 
           <View style={styles.formGroup}>
             <Text style={styles.inputLabel}>Internal Notes</Text>
-            <FormTextInput
+            <TextInput
               value={formData.notes}
-              onChangeText={handleNotesChange}
+              onChangeText={(text) => updateField("notes", text)}
               placeholder="Add any internal notes or special instructions..."
               style={[styles.formInput, styles.textArea]}
               multiline
               numberOfLines={4}
               textAlignVertical="top"
+              placeholderTextColor="#9CA3AF"
+              blurOnSubmit={false}
             />
           </View>
         </View>

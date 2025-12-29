@@ -90,11 +90,27 @@ export class Search {
     this.mfind = memoizeFind<SuggestResponse>(this.mountPath);
   }
 
-  async suggest(req: SuggestRequest): Promise<SuggestResponse> {
-    if (!req || !req.q || !req.q.toString().trim()) {
-      return { products: [], stations: [] };
-    }
-    return await this.mfind(req);
+ /**
+   * Suggest products / stations / history
+   * MUST use apiWithAuth because history is user-based
+   */
+  async suggest(req: SuggestRequest): Promise<any> {
+    // IMPORTANT: allow empty q (for history)
+    const params = new URLSearchParams();
+
+    if (req.q !== undefined) params.append("q", req.q);
+    if (req.limit) params.append("limit", String(req.limit));
+    if (req.types) params.append("types", req.types);
+    if (req.lat) params.append("lat", String(req.lat));
+    if (req.lng) params.append("lng", String(req.lng));
+    if (req.radius) params.append("radius", String(req.radius));
+
+    const url =
+      `${this.mountPath}` +
+      (params.toString() ? `?${params.toString()}` : "");
+
+    const res = await apiWithAuth.get(url);
+    return res?.data ?? res;
   }
 
   async reindex(force = false): Promise<{ ok: boolean; reindexed: boolean }> {
@@ -169,6 +185,32 @@ export class Search {
     const res = await apiWithoutAuth.get(url);
 
     return res?.data?.data ?? res?.data ?? res;
+  }
+
+    /**
+   * Record a search / click into user history (requires auth)
+   * payload: { term: string, type?: 'product'|'station'|'query', targetId?: string }
+   */
+  async record(payload: { term: string; type?: "product" | "station" | "query"; targetId?: string }) {
+    try {
+      // use apiWithAuth so user token is included
+      const res = await apiWithAuth.post(`${this.mountPath}/history`, payload);
+      return res?.data ?? res;
+    } catch (err) {
+      // non-fatal - just warn
+      console.warn("[SearchService] record failed", err);
+      return null;
+    }
+  }
+
+  async getHistory(limit = 20) {
+    try {
+      const res = await apiWithAuth.get(`${this.mountPath}/history?limit=${limit}`);
+      return res?.data ?? res;
+    } catch (err) {
+      console.warn("[SearchService] getHistory failed", err);
+      return { history: [] };
+    }
   }
 
   clearCache() {

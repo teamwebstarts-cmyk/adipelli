@@ -9,6 +9,7 @@ import { config } from "./utils/src/config";
 import { router as controllerRouter } from "./controller/src";
 import { errorHandler } from "./middleware/src/errorHandler";
 
+
 const DEFAULT_CLIENT_URL = config("CLIENT_URL");
 if (!DEFAULT_CLIENT_URL) {
     logger.error("CLIENT_URL is not defined in the .env file");

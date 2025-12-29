@@ -40,7 +40,7 @@ const Login: React.FC = () => {
             // Refresh context
             await checkSession();
 
-            toast.success(`Welcome back, ${response.user.name || 'Admin'}!`);
+            toast.success(`Welcome back, ${response.user.name || 'Admin'} !`);
             navigate('/dashboard');
 
         } catch (err: any) {

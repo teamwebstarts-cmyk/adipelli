@@ -15,7 +15,7 @@ export default function App() {
     <NavigationContainer>
       <Stack.Navigator
         screenOptions={{ headerShown: false }}
-        initialRouteName={isLoggedIn ? "AppTabs" : "sign-in"}
+        initialRouteName={isLoggedIn ? "AppTabs" : "Onboarding"}
       >
         <Stack.Screen name="Onboarding" component={Onboarding} />
         <Stack.Screen name="sign-in" component={SignIn} />

@@ -1,0 +1,47 @@
+import React, { lazy } from 'react';
+import { UserRole } from '@adipeli/shared-types/src/user';
+
+export interface IRoute {
+    path: string;
+    element: React.ReactNode;
+    roles?: UserRole[];
+}
+
+// Lazy imports
+const Dashboard = lazy(() => import('../screens/Dashboard/Dashboard'));
+const Login = lazy(() => import('../screens/LogIn/Login'));
+const SignUp = lazy(() => import('../screens/SignUp/SignUp'));
+const ForgotPassword = lazy(() => import('../screens/ForgotPassword/ForgotPassword'));
+const Landing = lazy(() => import('../screens/Landing/Landing'));
+const Unauthorized = lazy(() => import('../screens/UnauthorizedScreen'));
+
+// Placeholder components for demo
+const WarehouseOrders = () => <div><h1>Warehouse Orders</h1><p>Only for Warehouse Operators.</p></div>;
+const ManufacturerLogistics = () => <div><h1>Manufacturer Logistics</h1><p>Only for Manufacturers.</p></div>;
+
+// Private Routes
+export const privateRoutes: IRoute[] = [
+    {
+        path: 'dashboard',
+        element: <Dashboard />,
+    },
+    {
+        path: 'warehouse-orders',
+        element: <WarehouseOrders />,
+        roles: [UserRole.WAREHOUSE]
+    },
+    {
+        path: 'manufacturer-logistics',
+        element: <ManufacturerLogistics />,
+        roles: [UserRole.MANUFACTURER]
+    }
+];
+
+// Public Routes
+export const publicRoutes: IRoute[] = [
+    { path: '/', element: <Landing /> },
+    { path: 'login', element: <Login /> },
+    { path: 'signup', element: <SignUp /> },
+    { path: 'forgot-password', element: <ForgotPassword /> },
+    { path: 'unauthorized', element: <Unauthorized /> },
+];

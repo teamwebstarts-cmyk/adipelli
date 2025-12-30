@@ -1,0 +1,310 @@
+.container {
+    min-height: 100vh;
+    display: flex;
+    font-family: var(--font-sans);
+    background-color: #ffffff;
+}
+
+.splitWrapper {
+    display: flex;
+    width: 100%;
+    height: 100vh;
+    /* Fixed height for viewport */
+    overflow: hidden;
+    /* Prevent body scroll */
+}
+
+/* Left Side - Visual */
+.visualSection {
+    flex: 1;
+    background-color: #F3F4F6;
+    background-image: url('/assets/images/stylized_manufacturing_bg.png');
+    background-size: cover;
+    background-position: center;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px;
+    height: 100%;
+    overflow: hidden;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes shimmer {
+    0% {
+        transform: translateX(-100%);
+    }
+
+    100% {
+        transform: translateX(100%);
+    }
+}
+
+.visualSection::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.0) 100%);
+    /* Minimal overlay to let art shine */
+    z-index: 1;
+}
+
+.visualContent {
+    position: relative;
+    z-index: 2;
+    max-width: 500px;
+    width: 100%;
+}
+
+.visualGlass {
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0.3) 100%);
+    /* Diagonal gradient info */
+    backdrop-filter: blur(40px);
+    /* Deep blur */
+    -webkit-backdrop-filter: blur(40px);
+    padding: 48px;
+    border-radius: 24px;
+
+    /* Complex Border effect */
+    border-top: 1px solid rgba(255, 255, 255, 0.9);
+    border-left: 1px solid rgba(255, 255, 255, 0.9);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.4);
+    border-right: 1px solid rgba(255, 255, 255, 0.4);
+
+    /* Rich Multilayer Shadow */
+    box-shadow:
+        0 4px 24px -1px rgba(0, 0, 0, 0.1),
+        0 0 0 1px rgba(255, 255, 255, 0.4) inset,
+        /* Inner light ring */
+        0 20px 40px -4px rgba(236, 72, 153, 0.15),
+        /* Pink ambient glow */
+        0 10px 20px -4px rgba(59, 130, 246, 0.15);
+    /* Blue ambient glow */
+
+    animation: fadeIn 0.8s ease-out forwards;
+    position: relative;
+    overflow: hidden;
+}
+
+.visualGlass::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    /* Premium Slow Shimmer: Frequent cycles */
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.8), transparent);
+    transform: translateX(-150%) skewX(-20deg);
+    animation: shimmer 4s infinite cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes shimmer {
+    0% {
+        transform: translateX(-150%) skewX(-20deg);
+    }
+
+    60% {
+        transform: translateX(150%) skewX(-20deg);
+    }
+
+    /* Slow glide (approx 2.4s) */
+    100% {
+        transform: translateX(150%) skewX(-20deg);
+    }
+
+    /* Short pause */
+}
+
+.visualGlass h2 {
+    font-size: 36px;
+    font-weight: 800;
+    background: linear-gradient(135deg, #1e293b 0%, #475569 100%);
+    /* Gradient text */
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 20px;
+    line-height: 1.2;
+    filter: drop-shadow(0 2px 4px rgba(255, 255, 255, 0.5));
+}
+
+.visualGlass p {
+    font-size: 18px;
+    color: #475569;
+    /* Slate 600 */
+    line-height: 1.6;
+    text-shadow: 0 1px 1px rgba(255, 255, 255, 0.8);
+}
+
+/* Right Side - Content */
+.contentSection {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 40px;
+    background-color: #ffffff;
+    max-width: 640px;
+    width: 100%;
+    height: 100%;
+    /* Full height */
+    overflow-y: auto;
+    /* Scrollable */
+}
+
+.contentContainer {
+    width: 100%;
+    max-width: 480px;
+    /* Matched to Auth pages */
+    margin: auto;
+    /* Centers content vertically in remaining space */
+}
+
+.header {
+    margin-bottom: 40px;
+    text-align: left;
+}
+
+.logoRow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.logoIcon {
+    color: #4F46E5;
+}
+
+.brandName {
+    font-size: 24px;
+    font-weight: 700;
+    color: #111827;
+}
+
+.title {
+    font-size: 32px;
+    font-weight: 800;
+    color: #111827;
+    margin-bottom: 12px;
+    letter-spacing: -0.5px;
+}
+
+.subtitle {
+    font-size: 16px;
+    color: #6B7280;
+}
+
+.roleGrid {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.roleCard {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 24px;
+    background-color: #ffffff;
+    border: 1px solid #E5E7EB;
+    border-radius: 16px;
+    transition: all 0.3s ease;
+    text-align: left;
+    cursor: pointer;
+    width: 100%;
+    position: relative;
+    overflow: hidden;
+    /* Added Shadow */
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+}
+
+.roleCard:hover {
+    border-color: #4F46E5;
+    background-color: #ffffff;
+    /* Keep white for better contrast with shadow? Or slight gray */
+    transform: translateY(-2px);
+    /* Stronger Hover Shadow */
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+}
+
+.iconCircle {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background-color: #EEF2FF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #4F46E5;
+    flex-shrink: 0;
+}
+
+.cardInfo {
+    flex: 1;
+}
+
+.cardInfo h3 {
+    font-size: 18px;
+    font-weight: 700;
+    color: #111827;
+    margin: 0 0 6px 0;
+}
+
+.cardInfo p {
+    font-size: 14px;
+    color: #6B7280;
+    margin: 0;
+    line-height: 1.4;
+}
+
+.arrowIcon {
+    color: #9CA3AF;
+    transition: transform 0.2s, color 0.2s;
+}
+
+.roleCard:hover .arrowIcon {
+    transform: translateX(4px);
+    color: #4F46E5;
+}
+
+.footer {
+    text-align: center;
+    color: #9CA3AF;
+    font-size: 13px;
+    /* Removed margin-top, handled by flex layout */
+}
+
+@media (max-width: 900px) {
+    .splitWrapper {
+        flex-direction: column;
+    }
+
+    .visualSection {
+        display: none;
+    }
+
+    .contentSection {
+        max-width: 100%;
+        padding: 24px;
+    }
+
+    .contentContainer {
+        max-width: 100%;
+    }
+}

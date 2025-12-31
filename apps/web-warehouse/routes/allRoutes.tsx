@@ -15,6 +15,11 @@ const ForgotPassword = lazy(() => import('../screens/ForgotPassword/ForgotPasswo
 const Landing = lazy(() => import('../screens/Landing/Landing'));
 const Unauthorized = lazy(() => import('../screens/UnauthorizedScreen'));
 
+// Campaign components
+const CampaignList = lazy(() => import('../screens/Campaigns/CampaignList'));
+const CampaignForm = lazy(() => import('../screens/Campaigns/CampaignForm'));
+
+// Placeholder components for demo
 // Placeholder components for demo
 const WarehouseOrders = () => <div><h1>Warehouse Orders</h1><p>Only for Warehouse Operators.</p></div>;
 const ManufacturerLogistics = () => <div><h1>Manufacturer Logistics</h1><p>Only for Manufacturers.</p></div>;
@@ -34,6 +39,22 @@ export const privateRoutes: IRoute[] = [
         path: 'manufacturer-logistics',
         element: <ManufacturerLogistics />,
         roles: [UserRole.MANUFACTURER]
+    },
+    // Campaign Routes (Accessible by both Owner and Manufacturer)
+    {
+        path: 'campaigns',
+        element: <CampaignList />,
+        roles: [UserRole.WAREHOUSE, UserRole.MANUFACTURER]
+    },
+    {
+        path: 'campaigns/new',
+        element: <CampaignForm />,
+        roles: [UserRole.WAREHOUSE, UserRole.MANUFACTURER]
+    },
+    {
+        path: 'campaigns/:id',
+        element: <CampaignForm />,
+        roles: [UserRole.WAREHOUSE, UserRole.MANUFACTURER]
     }
 ];
 

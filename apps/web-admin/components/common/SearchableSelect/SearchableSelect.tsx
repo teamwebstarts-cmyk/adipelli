@@ -15,6 +15,8 @@ interface SearchableSelectProps {
     className?: string;
     label?: string;
     showAllOption?: boolean;
+    error?: string;
+    allOptionLabel?: string;
 }
 
 export const SearchableSelect: React.FC<SearchableSelectProps> = ({
@@ -24,7 +26,9 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
     placeholder = "Select...",
     className,
     label,
-    showAllOption = true
+    showAllOption = true,
+    error,
+    allOptionLabel
 }) => {
     const [isOpen, setIsOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState("");
@@ -98,7 +102,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                                     setIsOpen(false);
                                 }}
                             >
-                                All Categories
+                                {allOptionLabel || "All Categories"}
                             </div>
                         )}
                         {filteredOptions.length > 0 ? (
@@ -121,6 +125,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                     </div>
                 </div>
             )}
+            {error && <div className={styles.error}>{error}</div>}
         </div>
     );
 };

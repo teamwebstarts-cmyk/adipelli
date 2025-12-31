@@ -17,4 +17,9 @@ export const sidebarConfig: SidebarItem[] = [
         to: '/dashboard',
         icon: LayoutDashboard
     },
+    {
+        title: 'Campaigns',
+        to: '/campaigns',
+        icon: LayoutDashboard // You might want to import a different icon like Megaphone
+    },
 ];

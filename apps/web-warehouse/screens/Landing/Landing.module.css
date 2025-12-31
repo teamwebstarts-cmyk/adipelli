@@ -12,6 +12,8 @@
     /* Fixed height for viewport */
     overflow: hidden;
     /* Prevent body scroll */
+    flex-direction: row;
+    position: relative;
 }
 
 /* Left Side - Visual */

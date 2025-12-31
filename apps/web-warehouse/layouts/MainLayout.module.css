@@ -13,8 +13,6 @@
 
 .contentWrapper {
     padding: 24px;
-    max-width: 1600px;
-    /* Optional constraint for "length/width" issues */
     margin: 0 auto;
 }
 

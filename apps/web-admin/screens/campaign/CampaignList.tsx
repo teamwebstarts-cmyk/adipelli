@@ -1,0 +1,145 @@
+import React, { useEffect, useState } from 'react';
+import { Search, Eye } from 'lucide-react';
+import { campaignService } from '../../services/campaign';
+import type { IAdCampaign } from '@adipeli/shared-types/src/adCampaign';
+import SectionHeader from '../../components/Header/SectionHeader';
+import { Card } from '../../components/common/Card';
+import { Table, type Column } from '../../components/common/Table';
+import { Input } from '../../components/common/Input';
+import { Button } from '../../components/common/Button';
+import toast from 'react-hot-toast';
+import CampaignDetailModal from './CampaignDetailModal';
+
+const CampaignList: React.FC = () => {
+    const [campaigns, setCampaigns] = useState<IAdCampaign[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [filter, setFilter] = useState<'ALL' | 'PENDING' | 'ACTIVE' | 'HISTORY'>('ALL');
+    const [searchTerm, setSearchTerm] = useState('');
+
+    // Modal
+    const [selectedCampaign, setSelectedCampaign] = useState<IAdCampaign | null>(null);
+    const [isModalOpen, setIsModalOpen] = useState(false);
+
+    const fetchCampaigns = async () => {
+        try {
+            setLoading(true);
+            const data = await campaignService.getAll();
+            setCampaigns(data);
+        } catch (error) {
+            toast.error('Failed to load campaigns');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        fetchCampaigns();
+    }, []);
+
+    const filteredCampaigns = campaigns.filter(c => {
+        const matchesSearch = c.name.toLowerCase().includes(searchTerm.toLowerCase());
+        let matchesFilter = true;
+        if (filter === 'PENDING') matchesFilter = c.status === 'pending_approval';
+        else if (filter === 'ACTIVE') matchesFilter = c.status === 'running' || c.status === 'approved';
+        else if (filter === 'HISTORY') matchesFilter = ['ended', 'rejected'].includes(c.status || '');
+
+        return matchesSearch && matchesFilter;
+    });
+
+    const columns: Column<IAdCampaign>[] = [
+        { header: 'Campaign Name', accessorKey: 'name', cell: (row) => <span style={{ fontWeight: 500 }}>{row.name}</span> },
+        { header: 'Creator', cell: (row) => (row.creatorId as any)?.name || 'Unknown' },
+        { header: 'Budget', accessorKey: 'budget', cell: (row) => `$${row.budget?.toLocaleString()}` },
+        {
+            header: 'Status',
+            cell: (row) => (
+                <span style={{
+                    padding: '2px 8px', borderRadius: '4px', fontSize: '12px', fontWeight: 600, textTransform: 'uppercase',
+                    background: row.status === 'pending_approval' ? '#fef9c3' : row.status === 'approved' ? '#dcfce7' : '#f3f4f6',
+                    color: row.status === 'pending_approval' ? '#854d0e' : row.status === 'approved' ? '#166534' : '#374151'
+                }}>
+                    {row.status?.replace('_', ' ')}
+                </span>
+            )
+        },
+        {
+            header: 'Start Date',
+            cell: (row) => row.startAt ? new Date(row.startAt).toLocaleDateString() : '-'
+        },
+        {
+            header: 'Actions',
+            align: 'right',
+            cell: (row) => (
+                <Button
+                    size="sm"
+                    variant="ghost"
+                    icon={<Eye size={16} />}
+                    onClick={() => { setSelectedCampaign(row); setIsModalOpen(true); }}
+                />
+            )
+        }
+    ];
+
+    const tabs = [
+        { id: 'ALL', label: 'All Campaigns' },
+        { id: 'PENDING', label: 'Pending Approval' },
+        { id: 'ACTIVE', label: 'Active / Approved' },
+        { id: 'HISTORY', label: 'History' },
+    ];
+
+    return (
+        <div style={{ padding: '24px', maxWidth: '1200px', margin: '0 auto' }}>
+            <SectionHeader title="Ad Campaigns" breadcrumb="Campaign List" />
+
+            <Card noPadding>
+                <div style={{ padding: '16px', borderBottom: '1px solid #f3f4f6' }}>
+                    <div style={{ display: 'flex', gap: '24px', marginBottom: '16px', borderBottom: '1px solid #e5e7eb' }}>
+                        {tabs.map(tab => (
+                            <div
+                                key={tab.id}
+                                onClick={() => setFilter(tab.id as any)}
+                                style={{
+                                    paddingBottom: '12px', cursor: 'pointer', fontWeight: 500, fontSize: '14px',
+                                    color: filter === tab.id ? '#4f46e5' : '#6b7280',
+                                    borderBottom: filter === tab.id ? '2px solid #4f46e5' : '2px solid transparent',
+                                    marginBottom: '-1px'
+                                }}
+                            >
+                                {tab.label}
+                            </div>
+                        ))}
+                    </div>
+
+                    <div style={{ maxWidth: '300px' }}>
+                        <Input
+                            placeholder="Search campaigns..."
+                            icon={<Search size={16} />}
+                            value={searchTerm}
+                            onChange={e => setSearchTerm(e.target.value)}
+                            fullWidth
+                            style={{ marginBottom: 0 }}
+                        />
+                    </div>
+                </div>
+
+                <Table
+                    data={filteredCampaigns}
+                    columns={columns}
+                    isLoading={loading}
+                    onRowClick={(row) => { setSelectedCampaign(row); setIsModalOpen(true); }}
+                />
+            </Card>
+
+            {selectedCampaign && (
+                <CampaignDetailModal
+                    campaign={selectedCampaign}
+                    isOpen={isModalOpen}
+                    onClose={() => setIsModalOpen(false)}
+                    onStatusChange={fetchCampaigns}
+                />
+            )}
+        </div>
+    );
+};
+
+export default CampaignList;

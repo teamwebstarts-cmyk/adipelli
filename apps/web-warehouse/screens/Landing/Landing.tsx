@@ -45,7 +45,7 @@ const Landing: React.FC = () => {
                                     <Warehouse size={32} />
                                 </div>
                                 <div className={styles.cardInfo}>
-                                    <h3>Warehouse Owner</h3>
+                                    <h3>I'm a Warehouse Owner</h3>
                                     <p>Manage inventory, storage, and logistics operations.</p>
                                 </div>
                                 <ArrowRight className={styles.arrowIcon} size={24} />
@@ -59,7 +59,7 @@ const Landing: React.FC = () => {
                                     <Factory size={32} />
                                 </div>
                                 <div className={styles.cardInfo}>
-                                    <h3>Manufacturer</h3>
+                                    <h3>I'm a Manufacturer</h3>
                                     <p>Track production, orders, and supply chain flow.</p>
                                 </div>
                                 <ArrowRight className={styles.arrowIcon} size={24} />

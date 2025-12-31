@@ -33,6 +33,23 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
         navigate('/');
     };
 
+    const getLogoText = () => {
+        const role = user?.role;
+        switch (role) {
+            case 'admin':
+                return { prefix: 'Admin ', accent: 'Panel' };
+            case 'manufacturer':
+                return { prefix: 'Manufacturer ', accent: 'Panel' };
+            case 'store_manager':
+                return { prefix: 'StoreManager ', accent: 'Panel' };
+            case 'warehouse':
+            default:
+                return { prefix: 'Warehouse ', accent: 'Panel' };
+        }
+    };
+
+    const logoText = getLogoText();
+
     return (
         <header className={styles.header}>
             <div className={styles.leftSection}>
@@ -40,7 +57,7 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
                     <Menu size={24} />
                 </button>
                 <div className={styles.logo}>
-                    Warehouse<span className={styles.logoAccent}>Panel</span>
+                    {logoText.prefix}<span className={styles.logoAccent}>{logoText.accent}</span>
                 </div>
             </div>
 

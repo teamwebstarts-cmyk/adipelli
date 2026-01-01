@@ -12,8 +12,8 @@ import { errorHandler } from "./middleware/src/errorHandler";
 
 const DEFAULT_CLIENT_URL = config("CLIENT_URL");
 if (!DEFAULT_CLIENT_URL) {
-    logger.error("CLIENT_URL is not defined in the .env file");
-    process.exit(1);
+  logger.error("CLIENT_URL is not defined in the .env file");
+  process.exit(1);
 }
 
 // Production environment check
@@ -21,46 +21,46 @@ const NODE_ENV = process.env.NODE_ENV || "development";
 const isProduction = NODE_ENV === "production";
 
 if (isProduction) {
-    logger.info("Running in PRODUCTION mode");
-    // Validate required production environment variables
-    const requiredProdVars = ["MONGO_PROD_URI", "AUTH_JWT_SECRET", "CLIENT_URL"];
-    const missingVars = requiredProdVars.filter(varName => !process.env[varName]);
-    if (missingVars.length > 0) {
-        logger.error(`Missing required production environment variables: ${missingVars.join(", ")}`);
-        process.exit(1);
-    }
+  logger.info("Running in PRODUCTION mode");
+  // Validate required production environment variables
+  const requiredProdVars = ["MONGO_PROD_URI", "AUTH_JWT_SECRET", "CLIENT_URL"];
+  const missingVars = requiredProdVars.filter(varName => !process.env[varName]);
+  if (missingVars.length > 0) {
+    logger.error(`Missing required production environment variables: ${missingVars.join(", ")}`);
+    process.exit(1);
+  }
 } else {
-    logger.info(`Running in ${NODE_ENV.toUpperCase()} mode`);
+  logger.info(`Running in ${NODE_ENV.toUpperCase()} mode`);
 }
 
 const app = express();
 
 // Security headers with Helmet
 app.use(helmet({
-    contentSecurityPolicy: isProduction ? undefined : false, // Disable in dev for easier debugging
-    crossOriginEmbedderPolicy: false, // Allow embedding if needed
+  contentSecurityPolicy: isProduction ? undefined : false, // Disable in dev for easier debugging
+  crossOriginEmbedderPolicy: false, // Allow embedding if needed
 }));
 
 // CORS configuration - Environment-based
 const getAllowedOrigins = (): string[] | boolean => {
-    if (isProduction) {
-        // In production, use specific allowed origins
-        const allowedOriginsEnv = process.env.ALLOWED_ORIGINS;
-        if (allowedOriginsEnv) {
-            return allowedOriginsEnv.split(",").map(origin => origin.trim());
-        }
-        // Fallback to CLIENT_URL if ALLOWED_ORIGINS not set
-        return [DEFAULT_CLIENT_URL];
+  if (isProduction) {
+    // In production, use specific allowed origins
+    const allowedOriginsEnv = process.env.ALLOWED_ORIGINS;
+    if (allowedOriginsEnv) {
+      return allowedOriginsEnv.split(",").map(origin => origin.trim());
     }
-    // In development, allow all origins
-    return true;
+    // Fallback to CLIENT_URL if ALLOWED_ORIGINS not set
+    return [DEFAULT_CLIENT_URL];
+  }
+  // In development, allow all origins
+  return true;
 };
 
 app.use(cors({
-    origin: getAllowedOrigins(),
-    credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+  origin: getAllowedOrigins(),
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
 }));
 
 // Request size limits
@@ -82,6 +82,11 @@ connectDB()
     // Initialize Passport with authentication strategies
     initialize(models);
     logger.info("[Auth] Passport initialized successfully");
+
+    // Initialize Scheduler
+    const { startScheduler } = require('./services/src/scheduler');
+    startScheduler(models);
+
     // In development, clear any leftover sessions on startup to avoid stale session conflicts
     if (!isProduction) {
       (async () => {
@@ -149,3 +154,4 @@ app.listen(PORT, () => {
     logger.info(`Backend API available at /api/v1/`);
   }
 });
+// Force restart

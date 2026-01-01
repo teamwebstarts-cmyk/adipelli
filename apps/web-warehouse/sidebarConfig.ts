@@ -1,10 +1,12 @@
-import { LayoutDashboard } from 'lucide-react';
+import { LayoutDashboard, TrendingUp, Megaphone, BarChart3 } from 'lucide-react';
+import { UserRole } from '@adipeli/shared-types/src/user';
 
 export interface SidebarItem {
     title: string;
     to?: string;
     icon?: any;
     isHeader?: boolean;
+    roles?: UserRole[];
 }
 
 export const sidebarConfig: SidebarItem[] = [
@@ -18,8 +20,19 @@ export const sidebarConfig: SidebarItem[] = [
         icon: LayoutDashboard
     },
     {
+        title: 'Demand Intelligence',
+        to: '/demand-intelligence',
+        icon: TrendingUp,
+        roles: [UserRole.WAREHOUSE, UserRole.OWNER]
+    },
+    {
         title: 'Campaigns',
         to: '/campaigns',
-        icon: LayoutDashboard // You might want to import a different icon like Megaphone
+        icon: Megaphone
+    },
+    {
+        title: 'Ad Analytics',
+        to: '/analytics/ads',
+        icon: BarChart3
     },
 ];

@@ -17,6 +17,7 @@ import { Button } from '../../components/common/Button';
 import { Select } from '../../components/common/Select';
 import CampaignDetailModal from './CampaignDetailModal';
 import { useSession } from '../../contexts/SessionContext';
+import { Loader } from '../../components/common/Loader';
 
 const CampaignList: React.FC = () => {
     const navigate = useNavigate();
@@ -269,12 +270,78 @@ const CampaignList: React.FC = () => {
                     </div>
                 </div>
 
-                <Table
-                    data={paginatedCampaigns}
-                    columns={columns}
-                    isLoading={loading}
-                    onRowClick={handleRowClick}
-                />
+                <div className={styles.desktopView}>
+                    <Table
+                        data={paginatedCampaigns}
+                        columns={columns}
+                        isLoading={loading}
+                        onRowClick={handleRowClick}
+                    />
+                </div>
+
+                <div className={styles.mobileView}>
+                    {loading ? (
+                        <div className="p-8"><Loader centered message="Loading campaigns..." /></div>
+                    ) : (
+                        <div className={styles.cardGrid}>
+                            {paginatedCampaigns.map((campaign) => (
+                                <div
+                                    key={campaign._id}
+                                    className={`${styles.mobileCard} ${styles.clickable}`}
+                                    onClick={() => handleRowClick(campaign)}
+                                >
+                                    <div className={styles.cardHeader}>
+                                        <div className={styles.cardTitle}>{campaign.name}</div>
+                                        <span className={`${styles.status} ${styles[campaign.status || 'pending_approval']}`}>
+                                            {campaign.status?.replace('_', ' ') || 'PENDING'}
+                                        </span>
+                                    </div>
+                                    <div className={styles.cardBody}>
+                                        <div className={styles.cardRow}>
+                                            <span className={styles.cardLabel}>Budget</span>
+                                            <span className={styles.cardValue}>${campaign.budget?.toLocaleString()}</span>
+                                        </div>
+                                        <div className={styles.cardRow}>
+                                            <span className={styles.cardLabel}>Start Date</span>
+                                            <span className={styles.cardValue}>{campaign.startAt ? new Date(campaign.startAt).toLocaleDateString() : '-'}</span>
+                                        </div>
+                                        <div className={styles.cardRow}>
+                                            <span className={styles.cardLabel}>End Date</span>
+                                            <span className={styles.cardValue}>{campaign.endAt ? new Date(campaign.endAt).toLocaleDateString() : '-'}</span>
+                                        </div>
+
+                                        {/* Mobile Actions */}
+                                        {(typeof campaign.creatorId === 'object' ? (campaign.creatorId as any)._id : campaign.creatorId) === user?._id && (
+                                            <div className={styles.cardActions}>
+                                                <Button
+                                                    size="sm"
+                                                    variant="ghost"
+                                                    className={styles.editBtn}
+                                                    icon={<Edit size={16} />}
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        navigate(`/campaigns/${campaign._id}`);
+                                                    }}
+                                                >
+                                                    Edit
+                                                </Button>
+                                                <Button
+                                                    size="sm"
+                                                    variant="ghost"
+                                                    className={styles.deleteBtn}
+                                                    icon={<Trash2 size={16} />}
+                                                    onClick={(e) => handleDelete(campaign._id!, e)}
+                                                >
+                                                    Delete
+                                                </Button>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
 
                 <Pagination
                     currentPage={currentPage}

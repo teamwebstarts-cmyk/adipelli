@@ -1,6 +1,7 @@
 import React from 'react';
 import styles from './Table.module.css';
 import { ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react';
+import { Loader } from './Loader';
 
 export interface Column<T> {
     header: React.ReactNode;
@@ -32,7 +33,7 @@ export const Table = <T extends { id?: string | number; _id?: string }>({
 }: TableProps<T>) => {
 
     if (isLoading) {
-        return <div className={styles.loading}>Loading data...</div>;
+        return <div className={styles.loading}><Loader inline message="Loading data..." /></div>;
     }
 
     if (data.length === 0) {

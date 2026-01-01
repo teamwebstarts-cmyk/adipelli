@@ -7,13 +7,14 @@ import PageNotFound from './screens/PageNotFound';
 import { SessionProvider } from './contexts/SessionContext';
 import { ProtectedRoute } from './routes/ProtectedRoute';
 
-import PublicRoute from './routes/PublicRoute'; // Add import
+import PublicRoute from './routes/PublicRoute';
+import { Loader } from './components/common/Loader';
 
 const App: React.FC = () => {
 
     return (
         <SessionProvider>
-            <Suspense fallback={<div style={{ padding: '50px', textAlign: 'center' }}>Loading...</div>}>
+            <Suspense fallback={<Loader centered />}>
                 <Toaster position="top-right" containerStyle={{ zIndex: 99999 }} />
                 <Routes>
                     {/* Public routes - wrapped in PublicRoute */}

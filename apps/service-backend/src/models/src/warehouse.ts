@@ -36,4 +36,3 @@ WarehouseSchema.index({ "location.geo": "2dsphere" });
 // ---- Exported Model Factory ----
 export const warehouse = (connection: Connection): Model<_Warehouse> =>
   connection.model<_Warehouse>("Warehouse", WarehouseSchema);
-

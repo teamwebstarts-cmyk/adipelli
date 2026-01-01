@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { sidebarConfig } from '../../sidebarConfig';
+import { useSession } from '../../contexts/SessionContext';
 import styles from './Sidebar.module.css';
 
 interface SidebarProps {
@@ -10,6 +11,7 @@ interface SidebarProps {
 
 const Sidebar: React.FC<SidebarProps> = ({ isOpen = false, onClose }) => {
     const location = useLocation();
+    const { user } = useSession();
 
     return (
         <>
@@ -19,6 +21,11 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen = false, onClose }) => {
             />
             <aside className={`${styles.sidebar} ${isOpen ? styles.open : ''}`}>
                 {sidebarConfig.map((item, index) => {
+                    // Check for role access
+                    if (item.roles && (!user || !item.roles.includes(user.role))) {
+                        return null;
+                    }
+
                     if (item.isHeader) {
                         return (
                             <div key={index} className={styles.headerLabel}>

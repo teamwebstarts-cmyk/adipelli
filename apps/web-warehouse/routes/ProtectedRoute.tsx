@@ -2,6 +2,7 @@ import React from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useSession } from '../contexts/SessionContext';
 import { UserRole } from '@adipeli/shared-types/src/user';
+import { Loader } from '../components/common/Loader';
 
 interface ProtectedRouteProps {
     allowedRoles?: UserRole[];
@@ -13,12 +14,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRoles, ch
     const location = useLocation();
 
     if (isCheckingSession) {
-        return (
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
-                <div style={{ width: '40px', height: '40px', border: '3px solid #E5E7EB', borderRadius: '50%', borderTopColor: '#4F46E5', animation: 'spin 1s linear infinite' }}></div>
-                <span style={{ marginLeft: '10px' }}>Loading...</span>
-            </div>
-        );
+        return <Loader centered message="Authenticating..." />;
     }
 
     if (!isLoggedIn) {

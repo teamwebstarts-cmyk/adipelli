@@ -90,3 +90,102 @@
     color: #4f46e5;
     background: #eef2ff;
 }
+
+/* Responsive Views */
+.desktopView {
+    display: block;
+}
+
+.mobileView {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    .desktopView {
+        display: none;
+    }
+
+    .mobileView {
+        display: block;
+    }
+
+    .page {
+        padding: 16px;
+    }
+
+    .filtersContainer {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .leftControls {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .searchWrapper,
+    .filterItem {
+        width: 100%;
+    }
+}
+
+/* Mobile Card Styles */
+.cardGrid {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.mobileCard {
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    padding: 16px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.cardHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #f3f4f6;
+}
+
+.cardTitle {
+    font-weight: 600;
+    color: #111827;
+    font-size: 16px;
+}
+
+.cardBody {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.cardRow {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 14px;
+}
+
+.cardLabel {
+    color: #6b7280;
+}
+
+.cardValue {
+    color: #111827;
+    font-weight: 500;
+}
+
+.cardActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid #f3f4f6;
+}

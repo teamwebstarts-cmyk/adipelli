@@ -18,6 +18,8 @@ const Unauthorized = lazy(() => import('../screens/UnauthorizedScreen'));
 // Campaign components
 const CampaignList = lazy(() => import('../screens/Campaigns/CampaignList'));
 const CampaignForm = lazy(() => import('../screens/Campaigns/CampaignForm'));
+const AnalyticsDashboard = lazy(() => import('../screens/Campaigns/AnalyticsDashboard'));
+const DemandAnalytics = lazy(() => import('../screens/Dashboard/DemandAnalytics'));
 
 // Placeholder components for demo
 // Placeholder components for demo
@@ -55,6 +57,16 @@ export const privateRoutes: IRoute[] = [
         path: 'campaigns/:id',
         element: <CampaignForm />,
         roles: [UserRole.WAREHOUSE, UserRole.MANUFACTURER]
+    },
+    {
+        path: 'analytics/ads',
+        element: <div style={{ padding: 24 }}><AnalyticsDashboard /></div>,
+        roles: [UserRole.WAREHOUSE, UserRole.MANUFACTURER]
+    },
+    {
+        path: 'demand-intelligence',
+        element: <div style={{ padding: 24 }}><DemandAnalytics /></div>,
+        roles: [UserRole.WAREHOUSE, UserRole.OWNER]
     }
 ];
 

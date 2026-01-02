@@ -370,6 +370,20 @@ export const FeedbackProvider: React.FC<{ children: React.ReactNode }> = ({
     info,
   };
 
+  // Initialize global error handler and API error handler when feedback system is ready
+  React.useEffect(() => {
+    // Import and initialize global error handler
+    import('../../utils/globalErrorHandler').then(({ initGlobalErrorHandler, interceptConsoleErrors }) => {
+      initGlobalErrorHandler(value);
+      interceptConsoleErrors();
+    });
+    
+    // Initialize API error handler
+    import('../../utils/apiErrorHandler').then(({ initApiErrorHandler }) => {
+      initApiErrorHandler(value);
+    });
+  }, [value]);
+
   return (
     <FeedbackContext.Provider value={value}>
       {children}

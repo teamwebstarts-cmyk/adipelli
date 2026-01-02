@@ -351,10 +351,8 @@ const StationProfile: React.FC = () => {
           </View>
           <View style={styles.itemDetails}>
             <Text style={styles.itemName}>{item.name}</Text>
-            {/* PRICE REMOVED PER REQUEST */}
-            {item.sku ? (<Text style={styles.itemSku}>SKU: {item.sku}</Text>) : null}
+            <Text style={styles.itemPrice}>{item.price ?? "₹0"}</Text>
           </View>
-
           <View style={[styles.stockBadge, { backgroundColor: statusColor + "20" }]}>
             <View style={[styles.stockDot, { backgroundColor: statusColor }]} />
             <Text style={[styles.stockText, { color: statusColor }]}>
@@ -419,14 +417,13 @@ const StationProfile: React.FC = () => {
             <View style={styles.statItem}>
               <Ionicons name="location" size={18} color="#8B5CF6" />
               <Text style={styles.statText}>{stationData?.distance ? stationData.distance : "0.5 mi"}</Text>
-              <Text style={styles.statSubtext}></Text>
+              <Text style={styles.statSubtext}>away</Text>
             </View>
             <View style={styles.statDivider} />
             <View style={styles.statItem}>
               <Ionicons name="time-outline" size={18} color="#4CAF50" />
-              {/* FORMATTED ETA HERE */}
               <Text style={styles.statText}>{stationData?.eta ? stationData.eta : "5 min"}</Text>
-              <Text style={styles.statSubtext}></Text>
+              <Text style={styles.statSubtext}>drive</Text>
             </View>
           </View>
 

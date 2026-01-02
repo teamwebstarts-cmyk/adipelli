@@ -111,7 +111,7 @@ const add = async (req: Request) => {
 
   const newStore: Partial<IStore> = {
     ownerId, name, category, description, location: sanitizedLocation, photos: photos || [],
-    gstDocument, licenseDocument, verified: true, status: StoreStatus.ACTIVE, metadata: metadata || {},
+    gstDocument, licenseDocument, verified: false, status: StoreStatus.ACTIVE, metadata: metadata || {},
   };
   const existingStore = await Store.findOne({ ownerId, name: { $regex: new RegExp(`^${name}$`, 'i') } });
   if (existingStore) throw new Exception("Store with this name already exists", Exception.Type.InvalidParam);
@@ -336,7 +336,8 @@ export const getNearestStores = async (req: Request) => {
   const candidateStores = await Store.find({
     "location.geo.coordinates.1": { $gte: lat - bboxBuffer, $lte: lat + bboxBuffer },
     "location.geo.coordinates.0": { $gte: lng - bboxBuffer, $lte: lng + bboxBuffer },
-    status: StoreStatus.ACTIVE
+    status: StoreStatus.ACTIVE,
+    verified: true // Only return verified stores to users
   }).lean();
 
   if (candidateStores.length === 0) return [];

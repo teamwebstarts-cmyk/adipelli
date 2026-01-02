@@ -1390,6 +1390,9 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E5E7EB',
   },
+  actionBtnDisabled: {
+    opacity: 0.6,
+  },
   actionBtnIcon: {
     width: 48,
     height: 48,

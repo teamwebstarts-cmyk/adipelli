@@ -788,6 +788,13 @@ type SearchRecordType = "product" | "station" | "query";
 
           <View style={styles.productStationFooter}>
             <View style={styles.priceStockSection}>
+              {station.price && (
+                <Text style={styles.stationPrice}>
+                  {typeof station.price === "number"
+                    ? `${station.currency || "₹"}${station.price}`
+                    : station.price}
+                </Text>
+              )}
               <View style={styles.stockBadge}>
                 <View
                   style={[
@@ -1017,9 +1024,7 @@ type SearchRecordType = "product" | "station" | "query";
               onPress={() => setShowLocationModal(true)}
             >
               <MapPin color="#8B5CF6" size={16} strokeWidth={2.5} />
-              <Text style={styles.locationText}>
-                {selectedLocation.split(",")[0].trim()}
-              </Text>
+              <Text style={styles.locationText}>{selectedLocation}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -1101,6 +1106,9 @@ type SearchRecordType = "product" | "station" | "query";
                         </Text>
                         <Text style={styles.suggestionCategory}>
                           {product.category}
+                          {(product as any).price
+                            ? ` • ${(product as any).price}`
+                            : ""}
                         </Text>
                       </View>
 
@@ -1327,82 +1335,6 @@ type SearchRecordType = "product" | "station" | "query";
                 </Text>
               </View>
             </View>
-
-            {/* Filters */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.filtersContainer}
-              contentContainerStyle={styles.filtersContent}
-            >
-              <TouchableOpacity
-                style={[
-                  styles.filterChip,
-                  activeFilter === "all" && styles.filterChipActive,
-                ]}
-                onPress={() => setActiveFilter("all")}
-              >
-                <Text
-                  style={[
-                    styles.filterText,
-                    activeFilter === "all" && styles.filterTextActive,
-                  ]}
-                >
-                  All Stations
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[
-                  styles.filterChip,
-                  activeFilter === "open" && styles.filterChipActive,
-                ]}
-                onPress={() => setActiveFilter("open")}
-              >
-                <Text
-                  style={[
-                    styles.filterText,
-                    activeFilter === "open" && styles.filterTextActive,
-                  ]}
-                >
-                  Open Now
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[
-                  styles.filterChip,
-                  activeFilter === "bestPrice" && styles.filterChipActive,
-                ]}
-                onPress={() => setActiveFilter("bestPrice")}
-              >
-                <Text
-                  style={[
-                    styles.filterText,
-                    activeFilter === "bestPrice" && styles.filterTextActive,
-                  ]}
-                >
-                  Best Price
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[
-                  styles.filterChip,
-                  activeFilter === "nearest" && styles.filterChipActive,
-                ]}
-                onPress={() => setActiveFilter("nearest")}
-              >
-                <Text
-                  style={[
-                    styles.filterText,
-                    activeFilter === "nearest" && styles.filterTextActive,
-                  ]}
-                >
-                  Nearest
-                </Text>
-              </TouchableOpacity>
-            </ScrollView>
 
             {(nearestStores ?? []).length > 0 ? (
               nearestStores.map((store) => {

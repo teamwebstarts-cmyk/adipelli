@@ -10,12 +10,15 @@ import { InventoryStatus } from '@adipeli/shared-types/src/inventory'; // Import
 import { IPurchaseItem, PaymentType, PurchaseStatus } from '@adipeli/shared-types/src/purchase';
 import { useAuth } from '../../hooks/useAuth';
 import { LoadingScreen } from '../../components/LoadingScreen';
+import { useFeedback } from '../../components/FeedbackSystem';
+import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 
 const STATUSBAR_HEIGHT = Platform.OS === 'ios' ? 44 : StatusBar.currentHeight || 0;
 
 const SelfCartSystem = () => {
   const navigation = useNavigation();
   const { user, store, isLoading: authLoading } = useAuth();
+  const feedback = useFeedback();
   const [currentScreen, setCurrentScreen] = useState('create');
   const [cartItems, setCartItems] = useState<any[]>([]);
   const [shoppingItems, setShoppingItems] = useState<any[]>([]);
@@ -83,7 +86,7 @@ const SelfCartSystem = () => {
   const [currentCartId, setCurrentCartId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [isSavingHistory, setIsSavingHistory] = useState(false);
   const scrollViewRef = useRef<ScrollView>(null);
   const scrollPositionRef = useRef(0);
   const isAddingToCartRef = useRef(false);
@@ -132,7 +135,6 @@ const SelfCartSystem = () => {
       } else {
         setIsLoading(true);
       }
-      setError(null);
       
       console.log('[Cart] Fetching ALL products...');
       const products = await productService.find();
@@ -179,7 +181,8 @@ const SelfCartSystem = () => {
       isLoadingMoreRef.current = false; // Reset loading more flag
     } catch (err: any) {
       console.error('[Cart] Error fetching products:', err);
-      setError(err?.response?.data?.message || err?.message || 'Failed to load products');
+      const errorMessage = getUserFriendlyErrorMessage(err);
+      feedback.error(errorMessage || 'Failed to load products');
       setAllProducts([]);
       setCategories([]);
     } finally {
@@ -591,7 +594,6 @@ const SelfCartSystem = () => {
     
     try {
       setIsLoading(true);
-      setError(null);
 
       // Get or create cart for this storeId/ownerId combination
       let cartId = currentCartId;
@@ -701,9 +703,8 @@ const SelfCartSystem = () => {
     } catch (err: any) {
       console.error('[Cart] Error adding to cart:', err);
       console.error('[Cart] Error details:', err?.response?.data || err?.message);
-      const errorMessage = err?.response?.data?.message || err?.message || 'Failed to add item to cart';
-      setError(errorMessage);
-      Alert.alert('Error', errorMessage);
+      const errorMessage = getUserFriendlyErrorMessage(err);
+      feedback.error(errorMessage || 'Failed to add item to cart');
       
       // Restore scroll position even on error
       setTimeout(() => {
@@ -723,7 +724,6 @@ const SelfCartSystem = () => {
   const updateCartQuantity = async (productId: string, delta: number) => {
     try {
       setIsLoading(true);
-      setError(null);
 
       const item = cartItems.find(i => i.productId === productId || i.id === productId);
       if (!item || !currentCartId || !item.productId) {
@@ -761,7 +761,8 @@ const SelfCartSystem = () => {
       }
     } catch (err: any) {
       console.error('Error updating cart quantity:', err);
-      setError(err?.response?.data?.message || err?.message || 'Failed to update cart');
+      const errorMessage = getUserFriendlyErrorMessage(err);
+      feedback.error(errorMessage || 'Failed to update cart');
       // Update local state anyway
       setCartItems(cartItems.map(cartItem => {
         if (cartItem.productId === productId || cartItem.id === productId) {
@@ -778,7 +779,6 @@ const SelfCartSystem = () => {
   const removeFromCart = async (productId: string) => {
     try {
       setIsLoading(true);
-      setError(null);
 
       const item = cartItems.find(i => i.productId === productId || i.id === productId);
       if (currentCartId && item?.productId) {
@@ -790,7 +790,8 @@ const SelfCartSystem = () => {
       await saveCartToStorage(filteredItems, currentCartId);
     } catch (err: any) {
       console.error('Error removing from cart:', err);
-      setError(err?.response?.data?.message || err?.message || 'Failed to remove item');
+      const errorMessage = getUserFriendlyErrorMessage(err);
+      feedback.error(errorMessage || 'Failed to remove item');
       // Still remove from local state
       setCartItems(cartItems.filter(cartItem => cartItem.productId !== productId && cartItem.id !== productId));
     } finally {
@@ -801,7 +802,6 @@ const SelfCartSystem = () => {
   const startShopping = async () => {
     try {
       setIsLoading(true);
-      setError(null);
 
       if (!user?._id || !store?._id) {
         Alert.alert('Error', 'Please log in and ensure you have a store set up.');
@@ -889,8 +889,8 @@ const SelfCartSystem = () => {
       setCurrentScreen('shopping');
     } catch (err: any) {
       console.error('Error starting shopping:', err);
-      setError(err?.response?.data?.message || err?.message || 'Failed to start shopping');
-      Alert.alert('Error', err?.response?.data?.message || err?.message || 'Failed to start shopping');
+      const errorMessage = getUserFriendlyErrorMessage(err);
+      feedback.error(errorMessage || 'Failed to start shopping');
     } finally {
       setIsLoading(false);
     }
@@ -898,8 +898,9 @@ const SelfCartSystem = () => {
 
   const updateItemStatus = useCallback((id: string, status: string) => {
     // Don't set loading state - it blocks UI interactions
-    setError(null);
 
+    // Note: No validation here - users can mark items as 'available' even with quantity 0
+    // Validation happens only when clicking "Proceed to Checkout"
     // Use functional update to get latest state - immediate UI update
     setShoppingItems(prevItems => {
       const item = prevItems.find(i => i.id === id);
@@ -919,7 +920,8 @@ const SelfCartSystem = () => {
           status: cartStatus
         }).catch((err: any) => {
           console.error('Error updating item status via API:', err);
-          setError(err?.response?.data?.message || err?.message || 'Failed to update item status');
+          const errorMessage = getUserFriendlyErrorMessage(err);
+          feedback.error(errorMessage || 'Failed to update item status');
         });
       }
       
@@ -929,7 +931,6 @@ const SelfCartSystem = () => {
 
   const updateTakenQuantity = useCallback((id: string, delta: number) => {
     // Don't set loading state - it blocks UI interactions
-    setError(null);
 
     // Use functional update to get latest state - immediate UI update
     setShoppingItems(prevItems => {
@@ -955,7 +956,8 @@ const SelfCartSystem = () => {
           status: newTaken > 0 ? CartItemStatus.TAKEN : CartItemStatus.PENDING
         }).catch((err: any) => {
           console.error('Error updating taken quantity via API:', err);
-          setError(err?.response?.data?.message || err?.message || 'Failed to update quantity');
+          const errorMessage = getUserFriendlyErrorMessage(err);
+          feedback.error(errorMessage || 'Failed to update quantity');
         });
       }
       
@@ -964,6 +966,19 @@ const SelfCartSystem = () => {
   }, [currentCartId]);
 
   const proceedToCheckout = () => {
+    // Check if there are any items marked as 'available' with quantity 0
+    const availableItemsWithZeroQuantity = shoppingItems.filter(
+      item => item.status === 'available' && (!item.takenQuantity || item.takenQuantity === 0)
+    );
+    
+    if (availableItemsWithZeroQuantity.length > 0) {
+      // Show warning toast notification
+      feedback.warning('Please increase the quantity for available items before proceeding to checkout');
+      // Don't proceed to checkout
+      return;
+    }
+    
+    // Proceed to checkout if validation passes
     setCurrentScreen('checkout');
   };
 
@@ -974,13 +989,21 @@ const SelfCartSystem = () => {
   const getTotalCartItems = () => cartItems.reduce((sum, item) => sum + item.quantity, 0);
 
   const saveHistory = async () => {
+    // Prevent duplicate calls
+    if (isSavingHistory) {
+      return;
+    }
+
     try {
-      setIsLoading(true);
-      setError(null);
+      // Update UI immediately to show loading state
+      setIsSavingHistory(true);
+
+      // Use setTimeout to ensure UI updates first before async operations
+      await new Promise(resolve => setTimeout(resolve, 0));
 
       if (!user?._id || !store?._id) {
         Alert.alert('Error', 'User or store information is missing');
-        setIsLoading(false);
+        setIsSavingHistory(false);
         return;
       }
 
@@ -989,7 +1012,7 @@ const SelfCartSystem = () => {
       
       if (takenItems.length === 0) {
         Alert.alert('Info', 'No items were collected to save');
-        setIsLoading(false);
+        setIsSavingHistory(false);
         return;
       }
 
@@ -1111,10 +1134,10 @@ const SelfCartSystem = () => {
       ]);
     } catch (err: any) {
       console.error('Error saving purchase:', err);
-      setError(err?.response?.data?.message || err?.message || 'Failed to save purchase');
-      Alert.alert('Error', err?.response?.data?.message || err?.message || 'Failed to save purchase');
+      const errorMessage = getUserFriendlyErrorMessage(err);
+      feedback.error(errorMessage || 'Failed to save purchase');
     } finally {
-      setIsLoading(false);
+      setIsSavingHistory(false);
     }
   };
 
@@ -1150,7 +1173,6 @@ const SelfCartSystem = () => {
   const retryLater = async () => {
     try {
       setIsLoading(true);
-      setError(null);
 
       // Mark forgotten items for retry
       const forgottenItems = getForgottenItems();
@@ -1210,8 +1232,8 @@ const SelfCartSystem = () => {
       ]);
     } catch (err: any) {
       console.error('Error marking items for retry:', err);
-      setError(err?.response?.data?.message || err?.message || 'Failed to mark items');
-      Alert.alert('Info', 'Items marked locally');
+      const errorMessage = getUserFriendlyErrorMessage(err);
+      feedback.error(errorMessage || 'Failed to mark items');
     } finally {
       setIsLoading(false);
     }
@@ -1248,15 +1270,6 @@ const SelfCartSystem = () => {
           </View>
         </View>
 
-        {/* Error Banner */}
-        {error && (
-          <View style={styles.errorBanner}>
-            <Text style={styles.errorText}>⚠️ {error}</Text>
-            <TouchableOpacity onPress={() => setError(null)}>
-              <Text style={styles.retryText}>Dismiss</Text>
-            </TouchableOpacity>
-          </View>
-        )}
 
         {cartItems.length > 0 ? (
           <>
@@ -2019,13 +2032,20 @@ const SelfCartSystem = () => {
         {/* Action Buttons */}
         <View style={styles.actionButtonsContainer}>
           <TouchableOpacity 
-            style={styles.actionBtn}
+            style={[styles.actionBtn, isSavingHistory && styles.actionBtnDisabled]}
             onPress={saveHistory}
+            disabled={isSavingHistory}
           >
             <View style={styles.actionBtnIcon}>
-              <Package color="#7C3AED" size={20} />
+              {isSavingHistory ? (
+                <ActivityIndicator color="#7C3AED" size={20} />
+              ) : (
+                <Package color="#7C3AED" size={20} />
+              )}
             </View>
-            <Text style={styles.actionBtnText}>Save History</Text>
+            <Text style={styles.actionBtnText}>
+              {isSavingHistory ? 'Saving...' : 'Save History'}
+            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity 

@@ -9,6 +9,7 @@ import AppTabs from "./AppTabs";
 import SignIn from "./screens/Auth/SignIn";
 import SignUp from "./screens/Auth/SignUp";
 import ForgetPassword from "./screens/Auth/ForgotPassword";
+import EmailVerification from "./screens/Auth/EmailVerification";
 import { SessionProvider, useSession } from "./contexts/SessionContext";
 import { FeedbackProvider } from "./components/FeedbackSystem";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -84,6 +85,7 @@ function AppContent() {
           <Stack.Screen name="Onboarding" component={Onboarding} />
           <Stack.Screen name="sign-in" component={SignIn} />
           <Stack.Screen name="sign-up" component={SignUp} />
+          <Stack.Screen name="email-verification" component={EmailVerification} />
           <Stack.Screen name="forget-password" component={ForgetPassword} />
           <Stack.Screen name="AppTabs" component={AppTabs} />
         </Stack.Navigator>

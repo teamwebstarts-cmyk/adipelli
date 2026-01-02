@@ -44,6 +44,8 @@ import { getCurrentLocation, geocodeAddress, reverseGeocode } from "../../utils/
 import { LocationPicker } from "../../components/LocationPicker";
 import { LoadingScreen } from "../../components/LoadingScreen";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useFeedback } from "../../components/FeedbackSystem";
+import { handleError } from "../../utils/errorHandler";
 
 interface UploadedFile {
   url: string;
@@ -68,6 +70,7 @@ const STORE_SETUP_STEP_KEY = '@store_setup_current_step';
 
 const StoreSetupWizard = () => {
   const { user, store: existingStore, isLoading: authLoading, refreshAuthInfo } = useAuth();
+  const feedback = useFeedback();
   const [currentStep, setCurrentStep] = useState(1);
   const [formData, setFormData] = useState<FormData>({
     storeName: "",
@@ -85,7 +88,6 @@ const StoreSetupWizard = () => {
   const [uploadingType, setUploadingType] = useState<"photo" | "gst" | "license" | null>(null); // Track which upload is active
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [showLocationPicker, setShowLocationPicker] = useState(false);
   const [isGettingLocation, setIsGettingLocation] = useState(false);
   const [showStoreManagers, setShowStoreManagers] = useState(false);
@@ -324,8 +326,8 @@ const StoreSetupWizard = () => {
         }, 500);
       }
     } catch (err: any) {
-      console.error("Upload error:", err);
-      Alert.alert("Upload Failed", err?.message || "Failed to upload file. Please try again.");
+      const errorMessage = handleError(err, 'StoreSetup');
+      feedback.error(errorMessage);
       setUploadProgress(0);
       setUploadingType(null);
       isUploading.current = false; // Clear upload flag on error
@@ -379,7 +381,6 @@ const StoreSetupWizard = () => {
   const nextStep = () => {
     if (currentStep < 4) {
       setCurrentStep(currentStep + 1);
-      setError(null); // Clear error when moving to next step
     }
   };
 
@@ -441,7 +442,8 @@ const StoreSetupWizard = () => {
         }
       }
     } catch (error) {
-      console.error("Error getting current location:", error);
+      const errorMessage = handleError(error, 'StoreSetup');
+      feedback.error(errorMessage);
     } finally {
       setIsGettingLocation(false);
     }
@@ -461,7 +463,8 @@ const StoreSetupWizard = () => {
         updateField("longitude", location.longitude.toString());
       }
     } catch (error) {
-      console.error("Error geocoding address:", error);
+      const errorMessage = handleError(error, 'StoreSetup');
+      feedback.error(errorMessage);
     } finally {
       setIsGettingLocation(false);
     }
@@ -470,40 +473,39 @@ const StoreSetupWizard = () => {
   const handleSubmit = async () => {
     // Check if user is authenticated
     if (!user || !user._id) {
-      setError("Please log in to create a store");
+      feedback.error("Please log in to create a store");
       return;
     }
 
     // Check if store already exists
     if (existingStore) {
-      setError("You already have a store set up");
+      feedback.error("You already have a store set up");
       return;
     }
 
     // Validate required fields
     if (!formData.storeName) {
-      setError("Store name is required");
+      feedback.error("Store name is required");
       return;
     }
     if (!formData.category) {
-      setError("Category is required");
+      feedback.error("Category is required");
       return;
     }
     if (!formData.description) {
-      setError("Description is required");
+      feedback.error("Description is required");
       return;
     }
     if (!formData.address) {
-      setError("Address is required");
+      feedback.error("Address is required");
       return;
     }
     if (!formData.zipCode) {
-      setError("Zip code is required");
+      feedback.error("Zip code is required");
       return;
     }
 
     setIsLoading(true);
-    setError(null);
 
     try {
       // Map form data to API format
@@ -561,8 +563,8 @@ const StoreSetupWizard = () => {
       
       setIsSubmitted(true);
     } catch (err: any) {
-      console.error("Error creating store:", err);
-      setError(err?.response?.data?.message || err?.message || "Failed to create store. Please try again.");
+      const errorMessage = handleError(err, 'StoreSetup');
+      feedback.error(errorMessage);
     } finally {
       setIsLoading(false);
     }
@@ -1000,7 +1002,8 @@ const StoreSetupWizard = () => {
         setStoreManagers([]);
       }
     } catch (err: any) {
-      console.error('Error fetching store managers:', err);
+      const errorMessage = handleError(err, 'StoreSetup');
+      feedback.error(errorMessage);
       setStoreManagers([]);
     } finally {
       setIsLoadingManagers(false);
@@ -1084,7 +1087,9 @@ const StoreSetupWizard = () => {
         <Text style={styles.successTitle}>Setup Complete!</Text>
 
         <Text style={styles.successDescription}>
-          Your store has been verified and is ready to go. Start managing your inventory and sales now.
+          {existingStore?.verified 
+            ? "Your store has been verified and is ready to go. Start managing your inventory and sales now."
+            : "Your store setup is complete! It's now pending admin approval. You'll be notified once your store is verified and ready to go."}
         </Text>
 
         {/* Store Info Card */}
@@ -1094,10 +1099,17 @@ const StoreSetupWizard = () => {
               <View style={styles.statusDot} />
               <Text style={styles.infoLabelText}>STATUS</Text>
             </View>
-            <View style={styles.verifiedBadge}>
-              <Check color="#059669" size={14} strokeWidth={3} />
-              <Text style={styles.verifiedText}>Verified</Text>
-            </View>
+            {existingStore?.verified ? (
+              <View style={styles.verifiedBadge}>
+                <Check color="#059669" size={14} strokeWidth={3} />
+                <Text style={styles.verifiedText}>Verified</Text>
+              </View>
+            ) : (
+              <View style={styles.pendingBadge}>
+                <Clock color="#F59E0B" size={14} strokeWidth={3} />
+                <Text style={styles.pendingText}>Pending Approval</Text>
+              </View>
+            )}
           </View>
 
           <View style={styles.divider} />
@@ -1365,10 +1377,6 @@ const StoreSetupWizard = () => {
         <Text style={styles.globalHeaderTitle}>Manage Store</Text>
         <View style={styles.globalPlaceholder} />
       </View>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Store Setup</Text>
-        <Text style={styles.headerSubtitle}>Step {currentStep} of 4</Text>
-      </View>
 
       <ProgressBar />
 
@@ -1381,11 +1389,6 @@ const StoreSetupWizard = () => {
         {currentStep === 2 && Step2}
         {currentStep === 3 && <Step3 />}
         {currentStep === 4 && <Step4 />}
-        {error && (
-          <View style={styles.errorContainer}>
-            <Text style={styles.errorText}>{error}</Text>
-          </View>
-        )}
       </ScrollView>
 
       <View style={styles.buttonContainer}>

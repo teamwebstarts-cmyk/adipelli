@@ -2,6 +2,7 @@ import express from "express";
 import { router as authRouter } from "./authenticate";
 import { router as sessionRouter } from "./session";
 import { router as passwordResetRouter } from "./passwordReset";
+import { router as emailVerificationRouter } from "./emailVerification";
 
 import Authenticator from "../../middleware/src/authenticator";
 import { json } from "../../middleware/src/middlewareFactory";
@@ -33,6 +34,7 @@ router.use(apiLimiter);
 router.use("/auth", authLimiter, authRouter);
 router.use("/session", authLimiter, sessionRouter);
 router.use("/password-reset", passwordResetLimiter, passwordResetRouter);
+router.use("/users", emailVerificationRouter); // Email verification routes (public)
 
 // Self-registration route
 router.post("/users", json(registerUser));

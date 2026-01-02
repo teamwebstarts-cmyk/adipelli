@@ -1,5 +1,6 @@
 // Simple logging utility for cart-sync app
 // In production, logs can be sent to a logging service
+// Errors are logged without triggering React Native's error overlay
 
 type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
@@ -33,7 +34,21 @@ class Logger {
         console.warn(prefix, message, ...args);
         break;
       case 'error':
-        console.error(prefix, message, ...args);
+        // Use console.warn for errors to avoid React Native's error overlay
+        // This prevents errors from showing as red bars at the bottom of the screen
+        // The error will still be logged but won't trigger the UI overlay
+        if (isDevelopment) {
+          // In development, use console.warn to avoid error overlay
+          // but still make it visible in console
+          console.warn(prefix, message, ...args);
+        } else {
+          // In production, use console.error but format it to avoid overlay
+          // by ensuring it's not a string that starts with error patterns
+          const errorMessage = typeof message === 'string' 
+            ? `[LOGGED ERROR] ${message}` 
+            : message;
+          console.warn(prefix, errorMessage, ...args);
+        }
         break;
     }
   }

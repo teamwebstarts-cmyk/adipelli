@@ -28,10 +28,10 @@ const STATIC_RATING = 4.8;
 const STATIC_REVIEWS = 120;
 const STATIC_DESCRIPTION_FALLBACK = "No description available for this product.";
 const STATIC_SPECIFICATIONS = [
-  { icon: "battery-charging", value: "Standard", label: "Type" },
-  { icon: "weight-kilogram", value: "N/A", label: "Weight" },
-  { icon: "shield-check", value: "Verified", label: "Quality" },
-  { icon: "package-variant", value: "In Stock", label: "Availability" },
+  { icon: "battery-charging", value: "30 hours", label: "Battery Life" },
+  { icon: "scale-outline", value: "250g", label: "Weight" },
+  { icon: "shield-checkmark", value: "2 years", label: "Warranty" },
+  { icon: "wifi", value: "10 meters", label: "Range" },
 ];
 const STATIC_FEATURES = [
   "High Quality Materials",
@@ -118,6 +118,10 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
         // DYNAMIC FIELDS
         description: inv.product.description || STATIC_DESCRIPTION_FALLBACK,
         brand: inv.product.brand || "Generic",
+        sku: inv.product.sku || inv.product.productId || inv.product._id,
+        size: inv.product.size || "Medium",
+        color: inv.product.color || "Matte Black",
+        originalPrice: inv.product.originalPrice || null,
         // STATIC FIELDS (Not in schema)
         rating: STATIC_RATING, 
         reviews: STATIC_REVIEWS,
@@ -218,8 +222,8 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
                 </View>
               </View>
               <View style={styles.statusContainer}>
-                <View style={[styles.statusDot, { backgroundColor: isInStock ? "#10B981" : "#EF4444" }]} />
-                <Text style={styles.statusText}>{isInStock ? "In Stock" : "Out of Stock"}</Text>
+                <View style={styles.statusDot} />
+                <Text style={styles.statusText}>Open</Text>
               </View>
             </View>
           </LinearGradient>
@@ -236,13 +240,15 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
             <View style={styles.heroInner}>
               <View style={styles.floatingBadge}>
                 <View style={styles.badgeDot} />
-                <Text style={styles.badgeText}>{isInStock ? "In Stock" : "Out of Stock"}</Text>
+                <Text style={styles.badgeText}>In Stock</Text>
               </View>
-
+              <View style={styles.discountBadge}>
+                <Text style={styles.discountText}>25% OFF</Text>
+              </View>
               {firstImageUrl ? (
                 <Image source={{ uri: firstImageUrl }} style={{ width: 180, height: 180, resizeMode: "contain" }} />
               ) : (
-                <MaterialCommunityIcons name="image-off" size={140} color="#FFFFFF" />
+                <MaterialCommunityIcons name="headphones" size={140} color="#FFFFFF" />
               )}
             </View>
           </LinearGradient>
@@ -254,6 +260,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
             <View style={styles.categoryBadge}>
               <Text style={styles.categoryText}>{product.category || "General"}</Text>
             </View>
+            <Text style={styles.skuText}>SKU: {product.sku || product._id || "N/A"}</Text>
           </View>
 
           <View style={styles.titleSection}>
@@ -274,6 +281,46 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
             </View>
           </View>
 
+          {/* Price Card */}
+          <LinearGradient
+            colors={["#F9FAFB", "#FFFFFF"]}
+            style={styles.priceCard}
+          >
+            <View>
+              <Text style={styles.priceLabel}>Price</Text>
+              <View style={styles.priceRow}>
+                <Text style={styles.priceValue}>
+                  {product.currency || "₹"}{product.price ?? "N/A"}
+                </Text>
+                {product.originalPrice && (
+                  <Text style={styles.originalPrice}>
+                    {product.currency || "₹"}{product.originalPrice}
+                  </Text>
+                )}
+              </View>
+            </View>
+            {product.originalPrice && product.price && (
+              <View style={styles.savingsBox}>
+                <Text style={styles.savingsText}>
+                  Save {product.currency || "₹"}
+                  {(Number(product.originalPrice) - Number(product.price)).toFixed(2)}
+                </Text>
+              </View>
+            )}
+          </LinearGradient>
+
+          {/* Size & Color Info */}
+          <View style={styles.infoRow}>
+            <View style={styles.infoCard}>
+              <Text style={styles.infoLabel}>Size</Text>
+              <Text style={styles.infoValue}>{product.size || "Medium"}</Text>
+            </View>
+            <View style={styles.infoCard}>
+              <Text style={styles.infoLabel}>Color</Text>
+              <Text style={styles.infoValue}>{product.color || "Matte Black"}</Text>
+            </View>
+          </View>
+
           {/* ABOUT PRODUCT (Dynamic Description) */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>About Product</Text>
@@ -289,7 +336,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
               {product.specifications.map((spec: any, index: number) => (
                 <View key={index} style={styles.specCard}>
                   <View style={styles.specIconBox}>
-                    <MaterialCommunityIcons name={spec.icon} size={24} color="#8B5CF6" />
+                    <Ionicons name={spec.icon} size={24} color="#8B5CF6" />
                   </View>
                   <Text style={styles.specValue}>{spec.value}</Text>
                   <Text style={styles.specLabel}>{spec.label}</Text>

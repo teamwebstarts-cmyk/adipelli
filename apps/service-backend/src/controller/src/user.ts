@@ -9,7 +9,7 @@
 
   const add = async (req: Request) => {
     const { userDetails } = req.body;
-    const { role, email, phone, name, profile, auth } = userDetails;
+    const { role, email, phone, name, profile, auth, emailVerified } = userDetails;
 
     const password = auth?.password;
     const googleId = auth?.googleId; // Not part of IUser but still used for creating Google users
@@ -27,12 +27,21 @@
       throw new Exception("Either email or phone is required", Exception.Type.InvalidParam);
     }
 
+    // For local authentication with email, require email verification
+    if (email && password && !emailVerified) {
+      throw new Exception(
+        "Email must be verified before registration. Please verify your email first.",
+        Exception.Type.InvalidParam
+      );
+    }
+
     // ---- Prepare new user ----
     const newUser: Partial<IUser> = {
       role,
       email: email?.toLowerCase(),
       phone,
       name,
+      emailVerified: email && password ? (emailVerified === true) : (googleId ? true : false), // Google users are pre-verified
       profile: profile || {},
       preferences: new Map(),
     };

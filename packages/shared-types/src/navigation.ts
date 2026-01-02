@@ -20,7 +20,8 @@ export type AppTabParamList = {
 
 export type RootStackParamList = {
   "sign-in": undefined;
-  "sign-up": undefined;
+  "sign-up": { emailVerified?: boolean; email?: string } | undefined;
+  "email-verification": { email: string };
   "forget-password": undefined;
   AppTabs: {
     screen?: keyof AppTabParamList;

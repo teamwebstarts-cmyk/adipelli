@@ -36,9 +36,9 @@ import {
   ArrowLeft,
 } from 'lucide-react-native';
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
+import { RootStackParamList } from "../../types/navigation";
 
-type NavProp = NativeStackNavigationProp<RootStackParamList>;
+type NavProp = NativeStackNavigationProp<any>;
 
 import { inventoryService, storeService, cartService, productService } from '../../services';
 import { IInventory, InventoryStatus } from '@adipeli/shared-types/src/inventory';
@@ -47,6 +47,7 @@ import { ICart, CartItemStatus } from '@adipeli/shared-types/src/cart';
 import { IProduct } from '@adipeli/shared-types/src/product';
 import { useAuth } from '../../hooks/useAuth';
 import { useFeedback, handleApiError } from '../../components/FeedbackSystem';
+import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 import { InlineLoader } from '../../components/LoadingIndicator';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { styles } from './styles';
@@ -373,7 +374,6 @@ export default function SellerDashboard() {
   const { user, store: authStore, isLoading: authLoading } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   
   // Dashboard data
   const [inventoryItems, setInventoryItems] = useState<IInventory[]>([]);
@@ -402,7 +402,6 @@ export default function SellerDashboard() {
       } else {
         setIsLoading(true);
       }
-      setError(null);
 
       console.log('[Dashboard] Fetching data for storeId:', currentStore._id);
 
@@ -492,7 +491,8 @@ export default function SellerDashboard() {
 
     } catch (err: any) {
       console.error('[Dashboard] Error fetching data:', err);
-      setError(err?.response?.data?.message || err?.message || 'Failed to load dashboard');
+      const errorMessage = getUserFriendlyErrorMessage(err);
+      feedback.error(errorMessage || 'Failed to load dashboard');
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -651,7 +651,7 @@ export default function SellerDashboard() {
   // Handle adding product to inventory
   const handleAddToInventory = async (product: IProduct) => {
     if (!user?._id || !authStore?._id) {
-      Alert.alert('Error', 'Please log in and ensure you have a store set up.');
+      feedback.error('Please log in and ensure you have a store set up.');
       return;
     }
 
@@ -666,15 +666,15 @@ export default function SellerDashboard() {
         thresholdLow: 5,
       });
 
-      Alert.alert('Success', `${product.name} has been added to your inventory!`);
+      feedback.success(`${product.name} has been added to your inventory!`);
       
       // Refresh inventory data
       const inventory = await inventoryService.getByStore(authStore._id);
       setInventoryItems(inventory ? [inventory] : []);
     } catch (err: any) {
       console.error('[Dashboard] Error adding to inventory:', err);
-      const errorMessage = err?.response?.data?.message || err?.message || 'Failed to add product to inventory';
-      Alert.alert('Error', errorMessage);
+      const errorMessage = getUserFriendlyErrorMessage(err);
+      feedback.error(errorMessage || 'Failed to add product to inventory');
     } finally {
       setIsAddingProduct(false);
     }
@@ -683,7 +683,7 @@ export default function SellerDashboard() {
   // Handle adding product to cart
   const handleAddToCart = async (product: IProduct) => {
     if (!user?._id || !authStore?._id) {
-      Alert.alert('Error', 'Please log in and ensure you have a store set up.');
+      feedback.error('Please log in and ensure you have a store set up.');
       return;
     }
 
@@ -737,11 +737,11 @@ export default function SellerDashboard() {
         } as any);
       }
 
-      Alert.alert('Success', `${product.name} has been added to your cart!`);
+      feedback.success(`${product.name} has been added to your cart!`);
     } catch (err: any) {
       console.error('[Dashboard] Error adding to cart:', err);
-      const errorMessage = err?.response?.data?.message || err?.message || 'Failed to add product to cart';
-      Alert.alert('Error', errorMessage);
+      const errorMessage = getUserFriendlyErrorMessage(err);
+      feedback.error(errorMessage || 'Failed to add product to cart');
     } finally {
       setIsAddingProduct(false);
     }
@@ -854,16 +854,6 @@ export default function SellerDashboard() {
           </TouchableOpacity>
         </View>
       </View>
-
-      {/* Error Banner */}
-      {error && (
-        <View style={styles.errorBanner}>
-          <Text style={styles.errorText}>⚠️ {error}</Text>
-          <TouchableOpacity onPress={() => fetchDashboardData()}>
-            <Text style={styles.retryText}>Retry</Text>
-          </TouchableOpacity>
-        </View>
-      )}
 
       <ScrollView 
         style={styles.scrollView}

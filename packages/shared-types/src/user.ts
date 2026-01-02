@@ -20,6 +20,7 @@ export interface IUser<_Id = string> {
   email: string;
   phone?: string;
   name?: string;
+  emailVerified?: boolean;
   authType: AuthType;
   local?: { password: string };
   gmailRefreshToken?: string;

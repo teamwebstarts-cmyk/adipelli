@@ -630,6 +630,20 @@ export const styles = StyleSheet.create({
     color: '#059669',
     fontWeight: '700',
   },
+  pendingBadge: {
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    backgroundColor: '#FEF3C7',
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  pendingText: {
+    fontSize: 13,
+    color: '#F59E0B',
+    fontWeight: '700',
+  },
   divider: {
     height: 1,
     backgroundColor: '#E5E7EB',

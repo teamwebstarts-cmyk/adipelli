@@ -25,4 +25,13 @@ export class User {
     return await apiWithAuth.delete(`${this.mountPath}/${id}`) as { message: string; deleted: any };
   }
 
+  // Email verification methods (public endpoints)
+  async sendVerificationCode(email: string): Promise<{ message: string; email: string; expiresIn: number }> {
+    return await apiWithoutAuth.post(`${this.mountPath}/send-verification-code`, { email });
+  }
+
+  async verifyEmail(email: string, otp: string): Promise<{ message: string; email: string; verified: boolean }> {
+    return await apiWithoutAuth.post(`${this.mountPath}/verify-email`, { email, otp });
+  }
+
 }

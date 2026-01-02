@@ -11,6 +11,7 @@ import {
   Modal,
   ActivityIndicator,
   RefreshControl,
+  Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
@@ -20,6 +21,8 @@ import { useAuth } from '../../hooks/useAuth';
 import { InlineLoader } from '../../components/LoadingIndicator';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { Package } from 'lucide-react-native';
+import { useFeedback } from '../../components/FeedbackSystem';
+import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 
 // Memoized Search Input Component to prevent re-renders and fix typing issues
 const SearchInput = React.memo(({ 
@@ -59,6 +62,7 @@ const SearchInput = React.memo(({
 export default function PurchaseHistory() {
   const navigation = useNavigation();
   const { user, store, isLoading: authLoading } = useAuth();
+  const feedback = useFeedback();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState<'all' | 'fulfilled' | 'created' | 'partial'>('all');
   const [selectedPurchase, setSelectedPurchase] = useState<any>(null);
@@ -66,7 +70,6 @@ export default function PurchaseHistory() {
   const [purchases, setPurchases] = useState<IPurchase[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   // Fetch purchases from backend
   const fetchPurchases = useCallback(async (isRefresh: boolean = false) => {
@@ -85,13 +88,13 @@ export default function PurchaseHistory() {
       } else {
         setIsLoading(true);
       }
-      setError(null);
       
       const fetchedPurchases = await purchaseService.find({ storeId: store._id });
       setPurchases(fetchedPurchases || []);
     } catch (err: any) {
       console.error('[PurchaseHistory] Error fetching purchases:', err);
-      setError(err?.response?.data?.message || err?.message || 'Failed to load purchase history');
+      const errorMessage = getUserFriendlyErrorMessage(err);
+      feedback.error(errorMessage || 'Failed to load purchase history');
       setPurchases([]);
     } finally {
       setIsLoading(false);
@@ -205,6 +208,43 @@ export default function PurchaseHistory() {
     setSelectedPurchase(purchase);
     setModalVisible(true);
   };
+
+  const handleDeletePurchase = useCallback((purchase: IPurchase) => {
+    Alert.alert(
+      'Delete Purchase',
+      'Are you sure you want to delete this purchase? This action cannot be undone.',
+      [
+        {
+          text: 'Cancel',
+          style: 'cancel',
+        },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            if (!purchase._id) {
+              Alert.alert('Error', 'Purchase ID is missing');
+              return;
+            }
+            
+            try {
+              setIsLoading(true);
+              await purchaseService.delete(purchase._id);
+              Alert.alert('Success', 'Purchase deleted successfully');
+              // Refresh the purchases list
+              await fetchPurchases();
+            } catch (err: any) {
+              console.error('[PurchaseHistory] Error deleting purchase:', err);
+              const errorMessage = getUserFriendlyErrorMessage(err);
+              feedback.error(errorMessage || 'Failed to delete purchase');
+            } finally {
+              setIsLoading(false);
+            }
+          },
+        },
+      ]
+    );
+  }, [fetchPurchases]);
 
   // Loading state - show loader while auth is loading
   if (authLoading) {
@@ -380,14 +420,23 @@ export default function PurchaseHistory() {
                           </View>
                         </View>
                       </View>
-                      <View style={[
-                        styles.statusBadge,
-                        { backgroundColor: displayStatus === 'completed' ? '#D1FAE5' : '#FEF3C7' }
-                      ]}>
+                      <View style={styles.cardHeaderRight}>
+                        <TouchableOpacity
+                          style={styles.deleteButton}
+                          onPress={() => handleDeletePurchase(item)}
+                          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                        >
+                          <Ionicons name="trash-outline" size={20} color="#EF4444" />
+                        </TouchableOpacity>
                         <View style={[
-                          styles.statusDot,
-                          { backgroundColor: displayStatus === 'completed' ? '#10B981' : '#F59E0B' }
-                        ]} />
+                          styles.statusBadge,
+                          { backgroundColor: displayStatus === 'completed' ? '#D1FAE5' : '#FEF3C7' }
+                        ]}>
+                          <View style={[
+                            styles.statusDot,
+                            { backgroundColor: displayStatus === 'completed' ? '#10B981' : '#F59E0B' }
+                          ]} />
+                        </View>
                       </View>
                     </View>
 
@@ -852,6 +901,21 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
+  },
+  cardHeaderRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  deleteButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    backgroundColor: '#FEF2F2',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#FEE2E2',
   },
   cardBody: {
     backgroundColor: '#F9FAFB',

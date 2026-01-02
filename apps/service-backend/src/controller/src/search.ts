@@ -143,7 +143,8 @@ export const getSuggestions = async (req: Request) => {
     const candidateStores = await Store.find({
       "location.geo.coordinates.1": { $gte: lat - bboxBuffer, $lte: lat + bboxBuffer },
       "location.geo.coordinates.0": { $gte: lng - bboxBuffer, $lte: lng + bboxBuffer },
-      status: "active"
+      status: "active",
+      verified: true // Only return verified stores to users
     })
       .select("_id name location status rating metadata")
       .lean();
@@ -325,7 +326,8 @@ export const getInventoryByProduct = async (req: Request) => {
   const candidateStores = await Store.find({
       "location.geo.coordinates.1": { $gte: lat - bboxBuffer, $lte: lat + bboxBuffer },
       "location.geo.coordinates.0": { $gte: lng - bboxBuffer, $lte: lng + bboxBuffer },
-      status: "active"
+      status: "active",
+      verified: true // Only return verified stores to users
   }).lean();
 
   // 3. Match

@@ -47,6 +47,8 @@ import { InlineLoader } from '../../components/LoadingIndicator';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { pickImage, validateFileSize } from '../../utils/imagePickerHelper';
 import { Image } from 'react-native';
+import { useFeedback } from '../../components/FeedbackSystem';
+import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 
 
 
@@ -161,7 +163,7 @@ const InventoryManagement = () => {
   const [stockAdjustment, setStockAdjustment] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const feedback = useFeedback();
   
   // Store inventory items from API
   const [inventoryItems, setInventoryItems] = useState<IInventory[]>([]);
@@ -261,7 +263,6 @@ const InventoryManagement = () => {
       } else if (showLoading) {
         setIsLoading(true);
       }
-      setError(null);
       
       console.log('[Inventory] Fetching inventory for storeId:', store._id);
       // Get inventory by storeId (returns single inventory with products array)
@@ -278,7 +279,8 @@ const InventoryManagement = () => {
       }
     } catch (err: any) {
       console.error('[Inventory] Error fetching inventory:', err);
-      setError(err?.response?.data?.message || err?.message || 'Failed to load inventory');
+      const errorMessage = getUserFriendlyErrorMessage(err);
+      feedback.error(errorMessage || 'Failed to load inventory');
       // On error, start with empty array
       setInventoryItems([]);
     } finally {
@@ -311,7 +313,6 @@ const InventoryManagement = () => {
     try {
       fetchingProductsRef.current = true;
       setIsLoadingProducts(true);
-      setError(null);
       
       console.log('[Inventory] Fetching all products...');
       
@@ -347,8 +348,8 @@ const InventoryManagement = () => {
       }
     } catch (err: any) {
       console.error('[Inventory] Error fetching products:', err);
-      const errorMsg = err?.response?.data?.message || err?.message || 'Failed to load products';
-      setError(errorMsg);
+      const errorMessage = getUserFriendlyErrorMessage(err);
+      feedback.error(errorMessage || 'Failed to load products');
       setAllProducts([]);
       setCategories([]);
     } finally {
@@ -420,7 +421,6 @@ const InventoryManagement = () => {
 
     try {
       setIsLoading(true);
-      setError(null);
 
       // Get products that are selected and have valid stock inputs
       const productsToAdd = Array.from(selectedProducts)
@@ -471,9 +471,8 @@ const InventoryManagement = () => {
       }, 300);
     } catch (err: any) {
       console.error('[Inventory] Error adding products to inventory:', err);
-      const errorMessage = err?.response?.data?.message || err?.message || 'Failed to add products to inventory';
-      setError(errorMessage);
-      Alert.alert('Error', errorMessage);
+      const errorMessage = getUserFriendlyErrorMessage(err);
+      feedback.error(errorMessage || 'Failed to add products to inventory');
       setIsLoading(false);
     }
   }, [store?._id, selectedProducts, productStockInputs, fetchInventory]);
@@ -513,7 +512,6 @@ const InventoryManagement = () => {
   const handleImageUpload = useCallback(async () => {
     try {
       setIsUploadingImage(true);
-      setError(null);
 
       // Pick image
       const pickedFile = await pickImage();
@@ -535,9 +533,8 @@ const InventoryManagement = () => {
       console.log('[Inventory] Image uploaded successfully:', uploadedFile.url);
     } catch (err: any) {
       console.error('[Inventory] Image upload error:', err);
-      const errorMessage = err?.response?.data?.message || err?.message || 'Failed to upload image';
-      setError(errorMessage);
-      Alert.alert('Upload Error', errorMessage);
+      const errorMessage = getUserFriendlyErrorMessage(err);
+      feedback.error(errorMessage || 'Failed to upload image');
     } finally {
       setIsUploadingImage(false);
     }
@@ -565,7 +562,6 @@ const InventoryManagement = () => {
   const handleSaveProduct = async () => {
     try {
       setIsLoading(true);
-      setError(null);
 
       // Validate required fields
       if (!formData.name) {
@@ -739,7 +735,6 @@ const InventoryManagement = () => {
           // Reset form and navigate anyway
           resetForm();
           setCurrentScreen('list');
-          setError(null);
           setIsLoading(false);
           return; // Exit early - don't show error
         } catch (refreshErr) {
@@ -748,8 +743,8 @@ const InventoryManagement = () => {
         }
       }
       
-      setError(errorMessage);
-      // Don't use Alert.alert - it blocks the UI. Just set error state.
+      const friendlyMessage = getUserFriendlyErrorMessage(err);
+      feedback.error(friendlyMessage || errorMessage || 'Failed to save product');
     } finally {
       setIsLoading(false);
     }
@@ -805,17 +800,16 @@ const InventoryManagement = () => {
           onPress: async () => {
             try {
               setIsLoading(true);
-              setError(null);
               await inventoryService.removeProduct(inventoryId, productId);
-              Alert.alert('Success', 'Product removed from inventory successfully');
+              feedback.success('Product removed from inventory successfully');
               await fetchInventory();
               if (currentScreen === 'detail') {
                 setCurrentScreen('list');
               }
             } catch (err: any) {
               console.error('Error deleting product from inventory:', err);
-              setError(err?.response?.data?.message || err?.message || 'Failed to remove product from inventory');
-              Alert.alert('Error', err?.response?.data?.message || err?.message || 'Failed to remove product from inventory');
+              const errorMessage = getUserFriendlyErrorMessage(err);
+              feedback.error(errorMessage || 'Failed to remove product from inventory');
             } finally {
               setIsLoading(false);
             }
@@ -871,7 +865,6 @@ const InventoryManagement = () => {
 
     try {
       setIsLoading(true);
-      setError(null);
       
       console.log('[QuickStockUpdate] Updating stock:', { inventoryId, productId, adjustment });
       const operation = adjustment > 0 ? 'add' : 'subtract';
@@ -896,8 +889,8 @@ const InventoryManagement = () => {
       });
     } catch (err: any) {
       console.error('[QuickStockUpdate] Error:', err);
-      setError(err?.response?.data?.message || err?.message || 'Failed to update stock');
-      Alert.alert('Error', err?.response?.data?.message || err?.message || 'Failed to update stock');
+      const errorMessage = getUserFriendlyErrorMessage(err);
+      feedback.error(errorMessage || 'Failed to update stock');
       isUpdatingStockRef.current = false;
     } finally {
       setIsLoading(false);
@@ -968,14 +961,6 @@ const InventoryManagement = () => {
         </View>
       </View>
 
-      {error && (
-        <View style={styles.errorBanner}>
-          <Text style={styles.errorText}>⚠️ {error}</Text>
-          <TouchableOpacity onPress={() => fetchInventory(true)}>
-            <Text style={styles.retryText}>Retry</Text>
-          </TouchableOpacity>
-        </View>
-      )}
 
       {isLoading && inventoryItems.length === 0 && (
         <InlineLoader message="Loading inventory..." />
@@ -1376,20 +1361,6 @@ const InventoryManagement = () => {
           <View style={[styles.loadingContainer, { minHeight: 200, paddingVertical: 40 }]}>
             <ActivityIndicator size="large" color="#7C3AED" />
             <Text style={styles.loadingText}>Loading categories...</Text>
-          </View>
-        ) : error && error.includes('products') ? (
-          <View style={[styles.emptyState, { minHeight: 200, paddingVertical: 40 }]}>
-            <AlertCircle color="#EF4444" size={64} strokeWidth={1.5} />
-            <Text style={styles.emptyStateTitle}>Error Loading Products</Text>
-            <Text style={styles.emptyStateSubtitle}>
-              {error}
-            </Text>
-            <TouchableOpacity
-              style={[styles.emptyStateButton, { marginTop: 16 }]}
-              onPress={() => fetchAllProducts()}
-            >
-              <Text style={styles.emptyStateButtonText}>Retry</Text>
-            </TouchableOpacity>
           </View>
         ) : categories.length === 0 ? (
           <View style={[styles.emptyState, { minHeight: 200, paddingVertical: 40 }]}>

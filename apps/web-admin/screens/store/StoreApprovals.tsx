@@ -37,7 +37,7 @@ const StoreApprovals: React.FC = () => {
         try {
             setLoading(true);
             const [storesData, categoriesData] = await Promise.all([
-                storeService.find({ status: 'PENDING' }),
+                storeService.find({ verified: false }),
                 categoryService.find()
             ]);
 
@@ -128,8 +128,11 @@ const StoreApprovals: React.FC = () => {
 
         try {
             if (confirmAction.type === 'APPROVE') {
+                // Approve: set verified to true and ensure status is ACTIVE
+                await storeService.updateVerification(confirmAction.id, true);
                 await storeService.updateStatus(confirmAction.id, 'ACTIVE' as any);
             } else {
+                // Reject: set status to INACTIVE (verified remains false)
                 await storeService.updateStatus(confirmAction.id, 'INACTIVE' as any);
             }
 

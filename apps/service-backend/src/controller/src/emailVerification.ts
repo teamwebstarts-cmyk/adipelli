@@ -1,0 +1,85 @@
+import express, { Request } from "express";
+import { Exception } from "../../utils/src/exception";
+import { json } from "../../middleware/src/middlewareFactory";
+import { otpManager } from "./helper/otpManager";
+import { sendEmail } from "./helper/sendEmail";
+
+const router = express.Router();
+
+// Send verification OTP to email
+const sendVerificationCode = async (req: Request) => {
+  const { email } = req.body;
+
+  if (!email) {
+    throw new Exception("Email is required", Exception.Type.InvalidParam);
+  }
+
+  const normalizedEmail = String(email).toLowerCase().trim();
+
+  // Basic email validation
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(normalizedEmail)) {
+    throw new Exception("Invalid email format", Exception.Type.InvalidParam);
+  }
+
+  // Generate OTP
+  const otp = await otpManager.generateOTP(normalizedEmail);
+
+  // Send OTP email
+  const subject = "Email Verification Code - Adipelli";
+  const emailText = `Your email verification code is: ${otp}
+
+This code will expire in 5 minutes.
+
+If you didn't request this verification code, please ignore this email.
+
+Best regards,
+Adipelli Team`;
+
+  try {
+    await sendEmail(normalizedEmail, subject, emailText);
+  } catch (error: any) {
+    throw new Exception(
+      `Failed to send verification email: ${error.message}`,
+      Exception.Type.InternalError
+    );
+  }
+
+  return {
+    message: "Verification code sent to your email",
+    email: normalizedEmail,
+    expiresIn: 5, // minutes
+  };
+};
+
+// Verify OTP and mark email as verified
+const verifyEmail = async (req: Request) => {
+  const { email, otp } = req.body;
+
+  if (!email || !otp) {
+    throw new Exception("Email and OTP are required", Exception.Type.InvalidParam);
+  }
+
+  const normalizedEmail = String(email).toLowerCase().trim();
+
+  // Validate OTP
+  const isValid = await otpManager.validateOTP(normalizedEmail, otp);
+
+  if (!isValid) {
+    throw new Exception("Invalid or expired verification code", Exception.Type.InvalidParam);
+  }
+
+  // OTP is valid - return success
+  // The actual email verification status will be set during user registration
+  return {
+    message: "Email verified successfully",
+    email: normalizedEmail,
+    verified: true,
+  };
+};
+
+router.post("/send-verification-code", json(sendVerificationCode));
+router.post("/verify-email", json(verifyEmail));
+
+export { router };
+

@@ -4,7 +4,10 @@ import { apiBaseUrl } from "./config";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AUTHINFO_KEY } from "./sessionManager";
 import { logger } from "../utils/logger";
+import { handleApiError } from "../utils/apiErrorHandler";
 
+// This function is deprecated - use getUserFriendlyErrorMessage and feedback.error() instead
+// Keeping for backward compatibility but it no longer shows toast
 export function showErrorToast(
   errorCode: "403" | "500",
   type: "subscription" | "generic",
@@ -19,6 +22,7 @@ export function showErrorToast(
   } else if (errorCode === "500") {
     message = errorMsg || "Server is currently unavailable. Try again later.";
   }
+  // Only log, don't show UI error - errors should be handled by components using feedback.error()
   logger.error("[API ERROR]", { errorCode, type, message });
 }
 
@@ -64,17 +68,11 @@ export function makeApi(
         return response.data;
       },
       async (error: AxiosError) => {
-        logger.error("[API Response] Error intercepted", { 
-          status: error?.response?.status, 
-          url: error?.config?.url 
-        });
-
         if (error.response) {
           const status = error.response.status;
-          const data: any = error.response.data;
-          const errorMessage = data?.message || "Unexpected error";
           const isSessionEndpoint = error.config?.url?.includes("/session");
 
+          // Handle 401 errors (session expired)
           if (status === 401) {
             // If 401 is from session removal endpoint, it's expected (session already expired)
             // Don't try to call session.end() again to avoid loops
@@ -103,11 +101,15 @@ export function makeApi(
                 }
               }
             }
-          } else if (status === 403) {
-            showErrorToast("403", "subscription", errorMessage);
-          } else if (status >= 500) {
-            showErrorToast("500", "generic", errorMessage);
+            // Show toast message for 401 errors
+            handleApiError(error, true);
+          } else {
+            // Handle all other errors (403, 404, 500, etc.) - show toast for all
+            handleApiError(error, true);
           }
+        } else {
+          // Handle network errors (no response)
+          handleApiError(error, true);
         }
 
         return Promise.reject(error);
@@ -145,13 +147,8 @@ export function makeApi(
         return response.data;
       },
       (error: AxiosError) => {
-        logger.error("[API Response] Error (no auth)", {
-          url: error.config?.url,
-          status: error?.response?.status,
-          statusText: error?.response?.statusText,
-          message: error.message,
-          code: error.code,
-        });
+        // Handle all errors for non-auth API calls - show toast for all
+        handleApiError(error, true);
 
         // Network errors (no response from server)
         if (!error.response) {

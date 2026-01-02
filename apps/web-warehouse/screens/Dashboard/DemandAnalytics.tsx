@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { type IDemandAnalytics } from '../../services/demand';
+import { demandService, type IDemandAnalytics } from '../../services/demand';
 import { Button } from '../../components/common/Button';
 import { ShoppingCart, Package, TrendingUp, RefreshCw } from 'lucide-react';
 import {
@@ -11,33 +11,6 @@ import SectionHeader from '../../components/Header/SectionHeader';
 import { Loader } from '../../components/common/Loader';
 
 const COLORS = ['#4F46E5', '#10B981', '#0EA5E9', '#F59E0B', '#F43F5E'];
-
-const DUMMY_DATA: IDemandAnalytics = {
-    topRequestedItems: [
-        { name: "Organic Bananas", category: "Vegetables", cartQty: 120, orderQty: 50, totalDemand: 170, storeCount: 15 },
-        { name: "Whole Milk", category: "Dairy", cartQty: 80, orderQty: 40, totalDemand: 120, storeCount: 12 },
-        { name: "Avocados", category: "Vegetables", cartQty: 60, orderQty: 30, totalDemand: 90, storeCount: 10 },
-        { name: "Sourdough Bread", category: "Bakery", cartQty: 45, orderQty: 25, totalDemand: 70, storeCount: 8 },
-        { name: "Eggs (Dozen)", category: "Dairy", cartQty: 40, orderQty: 20, totalDemand: 60, storeCount: 7 },
-    ],
-    categoryBreakdown: [
-        { name: "Vegetables", value: 450 },
-        { name: "Dairy", value: 300 },
-        { name: "Bakery", value: 200 },
-        { name: "Snacks", value: 150 },
-        { name: "Beverages", value: 100 },
-    ],
-    storeBreakdown: [
-        { storeName: "Downtown Market", totalDemand: 350 },
-        { storeName: "Westside Grocers", totalDemand: 280 },
-        { storeName: "North Hills Fresh", totalDemand: 220 },
-        { storeName: "Uptown Eats", totalDemand: 180 },
-        { storeName: "Suburban Mart", totalDemand: 150 },
-    ],
-    totalStores: 42,
-    totalCartDemand: 1250,
-    totalOrderDemand: 680,
-};
 
 const DemandAnalytics: React.FC = () => {
     const [data, setData] = useState<IDemandAnalytics | null>(null);
@@ -58,10 +31,8 @@ const DemandAnalytics: React.FC = () => {
             if (initial) setLoading(true);
             else setRefreshing(true);
 
-            // const result = await demandService.getAnalytics();
-            // Simulate API call
-            await new Promise(resolve => setTimeout(resolve, 800));
-            setData(DUMMY_DATA);
+            const result = await demandService.getAnalytics();
+            setData(result);
         } catch (error) {
             console.error('Failed to load demand analytics', error);
         } finally {

@@ -19,6 +19,10 @@ const AddProduct = lazy(() => import('../screens/product/AddProduct.tsx'));
 const EditProduct = lazy(() => import('../screens/product/EditProduct.tsx'));
 const ProductApprovals = lazy(() => import('../screens/product/ProductApprovals.tsx'));
 
+const CampaignList = lazy(() => import('../screens/campaign/CampaignList.tsx'));
+const CampaignApprovals = lazy(() => import('../screens/campaign/CampaignApprovals.tsx'));
+const CreateCampaign = lazy(() => import('../screens/campaign/CreateCampaign.tsx'));
+
 // Dummy Login/Register for public routes
 const Login = lazy(() => import('../screens/LogIn/Login'));
 
@@ -40,6 +44,11 @@ export const privateRoutes: IRoute[] = [
     { path: 'product/add', element: <AddProduct /> },
     { path: 'product/edit/:id', element: <EditProduct /> },
     { path: 'product/approvals', element: <ProductApprovals /> },
+
+    // Ad Campaigns
+    { path: 'campaign/list', element: <CampaignList /> },
+    { path: 'campaign/create', element: <CreateCampaign /> },
+    { path: 'campaign/approvals', element: <CampaignApprovals /> },
 ];
 
 // Public Routes

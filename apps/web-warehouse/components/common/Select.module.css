@@ -1,0 +1,126 @@
+.wrapper {
+    margin-bottom: 16px;
+    width: auto;
+    font-family: var(--font-sans);
+}
+
+.fullWidth {
+    width: 100%;
+}
+
+.label {
+    display: block;
+    font-size: 13px;
+    font-weight: 500;
+    color: #374151;
+    margin-bottom: 6px;
+}
+
+.selectWrapper {
+    position: relative;
+    /* ensure icon doesn't overlap text */
+}
+
+/* Trigger (The box you click) */
+.trigger {
+    width: 75%;
+    /* Keeping user preference */
+    padding: 6px 36px 6px 10px;
+    font-size: 13px;
+    /* Slightly smaller consistent font */
+    line-height: 18px;
+    color: #111827;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    position: relative;
+    user-select: none;
+    min-height: 25px;
+    /* Uniform Height matching Admin */
+    display: flex;
+    align-items: center;
+}
+
+.trigger:hover {
+    border-color: #CBD5E1;
+}
+
+.trigger.open {
+    border-color: #6366f1;
+    /* Purple theme */
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+    /* Purple shadow */
+}
+
+.errorBorder {
+    border-color: #EF4444;
+}
+
+/* Dropdown List */
+.dropdown {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    width: 100%;
+    margin-top: 4px;
+    background: #FFFFFF;
+    border: none;
+    /* No border as requested */
+    border-radius: 8px;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+    /* Strong shadow */
+    z-index: 50;
+    max-height: 250px;
+    overflow-y: auto;
+    padding: 4px;
+}
+
+.dropUp {
+    top: auto;
+    bottom: 100%;
+    margin-top: 0;
+    margin-bottom: 4px;
+    box-shadow: 0 -4px 6px -1px rgba(0, 0, 0, 0.1), 0 -2px 4px -1px rgba(0, 0, 0, 0.06);
+}
+
+/* Options */
+.option {
+    padding: 6px 10px;
+    /* Reduced padding */
+    font-size: 13px;
+    color: #374151;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: background 0.1s;
+}
+
+.option:hover {
+    background-color: #F1F5F9;
+    color: #111827;
+}
+
+.option.selected {
+    background-color: #EEF2FF;
+    color: var(--primary);
+    font-weight: 500;
+}
+
+.iconWrapper {
+    position: absolute;
+    top: 50%;
+    right: 12px;
+    transform: translateY(-50%);
+    pointer-events: none;
+    color: #64748B;
+    display: flex;
+    align-items: center;
+}
+
+.errorMessage {
+    margin-top: 4px;
+    font-size: 12px;
+    color: #EF4444;
+}

@@ -49,7 +49,7 @@ function AppContent() {
     if (prevIsLoggedInRef.current === false && isLoggedIn === true) {
       navigationRef.current.reset({
         index: 0,
-        routes: [{ name: "AppTabs" }],
+        routes: [{ name: "AppTabs", params: { screen: "home" } }],
       });
     }
 

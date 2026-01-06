@@ -1264,7 +1264,7 @@ const SelfCartSystem = () => {
             <View style={styles.cartSummaryContainer}>
               <View style={styles.cartSummaryCard}>
                 <View style={[styles.cartSummaryIcon, { backgroundColor: '#EDE9FE' }]}>
-                  <Package color="#8B5CF6" size={20} />
+                  <Package color="#8B5CF6" size={18} />
                 </View>
                 <Text style={styles.cartSummaryNumber}>{totalItems}</Text>
                 <Text style={styles.cartSummaryLabel}>Total Items</Text>
@@ -1272,7 +1272,7 @@ const SelfCartSystem = () => {
               
               <View style={styles.cartSummaryCard}>
                 <View style={[styles.cartSummaryIcon, { backgroundColor: '#D1FAE5' }]}>
-                  <Grid3x3 color="#10B981" size={20} />
+                  <Grid3x3 color="#10B981" size={18} />
                 </View>
                 <Text style={styles.cartSummaryNumber}>{totalProducts}</Text>
                 <Text style={styles.cartSummaryLabel}>Products</Text>
@@ -1280,7 +1280,7 @@ const SelfCartSystem = () => {
 
               <View style={styles.cartSummaryCard}>
                 <View style={[styles.cartSummaryIcon, { backgroundColor: '#FEE2E2' }]}>
-                  <TrendingUp color="#EF4444" size={20} />
+                  <TrendingUp color="#EF4444" size={18} />
                 </View>
                 <Text style={styles.cartSummaryNumber}>${subtotal.toFixed(2)}</Text>
                 <Text style={styles.cartSummaryLabel}>Subtotal</Text>
@@ -1309,7 +1309,7 @@ const SelfCartSystem = () => {
                 <View key={item.id} style={styles.cartItemNew}>
                   <View style={styles.cartItemHeader}>
                     <View style={styles.cartItemIconContainer}>
-                      <Package color="#8B5CF6" size={24} />
+                      <Package color="#8B5CF6" size={20} />
                     </View>
                     <View style={styles.cartItemInfo}>
                       <Text style={styles.cartItemNameNew}>{item.name}</Text>
@@ -1319,7 +1319,7 @@ const SelfCartSystem = () => {
                       onPress={() => removeFromCart(item.productId || item.id)}
                       style={styles.cartRemoveButton}
                     >
-                      <X color="#EF4444" size={20} />
+                      <X color="#EF4444" size={18} />
                     </TouchableOpacity>
                   </View>
 

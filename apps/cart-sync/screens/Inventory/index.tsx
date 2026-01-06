@@ -151,10 +151,6 @@ const InventoryManagement = () => {
   const [currentScreen, setCurrentScreen] = useState('list');
   const [viewMode, setViewMode] = useState('list');
   const [searchQuery, setSearchQuery] = useState('');
-  // Stable handler for search input to prevent re-renders
-  const handleSearchChange = useCallback((text: string) => {
-    setSearchQuery(text);
-  }, []);
   const [filterVisible, setFilterVisible] = useState(false);
   const [quickAddVisible, setQuickAddVisible] = useState(false);
   const [autoPopulateVisible, setAutoPopulateVisible] = useState(false);
@@ -181,6 +177,10 @@ const InventoryManagement = () => {
   const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   
+    // Stable handler for search input to prevent re-renders
+  const handleSearchChange = useCallback((text: string) => {
+    setSearchQuery(text);
+  }, []);
   // Map inventory status to UI status
   const mapStatusToUI = (status: InventoryStatus): string => {
     switch (status) {
@@ -900,36 +900,53 @@ const InventoryManagement = () => {
   }, [fetchInventory]);
 
 
-  // Product List Screen
-  const ProductListScreen = () => {
+  // Memoize profit margin calculation to prevent recalculation on every render
+  const profitMargin = useMemo(() => {
+    if (!formData.price || !formData.costPrice) return null;
+    const price = parseFloat(formData.price) || 0;
+    const costPrice = parseFloat(formData.costPrice) || 0;
+    if (price === 0) return null;
+    const profit = price - costPrice;
+    const margin = (profit / price) * 100;
+    return { profit: profit.toFixed(2), margin: margin.toFixed(1) };
+  }, [formData.price, formData.costPrice]);
+
+  // Main render - using conditional rendering instead of function components
+  if (currentScreen === 'list') {
     // Show loading state while auth is being checked
     if (authLoading) {
-      return <LoadingScreen message="Loading inventory..." />;
+      return (
+        <View style={styles.app}>
+          <LoadingScreen message="Loading inventory..." />
+        </View>
+      );
     }
 
     // Show error state if user or store is not available, or store is not verified
     if (!user || !store) {
       return (
-        <View style={styles.container}>
-          <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
-          <View style={styles.header}>
-            <View style={styles.headerContent}>
-              <View>
-                <Text style={styles.headerTitle}>Inventory</Text>
-                <Text style={styles.headerSubtitle}>Authentication required</Text>
+        <View style={styles.app}>
+          <View style={styles.container}>
+            <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+            <View style={styles.header}>
+              <View style={styles.headerContent}>
+                <View>
+                  <Text style={styles.headerTitle}>Inventory</Text>
+                  <Text style={styles.headerSubtitle}>Authentication required</Text>
+                </View>
               </View>
             </View>
-          </View>
-          <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
-            <AlertCircle color="#EF4444" size={64} />
-            <Text style={[styles.emptyStateTitle, { marginTop: 16 }]}>
-              {!user ? 'Please log in' : 'Store not found'}
-            </Text>
-            <Text style={styles.emptyStateSubtitle}>
-              {!user 
-                ? 'You need to be logged in to manage inventory.'
-                : 'Please set up a store to start managing your inventory.'}
-            </Text>
+            <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+              <AlertCircle color="#EF4444" size={64} />
+              <Text style={[styles.emptyStateTitle, { marginTop: 16 }]}>
+                {!user ? 'Please log in' : 'Store not found'}
+              </Text>
+              <Text style={styles.emptyStateSubtitle}>
+                {!user 
+                  ? 'You need to be logged in to manage inventory.'
+                  : 'Please set up a store to start managing your inventory.'}
+              </Text>
+            </View>
           </View>
         </View>
       );
@@ -968,6 +985,7 @@ const InventoryManagement = () => {
     }
 
     return (
+      <View style={styles.app}>
       <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
         
@@ -1008,7 +1026,7 @@ const InventoryManagement = () => {
             placeholder="Search products or SKU..."
             placeholderTextColor="#9CA3AF"
             value={searchQuery}
-            onChangeText={(text) => setSearchQuery(text)}
+            onChangeText={handleSearchChange }
             blurOnSubmit={false}
             autoCorrect={false}
             autoCapitalize="none"
@@ -1757,23 +1775,14 @@ const InventoryManagement = () => {
           </View>
         </View>
       </Modal>
+      </View>
     </View>
     );
-  };
+  }
 
-  // Memoize profit margin calculation to prevent recalculation on every render
-  const profitMargin = useMemo(() => {
-    if (!formData.price || !formData.costPrice) return null;
-    const price = parseFloat(formData.price) || 0;
-    const costPrice = parseFloat(formData.costPrice) || 0;
-    if (price === 0) return null;
-    const profit = price - costPrice;
-    const margin = (profit / price) * 100;
-    return { profit: profit.toFixed(2), margin: margin.toFixed(1) };
-  }, [formData.price, formData.costPrice]);
-
-  // Add/Edit Product Form Screen
-  const ProductFormScreen = () => (
+  if (currentScreen === 'form') {
+    return (
+      <View style={styles.app}>
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
       
@@ -2203,13 +2212,24 @@ const InventoryManagement = () => {
           </TouchableOpacity>
         </View>
       </ScrollView>
+      </View>
     </View>
-  );
+    );
+  }
 
-  const ProductDetailScreen = () => {
-    if (!selectedProduct) return null;
+  if (currentScreen === 'detail') {
+    if (!selectedProduct) {
+      return (
+        <View style={styles.app}>
+          <View style={styles.container}>
+            <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+          </View>
+        </View>
+      );
+    }
 
     return (
+      <View style={styles.app}>
       <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
         
@@ -2344,14 +2364,14 @@ const InventoryManagement = () => {
           </View>
         </ScrollView>
       </View>
+    </View>
     );
-  };
+  }
 
+  // Default fallback
   return (
     <View style={styles.app}>
-      {currentScreen === 'list' && <ProductListScreen />}
-      {currentScreen === 'form' && <ProductFormScreen />}
-      {currentScreen === 'detail' && <ProductDetailScreen />}
+      <LoadingScreen message="Loading..." />
     </View>
   );
 };

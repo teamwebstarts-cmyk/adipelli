@@ -1239,14 +1239,14 @@ const SelfCartSystem = () => {
     }
   };
 
-  // Cart Modal Component
-  // Full Screen Cart View
-  const CartViewScreen = () => {
+  // Main render - using conditional rendering instead of function components
+  if (showCartView) {
     const totalItems = getTotalCartItems();
     const totalProducts = cartItems.length;
     const subtotal = cartItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
 
     return (
+      <>
       <View style={styles.cartContainer}>
         <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
         
@@ -1437,13 +1437,108 @@ const SelfCartSystem = () => {
           </View>
         )}
       </View>
+
+      {/* Filter Modal - Same as Inventory */}
+      <Modal visible={filterVisible} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={styles.filterModal}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Filter Products</Text>
+              <TouchableOpacity 
+                onPress={() => setFilterVisible(false)}
+                style={styles.closeButton}
+              >
+                <X color="#6B7280" size={24} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.filterSection}>
+              <Text style={styles.filterLabel}>Category</Text>
+              <View style={styles.chipContainer}>
+                <TouchableOpacity
+                  style={[styles.chip, selectedCategory === 'All' && styles.chipActive]}
+                  onPress={() => {
+                    setSelectedCategory('All');
+                    setItemsToShow(18);
+                    isLoadingMoreRef.current = false;
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <Text style={[styles.chipText, selectedCategory === 'All' && styles.chipTextActive]}>
+                    All
+                  </Text>
+                </TouchableOpacity>
+                {categories.map(cat => (
+                  <TouchableOpacity
+                    key={cat}
+                    style={[styles.chip, selectedCategory === cat && styles.chipActive]}
+                    onPress={() => {
+                      setSelectedCategory(cat);
+                      setItemsToShow(18);
+                      isLoadingMoreRef.current = false;
+                    }}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={[styles.chipText, selectedCategory === cat && styles.chipTextActive]}>
+                      {cat}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+
+            <View style={styles.filterSection}>
+              <Text style={styles.filterLabel}>Status</Text>
+              <View style={styles.chipContainer}>
+                {['All', 'In Stock', 'Low Stock', 'Out of Stock'].map(status => (
+                  <TouchableOpacity
+                    key={status}
+                    style={[styles.chip, selectedStatus === status && styles.chipActive]}
+                    onPress={() => setSelectedStatus(status)}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={[styles.chipText, selectedStatus === status && styles.chipTextActive]}>
+                      {status}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity 
+                style={styles.resetButton}
+                onPress={() => {
+                  setSelectedCategory('All');
+                  setSelectedStatus('All');
+                  setItemsToShow(18);
+                  isLoadingMoreRef.current = false;
+                }}
+              >
+                <Text style={styles.resetButtonText}>Reset</Text>
+              </TouchableOpacity>
+              
+              <TouchableOpacity 
+                style={styles.applyButton}
+                onPress={() => {
+                  setItemsToShow(18);
+                  setFilterVisible(false);
+                  isLoadingMoreRef.current = false;
+                }}
+              >
+                <Check color="#FFFFFF" size={20} />
+                <Text style={styles.applyButtonText}>Apply Filters</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+      </>
     );
-  };
+  }
 
   // Create Cart Screen
-  const CreateCartScreen = () => {
-  
-
+  if (currentScreen === 'create') {
     // Show loading state while auth is loading
     if (authLoading) {
       return (
@@ -1504,6 +1599,7 @@ const SelfCartSystem = () => {
     }
 
     return (
+      <>
       <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
         
@@ -1713,11 +1809,108 @@ const SelfCartSystem = () => {
         )}
       </TouchableOpacity>
     </View>
+
+      {/* Filter Modal - Same as Inventory */}
+      <Modal visible={filterVisible} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={styles.filterModal}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Filter Products</Text>
+              <TouchableOpacity 
+                onPress={() => setFilterVisible(false)}
+                style={styles.closeButton}
+              >
+                <X color="#6B7280" size={24} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.filterSection}>
+              <Text style={styles.filterLabel}>Category</Text>
+              <View style={styles.chipContainer}>
+                <TouchableOpacity
+                  style={[styles.chip, selectedCategory === 'All' && styles.chipActive]}
+                  onPress={() => {
+                    setSelectedCategory('All');
+                    setItemsToShow(18);
+                    isLoadingMoreRef.current = false;
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <Text style={[styles.chipText, selectedCategory === 'All' && styles.chipTextActive]}>
+                    All
+                  </Text>
+                </TouchableOpacity>
+                {categories.map(cat => (
+                  <TouchableOpacity
+                    key={cat}
+                    style={[styles.chip, selectedCategory === cat && styles.chipActive]}
+                    onPress={() => {
+                      setSelectedCategory(cat);
+                      setItemsToShow(18);
+                      isLoadingMoreRef.current = false;
+                    }}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={[styles.chipText, selectedCategory === cat && styles.chipTextActive]}>
+                      {cat}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+
+            <View style={styles.filterSection}>
+              <Text style={styles.filterLabel}>Status</Text>
+              <View style={styles.chipContainer}>
+                {['All', 'In Stock', 'Low Stock', 'Out of Stock'].map(status => (
+                  <TouchableOpacity
+                    key={status}
+                    style={[styles.chip, selectedStatus === status && styles.chipActive]}
+                    onPress={() => setSelectedStatus(status)}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={[styles.chipText, selectedStatus === status && styles.chipTextActive]}>
+                      {status}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity 
+                style={styles.resetButton}
+                onPress={() => {
+                  setSelectedCategory('All');
+                  setSelectedStatus('All');
+                  setItemsToShow(18);
+                  isLoadingMoreRef.current = false;
+                }}
+              >
+                <Text style={styles.resetButtonText}>Reset</Text>
+              </TouchableOpacity>
+              
+              <TouchableOpacity 
+                style={styles.applyButton}
+                onPress={() => {
+                  setItemsToShow(18);
+                  setFilterVisible(false);
+                  isLoadingMoreRef.current = false;
+                }}
+              >
+                <Check color="#FFFFFF" size={20} />
+                <Text style={styles.applyButtonText}>Apply Filters</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+      </>
     );
-  };
+  }
 
   // Shopping Mode Screen
-  const ShoppingModeScreen = () => {
+  if (currentScreen === 'shopping') {
     // Set shopping mode flag when component mounts
     useEffect(() => {
       isInShoppingModeRef.current = true;
@@ -1726,6 +1919,7 @@ const SelfCartSystem = () => {
         isInShoppingModeRef.current = false;
       };
     }, []);
+    
     // Memoize calculations to prevent expensive recalculations on every render
     const { totalItems, checkedItems, progress } = useMemo(() => {
       const total = shoppingItems.reduce((sum, item) => sum + (item.takenQuantity || 0), 0);
@@ -1735,6 +1929,7 @@ const SelfCartSystem = () => {
     }, [shoppingItems]);
 
     return (
+      <>
       <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
         
@@ -1888,16 +2083,18 @@ const SelfCartSystem = () => {
           </TouchableOpacity>
         </View>
       </View>
+      </>
     );
-  };
+  }
 
   // Checkout Summary Screen
-  const CheckoutSummaryScreen = () => {
+  if (currentScreen === 'checkout') {
     const takenItems = getTakenItems();
     const notAvailableItems = getNotAvailableItems();
     const forgottenItems = getForgottenItems();
 
     return (
+      <>
       <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
         
@@ -2069,26 +2266,19 @@ const SelfCartSystem = () => {
           </TouchableOpacity>
         </View>
       </View>
+      </>
     );
-  };
+  }
 
+  // Default fallback - should not reach here normally
   return (
     <>
-      {showCartView ? (
-        
-<CartViewScreen />
-     
-        
-      ) : (
-        <>
-          {currentScreen === 'create' && <CreateCartScreen />}
-          {currentScreen === 'shopping' && <ShoppingModeScreen />}
-          {currentScreen === 'checkout' && <CheckoutSummaryScreen />}
-        </>
-      )}
-
-      {/* Filter Modal - Same as Inventory */}
-      <Modal visible={filterVisible} transparent animationType="slide">
+      <View style={styles.container}>
+        <LoadingScreen message="Loading..." />
+      </View>
+      </>
+  );
+};
         <View style={styles.modalOverlay}>
           <View style={styles.filterModal}>
             <View style={styles.modalHeader}>

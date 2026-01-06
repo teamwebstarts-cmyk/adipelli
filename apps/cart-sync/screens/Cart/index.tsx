@@ -1503,6 +1503,38 @@ const SelfCartSystem = () => {
       );
     }
 
+    // Show setup message if store is not verified
+    if (!store.verified) {
+      return (
+        <View style={styles.container}>
+          <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+          <View style={styles.header}>
+            <View style={styles.headerContent}>
+              <View style={styles.headerLeft}>
+                <Text style={styles.headerTitle}>Self Cart</Text>
+                <Text style={styles.headerSubtitle}>Store setup required</Text>
+              </View>
+            </View>
+          </View>
+          <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+            <AlertCircle color="#F59E0B" size={64} />
+            <Text style={[styles.emptyStateTitle, { marginTop: 16 }]}>
+              Store Needs to be Setup
+            </Text>
+            <Text style={styles.emptyStateSubtitle}>
+              Your store setup is pending admin approval. Once your store is verified and approved by the admin, you'll be able to use the cart feature.
+            </Text>
+            <TouchableOpacity
+              style={[styles.emptyStateButton, { marginTop: 24 }]}
+              onPress={() => navigation.navigate('store-setup' as any)}
+            >
+              <Text style={styles.emptyStateButtonText}>Go to Store Setup</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      );
+    }
+
     return (
       <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />

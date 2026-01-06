@@ -234,6 +234,14 @@ const SignUp = () => {
 
         setIsLoading(true);
 
+        // Clear any existing session before creating new user to avoid conflicts
+        try {
+          await session.end();
+        } catch (sessionError: any) {
+          // Ignore session errors - might not have an active session
+          console.log("[SignUp] No existing session to clear or error clearing:", sessionError?.message);
+        }
+
         const userDetail = {
           role: UserRole.OWNER,
           name,
@@ -248,6 +256,37 @@ const SignUp = () => {
 
         console.log("response", response)
         
+        // If authToken is returned, start session with force=true to avoid conflicts
+        const authToken = (response as any).authToken;
+        const user = (response as any).user;
+        
+        if (authToken && user) {
+          try {
+            // Use force=true for new user signups to avoid any session conflicts
+            await session.start(authToken, true);
+            
+            const hasLoggedInKey = `user_${user._id}_has_logged_in`;
+            const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));
+
+            if (isFirstLogin) {
+              await AsyncStorage.setItem(hasLoggedInKey, 'true');
+            }
+
+            feedback.success(`Account Created! Welcome ${name}!`);
+            
+            setTimeout(() => {
+              navigation.reset({
+                index: 0,
+                routes: [{ name: "AppTabs", params: { screen: "home" } }],
+              });
+            }, 500);
+            return;
+          } catch (sessionError: any) {
+            // If session start fails, still show success but navigate to sign-in
+            console.warn("[SignUp] Session start failed, redirecting to sign-in:", sessionError?.message);
+          }
+        }
+        
         // Show success notification
         feedback.success(`Account Created! Welcome ${name}! Please sign in to continue.`);
 
@@ -257,7 +296,14 @@ const SignUp = () => {
         }, 1000);
 
     } catch (err: any) {
-        feedback.error(`Registration Failed: ${err?.message || "Unable to create account"}`);
+        const errorMessage = err?.response?.data?.message || err?.message || "Unable to create account";
+        
+        // Handle session conflict errors specifically
+        if (err?.response?.status === 409 && err?.response?.data?.code === 'SESSION_CONFLICT') {
+          feedback.error("Session conflict detected. Please try again.");
+        } else {
+          feedback.error(`Registration Failed: ${errorMessage}`);
+        }
     } finally {
       setIsLoading(false);
     }
@@ -281,6 +327,14 @@ const SignUp = () => {
         },
       };
 
+      // Clear any existing session before creating new user to avoid conflicts
+      try {
+        await session.end();
+      } catch (sessionError: any) {
+        // Ignore session errors - might not have an active session
+        console.log("[GoogleSignUp] No existing session to clear or error clearing:", sessionError?.message);
+      }
+
       try {
         const response = await userService.add(userDetail);
         console.log("Google signup response:", response);
@@ -291,7 +345,8 @@ const SignUp = () => {
         const user = response.user || (response as any).user;
         
         if (authToken && user) {
-          await session.start(authToken);
+          // Use force=true for new user signups to avoid any session conflicts
+          await session.start(authToken, true);
           
           const hasLoggedInKey = `user_${user._id}_has_logged_in`;
           const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));

@@ -220,6 +220,12 @@ const updateStatus = async (req: Request) => {
   const store = await Store.findById(id);
   if (!store) throw new Exception("Store not found", Exception.Type.NotFound);
   store.status = status;
+  
+  // If status is active, also set verified to true (similar to product approval behavior)
+  if (status === StoreStatus.ACTIVE) {
+    store.verified = true;
+  }
+  
   return await store.save();
 };
 
@@ -227,6 +233,13 @@ const updateVerification = async (req: Request) => {
   const { id } = req.params;
   const { verified } = req.body;
   const Store = (req as any).models.store;
+  const user = (req as any).user;
+  
+  // Check if user is admin - only admins can verify stores
+  if (!user || user.role !== UserRole.ADMIN) {
+    throw new Exception("Only admins can verify stores", Exception.Type.AuthFailed);
+  }
+  
   if (verified === undefined) throw new Exception("Verified status required", Exception.Type.InvalidParam);
   const store = await Store.findById(id);
   if (!store) throw new Exception("Store not found", Exception.Type.NotFound);

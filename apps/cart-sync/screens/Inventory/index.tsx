@@ -48,6 +48,7 @@ import { LoadingScreen } from '../../components/LoadingScreen';
 import { pickImage, validateFileSize } from '../../utils/imagePickerHelper';
 import { Image } from 'react-native';
 import { useFeedback } from '../../components/FeedbackSystem';
+import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 
 
@@ -145,6 +146,7 @@ const ProductStockInput = React.memo(({
 ProductStockInput.displayName = 'ProductStockInput';
 
 const InventoryManagement = () => {
+  const navigation = useNavigation<NavigationProp<any>>();
   const { user, store, isLoading: authLoading } = useAuth();
   const [currentScreen, setCurrentScreen] = useState('list');
   const [viewMode, setViewMode] = useState('list');
@@ -905,7 +907,7 @@ const InventoryManagement = () => {
       return <LoadingScreen message="Loading inventory..." />;
     }
 
-    // Show error state if user or store is not available (only after loading is complete)
+    // Show error state if user or store is not available, or store is not verified
     if (!user || !store) {
       return (
         <View style={styles.container}>
@@ -928,6 +930,38 @@ const InventoryManagement = () => {
                 ? 'You need to be logged in to manage inventory.'
                 : 'Please set up a store to start managing your inventory.'}
             </Text>
+          </View>
+        </View>
+      );
+    }
+
+    // Show setup message if store is not verified
+     if (!store.verified) {
+      return (
+        <View style={styles.container}>
+          <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+          <View style={styles.header}>
+            <View style={styles.headerContent}>
+              <View>
+                <Text style={styles.headerTitle}>Inventory</Text>
+                <Text style={styles.headerSubtitle}>Store setup required</Text>
+              </View>
+            </View>
+          </View>
+          <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+            <AlertCircle color="#F59E0B" size={64} />
+            <Text style={[styles.emptyStateTitle, { marginTop: 16 }]}>
+              Store Needs to be Setup
+            </Text>
+            <Text style={styles.emptyStateSubtitle}>
+              Your store setup is pending admin approval. Once your store is verified and approved by the admin, you'll be able to use the cart feature.
+            </Text>
+            <TouchableOpacity
+              style={[styles.emptyStateButton, { marginTop: 24 }]}
+              onPress={() => navigation.navigate('store-setup')}
+            >
+              <Text style={styles.emptyStateButtonText}>Go to Store Setup</Text>
+            </TouchableOpacity>
           </View>
         </View>
       );

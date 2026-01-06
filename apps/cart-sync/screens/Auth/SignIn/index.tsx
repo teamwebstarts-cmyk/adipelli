@@ -86,6 +86,14 @@ const SignIn = () => {
 
       setIsLoading(true);
 
+      // Clear any existing session before signing in to avoid conflicts
+      try {
+        await session.end();
+      } catch (sessionError: any) {
+        // Ignore session errors - might not have an active session
+        console.log("[SignIn] No existing session to clear or error clearing:", sessionError?.message);
+      }
+
       // Adjust the input data to match the server's expected format
       const inputParams = {
         username: email,
@@ -106,7 +114,8 @@ const SignIn = () => {
         throw new Error('Failed to get authToken');
       }
 
-      await session.start(authToken);
+      // Use force=true to avoid session conflicts - automatically invalidate any existing sessions
+      await session.start(authToken, true);
       console.log("This is the user object", user);
       const hasLoggedInKey = `user_${user._id}_has_logged_in`;
       const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));
@@ -129,11 +138,30 @@ const SignIn = () => {
     } catch (err: any) {
       console.error('Login error:', err);
       
-      // Check if this is a session conflict error - if so, don't show the credentials error
-      // The session conflict will be handled by the interceptor
+      // Check if this is a session conflict error
       if (err.response && err.response.status === 409 && err.response.data.code === 'SESSION_CONFLICT') {
-        console.log('Session conflict detected - will be handled by interceptor');
-        return; // Don't show the credentials error message
+        console.log('Session conflict detected - retrying with force=true');
+        // Retry with force=true if we haven't already
+        try {
+          const authResponse = await authService.authenticate(AuthType.local, {
+            username: email,
+            password: password,
+          });
+          if (authResponse.authToken) {
+            await session.start(authResponse.authToken, true);
+            feedback.success(`Welcome! Signed in as ${authResponse.user?.name || email}`);
+            setTimeout(() => {
+              navigation.reset({
+                index: 0,
+                routes: [{ name: "AppTabs", params: { screen: "home" } }],
+              });
+            }, 200);
+            return;
+          }
+        } catch (retryError: any) {
+          feedback.error("Session conflict. Please try again.");
+          return;
+        }
       }
 
       // Also check for the custom error when user chose to stay logged in elsewhere
@@ -191,6 +219,14 @@ const SignIn = () => {
           },
         };
 
+        // Clear any existing session before signing in to avoid conflicts
+        try {
+          await session.end();
+        } catch (sessionError: any) {
+          // Ignore session errors - might not have an active session
+          console.log("[GoogleSignIn] No existing session to clear or error clearing:", sessionError?.message);
+        }
+
         try {
           // Try to create - if user exists, this will fail
           const createResponse = await userService.add(userDetail);
@@ -201,7 +237,8 @@ const SignIn = () => {
           const user = createResponse.user || (createResponse as any).user;
           
           if (authToken && user) {
-            await session.start(authToken);
+            // Use force=true to avoid session conflicts
+            await session.start(authToken, true);
             
             const hasLoggedInKey = `user_${user._id}_has_logged_in`;
             const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));

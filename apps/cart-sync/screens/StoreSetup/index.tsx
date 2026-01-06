@@ -1077,19 +1077,38 @@ const StoreSetupWizard = () => {
       <View style={styles.successCard}>
         {/* Animated Success Icon */}
         <View style={styles.successIconContainer}>
-          <View style={styles.successIconOuter}>
-            <View style={styles.successIconInner}>
-              <Check color="#FFF" size={48} strokeWidth={3.5} />
+          <View style={[
+            styles.successIconOuter,
+            !existingStore?.verified && {
+              backgroundColor: '#FEF3C7', // Light yellow/orange for pending
+            }
+          ]}>
+            <View style={[
+              styles.successIconInner,
+              !existingStore?.verified && {
+                backgroundColor: '#F59E0B', // Orange for pending
+                shadowColor: '#F59E0B',
+              }
+            ]}>
+              {existingStore?.verified ? (
+                <Check color="#FFF" size={48} strokeWidth={3.5} />
+              ) : (
+                <Clock color="#FFF" size={48} strokeWidth={3.5} />
+              )}
             </View>
           </View>
         </View>
 
-        <Text style={styles.successTitle}>Setup Complete!</Text>
+        <Text style={styles.successTitle}>
+          {existingStore?.verified 
+            ? "Setup Complete!" 
+            : "Pending Approval"}
+        </Text>
 
         <Text style={styles.successDescription}>
           {existingStore?.verified 
             ? "Your store has been verified and is ready to go. Start managing your inventory and sales now."
-            : "Your store setup is complete! It's now pending admin approval. You'll be notified once your store is verified and ready to go."}
+            : "Your store information has been submitted successfully. However, your store setup is NOT complete yet. It's currently pending admin approval. You'll be notified once your store is verified and approved by the admin. Only after admin approval will your store setup be considered complete."}
         </Text>
 
         {/* Store Info Card */}

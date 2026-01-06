@@ -81,5 +81,5 @@ const verifyEmail = async (req: Request) => {
 router.post("/send-verification-code", json(sendVerificationCode));
 router.post("/verify-email", json(verifyEmail));
 
-export { router };
+export { router, sendVerificationCode, verifyEmail };
 

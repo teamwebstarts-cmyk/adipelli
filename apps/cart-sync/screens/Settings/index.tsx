@@ -186,7 +186,7 @@
 
 // export default SettingsScreen;
 
-import React, { useState, ReactNode } from 'react';
+import React, { useState, ReactNode, useRef } from 'react';
 import {
   View,
   Text,
@@ -194,6 +194,10 @@ import {
   TouchableOpacity,
   StatusBar,
   Switch,
+  Modal,
+  TextInput,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import {
   ChevronLeft,
@@ -209,13 +213,14 @@ import {
   Check,
   Store,
   Trash2,
+  X,
 } from 'lucide-react-native';
 import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { styles } from './styles';
 import { useAuth } from '../../hooks/useAuth';
 import { session } from '../../services/utils';
 import { useSession } from '../../contexts/SessionContext';
-import { Alert, Platform, ActivityIndicator } from 'react-native';
+import { Alert, ActivityIndicator } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { userService } from '../../services';
 
@@ -253,6 +258,22 @@ const SettingsScreen = () => {
   const [pushNotifications, setPushNotifications] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+  
+  // OTP Modal State
+  const [showOtpModal, setShowOtpModal] = useState(false);
+  const [otp, setOtp] = useState(['', '', '', '', '', '']);
+  const [isSendingOtp, setIsSendingOtp] = useState(false);
+  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
+  const [otpError, setOtpError] = useState('');
+  const [countdown, setCountdown] = useState(0);
+  const otpRefs = [
+    useRef<TextInput>(null),
+    useRef<TextInput>(null),
+    useRef<TextInput>(null),
+    useRef<TextInput>(null),
+    useRef<TextInput>(null),
+    useRef<TextInput>(null),
+  ];
 
   const handleLogout = async () => {
     // Show platform-native confirmation alert
@@ -369,16 +390,122 @@ const SettingsScreen = () => {
     );
   };
 
-  const handleDeleteAccount = () => {
+  // Countdown timer for resend OTP
+  React.useEffect(() => {
+    if (countdown > 0) {
+      const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
+      return () => clearTimeout(timer);
+    }
+  }, [countdown]);
+
+  // Handle OTP input change
+  const handleOtpChange = (index: number, value: string) => {
+    // Only allow numbers
+    if (value && !/^\d+$/.test(value)) {
+      return;
+    }
+
+    const newOtp = [...otp];
+    newOtp[index] = value.slice(-1); // Only take the last character
+    setOtp(newOtp);
+    setOtpError('');
+
+    // Auto-focus next input
+    if (value && index < 5) {
+      otpRefs[index + 1].current?.focus();
+    }
+
+    // Auto-verify when all fields are filled
+    if (newOtp.every((digit) => digit !== '') && index === 5) {
+      handleVerifyOtp();
+    }
+  };
+
+  // Handle OTP key press (backspace)
+  const handleOtpKeyPress = (index: number, key: string) => {
+    if (key === 'Backspace' && !otp[index] && index > 0) {
+      otpRefs[index - 1].current?.focus();
+    }
+  };
+
+  // Send OTP to email
+  const handleSendOtp = async () => {
+    if (!user?.email) {
+      Alert.alert('Error', 'User email not available');
+      return;
+    }
+
+    setIsSendingOtp(true);
+    setOtpError('');
+    try {
+      await userService.sendVerificationCode(user.email);
+      setCountdown(60); // 60 seconds countdown
+      Alert.alert(
+        'OTP Sent',
+        `A verification code has been sent to ${user.email}. Please check your email.`,
+        [{ text: 'OK' }]
+      );
+    } catch (error: any) {
+      const errorMessage =
+        error?.response?.data?.message ||
+        error?.message ||
+        'Failed to send verification code. Please try again.';
+      setOtpError(errorMessage);
+      Alert.alert('Error', errorMessage);
+    } finally {
+      setIsSendingOtp(false);
+    }
+  };
+
+  // Verify OTP
+  const handleVerifyOtp = async () => {
+    const otpString = otp.join('');
+
+    if (otpString.length !== 6) {
+      setOtpError('Please enter the complete 6-digit code');
+      return;
+    }
+
+    if (!user?.email) {
+      setOtpError('User email not available');
+      return;
+    }
+
+    setIsVerifyingOtp(true);
+    setOtpError('');
+
+    try {
+      await userService.verifyEmail(user.email, otpString);
+      // OTP verified successfully, close modal and show confirmation
+      setShowOtpModal(false);
+      setOtp(['', '', '', '', '', '']);
+      setIsVerifyingOtp(false);
+      
+      // Now show the delete confirmation
+      showDeleteConfirmation();
+    } catch (error: any) {
+      const errorMessage =
+        error?.response?.data?.message ||
+        error?.message ||
+        'Invalid verification code. Please try again.';
+      setOtpError(errorMessage);
+      // Clear OTP on error
+      setOtp(['', '', '', '', '', '']);
+      otpRefs[0].current?.focus();
+    } finally {
+      setIsVerifyingOtp(false);
+    }
+  };
+
+  // Show delete confirmation after OTP verification
+  const showDeleteConfirmation = () => {
     if (!user?._id) {
       Alert.alert('Error', 'User information not available');
       return;
     }
 
-    // Store user ID for use in async callback
     const userId = user._id;
 
-    // Show confirmation alert
     Alert.alert(
       'Delete Account',
       'Are you sure you want to delete your account? This action cannot be undone.\n\nThis will permanently delete:\n• Your store\n• All inventory\n• All carts\n• All purchase history\n• Your account\n\nYour account will be completely removed from the system.',
@@ -459,6 +586,44 @@ const SettingsScreen = () => {
       ],
       { cancelable: true }
     );
+  };
+
+  // Handle delete account button press - show OTP modal first
+  const handleDeleteAccount = async () => {
+    if (!user?._id || !user?.email) {
+      Alert.alert('Error', 'User information not available');
+      return;
+    }
+
+    // Reset OTP state
+    setOtp(['', '', '', '', '', '']);
+    setOtpError('');
+    setCountdown(0);
+    setShowOtpModal(true);
+
+    // Automatically send OTP when modal opens
+    setIsSendingOtp(true);
+    try {
+      await userService.sendVerificationCode(user.email);
+      setCountdown(60);
+    } catch (error: any) {
+      const errorMessage =
+        error?.response?.data?.message ||
+        error?.message ||
+        'Failed to send verification code. Please try again.';
+      setOtpError(errorMessage);
+      Alert.alert('Error', errorMessage);
+    } finally {
+      setIsSendingOtp(false);
+    }
+  };
+
+  // Close OTP modal
+  const handleCloseOtpModal = () => {
+    setShowOtpModal(false);
+    setOtp(['', '', '', '', '', '']);
+    setOtpError('');
+    setCountdown(0);
   };
 
   const SettingsSection = ({ title, children }: SettingsSectionProps) => (
@@ -647,6 +812,155 @@ const SettingsScreen = () => {
         <Text style={styles.versionText}>Version 1.2.0 (Build 45)</Text>
         <View style={styles.bottomSpacer} />
       </ScrollView>
+
+      {/* OTP Verification Modal */}
+      <Modal
+        visible={showOtpModal}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={handleCloseOtpModal}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalOverlay}
+        >
+          <View style={styles.modalContent}>
+            {/* Header */}
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+              <Text style={styles.modalTitle}>Verify Your Email</Text>
+              <TouchableOpacity
+                onPress={handleCloseOtpModal}
+                style={{ padding: 4 }}
+              >
+                <X size={24} color="#6B7280" strokeWidth={2} />
+              </TouchableOpacity>
+            </View>
+
+            {/* Message */}
+            <Text style={styles.modalMessage}>
+              We've sent a 6-digit verification code to{'\n'}
+              <Text style={{ fontWeight: '700', color: '#1C1C1E' }}>
+                {user?.email}
+              </Text>
+              {'\n\n'}Please enter the code to confirm account deletion.
+            </Text>
+
+            {/* OTP Input Container */}
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                marginBottom: 20,
+                gap: 8,
+              }}
+            >
+              {otp.map((digit, index) => (
+                <TextInput
+                  key={index}
+                  ref={otpRefs[index]}
+                  style={[
+                    {
+                      flex: 1,
+                      height: 56,
+                      borderWidth: 1.5,
+                      borderColor: otpError ? '#EF4444' : digit ? '#7C3AED' : '#E5E7EB',
+                      borderRadius: 12,
+                      fontSize: 24,
+                      fontWeight: '700',
+                      textAlign: 'center',
+                      backgroundColor: '#F9FAFB',
+                      color: '#1C1C1E',
+                    },
+                  ]}
+                  value={digit}
+                  onChangeText={(value) => handleOtpChange(index, value)}
+                  onKeyPress={({ nativeEvent }) =>
+                    handleOtpKeyPress(index, nativeEvent.key)
+                  }
+                  keyboardType="number-pad"
+                  maxLength={1}
+                  selectTextOnFocus
+                  autoFocus={index === 0 && !otp[0]}
+                />
+              ))}
+            </View>
+
+            {/* Error Message */}
+            {otpError ? (
+              <Text
+                style={{
+                  color: '#EF4444',
+                  fontSize: 14,
+                  marginBottom: 16,
+                  textAlign: 'center',
+                }}
+              >
+                {otpError}
+              </Text>
+            ) : null}
+
+            {/* Resend Code */}
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'center',
+                alignItems: 'center',
+                marginBottom: 24,
+              }}
+            >
+              <Text style={{ fontSize: 14, color: '#6B7280' }}>
+                Didn't receive the code?{' '}
+              </Text>
+              <TouchableOpacity
+                onPress={handleSendOtp}
+                disabled={countdown > 0 || isSendingOtp}
+                style={{ opacity: countdown > 0 || isSendingOtp ? 0.5 : 1 }}
+              >
+                <Text
+                  style={{
+                    fontSize: 14,
+                    fontWeight: '600',
+                    color: '#7C3AED',
+                  }}
+                >
+                  {countdown > 0
+                    ? `Resend in ${countdown}s`
+                    : isSendingOtp
+                    ? 'Sending...'
+                    : 'Resend Code'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Buttons */}
+            <View style={styles.modalButtons}>
+              <TouchableOpacity
+                style={[styles.modalButton, styles.modalButtonCancel]}
+                onPress={handleCloseOtpModal}
+                disabled={isVerifyingOtp}
+              >
+                <Text style={styles.modalButtonCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.modalButton,
+                  styles.modalButtonConfirm,
+                  (otp.some((digit) => !digit) || isVerifyingOtp) &&
+                    styles.modalButtonDisabled,
+                ]}
+                onPress={handleVerifyOtp}
+                disabled={otp.some((digit) => !digit) || isVerifyingOtp}
+              >
+                {isVerifyingOtp ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.modalButtonConfirmText}>Verify</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </View>
   );
 };

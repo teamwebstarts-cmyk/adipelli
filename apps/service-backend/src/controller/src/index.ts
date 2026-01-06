@@ -2,7 +2,7 @@ import express from "express";
 import { router as authRouter } from "./authenticate";
 import { router as sessionRouter } from "./session";
 import { router as passwordResetRouter } from "./passwordReset";
-import { router as emailVerificationRouter } from "./emailVerification";
+import { sendVerificationCode, verifyEmail } from "./emailVerification";
 
 import Authenticator from "../../middleware/src/authenticator";
 import { json } from "../../middleware/src/middlewareFactory";
@@ -34,9 +34,22 @@ router.use(apiLimiter);
 router.use("/auth", authLimiter, authRouter);
 router.use("/session", authLimiter, sessionRouter);
 router.use("/password-reset", passwordResetLimiter, passwordResetRouter);
-router.use("/users", emailVerificationRouter); // Email verification routes (public)
 
-// Self-registration route
+// Email verification routes (public) - MUST be registered as specific routes BEFORE router.use("/users")
+// Express matches routes in order, so these specific POST routes will be matched before the generic router.use
+console.log("[Route Registration] sendVerificationCode type:", typeof sendVerificationCode);
+console.log("[Route Registration] verifyEmail type:", typeof verifyEmail);
+console.log("[Route Registration] Registering /users/send-verification-code");
+router.post("/users/send-verification-code", json(sendVerificationCode));
+console.log("[Route Registration] Registering /users/verify-email");
+router.post("/users/verify-email", json(verifyEmail));
+
+// Test route to verify routing is working
+router.get("/users/test-email-route", (req, res) => {
+  res.json({ message: "Email verification routes are working!", timestamp: new Date().toISOString() });
+});
+
+// Self-registration route - must be before router.use("/users") with userRouter
 router.post("/users", json(registerUser));
 
 // Apply authentication middleware to all protected routes

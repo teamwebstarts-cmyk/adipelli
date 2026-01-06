@@ -4,6 +4,7 @@
   import { authTokenizer } from "../../auth/src/tokenizers";
   import { json } from "../../middleware/src/middlewareFactory";
   import {AuthType, IUser, UserRole } from "@adipeli/shared-types/src/user";
+  import { removeAllUserSessions } from "../../auth/src/sessionManager";
   const crypt = new Crypt();
   const router = express.Router();
 
@@ -328,6 +329,16 @@
       deletionResults.purchases += userPurchaseResult.deletedCount || 0;
 
       // Delete all sessions for this user
+      // First, clear in-memory session store to prevent session conflicts
+      try {
+        await removeAllUserSessions(id);
+        console.log(`[User Deletion] Cleared in-memory sessions for user ${id}`);
+      } catch (sessionError) {
+        console.error(`[User Deletion] Error clearing in-memory sessions:`, sessionError);
+        // Continue with deletion even if in-memory cleanup fails
+      }
+
+      // Then delete from MongoDB
       if (Session) {
         const sessionResult = await Session.deleteMany({ userId: id });
         deletionResults.sessions = sessionResult.deletedCount || 0;

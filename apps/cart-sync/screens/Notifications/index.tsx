@@ -11,6 +11,7 @@ import {
   RefreshControl,
   ActivityIndicator,
 } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import {
   AlertCircle,
   Package,
@@ -275,49 +276,86 @@ const NotificationsScreen = () => {
       }
     };
 
+    // Get gradient colors based on notification type
+    const getGradientColors = (): [string, string, string] => {
+      if (item.icon === "alert") {
+        return item.color === "#EF4444" 
+          ? ["#FEF2F2", "#FEE2E2", "#FECACA"] as [string, string, string]
+          : ["#FFFBEB", "#FEF3C7", "#FDE68A"] as [string, string, string];
+      } else if (item.icon === "package") {
+        return ["#F5F3FF", "#EDE9FE", "#DDD6FE"] as [string, string, string];
+      } else if (item.icon === "trending") {
+        return ["#F0FDF4", "#DCFCE7", "#BBF7D0"] as [string, string, string];
+      }
+      return ["#F5F3FF", "#EDE9FE", "#DDD6FE"] as [string, string, string];
+    };
+
     return (
       <TouchableOpacity
         activeOpacity={0.7}
         onPress={handlePress}
-        style={{ opacity: item.read ? 0.7 : 1 }}
+        style={{ opacity: item.read ? 0.75 : 1 }}
       >
         <Animated.View
           style={[
-            styles.notificationCard,
             {
               transform: [{ translateX: panX }, { scale: scaleAnim }],
               opacity: scaleAnim,
             },
           ]}
         >
-          {!item.read && (
-            <View style={[styles.accentBar, { backgroundColor: item.color }]} />
-          )}
-          <View style={[styles.iconContainer, { backgroundColor: item.bgColor }]}>
-            <IconComponent size={26} color={item.color} strokeWidth={2.5} />
-          </View>
+          <LinearGradient
+            colors={getGradientColors()}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[
+              styles.notificationCard,
+              { borderColor: `${item.color}25`, shadowColor: item.color },
+            ]}
+          >
+            {!item.read && (
+              <View style={[styles.accentBar, { backgroundColor: item.color }]} />
+            )}
+            
+            {/* Decorative circle */}
+            <View style={[styles.decorativeCircle, { backgroundColor: `${item.color}10` }]} />
+            
+            <LinearGradient
+              colors={[item.bgColor, item.bgColor]}
+              style={styles.iconContainer}
+            >
+              <IconComponent size={24} color={item.color} strokeWidth={2.5} />
+            </LinearGradient>
 
-          <View style={styles.contentContainer}>
-            <View style={styles.headerRow}>
-              <Text style={[styles.title, item.read && { fontWeight: "500" }]}>
-                {item.title}
-              </Text>
-              <TouchableOpacity
-                onPress={handleDismiss}
-                style={styles.dismissBtn}
-                activeOpacity={0.6}
-              >
-                <X size={20} color="#9CA3AF" strokeWidth={2.5} />
-              </TouchableOpacity>
+            <View style={styles.contentContainer}>
+              <View style={styles.headerRow}>
+                <View style={styles.titleContainer}>
+                  {!item.read && (
+                    <View style={[styles.unreadDot, { backgroundColor: item.color }]} />
+                  )}
+                  <Text style={[styles.title, item.read && styles.titleRead]}>
+                    {item.title}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  onPress={handleDismiss}
+                  style={styles.dismissBtn}
+                  activeOpacity={0.6}
+                >
+                  <View style={styles.dismissBtnBg}>
+                    <X size={16} color="#6B7280" strokeWidth={2.5} />
+                  </View>
+                </TouchableOpacity>
+              </View>
+              <Text style={styles.message}>{item.message}</Text>
+              <View style={styles.timeRow}>
+                <View
+                  style={[styles.timeDot, { backgroundColor: item.accentColor }]}
+                />
+                <Text style={styles.time}>{item.time}</Text>
+              </View>
             </View>
-            <Text style={styles.message}>{item.message}</Text>
-            <View style={styles.timeRow}>
-              <View
-                style={[styles.timeDot, { backgroundColor: item.accentColor }]}
-              />
-              <Text style={styles.time}>{item.time}</Text>
-            </View>
-          </View>
+          </LinearGradient>
         </Animated.View>
       </TouchableOpacity>
     );
@@ -329,21 +367,41 @@ const NotificationsScreen = () => {
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
 
-      <View style={styles.header}>
+      <LinearGradient
+        colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.header}
+      >
         <View style={styles.headerTop}>
-          <View>
+          <View style={styles.headerLeft}>
             <View style={styles.titleRow}>
               <Text style={styles.headerTitle}>Notifications</Text>
             </View>
-            <Text style={styles.headerSubtitle}>
-              {unreadCount} unread • {notifications.length} total
-            </Text>
+            <View style={styles.headerBadgeRow}>
+              {unreadCount > 0 && (
+                <View style={styles.unreadBadge}>
+                  <Text style={styles.unreadBadgeText}>{unreadCount} New</Text>
+                </View>
+              )}
+              <Text style={styles.headerSubtitle}>
+                {notifications.length} total
+              </Text>
+            </View>
           </View>
-          <TouchableOpacity style={styles.bellContainer} activeOpacity={0.7}>
+          <LinearGradient
+            colors={['rgba(255, 255, 255, 0.25)', 'rgba(255, 255, 255, 0.15)']}
+            style={styles.bellContainer}
+          >
             <Bell size={24} color="#fff" strokeWidth={2.5} />
-          </TouchableOpacity>
+            {unreadCount > 0 && (
+              <View style={styles.bellBadge}>
+                <Text style={styles.bellBadgeText}>{unreadCount}</Text>
+              </View>
+            )}
+          </LinearGradient>
         </View>
-      </View>
+      </LinearGradient>
 
       {isLoading && notifications.length === 0 ? (
         <View style={styles.emptyState}>
@@ -366,9 +424,15 @@ const NotificationsScreen = () => {
         >
           {notifications.length === 0 ? (
             <View style={styles.emptyState}>
-              <View style={styles.emptyIconBg}>
-                <Bell size={64} color="#7C3AED" strokeWidth={1.5} />
-              </View>
+              <LinearGradient
+                colors={['#F5F3FF', '#EDE9FE', '#DDD6FE']}
+                style={styles.emptyIconBg}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+              >
+                <View style={styles.emptyIconGlow} />
+                <Bell size={64} color="#8B5CF6" strokeWidth={2} />
+              </LinearGradient>
               <Text style={styles.emptyText}>All Clear!</Text>
               <Text style={styles.emptySubtext}>
                 You're all caught up! We'll notify you of important updates.

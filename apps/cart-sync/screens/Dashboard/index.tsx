@@ -913,29 +913,63 @@ export default function SellerDashboard() {
           }
           onScrollBeginDrag={() => setSelectedProductDropdown(null)}
         >
-          {/* Inventory Overview - Ultra Compact Grid */}
+          {/* Inventory Overview - Enhanced Stats Grid */}
         <View style={styles.ultraCompactStatsSection}>
           <View style={styles.ultraCompactGrid}>
-            {inventoryStats.map((stat, index) => (
-              <View 
-                key={index}
-                style={[
-                  styles.ultraCompactStatCard,
-                  index % 2 === 0 && styles.ultraCompactStatCardLeft,
-                  index % 2 === 1 && styles.ultraCompactStatCardRight,
-                  index < 2 && styles.ultraCompactStatCardTop,
-                  index >= 2 && styles.ultraCompactStatCardBottom,
-                ]}
-              >
-                <View style={[styles.ultraCompactIconWrapper, { backgroundColor: stat.lightBg }]}>
-                  <Feather name={stat.icon as any} size={isSmallScreen ? 12 : 14} color={stat.color} />
-                </View>
-                <View style={styles.ultraCompactStatInfo}>
-                  <Text style={styles.ultraCompactStatNumber}>{stat.value}</Text>
-                  <Text style={styles.ultraCompactStatLabel} numberOfLines={1}>{stat.label}</Text>
-                </View>
-              </View>
-            ))}
+            {inventoryStats.map((stat, index) => {
+              // Define gradient colors for each stat type based on index and stats values
+              let gradientColors: [string, string, string];
+              if (index === 0) {
+                // Total Products - Purple gradient
+                gradientColors = ['#F5F3FF', '#EDE9FE', '#DDD6FE'];
+              } else if (index === 1) {
+                // Out of Stock - Red or Green based on value
+                gradientColors = stats.outOfStock > 0 
+                  ? ['#FEF2F2', '#FEE2E2', '#FECACA'] as [string, string, string]
+                  : ['#F0FDF4', '#DCFCE7', '#BBF7D0'] as [string, string, string];
+              } else if (index === 2) {
+                // Low Stock - Amber or Green based on value
+                gradientColors = stats.lowStock > 0
+                  ? ['#FFFBEB', '#FEF3C7', '#FDE68A'] as [string, string, string]
+                  : ['#F0FDF4', '#DCFCE7', '#BBF7D0'] as [string, string, string];
+              } else {
+                // Categories - Pink gradient
+                gradientColors = ['#FDF2F8', '#FCE7F3', '#FBCFE8'];
+              }
+              
+              return (
+                <LinearGradient
+                  key={index}
+                  colors={gradientColors}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={[
+                    styles.ultraCompactStatCard,
+                    { 
+                      borderColor: `${stat.color}20`,
+                      shadowColor: stat.color,
+                    },
+                    index % 2 === 0 && styles.ultraCompactStatCardLeft,
+                    index % 2 === 1 && styles.ultraCompactStatCardRight,
+                    index < 2 && styles.ultraCompactStatCardTop,
+                    index >= 2 && styles.ultraCompactStatCardBottom,
+                  ]}
+                >
+                  {/* Decorative circle */}
+                  <View style={[styles.statDecorativeCircle, { backgroundColor: `${stat.color}15` }]} />
+                  
+                  <View style={styles.ultraCompactStatContent}>
+                    <View style={[styles.ultraCompactIconWrapper, { backgroundColor: stat.lightBg }]}>
+                      <Feather name={stat.icon as any} size={isSmallScreen ? 14 : 16} color={stat.color} strokeWidth={2.5} />
+                    </View>
+                    <View style={styles.ultraCompactStatInfo}>
+                      <Text style={[styles.ultraCompactStatNumber, { color: stat.color }]}>{stat.value}</Text>
+                      <Text style={styles.ultraCompactStatLabel} numberOfLines={1}>{stat.label}</Text>
+                    </View>
+                  </View>
+                </LinearGradient>
+              );
+            })}
           </View>
         </View>
 
@@ -943,15 +977,27 @@ export default function SellerDashboard() {
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <View style={styles.sectionTitleRow}>
-              <View style={styles.newBadge}>
-                <Feather name="star" size={12} color="#8B5CF6" />
-                <Text style={styles.newBadgeText}>NEW</Text>
-              </View>
+              <LinearGradient
+                colors={['#8B5CF6', '#7C3AED']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.sectionTitleGradient}
+              >
+                <View style={styles.newBadge}>
+                  <Feather name="star" size={12} color="#FFFFFF" />
+                  <Text style={styles.newBadgeText}>NEW</Text>
+                </View>
+              </LinearGradient>
               <Text style={styles.sectionTitle}>New Products</Text>
             </View>
             {newProducts.length > 4 && (
-              <TouchableOpacity onPress={() => setShowAllProductsModal(true)}>
-                <Text style={styles.viewAllText}>View All →</Text>
+              <TouchableOpacity 
+                style={styles.viewAllButton}
+                onPress={() => setShowAllProductsModal(true)}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.viewAllText}>View All</Text>
+                <Feather name="arrow-right" size={14} color="#8B5CF6" />
               </TouchableOpacity>
             )}
           </View>
@@ -980,12 +1026,13 @@ export default function SellerDashboard() {
                   )}
                   
                   <LinearGradient
-                    colors={['#FAF5FF', '#F3E8FF']}
+                    colors={['#F5F3FF', '#EDE9FE', '#DDD6FE']}
                     style={styles.productImageContainer}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
                   >
-                    <Feather name="box" size={isSmallScreen ? 28 : 32} color="#8B5CF6" />
+                    <View style={styles.productIconGlow} />
+                    <Feather name="box" size={isSmallScreen ? 28 : 32} color="#8B5CF6" strokeWidth={2} />
                   </LinearGradient>
                   
                   <View style={styles.productInfo}>
@@ -1069,21 +1116,30 @@ export default function SellerDashboard() {
 
         {/* Quick Actions */}
         <View style={styles.section}>
-          <Text style={styles.quickSectionTitle}>Quick Actions</Text>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.quickSectionTitle}>Quick Actions</Text>
+          </View>
           
           <TouchableOpacity 
             style={styles.actionCard}
             onPress={() => navigation.navigate("AppTabs", { screen: "inventory" })}
             activeOpacity={0.7}
           >
-            <View style={[styles.actionIcon, { backgroundColor: '#EDE9FE' }]}>
-              <Feather name="package" size={isSmallScreen ? 17 : 20} color="#8B5CF6" />
-            </View>
+            <LinearGradient
+              colors={['#F5F3FF', '#EDE9FE']}
+              style={styles.actionIcon}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+            >
+              <Feather name="package" size={isSmallScreen ? 17 : 20} color="#8B5CF6" strokeWidth={2.5} />
+            </LinearGradient>
             <View style={styles.actionContent}>
               <Text style={styles.actionTitle}>Manage Inventory</Text>
               <Text style={styles.actionSubtitle}>Update stock levels</Text>
             </View>
-            <Feather name="chevron-right" size={18} color="#D1D5DB" />
+            <View style={styles.actionChevron}>
+              <Feather name="chevron-right" size={18} color="#8B5CF6" />
+            </View>
           </TouchableOpacity>
 
           <TouchableOpacity 
@@ -1091,14 +1147,21 @@ export default function SellerDashboard() {
             onPress={() => navigation.navigate("AppTabs", { screen: "cart" })}
             activeOpacity={0.7}
           >
-            <View style={[styles.actionIcon, { backgroundColor: '#DBEAFE' }]}>
-              <Feather name="shopping-cart" size={isSmallScreen ? 17 : 20} color="#3B82F6" />
-            </View>
+            <LinearGradient
+              colors={['#EFF6FF', '#DBEAFE']}
+              style={styles.actionIcon}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+            >
+              <Feather name="shopping-cart" size={isSmallScreen ? 17 : 20} color="#3B82F6" strokeWidth={2.5} />
+            </LinearGradient>
             <View style={styles.actionContent}>
               <Text style={styles.actionTitle}>Manage Cart</Text>
               <Text style={styles.actionSubtitle}>View active carts</Text>
             </View>
-            <Feather name="chevron-right" size={18} color="#D1D5DB" />
+            <View style={styles.actionChevron}>
+              <Feather name="chevron-right" size={18} color="#3B82F6" />
+            </View>
           </TouchableOpacity>
 
           <TouchableOpacity 
@@ -1106,14 +1169,21 @@ export default function SellerDashboard() {
             onPress={() => navigation.navigate("AppTabs", { screen: "purchase-history" })}
             activeOpacity={0.7}
           >
-            <View style={[styles.actionIcon, { backgroundColor: '#FCE7F3' }]}>
-              <Feather name="trending-up" size={isSmallScreen ? 17 : 20} color="#EC4899" />
-            </View>
+            <LinearGradient
+              colors={['#FDF2F8', '#FCE7F3']}
+              style={styles.actionIcon}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+            >
+              <Feather name="trending-up" size={isSmallScreen ? 17 : 20} color="#EC4899" strokeWidth={2.5} />
+            </LinearGradient>
             <View style={styles.actionContent}>
               <Text style={styles.actionTitle}>View Purchases</Text>
               <Text style={styles.actionSubtitle}>Track order history</Text>
             </View>
-            <Feather name="chevron-right" size={18} color="#D1D5DB" />
+            <View style={styles.actionChevron}>
+              <Feather name="chevron-right" size={18} color="#EC4899" />
+            </View>
           </TouchableOpacity>
         </View>
 

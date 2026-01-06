@@ -1,5 +1,5 @@
 import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, StatusBar, Platform, ActivityIndicator, Alert, Modal, RefreshControl, AppState, AppStateStatus } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, StatusBar, Platform, ActivityIndicator, Alert, Modal, RefreshControl, AppState, AppStateStatus, Dimensions } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { Plus, Minus, ShoppingCart, Check, X, AlertCircle, ArrowLeft, Search, Package, Clock, Grid3x3, List, ChevronRight, TrendingUp, Filter } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -12,6 +12,8 @@ import { useAuth } from '../../hooks/useAuth';
 import { LoadingScreen } from '../../components/LoadingScreen';
 
 const STATUSBAR_HEIGHT = Platform.OS === 'ios' ? 44 : StatusBar.currentHeight || 0;
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const isSmallScreen = SCREEN_WIDTH < 375;
 
 const SelfCartSystem = () => {
   const navigation = useNavigation();
@@ -127,9 +129,10 @@ const SelfCartSystem = () => {
   // Fetch ALL products from product service (not just inventory)
   const fetchAllProducts = useCallback(async (isRefresh: boolean = false) => {
     try {
+      // Only show loading on initial load (when no products), use refresh for pull-to-refresh
       if (isRefresh) {
         setIsRefreshing(true);
-      } else {
+      } else if (allProducts.length === 0) {
         setIsLoading(true);
       }
       setError(null);
@@ -589,8 +592,33 @@ const SelfCartSystem = () => {
     isAddingToCartRef.current = true;
     const savedScrollY = scrollPositionRef.current;
     
+    // Optimistic UI update - update immediately
+    const existingItem = cartItems.find(i => i.productId === item.productId);
+    const productId = item.productId;
+    
+    if (!productId) {
+      Alert.alert('Error', 'Product ID is required');
+      return;
+    }
+
+    // Update UI immediately (optimistic update)
+    if (existingItem && existingItem.productId) {
+      const newQuantity = existingItem.quantity + 1;
+      const updatedItems = cartItems.map(i => 
+        i.productId === item.productId ? { ...i, quantity: newQuantity } : i
+      );
+      setCartItems(updatedItems);
+    } else {
+      const newItems = [...cartItems, { 
+        ...item, 
+        quantity: 1, 
+        productId: productId,
+        id: productId
+      }];
+      setCartItems(newItems);
+    }
+    
     try {
-      setIsLoading(true);
       setError(null);
 
       // Get or create cart for this storeId/ownerId combination
@@ -642,50 +670,46 @@ const SelfCartSystem = () => {
         }
       }
 
-      // Check if item already exists in cart (by product ID)
-      const existingItem = cartItems.find(i => i.productId === item.productId);
-      
-      // Use the productId directly from inventory product
-      const productId = item.productId;
-      if (!productId) {
-        throw new Error('Product ID is required');
-      }
-      console.log(`[Cart] Using productId for item:`, productId);
-
+      // Sync with backend (non-blocking, fire and forget)
       if (existingItem && existingItem.productId) {
-        // Item exists in cart - update quantity via API using the existing productId
         const newQuantity = existingItem.quantity + 1;
-        console.log('[Cart] Updating existing item:', existingItem.productId, 'new qty:', newQuantity);
-        await cartService.updateItem(cartId, existingItem.productId, {
+        console.log('[Cart] Syncing existing item update:', existingItem.productId, 'new qty:', newQuantity);
+        cartService.updateItem(cartId, existingItem.productId, {
           qty: newQuantity
+        }).then(() => {
+          // Save to storage after successful API call
+          const updatedItems = cartItems.map(i => 
+            i.productId === item.productId ? { ...i, quantity: newQuantity } : i
+          );
+          saveCartToStorage(updatedItems, cartId);
+          console.log('[Cart] Item quantity synced successfully');
+        }).catch((err: any) => {
+          console.error('[Cart] Error syncing item update:', err);
+          setError(err?.response?.data?.message || err?.message || 'Failed to sync cart');
         });
-        // Update local state
-        const updatedItems = cartItems.map(i => 
-          i.productId === item.productId ? { ...i, quantity: newQuantity } : i
-        );
-        setCartItems(updatedItems);
-        // Save to storage immediately with updated items
-        await saveCartToStorage(updatedItems, cartId);
-        console.log('[Cart] Item quantity updated successfully');
       } else {
         // Add new item via API
-        console.log('[Cart] Adding new item with productId:', productId);
-        await cartService.addItem(cartId, {
+        console.log('[Cart] Syncing new item with productId:', productId);
+        cartService.addItem(cartId, {
           productId: productId,
           qty: 1,
           status: CartItemStatus.PENDING
+        }).then(() => {
+          // Save to storage after successful API call
+          const newItems = [...cartItems, { 
+            ...item, 
+            quantity: 1, 
+            productId: productId,
+            id: productId
+          }];
+          saveCartToStorage(newItems, cartId);
+          console.log('[Cart] Item synced successfully, total items:', newItems.length);
+        }).catch((err: any) => {
+          console.error('[Cart] Error syncing new item:', err);
+          setError(err?.response?.data?.message || err?.message || 'Failed to sync cart');
+          // Revert optimistic update on error
+          setCartItems(cartItems.filter(i => i.productId !== productId));
         });
-        // Update local state with the productId
-        const newItems = [...cartItems, { 
-          ...item, 
-          quantity: 1, 
-          productId: productId,
-          id: productId // Use productId as id for consistency
-        }];
-        setCartItems(newItems);
-        // Save to storage immediately with new items
-        await saveCartToStorage(newItems, cartId);
-        console.log('[Cart] Item added successfully, total items:', newItems.length);
       }
       
       // Restore scroll position after state update
@@ -698,12 +722,28 @@ const SelfCartSystem = () => {
         }
         isAddingToCartRef.current = false;
       }, 50);
+      // Restore scroll position after state update
+      setTimeout(() => {
+        if (scrollViewRef.current && savedScrollY > 0) {
+          scrollViewRef.current.scrollTo({
+            y: savedScrollY,
+            animated: false
+          });
+        }
+        isAddingToCartRef.current = false;
+      }, 50);
     } catch (err: any) {
-      console.error('[Cart] Error adding to cart:', err);
-      console.error('[Cart] Error details:', err?.response?.data || err?.message);
+      console.error('[Cart] Error in addToCart:', err);
       const errorMessage = err?.response?.data?.message || err?.message || 'Failed to add item to cart';
       setError(errorMessage);
-      Alert.alert('Error', errorMessage);
+      // Revert optimistic update on error
+      if (existingItem) {
+        setCartItems(cartItems.map(i => 
+          i.productId === item.productId ? { ...i, quantity: existingItem.quantity } : i
+        ));
+      } else {
+        setCartItems(cartItems.filter(i => i.productId !== productId));
+      }
       
       // Restore scroll position even on error
       setTimeout(() => {
@@ -715,99 +755,101 @@ const SelfCartSystem = () => {
         }
         isAddingToCartRef.current = false;
       }, 50);
-    } finally {
-      setIsLoading(false);
     }
   };
 
   const updateCartQuantity = async (productId: string, delta: number) => {
-    try {
-      setIsLoading(true);
-      setError(null);
+    setError(null);
 
-      const item = cartItems.find(i => i.productId === productId || i.id === productId);
-      if (!item || !currentCartId || !item.productId) {
-        // Update local state only if no cart ID
-        setCartItems(cartItems.map(cartItem => {
-          if (cartItem.productId === productId || cartItem.id === productId) {
-            const newQuantity = Math.max(0, cartItem.quantity + delta);
-            return newQuantity === 0 ? null : { ...cartItem, quantity: newQuantity };
-          }
-          return cartItem;
-        }).filter(Boolean));
-        return;
-      }
+    const item = cartItems.find(i => i.productId === productId || i.id === productId);
+    if (!item) {
+      return;
+    }
 
-      const newQuantity = Math.max(0, item.quantity + delta);
+    // Save previous state for potential revert
+    const previousItems = [...cartItems];
+    const previousQuantity = item.quantity;
+
+    // Optimistic UI update - update immediately
+    const newQuantity = Math.max(0, item.quantity + delta);
+    
+    if (newQuantity === 0) {
+      // Remove item immediately from UI
+      const filteredItems = cartItems.filter(cartItem => cartItem.productId !== productId && cartItem.id !== productId);
+      setCartItems(filteredItems);
       
-      if (newQuantity === 0) {
-        // Remove item via API
-        await cartService.removeItem(currentCartId, item.productId);
-        const filteredItems = cartItems.filter(cartItem => cartItem.productId !== productId && cartItem.id !== productId);
-        setCartItems(filteredItems);
-        // Save to storage immediately
-        await saveCartToStorage(filteredItems, currentCartId);
-      } else {
-        // Update quantity via API
-        await cartService.updateItem(currentCartId, item.productId, {
-          qty: newQuantity
-        });
-        const updatedItems = cartItems.map(cartItem => 
-          (cartItem.productId === productId || cartItem.id === productId) ? { ...cartItem, quantity: newQuantity } : cartItem
-        );
-        setCartItems(updatedItems);
-        // Save to storage immediately
-        await saveCartToStorage(updatedItems, currentCartId);
+      // Sync with backend (non-blocking)
+      if (currentCartId && item.productId) {
+        cartService.removeItem(currentCartId, item.productId)
+          .then(() => saveCartToStorage(filteredItems, currentCartId))
+          .catch((err: any) => {
+            console.error('Error removing item:', err);
+            setError(err?.response?.data?.message || err?.message || 'Failed to remove item');
+            // Revert optimistic update on error
+            setCartItems(previousItems);
+          });
       }
-    } catch (err: any) {
-      console.error('Error updating cart quantity:', err);
-      setError(err?.response?.data?.message || err?.message || 'Failed to update cart');
-      // Update local state anyway
-      setCartItems(cartItems.map(cartItem => {
-        if (cartItem.productId === productId || cartItem.id === productId) {
-          const newQuantity = Math.max(0, cartItem.quantity + delta);
-          return newQuantity === 0 ? null : { ...cartItem, quantity: newQuantity };
-        }
-        return cartItem;
-      }).filter(Boolean));
-    } finally {
-      setIsLoading(false);
+    } else {
+      // Update quantity immediately in UI
+      const updatedItems = cartItems.map(cartItem => 
+        (cartItem.productId === productId || cartItem.id === productId) ? { ...cartItem, quantity: newQuantity } : cartItem
+      );
+      setCartItems(updatedItems);
+      
+      // Sync with backend (non-blocking)
+      if (currentCartId && item.productId) {
+        cartService.updateItem(currentCartId, item.productId, {
+          qty: newQuantity
+        })
+          .then(() => saveCartToStorage(updatedItems, currentCartId))
+          .catch((err: any) => {
+            console.error('Error updating quantity:', err);
+            setError(err?.response?.data?.message || err?.message || 'Failed to update cart');
+            // Revert optimistic update on error
+            setCartItems(previousItems);
+          });
+      }
     }
   };
 
   const removeFromCart = async (productId: string) => {
-    try {
-      setIsLoading(true);
-      setError(null);
+    setError(null);
 
-      const item = cartItems.find(i => i.productId === productId || i.id === productId);
-      if (currentCartId && item?.productId) {
-        await cartService.removeItem(currentCartId, item.productId);
-      }
-      const filteredItems = cartItems.filter(cartItem => cartItem.productId !== productId && cartItem.id !== productId);
-      setCartItems(filteredItems);
-      // Save to storage immediately
-      await saveCartToStorage(filteredItems, currentCartId);
-    } catch (err: any) {
-      console.error('Error removing from cart:', err);
-      setError(err?.response?.data?.message || err?.message || 'Failed to remove item');
-      // Still remove from local state
-      setCartItems(cartItems.filter(cartItem => cartItem.productId !== productId && cartItem.id !== productId));
-    } finally {
-      setIsLoading(false);
+    const item = cartItems.find(i => i.productId === productId || i.id === productId);
+    
+    // Save previous state for potential revert
+    const previousItems = [...cartItems];
+    
+    // Optimistic UI update - remove immediately
+    const filteredItems = cartItems.filter(cartItem => cartItem.productId !== productId && cartItem.id !== productId);
+    setCartItems(filteredItems);
+    
+    // Sync with backend (non-blocking)
+    if (currentCartId && item?.productId) {
+      cartService.removeItem(currentCartId, item.productId)
+        .then(() => saveCartToStorage(filteredItems, currentCartId))
+        .catch((err: any) => {
+          console.error('Error removing from cart:', err);
+          setError(err?.response?.data?.message || err?.message || 'Failed to remove item');
+          // Revert optimistic update on error
+          setCartItems(previousItems);
+        });
+    } else {
+      // Save to storage immediately if no backend cart
+      saveCartToStorage(filteredItems, currentCartId).catch((err: any) => {
+        console.error('Error saving to storage:', err);
+      });
     }
   };
 
   const startShopping = async () => {
-    try {
-      setIsLoading(true);
-      setError(null);
+    if (!user?._id || !store?._id) {
+      Alert.alert('Error', 'Please log in and ensure you have a store set up.');
+      return;
+    }
 
-      if (!user?._id || !store?._id) {
-        Alert.alert('Error', 'Please log in and ensure you have a store set up.');
-        setIsLoading(false);
-        return;
-      }
+    try {
+      setError(null);
 
       // Ensure cart exists - get or create for this storeId/ownerId
       let cartId = currentCartId;
@@ -891,8 +933,6 @@ const SelfCartSystem = () => {
       console.error('Error starting shopping:', err);
       setError(err?.response?.data?.message || err?.message || 'Failed to start shopping');
       Alert.alert('Error', err?.response?.data?.message || err?.message || 'Failed to start shopping');
-    } finally {
-      setIsLoading(false);
     }
   };
 
@@ -1218,7 +1258,7 @@ const SelfCartSystem = () => {
   };
 
   // Cart Modal Component
-  // Full Screen Cart View
+  // Full Screen Cart View (Enhanced)
   const CartViewScreen = () => {
     const totalItems = getTotalCartItems();
     const totalProducts = cartItems.length;
@@ -1230,20 +1270,19 @@ const SelfCartSystem = () => {
         
         {/* Header - Matching Dashboard/Inventory style */}
         <View style={styles.header}>
-          <View style={styles.headerContent}>
-            <View style={styles.headerLeft}>
-              <TouchableOpacity 
-                style={styles.headerBackButton}
-                onPress={() => setShowCartView(false)}
-              >
-                <ArrowLeft color="#FFFFFF" size={24} strokeWidth={2.5} />
-              </TouchableOpacity>
-              <View>
-                <Text style={styles.headerTitle}>Shopping Cart</Text>
-                <Text style={styles.headerSubtitle}>
-                  {totalProducts} product{totalProducts !== 1 ? 's' : ''} • {totalItems} item{totalItems !== 1 ? 's' : ''}
-                </Text>
-              </View>
+          <View style={[styles.headerLeft, { flexDirection: 'row', alignItems: 'center' }]}>
+            <TouchableOpacity 
+              style={styles.headerBackButton}
+              onPress={() => setShowCartView(false)}
+              activeOpacity={0.7}
+            >
+              <ArrowLeft color="#FFFFFF" size={isSmallScreen ? 18 : 20} strokeWidth={2.5} />
+            </TouchableOpacity>
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={styles.headerTitle}>Shopping Cart</Text>
+              <Text style={styles.headerSubtitle}>
+                {totalProducts} product{totalProducts !== 1 ? 's' : ''} • {totalItems} item{totalItems !== 1 ? 's' : ''}
+              </Text>
             </View>
           </View>
         </View>
@@ -1260,11 +1299,11 @@ const SelfCartSystem = () => {
 
         {cartItems.length > 0 ? (
           <>
-            {/* Cart Summary Cards - Compact */}
+            {/* Cart Summary Cards - Enhanced */}
             <View style={styles.cartSummaryContainer}>
               <View style={styles.cartSummaryCard}>
                 <View style={[styles.cartSummaryIcon, { backgroundColor: '#EDE9FE' }]}>
-                  <Package color="#8B5CF6" size={18} />
+                  <Package color="#8B5CF6" size={isSmallScreen ? 18 : 20} strokeWidth={2.5} />
                 </View>
                 <Text style={styles.cartSummaryNumber}>{totalItems}</Text>
                 <Text style={styles.cartSummaryLabel}>Total Items</Text>
@@ -1272,7 +1311,7 @@ const SelfCartSystem = () => {
               
               <View style={styles.cartSummaryCard}>
                 <View style={[styles.cartSummaryIcon, { backgroundColor: '#D1FAE5' }]}>
-                  <Grid3x3 color="#10B981" size={18} />
+                  <Grid3x3 color="#10B981" size={isSmallScreen ? 18 : 20} strokeWidth={2.5} />
                 </View>
                 <Text style={styles.cartSummaryNumber}>{totalProducts}</Text>
                 <Text style={styles.cartSummaryLabel}>Products</Text>
@@ -1280,7 +1319,7 @@ const SelfCartSystem = () => {
 
               <View style={styles.cartSummaryCard}>
                 <View style={[styles.cartSummaryIcon, { backgroundColor: '#FEE2E2' }]}>
-                  <TrendingUp color="#EF4444" size={18} />
+                  <TrendingUp color="#EF4444" size={isSmallScreen ? 18 : 20} strokeWidth={2.5} />
                 </View>
                 <Text style={styles.cartSummaryNumber}>${subtotal.toFixed(2)}</Text>
                 <Text style={styles.cartSummaryLabel}>Subtotal</Text>
@@ -1304,28 +1343,29 @@ const SelfCartSystem = () => {
                 />
               }
             >
-              {/* Cart Items - Compact Design */}
+              {/* Cart Items - Enhanced Design */}
               {cartItems.map((item) => (
                 <View key={item.id} style={styles.cartItemNew}>
                   <View style={styles.cartItemHeader}>
                     <View style={styles.cartItemIconContainer}>
-                      <Package color="#8B5CF6" size={20} />
+                      <Package color="#8B5CF6" size={isSmallScreen ? 22 : 24} strokeWidth={2.5} />
                     </View>
                     <View style={styles.cartItemInfo}>
-                      <Text style={styles.cartItemNameNew}>{item.name}</Text>
-                      <Text style={styles.cartItemCategory}>{item.category}</Text>
+                      <Text style={styles.cartItemNameNew} numberOfLines={2}>{item.name}</Text>
+                      <Text style={styles.cartItemCategory}>{item.category || 'Uncategorized'}</Text>
                     </View>
                     <TouchableOpacity 
                       onPress={() => removeFromCart(item.productId || item.id)}
                       style={styles.cartRemoveButton}
+                      activeOpacity={0.7}
                     >
-                      <X color="#EF4444" size={18} />
+                      <X color="#EF4444" size={isSmallScreen ? 16 : 18} strokeWidth={2.5} />
                     </TouchableOpacity>
                   </View>
 
                   <View style={styles.cartItemFooter}>
                     <View style={styles.cartPriceContainer}>
-                      <Text style={styles.cartPriceLabel}>${item.price}</Text>
+                      <Text style={styles.cartPriceLabel}>${item.price.toFixed(2)}</Text>
                       <Text style={styles.cartPerUnit}>per unit</Text>
                     </View>
 
@@ -1333,15 +1373,17 @@ const SelfCartSystem = () => {
                       <TouchableOpacity 
                         onPress={() => updateCartQuantity(item.productId || item.id, -1)}
                         style={styles.cartQuantityButton}
+                        activeOpacity={0.7}
                       >
-                        <Minus color="#8B5CF6" size={16} />
+                        <Minus color="#8B5CF6" size={isSmallScreen ? 14 : 16} strokeWidth={2.5} />
                       </TouchableOpacity>
                       <Text style={styles.cartQuantityText}>{item.quantity}</Text>
                       <TouchableOpacity 
                         onPress={() => updateCartQuantity(item.productId || item.id, 1)}
                         style={styles.cartQuantityButton}
+                        activeOpacity={0.7}
                       >
-                        <Plus color="#8B5CF6" size={16} />
+                        <Plus color="#8B5CF6" size={isSmallScreen ? 14 : 16} strokeWidth={2.5} />
                       </TouchableOpacity>
                     </View>
 
@@ -1354,27 +1396,18 @@ const SelfCartSystem = () => {
               ))}
             </ScrollView>
 
-            {/* Fixed Bottom Button */}
+            {/* Fixed Bottom Button - Enhanced */}
             <View style={styles.cartFooter}>
               <TouchableOpacity 
-                style={[styles.startShoppingBtn, isLoading && { opacity: 0.6 }]}
+                style={styles.startShoppingBtn}
                 onPress={startShopping}
-                disabled={isLoading}
+                activeOpacity={0.85}
               >
                 <View style={styles.startShoppingBtnContent}>
-                  {isLoading ? (
-                    <>
-                      <ActivityIndicator size="small" color="#FFF" style={{ marginRight: 8 }} />
-                      <Text style={styles.startShoppingBtnText}>Creating Cart...</Text>
-                    </>
-                  ) : (
-                    <>
-                      <Text style={styles.startShoppingBtnText}>Start Shopping</Text>
-                      <Text style={styles.startShoppingBtnSubtext}>{totalProducts} products ready</Text>
-                    </>
-                  )}
+                  <Text style={styles.startShoppingBtnText}>Start Shopping</Text>
+                  <Text style={styles.startShoppingBtnSubtext}>{totalProducts} products ready</Text>
                 </View>
-                {!isLoading && <ChevronRight color="#FFF" size={24} />}
+                <ChevronRight color="#FFF" size={isSmallScreen ? 22 : 24} strokeWidth={2.5} />
               </TouchableOpacity>
             </View>
           </>
@@ -1429,35 +1462,7 @@ const SelfCartSystem = () => {
 
   // Create Cart Screen
   const CreateCartScreen = () => {
-  
-
-    // Show loading state while auth is loading
-    if (authLoading) {
-      return (
-        <View style={styles.container}>
-          <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
-          <View style={styles.header}>
-            <View style={styles.headerContent}>
-              <View style={styles.headerLeft}>
-                <Text style={styles.headerTitle}>Self Cart</Text>
-                <Text style={styles.headerSubtitle}>Loading cart...</Text>
-              </View>
-            </View>
-          </View>
-          <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
-            <ActivityIndicator size="large" color="#7C3AED" />
-            <Text style={[styles.emptyStateTitle, { marginTop: 16 }]}>
-              Loading cart...
-            </Text>
-            <Text style={styles.emptyStateSubtitle}>
-              Please wait while we load your cart information.
-            </Text>
-          </View>
-        </View>
-      );
-    }
-
-    // Show loading state while auth is being checked
+    // Show loading state only on initial auth load (consistent with Dashboard)
     if (authLoading) {
       return <LoadingScreen message="Loading cart..." />;
     }
@@ -1494,30 +1499,35 @@ const SelfCartSystem = () => {
       <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
         
-        {/* Header */}
+        {/* Header - Consistent with Dashboard/Inventory */}
         <View style={styles.header}>
-          <View style={styles.headerContent}>
-            <View>
-              <Text style={styles.headerTitle}>Self Cart</Text>
-              <Text style={styles.headerSubtitle}>
-                {isLoading && allProducts.length === 0 
-                  ? 'Loading products...' 
-                  : `${allProducts.length} products available`}
-              </Text>
-            </View>
+          <View style={styles.headerLeft}>
+            <Text style={styles.headerTitle}>Self Cart</Text>
+            <Text style={styles.headerSubtitle}>
+              {allProducts.length} products available
+            </Text>
+          </View>
+          <View style={styles.headerRight}>
             <TouchableOpacity 
-            style={styles.quickActionButton}
-            onPress={handleClearSearch}
-          >
-            <Package color="#FFF" size={24} />
-          </TouchableOpacity>
+              style={styles.headerButton}
+              onPress={handleClearSearch}
+            >
+              <Package color="#FFF" size={isSmallScreen ? 18 : 20} strokeWidth={2.5} />
+            </TouchableOpacity>
           </View>
         </View>
 
-      {/* Search and Filter Bar - Outside ScrollView to prevent re-renders */}
+        {/* Show full screen loader only on initial load when no products (consistent with Dashboard) */}
+        {isLoading && !isRefreshing && allProducts.length === 0 ? (
+          <View style={styles.loadingOverlay}>
+            <LoadingScreen message="Loading products..." />
+          </View>
+        ) : (
+          <>
+      {/* Search and Filter Bar - Consistent with Inventory */}
       <View style={styles.searchSection} collapsable={false}>
         <View style={styles.searchContainer} collapsable={false}>
-          <Search color="#9CA3AF" size={20} />
+          <Search color="#9CA3AF" size={isSmallScreen ? 18 : 20} />
           <TextInput
             style={styles.searchInput}
             placeholder="Search products or SKU..."
@@ -1536,7 +1546,7 @@ const SelfCartSystem = () => {
             style={styles.filterButton}
             onPress={() => setFilterVisible(true)}
           >
-            <Filter color="#7C3AED" size={20} />
+            <Filter color="#7C3AED" size={isSmallScreen ? 18 : 20} />
             <Text style={styles.filterButtonText}>Filters</Text>
             {(selectedCategory !== 'All' || selectedStatus !== 'All') && (
               <View style={styles.filterBadge}>
@@ -1550,13 +1560,13 @@ const SelfCartSystem = () => {
               style={[styles.viewButton, viewMode === 'grid' && styles.viewButtonActive]}
               onPress={() => setViewMode('grid')}
             >
-              <Grid3x3 color={viewMode === 'grid' ? '#FFFFFF' : '#6B7280'} size={20} />
+              <Grid3x3 color={viewMode === 'grid' ? '#FFFFFF' : '#6B7280'} size={isSmallScreen ? 18 : 20} />
             </TouchableOpacity>
             <TouchableOpacity 
               style={[styles.viewButton, viewMode === 'list' && styles.viewButtonActive]}
               onPress={() => setViewMode('list')}
             >
-              <List color={viewMode === 'list' ? '#FFFFFF' : '#6B7280'} size={20} />
+              <List color={viewMode === 'list' ? '#FFFFFF' : '#6B7280'} size={isSmallScreen ? 18 : 20} />
             </TouchableOpacity>
           </View>
         </View>
@@ -1585,94 +1595,85 @@ const SelfCartSystem = () => {
           />
         }
       >
-        {/* Catalog Section */}
+        {/* Catalog Section - Consistent with Inventory */}
         <View style={styles.section}>
           <Text style={styles.catalogTitle}>Available Products</Text>
           
-          {/* Loading State */}
-          {isLoading && allProducts.length === 0 ? (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color="#7C3AED" />
-              <Text style={styles.loadingText}>Loading products...</Text>
-            </View>
-          ) : availableProducts.length === 0 && allProducts.length === 0 ? (
+          {/* Empty State */}
+          {availableProducts.length === 0 && allProducts.length === 0 && !isLoading ? (
             <View style={styles.emptyState}>
-              <Package color="#9CA3AF" size={48} />
+              <View style={styles.emptyStateIconContainer}>
+                <Package color="#9CA3AF" size={isSmallScreen ? 48 : 56} />
+              </View>
               <Text style={styles.emptyStateTitle}>No Products Available</Text>
               <Text style={styles.emptyStateSubtitle}>
-                No products found in the catalog
+                No products found in the catalog. Please check back later.
               </Text>
             </View>
-          ) : availableProducts.length === 0 ? (
+          ) : availableProducts.length === 0 && !isLoading ? (
             <View style={styles.emptyState}>
-              <Package color="#9CA3AF" size={48} />
+              <View style={styles.emptyStateIconContainer}>
+                <Search color="#9CA3AF" size={isSmallScreen ? 48 : 56} />
+              </View>
               <Text style={styles.emptyStateTitle}>No Products Found</Text>
               <Text style={styles.emptyStateSubtitle}>
-                Try adjusting your filters or search query
+                Try adjusting your filters or search query to find products.
               </Text>
             </View>
           ) : (
             <>
-              {/* Grid View */}
+              {/* Grid View - Enhanced styling */}
               {viewMode === 'grid' && (
                 <View style={styles.catalogGrid}>
                   {availableProducts.map(item => (
                     <View key={item.productId || item.id} style={styles.productCardGrid}>
                       <View style={styles.productImagePlaceholder}>
-                        <Text style={{ fontSize: 48 }}>📦</Text>
+                        <Text style={{ fontSize: isSmallScreen ? 40 : 48 }}>📦</Text>
                       </View>
                       <View style={styles.productInfo}>
                         <Text style={styles.productName} numberOfLines={2}>{item.name}</Text>
                         <Text style={styles.productCategory}>{item.category || 'Uncategorized'}</Text>
                         <View style={styles.productFooter}>
-                          <Text style={styles.productPrice}>${item.price || 0}</Text>
-                          <TouchableOpacity 
+                          <View style={styles.productPriceContainer}>
+                            <Text style={styles.productPrice}>${item.price || 0}</Text>
+                          </View>
+                          <TouchableOpacity
                             style={styles.addToCartBtn}
                             onPress={() => addToCart(item)}
-                            disabled={isLoading}
+                            activeOpacity={0.7}
                           >
-                            <Plus color="#FFF" size={18} />
+                            <Plus color="#FFF" size={isSmallScreen ? 16 : 18} strokeWidth={2.5} />
                           </TouchableOpacity>
                         </View>
-                        {/* {item.quantity !== undefined && (
-                          <Text style={styles.stockInfo}>
-                            Stock: {item.quantity} {item.status === 'low_stock' && '⚠️'}
-                          </Text>
-                        )} */}
                       </View>
                     </View>
                   ))}
                 </View>
               )}
               
-              {/* List View */}
+              {/* List View - Enhanced styling */}
               {viewMode === 'list' && (
                 <View style={styles.catalogList}>
                   {availableProducts.map(item => (
                     <View key={item.productId || item.id} style={styles.productCardList}>
                       <View style={styles.productImagePlaceholderList}>
-                        <Text style={{ fontSize: 40 }}>📦</Text>
+                        <Text style={{ fontSize: isSmallScreen ? 36 : 40 }}>📦</Text>
                       </View>
                       <View style={styles.productInfoList}>
-                        <Text style={styles.productNameList}>{item.name}</Text>
-                        <Text style={styles.productCategoryList}>
+                        <Text style={styles.productNameList} numberOfLines={2}>{item.name}</Text>
+                        <Text style={styles.productCategoryList} numberOfLines={1}>
                           {item.category || 'Uncategorized'} {item.sku && `• ${item.sku}`}
                         </Text>
                         <Text style={styles.productPriceList}>${item.price || 0}</Text>
-                        {/* {item.quantity !== undefined && (
-                          <Text style={styles.stockInfoList}>
-                            Stock: {item.quantity} {item.status === 'low_stock' && '⚠️ Low Stock'}
-                          </Text>
-                        )} */}
-                      
                       </View>
                       
                       <TouchableOpacity 
-                        style={[styles.addToCartBtnList, (isLoading || item.status === 'out_of_stock') && { opacity: 0.5 }]}
+                        style={[styles.addToCartBtnList, item.status === 'out_of_stock' && styles.addToCartBtnDisabled]}
                         onPress={() => addToCart(item)}
-                        disabled={isLoading}
+                        disabled={item.status === 'out_of_stock'}
+                        activeOpacity={0.7}
                       >
-                        <Plus color="#FFF" size={20} />
+                        <Plus color="#FFF" size={isSmallScreen ? 18 : 20} strokeWidth={2.5} />
                       </TouchableOpacity>
                     </View>
                   ))}
@@ -1682,26 +1683,26 @@ const SelfCartSystem = () => {
           )}
 
         </View>
-
-        <View style={{ height: 100 }} />
       </ScrollView>
 
-      {/* Floating Cart Button */}
-      <TouchableOpacity 
-        style={styles.floatingCartButton}
-        onPress={() => setShowCartView(true)}
-        activeOpacity={0.9}
-      >
-        <ShoppingCart color="#FFF" size={28} strokeWidth={2.5} />
-        {cartItems.length > 0 && (
+      {/* Floating Cart Button - Enhanced styling */}
+      {cartItems.length > 0 && (
+        <TouchableOpacity 
+          style={styles.floatingCartButton}
+          onPress={() => setShowCartView(true)}
+          activeOpacity={0.85}
+        >
+          <ShoppingCart color="#FFF" size={isSmallScreen ? 26 : 28} strokeWidth={2.5} />
           <View style={styles.floatingCartBadge}>
             <Text style={styles.floatingCartBadgeText}>{getTotalCartItems()}</Text>
           </View>
-        )}
-      </TouchableOpacity>
+        </TouchableOpacity>
+      )}
+        </>
+      )}
     </View>
-    );
-  };
+  );
+};
 
   // Shopping Mode Screen
   const ShoppingModeScreen = () => {
@@ -1727,19 +1728,22 @@ const SelfCartSystem = () => {
         
         {/* Header */}
         <View style={styles.header}>
-          <View style={styles.headerContent}>
+          <View style={[styles.headerLeft, { flexDirection: 'row', alignItems: 'center' }]}>
             <TouchableOpacity 
-              style={styles.backButton}
+              style={styles.headerBackButton}
               onPress={() => {
                 // Reset shopping mode flag when leaving shopping mode
                 isInShoppingModeRef.current = false;
                 setCurrentScreen('create');
               }}
             >
-              <ArrowLeft color="#FFF" size={24} />
+              <ArrowLeft color="#FFFFFF" size={18} strokeWidth={2} />
             </TouchableOpacity>
-            <View style={styles.headerLeft}>
+            <View style={{ flex: 1, marginLeft: 12 }}>
               <Text style={styles.headerTitle}>Shopping Mode</Text>
+              <Text style={styles.headerSubtitle}>
+                {checkedItems}/{shoppingItems.length} checked • {totalItems} collected
+              </Text>
             </View>
           </View>
           
@@ -1748,7 +1752,6 @@ const SelfCartSystem = () => {
             <View style={styles.progressBar}>
               <View style={[styles.progressFill, { width: `${progress}%` }]} />
             </View>
-            <Text style={styles.progressText}>{checkedItems}/{shoppingItems.length} checked • {totalItems} collected</Text>
           </View>
         </View>
 

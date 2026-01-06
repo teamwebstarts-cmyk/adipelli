@@ -10,7 +10,9 @@ import {
   StatusBar,
   Alert,
   ActivityIndicator,
-  RefreshControl
+  RefreshControl,
+  Dimensions,
+  Platform
 } from 'react-native';
 import { 
   Search, 
@@ -48,7 +50,8 @@ import { LoadingScreen } from '../../components/LoadingScreen';
 import { pickImage, validateFileSize } from '../../utils/imagePickerHelper';
 import { Image } from 'react-native';
 
-
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const isSmallScreen = SCREEN_WIDTH < 375;
 
 // Product Stock Input Component with internal state to prevent keyboard closing
 const ProductStockInput = React.memo(({ 
@@ -242,13 +245,11 @@ const InventoryManagement = () => {
     });
   };
 
-  // Fetch inventory items - get single inventory for store
-  const fetchInventory = useCallback(async (showLoading: boolean = true, isRefresh: boolean = false) => {
+  // Fetch inventory items - get single inventory for store (Silent background fetch)
+  const fetchInventory = useCallback(async (showLoading: boolean = false, isRefresh: boolean = false) => {
     if (!store?._id) {
       setInventoryItems([]);
-      if (showLoading) {
-        setIsLoading(false);
-      }
+      hasFetchedInventoryRef.current = true; // Mark as fetched even if no store
       if (isRefresh) {
         setIsRefreshing(false);
       }
@@ -258,10 +259,8 @@ const InventoryManagement = () => {
     try {
       if (isRefresh) {
         setIsRefreshing(true);
-      } else if (showLoading) {
-        setIsLoading(true);
       }
-      setError(null);
+      // Don't show loading state - fetch silently in background
       
       console.log('[Inventory] Fetching inventory for storeId:', store._id);
       // Get inventory by storeId (returns single inventory with products array)
@@ -276,15 +275,16 @@ const InventoryManagement = () => {
         // No inventory exists yet - set empty array
         setInventoryItems([]);
       }
+      hasFetchedInventoryRef.current = true; // Mark as fetched after successful API call
     } catch (err: any) {
       console.error('[Inventory] Error fetching inventory:', err);
-      setError(err?.response?.data?.message || err?.message || 'Failed to load inventory');
-      // On error, start with empty array
-      setInventoryItems([]);
-    } finally {
-      if (showLoading) {
-        setIsLoading(false);
+      // Only show error if critical (not auth errors)
+      if (err?.response?.status !== 401 && err?.response?.status !== 403) {
+        setError(err?.response?.data?.message || err?.message || 'Failed to load inventory');
       }
+      // Keep existing items on error (don't clear)
+      hasFetchedInventoryRef.current = true; // Mark as fetched even on error
+    } finally {
       if (isRefresh) {
         setIsRefreshing(false);
       }
@@ -299,6 +299,7 @@ const InventoryManagement = () => {
   // Refs to prevent multiple simultaneous calls and infinite loops
   const fetchingProductsRef = useRef(false);
   const hasFetchedProductsRef = useRef(false);
+  const hasFetchedInventoryRef = useRef(false);
 
   // Fetch all products from backend
   const fetchAllProducts = useCallback(async () => {
@@ -358,10 +359,10 @@ const InventoryManagement = () => {
   }, []);
 
   useEffect(() => {
-    // UI loads first, then fetch data asynchronously
+    // UI loads first, then fetch data asynchronously (silent background fetch)
     if (store?._id && !authLoading) {
       requestAnimationFrame(() => {
-        fetchInventory();
+        fetchInventory(false); // Don't show loading spinner
       });
     }
   }, [store?._id, fetchInventory, authLoading]);
@@ -411,72 +412,98 @@ const InventoryManagement = () => {
     }, 100);
   }, [allProducts]);
 
-  // Add products to inventory from category view
+  // Add products to inventory from category view - Optimistic Update
   const handleAddProductsToInventory = useCallback(async () => {
     if (!store?._id) {
       Alert.alert('Error', 'Store not found. Please ensure you have a store set up.');
       return;
     }
 
-    try {
-      setIsLoading(true);
-      setError(null);
+    // Get products that are selected and have valid stock inputs
+    const productsToAdd = Array.from(selectedProducts)
+      .map(productId => {
+        const stock = productStockInputs[productId] || '1';
+        const quantity = parseInt(stock);
+        return quantity > 0 ? { productId, quantity } : null;
+      })
+      .filter((item): item is { productId: string; quantity: number } => item !== null);
 
-      // Get products that are selected and have valid stock inputs
-      const productsToAdd = Array.from(selectedProducts)
-        .map(productId => {
-          const stock = productStockInputs[productId] || '1';
-          const quantity = parseInt(stock);
-          return quantity > 0 ? { productId, quantity } : null;
-        })
-        .filter((item): item is { productId: string; quantity: number } => item !== null);
-
-      if (productsToAdd.length === 0) {
-        Alert.alert('Error', 'Please select at least one product to add to inventory');
-        setIsLoading(false);
-        return;
-      }
-
-      console.log(`[Inventory] Adding ${productsToAdd.length} products to inventory...`);
-
-      // Add products to inventory
-      await Promise.all(
-        productsToAdd.map(({ productId, quantity }) =>
-          inventoryService.add({
-            storeId: store._id,
-            productId: productId,
-            quantity: quantity,
-            thresholdLow: 5 // Default threshold
-          })
-        )
-      );
-
-      console.log('[Inventory] Products added to inventory successfully');
-
-      // Reset form
-      setProductStockInputs({});
-      setSelectedProducts(new Set());
-      setCategoryProductsVisible(false);
-      setAutoPopulateVisible(false); // Close all modals after successful add
-      setIsLoading(false);
-
-      // Show success message
-      Alert.alert('Success', `Added ${productsToAdd.length} product(s) to inventory successfully`);
-
-      // Refresh inventory list
-      setTimeout(() => {
-        fetchInventory(false).catch(err => {
-          console.error('[Inventory] Error refreshing after add:', err);
-        });
-      }, 300);
-    } catch (err: any) {
-      console.error('[Inventory] Error adding products to inventory:', err);
-      const errorMessage = err?.response?.data?.message || err?.message || 'Failed to add products to inventory';
-      setError(errorMessage);
-      Alert.alert('Error', errorMessage);
-      setIsLoading(false);
+    if (productsToAdd.length === 0) {
+      Alert.alert('Error', 'Please select at least one product to add to inventory');
+      return;
     }
-  }, [store?._id, selectedProducts, productStockInputs, fetchInventory]);
+
+    // Close modals immediately (optimistic UI)
+    setProductStockInputs({});
+    setSelectedProducts(new Set());
+    setCategoryProductsVisible(false);
+    setAutoPopulateVisible(false);
+    setError(null);
+
+    // Optimistically update inventory (if we have the product data)
+    const productsToAddData = productsToAdd.map(({ productId, quantity }) => {
+      const product = allProducts.find(p => p._id === productId);
+      return { productId, quantity, product };
+    }).filter(item => item.product);
+
+    // Update inventory items optimistically
+    if (productsToAddData.length > 0 && inventoryItems.length > 0) {
+      const currentInventory = inventoryItems[0];
+      const newProducts = productsToAddData.map(({ productId, quantity, product }) => ({
+        productId: product!._id as string,
+        quantity,
+        thresholdLow: 5,
+        status: quantity > 5 ? InventoryStatus.IN_STOCK : InventoryStatus.LOW_STOCK
+      }));
+
+      const updatedInventory = {
+        ...currentInventory,
+        products: [...((currentInventory as any).products || []), ...newProducts.map(p => ({
+          ...p,
+          productId: allProducts.find(prod => prod._id === p.productId)
+        }))]
+      };
+
+      setInventoryItems([updatedInventory]);
+    } else if (inventoryItems.length === 0 && productsToAddData.length > 0) {
+      // Create new inventory optimistically
+      const newInventory: any = {
+        _id: `temp-${Date.now()}`,
+        storeId: store._id,
+        products: productsToAddData.map(({ productId, quantity, product }) => ({
+          productId: product!,
+          quantity,
+          thresholdLow: 5,
+          status: quantity > 5 ? InventoryStatus.IN_STOCK : InventoryStatus.LOW_STOCK
+        }))
+      };
+      setInventoryItems([newInventory]);
+    }
+
+    // Update API in background (don't block UI)
+    Promise.all(
+      productsToAdd.map(({ productId, quantity }) =>
+        inventoryService.add({
+          storeId: store._id,
+          productId: productId,
+          quantity: quantity,
+          thresholdLow: 5
+        })
+      )
+    ).then(() => {
+      // Sync with server after success (silent refresh)
+      fetchInventory(false).catch(err => {
+        console.error('[Inventory] Error refreshing after add:', err);
+      });
+    }).catch((err: any) => {
+      console.error('[Inventory] Error adding products to inventory:', err);
+      // Revert optimistic update on error
+      fetchInventory(false);
+      if (err?.response?.status !== 401 && err?.response?.status !== 403) {
+        setError(err?.response?.data?.message || err?.message || 'Failed to add products');
+      }
+    });
+  }, [store?._id, selectedProducts, productStockInputs, allProducts, inventoryItems, fetchInventory]);
 
   // Convert inventory to products for UI - Memoized to prevent unnecessary recalculations
   const products = useMemo(() => inventoryToProducts(inventoryItems), [inventoryItems]);
@@ -864,24 +891,52 @@ const InventoryManagement = () => {
     }
   }, []);
 
-  // Quick Stock Adjustment - wrapped to preserve scroll position
+  // Quick Stock Adjustment - Optimistic UI Update (Instagram-like instant feedback)
   const handleQuickStockUpdate = useCallback(async (inventoryId: string, productId: string, adjustment: number) => {
     isUpdatingStockRef.current = true;
     const savedScrollY = scrollPositionRef.current;
 
+    // Find the product and calculate new stock optimistically
+    const updatedInventoryItems = inventoryItems.map(inv => {
+      if (inv._id === inventoryId && inv.products) {
+        const updatedProducts = (inv as any).products.map((invProduct: any) => {
+          const prodId = typeof invProduct.productId === 'string' 
+            ? invProduct.productId 
+            : invProduct.productId?._id || invProduct.productId;
+          
+          if (String(prodId) === String(productId)) {
+            const currentQty = invProduct.quantity || 0;
+            const newQty = Math.max(0, currentQty + adjustment);
+            return {
+              ...invProduct,
+              quantity: newQty,
+              status: newQty === 0 ? InventoryStatus.OUT_OF_STOCK 
+                     : newQty <= (invProduct.thresholdLow || 5) ? InventoryStatus.LOW_STOCK 
+                     : InventoryStatus.IN_STOCK
+            };
+          }
+          return invProduct;
+        });
+        
+        return {
+          ...inv,
+          products: updatedProducts
+        };
+      }
+      return inv;
+    });
+
+    // Update UI immediately (optimistic update)
+    setInventoryItems(updatedInventoryItems);
+    setError(null);
+
+    // Update API in background (don't block UI)
     try {
-      setIsLoading(true);
-      setError(null);
-      
-      console.log('[QuickStockUpdate] Updating stock:', { inventoryId, productId, adjustment });
       const operation = adjustment > 0 ? 'add' : 'subtract';
       await inventoryService.updateQuantity(inventoryId, productId, Math.abs(adjustment), operation);
       
-      setIsLoading(false);
-      
-      // Refresh inventory list in background and restore scroll position
+      // Sync with server after success (silent refresh)
       fetchInventory(false).then(() => {
-        // Restore scroll position after render - use requestAnimationFrame for better timing
         requestAnimationFrame(() => {
           setTimeout(() => {
             if (scrollViewRef.current && savedScrollY > 0) {
@@ -896,13 +951,15 @@ const InventoryManagement = () => {
       });
     } catch (err: any) {
       console.error('[QuickStockUpdate] Error:', err);
-      setError(err?.response?.data?.message || err?.message || 'Failed to update stock');
-      Alert.alert('Error', err?.response?.data?.message || err?.message || 'Failed to update stock');
+      // Revert optimistic update on error
+      fetchInventory(false);
+      // Only show error if it's critical
+      if (err?.response?.status !== 401 && err?.response?.status !== 403) {
+        setError(err?.response?.data?.message || err?.message || 'Failed to update stock');
+      }
       isUpdatingStockRef.current = false;
-    } finally {
-      setIsLoading(false);
     }
-  }, [fetchInventory]);
+  }, [inventoryItems, fetchInventory]);
 
 
   // Product List Screen
@@ -945,28 +1002,28 @@ const InventoryManagement = () => {
         <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
         
         <View style={styles.header}>
-        <View style={styles.headerContent}>
-          <View>
+          <View style={styles.headerLeft}>
             <Text style={styles.headerTitle}>Inventory</Text>
             <Text style={styles.headerSubtitle}>
-              {isLoading ? 'Loading inventory...' : `${products.length} products • Quick Actions`}
+              {`${products.length} products • Quick Actions`}
             </Text>
           </View>
-          <TouchableOpacity 
-            style={styles.headerButton}
-            onPress={() => {
-              // Open modal first
-              setAutoPopulateVisible(true);
-              // Then refresh products if needed (don't block modal opening)
-              if (!isLoadingProducts && !fetchingProductsRef.current && allProducts.length === 0) {
-                fetchAllProducts();
-              }
-            }}
-          >
-            <Zap color="#FFFFFF" size={24} strokeWidth={2} />
-          </TouchableOpacity>
+          <View style={styles.headerRight}>
+            <TouchableOpacity 
+              style={styles.headerButton}
+              onPress={() => {
+                // Open modal first
+                setAutoPopulateVisible(true);
+                // Then refresh products if needed (don't block modal opening)
+                if (!isLoadingProducts && !fetchingProductsRef.current && allProducts.length === 0) {
+                  fetchAllProducts();
+                }
+              }}
+            >
+              <Zap color="#FFFFFF" size={SCREEN_WIDTH < 375 ? 20 : 22} strokeWidth={2.5} />
+            </TouchableOpacity>
+          </View>
         </View>
-      </View>
 
       {error && (
         <View style={styles.errorBanner}>
@@ -977,9 +1034,6 @@ const InventoryManagement = () => {
         </View>
       )}
 
-      {isLoading && inventoryItems.length === 0 && (
-        <InlineLoader message="Loading inventory..." />
-      )}
 
       <View style={styles.searchSection}>
         <View style={styles.searchContainer}>
@@ -1045,7 +1099,7 @@ const InventoryManagement = () => {
           />
         }
       >
-        {filteredProducts.length === 0 && !isLoading ? (
+        {filteredProducts.length === 0 && !isLoading && hasFetchedInventoryRef.current && !isRefreshing ? (
           <View style={styles.emptyState}>
             <View style={styles.emptyStateIcon}>
               <Package color="#9CA3AF" size={64} strokeWidth={1.5} />
@@ -1256,72 +1310,137 @@ const InventoryManagement = () => {
 
             {selectedProduct && (
               <View style={styles.quickAddContent}>
-                <Text style={styles.quickAddProductName}>{selectedProduct.name}</Text>
-                <Text style={styles.quickAddCurrentStock}>
-                  Current Stock: <Text style={styles.quickAddStockValue}>{selectedProduct.stock} units</Text>
-                </Text>
-
-                <View style={styles.quickAddInputSection}>
-                  <Text style={styles.quickAddLabel}>Add/Remove Stock</Text>
-                  <View style={styles.quickAddInputRow}>
-                    <TouchableOpacity 
-                      style={styles.quickAddPreset}
-                      onPress={() => setStockAdjustment('-10')}
-                    >
-                      <Text style={styles.quickAddPresetText}>-10</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity 
-                      style={styles.quickAddPreset}
-                      onPress={() => setStockAdjustment('-5')}
-                    >
-                      <Text style={styles.quickAddPresetText}>-5</Text>
-                    </TouchableOpacity>
-                    <TextInput
-                      style={styles.quickAddInput}
-                      placeholder="0"
-                      placeholderTextColor="#9CA3AF"
-                      keyboardType="numeric"
-                      value={stockAdjustment}
-                      onChangeText={setStockAdjustment}
-                    />
-                    <TouchableOpacity 
-                      style={styles.quickAddPreset}
-                      onPress={() => setStockAdjustment('+5')}
-                    >
-                      <Text style={styles.quickAddPresetText}>+5</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity 
-                      style={styles.quickAddPreset}
-                      onPress={() => setStockAdjustment('+10')}
-                    >
-                      <Text style={styles.quickAddPresetText}>+10</Text>
-                    </TouchableOpacity>
+                {/* Product Info Card */}
+                <View style={styles.quickAddProductCard}>
+                  <View style={styles.quickAddProductIcon}>
+                    <Package color="#7C3AED" size={24} strokeWidth={2} />
+                  </View>
+                  <View style={styles.quickAddProductInfo}>
+                    <Text style={styles.quickAddProductName} numberOfLines={2}>{selectedProduct.name}</Text>
+                    <View style={styles.quickAddStockInfo}>
+                      <Text style={styles.quickAddCurrentStock}>
+                        Current: <Text style={styles.quickAddStockValue}>{selectedProduct.stock} units</Text>
+                      </Text>
+                    </View>
                   </View>
                 </View>
 
-                <TouchableOpacity 
-                  style={[styles.quickAddConfirm, isLoading && { opacity: 0.6 }]}
-                  onPress={async () => {
-                    if (stockAdjustment && selectedProduct) {
-                      const adjustment = parseInt(stockAdjustment);
-                      if (!isNaN(adjustment)) {
-                        await handleQuickStockUpdate(selectedProduct.inventoryId, selectedProduct.productInventoryId || selectedProduct.productId, adjustment);
-                        setQuickAddVisible(false);
-                        setStockAdjustment('');
-                      }
-                    }
-                  }}
-                  disabled={isLoading || !stockAdjustment}
-                >
-                  {isLoading ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                  ) : (
-                    <>
-                      <Check color="#FFFFFF" size={20} />
-                      <Text style={styles.quickAddConfirmText}>Update Stock</Text>
-                    </>
+                {/* Input Section */}
+                <View style={styles.quickAddInputSection}>
+                  <View style={styles.quickAddLabelRow}>
+                    <PackagePlus color="#6C2BD9" size={18} strokeWidth={2} />
+                    <Text style={styles.quickAddLabel}>Adjust Stock Quantity</Text>
+                  </View>
+                  
+                  {/* Preset Buttons Row */}
+                  <View style={styles.quickAddPresetContainer}>
+                    <TouchableOpacity 
+                      style={[styles.quickAddPreset, styles.quickAddPresetMinus]}
+                      onPress={() => {
+                        const current = parseInt(stockAdjustment) || 0;
+                        const newValue = current - 10;
+                        setStockAdjustment(String(Math.max(-999, newValue)));
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={[styles.quickAddPresetText, styles.quickAddPresetTextMinus]}>-10</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity 
+                      style={[styles.quickAddPreset, styles.quickAddPresetMinus]}
+                      onPress={() => {
+                        const current = parseInt(stockAdjustment) || 0;
+                        const newValue = current - 5;
+                        setStockAdjustment(String(Math.max(-999, newValue)));
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={[styles.quickAddPresetText, styles.quickAddPresetTextMinus]}>-5</Text>
+                    </TouchableOpacity>
+                    
+                    {/* Input Field */}
+                    <View style={styles.quickAddInputWrapper}>
+                      <TextInput
+                        style={styles.quickAddInput}
+                        placeholder="0"
+                        placeholderTextColor="#9CA3AF"
+                        keyboardType="numeric"
+                        value={stockAdjustment}
+                        onChangeText={(text) => {
+                          // Allow negative numbers and remove non-numeric except minus
+                          const cleaned = text.replace(/[^0-9-]/g, '');
+                          // Only allow minus at start
+                          const final = cleaned.startsWith('-') ? cleaned : cleaned.replace(/-/g, '');
+                          setStockAdjustment(final);
+                        }}
+                      />
+                    </View>
+                    
+                    <TouchableOpacity 
+                      style={[styles.quickAddPreset, styles.quickAddPresetPlus]}
+                      onPress={() => {
+                        const current = parseInt(stockAdjustment) || 0;
+                        setStockAdjustment(String(current + 5));
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={[styles.quickAddPresetText, styles.quickAddPresetTextPlus]}>+5</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity 
+                      style={[styles.quickAddPreset, styles.quickAddPresetPlus]}
+                      onPress={() => {
+                        const current = parseInt(stockAdjustment) || 0;
+                        setStockAdjustment(String(current + 10));
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={[styles.quickAddPresetText, styles.quickAddPresetTextPlus]}>+10</Text>
+                    </TouchableOpacity>
+                  </View>
+                  
+                  {/* Preview New Stock */}
+                  {stockAdjustment && !isNaN(parseInt(stockAdjustment)) && (
+                    <View style={styles.quickAddPreview}>
+                      <Text style={styles.quickAddPreviewLabel}>New Stock:</Text>
+                      <Text style={styles.quickAddPreviewValue}>
+                        {Math.max(0, parseInt(String(selectedProduct.stock)) + parseInt(stockAdjustment))} units
+                      </Text>
+                    </View>
                   )}
-                </TouchableOpacity>
+                </View>
+
+                {/* Action Buttons */}
+                <View style={styles.quickAddActions}>
+                  <TouchableOpacity 
+                    style={styles.quickAddCancel}
+                    onPress={() => {
+                      setQuickAddVisible(false);
+                      setStockAdjustment('');
+                    }}
+                    activeOpacity={0.7}
+                  >
+                    <X color="#6B7280" size={18} strokeWidth={2.5} />
+                    <Text style={styles.quickAddCancelText}>Cancel</Text>
+                  </TouchableOpacity>
+                  
+                  <TouchableOpacity 
+                    style={[styles.quickAddConfirm, !stockAdjustment && styles.quickAddConfirmDisabled]}
+                    onPress={async () => {
+                      if (stockAdjustment && selectedProduct) {
+                        const adjustment = parseInt(stockAdjustment);
+                        if (!isNaN(adjustment) && adjustment !== 0) {
+                          handleQuickStockUpdate(selectedProduct.inventoryId, selectedProduct.productInventoryId || selectedProduct.productId, adjustment);
+                          setQuickAddVisible(false);
+                          setStockAdjustment('');
+                        }
+                      }
+                    }}
+                    disabled={!stockAdjustment || parseInt(stockAdjustment.replace(/[+-]/g, '')) === 0}
+                    activeOpacity={0.8}
+                  >
+                    <Check color="#FFFFFF" size={20} strokeWidth={2.5} />
+                    <Text style={styles.quickAddConfirmText}>Update Stock</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
             )}
           </View>
@@ -1658,19 +1777,13 @@ const InventoryManagement = () => {
               <TouchableOpacity 
                 style={[
                   styles.applyButton, 
-                  (isLoading || selectedProducts.size === 0) && { opacity: 0.6 }
+                  selectedProducts.size === 0 && { opacity: 0.6 }
                 ]}
                 onPress={handleAddProductsToInventory}
-                disabled={isLoading || selectedProducts.size === 0}
+                disabled={selectedProducts.size === 0}
               >
-                {isLoading ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <>
-                    <PackagePlus color="#FFFFFF" size={20} />
-                    <Text style={styles.applyButtonText}>Add to Inventory</Text>
-                  </>
-                )}
+                <PackagePlus color="#FFFFFF" size={20} />
+                <Text style={styles.applyButtonText}>Add to Inventory</Text>
               </TouchableOpacity>
             </View>
           </View>

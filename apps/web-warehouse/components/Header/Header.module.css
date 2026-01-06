@@ -1,0 +1,156 @@
+/* Copy from previous step */
+.header {
+    height: 64px;
+    background-color: #ffffff;
+    /* border-bottom: 1px solid #E5E7EB; Removed in favor of shadow */
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 24px;
+    z-index: 1000;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+}
+
+.leftSection {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.menuBtn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: #6B7280;
+    display: none;
+}
+
+.logo {
+    font-size: 20px;
+    font-weight: 700;
+    color: #111827;
+}
+
+.logoAccent {
+    color: #4F46E5;
+}
+
+.actions {
+    position: relative;
+}
+
+.profileButton {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.profileButton:hover,
+.profileButton.active {
+    background-color: #F3F4F6;
+}
+
+.avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background-color: #EEF2FF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.userInfo {
+    text-align: left;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.userName {
+    font-size: 14px;
+    font-weight: 500;
+    color: #374151;
+}
+
+.chevron {
+    color: #9CA3AF;
+}
+
+.dropdown {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    width: 200px;
+    background-color: #ffffff;
+    border-radius: 8px;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+    border: 1px solid #E5E7EB;
+    padding: 4px;
+    z-index: 50;
+}
+
+.dropdownHeader {
+    padding: 12px 16px;
+}
+
+.dropdownName {
+    font-weight: 500;
+    color: #111827;
+    font-size: 14px;
+}
+
+.dropdownEmail {
+    font-size: 12px;
+    color: #6B7280;
+    margin-top: 2px;
+}
+
+.dropdownDivider {
+    height: 1px;
+    background-color: #E5E7EB;
+    margin: 4px 0;
+}
+
+.dropdownItem {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 16px;
+    font-size: 14px;
+    color: #374151;
+    background: none;
+    border: none;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: background-color 0.2s;
+}
+
+.dropdownItem:hover {
+    background-color: #F3F4F6;
+}
+
+@media (max-width: 768px) {
+    .menuBtn {
+        display: block;
+    }
+
+    .logo {
+        display: none;
+    }
+
+    .userInfo {
+        display: none;
+    }
+}

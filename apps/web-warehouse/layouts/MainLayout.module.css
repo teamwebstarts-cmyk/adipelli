@@ -1,0 +1,34 @@
+.container {
+    min-height: 100vh;
+    background-color: #F6F7FB;
+}
+
+.main {
+    margin-left: 250px;
+    padding-top: 64px;
+    /* Header height */
+    min-height: 100vh;
+    transition: margin-left 0.3s ease;
+}
+
+.contentWrapper {
+    padding: 24px;
+    margin: 0 auto;
+    max-width: 1400px;
+}
+
+@media (max-width: 768px) {
+    .main {
+        margin-left: 0;
+        width: 100%;
+        padding-top: 56px;
+        /* Slightly reduced top padding for mobile if header is smaller */
+    }
+
+    .contentWrapper {
+        padding: 16px;
+        /* Reduced padding for mobile */
+        width: 100%;
+        /* Ensure content takes full width minus padding */
+    }
+}

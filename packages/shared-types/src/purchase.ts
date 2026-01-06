@@ -7,6 +7,8 @@ export enum PaymentType {
 
 export enum PurchaseStatus {
   CREATED = "created",
+  CONFIRMED = "confirmed",
+  PROCESSING = "processing",
   FULFILLED = "fulfilled",
   PARTIAL = "partial",
   CANCELLED = "cancelled",

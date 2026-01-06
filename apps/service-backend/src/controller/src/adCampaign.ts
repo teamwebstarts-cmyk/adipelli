@@ -2,24 +2,73 @@ import express, { Request, Response } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
 import { IAdCampaign, AD_CAMPAIGN_STATUSES } from "@adipeli/shared-types/src/adCampaign";
+import { UserRole } from "@adipeli/shared-types/src/user";
 
 const router = express.Router();
+import { bucket, bucketName } from "../../config/storage";
+
+// DEBUG MIDDLEWARE
+router.use((req, res, next) => {
+  console.log(`DEBUG: AdCampaign Router Hit: ${req.method} ${req.url}`);
+  next();
+});
+
+// Helper to sign a single URL
+const signDocumentUrl = async (url: string | undefined): Promise<string | undefined> => {
+  if (!url) return undefined;
+
+  // Check if it's a GCS URL
+  if (typeof url !== 'string' || !url.includes('storage.googleapis.com')) return url;
+
+  try {
+    // Extract filename from URL
+    const parts = url.split(`${bucketName}/`);
+    if (parts.length < 2) return url;
+
+    const filename = parts[1];
+
+    // Generate Signed URL
+    const [signedUrl] = await bucket.file(filename).getSignedUrl({
+      version: 'v4',
+      action: 'read',
+      expires: Date.now() + 60 * 60 * 1000, // 1 hour
+    });
+
+    return signedUrl;
+  } catch (error) {
+    console.error("Error signing URL:", error);
+    return url; // Fallback to original
+  }
+};
+
+// Helper to sign all creatives in a campaign
+const signCampaignCreatives = async (campaign: any) => {
+  if (!campaign) return campaign;
+
+  // Handle Mongoose document -> Object conversion if needed
+  const c = campaign.toObject ? campaign.toObject() : campaign;
+
+  if (c.creatives && Array.isArray(c.creatives) && c.creatives.length > 0) {
+    c.creatives = await Promise.all(c.creatives.map((img: string) => signDocumentUrl(img)));
+  }
+  return c;
+};
 
 const add = async (req: Request) => {
-  const { manufacturerId, name, target, creatives, budget, startAt, endAt, status } = req.body;
+  const { name, target, creatives, budget, startAt, endAt, status, trackingPixels, conversionUrl } = req.body;
   const AdCampaign = (req as any).models.adCampaign;
+  const user = (req as any).user;
 
   // Validate required fields
-  if (!manufacturerId) {
-    throw new Exception("Manufacturer ID is required", Exception.Type.InvalidParam);
-  }
+  // Enforce creatorId from authenticated user
+  const creatorId = user._id;
 
   if (!name) {
     throw new Exception("Campaign name is required", Exception.Type.InvalidParam);
   }
 
   const newAdCampaign: Partial<IAdCampaign> = {
-    manufacturerId,
+    creatorId,
     name,
     target: target || {},
     creatives: creatives || [],
@@ -32,6 +81,8 @@ const add = async (req: Request) => {
       conversions: 0,
     },
     status: status || "draft",
+    trackingPixels,
+    conversionUrl,
   };
 
   try {
@@ -44,7 +95,7 @@ const add = async (req: Request) => {
     const adCampaignInstance = new AdCampaign(newAdCampaign);
     const savedAdCampaign = await adCampaignInstance.save();
 
-    return savedAdCampaign;
+    return await signCampaignCreatives(savedAdCampaign);
   } catch (err: any) {
     console.error(err);
     throw new Exception(`Ad campaign creation failed: ${err.message}`, Exception.Type.InternalError);
@@ -54,43 +105,81 @@ const add = async (req: Request) => {
 
 const find = async (req: Request) => {
   const AdCampaign = (req as any).models.adCampaign;
-  const { manufacturerId, name, status, audience } = req.query;
+  const { creatorId, name, status, audience } = req.query;
+  const user = (req as any).user;
+
+  // Build filter object
 
   // Build filter object
   const filter: any = {};
-  if (manufacturerId) filter.manufacturerId = manufacturerId;
+
+  // Permission Logic:
+  // If Admin, can view all (or filter by creatorId if provided).
+  // If NOT Admin, can ONLY view their own.
+
+  console.log("DEBUG: User Role:", user.role);
+  console.log("DEBUG: User ID:", user._id);
+
+  if (user.role === UserRole.ADMIN || user.role === UserRole.OWNER) {
+    if (creatorId) filter.creatorId = creatorId;
+  } else {
+    filter.creatorId = user._id;
+  }
+
+  console.log("DEBUG: Final Filter:", JSON.stringify(filter));
+
   if (name) filter.name = { $regex: new RegExp(name as string, 'i') };
   if (status) filter.status = status;
   if (audience) filter["target.audience"] = audience;
 
   const adCampaigns = await AdCampaign.find(filter)
-    .populate('manufacturerId', 'name email phone')
+    .populate('creatorId', 'name email phone')
     .sort({ startAt: -1 });
 
-  return adCampaigns;
+  return await Promise.all(adCampaigns.map(async (c: any) => await signCampaignCreatives(c)));
 };
 
 const get = async (req: Request) => {
   const { id } = req.params;
   const AdCampaign = (req as any).models.adCampaign;
+  const user = (req as any).user;
+
   const adCampaign = await AdCampaign.findById(id)
-    .populate('manufacturerId', 'name email phone');
+    .populate('creatorId', 'name email phone');
 
   if (!adCampaign) {
     throw new Exception("Ad campaign not found", Exception.Type.NotFound);
+  }
+
+  // Permission Check: Only Admin or Owner can view
+  if (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER) {
+    const creatorId = (adCampaign.creatorId as any)._id || adCampaign.creatorId;
+    if (creatorId.toString() !== user._id.toString()) {
+      throw new Exception("You do not have permission to view this campaign", Exception.Type.AuthFailed);
+    }
   }
 
   return adCampaign;
 };
 
 const update = async (req: Request) => {
-  const { id } = req.params;
-  const { name, target, creatives, budget, startAt, endAt } = req.body;
+  const id = req.params.id;
+  const { name, target, creatives, budget, startAt, endAt, trackingPixels, conversionUrl } = req.body;
   const AdCampaign = (req as any).models.adCampaign;
+  const user = (req as any).user;
 
   const adCampaign = await AdCampaign.findById(id);
   if (!adCampaign) {
     throw new Exception("Ad campaign not found", Exception.Type.NotFound);
+  }
+
+  // Permissions: Admin/Owner (UserRole) can update any. Creator can update own.
+  let isPrivileged = user.role === UserRole.ADMIN || user.role === UserRole.OWNER;
+
+  if (!isPrivileged) {
+    if (adCampaign.creatorId.toString() !== user._id.toString()) {
+      throw new Exception("You do not have permission to edit this campaign", Exception.Type.AuthFailed);
+    }
   }
 
   // Update allowed fields
@@ -100,6 +189,16 @@ const update = async (req: Request) => {
   if (budget !== undefined) adCampaign.budget = budget;
   if (startAt !== undefined) adCampaign.startAt = new Date(startAt);
   if (endAt !== undefined) adCampaign.endAt = new Date(endAt);
+  if (trackingPixels !== undefined) adCampaign.trackingPixels = trackingPixels;
+  if (conversionUrl !== undefined) adCampaign.conversionUrl = conversionUrl;
+
+  // Any update triggering re-approval logic could go here, e.g. set status to 'pending_approval'
+  // But for now, we leave status management to updateStatus or separate call.
+  // Actually, requirement says "edit... have to take permission". 
+  // So we should force status to pending_approval if not draft?
+  if (adCampaign.status !== 'draft') {
+    adCampaign.status = 'pending_approval';
+  }
 
   // Validate date range
   if (adCampaign.startAt && adCampaign.endAt && adCampaign.startAt > adCampaign.endAt) {
@@ -107,7 +206,7 @@ const update = async (req: Request) => {
   }
 
   const updatedAdCampaign = await adCampaign.save();
-  return updatedAdCampaign;
+  return await signCampaignCreatives(updatedAdCampaign);
 };
 
 const updateStatus = async (req: Request) => {
@@ -190,17 +289,97 @@ const getActive = async (req: Request) => {
   if (storeType) filter["target.storeTypes"] = storeType;
 
   const activeAdCampaigns = await AdCampaign.find(filter)
-    .populate('manufacturerId', 'name email')
+    .populate('creatorId', 'name email')
     .sort({ startAt: -1 });
 
-  return activeAdCampaigns;
+  return await Promise.all(activeAdCampaigns.map(async (c: any) => await signCampaignCreatives(c)));
 };
 
 const remove = async (req: Request) => {
   const { id } = req.params;
   const AdCampaign = (req as any).models.adCampaign;
+  const user = (req as any).user;
 
-  const adCampaign = await AdCampaign.findByIdAndDelete(id);
+  const adCampaign = await AdCampaign.findById(id);
+  if (!adCampaign) {
+    throw new Exception("Ad campaign not found", Exception.Type.NotFound);
+  }
+
+  // Permissions: Admin/Owner (UserRole) can delete any. Creator can delete own.
+  let isPrivileged = user.role === UserRole.ADMIN || user.role === UserRole.OWNER;
+
+  if (!isPrivileged) {
+    if (adCampaign.creatorId.toString() !== user._id.toString()) {
+      throw new Exception("You do not have permission to delete this campaign", Exception.Type.AuthFailed);
+    }
+  }
+
+  await AdCampaign.findByIdAndDelete(id);
+
+  return adCampaign;
+};
+
+const approve = async (req: Request) => {
+  const { id } = req.params;
+  const AdCampaign = (req as any).models.adCampaign;
+  const user = (req as any).user;
+
+  if (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER) {
+    throw new Exception("Only admins can approve campaigns", Exception.Type.AuthFailed);
+  }
+
+  // Determine status based on dates
+  // If startAt is in the past (or now), and it hasn't ended, set to running immediately
+  // Otherwise, set to approved (scheduled)
+  const now = new Date();
+  let newStatus = "approved";
+
+  const campaign = await AdCampaign.findById(id);
+  if (!campaign) {
+    throw new Exception("Ad campaign not found", Exception.Type.NotFound);
+  }
+
+  if (campaign.startAt && new Date(campaign.startAt) <= now) {
+    if (!campaign.endAt || new Date(campaign.endAt) > now) {
+      newStatus = "running";
+    } else {
+      // Effectively ended already, but let's just stick to approved/running logic
+      // or maybe we shouldn't approve an expired campaign? 
+      // For now, let's allow it, scheduler will end it, or we set it to running and it ends immediately.
+      // Let's set it to running so it's "active" for a split second or manual check.
+      newStatus = "running";
+    }
+  }
+
+  // Use findByIdAndUpdate to bypass validation constraints on legacy data
+  const adCampaign = await AdCampaign.findByIdAndUpdate(
+    id,
+    { status: newStatus },
+    { new: true }
+  );
+
+  if (!adCampaign) {
+    throw new Exception("Ad campaign not found", Exception.Type.NotFound);
+  }
+
+  return adCampaign;
+};
+
+const reject = async (req: Request) => {
+  const { id } = req.params;
+  const AdCampaign = (req as any).models.adCampaign;
+  const user = (req as any).user;
+
+  if (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER) {
+    throw new Exception("Only admins can reject campaigns", Exception.Type.AuthFailed);
+  }
+
+  const adCampaign = await AdCampaign.findByIdAndUpdate(
+    id,
+    { status: "rejected" },
+    { new: true }
+  );
+
   if (!adCampaign) {
     throw new Exception("Ad campaign not found", Exception.Type.NotFound);
   }
@@ -211,11 +390,19 @@ const remove = async (req: Request) => {
 router.post("/", json(add));
 router.get("/", json(find));
 router.get("/active", json(getActive));
+// Add Analytics Endpoint (Placeholder for now to prevent 400 errors from clients hitting /analytics)
+router.get("/analytics", json(async (req: Request) => {
+  // Return empty structure or basic stats if needed
+  return { message: "Analytics endpoint ready" };
+}));
+
 router.get("/:id", json(get));
 router.put("/:id", json(update));
 router.put("/:id/status", json(updateStatus));
 router.put("/:id/metrics", json(updateMetrics));
 router.delete("/:id", json(remove));
+router.post("/:id/approve", json(approve));
+router.post("/:id/reject", json(reject));
 
 export { router, add };
 

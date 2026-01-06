@@ -4,7 +4,8 @@ import {
     List,
     CheckCircle,
     Box,
-    Layers
+    Layers,
+    PlusCircle
 } from 'lucide-react';
 
 export interface SidebarItem {
@@ -30,4 +31,9 @@ export const sidebarConfig: SidebarItem[] = [
     { title: 'Add Product', to: '/product/add', icon: Box },
     { title: 'Product List', to: '/product/list', icon: List },
     { title: 'Approval Requests', to: '/product/approvals', icon: CheckCircle },
+
+    { title: 'AD MANAGEMENT', isHeader: true },
+    { title: 'Create Ad', to: '/campaign/create', icon: PlusCircle },
+    { title: 'Ad List', to: '/campaign/list', icon: List },
+    { title: 'Approval Requests', to: '/campaign/approvals', icon: CheckCircle },
 ];

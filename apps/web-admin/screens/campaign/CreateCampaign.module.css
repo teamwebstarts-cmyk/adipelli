@@ -1,0 +1,143 @@
+.container {
+    padding: 24px;
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+.layout {
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 24px;
+}
+
+/* Mobile Responsive */
+@media (max-width: 768px) {
+    .layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+.mainColumn {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.sidebarColumn {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+@media (max-width: 640px) {
+    .row {
+        grid-template-columns: 1fr;
+    }
+}
+
+.marginBottom {
+    margin-bottom: 16px;
+}
+
+.marginBottomLarge {
+    margin-bottom: 24px;
+}
+
+.chipContainer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background-color: #f3f4f6;
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 12px;
+}
+
+.imageUploadBox {
+    border: 2px dashed #e5e7eb;
+    border-radius: 8px;
+    padding: 16px;
+    text-align: center;
+    background-color: #f9fafb;
+    cursor: pointer;
+    position: relative;
+    transition: all 0.2s;
+}
+
+.imageUploadBox:hover {
+    border-color: #d1d5db;
+    background-color: #f3f4f6;
+}
+
+.imageUploadError {
+    border-color: #ef4444;
+}
+
+.removeImageBtn {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    background-color: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 50%;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.uploadPlaceholder {
+    padding: 20px 0;
+    color: #6b7280;
+}
+
+.errorMessage {
+    color: #ef4444;
+    font-size: 12px;
+    margin-top: 4px;
+}
+
+.errorSummary {
+    background-color: #fef2f2;
+    border: 1px solid #fee2e2;
+    border-radius: 8px;
+    padding: 12px;
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+}
+
+.errorList {
+    margin: 4px 0 0 16px;
+    padding: 0;
+    font-size: 13px;
+    color: #b91c1c;
+}
+
+.actions {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.loadingWrapper {
+    padding: 40px;
+    text-align: center;
+}

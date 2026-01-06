@@ -12,6 +12,7 @@ import {
   Dimensions,
   Image,
   ActivityIndicator,
+  Modal,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -64,11 +65,10 @@ const StaticDecoration = () => {
 };
 
 const SignUp = () => {
-  const [screen, setScreen] = useState("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
-  const [otp, setOtp] = useState(["", "", "", ""]);
+  const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [showPassword, setShowPassword] = useState(false);
   const [emailFocused, setEmailFocused] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
@@ -76,18 +76,29 @@ const SignUp = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [isSendingCode, setIsSendingCode] = useState(false);
   const [emailVerified, setEmailVerified] = useState(false);
-  const otpRefs = [useRef(null), useRef(null), useRef(null), useRef(null)];
+  const [showOtpModal, setShowOtpModal] = useState(false);
+  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
+  const [isResending, setIsResending] = useState(false);
+  const [countdown, setCountdown] = useState(0);
+  const otpRefs = [
+    useRef<TextInput>(null),
+    useRef<TextInput>(null),
+    useRef<TextInput>(null),
+    useRef<TextInput>(null),
+    useRef<TextInput>(null),
+    useRef<TextInput>(null),
+  ];
   const navigation = useNavigation<NavProp>();
   const route = useRoute<SignUpRouteProp>();
   const feedback = useFeedback();
 
-  // Check route params for email verification status
+  // Countdown timer for resend button
   useEffect(() => {
-    const params = route.params;
-    if (params?.emailVerified && params?.email === email) {
-      setEmailVerified(true);
+    if (countdown > 0) {
+      const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
+      return () => clearTimeout(timer);
     }
-  }, [route.params, email]);
+  }, [countdown]);
 
   // Handle sending verification code
   const handleSendCode = async () => {
@@ -108,13 +119,102 @@ const SignUp = () => {
       await userService.sendVerificationCode(email);
       feedback.success("Verification code sent to your email");
       
-      // Navigate to email verification screen
-      navigation.navigate("email-verification", { email });
+      // Show OTP modal instead of navigating
+      setShowOtpModal(true);
+      setOtp(["", "", "", "", "", ""]);
+      setCountdown(60); // Start countdown
+      // Focus first OTP input after a short delay
+      setTimeout(() => {
+        otpRefs[0].current?.focus();
+      }, 100);
     } catch (err: any) {
       const errorMessage = err?.response?.data?.message || err?.message || "Failed to send verification code";
       feedback.error(errorMessage);
     } finally {
       setIsSendingCode(false);
+    }
+  };
+
+  // Handle OTP change
+  const handleOtpChange = (index: number, value: string) => {
+    // Only allow numbers
+    if (value && !/^\d+$/.test(value)) {
+      return;
+    }
+
+    const newOtp = [...otp];
+    newOtp[index] = value.slice(-1); // Only take the last character
+    setOtp(newOtp);
+
+    // Auto-focus next input
+    if (value && index < 5) {
+      otpRefs[index + 1].current?.focus();
+    }
+
+    // Auto-submit when all fields are filled
+    if (newOtp.every((digit) => digit !== "") && index === 5) {
+      handleVerifyOtp();
+    }
+  };
+
+  // Handle key press for OTP inputs
+  const handleKeyPress = (index: number, key: string) => {
+    if (key === "Backspace" && !otp[index] && index > 0) {
+      otpRefs[index - 1].current?.focus();
+    }
+  };
+
+  // Handle OTP verification
+  const handleVerifyOtp = async () => {
+    const otpString = otp.join("");
+    
+    if (otpString.length !== 6) {
+      feedback.error("Please enter the complete 6-digit code");
+      return;
+    }
+
+    if (!email) {
+      feedback.error("Email is required");
+      return;
+    }
+
+    setIsVerifyingOtp(true);
+    try {
+      await userService.verifyEmail(email, otpString);
+      feedback.success("Email verified successfully!");
+      setEmailVerified(true);
+      setShowOtpModal(false);
+      setOtp(["", "", "", "", "", ""]);
+    } catch (err: any) {
+      const errorMessage = err?.response?.data?.message || err?.message || "Invalid verification code";
+      feedback.error(errorMessage);
+      
+      // Clear OTP on error
+      setOtp(["", "", "", "", "", ""]);
+      otpRefs[0].current?.focus();
+    } finally {
+      setIsVerifyingOtp(false);
+    }
+  };
+
+  // Handle resend code
+  const handleResendCode = async () => {
+    if (countdown > 0 || !email) {
+      return;
+    }
+
+    setIsResending(true);
+    try {
+      await userService.sendVerificationCode(email);
+      feedback.success("Verification code sent to your email");
+      setCountdown(60); // 60 seconds countdown
+      setOtp(["", "", "", "", "", ""]);
+      otpRefs[0].current?.focus();
+    } catch (err: any) {
+      const errorMessage = err?.response?.data?.message || err?.message || "Failed to send verification code";
+      feedback.error(errorMessage);
+    } finally {
+      setIsResending(false);
     }
   };
 
@@ -274,35 +374,17 @@ const SignUp = () => {
             <View style={styles.formContainer}>
               <View style={styles.formCard}>
                 <View
-                  style={[styles.inputWrapper, nameFocused && styles.inputFocused]}
-                >
-                  <View style={styles.inputIconContainer}>
-                    <Ionicons
-                      name="person-outline"
-                      size={20}
-                      color={nameFocused ? "#8B5CF6" : "#94a3b8"}
-                    />
-                  </View>
-                  <TextInput
-                    style={styles.input}
-                    placeholder="Full Name"
-                    placeholderTextColor="#94a3b8"
-                    value={name}
-                    onChangeText={setName}
-                    onFocus={() => setNameFocused(true)}
-                    onBlur={() => setNameFocused(false)}
-                    autoCapitalize="words"
-                  />
-                </View>
-    
-                <View
-                  style={[styles.inputWrapper, emailFocused && styles.inputFocused]}
+                  style={[
+                    styles.inputWrapper, 
+                    emailFocused && styles.inputFocused,
+                    emailVerified && { borderColor: "#10B981", backgroundColor: "#f0fdf4" }
+                  ]}
                 >
                   <View style={styles.inputIconContainer}>
                     <Ionicons
                       name="mail-outline"
                       size={20}
-                      color={emailFocused ? "#8B5CF6" : "#94a3b8"}
+                      color={emailFocused ? "#8B5CF6" : emailVerified ? "#10B981" : "#94a3b8"}
                     />
                   </View>
                   <TextInput
@@ -345,17 +427,46 @@ const SignUp = () => {
                   )}
                 </View>
                 {emailVerified && (
-                  <View style={{ marginBottom: 14, marginTop: -8 }}>
-                    <Text style={{ color: "#10B981", fontSize: 12, fontWeight: "500", marginLeft: 4 }}>
-                      ✓ Email verified
+                  <View style={{ marginBottom: 14, marginTop: -8, flexDirection: "row", alignItems: "center" }}>
+                    <Ionicons name="checkmark-circle" size={16} color="#10B981" />
+                    <Text style={{ color: "#10B981", fontSize: 12, fontWeight: "500", marginLeft: 6 }}>
+                      Email verified
                     </Text>
                   </View>
                 )}
     
                 <View
                   style={[
+                    styles.inputWrapper, 
+                    nameFocused && styles.inputFocused,
+                    !emailVerified && { opacity: 0.5 }
+                  ]}
+                >
+                  <View style={styles.inputIconContainer}>
+                    <Ionicons
+                      name="person-outline"
+                      size={20}
+                      color={nameFocused ? "#8B5CF6" : "#94a3b8"}
+                    />
+                  </View>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Full Name"
+                    placeholderTextColor="#94a3b8"
+                    value={name}
+                    onChangeText={setName}
+                    onFocus={() => setNameFocused(true)}
+                    onBlur={() => setNameFocused(false)}
+                    autoCapitalize="words"
+                    editable={emailVerified}
+                  />
+                </View>
+    
+                <View
+                  style={[
                     styles.inputWrapper,
                     passwordFocused && styles.inputFocused,
+                    !emailVerified && { opacity: 0.5 }
                   ]}
                 >
                   <View style={styles.inputIconContainer}>
@@ -374,10 +485,12 @@ const SignUp = () => {
                     onFocus={() => setPasswordFocused(true)}
                     onBlur={() => setPasswordFocused(false)}
                     secureTextEntry={!showPassword}
+                    editable={emailVerified}
                   />
                   <TouchableOpacity
                     onPress={() => setShowPassword(!showPassword)}
                     style={styles.eyeIcon}
+                    disabled={!emailVerified}
                   >
                     <Ionicons
                       name={showPassword ? "eye-outline" : "eye-off-outline"}
@@ -438,6 +551,100 @@ const SignUp = () => {
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
+
+        {/* OTP Verification Modal */}
+        <Modal
+          visible={showOtpModal}
+          transparent
+          animationType="slide"
+          onRequestClose={() => setShowOtpModal(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <View style={styles.modalContent}>
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>Verify Email</Text>
+                <TouchableOpacity
+                  onPress={() => {
+                    setShowOtpModal(false);
+                    setOtp(["", "", "", "", "", ""]);
+                  }}
+                  style={styles.modalCloseButton}
+                >
+                  <Ionicons name="close" size={24} color="#64748b" />
+                </TouchableOpacity>
+              </View>
+              
+              <Text style={styles.modalSubtitle}>
+                Enter the 6-digit code sent to
+              </Text>
+              {email && (
+                <Text style={styles.modalEmail}>{email}</Text>
+              )}
+
+              <View style={styles.otpContainer}>
+                {otp.map((digit, index) => (
+                  <TextInput
+                    key={index}
+                    ref={otpRefs[index]}
+                    style={[
+                      styles.otpInput,
+                      digit && styles.otpInputFilled,
+                    ]}
+                    value={digit}
+                    onChangeText={(value) => handleOtpChange(index, value)}
+                    onKeyPress={({ nativeEvent }) =>
+                      handleKeyPress(index, nativeEvent.key)
+                    }
+                    keyboardType="number-pad"
+                    maxLength={1}
+                    selectTextOnFocus
+                  />
+                ))}
+              </View>
+
+              <TouchableOpacity
+                style={[styles.primaryButton, isVerifyingOtp && styles.buttonDisabled]}
+                onPress={handleVerifyOtp}
+                activeOpacity={0.9}
+                disabled={isVerifyingOtp || otp.some((digit) => !digit)}
+              >
+                <LinearGradient
+                  colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.gradientButton}
+                >
+                  {isVerifyingOtp ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.primaryButtonText}>Verify Email</Text>
+                  )}
+                </LinearGradient>
+              </TouchableOpacity>
+
+              <View style={styles.footer}>
+                <Text style={styles.footerText}>Didn't receive the code? </Text>
+                <TouchableOpacity
+                  onPress={handleResendCode}
+                  disabled={countdown > 0 || isResending}
+                >
+                  <Text
+                    style={[
+                      styles.linkText,
+                      (countdown > 0 || isResending) && { opacity: 0.5 },
+                    ]}
+                  >
+                    {countdown > 0
+                      ? `Resend in ${countdown}s`
+                      : isResending
+                      ? "Sending..."
+                      : "Resend Code"}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </Modal>
     </View>
   );
 };

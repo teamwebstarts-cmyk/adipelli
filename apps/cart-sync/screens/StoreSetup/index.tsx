@@ -1200,14 +1200,22 @@ const StoreSetupWizard = () => {
     return (
       <View style={styles.container}>
         <View style={styles.globalHeader}>
-          <TouchableOpacity
-            style={styles.globalButton}
-            onPress={() => navigation.goBack()}
-          >
-            <ChevronLeft size={28} color="#FFFFFF" strokeWidth={2.5} />
-          </TouchableOpacity>
-          <Text style={styles.globalHeaderTitle}>Manage Store</Text>
-          <View style={styles.globalPlaceholder} />
+          {/* Decorative Pattern Circles */}
+          <View style={styles.headerPattern}>
+            <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+            <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+            <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
+          </View>
+          <View style={styles.headerContent}>
+            <TouchableOpacity
+              style={styles.globalButton}
+              onPress={() => navigation.goBack()}
+            >
+              <ChevronLeft size={28} color="#FFFFFF" strokeWidth={2.5} />
+            </TouchableOpacity>
+            <Text style={styles.globalHeaderTitle}>Manage Store</Text>
+            <View style={styles.globalPlaceholder} />
+          </View>
         </View>
         <ApprovalPending />
 
@@ -1333,14 +1341,22 @@ const StoreSetupWizard = () => {
     return (
       <View style={styles.container}>
         <View style={styles.globalHeader}>
-          <TouchableOpacity
-            style={styles.globalButton}
-            onPress={() => navigation.goBack()}
-          >
-            <ChevronLeft size={28} color="#FFFFFF" strokeWidth={2.5} />
-          </TouchableOpacity>
-          <Text style={styles.globalHeaderTitle}>Manage Store</Text>
-          <View style={styles.globalPlaceholder} />
+          {/* Decorative Pattern Circles */}
+          <View style={styles.headerPattern}>
+            <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+            <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+            <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
+          </View>
+          <View style={styles.headerContent}>
+            <TouchableOpacity
+              style={styles.globalButton}
+              onPress={() => navigation.goBack()}
+            >
+              <ChevronLeft size={28} color="#FFFFFF" strokeWidth={2.5} />
+            </TouchableOpacity>
+            <Text style={styles.globalHeaderTitle}>Manage Store</Text>
+            <View style={styles.globalPlaceholder} />
+          </View>
         </View>
         <View style={styles.approvalContainer}>
           <Text style={styles.approvalTitle}>Authentication Required</Text>
@@ -1366,8 +1382,16 @@ const StoreSetupWizard = () => {
         <View style={styles.globalPlaceholder} />
       </View>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Store Setup</Text>
-        <Text style={styles.headerSubtitle}>Step {currentStep} of 4</Text>
+        {/* Decorative Pattern Circles */}
+        <View style={styles.headerPattern}>
+          <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+          <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+          <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
+        </View>
+        <View style={styles.headerContent}>
+          <Text style={styles.headerTitle}>Store Setup</Text>
+          <Text style={styles.headerSubtitle}>Step {currentStep} of 4</Text>
+        </View>
       </View>
 
       <ProgressBar />

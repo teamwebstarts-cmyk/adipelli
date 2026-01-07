@@ -217,6 +217,12 @@ export default function PurchaseHistory() {
       
       {/* Header */}
       <View style={styles.header}>
+        {/* Decorative Pattern Circles */}
+        <View style={styles.headerPattern}>
+          <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+          <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+          <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
+        </View>
         <View style={styles.headerContent}>
           {/* <TouchableOpacity 
             style={styles.backButton}
@@ -581,11 +587,8 @@ const styles = StyleSheet.create({
     paddingBottom: 80,
   },
   header: {
-    flexDirection: 'row',
     paddingTop: 50,
     paddingBottom: 18,
-    justifyContent: 'space-between',
-    alignItems: 'center',
     paddingHorizontal: 16,
     backgroundColor: '#7C3AED',
     borderBottomLeftRadius: 24,
@@ -595,12 +598,30 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.2,
     shadowRadius: 12,
     elevation: 6,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  headerPattern: {
+    position: 'absolute',
+    width: '100%',
+    height: '100%',
+    top: 0,
+    left: 0,
+  },
+  headerCircle: {
+    position: 'absolute',
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
   },
   headerContent: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    flex: 1,
+    width: '100%',
+    position: 'relative',
+    zIndex: 2,
   },
   backButton: {
     width: 38,

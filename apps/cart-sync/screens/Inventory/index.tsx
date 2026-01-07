@@ -975,8 +975,14 @@ const InventoryManagement = () => {
         <View style={styles.container}>
           <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
           <View style={styles.header}>
+            {/* Decorative Pattern Circles */}
+            <View style={styles.headerPattern}>
+              <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+              <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+              <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
+            </View>
             <View style={styles.headerContent}>
-              <View>
+              <View style={styles.headerLeft}>
                 <Text style={styles.headerTitle}>Inventory</Text>
                 <Text style={styles.headerSubtitle}>Authentication required</Text>
               </View>
@@ -1002,26 +1008,34 @@ const InventoryManagement = () => {
         <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
         
         <View style={styles.header}>
-          <View style={styles.headerLeft}>
-            <Text style={styles.headerTitle}>Inventory</Text>
-            <Text style={styles.headerSubtitle}>
-              {`${products.length} products • Quick Actions`}
-            </Text>
+          {/* Decorative Pattern Circles */}
+          <View style={styles.headerPattern}>
+            <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+            <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+            <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
           </View>
-          <View style={styles.headerRight}>
-            <TouchableOpacity 
-              style={styles.headerButton}
-              onPress={() => {
-                // Open modal first
-                setAutoPopulateVisible(true);
-                // Then refresh products if needed (don't block modal opening)
-                if (!isLoadingProducts && !fetchingProductsRef.current && allProducts.length === 0) {
-                  fetchAllProducts();
-                }
-              }}
-            >
-              <Zap color="#FFFFFF" size={SCREEN_WIDTH < 375 ? 20 : 22} strokeWidth={2.5} />
-            </TouchableOpacity>
+          <View style={styles.headerContent}>
+            <View style={styles.headerLeft}>
+              <Text style={styles.headerTitle}>Inventory</Text>
+              <Text style={styles.headerSubtitle}>
+                {`${products.length} products • Quick Actions`}
+              </Text>
+            </View>
+            <View style={styles.headerRight}>
+              <TouchableOpacity 
+                style={styles.headerButton}
+                onPress={() => {
+                  // Open modal first
+                  setAutoPopulateVisible(true);
+                  // Then refresh products if needed (don't block modal opening)
+                  if (!isLoadingProducts && !fetchingProductsRef.current && allProducts.length === 0) {
+                    fetchAllProducts();
+                  }
+                }}
+              >
+                <Zap color="#FFFFFF" size={SCREEN_WIDTH < 375 ? 20 : 22} strokeWidth={2.5} />
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
 

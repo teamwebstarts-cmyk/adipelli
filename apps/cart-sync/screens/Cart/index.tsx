@@ -1270,19 +1270,27 @@ const SelfCartSystem = () => {
         
         {/* Header - Matching Dashboard/Inventory style */}
         <View style={styles.header}>
-          <View style={[styles.headerLeft, { flexDirection: 'row', alignItems: 'center' }]}>
-            <TouchableOpacity 
-              style={styles.headerBackButton}
-              onPress={() => setShowCartView(false)}
-              activeOpacity={0.7}
-            >
-              <ArrowLeft color="#FFFFFF" size={isSmallScreen ? 18 : 20} strokeWidth={2.5} />
-            </TouchableOpacity>
-            <View style={{ flex: 1, marginLeft: 12 }}>
-              <Text style={styles.headerTitle}>Shopping Cart</Text>
-              <Text style={styles.headerSubtitle}>
-                {totalProducts} product{totalProducts !== 1 ? 's' : ''} • {totalItems} item{totalItems !== 1 ? 's' : ''}
-              </Text>
+          {/* Decorative Pattern Circles */}
+          <View style={styles.headerPattern}>
+            <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+            <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+            <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
+          </View>
+          <View style={styles.headerContent}>
+            <View style={[styles.headerLeft, { flexDirection: 'row', alignItems: 'center' }]}>
+              <TouchableOpacity 
+                style={styles.headerBackButton}
+                onPress={() => setShowCartView(false)}
+                activeOpacity={0.7}
+              >
+                <ArrowLeft color="#FFFFFF" size={isSmallScreen ? 18 : 20} strokeWidth={2.5} />
+              </TouchableOpacity>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Text style={styles.headerTitle}>Shopping Cart</Text>
+                <Text style={styles.headerSubtitle}>
+                  {totalProducts} product{totalProducts !== 1 ? 's' : ''} • {totalItems} item{totalItems !== 1 ? 's' : ''}
+                </Text>
+              </View>
             </View>
           </View>
         </View>
@@ -1473,6 +1481,12 @@ const SelfCartSystem = () => {
         <View style={styles.container}>
           <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
           <View style={styles.header}>
+            {/* Decorative Pattern Circles */}
+            <View style={styles.headerPattern}>
+              <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+              <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+              <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
+            </View>
             <View style={styles.headerContent}>
               <View style={styles.headerLeft}>
                 <Text style={styles.headerTitle}>Self Cart</Text>
@@ -1501,19 +1515,27 @@ const SelfCartSystem = () => {
         
         {/* Header - Consistent with Dashboard/Inventory */}
         <View style={styles.header}>
-          <View style={styles.headerLeft}>
-            <Text style={styles.headerTitle}>Self Cart</Text>
-            <Text style={styles.headerSubtitle}>
-              {allProducts.length} products available
-            </Text>
+          {/* Decorative Pattern Circles */}
+          <View style={styles.headerPattern}>
+            <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+            <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+            <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
           </View>
-          <View style={styles.headerRight}>
-            <TouchableOpacity 
-              style={styles.headerButton}
-              onPress={handleClearSearch}
-            >
-              <Package color="#FFF" size={isSmallScreen ? 18 : 20} strokeWidth={2.5} />
-            </TouchableOpacity>
+          <View style={styles.headerContent}>
+            <View style={styles.headerLeft}>
+              <Text style={styles.headerTitle}>Self Cart</Text>
+              <Text style={styles.headerSubtitle}>
+                {allProducts.length} products available
+              </Text>
+            </View>
+            <View style={styles.headerRight}>
+              <TouchableOpacity 
+                style={styles.headerButton}
+                onPress={handleClearSearch}
+              >
+                <Package color="#FFF" size={isSmallScreen ? 18 : 20} strokeWidth={2.5} />
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
 
@@ -1728,22 +1750,30 @@ const SelfCartSystem = () => {
         
         {/* Header */}
         <View style={styles.header}>
-          <View style={[styles.headerLeft, { flexDirection: 'row', alignItems: 'center' }]}>
-            <TouchableOpacity 
-              style={styles.headerBackButton}
-              onPress={() => {
-                // Reset shopping mode flag when leaving shopping mode
-                isInShoppingModeRef.current = false;
-                setCurrentScreen('create');
-              }}
-            >
-              <ArrowLeft color="#FFFFFF" size={18} strokeWidth={2} />
-            </TouchableOpacity>
-            <View style={{ flex: 1, marginLeft: 12 }}>
-              <Text style={styles.headerTitle}>Shopping Mode</Text>
-              <Text style={styles.headerSubtitle}>
-                {checkedItems}/{shoppingItems.length} checked • {totalItems} collected
-              </Text>
+          {/* Decorative Pattern Circles */}
+          <View style={styles.headerPattern}>
+            <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+            <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+            <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
+          </View>
+          <View style={styles.headerContent}>
+            <View style={[styles.headerLeft, { flexDirection: 'row', alignItems: 'center' }]}>
+              <TouchableOpacity 
+                style={styles.headerBackButton}
+                onPress={() => {
+                  // Reset shopping mode flag when leaving shopping mode
+                  isInShoppingModeRef.current = false;
+                  setCurrentScreen('create');
+                }}
+              >
+                <ArrowLeft color="#FFFFFF" size={18} strokeWidth={2} />
+              </TouchableOpacity>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Text style={styles.headerTitle}>Shopping Mode</Text>
+                <Text style={styles.headerSubtitle}>
+                  {checkedItems}/{shoppingItems.length} checked • {totalItems} collected
+                </Text>
+              </View>
             </View>
           </View>
           

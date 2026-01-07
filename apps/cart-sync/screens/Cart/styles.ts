@@ -80,11 +80,8 @@ export const styles = StyleSheet.create({
   
   // Header Styles (consistent with Dashboard/Inventory)
   header: {
-    flexDirection: 'row',
     paddingTop: 50,
     paddingBottom: 20,
-    justifyContent: 'space-between',
-    alignItems: 'center',
     paddingHorizontal: isSmallScreen ? 14 : 18,
     backgroundColor: '#7C3AED',
     borderBottomLeftRadius: 28,
@@ -97,11 +94,27 @@ export const styles = StyleSheet.create({
     position: 'relative',
     overflow: 'hidden',
   },
+  headerPattern: {
+    position: 'absolute',
+    width: '100%',
+    height: '100%',
+    top: 0,
+    left: 0,
+  },
+  headerCircle: {
+    position: 'absolute',
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+  },
   headerContent: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    flex: 1,
+    width: '100%',
+    position: 'relative',
+    zIndex: 2,
   },
   headerTitle: {
     fontSize: isSmallScreen ? 22 : 26,

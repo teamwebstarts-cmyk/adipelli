@@ -69,18 +69,19 @@ const ProductCard = ({
   <View style={[allNewProductsStyles.productCard, { width: CARD_WIDTH }]}>
     {product.tag === 'new' && (
       <View style={allNewProductsStyles.newBadge}>
-        <Feather name="star" size={9} color="#FFFFFF" />
+        <Sparkles size={9} color="#FFFFFF" strokeWidth={2.5} />
         <Text style={allNewProductsStyles.newBadgeText}>NEW</Text>
       </View>
     )}
     
     <LinearGradient
-      colors={['#FAF5FF', '#F3E8FF']}
+      colors={['#F5F3FF', '#EDE9FE', '#DDD6FE']}
       style={allNewProductsStyles.productIconContainer}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
     >
-      <Feather name="box" size={30} color="#8B5CF6" />
+      <View style={allNewProductsStyles.productIconGlow} />
+      <Feather name="box" size={isSmallScreen ? 28 : 32} color="#8B5CF6" strokeWidth={2} />
     </LinearGradient>
     
     <View style={allNewProductsStyles.cardContent}>
@@ -89,7 +90,7 @@ const ProductCard = ({
       </Text>
       <View style={allNewProductsStyles.productMeta}>
         <View style={allNewProductsStyles.categoryBadge}>
-          <Feather name="tag" size={10} color="#8B5CF6" />
+          <Tag size={10} color="#8B5CF6" strokeWidth={2.5} />
           <Text style={allNewProductsStyles.categoryText} numberOfLines={1}>
             {product.category || 'Uncategorized'}
           </Text>
@@ -141,8 +142,15 @@ const AllNewProductsModal = ({
     <View style={allNewProductsStyles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
       
-      {/* Header */}
+      {/* Header with Pattern */}
       <View style={allNewProductsStyles.header}>
+        {/* Decorative Pattern Circles */}
+        <View style={allNewProductsStyles.headerPattern}>
+          <View style={[allNewProductsStyles.headerCircle, { top: -50, right: -30 }]} />
+          <View style={[allNewProductsStyles.headerCircle, { top: 100, left: -40 }]} />
+          <View style={[allNewProductsStyles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
+        </View>
+        
         <View style={allNewProductsStyles.headerContent}>
           <View style={allNewProductsStyles.headerRow}>
             <TouchableOpacity 
@@ -171,8 +179,18 @@ const AllNewProductsModal = ({
       >
         {products.length === 0 ? (
           <View style={allNewProductsStyles.emptyState}>
-            <Package size={40} color="#9CA3AF" strokeWidth={1.5} />
-            <Text style={allNewProductsStyles.emptyStateText}>No new products available</Text>
+            <LinearGradient
+              colors={['#F3E8FF', '#E9D5FF']}
+              style={allNewProductsStyles.emptyIconContainer}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+            >
+              <Package size={40} color="#8B5CF6" strokeWidth={1.5} />
+            </LinearGradient>
+            <Text style={allNewProductsStyles.emptyStateTitle}>No new products available</Text>
+            <Text style={allNewProductsStyles.emptyStateText}>
+              Check back later for fresh additions to our catalog
+            </Text>
           </View>
         ) : (
           <View style={allNewProductsStyles.productsGrid}>
@@ -199,7 +217,7 @@ const allNewProductsStyles = StyleSheet.create({
   },
   header: {
     backgroundColor: '#7C3AED',
-    paddingTop: 50,
+    paddingTop: 40,
     paddingBottom: 20,
     paddingHorizontal: isSmallScreen ? 14 : 18,
     borderBottomLeftRadius: 28,
@@ -209,8 +227,26 @@ const allNewProductsStyles = StyleSheet.create({
     shadowOpacity: 0.25,
     shadowRadius: 16,
     elevation: 8,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  headerPattern: {
+    position: 'absolute',
+    width: '100%',
+    height: '100%',
+    top: 0,
+    left: 0,
+  },
+  headerCircle: {
+    position: 'absolute',
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
   },
   headerContent: {
+    position: 'relative',
+    zIndex: 2,
   },
   headerRow: {
     flexDirection: 'row',
@@ -248,88 +284,98 @@ const allNewProductsStyles = StyleSheet.create({
   },
   productsContainer: {
     padding: isSmallScreen ? 12 : 16,
-    paddingTop: 16,
+    paddingTop: 20,
     paddingBottom: 28,
   },
   productsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    gap: isSmallScreen ? 8 : 12,
+    gap: isSmallScreen ? 10 : 14,
   },
   productCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    padding: isSmallScreen ? 11 : 14,
-    shadowColor: '#7C3AED',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    elevation: 3,
-    borderWidth: 1,
-    borderColor: '#F9FAFB',
+    borderRadius: 20,
+    padding: isSmallScreen ? 12 : 15,
+    shadowColor: '#8B5CF6',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
+    elevation: 4,
+    borderWidth: 1.5,
+    borderColor: '#F3F4F6',
+    position: 'relative',
   },
   newBadge: {
     position: 'absolute',
     top: 12,
     right: 12,
     backgroundColor: '#10B981',
-    paddingHorizontal: isSmallScreen ? 7 : 9,
-    paddingVertical: isSmallScreen ? 3 : 5,
-    borderRadius: 8,
+    paddingHorizontal: isSmallScreen ? 8 : 10,
+    paddingVertical: isSmallScreen ? 4 : 6,
+    borderRadius: 10,
     zIndex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.3)',
+    gap: 4,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.4)',
+    shadowColor: '#10B981',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 3,
   },
   newBadgeText: {
     color: '#FFFFFF',
     fontSize: isSmallScreen ? 8 : 9,
     fontWeight: '900',
-    letterSpacing: 0.6,
+    letterSpacing: 0.8,
   },
   productIconContainer: {
     width: '100%',
-    height: isSmallScreen ? 95 : 110,
-    borderRadius: 14,
+    height: isSmallScreen ? 100 : 115,
+    borderRadius: 16,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 14,
+    position: 'relative',
+    overflow: 'hidden',
   },
-  iconGradient: {
-    width: '100%',
-    height: '100%',
-    backgroundColor: '#FAF5FF',
-    borderRadius: 14,
-    justifyContent: 'center',
-    alignItems: 'center',
+  productIconGlow: {
+    position: 'absolute',
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: 'rgba(139, 92, 246, 0.2)',
+    top: '50%',
+    left: '50%',
+    transform: [{ translateX: -30 }, { translateY: -30 }],
   },
   cardContent: {
-    marginBottom: 12,
-    minHeight: isSmallScreen ? 50 : 60,
+    marginBottom: 14,
+    minHeight: isSmallScreen ? 52 : 62,
   },
   productTitle: {
     fontSize: isSmallScreen ? 13 : 14,
     fontWeight: '700',
     color: '#111827',
-    marginBottom: 8,
-    lineHeight: isSmallScreen ? 17 : 19,
+    marginBottom: 10,
+    lineHeight: isSmallScreen ? 18 : 20,
     letterSpacing: -0.2,
   },
   productMeta: {
-    gap: 6,
+    gap: 8,
   },
   categoryBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
     backgroundColor: '#F3E8FF',
-    paddingHorizontal: isSmallScreen ? 7 : 9,
-    paddingVertical: isSmallScreen ? 3 : 5,
-    borderRadius: 7,
-    gap: 4,
+    paddingHorizontal: isSmallScreen ? 8 : 10,
+    paddingVertical: isSmallScreen ? 4 : 6,
+    borderRadius: 8,
+    gap: 5,
     borderWidth: 1,
     borderColor: '#E9D5FF',
   },
@@ -382,15 +428,37 @@ const allNewProductsStyles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingVertical: isSmallScreen ? 60 : 80,
+    paddingVertical: isSmallScreen ? 80 : 100,
     paddingHorizontal: 24,
+  },
+  emptyIconContainer: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 20,
+    shadowColor: '#8B5CF6',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 4,
+  },
+  emptyStateTitle: {
+    fontSize: isSmallScreen ? 16 : 18,
+    color: '#111827',
+    marginTop: 8,
+    fontWeight: '700',
+    textAlign: 'center',
+    letterSpacing: -0.3,
   },
   emptyStateText: {
     fontSize: isSmallScreen ? 13 : 14,
     color: '#6B7280',
-    marginTop: 14,
+    marginTop: 8,
     fontWeight: '500',
     textAlign: 'center',
+    lineHeight: isSmallScreen ? 18 : 20,
   },
 });
 
@@ -860,25 +928,34 @@ export default function SellerDashboard() {
       
       {/* Purple Header with Rounded Bottom */}
       <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <Text style={styles.headerTitle}>Dashboard</Text>
-          <Text style={styles.headerSubtitle}>
-            {store ? store.name : 'My Store'}
-          </Text>
+        {/* Decorative Pattern Circles */}
+        <View style={styles.headerPattern}>
+          <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+          <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+          <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
         </View>
-        <View style={styles.headerRight}>
-          <TouchableOpacity 
-            style={styles.notificationBtn}
-            onPress={() => navigation.navigate("AppTabs", { screen: "alerts" })}
-          >
-            <Bell size={18} color="#FFFFFF" strokeWidth={2} />
-            {(stats.outOfStock > 0 || stats.lowStock > 0) && (
-              <View style={styles.notificationDot} />
-            )}
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.profileBtn} onPress={() => navigation.navigate("AppTabs", { screen: "profile" })}>
-            <User size={18} color="#7C3AED" strokeWidth={2} />
-          </TouchableOpacity>
+        
+        <View style={styles.headerContent}>
+          <View style={styles.headerLeft}>
+            <Text style={styles.headerTitle}>Dashboard</Text>
+            <Text style={styles.headerSubtitle}>
+              {store ? store.name : 'My Store'}
+            </Text>
+          </View>
+          <View style={styles.headerRight}>
+            <TouchableOpacity 
+              style={styles.notificationBtn}
+              onPress={() => navigation.navigate("AppTabs", { screen: "alerts" })}
+            >
+              <Bell size={18} color="#FFFFFF" strokeWidth={2} />
+              {(stats.outOfStock > 0 || stats.lowStock > 0) && (
+                <View style={styles.notificationDot} />
+              )}
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.profileBtn} onPress={() => navigation.navigate("AppTabs", { screen: "profile" })}>
+              <User size={18} color="#7C3AED" strokeWidth={2} />
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
 

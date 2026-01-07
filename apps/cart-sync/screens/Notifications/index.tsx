@@ -373,6 +373,12 @@ const NotificationsScreen = () => {
         end={{ x: 1, y: 1 }}
         style={styles.header}
       >
+        {/* Decorative Pattern Circles */}
+        <View style={styles.headerPattern}>
+          <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+          <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+          <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
+        </View>
         <View style={styles.headerTop}>
           <View style={styles.headerLeft}>
             <View style={styles.titleRow}>

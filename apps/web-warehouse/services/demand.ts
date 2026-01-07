@@ -21,8 +21,12 @@ export interface IDemandAnalytics {
 export class DemandService {
     constructor(private readonly mountPath: string = "/demand") { }
 
-    async getAnalytics(): Promise<IDemandAnalytics> {
-        return await apiWithAuth.get(`${this.mountPath}/analytics`);
+    async getAnalytics(pincode?: string): Promise<IDemandAnalytics> {
+        return await apiWithAuth.get(`${this.mountPath}/analytics`, { params: { pincode } });
+    }
+
+    async getAllItems(pincode?: string): Promise<{ items: IProductDemand[] }> {
+        return await apiWithAuth.get(`${this.mountPath}/items`, { params: { pincode } });
     }
 }
 

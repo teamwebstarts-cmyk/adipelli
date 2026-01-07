@@ -19,12 +19,7 @@ export const sidebarConfig: SidebarItem[] = [
         to: '/dashboard',
         icon: LayoutDashboard
     },
-    {
-        title: 'Demand Intelligence',
-        to: '/demand-intelligence',
-        icon: TrendingUp,
-        roles: [UserRole.WAREHOUSE, UserRole.OWNER]
-    },
+
     {
         title: 'Campaigns',
         to: '/campaigns',

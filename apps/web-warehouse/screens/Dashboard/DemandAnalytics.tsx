@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { demandService, type IDemandAnalytics } from '../../services/demand';
 import { Button } from '../../components/common/Button';
-import { ShoppingCart, Package, TrendingUp, RefreshCw } from 'lucide-react';
+import { ShoppingCart, TrendingUp, RefreshCw } from 'lucide-react';
 import {
     BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
     PieChart, Pie, Cell, Legend
@@ -16,7 +17,9 @@ const DemandAnalytics: React.FC = () => {
     const [data, setData] = useState<IDemandAnalytics | null>(null);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
+    const [pincode, setPincode] = useState("");
     const [isMobile, setIsMobile] = useState(false);
+    const navigate = useNavigate();
 
     useEffect(() => {
         loadData(true);
@@ -31,7 +34,7 @@ const DemandAnalytics: React.FC = () => {
             if (initial) setLoading(true);
             else setRefreshing(true);
 
-            const result = await demandService.getAnalytics();
+            const result = await demandService.getAnalytics(pincode);
             setData(result);
         } catch (error) {
             console.error('Failed to load demand analytics', error);
@@ -50,11 +53,28 @@ const DemandAnalytics: React.FC = () => {
     return (
         <div className={styles.container}>
             <SectionHeader
-                title="Demand Intelligence"
-                breadcrumb="Dashboard / Demand"
+                title="Dashboard"
+                breadcrumb="Overview"
             />
 
-            <div className={styles.toolbar}>
+            <div className={styles.toolbar} style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                <input
+                    type="text"
+                    placeholder="Filter by Pincode"
+                    value={pincode}
+                    onChange={(e) => setPincode(e.target.value)}
+                    style={{
+                        padding: '8px 12px',
+                        border: '1px solid #D1D5DB',
+                        borderRadius: '6px',
+                        fontSize: '14px',
+                        outline: 'none',
+                        width: '200px'
+                    }}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter') loadData(false);
+                    }}
+                />
                 <Button
                     variant="secondary"
                     size="sm"
@@ -69,34 +89,25 @@ const DemandAnalytics: React.FC = () => {
             {/* Summary Grid */}
             <div className={styles.summaryGrid}>
                 {/* Live Cart Demand */}
-                <div className={styles.summaryCard}>
-                    <div className={styles.cardIconWrapper} style={{ background: '#EEF2FF', color: '#4F46E5' }}>
-                        <ShoppingCart size={20} />
-                    </div>
-                    <div className={styles.cardLabel}>Live Cart Demand</div>
-                    <div className={styles.cardValue}>
-                        {(data.totalCartDemand || 0).toLocaleString()}
-                        <span style={{ fontSize: 14, fontWeight: 400, color: '#6B7280', marginLeft: 6 }}>units</span>
-                    </div>
-                    <div className={styles.cardTrend}>
-                        <span style={{ color: '#6B7280' }}>
-                            Across <strong>{data.totalStores}</strong> active stores
-                        </span>
-                    </div>
-                </div>
-
-                {/* Confirmed Orders */}
-                <div className={styles.summaryCard}>
-                    <div className={styles.cardIconWrapper} style={{ background: '#ECFDF5', color: '#10B981' }}>
-                        <Package size={20} />
-                    </div>
-                    <div className={styles.cardLabel}>Pending Fulfillment</div>
-                    <div className={styles.cardValue}>
-                        {(data.totalOrderDemand || 0).toLocaleString()}
-                        <span style={{ fontSize: 14, fontWeight: 400, color: '#6B7280', marginLeft: 6 }}>units</span>
-                    </div>
-                    <div className={styles.cardTrend}>
-                        <span style={{ color: '#6B7280' }}>Confirmed orders waiting</span>
+                <div className={styles.summaryCard} style={{ gridColumn: 'span 2' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 20, height: '100%' }}>
+                        <div className={styles.cardIconWrapper} style={{ background: '#EEF2FF', color: '#4F46E5', width: 64, height: 64, marginBottom: 0 }}>
+                            <ShoppingCart size={32} />
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
+                            <div className={styles.cardLabel} style={{ marginBottom: 4 }}>Live Cart Demand</div>
+                            <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+                                <div className={styles.cardValue} style={{ fontSize: 32 }}>
+                                    {(data.totalCartDemand || 0).toLocaleString()}
+                                </div>
+                                <span style={{ fontSize: 14, fontWeight: 500, color: '#6B7280' }}>units pending</span>
+                            </div>
+                            <div className={styles.cardTrend} style={{ marginTop: 2 }}>
+                                <span style={{ color: '#6B7280', fontSize: 13 }}>
+                                    Detected across <strong>{data.totalStores}</strong> active stores
+                                </span>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -126,7 +137,16 @@ const DemandAnalytics: React.FC = () => {
             <div className={styles.chartsGrid}>
                 {/* Top Requested Items */}
                 <div className={styles.chartCard}>
-                    <div className={styles.chartTitle}>Top Requested Items (Cart + Orders)</div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
+                        <div className={styles.chartTitle} style={{ marginBottom: 0 }}>Top Requested Items (Cart + Orders)</div>
+                        <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            onClick={() => navigate('/dashboard/all-items')}
+                        >
+                            View All
+                        </Button>
+                    </div>
                     <div style={{ width: '100%', height: 300, minWidth: 0 }}>
                         <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                             <BarChart data={data.topRequestedItems} layout="vertical" margin={{ top: 0, right: 10, left: 0, bottom: 0 }}>
@@ -153,7 +173,16 @@ const DemandAnalytics: React.FC = () => {
 
                 {/* Category Breakdown */}
                 <div className={styles.chartCard}>
-                    <div className={styles.chartTitle}>Demand by Category</div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
+                        <div className={styles.chartTitle} style={{ marginBottom: 0 }}>Demand by Category</div>
+                        <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            onClick={() => navigate('/dashboard/all-categories')}
+                        >
+                            View All
+                        </Button>
+                    </div>
                     <div style={{ width: '100%', height: 300, minWidth: 0 }}>
                         <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                             <PieChart margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>

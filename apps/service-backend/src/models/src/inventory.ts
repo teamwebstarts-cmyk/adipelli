@@ -38,8 +38,7 @@ const InventorySchema: Schema<_Inventory> = new Schema<_Inventory>(
       type: Schema.Types.ObjectId,
       ref: "Store",
       required: true,
-      index: true,
-      unique: true, // Only one inventory per store
+      // Index defined explicitly below with unique constraint
     },
     products: {
       type: [InventoryProductSchema],

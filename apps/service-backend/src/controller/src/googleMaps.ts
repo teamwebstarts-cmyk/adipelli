@@ -1,10 +1,8 @@
 import axios from 'axios';
 import { Exception } from "../../utils/src/exception"; 
-import { config } from "../../utils/src/config";
 
-// const GOOGLE_MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY;
-
-const GOOGLE_MAPS_API_KEY = config("GOOGLE_MAPS_API_KEY");
+// Load API key from environment - optional for development
+const GOOGLE_MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY;
 
 export interface LatLng {
   lat: number;

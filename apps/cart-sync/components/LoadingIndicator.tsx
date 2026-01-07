@@ -46,11 +46,13 @@ export const LoadingIndicator: React.FC<LoadingIndicatorProps> = ({
   );
 };
 
-// Inline loading for cards/sections
+// Inline loading for cards/sections - Production Grade
 export const InlineLoader: React.FC<{ message?: string }> = ({ message }) => {
   return (
     <View style={styles.inlineContainer}>
-      <ActivityIndicator size="small" color="#7C3AED" />
+      <View style={styles.inlineLoaderWrapper}>
+        <ActivityIndicator size="small" color="#8B5CF6" />
+      </View>
       {message && <Text style={styles.inlineMessage}>{message}</Text>}
     </View>
   );
@@ -115,13 +117,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 20,
+    paddingVertical: 16,
+    paddingHorizontal: 16,
+  },
+  inlineLoaderWrapper: {
+    width: 24,
+    height: 24,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   inlineMessage: {
-    marginLeft: 12,
-    fontSize: 14,
+    marginLeft: 10,
+    fontSize: 13,
     fontWeight: '500',
     color: '#6B7280',
+    letterSpacing: -0.1,
   },
 });
 

@@ -198,6 +198,7 @@ import {
   TextInput,
   KeyboardAvoidingView,
   Platform,
+  Dimensions,
 } from 'react-native';
 import {
   ChevronLeft,
@@ -223,6 +224,10 @@ import { useSession } from '../../contexts/SessionContext';
 import { Alert, ActivityIndicator } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { userService } from '../../services';
+import { LoadingScreen } from '../../components/LoadingScreen';
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const isSmallScreen = SCREEN_WIDTH < 375;
 
 // ----------------------
 // ✅ Type Definitions
@@ -274,6 +279,19 @@ const SettingsScreen = () => {
     useRef<TextInput>(null),
     useRef<TextInput>(null),
   ];
+
+  // Countdown timer for resend OTP - Must be before any conditional returns (React Rules of Hooks)
+  React.useEffect(() => {
+    if (countdown > 0) {
+      const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
+      return () => clearTimeout(timer);
+    }
+  }, [countdown]);
+
+  // Show loading state while auth is being checked (consistent with Dashboard/Inventory)
+  if (authLoading) {
+    return <LoadingScreen message="Loading settings..." />;
+  }
 
   const handleLogout = async () => {
     // Show platform-native confirmation alert
@@ -389,14 +407,6 @@ const SettingsScreen = () => {
       { cancelable: true }
     );
   };
-
-  // Countdown timer for resend OTP
-  React.useEffect(() => {
-    if (countdown > 0) {
-      const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
-      return () => clearTimeout(timer);
-    }
-  }, [countdown]);
 
   // Handle OTP input change
   const handleOtpChange = (index: number, value: string) => {
@@ -647,7 +657,7 @@ const SettingsScreen = () => {
     >
       <View style={styles.itemLeft}>
         <View style={styles.iconContainer}>
-          <IconComponent size={22} color="#7C3AED" strokeWidth={2} />
+          <IconComponent size={isSmallScreen ? 20 : 22} color="#7C3AED" strokeWidth={2} />
         </View>
         <View style={styles.itemTextContainer}>
           <Text style={styles.itemTitle}>{title}</Text>
@@ -655,7 +665,7 @@ const SettingsScreen = () => {
         </View>
       </View>
       {rightElement || (
-        <ChevronRight size={20} color="#C7C7CC" strokeWidth={2} />
+        <ChevronRight size={isSmallScreen ? 18 : 20} color="#9CA3AF" strokeWidth={2} />
       )}
     </TouchableOpacity>
   );
@@ -670,7 +680,7 @@ const SettingsScreen = () => {
     <View style={styles.settingsItem}>
       <View style={styles.itemLeft}>
         <View style={styles.iconContainer}>
-          <IconComponent size={22} color="#7C3AED" strokeWidth={2} />
+          <IconComponent size={isSmallScreen ? 20 : 22} color="#7C3AED" strokeWidth={2} />
         </View>
         <View style={styles.itemTextContainer}>
           <Text style={styles.itemTitle}>{title}</Text>
@@ -680,9 +690,9 @@ const SettingsScreen = () => {
       <Switch
         value={value}
         onValueChange={onValueChange}
-        trackColor={{ false: '#E0E0E0', true: '#9D6CFF' }}
-        thumbColor={value ? '#FFFFFF' : '#F4F4F4'}
-        ios_backgroundColor="#E0E0E0"
+        trackColor={{ false: '#E5E7EB', true: '#8B5CF6' }}
+        thumbColor={value ? '#FFFFFF' : '#F9FAFB'}
+        ios_backgroundColor="#E5E7EB"
       />
     </View>
   );
@@ -691,38 +701,54 @@ const SettingsScreen = () => {
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
 
-      {/* Header */}
+      {/* Header - Consistent with Dashboard/Inventory/Cart */}
       <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => navigation.goBack()}
-        >
-          <ChevronLeft size={28} color="#FFFFFF" strokeWidth={2.5} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Settings</Text>
-        <View style={styles.placeholder} />
+        {/* Decorative Pattern Circles */}
+        <View style={styles.headerPattern}>
+          <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+          <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+          <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
+        </View>
+        <View style={styles.headerContent}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => navigation.goBack()}
+            activeOpacity={0.7}
+          >
+            <ChevronLeft size={isSmallScreen ? 20 : 24} color="#FFFFFF" strokeWidth={2.5} />
+          </TouchableOpacity>
+          <View style={styles.headerCenter}>
+            <Text style={styles.headerTitle}>Settings</Text>
+            <Text style={styles.headerSubtitle}>Manage your account & preferences</Text>
+          </View>
+          <View style={styles.placeholder} />
+        </View>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView 
+        style={styles.scrollView}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+      >
         <SettingsSection title="Profile">
           <TouchableOpacity style={styles.profileCard} activeOpacity={0.8}>
             <View style={styles.avatarContainer}>
               <View style={styles.avatar}>
-                <User size={32} color="#FFFFFF" strokeWidth={2} />
+                <User size={isSmallScreen ? 28 : 32} color="#FFFFFF" strokeWidth={2} />
               </View>
               <View style={styles.onlineBadge}>
-                <Check size={10} color="#FFFFFF" strokeWidth={3} />
+                <Check size={isSmallScreen ? 8 : 10} color="#FFFFFF" strokeWidth={3} />
               </View>
             </View>
             <View style={styles.profileInfo}>
-              <Text style={styles.profileName}>
+              <Text style={styles.profileName} numberOfLines={1}>
                 {user?.name || user?.email || 'User'}
               </Text>
-              <Text style={styles.profileEmail}>
+              <Text style={styles.profileEmail} numberOfLines={1}>
                 {user?.email || 'No email available'}
               </Text>
             </View>
-            <ChevronRight size={20} color="#C7C7CC" strokeWidth={2} />
+            <ChevronRight size={isSmallScreen ? 18 : 20} color="#C7C7CC" strokeWidth={2} />
           </TouchableOpacity>
         </SettingsSection>
 
@@ -777,32 +803,28 @@ const SettingsScreen = () => {
         {/* Account Actions */}
         <View style={styles.accountActionsSection}>
           <TouchableOpacity 
-            style={[styles.logoutButton, isLoggingOut && { opacity: 0.6 }]} 
-            activeOpacity={0.8}
+            style={[styles.logoutButton, (isLoggingOut || isDeletingAccount) && styles.buttonDisabled]} 
+            activeOpacity={0.85}
             onPress={handleLogout}
-            disabled={isLoggingOut}
+            disabled={isLoggingOut || isDeletingAccount}
           >
-            {isLoggingOut ? (
-              <ActivityIndicator size="small" color="#FF3B30" style={{ marginRight: 10 }} />
-            ) : (
-              <LogOut size={20} color="#FF3B30" strokeWidth={2.5} />
-            )}
+            <View style={styles.buttonIconContainer}>
+              <LogOut size={isSmallScreen ? 18 : 20} color="#DC2626" strokeWidth={2.5} />
+            </View>
             <Text style={styles.logoutText}>
               {isLoggingOut ? 'Logging out...' : 'Logout'}
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity 
-            style={[styles.deleteAccountButton, isDeletingAccount && { opacity: 0.6 }]} 
-            activeOpacity={0.8}
+            style={[styles.deleteAccountButton, (isLoggingOut || isDeletingAccount) && styles.buttonDisabled]} 
+            activeOpacity={0.85}
             onPress={handleDeleteAccount}
-            disabled={isDeletingAccount}
+            disabled={isLoggingOut || isDeletingAccount}
           >
-            {isDeletingAccount ? (
-              <ActivityIndicator size="small" color="#EF4444" style={{ marginRight: 10 }} />
-            ) : (
-              <Trash2 size={20} color="#EF4444" strokeWidth={2.5} />
-            )}
+            <View style={styles.deleteButtonIconContainer}>
+              <Trash2 size={isSmallScreen ? 18 : 20} color="#DC2626" strokeWidth={2.5} />
+            </View>
             <Text style={styles.deleteAccountText}>
               {isDeletingAccount ? 'Deleting account...' : 'Delete Account'}
             </Text>

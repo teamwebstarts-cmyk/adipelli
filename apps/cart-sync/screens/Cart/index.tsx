@@ -1,5 +1,5 @@
 import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, StatusBar, Platform, ActivityIndicator, Alert, Modal, RefreshControl, AppState, AppStateStatus } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, StatusBar, Platform, ActivityIndicator, Alert, Modal, RefreshControl, AppState, AppStateStatus, Dimensions } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { Plus, Minus, ShoppingCart, Check, X, AlertCircle, ArrowLeft, Search, Package, Clock, Grid3x3, List, ChevronRight, TrendingUp, Filter } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -14,6 +14,8 @@ import { useFeedback } from '../../components/FeedbackSystem';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 
 const STATUSBAR_HEIGHT = Platform.OS === 'ios' ? 44 : StatusBar.currentHeight || 0;
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const isSmallScreen = SCREEN_WIDTH < 375;
 
 const SelfCartSystem = () => {
   const navigation = useNavigation();
@@ -1620,10 +1622,10 @@ const SelfCartSystem = () => {
               Your store setup is pending admin approval. Once your store is verified and approved by the admin, you'll be able to use the cart feature.
             </Text>
             <TouchableOpacity
-              style={[styles.emptyStateButton, { marginTop: 24 }]}
-              onPress={() => navigation.navigate('store-setup' as any)}
+              style={[styles.emptyCartBtn, { marginTop: 24 }]}
+              onPress={() => (navigation as any).navigate('store-setup')}
             >
-              <Text style={styles.emptyStateButtonText}>Go to Store Setup</Text>
+              <Text style={styles.emptyCartBtnText}>Go to Store Setup</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -1647,7 +1649,7 @@ const SelfCartSystem = () => {
               </Text>
             </View>
             <TouchableOpacity 
-            style={styles.quickActionButton}
+            style={styles.headerButton}
             onPress={handleClearSearch}
           >
             <Package color="#FFF" size={24} />
@@ -2311,103 +2313,5 @@ const SelfCartSystem = () => {
       </>
   );
 };
-        <View style={styles.modalOverlay}>
-          <View style={styles.filterModal}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Filter Products</Text>
-              <TouchableOpacity 
-                onPress={() => setFilterVisible(false)}
-                style={styles.closeButton}
-              >
-                <X color="#6B7280" size={24} />
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.filterSection}>
-              <Text style={styles.filterLabel}>Category</Text>
-              <View style={styles.chipContainer}>
-                <TouchableOpacity
-                  style={[styles.chip, selectedCategory === 'All' && styles.chipActive]}
-                  onPress={() => {
-                    setSelectedCategory('All');
-                    setItemsToShow(18);
-                    isLoadingMoreRef.current = false;
-                  }}
-                  activeOpacity={0.7}
-                >
-                  <Text style={[styles.chipText, selectedCategory === 'All' && styles.chipTextActive]}>
-                    All
-                  </Text>
-                </TouchableOpacity>
-                {categories.map(cat => (
-                  <TouchableOpacity
-                    key={cat}
-                    style={[styles.chip, selectedCategory === cat && styles.chipActive]}
-                    onPress={() => {
-                      setSelectedCategory(cat);
-                      setItemsToShow(18); // Reset to initial items when category changes
-                      isLoadingMoreRef.current = false;
-                    }}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={[styles.chipText, selectedCategory === cat && styles.chipTextActive]}>
-                      {cat}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-
-            <View style={styles.filterSection}>
-              <Text style={styles.filterLabel}>Status</Text>
-              <View style={styles.chipContainer}>
-                {['All', 'In Stock', 'Low Stock', 'Out of Stock'].map(status => (
-                  <TouchableOpacity
-                    key={status}
-                    style={[styles.chip, selectedStatus === status && styles.chipActive]}
-                    onPress={() => setSelectedStatus(status)}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={[styles.chipText, selectedStatus === status && styles.chipTextActive]}>
-                      {status}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-
-            <View style={styles.modalActions}>
-              <TouchableOpacity 
-                style={styles.resetButton}
-                onPress={() => {
-                  setSelectedCategory('All');
-                  setSelectedStatus('All');
-                  setItemsToShow(18);
-                  isLoadingMoreRef.current = false;
-                }}
-              >
-                <Text style={styles.resetButtonText}>Reset</Text>
-              </TouchableOpacity>
-              
-              <TouchableOpacity 
-                style={styles.applyButton}
-                onPress={() => {
-                  setItemsToShow(18);
-                  setFilterVisible(false);
-                  isLoadingMoreRef.current = false;
-                }}
-              >
-                <Check color="#FFFFFF" size={20} />
-                <Text style={styles.applyButtonText}>Apply Filters</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
-    </>
-  );
-};
-
-
 
 export default SelfCartSystem;

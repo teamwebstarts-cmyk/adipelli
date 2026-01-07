@@ -29,7 +29,7 @@ const ProductApprovals: React.FC = () => {
     const fetchPendingProducts = async () => {
         try {
             setLoading(true);
-            const data = await productService.find({ status: 'PENDING' });
+            const data = await productService.findPending();
             setProducts(data);
         } catch (error) {
             console.error("Failed to fetch pending products", error);
@@ -50,9 +50,12 @@ const ProductApprovals: React.FC = () => {
 
     const handleApprove = async (id: string) => {
         try {
-            await productService.bulkUpdateStatus([id], 'active');
+            // Verify product - this sets isVerified to true and tag to "new"
+            await productService.verify(id);
             setProducts(prev => prev.filter(p => p._id !== id));
-            setSelectedProduct(null);
+            if (selectedProduct?._id === id) {
+                setSelectedProduct(null);
+            }
             toast.success("Product Approved Successfully");
         } catch (error) {
             console.error("Failed to approve product", error);
@@ -62,9 +65,13 @@ const ProductApprovals: React.FC = () => {
 
     const handleReject = async (id: string) => {
         try {
-            await productService.bulkUpdateStatus([id], 'inactive'); // Or deleted/rejected
+            // For rejection, we can delete the product or mark it as inactive
+            // Using remove to delete rejected products
+            await productService.remove(id);
             setProducts(prev => prev.filter(p => p._id !== id));
-            setSelectedProduct(null);
+            if (selectedProduct?._id === id) {
+                setSelectedProduct(null);
+            }
             toast.success("Product Rejected Successfully");
         } catch (error) {
             console.error("Failed to reject product", error);

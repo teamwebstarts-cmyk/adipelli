@@ -9,10 +9,10 @@ import {
 } from 'recharts';
 import styles from '../Campaigns/AnalyticsDashboard.module.css'; // Reusing analytics styles for consistency
 import SectionHeader from '../../components/Header/SectionHeader';
+
 import { Loader } from '../../components/common/Loader';
 
 const COLORS = ['#4F46E5', '#10B981', '#0EA5E9', '#F59E0B', '#F43F5E'];
-
 const DemandAnalytics: React.FC = () => {
     const [data, setData] = useState<IDemandAnalytics | null>(null);
     const [loading, setLoading] = useState(true);
@@ -110,27 +110,6 @@ const DemandAnalytics: React.FC = () => {
                         </div>
                     </div>
                 </div>
-
-                {/* Aggregation Note */}
-                <div className={styles.summaryCard} style={{ gridColumn: 'span 2', background: 'linear-gradient(to right, #4F46E5, #6366F1)', color: 'white' }}>
-                    <div style={{ display: 'flex', gap: 16 }}>
-                        <div style={{ background: 'rgba(255,255,255,0.2)', padding: '10px', borderRadius: '8px', height: 'fit-content' }}>
-                            <TrendingUp size={24} color="white" />
-                        </div>
-                        <div>
-                            <div style={{ fontSize: '18px', fontWeight: '600', marginBottom: '4px' }}>Collective Insights</div>
-                            <div style={{ fontSize: '14px', opacity: 0.95 }}>
-                                {data.totalStores > 0 ? (
-                                    <>
-                                        <strong>{data.totalStores} stations</strong> collectively need <strong>{(data.totalCartDemand + data.totalOrderDemand).toLocaleString()} units</strong> of your products.
-                                    </>
-                                ) : (
-                                    "No active demand detected in store carts right now."
-                                )}
-                            </div>
-                        </div>
-                    </div>
-                </div>
             </div>
 
             {/* Charts Section */}
@@ -208,25 +187,6 @@ const DemandAnalytics: React.FC = () => {
             </div>
 
             {/* Demand by Store */}
-            <div className={styles.chartCard}>
-                <div className={styles.chartTitle}>Demand by Store</div>
-                <div className="overflow-y-auto" style={{ height: 300 }}>
-                    {data.storeBreakdown && data.storeBreakdown.length > 0 ? (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                            {data.storeBreakdown.map((store, index) => (
-                                <div key={index} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid #f3f4f6' }}>
-                                    <span style={{ fontSize: 14, color: '#374151', fontWeight: 500 }}>{store.storeName}</span>
-                                    <span style={{ fontSize: 14, fontWeight: 700, color: '#4F46E5' }}>{store.totalDemand} units</span>
-                                </div>
-                            ))}
-                        </div>
-                    ) : (
-                        <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#9CA3AF', fontSize: 14 }}>
-                            No active store demand
-                        </div>
-                    )}
-                </div>
-            </div>
         </div>
 
     );

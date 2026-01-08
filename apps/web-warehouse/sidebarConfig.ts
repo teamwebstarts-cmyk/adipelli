@@ -1,4 +1,4 @@
-import { LayoutDashboard, TrendingUp, Megaphone, BarChart3 } from 'lucide-react';
+import { LayoutDashboard, TrendingUp, Megaphone, BarChart3, Store } from 'lucide-react';
 import { UserRole } from '@adipeli/shared-types/src/user';
 
 export interface SidebarItem {
@@ -18,6 +18,11 @@ export const sidebarConfig: SidebarItem[] = [
         title: 'Dashboard',
         to: '/dashboard',
         icon: LayoutDashboard
+    },
+    {
+        title: 'Store Insights',
+        to: '/dashboard/stores',
+        icon: Store
     },
 
     {

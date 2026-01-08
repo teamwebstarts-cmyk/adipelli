@@ -8,6 +8,7 @@ import { Input } from '../../components/common/Input';
 import { SearchableSelect } from '../../components/common/SearchableSelect/SearchableSelect';
 import { Loader } from '../../components/Loader/Loader';
 import { Edit2, Search, Package } from 'lucide-react';
+import { Toggle } from '../../components/common/Toggle';
 import { productService } from '../../services/product';
 import { categoryService } from '../../services/category';
 import { type IProduct } from '@adipeli/shared-types/src/product';
@@ -65,6 +66,24 @@ const ProductList: React.FC = () => {
 
     // ... columns ...
 
+    const handleToggleNew = async (id: string, currentTag: string) => {
+        try {
+            const newTag = currentTag === 'new' ? 'old' : 'new';
+            // Optimistic update
+            setProducts(prev => prev.map(p => 
+                (p._id === id || (p as any).id === id) ? { ...p, tag: newTag } : p
+            ));
+            
+            await productService.update(id, { tag: newTag });
+        } catch (error) {
+            console.error("Failed to update product tag", error);
+            // Revert on failure
+            setProducts(prev => prev.map(p => 
+                (p._id === id || (p as any).id === id) ? { ...p, tag: currentTag as 'new' | 'old' } : p
+            ));
+        }
+    };
+
     const columns: Column<IProduct>[] = [
         {
             header: 'Product',
@@ -86,6 +105,17 @@ const ProductList: React.FC = () => {
             // width: '40%' - Removed to match StoreList behavior
         },
         { header: 'Category', accessorKey: 'category' },
+        { 
+            header: 'New Tag', 
+            cell: (row) => (
+                <div onClick={(e) => e.stopPropagation()}>
+                    <Toggle 
+                        checked={row.tag === 'new'} 
+                        onChange={() => handleToggleNew(row._id || (row as any).id, row.tag || 'old')} 
+                    />
+                </div>
+            )
+        },
         {
             header: 'Actions',
             cell: (row) => (

@@ -22,6 +22,8 @@ const AnalyticsDashboard = lazy(() => import('../screens/Campaigns/AnalyticsDash
 const DemandAnalytics = lazy(() => import('../screens/Dashboard/DemandAnalytics'));
 const AllRequestedItems = lazy(() => import('../screens/Dashboard/AllRequestedItems'));
 const AllCategories = lazy(() => import('../screens/Dashboard/AllCategories'));
+const StoreInsights = lazy(() => import('../screens/Dashboard/StoreInsights'));
+const StoreDetails = lazy(() => import('../screens/Dashboard/StoreDetails'));
 
 // Placeholder components for demo
 // Placeholder components for demo
@@ -41,6 +43,14 @@ export const privateRoutes: IRoute[] = [
     {
         path: 'dashboard/all-categories',
         element: <AllCategories />,
+    },
+    {
+        path: 'dashboard/stores',
+        element: <StoreInsights />,
+    },
+    {
+        path: 'dashboard/stores/:storeId',
+        element: <StoreDetails />,
     },
     {
         path: 'warehouse-orders',

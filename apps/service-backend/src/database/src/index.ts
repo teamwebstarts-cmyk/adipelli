@@ -81,6 +81,8 @@ export const connectDB = async () => {
           throw new Exception(`Invalid NODE_ENV: ${config("NODE_ENV")}`);
       }
     })());
+    
+    console.log("DEBUG: Using MongoDB URI:", mongoURI);
 
     if (!mongoURI) {
       throw new Exception("DB not configured");

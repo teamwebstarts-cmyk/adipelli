@@ -216,6 +216,7 @@ const update = async (req: Request) => {
     weight,
     variants,
     tags,
+    tag,
     images,
     seo,
     isCoreCatalog
@@ -240,6 +241,7 @@ const update = async (req: Request) => {
   if (weight !== undefined) product.weight = weight;
   if (variants !== undefined) product.variants = variants;
   if (tags !== undefined) product.tags = tags;
+  if (tag !== undefined) product.tag = tag;
   if (images !== undefined) product.images = images;
   if (seo !== undefined) product.seo = { ...product.seo, ...seo };
   if (isCoreCatalog !== undefined) product.isCoreCatalog = isCoreCatalog;

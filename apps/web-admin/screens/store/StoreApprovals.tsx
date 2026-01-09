@@ -11,7 +11,7 @@ import { Input } from '../../components/common/Input';
 import { Loader } from '../../components/Loader/Loader';
 import { CheckCircle, AlertCircle, Search, Check, X as XIcon } from 'lucide-react';
 import { storeService } from '../../services/store';
-import { type IStore } from '@adipeli/shared-types/src/store';
+import { type IStore, StoreStatus } from '@adipeli/shared-types/src/store';
 import { SearchableSelect } from '../../components/common/SearchableSelect/SearchableSelect';
 import { categoryService } from '../../services/category';
 import { type ICategory } from '@adipeli/shared-types/src/category';
@@ -117,34 +117,31 @@ const StoreApprovals: React.FC = () => {
         return filtered.slice(start, start + pageSize);
     }, [filtered, currentPage, pageSize]);
 
-    const [confirmAction, setConfirmAction] = useState<{ type: 'APPROVE' | 'REJECT', id: string, name: string } | null>(null);
-
-    const initiateAction = (type: 'APPROVE' | 'REJECT', store: IStore) => {
-        setConfirmAction({ type, id: store._id, name: store.name });
-    };
-
-    const executeAction = async () => {
-        if (!confirmAction) return;
-
+    const handleApprove = async (id: string) => {
         try {
-            if (confirmAction.type === 'APPROVE') {
-                // Approve: set verified to true and ensure status is ACTIVE
-                await storeService.updateVerification(confirmAction.id, true);
-                await storeService.updateStatus(confirmAction.id, 'ACTIVE' as any);
-            } else {
-                // Reject: set status to INACTIVE (verified remains false)
-                await storeService.updateStatus(confirmAction.id, 'INACTIVE' as any);
-            }
-
-            setStores(prev => prev.filter(p => p._id !== confirmAction.id));
-            if (selectedStore?._id === confirmAction.id) {
+            await storeService.updateStatus(id, StoreStatus.ACTIVE);
+            setStores(prev => prev.filter(p => p._id !== id));
+            if (selectedStore?._id === id) {
                 setSelectedStore(null);
             }
-            setConfirmAction(null);
-            toast.success(`Store ${confirmAction.type === 'APPROVE' ? 'Approved' : 'Rejected'} Successfully`);
+            toast.success("Store Approved Successfully");
         } catch (error) {
-            console.error(`Failed to ${confirmAction.type.toLowerCase()} store`, error);
-            toast.error(`Failed to ${confirmAction.type.toLowerCase()} store`);
+            console.error("Failed to approve store", error);
+            toast.error("Failed to approve store");
+        }
+    };
+
+    const handleReject = async (id: string) => {
+        try {
+            await storeService.updateStatus(id, StoreStatus.INACTIVE);
+            setStores(prev => prev.filter(p => p._id !== id));
+            if (selectedStore?._id === id) {
+                setSelectedStore(null);
+            }
+            toast.success("Store Rejected Successfully");
+        } catch (error) {
+            console.error("Failed to reject store", error);
+            toast.error("Failed to reject store");
         }
     };
 
@@ -171,7 +168,7 @@ const StoreApprovals: React.FC = () => {
                     <Button
                         variant="primary"
                         size="sm"
-                        onClick={() => initiateAction('APPROVE', row)}
+                        onClick={() => handleApprove(row._id)}
                         icon={<Check size={14} />}
                     >
                         Approve
@@ -179,7 +176,7 @@ const StoreApprovals: React.FC = () => {
                     <Button
                         variant="danger"
                         size="sm"
-                        onClick={() => initiateAction('REJECT', row)}
+                        onClick={() => handleReject(row._id)}
                         icon={<XIcon size={14} />}
                     >
                         Reject
@@ -287,35 +284,13 @@ const StoreApprovals: React.FC = () => {
                         </div>
 
                         <div className={styles.actions}>
-                            <Button variant="danger" onClick={() => initiateAction('REJECT', selectedStore)} icon={<XIcon size={16} />}>Reject</Button>
-                            <Button variant="primary" onClick={() => initiateAction('APPROVE', selectedStore)} icon={<Check size={16} />}>Approve</Button>
+                            <Button variant="danger" onClick={() => handleReject(selectedStore._id)} icon={<XIcon size={16} />}>Reject</Button>
+                            <Button variant="primary" onClick={() => handleApprove(selectedStore._id)} icon={<Check size={16} />}>Approve</Button>
                         </div>
                     </div>
                 )}
             </Modal>
 
-            <Modal
-                isOpen={!!confirmAction}
-                onClose={() => setConfirmAction(null)}
-                title={`Confirm ${confirmAction?.type === 'APPROVE' ? 'Approval' : 'Rejection'}`}
-                size="sm"
-            >
-                <div style={{ padding: '0 0 10px 0' }}>
-                    <p style={{ fontSize: '14px', color: '#4b5563', marginBottom: '20px' }}>
-                        Are you sure you want to {confirmAction?.type === 'APPROVE' ? 'approve' : 'reject'} access for {confirmAction?.name}?
-                    </p>
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-                        <Button variant="ghost" onClick={() => setConfirmAction(null)}>Cancel</Button>
-                        <Button
-                            variant={confirmAction?.type === 'APPROVE' ? 'primary' : 'primary'}
-                            style={confirmAction?.type === 'REJECT' ? { background: '#ef4444', borderColor: '#ef4444' } : {}}
-                            onClick={executeAction}
-                        >
-                            Confirm
-                        </Button>
-                    </div>
-                </div>
-            </Modal>
         </div>
     );
 };

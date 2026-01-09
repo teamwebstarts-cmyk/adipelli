@@ -5,7 +5,6 @@ import { Exception } from "../../utils/src/exception";
 import { 
   addSession, 
   removeSession, 
-  checkSessionConflicts,
   removeAllUserSessions,
 } from '../../auth/src/sessionManager';
 import { AccessProfile, AccessPayload } from '../../auth/src/session';
@@ -76,13 +75,27 @@ const login = async (req: Request) => {
       role: userRole
     };
       
-    // Check for session conflicts
-    await checkSessionConflicts(user._id.toString(), req, userRole, !!force);
+    // Automatically clear any existing sessions before creating a new one
+    // This prevents session conflicts and allows seamless login
+    const userId = user._id.toString();
+    try {
+      // Remove all existing sessions from in-memory store
+      await removeAllUserSessions(userId);
+      // Also remove from MongoDB
+      const Session = (req as any).models.session;
+      if (Session) {
+        await Session.deleteMany({ userId });
+      }
+      logger.info(`[Login] Cleared existing sessions for user ${userId}`);
+    } catch (clearError) {
+      // Log but don't fail login if session clearing fails
+      logger.warn(`[Login] Error clearing existing sessions for user ${userId}:`, clearError);
+    }
     
-    // Add a session for the user - use force flag if provided (async)
+    // Add a session for the user - always use force=true to ensure no conflicts
     // Safely convert MongoDB document to plain JavaScript object
     const plainUser = user && typeof user.toObject === 'function' ? user.toObject() : user;
-    const session = await addSession(req, user._id.toString(), accessProfile, plainUser, !!force);
+    const session = await addSession(req, userId, accessProfile, plainUser, true);
     
     // Persist session to MongoDB for management and analytics
     await persistSession(req, session.sessionId, user._id.toString());

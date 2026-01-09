@@ -60,6 +60,10 @@
     "./src/adCampaign": {
       "types": "./dist/adCampaign.d.ts",
       "default": "./dist/adCampaign.js"
+    },
+    "./src/navigation": {
+      "types": "./dist/navigation.d.ts",
+      "default": "./dist/navigation.js"
     }
   },
   "scripts": {

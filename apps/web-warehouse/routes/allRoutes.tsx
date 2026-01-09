@@ -20,6 +20,10 @@ const CampaignList = lazy(() => import('../screens/Campaigns/CampaignList'));
 const CampaignForm = lazy(() => import('../screens/Campaigns/CampaignForm'));
 const AnalyticsDashboard = lazy(() => import('../screens/Campaigns/AnalyticsDashboard'));
 const DemandAnalytics = lazy(() => import('../screens/Dashboard/DemandAnalytics'));
+const AllRequestedItems = lazy(() => import('../screens/Dashboard/AllRequestedItems'));
+const AllCategories = lazy(() => import('../screens/Dashboard/AllCategories'));
+const StoreInsights = lazy(() => import('../screens/Dashboard/StoreInsights'));
+const StoreDetails = lazy(() => import('../screens/Dashboard/StoreDetails'));
 
 // Placeholder components for demo
 // Placeholder components for demo
@@ -30,7 +34,23 @@ const ManufacturerLogistics = () => <div><h1>Manufacturer Logistics</h1><p>Only 
 export const privateRoutes: IRoute[] = [
     {
         path: 'dashboard',
-        element: <Dashboard />,
+        element: <DemandAnalytics />,
+    },
+    {
+        path: 'dashboard/all-items',
+        element: <AllRequestedItems />,
+    },
+    {
+        path: 'dashboard/all-categories',
+        element: <AllCategories />,
+    },
+    {
+        path: 'dashboard/stores',
+        element: <StoreInsights />,
+    },
+    {
+        path: 'dashboard/stores/:storeId',
+        element: <StoreDetails />,
     },
     {
         path: 'warehouse-orders',
@@ -63,11 +83,7 @@ export const privateRoutes: IRoute[] = [
         element: <div style={{ padding: 24 }}><AnalyticsDashboard /></div>,
         roles: [UserRole.WAREHOUSE, UserRole.MANUFACTURER]
     },
-    {
-        path: 'demand-intelligence',
-        element: <div style={{ padding: 24 }}><DemandAnalytics /></div>,
-        roles: [UserRole.WAREHOUSE, UserRole.OWNER]
-    }
+
 ];
 
 // Public Routes

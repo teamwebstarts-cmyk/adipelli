@@ -21,8 +21,22 @@ export interface IDemandAnalytics {
 export class DemandService {
     constructor(private readonly mountPath: string = "/demand") { }
 
-    async getAnalytics(): Promise<IDemandAnalytics> {
-        return await apiWithAuth.get(`${this.mountPath}/analytics`);
+    async getAnalytics(pincode?: string, storeId?: string): Promise<IDemandAnalytics> {
+        const queryParts: string[] = [];
+        if (pincode) queryParts.push(`pincode=${encodeURIComponent(pincode)}`);
+        if (storeId) queryParts.push(`storeId=${encodeURIComponent(storeId)}`);
+        const queryString = queryParts.length > 0 ? `?${queryParts.join('&')}` : '';
+
+        return await apiWithAuth.get(`${this.mountPath}/analytics${queryString}`);
+    }
+
+    async getAllItems(pincode?: string, storeId?: string): Promise<{ items: IProductDemand[] }> {
+        const queryParts: string[] = [];
+        if (pincode) queryParts.push(`pincode=${encodeURIComponent(pincode)}`);
+        if (storeId) queryParts.push(`storeId=${encodeURIComponent(storeId)}`);
+        const queryString = queryParts.length > 0 ? `?${queryParts.join('&')}` : '';
+
+        return await apiWithAuth.get(`${this.mountPath}/items${queryString}`);
     }
 }
 

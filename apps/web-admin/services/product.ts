@@ -54,6 +54,15 @@ class ProductService {
         this.resetCache();
         return apiWithAuth.patch(`${this.mountPath}/bulk/status`, { ids, status });
     }
+
+    async verify(id: string): Promise<IProduct> {
+        this.resetCache();
+        return apiWithAuth.put(`${this.mountPath}/${id}/verify`, {});
+    }
+
+    async findPending(): Promise<IProduct[]> {
+        return apiWithAuth.get(`${this.mountPath}/pending`);
+    }
 }
 
 export const productService = new ProductService("/products");

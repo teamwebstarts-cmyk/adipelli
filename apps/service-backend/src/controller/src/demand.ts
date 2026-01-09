@@ -8,15 +8,44 @@ import { PurchaseStatus } from "@adipeli/shared-types/src/purchase";
 
 const router = express.Router();
 
-const getAggregatedDemand = async (models: Models) => {
+const getAggregatedDemand = async (models: Models, pincode?: string, storeId?: string) => {
     const Product = models.product;
     const Cart = models.cart;
     const Purchase = models.purchase;
+    const Store = models.store;
 
-    console.log(`[DemandService] Global Aggregation started.`);
+    console.log(`[DemandService] Global Aggregation started. Pincode Filter: ${pincode || "None"}, Store Filter: ${storeId || "None"}`);
+
+    let matchStage: any = {};
+
+    if (storeId) {
+        console.log(`[DemandService] Filtering by specific Store ID: ${storeId} (Type: ${typeof storeId})`);
+        matchStage = { storeId: new Types.ObjectId(storeId) };
+        console.log(`[DemandService] Match Stage:`, JSON.stringify(matchStage));
+    } else if (pincode) {
+        // Find stores with this pincode
+        const matchingStores = await Store.find({ "location.zip": pincode }).select("_id");
+        const storeIds = matchingStores.map(s => s._id);
+
+        // If no stores found for this pincode, return empty data immediately to save processing
+        if (storeIds.length === 0) {
+            return {
+                topRequestedItems: [],
+                allItems: [],
+                categoryBreakdown: [],
+                storeBreakdown: [],
+                totalStores: 0,
+                totalCartDemand: 0,
+                totalOrderDemand: 0
+            };
+        }
+
+        matchStage = { storeId: { $in: storeIds } };
+    }
 
     // 1. Aggregate Live Cart Demand (ALL Products)
     const cartAggregation = await Cart.aggregate([
+        { $match: matchStage }, // Filter by store first if applicable
         { $unwind: "$items" },
         {
             $match: {
@@ -34,6 +63,7 @@ const getAggregatedDemand = async (models: Models) => {
 
     // NEW: Aggregate Demand by Store (ALL Products)
     const storeRawAggregation = await Cart.aggregate([
+        { $match: matchStage }, // Filter by store first
         { $unwind: "$items" },
         {
             $match: {
@@ -70,6 +100,7 @@ const getAggregatedDemand = async (models: Models) => {
 
     // 2. Aggregate Confirmed Order Demand (ALL Products)
     const orderAggregation = await Purchase.aggregate([
+        { $match: matchStage }, // Filter by store first
         { $unwind: "$items" },
         {
             $match: {
@@ -141,10 +172,11 @@ const getAggregatedDemand = async (models: Models) => {
         totalDemand: p.cartQty + p.orderQty
     }));
 
-    const topRequestedItems = allItems
+    const sortedItems = allItems
         .filter(i => i.totalDemand > 0)
-        .sort((a, b) => b.totalDemand - a.totalDemand)
-        .slice(0, 5);
+        .sort((a, b) => b.totalDemand - a.totalDemand);
+
+    const topRequestedItems = sortedItems.slice(0, 5);
 
     // Category Breakdown
     const categoryMap = new Map<string, number>();
@@ -162,6 +194,7 @@ const getAggregatedDemand = async (models: Models) => {
 
     return {
         topRequestedItems,
+        allItems: sortedItems,
         categoryBreakdown,
         storeBreakdown,
         totalStores,
@@ -173,9 +206,12 @@ const getAggregatedDemand = async (models: Models) => {
 const getAnalytics = async (req: Request) => {
     const user = (req as any).user;
     const models = (req as any).models;
+    const pincode = req.query.pincode as string;
+
+    const storeId = req.query.storeId as string;
 
     try {
-        const data = await getAggregatedDemand(models);
+        const { allItems, ...data } = await getAggregatedDemand(models, pincode, storeId);
         return data;
     } catch (err: any) {
         console.error(err);
@@ -183,6 +219,20 @@ const getAnalytics = async (req: Request) => {
     }
 };
 
+const getAllDemandItems = async (req: Request) => {
+    const models = (req as any).models;
+    const pincode = req.query.pincode as string;
+    const storeId = req.query.storeId as string;
+    try {
+        const { allItems } = await getAggregatedDemand(models, pincode, storeId);
+        return { items: allItems };
+    } catch (err: any) {
+        console.error(err);
+        throw new Exception(`Failed to fetch demand items: ${err.message}`, Exception.Type.InternalError);
+    }
+};
+
 router.get("/analytics", json(getAnalytics));
+router.get("/items", json(getAllDemandItems));
 
 export { router };

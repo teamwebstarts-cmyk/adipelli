@@ -84,12 +84,12 @@ const add = async (req: Request) => {
     throw new Exception("Valid price is required", Exception.Type.InvalidParam);
   }
 
-  // All products are automatically verified/approved
+  // Products require admin approval unless created by admin
   const user = (req as any).user;
-  const isVerified = true; // Auto-approve all products
-
-  // Set tag based on user role: "new" for admin, "old" for others
   const isAdmin = user && (user.role === UserRole.ADMIN || user.role === UserRole.OWNER);
+  const isVerified = isAdmin ? true : false; // Auto-approve only for admins, others need approval
+
+  // Set tag: "new" for admin-created products, "old" for others (will be set to "new" on approval)
   const productTag: "new" | "old" = isAdmin ? "new" : "old";
 
   const newProduct: Partial<IProduct> = {
@@ -168,13 +168,17 @@ const find = async (req: Request) => {
     filter.$text = { $search: search as string };
   }
 
-  // All products are now auto-verified, so no need to filter by isVerified
-  // Only filter if explicitly requested to show unverified products (for backward compatibility)
+  // Filter by verification status
+  // Non-admin users only see verified products
+  // Admins can see all products unless explicitly filtered
   if (includeUnverified === "false") {
     // Explicitly request only verified products
     filter.isVerified = true;
+  } else if (!isAdmin) {
+    // Non-admin users only see verified products
+    filter.isVerified = true;
   }
-  // Otherwise, show all products (since all are now auto-verified)
+  // Admins see all products by default (unless includeUnverified is explicitly set to false)
 
   const products = await Product.find(filter).sort({ 'meta.createdAt': -1 }); // Sort by newest first
 
@@ -212,6 +216,7 @@ const update = async (req: Request) => {
     weight,
     variants,
     tags,
+    tag,
     images,
     seo,
     isCoreCatalog
@@ -236,6 +241,7 @@ const update = async (req: Request) => {
   if (weight !== undefined) product.weight = weight;
   if (variants !== undefined) product.variants = variants;
   if (tags !== undefined) product.tags = tags;
+  if (tag !== undefined) product.tag = tag;
   if (images !== undefined) product.images = images;
   if (seo !== undefined) product.seo = { ...product.seo, ...seo };
   if (isCoreCatalog !== undefined) product.isCoreCatalog = isCoreCatalog;
@@ -302,11 +308,13 @@ const verify = async (req: Request) => {
   }
 
   product.isVerified = true;
+  // When admin approves, set tag to "new" as per requirement
+  product.tag = "new";
   if (!product.meta) product.meta = {};
   product.meta.updatedAt = new Date();
 
   const updatedProduct = await product.save();
-  return updatedProduct;
+  return await signProductImages(updatedProduct);
 };
 
 // Admin endpoint to get pending (unverified) products
@@ -390,7 +398,7 @@ const bulkAdd = async (req: Request) => {
       productId,
       currency: p.currency || "INR",
       images: [], // Images are excluded from bulk upload
-      isVerified: true, // Auto-verify
+      isVerified: user && (user.role === UserRole.ADMIN || user.role === UserRole.OWNER) ? true : false, // Auto-verify only for admins
       tag: user && (user.role === UserRole.ADMIN || user.role === UserRole.OWNER) ? "new" : "old",
       meta: {
         createdAt: new Date(),

@@ -112,3 +112,163 @@
         gap: 24px;
     }
 }
+
+/* Stepper */
+.stepperContainer {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin-bottom: 32px;
+    padding: 0 48px;
+}
+
+.stepItem {
+    display: flex;
+    align-items: center;
+    position: relative;
+    flex: 1;
+}
+
+.stepItem:last-child {
+    flex: 0;
+}
+
+.stepCircle {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: #f3f4f6;
+    color: #9ca3af;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    font-size: 14px;
+    z-index: 2;
+    transition: all 0.3s ease;
+    border: 2px solid #e5e7eb;
+}
+
+.stepLabel {
+    position: absolute;
+    top: 40px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 12px;
+    font-weight: 500;
+    color: #9ca3af;
+    white-space: nowrap;
+    transition: all 0.3s ease;
+}
+
+.stepLine {
+    flex: 1;
+    height: 2px;
+    background: #e5e7eb;
+    margin: 0 8px;
+    transition: all 0.3s ease;
+}
+
+/* Active Step */
+.stepActive .stepCircle {
+    background: #2563eb; /* Primary Blue */
+    color: white;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.1);
+}
+
+.stepActive .stepLabel {
+    color: #2563eb;
+    font-weight: 600;
+}
+
+/* Completed Step */
+.stepCompleted .stepCircle {
+    background: #10b981; /* Success Green */
+    color: white;
+    border-color: #10b981;
+}
+
+.stepCompleted .stepLabel {
+    color: #10b981;
+}
+
+.stepCompleted .stepLine {
+    background: #10b981;
+}
+
+.formContent {
+    /* Optional wrapper if needed */
+}
+
+/* Preview Section */
+.previewSection {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 16px;
+    background: #f8fafc;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+}
+
+.previewSection h3 {
+    margin: 0 0 16px 0;
+    font-size: 18px;
+    color: #1e293b;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 12px;
+}
+
+.previewRow {
+    display: flex;
+    gap: 12px;
+    font-size: 14px;
+    color: #334155;
+}
+
+.previewRow strong {
+    min-width: 120px;
+    color: #475569;
+}
+
+.previewGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 14px;
+}
+
+.previewGroup strong {
+    color: #475569;
+}
+
+.tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.tag {
+    padding: 4px 10px;
+    background: #e0f2fe;
+    color: #0369a1;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.previewImageContainer {
+    margin-top: 8px;
+    max-width: 100%;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid #e2e8f0;
+}
+
+.previewImage {
+    width: 100%;
+    max-width: 400px;
+    object-fit: cover;
+    display: block;
+}

@@ -31,6 +31,8 @@ const REGIONS = [
     { value: 'TX', label: 'Texas' }
 ];
 
+const CAMPAIGN_STEPS = ['Details', 'Targeting', 'Creative', 'Preview'];
+
 const CampaignForm: React.FC = () => {
     // ... hooks ...
     const navigate = useNavigate();
@@ -51,6 +53,10 @@ const CampaignForm: React.FC = () => {
         endAt: undefined,
     });
     const [loading, setLoading] = useState(false);
+    
+    // Wizard State
+    const [currentStep, setCurrentStep] = useState(0);
+    const [errors, setErrors] = useState<Record<string, string>>({});
 
     useEffect(() => {
         if (isEdit && id) {
@@ -89,7 +95,7 @@ const CampaignForm: React.FC = () => {
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
         const { name, value } = e.target;
-        if (!name) return; // Guard against missing name
+        if (!name) return;
 
         if (name.includes('.')) {
             const [parent, child] = name.split('.');
@@ -103,13 +109,27 @@ const CampaignForm: React.FC = () => {
         } else {
             setForm((prev: Partial<IAdCampaign>) => ({ ...prev, [name]: value }));
         }
+        // Clear error for field when changed
+        if (errors[name]) {
+            setErrors(prev => {
+                const newErrors = { ...prev };
+                delete newErrors[name];
+                return newErrors;
+            });
+        }
     };
 
     const handleImageChange = (file: File | null, previewUrl: string | null) => {
         setSelectedFile(file);
-        // If file is null (removed), we should clear creatives/conversionUrl if they were storing the image.
         if (!file && !previewUrl) {
-            setForm(prev => ({ ...prev, creatives: [] })); // Clear current image
+            setForm(prev => ({ ...prev, creatives: [] }));
+        }
+        if (errors.image) {
+            setErrors(prev => {
+                const newErr = { ...prev };
+                delete newErr.image;
+                return newErr;
+            });
         }
     };
 
@@ -118,9 +138,14 @@ const CampaignForm: React.FC = () => {
         setForm(prev => {
             const current = prev.target?.categories || [];
             if (current.includes(category)) return prev;
+            const updated = [...current, category];
+             // Clear error if resolved
+             if (errors['target.categories'] && updated.length > 0) {
+                 setErrors(e => { const n = {...e}; delete n['target.categories']; return n; });
+             }
             return {
                 ...prev,
-                target: { ...prev.target!, categories: [...current, category] }
+                target: { ...prev.target!, categories: updated }
             };
         });
     };
@@ -135,58 +160,18 @@ const CampaignForm: React.FC = () => {
         }));
     };
 
-    const [errors, setErrors] = useState<Record<string, string>>({});
-
-    const validateForm = () => {
-        const newErrors: Record<string, string> = {};
-
-        if (!form.name?.trim()) newErrors.name = 'Campaign Name is required';
-        if (!form.budget || Number(form.budget) <= 0) newErrors.budget = 'Budget must be greater than 0';
-
-        // URL is optional now, but valid if present
-        if (form.conversionUrl && !/^https?:\/\/.+/.test(form.conversionUrl)) {
-            newErrors.conversionUrl = 'Must be a valid URL (starting with http:// or https://)';
-        }
-
-        if (!form.startAt) newErrors.startAt = 'Start Date is required';
-        if (!form.endAt) newErrors.endAt = 'End Date is required'; // Enforce End Date
-
-        if (form.startAt && form.endAt) {
-            const start = new Date(form.startAt).getTime();
-            const end = new Date(form.endAt).getTime();
-            if (end <= start) {
-                newErrors.endAt = 'End Date must be after Start Date';
-            }
-        }
-
-        if (!form.target?.audience || form.target.audience.length === 0) newErrors['target.audience'] = 'Target Audience is required';
-
-        // Enforce at least one category and one region
-        if (!form.target?.categories || form.target.categories.length === 0) {
-            newErrors['target.categories'] = 'At least one Category is required';
-        }
-
-        if (!form.target?.regions || form.target.regions.length === 0) {
-            newErrors['target.regions'] = 'At least one Region is required';
-        }
-
-        // Enforce Image
-        if ((!form.creatives || form.creatives.length === 0) && !selectedFile) {
-            newErrors.image = 'Campaign Creative Image is required';
-        }
-
-        setErrors(newErrors);
-        return Object.keys(newErrors).length === 0;
-    };
-
     const handleRegionAdd = (region: string) => {
         if (!region) return;
         setForm(prev => {
             const current = prev.target?.regions || [];
             if (current.includes(region)) return prev;
+            const updated = [...current, region];
+            if (errors['target.regions'] && updated.length > 0) {
+                 setErrors(e => { const n = {...e}; delete n['target.regions']; return n; });
+            }
             return {
                 ...prev,
-                target: { ...prev.target!, regions: [...current, region] }
+                target: { ...prev.target!, regions: updated }
             };
         });
     };
@@ -206,9 +191,13 @@ const CampaignForm: React.FC = () => {
         setForm(prev => {
             const current = (prev.target?.audience as unknown as string[]) || [];
             if (current.includes(audience)) return prev;
+            const updated = [...current, audience];
+            if (errors['target.audience'] && updated.length > 0) {
+                 setErrors(e => { const n = {...e}; delete n['target.audience']; return n; });
+            }
             return {
                 ...prev,
-                target: { ...prev.target!, audience: [...current, audience] as any }
+                target: { ...prev.target!, audience: updated as any }
             };
         });
     };
@@ -223,19 +212,62 @@ const CampaignForm: React.FC = () => {
         }));
     };
 
+    const validateStep = (step: number) => {
+        const newErrors: Record<string, string> = {};
 
+        if (step === 0) { // Details
+            if (!form.name?.trim()) newErrors.name = 'Campaign Name is required';
+            if (form.conversionUrl && !/^https?:\/\/.+/.test(form.conversionUrl)) {
+                newErrors.conversionUrl = 'Must be a valid URL (starting with http:// or https://)';
+            }
+            if (!form.budget || Number(form.budget) <= 0) newErrors.budget = 'Budget must be greater than 0';
+            if (!form.startAt) newErrors.startAt = 'Start Date is required';
+            if (!form.endAt) newErrors.endAt = 'End Date is required';
 
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
+            if (form.startAt && form.endAt) {
+                const start = new Date(form.startAt).getTime();
+                const end = new Date(form.endAt).getTime();
+                if (end <= start) {
+                    newErrors.endAt = 'End Date must be after Start Date';
+                }
+            }
+        } else if (step === 1) { // Targeting
+            if (!form.target?.audience || form.target.audience.length === 0) newErrors['target.audience'] = 'Target Audience is required';
+            if (!form.target?.categories || form.target.categories.length === 0) newErrors['target.categories'] = 'At least one Category is required';
+            if (!form.target?.regions || form.target.regions.length === 0) newErrors['target.regions'] = 'At least one Region is required';
+        } else if (step === 2) { // Creative
+             if ((!form.creatives || form.creatives.length === 0) && !selectedFile) {
+                newErrors.image = 'Campaign Creative Image is required';
+            }
+        }
 
-        if (!validateForm()) {
-            toast.error('Please fix the errors in the form');
-            return;
+        setErrors(newErrors);
+        return Object.keys(newErrors).length === 0;
+    };
+
+    const handleNext = () => {
+        if (validateStep(currentStep)) {
+            setCurrentStep(prev => Math.min(prev + 1, CAMPAIGN_STEPS.length - 1));
+            window.scrollTo(0, 0);
+        } else {
+            toast.error("Please fix the errors before proceeding");
+        }
+    };
+
+    const handleBack = () => {
+        setCurrentStep(prev => Math.max(prev - 1, 0));
+        window.scrollTo(0, 0);
+    };
+
+    const handleSubmit = async () => {
+        // Final validation just in case
+        if (!validateStep(0) || !validateStep(1) || !validateStep(2)) {
+             toast.error('Please fix the errors in previous steps');
+             return;
         }
 
         try {
             setLoading(true);
-
             const currentUser = session.getUser();
             if (!currentUser?._id) {
                 toast.error('User session invalid. Please login again.');
@@ -244,8 +276,8 @@ const CampaignForm: React.FC = () => {
 
             let updatedForm = {
                 ...form,
-                creatorId: currentUser._id, // Required by backend
-                budget: Number(form.budget), // Ensure budget is a number
+                creatorId: currentUser._id,
+                budget: Number(form.budget),
                 startAt: form.startAt ? form.startAt : undefined,
                 endAt: form.endAt ? form.endAt : undefined,
                 status: 'pending_approval' as const,
@@ -261,7 +293,6 @@ const CampaignForm: React.FC = () => {
             if (selectedFile) {
                 try {
                     const uploadRes = await mediaService.upload(selectedFile);
-                    // Update form with new image URL
                     updatedForm.creatives = [uploadRes.url];
                 } catch (err) {
                     toast.error('Failed to upload image');
@@ -291,164 +322,254 @@ const CampaignForm: React.FC = () => {
 
     const audienceOptions = AUDIENCE.map(a => ({ value: a, label: a.charAt(0).toUpperCase() + a.slice(1) }));
 
+    const renderStepContent = () => {
+        switch (currentStep) {
+            case 0: // Details
+                return (
+                    <div className={styles.formSection}>
+                         <div className={styles.row}>
+                            <div className={styles.col}>
+                                <Input
+                                    label="Campaign Name"
+                                    name="name"
+                                    value={form.name}
+                                    onChange={handleChange}
+                                    required
+                                    placeholder="e.g. Summer Sale 2024"
+                                    fullWidth
+                                    error={errors.name}
+                                />
+                            </div>
+                            <div className={styles.col}>
+                                <Input
+                                    label="Conversion URL"
+                                    name="conversionUrl"
+                                    value={form.conversionUrl || ''}
+                                    onChange={handleChange}
+                                    placeholder="https://"
+                                    fullWidth
+                                    error={errors.conversionUrl}
+                                />
+                            </div>
+                        </div>
+                        <div className={styles.row}>
+                            <div className={styles.col}>
+                                <Input
+                                    type="number"
+                                    label="Budget"
+                                    name="budget"
+                                    value={form.budget}
+                                    onChange={handleChange}
+                                    fullWidth
+                                    error={errors.budget}
+                                />
+                            </div>
+                        </div>
+                        <div className={styles.row}>
+                            <div className={styles.col}>
+                                <Input
+                                    type="date"
+                                    label="Start Date"
+                                    name="startAt"
+                                    value={form.startAt ? new Date(form.startAt).toISOString().split('T')[0] : ''}
+                                    onChange={handleChange}
+                                    fullWidth
+                                    error={errors.startAt}
+                                />
+                            </div>
+                            <div className={styles.col}>
+                                <Input
+                                    type="date"
+                                    label="End Date"
+                                    name="endAt"
+                                    value={form.endAt ? new Date(form.endAt).toISOString().split('T')[0] : ''}
+                                    onChange={handleChange}
+                                    fullWidth
+                                    error={errors.endAt}
+                                />
+                            </div>
+                        </div>
+                    </div>
+                );
+            case 1: // Targeting
+                return (
+                    <div className={styles.formSection}>
+                        <div className={styles.row}>
+                            <div className={styles.col}>
+                                <label className={styles.fieldLabel}>Target Audience <span style={{ color: 'red' }}>*</span></label>
+                                <SearchableSelect
+                                    options={audienceOptions}
+                                    value=""
+                                    onChange={handleAudienceAdd}
+                                    placeholder="Select audience"
+                                    error={errors['target.audience']}
+                                />
+                                <div className={styles.chipsContainer}>
+                                    {(form.target?.audience as any)?.map((aud: string) => (
+                                        <div key={aud} className={styles.chip}>
+                                            <span>{aud.charAt(0).toUpperCase() + aud.slice(1)}</span>
+                                            <X size={14} onClick={() => handleAudienceRemove(aud)} className={styles.chipRemove} />
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                        <div className={styles.row}>
+                            <div className={styles.col}>
+                                <label className={styles.fieldLabel}>Target Categories <span style={{ color: 'red' }}>*</span></label>
+                                <SearchableSelect
+                                    options={availableCategories}
+                                    value=""
+                                    onChange={handleCategoryAdd}
+                                    placeholder="Select categories to target"
+                                    error={errors['target.categories']}
+                                />
+                                <div className={styles.chipsContainer}>
+                                    {form.target?.categories?.map(cat => (
+                                        <div key={cat} className={styles.chip}>
+                                            <span>{cat}</span>
+                                            <X size={14} onClick={() => handleCategoryRemove(cat)} className={styles.chipRemove} />
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                            <div className={styles.col}>
+                                <label className={styles.fieldLabel}>Target Regions <span style={{ color: 'red' }}>*</span></label>
+                                <SearchableSelect
+                                    options={REGIONS}
+                                    value=""
+                                    onChange={handleRegionAdd}
+                                    placeholder="Select regions to target"
+                                    allOptionLabel="All Regions"
+                                    error={errors['target.regions']}
+                                />
+                                <div className={styles.chipsContainer}>
+                                    {form.target?.regions?.map(region => (
+                                        <div key={region} className={styles.chip}>
+                                            <span>{region}</span>
+                                            <X size={14} onClick={() => handleRegionRemove(region)} className={styles.chipRemove} />
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            case 2: // Creative
+                return (
+                     <div className={styles.formSection}>
+                        <div className={styles.fullWidthSection}>
+                            <label className={styles.fieldLabel}>Campaign Creative (Image) <span style={{ color: 'red' }}>*</span></label>
+                            <div className={styles.imageUploadWrapper}>
+                                <ImageUpload
+                                    value={form.creatives?.[0] || ''}
+                                    onChange={handleImageChange}
+                                    error={errors.image}
+                                />
+                            </div>
+                            <p className={styles.hint}>* Image will be uploaded when you save the campaign.</p>
+                        </div>
+                     </div>
+                );
+            case 3: // Preview
+                return (
+                    <div className={styles.previewSection}>
+                        <h3>Campaign Summary</h3>
+                        
+                        <div className={styles.previewRow}>
+                            <strong>Name:</strong> <span>{form.name}</span>
+                        </div>
+                        <div className={styles.previewRow}>
+                            <strong>Budget:</strong> <span>${form.budget}</span>
+                        </div>
+                        <div className={styles.previewRow}>
+                            <strong>Duration:</strong> <span>{form.startAt ? new Date(form.startAt).toLocaleDateString() : '-'} to {form.endAt ? new Date(form.endAt).toLocaleDateString() : '-'}</span>
+                        </div>
+                        <div className={styles.previewRow}>
+                            <strong>Conversion URL:</strong> <span>{form.conversionUrl || 'N/A'}</span>
+                        </div>
+
+                         <div className={styles.previewGroup}>
+                            <strong>Audience:</strong>
+                            <div className={styles.tags}>
+                                {(form.target?.audience as any)?.map((a: string) => <span key={a} className={styles.tag}>{a}</span>)}
+                            </div>
+                        </div>
+
+                         <div className={styles.previewGroup}>
+                            <strong>Categories:</strong>
+                            <div className={styles.tags}>
+                                {form.target?.categories?.map((c: string) => <span key={c} className={styles.tag}>{c}</span>)}
+                            </div>
+                        </div>
+
+                        <div className={styles.previewGroup}>
+                            <strong>Regions:</strong>
+                            <div className={styles.tags}>
+                                {form.target?.regions?.map((r: string) => <span key={r} className={styles.tag}>{r}</span>)}
+                            </div>
+                        </div>
+
+                        <div className={styles.previewGroup}>
+                            <strong>Creative:</strong>
+                            <div className={styles.previewImageContainer}>
+                                {selectedFile ? (
+                                    <img src={URL.createObjectURL(selectedFile)} alt="Preview" className={styles.previewImage} />
+                                ) : form.creatives?.[0] ? (
+                                    <img src={form.creatives[0]} alt="Preview" className={styles.previewImage} />
+                                ) : (
+                                    <span>No image selected</span>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                );
+            default:
+                return null;
+        }
+    };
+
     return (
         <div className={styles.wrapper}>
             <SectionHeader
                 title="Campaign Management"
                 breadcrumb={isEdit ? 'Edit Campaign' : 'Create Campaign'}
             />
+            
+            {/* Stepper Header */}
+            <div className={styles.stepperContainer}>
+                {CAMPAIGN_STEPS.map((step, index) => (
+                    <div key={step} className={`${styles.stepItem} ${index <= currentStep ? styles.stepActive : ''} ${index < currentStep ? styles.stepCompleted : ''}`}>
+                         <div className={styles.stepCircle}>{index + 1}</div>
+                         <div className={styles.stepLabel}>{step}</div>
+                         {index < CAMPAIGN_STEPS.length - 1 && <div className={styles.stepLine} />}
+                    </div>
+                ))}
+            </div>
+
             <div className={styles.container}>
                 <Card noPadding className={styles.formCard}>
-                    <form onSubmit={handleSubmit} className={styles.form} noValidate>
-                        <div className={styles.formSection}>
-                            {/* Row 1: Name and Conversion URL */}
-                            <div className={styles.row}>
-                                <div className={styles.col}>
-                                    <Input
-                                        label="Campaign Name"
-                                        name="name"
-                                        value={form.name}
-                                        onChange={handleChange}
-                                        required
-                                        placeholder="e.g. Summer Sale 2024"
-                                        fullWidth
-                                        error={errors.name}
-                                    />
-                                </div>
-                                <div className={styles.col}>
-                                    <Input
-                                        label="Conversion URL"
-                                        name="conversionUrl"
-                                        value={form.conversionUrl || ''}
-                                        onChange={handleChange}
-                                        placeholder="https://"
-                                        fullWidth
-                                        error={errors.conversionUrl}
-                                    />
-                                </div>
-                            </div>
-
-                            {/* Row 2: Budget and Audience */}
-                            <div className={styles.row}>
-                                <div className={styles.col}>
-                                    <Input
-                                        type="number"
-                                        label="Budget"
-                                        name="budget"
-                                        value={form.budget}
-                                        onChange={handleChange}
-                                        fullWidth
-                                        error={errors.budget}
-                                    />
-                                </div>
-                                <div className={styles.col}>
-                                    <label className={styles.fieldLabel}>Target Audience <span style={{ color: 'red' }}>*</span></label>
-                                    <SearchableSelect
-                                        options={audienceOptions}
-                                        value=""
-                                        onChange={handleAudienceAdd}
-                                        placeholder="Select audience"
-                                        error={errors['target.audience']}
-                                    />
-                                    <div className={styles.chipsContainer}>
-                                        {(form.target?.audience as any)?.map((aud: string) => (
-                                            <div key={aud} className={styles.chip}>
-                                                <span>{aud.charAt(0).toUpperCase() + aud.slice(1)}</span>
-                                                <X size={14} onClick={() => handleAudienceRemove(aud)} className={styles.chipRemove} />
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Row 3: Dates */}
-                            <div className={styles.row}>
-                                <div className={styles.col}>
-                                    <Input
-                                        type="date"
-                                        label="Start Date"
-                                        name="startAt"
-                                        value={form.startAt ? new Date(form.startAt).toISOString().split('T')[0] : ''}
-                                        onChange={handleChange}
-                                        fullWidth
-                                        error={errors.startAt}
-                                    />
-                                </div>
-                                <div className={styles.col}>
-                                    <Input
-                                        type="date"
-                                        label="End Date"
-                                        name="endAt"
-                                        value={form.endAt ? new Date(form.endAt).toISOString().split('T')[0] : ''}
-                                        onChange={handleChange}
-                                        fullWidth
-                                        error={errors.endAt}
-                                    />
-                                </div>
-                            </div>
-
-                            {/* Row 4: Targeting (Categories & Regions) */}
-                            <div className={styles.row}>
-                                <div className={styles.col}>
-                                    <label className={styles.fieldLabel}>Target Categories <span style={{ color: 'red' }}>*</span></label>
-                                    <SearchableSelect
-                                        options={availableCategories}
-                                        value=""
-                                        onChange={handleCategoryAdd}
-                                        placeholder="Select categories to target"
-                                        error={errors['target.categories']}
-                                    />
-                                    <div className={styles.chipsContainer}>
-                                        {form.target?.categories?.map(cat => (
-                                            <div key={cat} className={styles.chip}>
-                                                <span>{cat}</span>
-                                                <X size={14} onClick={() => handleCategoryRemove(cat)} className={styles.chipRemove} />
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                                <div className={styles.col}>
-                                    <label className={styles.fieldLabel}>Target Regions <span style={{ color: 'red' }}>*</span></label>
-                                    <SearchableSelect
-                                        options={REGIONS}
-                                        value=""
-                                        onChange={handleRegionAdd}
-                                        placeholder="Select regions to target"
-                                        allOptionLabel="All Regions"
-                                        error={errors['target.regions']}
-                                    />
-                                    <div className={styles.chipsContainer}>
-                                        {form.target?.regions?.map(region => (
-                                            <div key={region} className={styles.chip}>
-                                                <span>{region}</span>
-                                                <X size={14} onClick={() => handleRegionRemove(region)} className={styles.chipRemove} />
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Row 5: Image Upload (Full Width) */}
-                            <div className={styles.fullWidthSection}>
-                                <label className={styles.fieldLabel}>Campaign Creative (Image) <span style={{ color: 'red' }}>*</span></label>
-                                <div className={styles.imageUploadWrapper}>
-                                    <ImageUpload
-                                        value={form.creatives?.[0] || ''}
-                                        onChange={handleImageChange}
-                                        error={errors.image}
-                                    />
-                                </div>
-                                <p className={styles.hint}>* Image will be uploaded when you save the campaign.</p>
-                            </div>
-                        </div>
+                    <div className={styles.formContent}>
+                        {renderStepContent()}
 
                         <div className={styles.actions}>
-                            <Button type="button" variant="ghost" onClick={() => navigate('/campaigns')}>Cancel</Button>
-                            <Button type="submit" variant="primary" disabled={loading}>
-                                {loading ? 'Saving...' : 'Request Ad'}
-                            </Button>
+                             {currentStep > 0 && (
+                                <Button type="button" variant="ghost" onClick={handleBack} disabled={loading}>
+                                    Back
+                                </Button>
+                             )}
+                             
+                             {currentStep < CAMPAIGN_STEPS.length - 1 ? (
+                                <Button type="button" variant="primary" onClick={handleNext}>
+                                    Next
+                                </Button>
+                             ) : (
+                                <Button type="button" variant="primary" onClick={handleSubmit} disabled={loading}>
+                                    {loading ? 'Saving...' : (isEdit ? 'Update Campaign' : 'Request Ad')}
+                                </Button>
+                             )}
                         </div>
-                    </form>
+                    </div>
                 </Card>
             </div>
         </div>

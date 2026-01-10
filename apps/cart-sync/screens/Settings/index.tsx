@@ -225,6 +225,7 @@ import { Alert, ActivityIndicator } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { userService } from '../../services';
 import { LoadingScreen } from '../../components/LoadingScreen';
+import { useSmoothLoader } from '../../hooks/useSmoothLoader';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const isSmallScreen = SCREEN_WIDTH < 375;
@@ -263,6 +264,12 @@ const SettingsScreen = () => {
   const [pushNotifications, setPushNotifications] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+
+  // Use smooth loader to prevent flickering
+  const displayLoader = useSmoothLoader(authLoading, {
+    minDisplayDuration: 300,
+    showDelay: 100,
+  });
   
   // OTP Modal State
   const [showOtpModal, setShowOtpModal] = useState(false);
@@ -289,7 +296,7 @@ const SettingsScreen = () => {
   }, [countdown]);
 
   // Show loading state while auth is being checked (consistent with Dashboard/Inventory)
-  if (authLoading) {
+  if (displayLoader) {
     return <LoadingScreen message="Loading settings..." />;
   }
 

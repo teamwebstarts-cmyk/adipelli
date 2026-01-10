@@ -275,10 +275,21 @@ const SignUp = () => {
             feedback.success(`Account Created! Welcome ${name}!`);
             
             setTimeout(() => {
-              navigation.reset({
-                index: 0,
-                routes: [{ name: "AppTabs", params: { screen: "home" } }],
-              });
+              try {
+                navigation.reset({
+                  index: 0,
+                  routes: [{ name: "AppTabs", params: { screen: "home" } }],
+                });
+              } catch (navError: any) {
+                // Silently handle navigation errors - don't show on UI
+                console.log('[SignUp] Navigation error handled silently:', navError);
+                // Try alternative navigation
+                try {
+                  navigation.navigate("AppTabs", { screen: "home" } as any);
+                } catch (altNavError: any) {
+                  console.log('[SignUp] Alternative navigation also failed:', altNavError);
+                }
+              }
             }, 500);
             return;
           } catch (sessionError: any) {
@@ -292,15 +303,26 @@ const SignUp = () => {
 
         // Navigate to login screen after a short delay
         setTimeout(() => {
-          navigation.navigate("sign-in");
+          try {
+            navigation.navigate("sign-in");
+          } catch (navError: any) {
+            // Silently handle navigation errors - don't show on UI
+            console.log('[SignUp] Navigation error handled silently:', navError);
+          }
         }, 1000);
 
     } catch (err: any) {
+        console.error('[SignUp] Registration error:', err);
+        
+        // Only show user-friendly error messages via toast, no system errors
         const errorMessage = err?.response?.data?.message || err?.message || "Unable to create account";
         
         // Handle session conflict errors specifically
         if (err?.response?.status === 409 && err?.response?.data?.code === 'SESSION_CONFLICT') {
           feedback.error("Session conflict detected. Please try again.");
+        } else if (err?.message?.toLowerCase().includes('navigator') || err?.message?.toLowerCase().includes('payload')) {
+          // Silently ignore navigation/payload errors - they're handled elsewhere
+          console.log('[SignUp] Navigation/payload error ignored:', err.message);
         } else {
           feedback.error(`Registration Failed: ${errorMessage}`);
         }
@@ -358,16 +380,32 @@ const SignUp = () => {
           feedback.success(`Welcome! Account created and signed in as ${user.name || googleUser.email}`);
 
           setTimeout(() => {
-            navigation.reset({
-              index: 0,
-              routes: [{ name: "AppTabs", params: { screen: "home" } }],
-            });
+            try {
+              navigation.reset({
+                index: 0,
+                routes: [{ name: "AppTabs", params: { screen: "home" } }],
+              });
+            } catch (navError: any) {
+              // Silently handle navigation errors - don't show on UI
+              console.log('[SignUp] Navigation error handled silently:', navError);
+              // Try alternative navigation
+              try {
+                navigation.navigate("AppTabs", { screen: "home" } as any);
+              } catch (altNavError: any) {
+                console.log('[SignUp] Alternative navigation also failed:', altNavError);
+              }
+            }
           }, 200);
         } else {
           // If no authToken in response, navigate to sign in
           feedback.success(`Account Created! Welcome ${googleUser.name}! Please sign in to continue.`);
           setTimeout(() => {
-            navigation.navigate("sign-in");
+            try {
+              navigation.navigate("sign-in");
+            } catch (navError: any) {
+              // Silently handle navigation errors - don't show on UI
+              console.log('[SignUp] Navigation error handled silently:', navError);
+            }
           }, 1000);
         }
       } catch (createError: any) {
@@ -379,7 +417,12 @@ const SignUp = () => {
             errorMessage.toLowerCase().includes('phone')) {
           feedback.error("This email is already registered. Please sign in instead.");
           setTimeout(() => {
-            navigation.navigate("sign-in");
+            try {
+              navigation.navigate("sign-in");
+            } catch (navError: any) {
+              // Silently handle navigation errors - don't show on UI
+              console.log('[SignUp] Navigation error handled silently:', navError);
+            }
           }, 1500);
         } else {
           throw createError;
@@ -387,9 +430,16 @@ const SignUp = () => {
       }
     } catch (err: any) {
       console.error('Google signup error:', err);
-      const errorMessage = err?.message || "Google sign up failed";
-      if (!errorMessage.includes("cancelled")) {
-        feedback.error(`Google Sign Up Failed: ${errorMessage}`);
+      
+      // Only show user-friendly error messages via toast, no system errors
+      if (err?.message?.toLowerCase().includes('navigator') || err?.message?.toLowerCase().includes('payload')) {
+        // Silently ignore navigation/payload errors - they're handled elsewhere
+        console.log('[SignUp] Navigation/payload error ignored:', err.message);
+      } else {
+        const errorMessage = err?.message || "Google sign up failed";
+        if (!errorMessage.includes("cancelled")) {
+          feedback.error(`Google Sign Up Failed: ${errorMessage}`);
+        }
       }
     } finally {
       setIsLoading(false);

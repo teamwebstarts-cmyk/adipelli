@@ -11,6 +11,8 @@ import { IPurchaseItem, PaymentType, PurchaseStatus } from '@adipeli/shared-type
 import { useAuth } from '../../hooks/useAuth';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { InlineLoader } from '../../components/LoadingIndicator';
+import { useSmoothLoader } from '../../hooks/useSmoothLoader';
+import { useFeedback } from '../../components/FeedbackSystem';
 
 const STATUSBAR_HEIGHT = Platform.OS === 'ios' ? 44 : StatusBar.currentHeight || 0;
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -19,6 +21,14 @@ const isSmallScreen = SCREEN_WIDTH < 375;
 const SelfCartSystem = () => {
   const navigation = useNavigation();
   const { user, store, isLoading: authLoading } = useAuth();
+  const feedback = useFeedback();
+  
+  // Use smooth loader to prevent flickering
+  const displayLoader = useSmoothLoader(authLoading, {
+    minDisplayDuration: 300,
+    showDelay: 100,
+  });
+
   const [currentScreen, setCurrentScreen] = useState('create');
   const [cartItems, setCartItems] = useState<any[]>([]);
   const [shoppingItems, setShoppingItems] = useState<any[]>([]);
@@ -845,20 +855,33 @@ const SelfCartSystem = () => {
 
   const startShopping = async () => {
     if (!user?._id || !store?._id) {
-      Alert.alert('Error', 'Please log in and ensure you have a store set up.');
+      feedback.error('Please log in and ensure you have a store set up.');
       return;
     }
 
     try {
       setError(null);
 
+      // Create timeout promise (15 seconds instead of 30)
+      const timeoutPromise = new Promise((_, reject) => {
+        setTimeout(() => reject(new Error('Request timeout. Please check your connection and try again.')), 15000);
+      });
+
       // Ensure cart exists - get or create for this storeId/ownerId
       let cartId = currentCartId;
       let cart = null;
       
       if (!cartId) {
-        // Try to get existing cart first
-        cart = await cartService.getByStoreAndOwner(store._id, user._id);
+        // Try to get existing cart first with timeout
+        try {
+          cart = await Promise.race([
+            cartService.getByStoreAndOwner(store._id, user._id),
+            timeoutPromise
+          ]) as any;
+        } catch (err: any) {
+          console.error('[Cart] Error getting cart by store and owner:', err);
+          // Continue to create new cart if get fails
+        }
         
         if (!cart || !cart._id) {
           // Create new cart if it doesn't exist
@@ -868,27 +891,54 @@ const SelfCartSystem = () => {
             status: CartItemStatus.PENDING
           }));
 
-          cart = await cartService.add({
-            storeId: store._id,
-            ownerId: user._id,
-            name: 'Shopping Cart',
-            items: items,
-            metadata: {}
-          });
+          try {
+            cart = await Promise.race([
+              cartService.add({
+                storeId: store._id,
+                ownerId: user._id,
+                name: 'Shopping Cart',
+                items: items,
+                metadata: {}
+              }),
+              timeoutPromise
+            ]) as any;
+          } catch (err: any) {
+            const errorMessage = err?.message || err?.response?.data?.message || 'Failed to create cart';
+            feedback.error(errorMessage);
+            return;
+          }
         }
-        cartId = cart._id || '';
-        setCurrentCartId(cartId);
+        cartId = cart?._id || '';
+        if (cartId) {
+          setCurrentCartId(cartId);
+        }
       } else {
-        // Sync with backend to get latest cart items
+        // Sync with backend to get latest cart items with timeout
         try {
-          cart = await cartService.get(cartId);
-        } catch (err) {
+          cart = await Promise.race([
+            cartService.get(cartId),
+            timeoutPromise
+          ]) as any;
+        } catch (err: any) {
           console.error('[Cart] Error fetching cart for sync:', err);
-          // Fallback to getting by store and owner
-          cart = await cartService.getByStoreAndOwner(store._id, user._id);
-          if (cart && cart._id) {
-            cartId = cart._id;
-            setCurrentCartId(cartId);
+          // Fallback to getting by store and owner with timeout
+          try {
+            cart = await Promise.race([
+              cartService.getByStoreAndOwner(store._id, user._id),
+              timeoutPromise
+            ]) as any;
+            if (cart && cart._id) {
+              cartId = cart._id;
+              setCurrentCartId(cartId);
+            }
+          } catch (fallbackErr: any) {
+            console.error('[Cart] Error in fallback cart fetch:', fallbackErr);
+            // Use local cart items if backend fails
+            cart = { items: cartItems.map(item => ({
+              productId: item.productId,
+              qty: item.quantity,
+              status: CartItemStatus.PENDING
+            })) };
           }
         }
       }
@@ -916,8 +966,10 @@ const SelfCartSystem = () => {
           };
         });
         setCartItems(mappedItems);
-        // Save synced items to storage
-        await saveCartToStorage(mappedItems, cartId);
+        // Save synced items to storage (non-blocking)
+        saveCartToStorage(mappedItems, cartId).catch(err => {
+          console.error('[Cart] Error saving to storage:', err);
+        });
       }
 
       // Convert cart items to shopping items - load from backend cart
@@ -932,8 +984,9 @@ const SelfCartSystem = () => {
       setCurrentScreen('shopping');
     } catch (err: any) {
       console.error('Error starting shopping:', err);
-      setError(err?.response?.data?.message || err?.message || 'Failed to start shopping');
-      Alert.alert('Error', err?.response?.data?.message || err?.message || 'Failed to start shopping');
+      const errorMessage = err?.message || err?.response?.data?.message || 'Failed to start shopping';
+      setError(errorMessage);
+      feedback.error(errorMessage);
     }
   };
 
@@ -1326,13 +1379,13 @@ const SelfCartSystem = () => {
                 <Text style={styles.cartSummaryLabel}>Products</Text>
               </View>
 
-              <View style={styles.cartSummaryCard}>
+              {/* <View style={styles.cartSummaryCard}>
                 <View style={[styles.cartSummaryIcon, { backgroundColor: '#FEE2E2' }]}>
                   <TrendingUp color="#EF4444" size={isSmallScreen ? 18 : 20} strokeWidth={2.5} />
                 </View>
                 <Text style={styles.cartSummaryNumber}>${subtotal.toFixed(2)}</Text>
                 <Text style={styles.cartSummaryLabel}>Subtotal</Text>
-              </View>
+              </View> */}
             </View>
 
             {/* Cart Items List */}
@@ -1373,10 +1426,10 @@ const SelfCartSystem = () => {
                   </View>
 
                   <View style={styles.cartItemFooter}>
-                    <View style={styles.cartPriceContainer}>
+                    {/* <View style={styles.cartPriceContainer}>
                       <Text style={styles.cartPriceLabel}>${item.price.toFixed(2)}</Text>
                       <Text style={styles.cartPerUnit}>per unit</Text>
-                    </View>
+                    </View> */}
 
                     <View style={styles.cartQuantityContainer}>
                       <TouchableOpacity 
@@ -1396,10 +1449,10 @@ const SelfCartSystem = () => {
                       </TouchableOpacity>
                     </View>
 
-                    <View style={styles.cartSubtotalContainer}>
+                    {/* <View style={styles.cartSubtotalContainer}>
                       <Text style={styles.cartSubtotalLabel}>Subtotal</Text>
                       <Text style={styles.cartSubtotalPrice}>${(item.price * item.quantity).toFixed(2)}</Text>
-                    </View>
+                    </View> */}
                   </View>
                 </View>
               ))}
@@ -1472,7 +1525,7 @@ const SelfCartSystem = () => {
   // Create Cart Screen
   const CreateCartScreen = () => {
     // Show loading state only on initial auth load (consistent with Dashboard)
-    if (authLoading) {
+    if (displayLoader) {
       return <LoadingScreen message="Loading cart..." />;
     }
 
@@ -1657,9 +1710,9 @@ const SelfCartSystem = () => {
                         <Text style={styles.productName} numberOfLines={2}>{item.name}</Text>
                         <Text style={styles.productCategory}>{item.category || 'Uncategorized'}</Text>
                         <View style={styles.productFooter}>
-                          <View style={styles.productPriceContainer}>
+                          {/* <View style={styles.productPriceContainer}>
                             <Text style={styles.productPrice}>${item.price || 0}</Text>
-                          </View>
+                          </View> */}
                           <TouchableOpacity
                             style={styles.addToCartBtn}
                             onPress={() => addToCart(item)}
@@ -1687,7 +1740,7 @@ const SelfCartSystem = () => {
                         <Text style={styles.productCategoryList} numberOfLines={1}>
                           {item.category || 'Uncategorized'} {item.sku && `• ${item.sku}`}
                         </Text>
-                        <Text style={styles.productPriceList}>${item.price || 0}</Text>
+                        {/* <Text style={styles.productPriceList}>${item.price || 0}</Text> */}
                       </View>
                       
                       <TouchableOpacity 

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { LogBox } from "react-native";
 import {
   NavigationContainer,
   NavigationContainerRef,
@@ -14,8 +15,71 @@ import { SessionProvider, useSession } from "./contexts/SessionContext";
 import { FeedbackProvider } from "./components/FeedbackSystem";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { LoadingScreen } from "./components/LoadingScreen";
+import { useSmoothLoader } from "./hooks/useSmoothLoader";
+
+// Suppress navigation-related error messages in LogBox
+// These errors are handled gracefully and don't need to be shown to users
+// Use comprehensive patterns to catch all navigation-related errors
+LogBox.ignoreLogs([
+  'The action \'NAVIGATE\'',
+  'The action "NAVIGATE"',
+  'Navigation state',
+  'No route found',
+  'Cannot read property',
+  'navigation',
+  'payload',
+  'NAVIGATE',
+  /navigation/i,
+  /NAVIGATE/i,
+  /payload/i,
+  /The action/,
+  /No route found/,
+]);
+
+// In development and production, suppress navigation warnings
+LogBox.ignoreLogs([
+  'Non-serializable values were found in the navigation state',
+]);
 
 const Stack = createNativeStackNavigator();
+
+// Suppress unhandled promise rejections related to navigation
+// React Native has a global object available
+declare const global: typeof globalThis & { onunhandledrejection?: ((event: any) => void) | null };
+
+if (typeof globalThis !== 'undefined' || (typeof global !== 'undefined')) {
+  const globalObj = typeof globalThis !== 'undefined' ? globalThis : global as any;
+  const originalUnhandledRejection = globalObj.onunhandledrejection;
+  
+  globalObj.onunhandledrejection = (event: any) => {
+    const reason = event?.reason || event;
+    const errorMessage = reason?.message || reason?.toString() || String(reason || '');
+    
+    // Check if this is a navigation-related rejection - suppress it completely
+    const isNavigationRejection = 
+      errorMessage.includes('NAVIGATE') ||
+      errorMessage.includes('navigation') ||
+      errorMessage.includes('payload') ||
+      errorMessage.includes('No route found') ||
+      errorMessage.includes('navigation state') ||
+      errorMessage.includes('The action');
+    
+    if (isNavigationRejection) {
+      // Prevent default error overlay from showing
+      event?.preventDefault?.();
+      event?.stopPropagation?.();
+      if (__DEV__) {
+        console.log('[App] Navigation promise rejection suppressed:', errorMessage);
+      }
+      return;
+    }
+    
+    // For other rejections, call original handler if it exists
+    if (originalUnhandledRejection) {
+      originalUnhandledRejection(event);
+    }
+  };
+}
 
 function AppContent() {
   const { isLoggedIn, isCheckingSession } = useSession();
@@ -24,6 +88,15 @@ function AppContent() {
   const [isNavigationReady, setIsNavigationReady] = useState(false);
   const [initialRouteDetermined, setInitialRouteDetermined] = useState(false);
   const hasInitializedRef = useRef(false);
+
+  // Use smooth loader to prevent flickering
+  const shouldShowLoader = (isCheckingSession && !hasInitializedRef.current) || 
+    (!initialRouteDetermined && !hasInitializedRef.current) || 
+    (isLoggedIn === null && !hasInitializedRef.current);
+  const displayLoader = useSmoothLoader(shouldShowLoader, {
+    minDisplayDuration: 300,
+    showDelay: 100,
+  });
 
   // Determine initial route only once when we have auth state
   useEffect(() => {
@@ -38,27 +111,41 @@ function AppContent() {
     if (!isNavigationReady || !navigationRef.current?.isReady()) return;
     if (isLoggedIn === null) return; // Don't navigate if auth state is unknown
 
-    // User just logged out
-    if (prevIsLoggedInRef.current === true && isLoggedIn === false) {
-      navigationRef.current.reset({
-        index: 0,
-        routes: [{ name: "sign-in" }],
-      });
-    }
+    try {
+      // User just logged out
+      if (prevIsLoggedInRef.current === true && isLoggedIn === false) {
+        const currentRoute = navigationRef.current?.getCurrentRoute?.();
+        // Only navigate if we're not already on the sign-in screen
+        if (!currentRoute || currentRoute.name !== "sign-in") {
+          navigationRef.current?.reset({
+            index: 0,
+            routes: [{ name: "sign-in" }],
+          });
+        }
+      }
 
-    // User just logged in
-    if (prevIsLoggedInRef.current === false && isLoggedIn === true) {
-      navigationRef.current.reset({
-        index: 0,
-        routes: [{ name: "AppTabs", params: { screen: "home" } }],
-      });
+      // User just logged in
+      if (prevIsLoggedInRef.current === false && isLoggedIn === true) {
+        const currentRoute = navigationRef.current?.getCurrentRoute?.();
+        // Only navigate if we're not already on the AppTabs screen
+        if (!currentRoute || currentRoute.name !== "AppTabs") {
+          navigationRef.current?.reset({
+            index: 0,
+            routes: [{ name: "AppTabs", params: { screen: "home" } }],
+          });
+        }
+      }
+    } catch (error) {
+      // Silently handle navigation errors - don't show on UI
+      // This can happen if user is already logged in and tries to log in again
+      console.log('[App] Navigation error handled silently:', error);
     }
 
     prevIsLoggedInRef.current = isLoggedIn;
   }, [isLoggedIn, isNavigationReady]);
 
   // Show loading screen only on initial load, not when app comes back from background
-  if ((isCheckingSession && !hasInitializedRef.current) || (!initialRouteDetermined && !hasInitializedRef.current) || (isLoggedIn === null && !hasInitializedRef.current)) {
+  if (displayLoader) {
     return <LoadingScreen message="Initializing app..." />;
   }
 

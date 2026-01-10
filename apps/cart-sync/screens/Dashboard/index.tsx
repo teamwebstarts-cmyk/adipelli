@@ -50,6 +50,7 @@ import { useFeedback, handleApiError } from '../../components/FeedbackSystem';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 import { InlineLoader } from '../../components/LoadingIndicator';
 import { LoadingScreen } from '../../components/LoadingScreen';
+import { useSmoothLoader } from '../../hooks/useSmoothLoader';
 import { styles } from './styles';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -470,6 +471,16 @@ export default function SellerDashboard() {
   const { user, store: authStore, isLoading: authLoading } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+
+  // Use smooth loader to prevent flickering
+  const displayAuthLoader = useSmoothLoader(authLoading, {
+    minDisplayDuration: 300,
+    showDelay: 100,
+  });
+  const displayDataLoader = useSmoothLoader(isLoading && !isRefreshing, {
+    minDisplayDuration: 300,
+    showDelay: 150,
+  });
   
   // Dashboard data
   const [inventoryItems, setInventoryItems] = useState<IInventory[]>([]);
@@ -751,24 +762,97 @@ export default function SellerDashboard() {
       return;
     }
 
+    // Save previous state for potential revert
+    const previousInventoryItems = [...inventoryItems];
+
     try {
       setIsAddingProduct(true);
 
-      // Add product to inventory with default quantity of 1
-      await inventoryService.add({
+      // Optimistically update inventory state immediately
+      const currentInventory = inventoryItems.length > 0 ? inventoryItems[0] : null;
+      const quantity = 1;
+      const thresholdLow = 5;
+      const status = quantity > thresholdLow ? InventoryStatus.IN_STOCK : InventoryStatus.LOW_STOCK;
+
+      if (currentInventory) {
+        // Check if product already exists in inventory
+        const existingProductIndex = (currentInventory.products || []).findIndex(
+          (p: any) => String(p.productId?._id || p.productId) === String(product._id)
+        );
+
+        if (existingProductIndex !== -1) {
+          // Update existing product quantity
+          const updatedProducts = [...(currentInventory.products || [])];
+          updatedProducts[existingProductIndex] = {
+            ...updatedProducts[existingProductIndex],
+            quantity: (updatedProducts[existingProductIndex].quantity || 0) + quantity,
+            status: (updatedProducts[existingProductIndex].quantity || 0) + quantity > thresholdLow 
+              ? InventoryStatus.IN_STOCK 
+              : InventoryStatus.LOW_STOCK,
+          };
+          setInventoryItems([{
+            ...currentInventory,
+            products: updatedProducts,
+            lastUpdatedAt: new Date(),
+          }]);
+        } else {
+          // Add new product to inventory
+          setInventoryItems([{
+            ...currentInventory,
+            products: [
+              ...(currentInventory.products || []),
+              {
+                productId: product._id,
+                quantity,
+                thresholdLow,
+                status,
+              }
+            ],
+            lastUpdatedAt: new Date(),
+          }]);
+        }
+      } else {
+        // Create new inventory optimistically
+        const newInventory: IInventory = {
+          _id: `temp-${Date.now()}` as any,
+          storeId: authStore._id as any,
+          products: [{
+            productId: product._id as any,
+            quantity,
+            thresholdLow,
+            status,
+          }],
+          lastUpdatedAt: new Date(),
+        };
+        setInventoryItems([newInventory]);
+      }
+
+      // Show success message immediately
+      feedback.success(`${product.name} has been added to your inventory!`);
+
+      // Call API in background (non-blocking)
+      inventoryService.add({
         storeId: authStore._id,
         productId: product._id,
         quantity: 1,
         thresholdLow: 5,
+      }).then(async () => {
+        // Sync with server after success (silent refresh)
+        const inventory = await inventoryService.getByStore(authStore._id);
+        if (inventory) {
+          setInventoryItems([inventory]);
+        }
+      }).catch((err: any) => {
+        console.error('[Dashboard] Error adding to inventory:', err);
+        // Revert optimistic update on error
+        setInventoryItems(previousInventoryItems);
+        const errorMessage = getUserFriendlyErrorMessage(err);
+        feedback.error(errorMessage || 'Failed to add product to inventory');
       });
-
-      feedback.success(`${product.name} has been added to your inventory!`);
-      
-      // Refresh inventory data
-      const inventory = await inventoryService.getByStore(authStore._id);
-      setInventoryItems(inventory ? [inventory] : []);
     } catch (err: any) {
-      console.error('[Dashboard] Error adding to inventory:', err);
+      console.error('[Dashboard] Error in handleAddToInventory:', err);
+      // Revert optimistic update on error
+      setInventoryItems(previousInventoryItems);
       const errorMessage = getUserFriendlyErrorMessage(err);
       feedback.error(errorMessage || 'Failed to add product to inventory');
     } finally {
@@ -783,59 +867,126 @@ export default function SellerDashboard() {
       return;
     }
 
+    // Save previous cart state for potential revert
+    const previousCarts = [...carts];
+    let previousCartBadgeCount = 0;
+    try {
+      const currentCart = carts.length > 0 ? carts[0] : null;
+      previousCartBadgeCount = currentCart?.items?.reduce((sum, item) => sum + (item.qty || 0), 0) || 0;
+    } catch (e) {
+      // Ignore
+    }
+
     try {
       setIsAddingProduct(true);
 
-      // Get or create shopping cart
-      let cart = await cartService.getByStoreAndOwner(authStore._id, user._id);
+      // Optimistically update cart badge count immediately
+      const currentCart = carts.length > 0 ? carts[0] : null;
+      let newCartBadgeCount = previousCartBadgeCount;
       
-      if (!cart || !cart._id) {
-        cart = await cartService.add({
-          storeId: authStore._id,
-          ownerId: user._id,
-          name: 'Shopping Cart',
-          items: [],
-          metadata: {},
-        });
-      }
-
-      const cartId = cart._id || '';
-      
-      // Check if product already in cart
-      const existingItem = cart.items?.find((item: any) => 
-        (item.productId?._id || item.productId) === product._id
-      );
-
-      if (existingItem) {
-        // Update quantity
-        await cartService.updateItem(cartId, product._id, {
-          qty: (existingItem.qty || 1) + 1,
-        });
+      if (currentCart && currentCart.items) {
+        const existingItem = currentCart.items.find((item: any) => 
+          (item.productId?._id || item.productId) === product._id
+        );
+        if (existingItem) {
+          newCartBadgeCount = previousCartBadgeCount + 1;
+        } else {
+          newCartBadgeCount = previousCartBadgeCount + 1;
+        }
       } else {
-        // Add new item
-        await cartService.addItem(cartId, {
-          productId: product._id,
-          qty: 1,
-          status: CartItemStatus.PENDING,
-        });
+        newCartBadgeCount = 1;
       }
 
-      // Refresh cart data - Cart screen will reload when focused, and BottomBar will update badge
-      // when user navigates to Cart or when BottomBar refreshes (on mount/app state changes)
-      const updatedCart = await cartService.getByStoreAndOwner(authStore._id, user._id);
-      if (updatedCart) {
-        // Calculate total items count
-        const totalItems = updatedCart.items?.reduce((sum, item) => sum + (item.qty || 0), 0) || 0;
-        
-        // Update navigation params on current route (for potential future use)
+      // Update navigation params immediately (optimistic update)
+      try {
         navigation.setParams({
-          cartBadgeCount: totalItems,
+          cartBadgeCount: newCartBadgeCount,
         } as any);
+      } catch (navErr) {
+        console.log('[Dashboard] Navigation params update skipped:', navErr);
       }
 
+      // Show success message immediately
       feedback.success(`${product.name} has been added to your cart!`);
+
+      // Call API in background (non-blocking)
+      // Get or create shopping cart
+      cartService.getByStoreAndOwner(authStore._id, user._id).then(async (cart) => {
+        let cartToUse = cart;
+        
+        if (!cartToUse || !cartToUse._id) {
+          cartToUse = await cartService.add({
+            storeId: authStore._id,
+            ownerId: user._id,
+            name: 'Shopping Cart',
+            items: [],
+            metadata: {},
+          });
+        }
+
+        const cartId = cartToUse._id || '';
+        
+        // Check if product already in cart
+        const existingItem = cartToUse.items?.find((item: any) => 
+          (item.productId?._id || item.productId) === product._id
+        );
+
+        if (existingItem) {
+          // Update quantity
+          await cartService.updateItem(cartId, product._id, {
+            qty: (existingItem.qty || 1) + 1,
+          });
+        } else {
+          // Add new item
+          await cartService.addItem(cartId, {
+            productId: product._id,
+            qty: 1,
+            status: CartItemStatus.PENDING,
+          });
+        }
+
+        // Sync with server after success (silent refresh)
+        const updatedCart = await cartService.getByStoreAndOwner(authStore._id, user._id);
+        if (updatedCart) {
+          // Calculate total items count
+          const totalItems = updatedCart.items?.reduce((sum, item) => sum + (item.qty || 0), 0) || 0;
+          
+          // Update navigation params with actual count
+          try {
+            navigation.setParams({
+              cartBadgeCount: totalItems,
+            } as any);
+          } catch (navErr) {
+            console.log('[Dashboard] Navigation params update skipped:', navErr);
+          }
+          
+          setCarts([updatedCart]);
+        }
+      }).catch((err: any) => {
+        console.error('[Dashboard] Error adding to cart:', err);
+        // Revert optimistic update on error
+        try {
+          navigation.setParams({
+            cartBadgeCount: previousCartBadgeCount,
+          } as any);
+        } catch (navErr) {
+          console.log('[Dashboard] Navigation params revert skipped:', navErr);
+        }
+        setCarts(previousCarts);
+        const errorMessage = getUserFriendlyErrorMessage(err);
+        feedback.error(errorMessage || 'Failed to add product to cart');
+      });
     } catch (err: any) {
-      console.error('[Dashboard] Error adding to cart:', err);
+      console.error('[Dashboard] Error in handleAddToCart:', err);
+      // Revert optimistic update on error
+      try {
+        navigation.setParams({
+          cartBadgeCount: previousCartBadgeCount,
+        } as any);
+      } catch (navErr) {
+        console.log('[Dashboard] Navigation params revert skipped:', navErr);
+      }
+      setCarts(previousCarts);
       const errorMessage = getUserFriendlyErrorMessage(err);
       feedback.error(errorMessage || 'Failed to add product to cart');
     } finally {
@@ -897,7 +1048,7 @@ export default function SellerDashboard() {
 
 
   // Show loading state while auth is being checked
-  if (authLoading) {
+  if (displayAuthLoader) {
     return <LoadingScreen message="Loading dashboard..." />;
   }
 
@@ -961,7 +1112,7 @@ export default function SellerDashboard() {
       </View>
 
       {/* Show full screen loader only on initial load */}
-      {isLoading && !isRefreshing ? (
+      {displayDataLoader ? (
         <View style={styles.loadingOverlay}>
           <LoadingScreen message="Loading dashboard..." />
         </View>
@@ -1166,12 +1317,13 @@ export default function SellerDashboard() {
               </View>
               <Text style={styles.offerTitle}>Bulk Order Discount</Text>
               <Text style={styles.offerDescription}>
-                Save up to 35% on bulk inventory orders. Free shipping on orders above $500.
+                {/* Save up to 35% on bulk inventory orders. Free shipping on orders above $500. */}
+                Special bulk order discounts available. Contact for details.
               </Text>
               <View style={styles.offerFooter}>
-                <View style={styles.discountBadge}>
+                {/* <View style={styles.discountBadge}>
                   <Text style={styles.discountText}>35% OFF</Text>
-                </View>
+                </View> */}
                 <TouchableOpacity style={styles.learnMoreButton}>
                   <Text style={styles.learnMoreText}>Learn More</Text>
                   <Feather name="arrow-right" size={13} color="#8B5CF6" />

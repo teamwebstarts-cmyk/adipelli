@@ -47,6 +47,7 @@ import { IProduct } from '@adipeli/shared-types/src/product';
 import { useAuth } from '../../hooks/useAuth';
 import { InlineLoader } from '../../components/LoadingIndicator';
 import { LoadingScreen } from '../../components/LoadingScreen';
+import { useSmoothLoader } from '../../hooks/useSmoothLoader';
 import { pickImage, validateFileSize } from '../../utils/imagePickerHelper';
 import { Image } from 'react-native';
 import { useFeedback } from '../../components/FeedbackSystem';
@@ -121,9 +122,9 @@ const ProductStockInput = React.memo(({
           <Text style={[styles.productCardBrand, isSelected && styles.productCardBrandSelected]} numberOfLines={1}>
             {product.brand || 'No brand'}
           </Text>
-          <Text style={[styles.productCardPrice, isSelected && styles.productCardPriceSelected]}>
+          {/* <Text style={[styles.productCardPrice, isSelected && styles.productCardPriceSelected]}>
             {product.currency || 'INR'} {product.price?.toFixed(2) || '0.00'}
-          </Text>
+          </Text> */}
         </View>
       </View>
       <View style={styles.productStockInput}>
@@ -164,7 +165,18 @@ const InventoryManagement = () => {
   const [stockAdjustment, setStockAdjustment] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
   const feedback = useFeedback();
+
+  // Use smooth loader to prevent flickering
+  const displayAuthLoader = useSmoothLoader(authLoading, {
+    minDisplayDuration: 300,
+    showDelay: 100,
+  });
+  const displayInitialLoader = useSmoothLoader(isInitialLoading && !authLoading, {
+    minDisplayDuration: 300,
+    showDelay: 150,
+  });
   
   // Store inventory items from API
   const [inventoryItems, setInventoryItems] = useState<IInventory[]>([]);
@@ -254,6 +266,7 @@ const InventoryManagement = () => {
     if (!store?._id) {
       setInventoryItems([]);
       hasFetchedInventoryRef.current = true; // Mark as fetched even if no store
+      setIsInitialLoading(false); // Mark initial loading as complete
       if (isRefresh) {
         setIsRefreshing(false);
       }
@@ -263,6 +276,8 @@ const InventoryManagement = () => {
     try {
       if (isRefresh) {
         setIsRefreshing(true);
+      } else if (!hasFetchedInventoryRef.current) {
+        setIsInitialLoading(true); // Show loading on initial fetch
       }
       
       console.log('[Inventory] Fetching inventory for storeId:', store._id);
@@ -279,6 +294,7 @@ const InventoryManagement = () => {
         setInventoryItems([]);
       }
       hasFetchedInventoryRef.current = true; // Mark as fetched after successful API call
+      setIsInitialLoading(false); // Mark initial loading as complete
     } catch (err: any) {
       console.error('[Inventory] Error fetching inventory:', err);
       const errorMessage = getUserFriendlyErrorMessage(err);
@@ -286,12 +302,13 @@ const InventoryManagement = () => {
       // On error, start with empty array
       setInventoryItems([]);
       hasFetchedInventoryRef.current = true; // Mark as fetched even on error
+      setIsInitialLoading(false); // Mark initial loading as complete even on error
     } finally {
       if (isRefresh) {
         setIsRefreshing(false);
       }
     }
-  }, [store?._id]);
+  }, [store?._id, feedback]);
 
   // Pull-to-refresh handler
   const onRefresh = useCallback(() => {
@@ -359,17 +376,55 @@ const InventoryManagement = () => {
     }
   }, []);
 
+  // Track previous store ID to detect changes
+  const prevStoreIdRef = useRef<string | null>(null);
+  const fetchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   useEffect(() => {
-    // UI loads first, then fetch data asynchronously (silent background fetch)
-    if (store?._id && !authLoading) {
-      requestAnimationFrame(() => {
-        fetchInventory(false); // Don't show loading spinner
-      });
+    // Clear any pending fetch timeout
+    if (fetchTimeoutRef.current) {
+      clearTimeout(fetchTimeoutRef.current);
+      fetchTimeoutRef.current = null;
     }
+
+    // If auth is done and there's no store, mark loading as complete immediately
+    if (!authLoading && !store?._id) {
+      setIsInitialLoading(false);
+      hasFetchedInventoryRef.current = true;
+      return;
+    }
+
+    // Reset loading state if store changed
+    if (store?._id !== prevStoreIdRef.current && prevStoreIdRef.current !== null) {
+      hasFetchedInventoryRef.current = false;
+      setIsInitialLoading(true);
+    }
+    prevStoreIdRef.current = store?._id || null;
+
+    // Fetch data immediately when store is available (no delay to prevent blank screen)
+    if (store?._id && !authLoading && !hasFetchedInventoryRef.current) {
+      fetchInventory(false); // Fetch immediately, loading state handled in fetchInventory
+    }
+
+    // Cleanup function
+    return () => {
+      if (fetchTimeoutRef.current) {
+        clearTimeout(fetchTimeoutRef.current);
+        fetchTimeoutRef.current = null;
+      }
+    };
   }, [store?._id, fetchInventory, authLoading]);
 
   // Fetch products when store is available - only once on mount
+  const productsFetchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   useEffect(() => {
+    // Clear any pending timeout
+    if (productsFetchTimeoutRef.current) {
+      clearTimeout(productsFetchTimeoutRef.current);
+      productsFetchTimeoutRef.current = null;
+    }
+
     // UI loads first, then fetch products asynchronously
     if (store?._id && !hasFetchedProductsRef.current && !fetchingProductsRef.current && !authLoading) {
       hasFetchedProductsRef.current = true;
@@ -377,6 +432,14 @@ const InventoryManagement = () => {
         fetchAllProducts();
       });
     }
+
+    // Cleanup function
+    return () => {
+      if (productsFetchTimeoutRef.current) {
+        clearTimeout(productsFetchTimeoutRef.current);
+        productsFetchTimeoutRef.current = null;
+      }
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store?._id, authLoading]); // Fetch when store is available
 
@@ -420,134 +483,143 @@ const InventoryManagement = () => {
       return;
     }
 
+    if (!user?._id) {
+      Alert.alert('Error', 'User not found. Please log in again.');
+      return;
+    }
+
+    // Get products that are selected and have valid stock inputs
+    const productsToAdd = Array.from(selectedProducts)
+      .map(productId => {
+        if (!productId) return null;
+        const stock = productStockInputs[productId] || '1';
+        const quantity = parseInt(stock);
+        return quantity > 0 && !isNaN(quantity) ? { productId, quantity } : null;
+      })
+      .filter((item): item is { productId: string; quantity: number } => item !== null);
+
+    if (productsToAdd.length === 0) {
+      Alert.alert('Error', 'Please select at least one product to add to inventory');
+      return;
+    }
+
+    // Save previous state for potential revert
+    const previousInventoryItems = [...inventoryItems];
+
     try {
       setIsLoading(true);
 
-      // Get products that are selected and have valid stock inputs
-      const productsToAdd = Array.from(selectedProducts)
-        .map(productId => {
-          const stock = productStockInputs[productId] || '1';
-          const quantity = parseInt(stock);
-          return quantity > 0 ? { productId, quantity } : null;
-        })
-        .filter((item): item is { productId: string; quantity: number } => item !== null);
-
-      if (productsToAdd.length === 0) {
-        Alert.alert('Error', 'Please select at least one product to add to inventory');
-        setIsLoading(false);
-        return;
-      }
-
       console.log(`[Inventory] Adding ${productsToAdd.length} products to inventory...`);
 
-      // Add products to inventory
-      await Promise.all(
-        productsToAdd.map(({ productId, quantity }) =>
-          inventoryService.add({
-            storeId: store._id,
-            productId: productId,
-            quantity: quantity,
-            thresholdLow: 5 // Default threshold
-          })
-        )
-      );
+      // Get product data for optimistic update
+      const productsToAddData = productsToAdd.map(({ productId, quantity }) => {
+        const product = allProducts.find(p => p._id === productId);
+        return { productId, quantity, product };
+      }).filter(item => item.product);
 
-      console.log('[Inventory] Products added to inventory successfully');
+      // Optimistically update inventory state immediately
+      const currentInventory = inventoryItems.length > 0 ? inventoryItems[0] : null;
+      const thresholdLow = 5;
 
-      // Reset form
+      if (currentInventory) {
+        // Update existing inventory
+        const updatedProducts = [...(currentInventory.products || [])];
+        
+        productsToAddData.forEach(({ productId, quantity, product }) => {
+          const existingProductIndex = updatedProducts.findIndex(
+            (p: any) => String(p.productId?._id || p.productId) === String(productId)
+          );
+
+          if (existingProductIndex !== -1) {
+            // Update existing product quantity
+            const newQuantity = (updatedProducts[existingProductIndex].quantity || 0) + quantity;
+            updatedProducts[existingProductIndex] = {
+              ...updatedProducts[existingProductIndex],
+              quantity: newQuantity,
+              status: newQuantity > thresholdLow ? InventoryStatus.IN_STOCK : InventoryStatus.LOW_STOCK,
+            };
+          } else {
+            // Add new product
+            updatedProducts.push({
+              productId: product!._id as any,
+              quantity,
+              thresholdLow,
+              status: quantity > thresholdLow ? InventoryStatus.IN_STOCK : InventoryStatus.LOW_STOCK,
+            });
+          }
+        });
+
+        setInventoryItems([{
+          ...currentInventory,
+          products: updatedProducts,
+          lastUpdatedAt: new Date(),
+        }]);
+      } else {
+        // Create new inventory optimistically
+        const newInventory: IInventory = {
+          _id: `temp-${Date.now()}` as any,
+          storeId: store._id as any,
+          products: productsToAddData.map(({ productId, quantity, product }) => ({
+            productId: product!._id as any,
+            quantity,
+            thresholdLow,
+            status: quantity > thresholdLow ? InventoryStatus.IN_STOCK : InventoryStatus.LOW_STOCK,
+          })),
+          lastUpdatedAt: new Date(),
+        };
+        setInventoryItems([newInventory]);
+      }
+
+      // Close modals immediately (optimistic UI)
       setProductStockInputs({});
       setSelectedProducts(new Set());
       setCategoryProductsVisible(false);
-      setAutoPopulateVisible(false); // Close all modals after successful add
+      setAutoPopulateVisible(false);
       setIsLoading(false);
 
-      // Show success message
+      // Show success message immediately
       Alert.alert('Success', `Added ${productsToAdd.length} product(s) to inventory successfully`);
 
-      // Refresh inventory list
-      setTimeout(() => {
-        fetchInventory(false).catch(err => {
-          console.error('[Inventory] Error refreshing after add:', err);
-        });
-      }, 300);
+      // Call API in background (non-blocking)
+      Promise.all(
+        productsToAdd.map(({ productId, quantity }) => {
+          if (!productId || !store._id) {
+            throw new Error('Invalid product or store ID');
+          }
+          return inventoryService.add({
+            storeId: store._id,
+            productId: productId,
+            quantity: quantity,
+            thresholdLow: thresholdLow
+          });
+        })
+      ).then(async () => {
+        console.log('[Inventory] Products added to inventory successfully');
+        // Sync with server after success (silent refresh)
+        try {
+          await fetchInventory(false);
+        } catch (refreshErr) {
+          console.error('[Inventory] Error refreshing after add:', refreshErr);
+          // Don't show error to user - products were added successfully
+        }
+      }).catch((err: any) => {
+        console.error('[Inventory] Error adding products to inventory:', err);
+        // Revert optimistic update on error
+        setInventoryItems(previousInventoryItems);
+        const errorMessage = getUserFriendlyErrorMessage(err);
+        if (err?.response?.status !== 401 && err?.response?.status !== 403) {
+          feedback.error(errorMessage || 'Failed to add products to inventory');
+        }
+      });
     } catch (err: any) {
-      console.error('[Inventory] Error adding products to inventory:', err);
+      console.error('[Inventory] Error in handleAddProductsToInventory:', err);
+      // Revert optimistic update on error
+      setInventoryItems(previousInventoryItems);
+      setIsLoading(false);
       const errorMessage = getUserFriendlyErrorMessage(err);
       feedback.error(errorMessage || 'Failed to add products to inventory');
-      setIsLoading(false);
     }
-
-    // Close modals immediately (optimistic UI)
-    setProductStockInputs({});
-    setSelectedProducts(new Set());
-    setCategoryProductsVisible(false);
-    setAutoPopulateVisible(false);
-    setError(null);
-
-    // Optimistically update inventory (if we have the product data)
-    const productsToAddData = productsToAdd.map(({ productId, quantity }) => {
-      const product = allProducts.find(p => p._id === productId);
-      return { productId, quantity, product };
-    }).filter(item => item.product);
-
-    // Update inventory items optimistically
-    if (productsToAddData.length > 0 && inventoryItems.length > 0) {
-      const currentInventory = inventoryItems[0];
-      const newProducts = productsToAddData.map(({ productId, quantity, product }) => ({
-        productId: product!._id as string,
-        quantity,
-        thresholdLow: 5,
-        status: quantity > 5 ? InventoryStatus.IN_STOCK : InventoryStatus.LOW_STOCK
-      }));
-
-      const updatedInventory = {
-        ...currentInventory,
-        products: [...((currentInventory as any).products || []), ...newProducts.map(p => ({
-          ...p,
-          productId: allProducts.find(prod => prod._id === p.productId)
-        }))]
-      };
-
-      setInventoryItems([updatedInventory]);
-    } else if (inventoryItems.length === 0 && productsToAddData.length > 0) {
-      // Create new inventory optimistically
-      const newInventory: any = {
-        _id: `temp-${Date.now()}`,
-        storeId: store._id,
-        products: productsToAddData.map(({ productId, quantity, product }) => ({
-          productId: product!,
-          quantity,
-          thresholdLow: 5,
-          status: quantity > 5 ? InventoryStatus.IN_STOCK : InventoryStatus.LOW_STOCK
-        }))
-      };
-      setInventoryItems([newInventory]);
-    }
-
-    // Update API in background (don't block UI)
-    Promise.all(
-      productsToAdd.map(({ productId, quantity }) =>
-        inventoryService.add({
-          storeId: store._id,
-          productId: productId,
-          quantity: quantity,
-          thresholdLow: 5
-        })
-      )
-    ).then(() => {
-      // Sync with server after success (silent refresh)
-      fetchInventory(false).catch(err => {
-        console.error('[Inventory] Error refreshing after add:', err);
-      });
-    }).catch((err: any) => {
-      console.error('[Inventory] Error adding products to inventory:', err);
-      // Revert optimistic update on error
-      fetchInventory(false);
-      if (err?.response?.status !== 401 && err?.response?.status !== 403) {
-        setError(err?.response?.data?.message || err?.message || 'Failed to add products');
-      }
-    });
-  }, [store?._id, selectedProducts, productStockInputs, allProducts, inventoryItems, fetchInventory]);
+  }, [store?._id, selectedProducts, productStockInputs, allProducts, inventoryItems, fetchInventory, feedback]);
 
   // Convert inventory to products for UI - Memoized to prevent unnecessary recalculations
   const products = useMemo(() => inventoryToProducts(inventoryItems), [inventoryItems]);
@@ -823,36 +895,44 @@ const InventoryManagement = () => {
   };
 
   const getStatus = (stock: string | number): string => {
+    if (stock === null || stock === undefined) return 'Out of Stock';
     const s = typeof stock === 'string' ? parseInt(stock) : stock;
+    if (isNaN(s)) return 'Out of Stock';
     return s > 20 ? 'In Stock' : s > 0 ? 'Low Stock' : 'Out of Stock';
   };
 
   const handleEditProduct = (product: any) => {
+    if (!product) {
+      console.error('[Inventory] Cannot edit: product is null or undefined');
+      feedback.error('Invalid product data');
+      return;
+    }
+
     setSelectedProduct(product);
     setFormData({
       name: product.name || '',
       description: product.description || '',
       category: product.category || '',
       brand: product.brand || '',
-      price: product.price || '',
-      costPrice: product.costPrice || '',
-      stock: product.stock || '',
+      price: product.price?.toString() || '',
+      costPrice: product.costPrice?.toString() || '',
+      stock: product.stock?.toString() || '',
       minStock: product.thresholdLow?.toString() || '',
-      maxStock: product.maxStock || '',
+      maxStock: product.maxStock?.toString() || '',
       sku: product.sku || '',
       barcode: product.barcode || '',
-      variants: product.variants || '',
-      weight: product.weight || '',
+      variants: Array.isArray(product.variants) ? product.variants.join(', ') : (product.variants || ''),
+      weight: product.weight?.toString() || '',
       dimensions: product.dimensions || '',
       manufacturer: product.manufacturer || '',
       supplier: product.supplier || '',
       warranty: product.warranty || '',
-      tags: product.tags || '',
+      tags: Array.isArray(product.tags) ? product.tags.join(', ') : (product.tags || ''),
       notes: product.notes || '',
       image: product.image || '📦'
     });
     // Set image URL if product has images
-    if (product.images && product.images.length > 0 && typeof product.images[0] === 'string') {
+    if (product.images && Array.isArray(product.images) && product.images.length > 0 && typeof product.images[0] === 'string') {
       setUploadedImageUrl(product.images[0]);
     } else {
       setUploadedImageUrl(null);
@@ -861,6 +941,11 @@ const InventoryManagement = () => {
   };
 
   const handleDeleteProduct = async (inventoryId: string, productId: string) => {
+    if (!inventoryId || !productId) {
+      feedback.error('Invalid product or inventory ID');
+      return;
+    }
+
     Alert.alert(
       'Delete Product from Inventory',
       'Are you sure you want to remove this product from inventory?',
@@ -874,14 +959,21 @@ const InventoryManagement = () => {
               setIsLoading(true);
               await inventoryService.removeProduct(inventoryId, productId);
               feedback.success('Product removed from inventory successfully');
-              await fetchInventory();
+              try {
+                await fetchInventory();
+              } catch (refreshErr) {
+                console.error('[Inventory] Error refreshing after delete:', refreshErr);
+                // Don't show error - product was deleted successfully
+              }
               if (currentScreen === 'detail') {
                 setCurrentScreen('list');
               }
             } catch (err: any) {
               console.error('Error deleting product from inventory:', err);
               const errorMessage = getUserFriendlyErrorMessage(err);
-              feedback.error(errorMessage || 'Failed to remove product from inventory');
+              if (err?.response?.status !== 401 && err?.response?.status !== 403) {
+                feedback.error(errorMessage || 'Failed to remove product from inventory');
+              }
             } finally {
               setIsLoading(false);
             }
@@ -932,8 +1024,23 @@ const InventoryManagement = () => {
 
   // Quick Stock Adjustment - Optimistic UI Update (Instagram-like instant feedback)
   const handleQuickStockUpdate = useCallback(async (inventoryId: string, productId: string, adjustment: number) => {
+    // Prevent multiple simultaneous updates
+    if (isUpdatingStockRef.current) {
+      console.log('[QuickStockUpdate] Already updating, skipping...');
+      return;
+    }
+
+    if (!inventoryId || !productId || isNaN(adjustment)) {
+      console.error('[QuickStockUpdate] Invalid parameters:', { inventoryId, productId, adjustment });
+      feedback.error('Invalid stock update parameters');
+      return;
+    }
+
     isUpdatingStockRef.current = true;
     const savedScrollY = scrollPositionRef.current;
+    
+    // Save previous state for potential revert
+    const previousInventoryItems = [...inventoryItems];
 
     // Find the product and calculate new stock optimistically
     const updatedInventoryItems = inventoryItems.map(inv => {
@@ -967,7 +1074,6 @@ const InventoryManagement = () => {
 
     // Update UI immediately (optimistic update)
     setInventoryItems(updatedInventoryItems);
-    setError(null);
 
     // Update API in background (don't block UI)
     try {
@@ -978,28 +1084,43 @@ const InventoryManagement = () => {
       await inventoryService.updateQuantity(inventoryId, productId, Math.abs(adjustment), operation);
       
       // Sync with server after success (silent refresh)
-      fetchInventory(false).then(() => {
-        requestAnimationFrame(() => {
-          setTimeout(() => {
+      await fetchInventory(false);
+      
+      // Restore scroll position after a short delay
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          try {
             if (scrollViewRef.current && savedScrollY > 0) {
               scrollViewRef.current.scrollTo({
                 y: savedScrollY,
                 animated: false
               });
             }
-            isUpdatingStockRef.current = false;
-          }, 50);
-        });
+          } catch (scrollErr) {
+            console.log('[QuickStockUpdate] Error restoring scroll position:', scrollErr);
+          }
+          isUpdatingStockRef.current = false;
+          setIsLoading(false);
+        }, 50);
       });
     } catch (err: any) {
       console.error('[QuickStockUpdate] Error:', err);
-      const errorMessage = getUserFriendlyErrorMessage(err);
-      feedback.error(errorMessage || 'Failed to update stock');
       // Revert optimistic update on error
-      fetchInventory(false);
+      setInventoryItems(previousInventoryItems);
+      const errorMessage = getUserFriendlyErrorMessage(err);
+      if (err?.response?.status !== 401 && err?.response?.status !== 403) {
+        feedback.error(errorMessage || 'Failed to update stock');
+      }
+      // Try to refresh to get correct state
+      try {
+        await fetchInventory(false);
+      } catch (refreshErr) {
+        console.error('[QuickStockUpdate] Error refreshing after failure:', refreshErr);
+      }
       isUpdatingStockRef.current = false;
+      setIsLoading(false);
     }
-  }, [inventoryItems, fetchInventory]);
+  }, [inventoryItems, fetchInventory, feedback]);
 
 
   // Memoize profit margin calculation to prevent recalculation on every render
@@ -1016,7 +1137,7 @@ const InventoryManagement = () => {
   // Main render - using conditional rendering instead of function components
   if (currentScreen === 'list') {
     // Show loading state while auth is being checked
-    if (authLoading) {
+    if (displayAuthLoader) {
       return (
         <View style={styles.app}>
           <LoadingScreen message="Loading inventory..." />
@@ -1024,7 +1145,7 @@ const InventoryManagement = () => {
       );
     }
 
-    // Show error state if user or store is not available, or store is not verified
+    // Show error state if user or store is not available (check this BEFORE showing initial loader)
     if (!user || !store) {
       return (
         <View style={styles.app}>
@@ -1050,6 +1171,15 @@ const InventoryManagement = () => {
               </Text>
             </View>
           </View>
+        </View>
+      );
+    }
+
+    // Show loading state while initial data is being fetched (only if store exists)
+    if (displayInitialLoader) {
+      return (
+        <View style={styles.app}>
+          <LoadingScreen message="Loading inventory..." />
         </View>
       );
     }
@@ -1266,7 +1396,7 @@ const InventoryManagement = () => {
                     <Text style={styles.cardTitle} numberOfLines={2}>{product.name}</Text>
                     <Text style={styles.cardCategory}>{product.category}</Text>
                     <View style={styles.cardFooter}>
-                      <Text style={styles.cardPrice}>${product.price}</Text>
+                      {/* <Text style={styles.cardPrice}>${product.price}</Text> */}
                       <Text style={styles.cardStock}>{product.stock} units</Text>
                     </View>
                   </View>
@@ -1276,16 +1406,24 @@ const InventoryManagement = () => {
                 <View style={styles.quickControls}>
                   <TouchableOpacity 
                     style={styles.quickControlButton}
-                    onPress={() => handleQuickStockUpdate(product.inventoryId, product.productInventoryId || product.productId, -1)}
-                    disabled={isLoading}
+                    onPress={() => {
+                      if (product.inventoryId && (product.productInventoryId || product.productId)) {
+                        handleQuickStockUpdate(product.inventoryId, product.productInventoryId || product.productId, -1);
+                      }
+                    }}
+                    disabled={isLoading || !product.inventoryId || !(product.productInventoryId || product.productId)}
                   >
                     <Minus color="#EF4444" size={16} strokeWidth={2.5} />
                   </TouchableOpacity>
                   <View style={styles.quickControlDivider} />
                   <TouchableOpacity 
                     style={styles.quickControlButton}
-                    onPress={() => handleQuickStockUpdate(product.inventoryId, product.productInventoryId || product.productId, 1)}
-                    disabled={isLoading}
+                    onPress={() => {
+                      if (product.inventoryId && (product.productInventoryId || product.productId)) {
+                        handleQuickStockUpdate(product.inventoryId, product.productInventoryId || product.productId, 1);
+                      }
+                    }}
+                    disabled={isLoading || !product.inventoryId || !(product.productInventoryId || product.productId)}
                   >
                     <Plus color="#10B981" size={16} strokeWidth={2.5} />
                   </TouchableOpacity>
@@ -1322,7 +1460,7 @@ const InventoryManagement = () => {
                   <View style={styles.listCardContent}>
                     <Text style={styles.listCardTitle}>{product.name}</Text>
                     <Text style={styles.listCardSKU}>{product.category}</Text>
-                    <Text style={styles.listCardPrice}>${product.price}</Text>
+                    {/* <Text style={styles.listCardPrice}>${product.price}</Text> */}
                   </View>
                   
                   <View style={styles.listCardRight}>
@@ -1346,16 +1484,24 @@ const InventoryManagement = () => {
                 <View style={styles.listQuickControls}>
                   <TouchableOpacity 
                     style={styles.listQuickButton}
-                    onPress={() => handleQuickStockUpdate(product.inventoryId, product.productInventoryId || product.productId, -5)}
-                    disabled={isLoading}
+                    onPress={() => {
+                      if (product.inventoryId && (product.productInventoryId || product.productId)) {
+                        handleQuickStockUpdate(product.inventoryId, product.productInventoryId || product.productId, -5);
+                      }
+                    }}
+                    disabled={isLoading || !product.inventoryId || !(product.productInventoryId || product.productId)}
                   >
                     <PackageMinus color="#EF4444" size={18} />
                     <Text style={styles.listQuickText}>-5</Text>
                   </TouchableOpacity>
                   <TouchableOpacity 
                     style={styles.listQuickButton}
-                    onPress={() => handleQuickStockUpdate(product.inventoryId, product.productInventoryId || product.productId, 5)}
-                    disabled={isLoading}
+                    onPress={() => {
+                      if (product.inventoryId && (product.productInventoryId || product.productId)) {
+                        handleQuickStockUpdate(product.inventoryId, product.productInventoryId || product.productId, 5);
+                      }
+                    }}
+                    disabled={isLoading || !product.inventoryId || !(product.productInventoryId || product.productId)}
                   >
                     <PackagePlus color="#10B981" size={18} />
                     <Text style={styles.listQuickText}>+5</Text>
@@ -1521,16 +1667,25 @@ const InventoryManagement = () => {
                   <TouchableOpacity 
                     style={[styles.quickAddConfirm, !stockAdjustment && styles.quickAddConfirmDisabled]}
                     onPress={async () => {
-                      if (stockAdjustment && selectedProduct) {
+                      if (stockAdjustment && selectedProduct && selectedProduct.inventoryId && (selectedProduct.productInventoryId || selectedProduct.productId)) {
                         const adjustment = parseInt(stockAdjustment);
                         if (!isNaN(adjustment) && adjustment !== 0) {
-                          handleQuickStockUpdate(selectedProduct.inventoryId, selectedProduct.productInventoryId || selectedProduct.productId, adjustment);
-                          setQuickAddVisible(false);
-                          setStockAdjustment('');
+                          try {
+                            await handleQuickStockUpdate(
+                              selectedProduct.inventoryId, 
+                              selectedProduct.productInventoryId || selectedProduct.productId, 
+                              adjustment
+                            );
+                            setQuickAddVisible(false);
+                            setStockAdjustment('');
+                          } catch (err) {
+                            console.error('[QuickAdd] Error updating stock:', err);
+                            // Error already handled in handleQuickStockUpdate
+                          }
                         }
                       }
                     }}
-                    disabled={!stockAdjustment || parseInt(stockAdjustment.replace(/[+-]/g, '')) === 0}
+                    disabled={!stockAdjustment || !selectedProduct || !selectedProduct.inventoryId || !(selectedProduct.productInventoryId || selectedProduct.productId) || parseInt(stockAdjustment.replace(/[+-]/g, '')) === 0}
                     activeOpacity={0.8}
                   >
                     <Check color="#FFFFFF" size={20} strokeWidth={2.5} />
@@ -2459,13 +2614,13 @@ const InventoryManagement = () => {
             </View>
 
             <View style={styles.statsContainer}>
-              <View style={styles.statBox}>
+              {/* <View style={styles.statBox}>
                 <View style={styles.statIcon}>
                   <TrendingUp color="#6C2BD9" size={24} />
                 </View>
                 <Text style={styles.statLabel}>Price</Text>
                 <Text style={styles.statValue}>${selectedProduct.price}</Text>
-              </View>
+              </View> */}
               
               <View style={styles.statBox}>
                 <View style={styles.statIcon}>
@@ -2529,10 +2684,10 @@ const InventoryManagement = () => {
               <Text style={styles.infoValue}>{selectedProduct.category}</Text>
             </View>
 
-            <View style={styles.infoRow}>
+            {/* <View style={styles.infoRow}>
               <Text style={styles.infoLabel}>Price</Text>
               <Text style={styles.infoValue}>${selectedProduct.price}</Text>
-            </View>
+            </View> */}
           </View>
         </ScrollView>
       </View>

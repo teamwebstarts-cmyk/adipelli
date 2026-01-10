@@ -130,10 +130,16 @@ const SignIn = () => {
       // Navigate immediately with reset to prevent flash
       // Small delay ensures session state is fully updated
       setTimeout(() => {
-        navigation.reset({
-          index: 0,
-          routes: [{ name: "AppTabs", params: { screen: "home" } }],
-        });
+        try {
+          navigation.reset({
+            index: 0,
+            routes: [{ name: "AppTabs", params: { screen: "home" } }],
+          });
+        } catch (navError) {
+          // Silently handle navigation errors - don't show on UI
+          // This can happen if user is already logged in and tries to log in again
+          console.log('[SignIn] Navigation error handled silently:', navError);
+        }
       }, 200);
     } catch (err: any) {
       console.error('Login error:', err);
@@ -151,10 +157,16 @@ const SignIn = () => {
             await session.start(authResponse.authToken, true);
             feedback.success(`Welcome! Signed in as ${authResponse.user?.name || email}`);
             setTimeout(() => {
-              navigation.reset({
-                index: 0,
-                routes: [{ name: "AppTabs", params: { screen: "home" } }],
-              });
+              try {
+                navigation.reset({
+                  index: 0,
+                  routes: [{ name: "AppTabs", params: { screen: "home" } }],
+                });
+              } catch (navError) {
+                // Silently handle navigation errors - don't show on UI
+                // This can happen if user is already logged in and tries to log in again
+                console.log('[SignIn] Navigation error handled silently:', navError);
+              }
             }, 200);
             return;
           }
@@ -250,10 +262,16 @@ const SignIn = () => {
             feedback.success(`Welcome! Signed in as ${user.name || googleUser.email}`);
 
             setTimeout(() => {
-              navigation.reset({
-                index: 0,
-                routes: [{ name: "AppTabs", params: { screen: "home" } }],
-              });
+              try {
+                navigation.reset({
+                  index: 0,
+                  routes: [{ name: "AppTabs", params: { screen: "home" } }],
+                });
+              } catch (navError) {
+                // Silently handle navigation errors - don't show on UI
+                // This can happen if user is already logged in and tries to log in again
+                console.log('[SignIn] Navigation error handled silently:', navError);
+              }
             }, 200);
           }
         } catch (createError: any) {

@@ -300,6 +300,18 @@ export const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#8B5CF6',
   },
+  adBannerImageContainer: {
+    width: '100%',
+    height: isSmallScreen ? 160 : 180,
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  adBannerImage: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 12,
+  },
   statsGrid: {
     flexDirection: 'row',
     gap: isSmallScreen ? 7 : 10,

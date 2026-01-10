@@ -11,6 +11,8 @@ import {
   Alert,
   Dimensions,
   StyleSheet,
+  Image,
+  Linking,
 } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -40,11 +42,12 @@ import { RootStackParamList } from "../../types/navigation";
 
 type NavProp = NativeStackNavigationProp<any>;
 
-import { inventoryService, storeService, cartService, productService } from '../../services';
+import { inventoryService, storeService, cartService, productService, adCampaignService } from '../../services';
 import { IInventory, InventoryStatus } from '@adipeli/shared-types/src/inventory';
 import { IStore } from '@adipeli/shared-types/src/store';
 import { ICart, CartItemStatus } from '@adipeli/shared-types/src/cart';
 import { IProduct } from '@adipeli/shared-types/src/product';
+import { IAdCampaign } from '@adipeli/shared-types/src/adCampaign';
 import { useAuth } from '../../hooks/useAuth';
 import { useFeedback, handleApiError } from '../../components/FeedbackSystem';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
@@ -490,6 +493,94 @@ export default function SellerDashboard() {
   const [showAllProductsModal, setShowAllProductsModal] = useState(false);
   const [selectedProductDropdown, setSelectedProductDropdown] = useState<string | null>(null);
   const [isAddingProduct, setIsAddingProduct] = useState(false);
+  const [activeAdCampaigns, setActiveAdCampaigns] = useState<IAdCampaign[]>([]);
+  const [isLoadingAdCampaigns, setIsLoadingAdCampaigns] = useState(false);
+
+  // Extract region from store location (from zip code or address)
+  const extractRegionFromStore = useCallback((store: IStore | null): string | undefined => {
+    if (!store?.location) return undefined;
+    
+    // Try to extract from address first (better for region matching)
+    if (store.location.address) {
+      const addressParts = store.location.address.split(',').map(s => s.trim());
+      // Usually address format: street, city, state/region, zip, country
+      // Prefer city (usually second-to-last before country) or state
+      if (addressParts.length >= 2) {
+        // Return city (usually 2nd or 3rd from end) or state
+        const cityOrState = addressParts[addressParts.length - 3] || addressParts[addressParts.length - 2];
+        if (cityOrState) return cityOrState;
+      }
+    }
+    
+    // Fallback to zip code if address parsing didn't work
+    if (store.location.zip) {
+      // Use zip code as region identifier
+      // Campaigns can target specific zip codes if needed
+      return store.location.zip;
+    }
+    
+    return undefined;
+  }, []);
+
+  // Fetch active ad campaigns based on store location and category
+  const fetchActiveAdCampaigns = useCallback(async (currentStore: IStore | null) => {
+    if (!currentStore) {
+      setActiveAdCampaigns([]);
+      return;
+    }
+
+    try {
+      setIsLoadingAdCampaigns(true);
+      
+      const region = extractRegionFromStore(currentStore);
+      const category = currentStore.category;
+      
+      // Build query params for active campaigns
+      const queryParams: { region?: string; category?: string } = {};
+      if (region) queryParams.region = region;
+      if (category) queryParams.category = category;
+      
+      console.log('[Dashboard] Fetching active ad campaigns with params:', queryParams);
+      
+      const campaigns = await adCampaignService.getActive(queryParams);
+      
+      // Additional frontend filtering to ensure perfect matching
+      // (Backend filtering might not be perfect, so this is a safety net)
+      const matchingCampaigns = (campaigns || []).filter((campaign) => {
+        // Check category match if both campaign and store have categories
+        if (category && campaign.target?.categories && campaign.target.categories.length > 0) {
+          const categoryMatches = campaign.target.categories.some((cat: string) => 
+            cat.toLowerCase() === category.toLowerCase() ||
+            category.toLowerCase().includes(cat.toLowerCase()) ||
+            cat.toLowerCase().includes(category.toLowerCase())
+          );
+          if (!categoryMatches) return false;
+        }
+        
+        // Check region match if both campaign and store have regions
+        if (region && campaign.target?.regions && campaign.target.regions.length > 0) {
+          const regionMatches = campaign.target.regions.some((reg: string) => 
+            reg.toLowerCase() === region.toLowerCase() ||
+            reg.toLowerCase().includes(region.toLowerCase()) ||
+            region.toLowerCase().includes(reg.toLowerCase())
+          );
+          if (!regionMatches) return false;
+        }
+        
+        // Campaign matches if it passes all checks
+        return true;
+      });
+      
+      setActiveAdCampaigns(matchingCampaigns || []);
+      console.log('[Dashboard] Loaded', matchingCampaigns?.length || 0, 'matching ad campaigns');
+    } catch (err: any) {
+      console.error('[Dashboard] Error fetching ad campaigns:', err);
+      // Don't show error to user - just don't display any ads
+      setActiveAdCampaigns([]);
+    } finally {
+      setIsLoadingAdCampaigns(false);
+    }
+  }, [extractRegionFromStore]);
 
   // Fetch dashboard data
   const fetchDashboardData = async (isRefresh = false) => {
@@ -595,6 +686,9 @@ export default function SellerDashboard() {
         console.log('[Dashboard] Error fetching new products:', productErr);
         setNewProducts([]);
       }
+
+      // Fetch active ad campaigns based on store location and category
+      await fetchActiveAdCampaigns(currentStore);
 
     } catch (err: any) {
       console.error('[Dashboard] Error fetching data:', err);
@@ -1296,43 +1390,131 @@ export default function SellerDashboard() {
           )}
         </View>
 
-        {/* Special Offer Banner with Pattern */}
-        <View style={styles.section}>
-          <View style={styles.offerWrapper}>
-          <LinearGradient
-            colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.offerCard}
-          >
-            {/* Pattern Circles */}
-            <View style={[styles.patternCircle, { top: -30, right: -30, width: 120, height: 120 }]} />
-            <View style={[styles.patternCircle, { bottom: -20, left: -20, width: 80, height: 80 }]} />
-            <View style={[styles.patternCircle, { top: 40, right: 30, width: 60, height: 60 }]} />
-            
-            <View style={styles.offerContent}>
-              <View style={styles.offerBadge}>
-                <Feather name="zap" size={10} color="#FBBF24" />
-                <Text style={styles.offerBadgeText}>SPECIAL OFFER</Text>
-              </View>
-              <Text style={styles.offerTitle}>Bulk Order Discount</Text>
-              <Text style={styles.offerDescription}>
-                {/* Save up to 35% on bulk inventory orders. Free shipping on orders above $500. */}
-                Special bulk order discounts available. Contact for details.
-              </Text>
-              <View style={styles.offerFooter}>
-                {/* <View style={styles.discountBadge}>
-                  <Text style={styles.discountText}>35% OFF</Text>
-                </View> */}
-                <TouchableOpacity style={styles.learnMoreButton}>
-                  <Text style={styles.learnMoreText}>Learn More</Text>
-                  <Feather name="arrow-right" size={13} color="#8B5CF6" />
+        {/* Dynamic Ad Campaign Banner */}
+        {activeAdCampaigns.length > 0 && (
+          <View style={styles.section}>
+            {activeAdCampaigns.slice(0, 1).map((campaign) => {
+              // Get first creative (image) if available
+              const creativeUrl = campaign.creatives && campaign.creatives.length > 0 
+                ? campaign.creatives[0] 
+                : null;
+              
+              const handleBannerPress = async () => {
+                if (campaign.conversionUrl) {
+                  try {
+                    // Track click if needed
+                    // await adCampaignService.updateMetrics(campaign._id, { clicks: 1, increment: true });
+                    await Linking.openURL(campaign.conversionUrl);
+                  } catch (err) {
+                    console.error('[Dashboard] Error opening conversion URL:', err);
+                  }
+                }
+              };
+
+              return (
+                <TouchableOpacity
+                  key={campaign._id}
+                  activeOpacity={0.9}
+                  onPress={handleBannerPress}
+                  disabled={!campaign.conversionUrl}
+                >
+                  <View style={styles.offerWrapper}>
+                    <LinearGradient
+                      colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={styles.offerCard}
+                    >
+                      {/* Pattern Circles */}
+                      <View style={[styles.patternCircle, { top: -30, right: -30, width: 120, height: 120 }]} />
+                      <View style={[styles.patternCircle, { bottom: -20, left: -20, width: 80, height: 80 }]} />
+                      <View style={[styles.patternCircle, { top: 40, right: 30, width: 60, height: 60 }]} />
+                      
+                      <View style={styles.offerContent}>
+                        {creativeUrl ? (
+                          // Display campaign creative (image)
+                          <View style={styles.adBannerImageContainer}>
+                            <Image
+                              source={{ uri: creativeUrl }}
+                              style={styles.adBannerImage}
+                              resizeMode="cover"
+                              onError={(error) => {
+                                console.error('[Dashboard] Error loading ad image:', error);
+                              }}
+                            />
+                          </View>
+                        ) : (
+                          // Fallback to text-based banner
+                          <>
+                            <View style={styles.offerBadge}>
+                              <Feather name="zap" size={10} color="#FBBF24" />
+                              <Text style={styles.offerBadgeText}>SPECIAL OFFER</Text>
+                            </View>
+                            <Text style={styles.offerTitle} numberOfLines={2}>
+                              {campaign.name || 'Special Offer'}
+                            </Text>
+                            {campaign.budget && campaign.budget > 0 && (
+                              <Text style={styles.offerDescription} numberOfLines={2}>
+                                Check out our latest deals and offers!
+                              </Text>
+                            )}
+                            {campaign.conversionUrl && (
+                              <View style={styles.offerFooter}>
+                                <TouchableOpacity 
+                                  style={styles.learnMoreButton}
+                                  onPress={handleBannerPress}
+                                >
+                                  <Text style={styles.learnMoreText}>Learn More</Text>
+                                  <Feather name="arrow-right" size={13} color="#8B5CF6" />
+                                </TouchableOpacity>
+                              </View>
+                            )}
+                          </>
+                        )}
+                      </View>
+                    </LinearGradient>
+                  </View>
                 </TouchableOpacity>
-              </View>
-            </View>
-          </LinearGradient>
+              );
+            })}
           </View>
-        </View>
+        )}
+
+        {/* Fallback static banner if no active campaigns */}
+        {activeAdCampaigns.length === 0 && !isLoadingAdCampaigns && (
+          <View style={styles.section}>
+            <View style={styles.offerWrapper}>
+              <LinearGradient
+                colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.offerCard}
+              >
+                {/* Pattern Circles */}
+                <View style={[styles.patternCircle, { top: -30, right: -30, width: 120, height: 120 }]} />
+                <View style={[styles.patternCircle, { bottom: -20, left: -20, width: 80, height: 80 }]} />
+                <View style={[styles.patternCircle, { top: 40, right: 30, width: 60, height: 60 }]} />
+                
+                <View style={styles.offerContent}>
+                  <View style={styles.offerBadge}>
+                    <Feather name="zap" size={10} color="#FBBF24" />
+                    <Text style={styles.offerBadgeText}>SPECIAL OFFER</Text>
+                  </View>
+                  <Text style={styles.offerTitle}>Bulk Order Discount</Text>
+                  <Text style={styles.offerDescription}>
+                    Special bulk order discounts available. Contact for details.
+                  </Text>
+                  <View style={styles.offerFooter}>
+                    <TouchableOpacity style={styles.learnMoreButton}>
+                      <Text style={styles.learnMoreText}>Learn More</Text>
+                      <Feather name="arrow-right" size={13} color="#8B5CF6" />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </LinearGradient>
+            </View>
+          </View>
+        )}
 
         {/* Quick Actions */}
         <View style={styles.section}>

@@ -35,6 +35,11 @@ export class AdCampaign {
     return await apiWithAuth.patch(`${this.mountPath}/${entityId}`, properties) as IAdCampaign;
   }
 
+  async getActive(queryParams?: { audience?: string; region?: string; category?: string; storeType?: string }): Promise<IAdCampaign[]> {
+    const response = await apiWithAuth.get(`${this.mountPath}/active`, { params: queryParams });
+    return (response as unknown as IAdCampaign[]) || [];
+  }
+
   private clearCache() {
     const c1 = this.mfind.cache;
     c1 && typeof c1.clear === "function" && c1.clear();

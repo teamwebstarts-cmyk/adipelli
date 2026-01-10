@@ -29,6 +29,7 @@ const inventoryMountPath = "inventories";
 const cartMountPath = "carts";
 const purchaseMountPath = "purchases";
 const notificationMountPath = "notifications";
+const adCampaignMountPath = "ad-campaigns";
 
 // Export APIs centrally
 
@@ -41,5 +42,6 @@ export const storeService = new Store(storeMountPath);
 export const cartService = new Cart(cartMountPath);
 export const purchaseService = new Purchase(purchaseMountPath);
 export const notificationService = new Notification(notificationMountPath);
+export const adCampaignService = new AdCampaign(adCampaignMountPath);
 export const uploadService = new Upload("upload");
 

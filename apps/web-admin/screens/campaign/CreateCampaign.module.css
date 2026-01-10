@@ -1,143 +1,391 @@
-.container {
+.wrapper {
     padding: 24px;
-    max-width: 1200px;
     margin: 0 auto;
 }
 
-.layout {
-    display: grid;
-    grid-template-columns: 1fr 340px;
-    gap: 24px;
+.container {
+    margin-top: 16px;
+    max-width: 1000px;
+    margin-left: auto;
+    margin-right: auto;
 }
 
-/* Mobile Responsive */
-@media (max-width: 768px) {
-    .layout {
-        grid-template-columns: 1fr;
-    }
+.formCard {
+    padding: 32px;
 }
 
-.mainColumn {
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
-}
-
-.sidebarColumn {
+.formSection {
     display: flex;
     flex-direction: column;
     gap: 24px;
 }
 
 .row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-    margin-bottom: 16px;
+    display: flex;
+    gap: 24px;
 }
 
-@media (max-width: 640px) {
-    .row {
-        grid-template-columns: 1fr;
-    }
+.col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    /* Prevent flex blowout */
 }
 
-.marginBottom {
-    margin-bottom: 16px;
+.fieldLabel {
+    display: block;
+    font-size: 13px;
+    font-weight: 500;
+    color: #374151;
+    margin-bottom: 6px;
 }
 
-.marginBottomLarge {
-    margin-bottom: 24px;
-}
-
-.chipContainer {
+.chipsContainer {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    margin-top: 8px;
+    margin-top: 12px;
 }
 
 .chip {
-    display: flex;
+    display: inline-flex;
     align-items: center;
     gap: 6px;
-    background-color: #f3f4f6;
-    padding: 4px 8px;
-    border-radius: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #f3f4f6;
+    color: #374151;
     font-size: 12px;
+    font-weight: 500;
 }
 
-.imageUploadBox {
-    border: 2px dashed #e5e7eb;
-    border-radius: 8px;
-    padding: 16px;
-    text-align: center;
-    background-color: #f9fafb;
+.chipRemove {
     cursor: pointer;
-    position: relative;
-    transition: all 0.2s;
+    color: #9ca3af;
+    transition: color 0.2s;
 }
 
-.imageUploadBox:hover {
-    border-color: #d1d5db;
-    background-color: #f3f4f6;
-}
-
-.imageUploadError {
-    border-color: #ef4444;
-}
-
-.removeImageBtn {
-    position: absolute;
-    top: -8px;
-    right: -8px;
-    background-color: white;
-    border: 1px solid #e5e7eb;
-    border-radius: 50%;
-    width: 24px;
-    height: 24px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-}
-
-.uploadPlaceholder {
-    padding: 20px 0;
-    color: #6b7280;
-}
-
-.errorMessage {
+.chipRemove:hover {
     color: #ef4444;
+}
+
+.fullWidthSection {
+    margin-top: 8px;
+}
+
+.imageUploadWrapper {
+    margin-top: 8px;
+    max-width: 400px;
+}
+
+.hint {
+    margin-top: 8px;
     font-size: 12px;
-    margin-top: 4px;
-}
-
-.errorSummary {
-    background-color: #fef2f2;
-    border: 1px solid #fee2e2;
-    border-radius: 8px;
-    padding: 12px;
-    display: flex;
-    gap: 8px;
-    align-items: flex-start;
-}
-
-.errorList {
-    margin: 4px 0 0 16px;
-    padding: 0;
-    font-size: 13px;
-    color: #b91c1c;
+    color: #94a3b8;
 }
 
 .actions {
     display: flex;
-    flex-direction: column;
+    justify-content: flex-end;
     gap: 12px;
+    margin-top: 32px;
+    padding-top: 24px;
+    border-top: 1px solid #f1f5f9;
 }
 
-.loadingWrapper {
-    padding: 40px;
+.loading {
+    padding: 32px;
     text-align: center;
+    color: #6b7280;
+}
+
+/* Stepper */
+.stepperContainer {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin-bottom: 32px;
+    padding: 0 48px;
+}
+
+.stepItem {
+    display: flex;
+    align-items: center;
+    position: relative;
+    flex: 1;
+}
+
+.stepItem:last-child {
+    flex: 0;
+}
+
+.stepCircle {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: #f3f4f6;
+    color: #9ca3af;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    font-size: 14px;
+    z-index: 2;
+    transition: all 0.3s ease;
+    border: 2px solid #e5e7eb;
+}
+
+.stepLabel {
+    position: absolute;
+    top: 40px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 12px;
+    font-weight: 500;
+    color: #9ca3af;
+    white-space: nowrap;
+    transition: all 0.3s ease;
+}
+
+.stepLine {
+    flex: 1;
+    height: 2px;
+    background: #e5e7eb;
+    margin: 0 8px;
+    transition: all 0.3s ease;
+}
+
+/* Active Step */
+.stepActive .stepCircle {
+    background: #2563eb;
+    /* Primary Blue */
+    color: white;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.1);
+}
+
+.stepActive .stepLabel {
+    color: #2563eb;
+    font-weight: 600;
+}
+
+/* Completed Step */
+.stepCompleted .stepCircle {
+    background: #10b981;
+    /* Success Green */
+    color: white;
+    border-color: #10b981;
+}
+
+.stepCompleted .stepLabel {
+    color: #10b981;
+}
+
+.stepCompleted .stepLine {
+    background: #10b981;
+}
+
+/* Preview Section */
+.previewSection {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 24px;
+    background: #f8fafc;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+}
+
+.previewSection h3 {
+    margin: 0 0 16px 0;
+    font-size: 18px;
+    color: #1e293b;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 12px;
+}
+
+.previewRow {
+    display: flex;
+    gap: 12px;
+    font-size: 14px;
+    color: #334155;
+    align-items: center;
+}
+
+.previewRow strong {
+    min-width: 140px;
+    color: #64748b;
+    font-weight: 500;
+}
+
+.previewGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 14px;
+}
+
+.previewGroup strong {
+    color: #64748b;
+    font-weight: 500;
+}
+
+.tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.tag {
+    padding: 4px 10px;
+    background: #e0f2fe;
+    color: #0369a1;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.previewImageContainer {
+    margin-top: 8px;
+    max-width: 100%;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid #e2e8f0;
+}
+
+.previewImage {
+    width: 100%;
+    max-width: 400px;
+    object-fit: cover;
+    display: block;
+}
+
+@media (max-width: 768px) {
+    .headerWrapper {
+        display: none;
+    }
+
+    .wrapper {
+        padding: 8px;
+        width: 100%;
+        max-width: 100vw;
+        overflow-x: hidden;
+        box-sizing: border-box;
+        margin-top: 64px;
+        /* Push down to avoid header overlap */
+    }
+
+    .container {
+        padding: 0;
+        margin-top: 0;
+        width: 100%;
+        max-width: 100%;
+    }
+
+    .formCard {
+        padding: 16px 12px;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .formSection {
+        gap: 12px;
+        width: 100%;
+    }
+
+    .row {
+        flex-direction: column;
+        gap: 12px;
+        width: 100%;
+    }
+
+    .col {
+        gap: 4px;
+        width: 100%;
+        min-width: 0;
+    }
+
+    /* Mobile Stepper Fixes */
+    .stepperContainer {
+        padding: 0 4px;
+        margin: 0 0 16px 0;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .stepItem {
+        min-width: 0;
+        flex: 1;
+        justify-content: center;
+    }
+
+    .stepItem:first-child {
+        justify-content: flex-start;
+    }
+
+    .stepItem:last-child {
+        justify-content: flex-end;
+        flex: 0 0 auto;
+    }
+
+    .stepCircle {
+        width: 24px;
+        height: 24px;
+        font-size: 11px;
+        border-width: 2px;
+        flex-shrink: 0;
+    }
+
+    .stepLabel {
+        display: none;
+    }
+
+    .stepLine {
+        margin: 0 2px;
+        min-width: 0;
+        flex-shrink: 1;
+    }
+
+    .actions {
+        flex-direction: column-reverse;
+        /* Primary action on top */
+        gap: 8px;
+        margin-top: 16px;
+        padding-top: 16px;
+        width: 100%;
+    }
+
+    .actions button {
+        width: 100%;
+        height: 40px;
+        padding: 0 16px;
+        font-size: 14px;
+    }
+
+    .previewRow {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+        width: 100%;
+    }
+
+    .previewRow strong {
+        min-width: auto;
+        font-size: 12px;
+    }
+
+    .previewSection {
+        padding: 12px;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    /* Ensure inputs don't overflow */
+    .formSection input,
+    .formSection select,
+    .formSection textarea {
+        max-width: 100%;
+    }
 }

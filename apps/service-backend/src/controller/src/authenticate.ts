@@ -79,25 +79,85 @@ router.post('/', async (req: Request, res: Response, next) => {
 
 
       case 'google': {
-        // Verify the provided authToken
-        const authPayload = authTokenizer.verify(authToken);
+        const { idToken } = req.body;
 
-        // Extract the userId from authPayload
-        const userId = authPayload.userId;
-
-        // Get the SolveIt user from the database
-        const User = (req as any).models.user; // Assuming req.models.user is set up
-        const user = await User.findOne({ id: userId, authType: 'google' });
-
-        if (!user) {
-          return res.status(401).json({ message: 'User not found' });
+        if (!idToken) {
+          return res.status(400).json({ message: 'Missing idToken' });
         }
 
-        // await loginAttempt(req, user.id, true, 'google', organization._id.toString());
-        // Generate a new authToken for the SolveIt user
-        const newAuthToken = authTokenizer.generate({ userId: user.id, authType: user.authType });
+        // Verify the Google ID Token
+        const { OAuth2Client } = require('google-auth-library');
+        const client = new OAuth2Client(config('GOOGLE_CLIENT_ID'));
 
-        // Return the new authToken and user info (safely convert MongoDB document to plain object)
+        // Collect all allowed audiences
+        const audiences = [
+          config('GOOGLE_CLIENT_ID'),
+          process.env.GOOGLE_ANDROID_CLIENT_ID,
+          process.env.GOOGLE_IOS_CLIENT_ID
+        ].filter(Boolean); // Remove undefined/null
+
+        const ticket = await client.verifyIdToken({
+          idToken: idToken,
+          audience: audiences.length > 1 ? audiences : audiences[0],
+        });
+        const payload = ticket.getPayload();
+
+        if (!payload) {
+          throw new Exception("Invalid Google Token", Exception.Type.AuthFailed);
+        }
+
+        const googleId = payload.sub;
+        const email = payload.email;
+        const name = payload.name;
+        const picture = payload.picture;
+
+        const User = (req as any).models.user;
+
+        // Find user by Google ID or Email
+        let user = await User.findOne({
+          $or: [
+            { 'auth.googleId': googleId }, // Check nested auth object for Google ID
+            { gmailRefreshToken: googleId }, // Legacy check
+            { email: email?.toLowerCase() }
+          ]
+        });
+
+        if (!user) {
+          // Create new user if not found
+          user = new User({
+            name: name,
+            email: email?.toLowerCase(),
+            authType: 'google',
+            auth: {
+              googleId: googleId,
+              verified: true
+            },
+            role: 'owner', // Default role, consider making this configurable or based on request
+            profile: {
+              picture: picture
+            }
+          });
+          await user.save();
+        } else {
+          // Update existing user with Google ID if missing (linking accounts)
+          if (!user.auth?.googleId) {
+            user.auth = { ...user.auth, googleId: googleId, verified: true };
+            // Also update authType if it was local to allow both or switch? 
+            // For now, keep original authType but ensure googleId is set for future logins
+            await user.save();
+          }
+        }
+
+        // Create a new session
+        const session = await addSession(req, user._id.toString(), { role: user.role }, user);
+
+        // Generate access token
+        const newAuthToken = accessTokenizer.generate({
+          sessionId: session.sessionId,
+          userId: user._id,
+          authType: user.authType
+        });
+
         res.json({ authToken: newAuthToken, user: user && typeof user.toObject === 'function' ? user.toObject() : user });
         break;
       }

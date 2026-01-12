@@ -97,6 +97,10 @@ const SelfCartSystem = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [editingQuantityId, setEditingQuantityId] = useState<string | null>(null);
+  const [editingTakenQuantityId, setEditingTakenQuantityId] = useState<string | null>(null);
+  const [tempQuantityValue, setTempQuantityValue] = useState<string>('');
+  const [tempTakenQuantityValue, setTempTakenQuantityValue] = useState<string>('');
   const scrollViewRef = useRef<ScrollView>(null);
   const scrollPositionRef = useRef(0);
   const isAddingToCartRef = useRef(false);
@@ -627,6 +631,8 @@ const SelfCartSystem = () => {
         id: productId
       }];
       setCartItems(newItems);
+      // Show success message when a new product is added
+      feedback.success(`${item.name} added to cart!`);
     }
     
     try {
@@ -820,6 +826,111 @@ const SelfCartSystem = () => {
             setCartItems(previousItems);
           });
       }
+    }
+  };
+
+  // Handle direct quantity input for cart items
+  const handleQuantityInputStart = (itemId: string, currentQuantity: number) => {
+    setEditingQuantityId(itemId);
+    setTempQuantityValue(currentQuantity.toString());
+  };
+
+  const handleQuantityInputChange = (value: string) => {
+    // Only allow numeric input
+    const numericValue = value.replace(/[^0-9]/g, '');
+    setTempQuantityValue(numericValue);
+  };
+
+  const handleQuantityInputEnd = async (productId: string) => {
+    const item = cartItems.find(i => i.productId === productId || i.id === productId);
+    if (!item) {
+      setEditingQuantityId(null);
+      setTempQuantityValue('');
+      return;
+    }
+
+    // If input is empty or invalid, use current quantity
+    const inputValue = tempQuantityValue.trim() === '' ? item.quantity : parseInt(tempQuantityValue, 10);
+    const newQuantity = isNaN(inputValue) || inputValue < 0 ? item.quantity : Math.min(inputValue, 9999); // Max 9999
+    
+    setEditingQuantityId(null);
+    setTempQuantityValue('');
+
+    if (newQuantity === 0) {
+      // Remove item if quantity is 0
+      await removeFromCart(productId);
+    } else if (newQuantity !== item.quantity) {
+      // Update quantity if changed
+      const previousItems = [...cartItems];
+      const updatedItems = cartItems.map(cartItem => 
+        (cartItem.productId === productId || cartItem.id === productId) ? { ...cartItem, quantity: newQuantity } : cartItem
+      );
+      setCartItems(updatedItems);
+      
+      // Sync with backend (non-blocking)
+      if (currentCartId && item.productId) {
+        cartService.updateItem(currentCartId, item.productId, {
+          qty: newQuantity
+        })
+          .then(() => saveCartToStorage(updatedItems, currentCartId))
+          .catch((err: any) => {
+            console.error('Error updating quantity:', err);
+            setError(err?.response?.data?.message || err?.message || 'Failed to update cart');
+            // Revert optimistic update on error
+            setCartItems(previousItems);
+          });
+      }
+    }
+  };
+
+  // Handle direct quantity input for shopping mode (taken quantity)
+  const handleTakenQuantityInputStart = (itemId: string, currentQuantity: number) => {
+    setEditingTakenQuantityId(itemId);
+    setTempTakenQuantityValue(currentQuantity.toString());
+  };
+
+  const handleTakenQuantityInputChange = (value: string) => {
+    // Only allow numeric input
+    const numericValue = value.replace(/[^0-9]/g, '');
+    setTempTakenQuantityValue(numericValue);
+  };
+
+  const handleTakenQuantityInputEnd = async (itemId: string) => {
+    const item = shoppingItems.find(i => i.id === itemId);
+    if (!item) {
+      setEditingTakenQuantityId(null);
+      setTempTakenQuantityValue('');
+      return;
+    }
+
+    // If input is empty or invalid, use current taken quantity
+    const currentTaken = item.takenQuantity || 0;
+    const inputValue = tempTakenQuantityValue.trim() === '' ? currentTaken : parseInt(tempTakenQuantityValue, 10);
+    const newTaken = isNaN(inputValue) || inputValue < 0 
+      ? currentTaken 
+      : Math.min(inputValue, item.quantity); // Can't exceed needed quantity
+    
+    setEditingTakenQuantityId(null);
+    setTempTakenQuantityValue('');
+
+    if (newTaken !== currentTaken) {
+      // Update via API if cart exists (non-blocking)
+      if (currentCartId && item.productId) {
+        cartService.updateItem(currentCartId, item.productId, {
+          qty: newTaken,
+          status: newTaken > 0 ? CartItemStatus.TAKEN : CartItemStatus.PENDING
+        }).catch((err: any) => {
+          console.error('Error updating taken quantity via API:', err);
+          setError(err?.response?.data?.message || err?.message || 'Failed to update quantity');
+        });
+      }
+
+      // Update UI immediately
+      setShoppingItems(prevItems => 
+        prevItems.map(shoppingItem =>
+          shoppingItem.id === itemId ? { ...shoppingItem, takenQuantity: newTaken } : shoppingItem
+        )
+      );
     }
   };
 
@@ -1058,6 +1169,19 @@ const SelfCartSystem = () => {
   }, [currentCartId]);
 
   const proceedToCheckout = () => {
+    // Check if there are any items marked as 'available' with quantity 0
+    const availableItemsWithZeroQuantity = shoppingItems.filter(
+      item => item.status === 'available' && (!item.takenQuantity || item.takenQuantity === 0)
+    );
+    
+    if (availableItemsWithZeroQuantity.length > 0) {
+      // Show warning toast notification
+      feedback.warning('Please increase the quantity for available items before proceeding to checkout');
+      // Don't proceed to checkout
+      return;
+    }
+    
+    // Proceed to checkout if validation passes
     setCurrentScreen('checkout');
   };
 
@@ -1242,73 +1366,90 @@ const SelfCartSystem = () => {
   };
 
   const retryLater = async () => {
-    try {
-      setIsLoading(true);
-      setError(null);
-
-      // Mark forgotten items for retry
-      const forgottenItems = getForgottenItems();
-      const notAvailableItems = getNotAvailableItems();
-      
-      if (currentCartId) {
-        // Mark forgotten items as FORGOTTEN status
-        for (const item of forgottenItems) {
-          if (item.productId) {
-            await cartService.updateItem(currentCartId, item.productId, {
-              status: CartItemStatus.FORGOTTEN,
-              qty: item.quantity || item.takenQuantity || 0
-            });
-          }
-        }
-        
-        // Keep not available items in cart with PENDING status (so they can be retried)
-        for (const item of notAvailableItems) {
-          if (item.productId) {
-            await cartService.updateItem(currentCartId, item.productId, {
-              status: CartItemStatus.PENDING,
-              qty: item.quantity || 0
-            });
-          }
-        }
-        
-        // Update local cart items to reflect remaining items
-        const remainingItems = [...forgottenItems, ...notAvailableItems].map(item => ({
-          id: item.id,
-          productId: item.productId,
-          quantity: item.quantity || 0,
-          name: item.name,
-          price: item.price,
-          category: item.category,
-          sku: item.sku || '',
-          brand: item.brand || '',
-        }));
-        
-        setCartItems(remainingItems);
-        await saveCartToStorage(remainingItems, currentCartId);
-      }
-      
-      Alert.alert('Success', 'Items marked for retry later!', [
+    // Show confirmation dialog
+    Alert.alert(
+      'Confirm Retry',
+      'Are you sure you want to empty the cart and retry? This will clear all items from your cart.',
+      [
         {
-          text: 'OK',
+          text: 'Cancel',
+          style: 'cancel',
+        },
+        {
+          text: 'Yes, Retry',
+          style: 'destructive',
           onPress: async () => {
-            // Return to create screen but keep cart with forgotten/not available items
-            isInShoppingModeRef.current = false;
-            setCurrentScreen('create');
-            setShoppingItems([]);
-            // Don't clear cartItems or currentCartId - they contain forgotten/not available items
-            lastSavedCartRef.current = '';
-            // Reload cart to sync with backend
-            await loadCartFromStorage();
-          }
-        }
-      ]);
-    } catch (err: any) {
-      console.error('Error marking items for retry:', err);
-      setError(err?.response?.data?.message || err?.message || 'Failed to mark items');
-      Alert.alert('Info', 'Items marked locally');
-    } finally {
-      setIsLoading(false);
-    }
+            try {
+              setIsLoading(true);
+              setError(null);
+
+              // Mark forgotten items for retry
+              const forgottenItems = getForgottenItems();
+              const notAvailableItems = getNotAvailableItems();
+      
+              if (currentCartId) {
+                // Mark forgotten items as FORGOTTEN status
+                for (const item of forgottenItems) {
+                  if (item.productId) {
+                    await cartService.updateItem(currentCartId, item.productId, {
+                      status: CartItemStatus.FORGOTTEN,
+                      qty: item.quantity || item.takenQuantity || 0
+                    });
+                  }
+                }
+                
+                // Keep not available items in cart with PENDING status (so they can be retried)
+                for (const item of notAvailableItems) {
+                  if (item.productId) {
+                    await cartService.updateItem(currentCartId, item.productId, {
+                      status: CartItemStatus.PENDING,
+                      qty: item.quantity || 0
+                    });
+                  }
+                }
+                
+                // Update local cart items to reflect remaining items
+                const remainingItems = [...forgottenItems, ...notAvailableItems].map(item => ({
+                  id: item.id,
+                  productId: item.productId,
+                  quantity: item.quantity || 0,
+                  name: item.name,
+                  price: item.price,
+                  category: item.category,
+                  sku: item.sku || '',
+                  brand: item.brand || '',
+                }));
+                
+                setCartItems(remainingItems);
+                await saveCartToStorage(remainingItems, currentCartId);
+              }
+              
+              Alert.alert('Success', 'Items marked for retry later!', [
+                {
+                  text: 'OK',
+                  onPress: async () => {
+                    // Return to create screen but keep cart with forgotten/not available items
+                    isInShoppingModeRef.current = false;
+                    setCurrentScreen('create');
+                    setShoppingItems([]);
+                    // Don't clear cartItems or currentCartId - they contain forgotten/not available items
+                    lastSavedCartRef.current = '';
+                    // Reload cart to sync with backend
+                    await loadCartFromStorage();
+                  }
+                }
+              ]);
+            } catch (err: any) {
+              console.error('Error marking items for retry:', err);
+              setError(err?.response?.data?.message || err?.message || 'Failed to mark items');
+              Alert.alert('Info', 'Items marked locally');
+            } finally {
+              setIsLoading(false);
+            }
+          },
+        },
+      ],
+    );
   };
 
   // Handle shopping mode flag - set when in shopping screen
@@ -1421,7 +1562,7 @@ const SelfCartSystem = () => {
                   <View key={item.id} style={styles.cartItemNew}>
                     <View style={styles.cartItemHeader}>
                       <View style={styles.cartItemIconContainer}>
-                        <Package color="#8B5CF6" size={isSmallScreen ? 22 : 24} strokeWidth={2.5} />
+                        <Package color="#8B5CF6" size={isSmallScreen ? 18 : 20} strokeWidth={2.5} />
                       </View>
                       <View style={styles.cartItemInfo}>
                         <Text style={styles.cartItemNameNew} numberOfLines={2}>{item.name}</Text>
@@ -1445,7 +1586,25 @@ const SelfCartSystem = () => {
                         >
                           <Minus color="#8B5CF6" size={isSmallScreen ? 14 : 16} strokeWidth={2.5} />
                         </TouchableOpacity>
-                        <Text style={styles.cartQuantityText}>{item.quantity}</Text>
+                        {editingQuantityId === (item.productId || item.id) ? (
+                          <TextInput
+                            style={styles.cartQuantityTextInput}
+                            value={tempQuantityValue}
+                            onChangeText={handleQuantityInputChange}
+                            onBlur={() => handleQuantityInputEnd(item.productId || item.id)}
+                            onSubmitEditing={() => handleQuantityInputEnd(item.productId || item.id)}
+                            keyboardType="numeric"
+                            selectTextOnFocus
+                            autoFocus
+                          />
+                        ) : (
+                          <TouchableOpacity
+                            onPress={() => handleQuantityInputStart(item.productId || item.id, item.quantity)}
+                            activeOpacity={0.7}
+                          >
+                            <Text style={styles.cartQuantityText}>{item.quantity}</Text>
+                          </TouchableOpacity>
+                        )}
                         <TouchableOpacity 
                           onPress={() => updateCartQuantity(item.productId || item.id, 1)}
                           style={styles.cartQuantityButton}
@@ -1692,8 +1851,10 @@ const SelfCartSystem = () => {
               {/* Grid View - Enhanced styling */}
               {viewMode === 'grid' && (
                 <View style={styles.catalogGrid}>
-                  {availableProducts.map(item => (
-                    <View key={item.productId || item.id} style={styles.productCardGrid}>
+                  {availableProducts.map(item => {
+                    const isInCart = cartItems.some(cartItem => cartItem.productId === item.productId || cartItem.productId === item.id);
+                    return (
+                    <View key={item.productId || item.id} style={[styles.productCardGrid, isInCart && styles.productCardGridInCart]}>
                       <View style={styles.productImagePlaceholder}>
                         <Text style={{ fontSize: isSmallScreen ? 40 : 48 }}>📦</Text>
                       </View>
@@ -1714,15 +1875,18 @@ const SelfCartSystem = () => {
                         </View>
                       </View>
                     </View>
-                  ))}
+                    );
+                  })}
                 </View>
               )}
               
               {/* List View - Enhanced styling */}
               {viewMode === 'list' && (
                 <View style={styles.catalogList}>
-                  {availableProducts.map(item => (
-                    <View key={item.productId || item.id} style={styles.productCardList}>
+                  {availableProducts.map(item => {
+                    const isInCart = cartItems.some(cartItem => cartItem.productId === item.productId || cartItem.productId === item.id);
+                    return (
+                    <View key={item.productId || item.id} style={[styles.productCardList, isInCart && styles.productCardListInCart]}>
                       <View style={styles.productImagePlaceholderList}>
                         <Text style={{ fontSize: isSmallScreen ? 36 : 40 }}>📦</Text>
                       </View>
@@ -1743,7 +1907,8 @@ const SelfCartSystem = () => {
                         <Plus color="#FFF" size={isSmallScreen ? 18 : 20} strokeWidth={2.5} />
                       </TouchableOpacity>
                     </View>
-                  ))}
+                    );
+                  })}
                 </View>
               )}
             </>
@@ -1821,32 +1986,13 @@ const SelfCartSystem = () => {
               <View style={styles.shoppingItemHeader}>
                 <View style={styles.shoppingItemLeft}>
                   <View style={styles.shoppingItemIcon}>
-                    <Package color="#7C3AED" size={28} />
+                    <Package color="#7C3AED" size={isSmallScreen ? 20 : 22} />
                   </View>
                   <View style={styles.shoppingItemInfo}>
                     <Text style={styles.shoppingItemName}>{item.name}</Text>
                     <Text style={styles.shoppingItemMeta}>{item.category}</Text>
                     <Text style={styles.shoppingItemQty}>Need: {item.quantity} units</Text>
                   </View>
-                </View>
-                
-                {/* Status Badge */}
-                <View style={styles.statusBadgeContainer}>
-                  {item.status === 'available' && (
-                    <View style={styles.statusBadgeGreen}>
-                      <Check color="#10B981" size={16} />
-                    </View>
-                  )}
-                  {item.status === 'notAvailable' && (
-                    <View style={styles.statusBadgeRed}>
-                      <X color="#EF4444" size={16} />
-                    </View>
-                  )}
-                  {item.status === 'unmarked' && (
-                    <View style={styles.statusBadgeGray}>
-                      <AlertCircle color="#9CA3AF" size={16} />
-                    </View>
-                  )}
                 </View>
               </View>
 
@@ -1894,7 +2040,25 @@ const SelfCartSystem = () => {
                     >
                       <Minus color="#7C3AED" size={16} />
                     </TouchableOpacity>
-                    <Text style={styles.quantityValue}>{item.takenQuantity}</Text>
+                    {editingTakenQuantityId === item.id ? (
+                      <TextInput
+                        style={styles.quantityValueInput}
+                        value={tempTakenQuantityValue}
+                        onChangeText={handleTakenQuantityInputChange}
+                        onBlur={() => handleTakenQuantityInputEnd(item.id)}
+                        onSubmitEditing={() => handleTakenQuantityInputEnd(item.id)}
+                        keyboardType="numeric"
+                        selectTextOnFocus
+                        autoFocus
+                      />
+                    ) : (
+                      <TouchableOpacity
+                        onPress={() => handleTakenQuantityInputStart(item.id, item.takenQuantity || 0)}
+                        activeOpacity={0.7}
+                      >
+                        <Text style={styles.quantityValue}>{item.takenQuantity || 0}</Text>
+                      </TouchableOpacity>
+                    )}
                     <TouchableOpacity 
                       style={styles.quantityBtn}
                       onPress={() => updateTakenQuantity(item.id, 1)}
@@ -1914,13 +2078,13 @@ const SelfCartSystem = () => {
         <View style={styles.bottomPanel}>
           <View style={styles.summaryStats}>
             <View style={styles.statItem}>
-              <Package color="#7C3AED" size={24} />
+              <Package color="#7C3AED" size={isSmallScreen ? 18 : 20} />
               <Text style={styles.statValue}>{shoppingModeStats.totalItems}</Text>
               <Text style={styles.statLabel}>Collected</Text>
             </View>
             <View style={styles.statDivider} />
             <View style={styles.statItem}>
-              <TrendingUp color="#10B981" size={24} />
+              <TrendingUp color="#10B981" size={isSmallScreen ? 18 : 20} />
               <Text style={styles.statValue}>{Math.round(shoppingModeStats.progress)}%</Text>
               <Text style={styles.statLabel}>Progress</Text>
             </View>
@@ -1963,7 +2127,7 @@ const SelfCartSystem = () => {
           <View style={styles.summaryCardsContainer}>
             <View style={styles.summaryCard}>
               <View style={[styles.summaryCardIcon, { backgroundColor: '#D1FAE5' }]}>
-                <Check color="#10B981" size={24} />
+                <Check color="#10B981" size={isSmallScreen ? 18 : 20} />
               </View>
               <Text style={styles.summaryCardValue}>{getTakenItems().length}</Text>
               <Text style={styles.summaryCardLabel}>Items Taken</Text>
@@ -1971,7 +2135,7 @@ const SelfCartSystem = () => {
 
             <View style={styles.summaryCard}>
               <View style={[styles.summaryCardIcon, { backgroundColor: '#FEE2E2' }]}>
-                <X color="#EF4444" size={24} />
+                <X color="#EF4444" size={isSmallScreen ? 18 : 20} />
               </View>
               <Text style={styles.summaryCardValue}>{getNotAvailableItems().length}</Text>
               <Text style={styles.summaryCardLabel}>Not Available</Text>
@@ -1979,7 +2143,7 @@ const SelfCartSystem = () => {
 
             <View style={styles.summaryCard}>
               <View style={[styles.summaryCardIcon, { backgroundColor: '#FEF3C7' }]}>
-                <AlertCircle color="#F59E0B" size={24} />
+                <AlertCircle color="#F59E0B" size={isSmallScreen ? 18 : 20} />
               </View>
               <Text style={styles.summaryCardValue}>{getForgottenItems().length}</Text>
               <Text style={styles.summaryCardLabel}>Forgotten</Text>

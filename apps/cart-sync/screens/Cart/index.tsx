@@ -13,6 +13,7 @@ import { LoadingScreen } from '../../components/LoadingScreen';
 import { InlineLoader } from '../../components/LoadingIndicator';
 import { useSmoothLoader } from '../../hooks/useSmoothLoader';
 import { useFeedback } from '../../components/FeedbackSystem';
+import { cartEvents } from '../../utils/cartEvents';
 
 const STATUSBAR_HEIGHT = Platform.OS === 'ios' ? 44 : StatusBar.currentHeight || 0;
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -52,7 +53,7 @@ const SelfCartSystem = () => {
     searchDebounceTimerRef.current = setTimeout(() => {
       setSearchQuery(text);
       if (text === '' || searchQuery === '') {
-        setItemsToShow(18);
+        setItemsToShow(1000);
         isLoadingMoreRef.current = false;
       }
     }, 400); // 400ms delay for filtering - longer delay to prevent keyboard closing
@@ -70,7 +71,7 @@ const SelfCartSystem = () => {
   // Reset itemsToShow only when search is cleared (empty string)
   useEffect(() => {
     if (searchQuery === '') {
-      setItemsToShow(18);
+      setItemsToShow(1000);
       isLoadingMoreRef.current = false;
     }
   }, [searchQuery]);
@@ -79,7 +80,7 @@ const SelfCartSystem = () => {
   const handleClearSearch = useCallback(() => {
     setSearchInputValue('');
     setSearchQuery('');
-    setItemsToShow(18);
+    setItemsToShow(1000);
     isLoadingMoreRef.current = false;
     if (searchDebounceTimerRef.current) {
       clearTimeout(searchDebounceTimerRef.current);
@@ -90,8 +91,8 @@ const SelfCartSystem = () => {
   const [filterVisible, setFilterVisible] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedStatus, setSelectedStatus] = useState('All');
-  const [itemsToShow, setItemsToShow] = useState(18); // Initial items to show for infinite scroll
-  const ITEMS_INCREMENT = 18; // Load 18 more items each time
+  const [itemsToShow, setItemsToShow] = useState(1000); // Show all products initially (like inventory)
+  const ITEMS_INCREMENT = 100; // Load more items if needed
   const [showCartView, setShowCartView] = useState(false);
   const [currentCartId, setCurrentCartId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -193,7 +194,7 @@ const SelfCartSystem = () => {
       
       setAllProducts(mappedProducts);
       setCategories(uniqueCategories);
-      setItemsToShow(18); // Reset to initial items when fetching new products
+      setItemsToShow(1000); // Show all products (like inventory)
       isLoadingMoreRef.current = false; // Reset loading more flag
     } catch (err: any) {
       console.error('[Cart] Error fetching products:', err);
@@ -505,6 +506,21 @@ const SelfCartSystem = () => {
       }
     }, [user?._id, store?._id, loadCartFromStorage])
   );
+
+  // Subscribe to real-time cart updates from other screens (e.g., Dashboard)
+  useEffect(() => {
+    const unsubscribe = cartEvents.subscribe(() => {
+      console.log('[Cart] Received cart update event, reloading cart');
+      // Reload cart when update event is received
+      if (user?._id && store?._id) {
+        loadCartFromStorage();
+      }
+    });
+
+    return () => {
+      unsubscribe();
+    };
+  }, [user?._id, store?._id, loadCartFromStorage]);
 
   // Save cart whenever it changes (with a small delay to ensure state is updated)
   // Only save if cart actually changed to prevent loops
@@ -820,7 +836,7 @@ const SelfCartSystem = () => {
         })
           .then(() => saveCartToStorage(updatedItems, currentCartId))
           .catch((err: any) => {
-            console.error('Error updating quantity:', err);
+            // Silent error - toast notification will be shown via setError
             setError(err?.response?.data?.message || err?.message || 'Failed to update cart');
             // Revert optimistic update on error
             setCartItems(previousItems);
@@ -874,7 +890,7 @@ const SelfCartSystem = () => {
         })
           .then(() => saveCartToStorage(updatedItems, currentCartId))
           .catch((err: any) => {
-            console.error('Error updating quantity:', err);
+            // Silent error - toast notification will be shown via setError
             setError(err?.response?.data?.message || err?.message || 'Failed to update cart');
             // Revert optimistic update on error
             setCartItems(previousItems);
@@ -920,7 +936,7 @@ const SelfCartSystem = () => {
           qty: newTaken,
           status: newTaken > 0 ? CartItemStatus.TAKEN : CartItemStatus.PENDING
         }).catch((err: any) => {
-          console.error('Error updating taken quantity via API:', err);
+          // Silent error - toast notification will be shown via setError
           setError(err?.response?.data?.message || err?.message || 'Failed to update quantity');
         });
       }
@@ -1113,17 +1129,28 @@ const SelfCartSystem = () => {
         return prevItems;
       }
       
-      const updatedItems = prevItems.map(shoppingItem =>
-        shoppingItem.id === id ? { ...shoppingItem, status } : shoppingItem
-      );
+      const updatedItems = prevItems.map(shoppingItem => {
+        if (shoppingItem.id === id) {
+          // When marking as available, set takenQuantity to the needed quantity
+          const takenQuantity = status === 'available' ? shoppingItem.quantity : shoppingItem.takenQuantity;
+          return { ...shoppingItem, status, takenQuantity };
+        }
+        return shoppingItem;
+      });
       
       // Update via API (non-blocking) - fire and forget
       if (currentCartId && item.productId) {
         const cartStatus = mapUIToCartStatus(status);
-        cartService.updateItem(currentCartId, item.productId, {
-          status: cartStatus
-        }).catch((err: any) => {
-          console.error('Error updating item status via API:', err);
+        const takenQuantity = status === 'available' ? item.quantity : item.takenQuantity;
+        
+        // Prepare update payload - only include qty if status is available and quantity > 0
+        const updatePayload: any = { status: cartStatus };
+        if (status === 'available' && takenQuantity > 0) {
+          updatePayload.qty = takenQuantity;
+        }
+        
+        cartService.updateItem(currentCartId, item.productId, updatePayload).catch((err: any) => {
+          // Silent error - toast notification will be shown via setError
           setError(err?.response?.data?.message || err?.message || 'Failed to update item status');
         });
       }
@@ -1159,7 +1186,7 @@ const SelfCartSystem = () => {
           qty: newTaken,
           status: newTaken > 0 ? CartItemStatus.TAKEN : CartItemStatus.PENDING
         }).catch((err: any) => {
-          console.error('Error updating taken quantity via API:', err);
+          // Silent error - toast notification will be shown via setError
           setError(err?.response?.data?.message || err?.message || 'Failed to update quantity');
         });
       }
@@ -1337,32 +1364,48 @@ const SelfCartSystem = () => {
   };
 
   const reorder = async () => {
-    try {
-      setIsLoading(true);
-      // Clear current cart
-      if (currentCartId) {
-        await cartService.clearItems(currentCartId);
-      }
-      isInShoppingModeRef.current = false;
-      setCurrentScreen('create');
-      setCartItems([]);
-      setShoppingItems([]);
-      setCurrentCartId(null);
-      // Clear cart from storage
-      await clearCartFromStorage();
-    } catch (err: any) {
-      console.error('Error reordering:', err);
-        // Still reset UI even if API fails
-      isInShoppingModeRef.current = false;
-      setCurrentScreen('create');
-      setCartItems([]);
-      setShoppingItems([]);
-      setCurrentCartId(null);
-      // Clear cart from storage even on error
-      await clearCartFromStorage();
-    } finally {
-      setIsLoading(false);
-    }
+    // Show confirmation dialog
+    Alert.alert(
+      'Confirm Reorder',
+      'Are you sure you want to reorder?',
+      [
+        {
+          text: 'No',
+          style: 'cancel',
+        },
+        {
+          text: 'Yes',
+          onPress: async () => {
+            try {
+              setIsLoading(true);
+              // Clear current cart
+              if (currentCartId) {
+                await cartService.clearItems(currentCartId);
+              }
+              isInShoppingModeRef.current = false;
+              setCurrentScreen('create');
+              setCartItems([]);
+              setShoppingItems([]);
+              setCurrentCartId(null);
+              // Clear cart from storage
+              await clearCartFromStorage();
+            } catch (err: any) {
+              console.error('Error reordering:', err);
+                // Still reset UI even if API fails
+              isInShoppingModeRef.current = false;
+              setCurrentScreen('create');
+              setCartItems([]);
+              setShoppingItems([]);
+              setCurrentCartId(null);
+              // Clear cart from storage even on error
+              await clearCartFromStorage();
+            } finally {
+              setIsLoading(false);
+            }
+          },
+        },
+      ]
+    );
   };
 
   const retryLater = async () => {
@@ -1549,7 +1592,7 @@ const SelfCartSystem = () => {
                   <RefreshControl 
                     refreshing={isRefreshing} 
                     onRefresh={() => {
-                      setItemsToShow(18);
+                      setItemsToShow(1000);
                       fetchAllProducts(true);
                     }} 
                     colors={['#7C3AED']}
@@ -1813,7 +1856,7 @@ const SelfCartSystem = () => {
           <RefreshControl 
             refreshing={isRefreshing} 
             onRefresh={() => {
-              setItemsToShow(18);
+              setItemsToShow(1000);
               fetchAllProducts(true);
             }} 
             colors={['#7C3AED']}
@@ -1990,7 +2033,7 @@ const SelfCartSystem = () => {
                   </View>
                   <View style={styles.shoppingItemInfo}>
                     <Text style={styles.shoppingItemName}>{item.name}</Text>
-                    <Text style={styles.shoppingItemMeta}>{item.category}</Text>
+                    <Text style={styles.shoppingItemMeta}>{item.category.replace(/_/g, ' ')}</Text>
                     <Text style={styles.shoppingItemQty}>Need: {item.quantity} units</Text>
                   </View>
                 </View>
@@ -2105,6 +2148,12 @@ const SelfCartSystem = () => {
                 
                 {/* Header */}
                 <View style={styles.header}>
+                  {/* Decorative Pattern Circles */}
+                  <View style={styles.headerPattern}>
+                    <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+                    <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+                    <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
+                  </View>
                   <View style={styles.headerContent}>
                     <TouchableOpacity 
                       style={styles.backButton}
@@ -2114,6 +2163,7 @@ const SelfCartSystem = () => {
                     </TouchableOpacity>
                     <View style={styles.headerLeft}>
                       <Text style={styles.headerTitle}>Checkout Summary</Text>
+                      <Text style={styles.headerSubtitle}>Check all your products</Text>
                     </View>
                   </View>
                 </View>
@@ -2165,7 +2215,7 @@ const SelfCartSystem = () => {
                     <View style={[styles.checkoutItemDot, { backgroundColor: '#10B981' }]} />
                     <View style={styles.checkoutItemDetails}>
                       <Text style={styles.checkoutItemName}>{item.name}</Text>
-                      <Text style={styles.checkoutItemMeta}>{item.category}</Text>
+                      <Text style={styles.checkoutItemMeta}>{item.category.replace(/_/g, ' ')}</Text>
                     </View>
                   </View>
                   <View style={[styles.checkoutItemBadge, { backgroundColor: '#D1FAE5' }]}>
@@ -2191,7 +2241,7 @@ const SelfCartSystem = () => {
                     <View style={[styles.checkoutItemDot, { backgroundColor: '#EF4444' }]} />
                     <View style={styles.checkoutItemDetails}>
                       <Text style={styles.checkoutItemName}>{item.name}</Text>
-                      <Text style={styles.checkoutItemMeta}>{item.category}</Text>
+                      <Text style={styles.checkoutItemMeta}>{item.category.replace(/_/g, ' ')}</Text>
                     </View>
                   </View>
                   <View style={[styles.checkoutItemBadge, { backgroundColor: '#FEE2E2' }]}>
@@ -2217,7 +2267,7 @@ const SelfCartSystem = () => {
                     <View style={[styles.checkoutItemDot, { backgroundColor: '#F59E0B' }]} />
                     <View style={styles.checkoutItemDetails}>
                       <Text style={styles.checkoutItemName}>{item.name}</Text>
-                      <Text style={styles.checkoutItemMeta}>{item.category}</Text>
+                      <Text style={styles.checkoutItemMeta}>{item.category.replace(/_/g, ' ')}</Text>
                     </View>
                   </View>
                   <View style={[styles.checkoutItemBadge, { backgroundColor: '#FEF3C7' }]}>
@@ -2253,7 +2303,7 @@ const SelfCartSystem = () => {
             <Text style={styles.actionBtnText}>Reorder</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity 
+          {/* <TouchableOpacity 
             style={styles.actionBtn}
             onPress={retryLater}
           >
@@ -2261,7 +2311,7 @@ const SelfCartSystem = () => {
               <Clock color="#7C3AED" size={20} />
             </View>
             <Text style={styles.actionBtnText}>Retry Later</Text>
-          </TouchableOpacity>
+          </TouchableOpacity> */}
         </View>
             </View>
           )}
@@ -2289,7 +2339,7 @@ const SelfCartSystem = () => {
                   style={[styles.chip, selectedCategory === 'All' && styles.chipActive]}
                   onPress={() => {
                     setSelectedCategory('All');
-                    setItemsToShow(18);
+                    setItemsToShow(1000);
                     isLoadingMoreRef.current = false;
                   }}
                   activeOpacity={0.7}
@@ -2304,13 +2354,13 @@ const SelfCartSystem = () => {
                     style={[styles.chip, selectedCategory === cat && styles.chipActive]}
                     onPress={() => {
                       setSelectedCategory(cat);
-                      setItemsToShow(18); // Reset to initial items when category changes
+                      setItemsToShow(1000); // Show all products when category changes
                       isLoadingMoreRef.current = false;
                     }}
                     activeOpacity={0.7}
                   >
                     <Text style={[styles.chipText, selectedCategory === cat && styles.chipTextActive]}>
-                      {cat}
+                      {cat.replace(/_/g, ' ')}
                     </Text>
                   </TouchableOpacity>
                 ))}
@@ -2341,7 +2391,7 @@ const SelfCartSystem = () => {
                 onPress={() => {
                   setSelectedCategory('All');
                   setSelectedStatus('All');
-                  setItemsToShow(18);
+                  setItemsToShow(1000);
                   isLoadingMoreRef.current = false;
                 }}
               >
@@ -2351,7 +2401,7 @@ const SelfCartSystem = () => {
               <TouchableOpacity 
                 style={styles.applyButton}
                 onPress={() => {
-                  setItemsToShow(18);
+                  setItemsToShow(1000);
                   setFilterVisible(false);
                   isLoadingMoreRef.current = false;
                 }}

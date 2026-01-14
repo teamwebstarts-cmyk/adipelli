@@ -578,7 +578,7 @@ const InventoryManagement = () => {
       setIsLoading(false);
 
       // Show success message immediately
-      Alert.alert('Success', `Added ${productsToAdd.length} product(s) to inventory successfully`);
+      feedback.success(`Added ${productsToAdd.length} product(s) to inventory successfully`);
 
       // Call API in background (non-blocking)
       Promise.all(
@@ -852,7 +852,7 @@ const InventoryManagement = () => {
         setCurrentScreen('list');
         
         // Show success message
-        Alert.alert('Success', 'Product and inventory added successfully');
+        feedback.success('Product and inventory added successfully');
         
         // Refresh inventory list in background after a delay to allow UI to update
         // Don't show loading state when refreshing after save
@@ -1013,30 +1013,23 @@ const InventoryManagement = () => {
   // ScrollView ref to preserve scroll position
   const scrollViewRef = useRef<ScrollView>(null);
   const scrollPositionRef = useRef(0);
-  const isUpdatingStockRef = useRef(false);
 
   // Track scroll position
   const handleScroll = useCallback((event: any) => {
-    if (!isUpdatingStockRef.current) {
-      scrollPositionRef.current = event.nativeEvent.contentOffset.y;
-    }
+    scrollPositionRef.current = event.nativeEvent.contentOffset.y;
   }, []);
 
   // Quick Stock Adjustment - Optimistic UI Update (Instagram-like instant feedback)
   const handleQuickStockUpdate = useCallback(async (inventoryId: string, productId: string, adjustment: number) => {
-    // Prevent multiple simultaneous updates
-    if (isUpdatingStockRef.current) {
-      console.log('[QuickStockUpdate] Already updating, skipping...');
-      return;
-    }
-
+    // Don't prevent multiple updates - allow rapid clicking for smooth UX
+    // Just queue them up instead
+    
     if (!inventoryId || !productId || isNaN(adjustment)) {
       console.error('[QuickStockUpdate] Invalid parameters:', { inventoryId, productId, adjustment });
       feedback.error('Invalid stock update parameters');
       return;
     }
 
-    isUpdatingStockRef.current = true;
     const savedScrollY = scrollPositionRef.current;
     
     // Save previous state for potential revert
@@ -1072,53 +1065,42 @@ const InventoryManagement = () => {
       return inv;
     });
 
-    // Update UI immediately (optimistic update)
+    // Update UI immediately (optimistic update) - THIS IS INSTANT
     setInventoryItems(updatedInventoryItems);
 
-    // Update API in background (don't block UI)
+    // Update API in background (completely non-blocking, don't set loading state)
     try {
-      setIsLoading(true);
-      
       console.log('[QuickStockUpdate] Updating stock:', { inventoryId, productId, adjustment });
       const operation = adjustment > 0 ? 'add' : 'subtract';
-      await inventoryService.updateQuantity(inventoryId, productId, Math.abs(adjustment), operation);
       
-      // Sync with server after success (silent refresh)
-      await fetchInventory(false);
-      
-      // Restore scroll position after a short delay
-      requestAnimationFrame(() => {
-        setTimeout(() => {
-          try {
-            if (scrollViewRef.current && savedScrollY > 0) {
-              scrollViewRef.current.scrollTo({
-                y: savedScrollY,
-                animated: false
-              });
-            }
-          } catch (scrollErr) {
-            console.log('[QuickStockUpdate] Error restoring scroll position:', scrollErr);
+      // Fire and forget - don't await, don't block UI
+      inventoryService.updateQuantity(inventoryId, productId, Math.abs(adjustment), operation)
+        .then(() => {
+          // Success - no need to refresh or show feedback, optimistic update is already done
+          console.log('[QuickStockUpdate] Stock updated successfully');
+        })
+        .catch((err: any) => {
+          console.error('[QuickStockUpdate] Error:', err);
+          // Revert optimistic update on error
+          setInventoryItems(previousInventoryItems);
+          const errorMessage = getUserFriendlyErrorMessage(err);
+          if (err?.response?.status !== 401 && err?.response?.status !== 403) {
+            feedback.error(errorMessage || 'Failed to update stock');
           }
-          isUpdatingStockRef.current = false;
-          setIsLoading(false);
-        }, 50);
-      });
+          // Silently refresh to get correct state (in background)
+          fetchInventory(false).catch(refreshErr => {
+            console.error('[QuickStockUpdate] Error refreshing after failure:', refreshErr);
+          });
+        });
+      
     } catch (err: any) {
-      console.error('[QuickStockUpdate] Error:', err);
+      console.error('[QuickStockUpdate] Synchronous error:', err);
       // Revert optimistic update on error
       setInventoryItems(previousInventoryItems);
       const errorMessage = getUserFriendlyErrorMessage(err);
       if (err?.response?.status !== 401 && err?.response?.status !== 403) {
         feedback.error(errorMessage || 'Failed to update stock');
       }
-      // Try to refresh to get correct state
-      try {
-        await fetchInventory(false);
-      } catch (refreshErr) {
-        console.error('[QuickStockUpdate] Error refreshing after failure:', refreshErr);
-      }
-      isUpdatingStockRef.current = false;
-      setIsLoading(false);
     }
   }, [inventoryItems, fetchInventory, feedback]);
 
@@ -1394,7 +1376,7 @@ const InventoryManagement = () => {
                   
                   <View style={styles.cardContent}>
                     <Text style={styles.cardTitle} numberOfLines={2}>{product.name}</Text>
-                    <Text style={styles.cardCategory}>{product.category}</Text>
+                    <Text style={styles.cardCategory}>{product.category.replace(/_/g, ' ')}</Text>
                     <View style={styles.cardFooter}>
                       {/* <Text style={styles.cardPrice}>${product.price}</Text> */}
                       <Text style={styles.cardStock}>{product.stock} units</Text>
@@ -1459,7 +1441,7 @@ const InventoryManagement = () => {
                   
                   <View style={styles.listCardContent}>
                     <Text style={styles.listCardTitle}>{product.name}</Text>
-                    <Text style={styles.listCardSKU}>{product.category}</Text>
+                    <Text style={styles.listCardSKU}>{product.category.replace(/_/g, ' ')}</Text>
                     {/* <Text style={styles.listCardPrice}>${product.price}</Text> */}
                   </View>
                   
@@ -2055,7 +2037,7 @@ const InventoryManagement = () => {
                     activeOpacity={0.7}
                   >
                     <Text style={[styles.chipText, selectedCategory === cat && styles.chipTextActive]}>
-                      {cat}
+                      {cat.replace(/_/g, ' ')}
                     </Text>
                   </TouchableOpacity>
                 ))}
@@ -2597,7 +2579,7 @@ const InventoryManagement = () => {
             <View style={styles.detailTitleRow}>
               <View style={styles.detailTitleContainer}>
                 <Text style={styles.detailProductName}>{selectedProduct.name}</Text>
-                <Text style={styles.detailProductCategory}>{selectedProduct.category}</Text>
+                <Text style={styles.detailProductCategory}>{selectedProduct.category.replace(/_/g, ' ')}</Text>
               </View>
               <View style={[styles.statusBadge, styles.detailStatusBadge,
                 selectedProduct.status === 'In Stock' && styles.statusInStock,
@@ -2681,7 +2663,7 @@ const InventoryManagement = () => {
 
             <View style={styles.infoRow}>
               <Text style={styles.infoLabel}>Category</Text>
-              <Text style={styles.infoValue}>{selectedProduct.category}</Text>
+              <Text style={styles.infoValue}>{selectedProduct.category.replace(/_/g, ' ')}</Text>
             </View>
 
             {/* <View style={styles.infoRow}>

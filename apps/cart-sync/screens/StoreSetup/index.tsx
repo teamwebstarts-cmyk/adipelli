@@ -652,7 +652,7 @@ const StoreSetupWizard = () => {
                   formData.category === cat && styles.categoryTextActive,
                 ]}
               >
-                {cat}
+                {cat.replace(/_/g, ' ')}
               </Text>
             </TouchableOpacity>
           ))}
@@ -933,7 +933,7 @@ const StoreSetupWizard = () => {
         <View style={styles.reviewItem}>
           <Text style={styles.reviewLabel}>Category</Text>
           <Text style={styles.reviewValue}>
-            {formData.category || "Not selected"}
+            {formData.category ? formData.category.replace(/_/g, ' ') : "Not selected"}
           </Text>
         </View>
         <View style={styles.reviewItem}>

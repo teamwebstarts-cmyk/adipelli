@@ -11,6 +11,7 @@ import SignIn from "./screens/Auth/SignIn";
 import SignUp from "./screens/Auth/SignUp";
 import ForgetPassword from "./screens/Auth/ForgotPassword";
 import EmailVerification from "./screens/Auth/EmailVerification";
+import ResetPassword from "./screens/Auth/ResetPassword";
 import { SessionProvider, useSession } from "./contexts/SessionContext";
 import { FeedbackProvider } from "./components/FeedbackSystem";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -129,9 +130,10 @@ function AppContent() {
         const currentRoute = navigationRef.current?.getCurrentRoute?.();
         // Only navigate if we're not already on the AppTabs screen
         if (!currentRoute || currentRoute.name !== "AppTabs") {
+          // AppTabs will handle which screen to show based on user role
           navigationRef.current?.reset({
             index: 0,
-            routes: [{ name: "AppTabs", params: { screen: "home" } }],
+            routes: [{ name: "AppTabs" }],
           });
         }
       }
@@ -174,6 +176,7 @@ function AppContent() {
           <Stack.Screen name="sign-up" component={SignUp} />
           <Stack.Screen name="email-verification" component={EmailVerification} />
           <Stack.Screen name="forget-password" component={ForgetPassword} />
+          <Stack.Screen name="reset-password" component={ResetPassword} />
           <Stack.Screen name="AppTabs" component={AppTabs} />
         </Stack.Navigator>
       </FeedbackProvider>

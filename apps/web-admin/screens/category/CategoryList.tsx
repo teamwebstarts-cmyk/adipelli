@@ -65,7 +65,7 @@ const CategoryList: React.FC = () => {
         {
             header: 'Name',
             accessorKey: 'name',
-            cell: (row) => <span className={styles.categoryName}>{row.name}</span>
+            cell: (row) => <span className={styles.categoryName}>{row.name.replace(/_/g, ' ')}</span>
         },
         {
             header: 'Icon Name',

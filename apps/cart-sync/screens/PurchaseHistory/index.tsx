@@ -379,10 +379,12 @@ export default function PurchaseHistory() {
         </ScrollView>
 
         {/* Purchase List */}
-        <View style={styles.listHeader}>
-          <Text style={styles.listTitle}>Recent Transactions</Text>
-          <Text style={styles.listCount}>{filteredPurchases.length} purchases</Text>
-        </View>
+        {filteredPurchases.length > 0 && (
+          <View style={styles.listHeader}>
+            <Text style={styles.listTitle}>Recent Transactions</Text>
+            <Text style={styles.listCount}>{filteredPurchases.length} purchases</Text>
+          </View>
+        )}
 
         {filteredPurchases.length === 0 ? (
           <View style={styles.emptyContainer}>
@@ -455,15 +457,6 @@ export default function PurchaseHistory() {
                         >
                           <Ionicons name="trash-outline" size={20} color="#EF4444" />
                         </TouchableOpacity>
-                        <View style={[
-                          styles.statusBadge,
-                          { backgroundColor: displayStatus === 'completed' ? '#D1FAE5' : '#FEF3C7' }
-                        ]}>
-                          <View style={[
-                            styles.statusDot,
-                            { backgroundColor: displayStatus === 'completed' ? '#10B981' : '#F59E0B' }
-                          ]} />
-                        </View>
                       </View>
                     </View>
 

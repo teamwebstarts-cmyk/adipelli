@@ -62,7 +62,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                 const data = await categoryService.find();
                 setCategories(data.map((c: any) => ({
                     value: c.name, // Use Name as value, not ID
-                    label: c.name
+                    label: c.name.replace(/_/g, ' ')
                 })));
             } catch (error) {
                 console.error("Failed to fetch categories", error);

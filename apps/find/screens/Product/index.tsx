@@ -258,7 +258,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
         <View style={styles.infoSection}>
           <View style={styles.topMeta}>
             <View style={styles.categoryBadge}>
-              <Text style={styles.categoryText}>{product.category || "General"}</Text>
+              <Text style={styles.categoryText}>{(product.category || "General").replace(/_/g, ' ')}</Text>
             </View>
             <Text style={styles.skuText}>SKU: {product.sku || product._id || "N/A"}</Text>
           </View>

@@ -226,6 +226,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { userService } from '../../services';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { useSmoothLoader } from '../../hooks/useSmoothLoader';
+import { UserRole } from '@adipeli/shared-types/src/user';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const isSmallScreen = SCREEN_WIDTH < 375;
@@ -743,9 +744,12 @@ const SettingsScreen = () => {
               <View style={styles.avatar}>
                 <User size={isSmallScreen ? 28 : 32} color="#FFFFFF" strokeWidth={2} />
               </View>
-              <View style={styles.onlineBadge}>
-                <Check size={isSmallScreen ? 8 : 10} color="#FFFFFF" strokeWidth={3} />
-              </View>
+              {/* Only show verified badge for non-store-manager users */}
+              {user?.role !== UserRole.STORE_MANAGER && (
+                <View style={styles.onlineBadge}>
+                  <Check size={isSmallScreen ? 8 : 10} color="#FFFFFF" strokeWidth={3} />
+                </View>
+              )}
             </View>
             <View style={styles.profileInfo}>
               <Text style={styles.profileName} numberOfLines={1}>

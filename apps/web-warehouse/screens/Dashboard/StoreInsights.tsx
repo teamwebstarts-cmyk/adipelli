@@ -117,7 +117,7 @@ const StoreInsights: React.FC = () => {
                     fontWeight: 600,
                     textTransform: 'uppercase'
                 }}>
-                    {row.category || 'GENERAL'}
+                    {(row.category || 'GENERAL').replace(/_/g, ' ')}
                 </span>
             )
         },
@@ -203,7 +203,7 @@ const StoreInsights: React.FC = () => {
                                             {store.name}
                                         </div>
                                         <span style={{ fontSize: 11, color: '#6b7280' }}>
-                                            {store.category || 'General'}
+                                            {(store.category || 'General').replace(/_/g, ' ')}
                                         </span>
                                     </div>
                                     <div className={styles.cardBody}>

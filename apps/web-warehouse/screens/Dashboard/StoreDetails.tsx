@@ -60,7 +60,7 @@ const StoreDetails: React.FC = () => {
             accessorKey: 'category',
             cell: (row) => (
                 <span className={styles.tag} style={{ background: '#e0f2fe', color: '#0369a1' }}>
-                    {row.category}
+                    {row.category.replace(/_/g, ' ')}
                 </span>
             )
         },
@@ -105,7 +105,7 @@ const StoreDetails: React.FC = () => {
                             {store.location?.address}, {store.location?.city}, {store.location?.zip}
                         </div>
                         <div className={styles.metaItem}>
-                            <span className={styles.tag}>{store.category || 'General'}</span>
+                            <span className={styles.tag}>{(store.category || 'General').replace(/_/g, ' ')}</span>
                         </div>
                     </div>
                 </div>

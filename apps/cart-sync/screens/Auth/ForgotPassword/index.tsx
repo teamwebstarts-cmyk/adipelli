@@ -12,6 +12,7 @@ import {
   StatusBar,
   Dimensions,
   Image,
+  ActivityIndicator,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -19,6 +20,8 @@ import { useNavigation } from "@react-navigation/native";
 import {styles} from "../styles"
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
+import { passwordResetService } from "../../../services";
+import { useFeedback } from "../../../components/FeedbackSystem";
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -58,17 +61,47 @@ const StaticDecoration = () => {
 };
 
 const ForgetPassword = () => {
-  const [screen, setScreen] = useState("login");
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [name, setName] = useState("");
-  const [otp, setOtp] = useState(["", "", "", ""]);
-  const [showPassword, setShowPassword] = useState(false);
   const [emailFocused, setEmailFocused] = useState(false);
-  const [passwordFocused, setPasswordFocused] = useState(false);
-  const [nameFocused, setNameFocused] = useState(false);
-  const otpRefs = [useRef(null), useRef(null), useRef(null), useRef(null)];
+  const [isLoading, setIsLoading] = useState(false);
   const navigation = useNavigation<NavProp>();
+  const feedback = useFeedback();
+
+  const handleSendCode = async () => {
+    if (!email || !email.trim()) {
+      feedback.error("Please enter your email address");
+      return;
+    }
+
+    // Basic email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      feedback.error("Please enter a valid email address");
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      // The backend requires both email and username
+      // Based on SignIn screen, username is set to email
+      await passwordResetService.sendOTP({
+        email: email.trim().toLowerCase(),
+        username: email.trim().toLowerCase(),
+      });
+
+      feedback.success("Verification code sent to your email");
+      
+      // Navigate to reset password screen with email
+      setTimeout(() => {
+        (navigation as any).navigate("reset-password", { email: email.trim().toLowerCase() });
+      }, 500);
+    } catch (err: any) {
+      const errorMessage = err?.response?.data?.message || err?.message || "Failed to send verification code";
+      feedback.error(errorMessage);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   return (
     <ScrollView
@@ -84,7 +117,7 @@ const ForgetPassword = () => {
         <StaticDecoration />
         <TouchableOpacity
           style={styles.backButtonHeader}
-          onPress={() => setScreen("login")}
+          onPress={() => navigation.navigate("sign-in")}
         >
           <Ionicons name="arrow-back" size={22} color="#8B5CF6" />
         </TouchableOpacity>
@@ -126,9 +159,10 @@ const ForgetPassword = () => {
           </View>
 
           <TouchableOpacity
-            style={styles.primaryButton}
-            onPress={() => setScreen("otp")}
+            style={[styles.primaryButton, isLoading && styles.buttonDisabled]}
+            onPress={handleSendCode}
             activeOpacity={0.9}
+            disabled={isLoading}
           >
             <LinearGradient
               colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
@@ -136,7 +170,11 @@ const ForgetPassword = () => {
               end={{ x: 1, y: 0 }}
               style={styles.gradientButton}
             >
-              <Text style={styles.primaryButtonText}>Send Code</Text>
+              {isLoading ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Text style={styles.primaryButtonText}>Send Code</Text>
+              )}
             </LinearGradient>
           </TouchableOpacity>
 

@@ -459,7 +459,7 @@ const StationProfile: React.FC = () => {
             {dynamicCategories.map((cat) => (
               <TouchableOpacity key={cat.id} style={[styles.categoryChip, selectedCategory === cat.id && styles.categoryChipActive]} onPress={() => setSelectedCategory(cat.id)}>
                 <Ionicons name={cat.icon as any} size={16} color={selectedCategory === cat.id ? "#fff" : "#8B5CF6"} />
-                <Text style={[styles.categoryText, selectedCategory === cat.id && styles.categoryTextActive]}>{cat.name}</Text>
+                <Text style={[styles.categoryText, selectedCategory === cat.id && styles.categoryTextActive]}>{cat.name.replace(/_/g, ' ')}</Text>
               </TouchableOpacity>
             ))}
           </ScrollView>

@@ -248,7 +248,7 @@ const Dashboard: React.FC = () => {
                 return (
                   <div key={index} className={styles.categoryItem}>
                     <div className={styles.categoryInfo}>
-                      <span className={styles.categoryName}>{name}</span>
+                      <span className={styles.categoryName}>{name.replace(/_/g, ' ')}</span>
                       <span className={styles.categoryCount}>{count} items</span>
                     </div>
                     <div className={styles.categoryBarBg}>

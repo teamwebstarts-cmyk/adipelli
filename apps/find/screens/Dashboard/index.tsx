@@ -740,7 +740,7 @@ type SearchRecordType = "product" | "station" | "query";
 
             <View style={styles.productStationInfo}>
               <Text style={styles.productName}>{product.name}</Text>
-              <Text style={styles.productCategory}>{product.category}</Text>
+              <Text style={styles.productCategory}>{product.category.replace(/_/g, ' ')}</Text>
             </View>
           </View>
         </View>
@@ -1105,7 +1105,7 @@ type SearchRecordType = "product" | "station" | "query";
                           {product.name}
                         </Text>
                         <Text style={styles.suggestionCategory}>
-                          {product.category}
+                          {product.category.replace(/_/g, ' ')}
                           {(product as any).price
                             ? ` • ${(product as any).price}`
                             : ""}

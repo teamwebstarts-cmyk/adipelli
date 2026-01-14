@@ -49,11 +49,12 @@ import { ICart, CartItemStatus } from '@adipeli/shared-types/src/cart';
 import { IProduct } from '@adipeli/shared-types/src/product';
 import { IAdCampaign } from '@adipeli/shared-types/src/adCampaign';
 import { useAuth } from '../../hooks/useAuth';
-import { useFeedback, handleApiError } from '../../components/FeedbackSystem';
+import { useFeedback, handleApiError, FeedbackProvider } from '../../components/FeedbackSystem';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 import { InlineLoader } from '../../components/LoadingIndicator';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { useSmoothLoader } from '../../hooks/useSmoothLoader';
+import { cartEvents } from '../../utils/cartEvents';
 import { styles } from './styles';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -98,7 +99,7 @@ const ProductCard = ({
         <View style={allNewProductsStyles.categoryBadge}>
           <Tag size={10} color="#8B5CF6" strokeWidth={2.5} />
           <Text style={allNewProductsStyles.categoryText} numberOfLines={1}>
-            {product.category || 'Uncategorized'}
+            {(product.category || 'Uncategorized').replace(/_/g, ' ')}
           </Text>
         </View>
         {product.brand && (
@@ -131,7 +132,7 @@ const ProductCard = ({
   </View>
 );
 
-const AllNewProductsModal = ({
+const AllNewProductsModalContent = ({
   products,
   onClose,
   onAddToInventory,
@@ -140,10 +141,35 @@ const AllNewProductsModal = ({
 }: {
   products: IProduct[];
   onClose: () => void;
-  onAddToInventory: (product: IProduct) => void;
-  onAddToCart: (product: IProduct) => void;
+  onAddToInventory: (product: IProduct, suppressFeedback?: boolean) => Promise<void>;
+  onAddToCart: (product: IProduct, suppressFeedback?: boolean) => Promise<void>;
   isAddingProduct: boolean;
 }) => {
+  const modalFeedback = useFeedback();
+  
+  // Local handlers that use modal's feedback system
+  const handleAddToInventoryLocal = useCallback(async (product: IProduct) => {
+    try {
+      // Call parent handler with suppressFeedback flag
+      await onAddToInventory(product, true);
+      // Show toast in modal instead
+      modalFeedback.success(`${product.name} added to inventory!`);
+    } catch (err: any) {
+      modalFeedback.error('Failed to add product to inventory');
+    }
+  }, [onAddToInventory, modalFeedback]);
+  
+  const handleAddToCartLocal = useCallback(async (product: IProduct) => {
+    try {
+      // Call parent handler with suppressFeedback flag
+      await onAddToCart(product, true);
+      // Show toast in modal instead
+      modalFeedback.success(`${product.name} added to cart!`);
+    } catch (err: any) {
+      modalFeedback.error('Failed to add product to cart');
+    }
+  }, [onAddToCart, modalFeedback]);
+  
   return (
     <View style={allNewProductsStyles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
@@ -204,8 +230,8 @@ const AllNewProductsModal = ({
               <ProductCard
                 key={product._id}
                 product={product}
-                onAddToInventory={onAddToInventory}
-                onAddToCart={onAddToCart}
+                onAddToInventory={handleAddToInventoryLocal}
+                onAddToCart={handleAddToCartLocal}
                 isAddingProduct={isAddingProduct}
               />
             ))}
@@ -213,6 +239,21 @@ const AllNewProductsModal = ({
         )}
       </ScrollView>
     </View>
+  );
+};
+
+// Wrapper component with its own FeedbackProvider for modal-specific toasts
+const AllNewProductsModal = (props: {
+  products: IProduct[];
+  onClose: () => void;
+  onAddToInventory: (product: IProduct, suppressFeedback?: boolean) => Promise<void>;
+  onAddToCart: (product: IProduct, suppressFeedback?: boolean) => Promise<void>;
+  isAddingProduct: boolean;
+}) => {
+  return (
+    <FeedbackProvider>
+      <AllNewProductsModalContent {...props} />
+    </FeedbackProvider>
   );
 };
 
@@ -850,9 +891,9 @@ export default function SellerDashboard() {
   );
 
   // Handle adding product to inventory
-  const handleAddToInventory = async (product: IProduct) => {
+  const handleAddToInventory = async (product: IProduct, suppressFeedback = false) => {
     if (!user?._id || !authStore?._id) {
-      feedback.error('Please log in and ensure you have a store set up.');
+      if (!suppressFeedback) feedback.error('Please log in and ensure you have a store set up.');
       return;
     }
 
@@ -921,8 +962,8 @@ export default function SellerDashboard() {
         setInventoryItems([newInventory]);
       }
 
-      // Show success message immediately
-      feedback.success(`${product.name} has been added to your inventory!`);
+      // Show success message immediately (unless suppressed)
+      if (!suppressFeedback) feedback.success(`${product.name} has been added to your inventory!`);
 
       // Call API in background (non-blocking)
       inventoryService.add({
@@ -941,23 +982,23 @@ export default function SellerDashboard() {
         // Revert optimistic update on error
         setInventoryItems(previousInventoryItems);
         const errorMessage = getUserFriendlyErrorMessage(err);
-        feedback.error(errorMessage || 'Failed to add product to inventory');
+        if (!suppressFeedback) feedback.error(errorMessage || 'Failed to add product to inventory');
       });
     } catch (err: any) {
       console.error('[Dashboard] Error in handleAddToInventory:', err);
       // Revert optimistic update on error
       setInventoryItems(previousInventoryItems);
       const errorMessage = getUserFriendlyErrorMessage(err);
-      feedback.error(errorMessage || 'Failed to add product to inventory');
+      if (!suppressFeedback) feedback.error(errorMessage || 'Failed to add product to inventory');
     } finally {
       setIsAddingProduct(false);
     }
   };
 
   // Handle adding product to cart
-  const handleAddToCart = async (product: IProduct) => {
+  const handleAddToCart = async (product: IProduct, suppressFeedback = false) => {
     if (!user?._id || !authStore?._id) {
-      feedback.error('Please log in and ensure you have a store set up.');
+      if (!suppressFeedback) feedback.error('Please log in and ensure you have a store set up.');
       return;
     }
 
@@ -1000,8 +1041,8 @@ export default function SellerDashboard() {
         console.log('[Dashboard] Navigation params update skipped:', navErr);
       }
 
-      // Show success message immediately
-      feedback.success(`${product.name} has been added to your cart!`);
+      // Show success message immediately (unless suppressed)
+      if (!suppressFeedback) feedback.success(`${product.name} has been added to your cart!`);
 
       // Call API in background (non-blocking)
       // Get or create shopping cart
@@ -1055,6 +1096,9 @@ export default function SellerDashboard() {
           }
           
           setCarts([updatedCart]);
+          
+          // Emit cart update event for real-time sync with Cart screen
+          cartEvents.emit();
         }
       }).catch((err: any) => {
         console.error('[Dashboard] Error adding to cart:', err);
@@ -1068,7 +1112,7 @@ export default function SellerDashboard() {
         }
         setCarts(previousCarts);
         const errorMessage = getUserFriendlyErrorMessage(err);
-        feedback.error(errorMessage || 'Failed to add product to cart');
+        if (!suppressFeedback) feedback.error(errorMessage || 'Failed to add product to cart');
       });
     } catch (err: any) {
       console.error('[Dashboard] Error in handleAddToCart:', err);
@@ -1082,7 +1126,7 @@ export default function SellerDashboard() {
       }
       setCarts(previousCarts);
       const errorMessage = getUserFriendlyErrorMessage(err);
-      feedback.error(errorMessage || 'Failed to add product to cart');
+      if (!suppressFeedback) feedback.error(errorMessage || 'Failed to add product to cart');
     } finally {
       setIsAddingProduct(false);
     }
@@ -1356,7 +1400,7 @@ export default function SellerDashboard() {
                       <View style={styles.categoryBadge}>
                         <Feather name="tag" size={10} color="#8B5CF6" />
                         <Text style={styles.productCategory} numberOfLines={1}>
-                          {product.category || 'Uncategorized'}
+                          {(product.category || 'Uncategorized').replace(/_/g, ' ')}
                         </Text>
                       </View>
                       {product.brand && (

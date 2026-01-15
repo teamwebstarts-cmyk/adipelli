@@ -1025,7 +1025,6 @@ const InventoryManagement = () => {
     // Just queue them up instead
     
     if (!inventoryId || !productId || isNaN(adjustment)) {
-      console.error('[QuickStockUpdate] Invalid parameters:', { inventoryId, productId, adjustment });
       feedback.error('Invalid stock update parameters');
       return;
     }
@@ -1070,17 +1069,14 @@ const InventoryManagement = () => {
 
     // Update API in background (completely non-blocking, don't set loading state)
     try {
-      console.log('[QuickStockUpdate] Updating stock:', { inventoryId, productId, adjustment });
       const operation = adjustment > 0 ? 'add' : 'subtract';
       
       // Fire and forget - don't await, don't block UI
       inventoryService.updateQuantity(inventoryId, productId, Math.abs(adjustment), operation)
         .then(() => {
           // Success - no need to refresh or show feedback, optimistic update is already done
-          console.log('[QuickStockUpdate] Stock updated successfully');
         })
         .catch((err: any) => {
-          console.error('[QuickStockUpdate] Error:', err);
           // Revert optimistic update on error
           setInventoryItems(previousInventoryItems);
           const errorMessage = getUserFriendlyErrorMessage(err);
@@ -1089,12 +1085,11 @@ const InventoryManagement = () => {
           }
           // Silently refresh to get correct state (in background)
           fetchInventory(false).catch(refreshErr => {
-            console.error('[QuickStockUpdate] Error refreshing after failure:', refreshErr);
+            // Silently fail - no need to show error to user
           });
         });
       
     } catch (err: any) {
-      console.error('[QuickStockUpdate] Synchronous error:', err);
       // Revert optimistic update on error
       setInventoryItems(previousInventoryItems);
       const errorMessage = getUserFriendlyErrorMessage(err);

@@ -22,9 +22,9 @@ export function initApiErrorHandler(feedback: any) {
 export function handleApiError(error: any, showToast: boolean = true): string {
   const userMessage = getUserFriendlyErrorMessage(error);
   
-  // Log error for debugging
+  // Only log errors in debug mode (no console.error to UI)
   const status = error?.response?.status;
-  logger.error("[API Error Handler]", {
+  logger.debug("[API Error Handler]", {
     status,
     url: error?.config?.url,
     message: userMessage,

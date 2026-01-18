@@ -1,5 +1,5 @@
-import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, StatusBar, Platform, ActivityIndicator, Alert, Modal, RefreshControl, AppState, AppStateStatus, Dimensions } from 'react-native';
+import React, { useState, useRef, useCallback, useEffect, useMemo, memo } from 'react';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, FlatList, StyleSheet, StatusBar, Platform, ActivityIndicator, Alert, Modal, RefreshControl, AppState, AppStateStatus, Dimensions } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { Plus, Minus, ShoppingCart, Check, X, AlertCircle, ArrowLeft, Search, Package, Clock, Grid3x3, List, ChevronRight, TrendingUp, Filter } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -18,6 +18,61 @@ import { cartEvents } from '../../utils/cartEvents';
 const STATUSBAR_HEIGHT = Platform.OS === 'ios' ? 44 : StatusBar.currentHeight || 0;
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const isSmallScreen = SCREEN_WIDTH < 375;
+
+// Memoized Product Card Components for Performance
+const ProductCardGrid = memo(({ item, isInCart, onAddToCart }: { item: any; isInCart: boolean; onAddToCart: (item: any) => void }) => (
+  <View style={[styles.productCardGrid, isInCart && styles.productCardGridInCart]}>
+    <View style={styles.productImagePlaceholder}>
+      <Text style={{ fontSize: isSmallScreen ? 40 : 48 }}>📦</Text>
+    </View>
+    <View style={styles.productInfo}>
+      <Text style={styles.productName} numberOfLines={2}>{item.name}</Text>
+      <Text style={styles.productCategory}>{item.category || 'Uncategorized'}</Text>
+      <View style={styles.productFooter}>
+        <TouchableOpacity
+          style={styles.addToCartBtn}
+          onPress={() => onAddToCart(item)}
+          activeOpacity={0.7}
+        >
+          <Plus color="#FFF" size={isSmallScreen ? 16 : 18} strokeWidth={2.5} />
+        </TouchableOpacity>
+      </View>
+    </View>
+  </View>
+), (prevProps, nextProps) => {
+  // Custom comparison function for better memoization
+  return prevProps.item.productId === nextProps.item.productId &&
+         prevProps.isInCart === nextProps.isInCart;
+});
+ProductCardGrid.displayName = 'ProductCardGrid';
+
+const ProductCardList = memo(({ item, isInCart, onAddToCart }: { item: any; isInCart: boolean; onAddToCart: (item: any) => void }) => (
+  <View style={[styles.productCardList, isInCart && styles.productCardListInCart]}>
+    <View style={styles.productImagePlaceholderList}>
+      <Text style={{ fontSize: isSmallScreen ? 36 : 40 }}>📦</Text>
+    </View>
+    <View style={styles.productInfoList}>
+      <Text style={styles.productNameList} numberOfLines={2}>{item.name}</Text>
+      <Text style={styles.productCategoryList} numberOfLines={1}>
+        {item.category || 'Uncategorized'} {item.sku && `• ${item.sku}`}
+      </Text>
+    </View>
+    <TouchableOpacity 
+      style={[styles.addToCartBtnList, item.status === 'out_of_stock' && styles.addToCartBtnDisabled]}
+      onPress={() => onAddToCart(item)}
+      disabled={item.status === 'out_of_stock'}
+      activeOpacity={0.7}
+    >
+      <Plus color="#FFF" size={isSmallScreen ? 18 : 20} strokeWidth={2.5} />
+    </TouchableOpacity>
+  </View>
+), (prevProps, nextProps) => {
+  // Custom comparison function for better memoization
+  return prevProps.item.productId === nextProps.item.productId &&
+         prevProps.isInCart === nextProps.isInCart &&
+         prevProps.item.status === nextProps.item.status;
+});
+ProductCardList.displayName = 'ProductCardList';
 
 const SelfCartSystem = () => {
   const navigation = useNavigation();
@@ -209,24 +264,43 @@ const SelfCartSystem = () => {
     }
   }, []);
 
+  // Memoize cart item IDs set for O(1) lookup instead of O(n) .some() calls
+  const cartItemIds = useMemo(() => {
+    return new Set(cartItems.map(item => item.productId || item.id));
+  }, [cartItems]);
+
   // Use useMemo to compute filtered products - only recalculates when searchQuery (debounced) changes
   const availableProducts = useMemo(() => {
     if (allProducts.length === 0) {
       return [];
     }
 
-    // Filter products using debounced searchQuery
+    const lowerSearchQuery = searchQuery.toLowerCase();
+    const hasSearch = searchQuery !== '';
+    
+    // Filter products using debounced searchQuery - optimize string operations
     let filtered = allProducts.filter(item => {
-      const matchesSearch = searchQuery === '' || 
-        item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (item.sku && item.sku.toLowerCase().includes(searchQuery.toLowerCase())) ||
-        (item.category && item.category.toLowerCase().includes(searchQuery.toLowerCase()));
-      const matchesCategory = selectedCategory === 'All' || item.category === selectedCategory;
-      const matchesStatus = selectedStatus === 'All' || 
-        (selectedStatus === 'In Stock' && item.status === 'in_stock') ||
-        (selectedStatus === 'Low Stock' && item.status === 'low_stock') ||
-        (selectedStatus === 'Out of Stock' && item.status === 'out_of_stock');
-      return matchesSearch && matchesCategory && matchesStatus;
+      if (hasSearch) {
+        const matchesSearch = 
+          item.name.toLowerCase().includes(lowerSearchQuery) ||
+          (item.sku && item.sku.toLowerCase().includes(lowerSearchQuery)) ||
+          (item.category && item.category.toLowerCase().includes(lowerSearchQuery));
+        if (!matchesSearch) return false;
+      }
+      
+      if (selectedCategory !== 'All' && item.category !== selectedCategory) {
+        return false;
+      }
+      
+      if (selectedStatus !== 'All') {
+        const statusMatch = 
+          (selectedStatus === 'In Stock' && item.status === 'in_stock') ||
+          (selectedStatus === 'Low Stock' && item.status === 'low_stock') ||
+          (selectedStatus === 'Out of Stock' && item.status === 'out_of_stock');
+        if (!statusMatch) return false;
+      }
+      
+      return true;
     });
 
     // Apply infinite scroll - show items up to itemsToShow
@@ -578,42 +652,52 @@ const SelfCartSystem = () => {
     }
   };
 
-  // Track scroll position for cart screen and handle infinite scroll
+  // Memoize total filtered count to avoid recalculating on every scroll
+  const totalFilteredCount = useMemo(() => {
+    if (allProducts.length === 0) return 0;
+    
+    const lowerSearchQuery = searchQuery.toLowerCase();
+    const hasSearch = searchQuery !== '';
+    
+    return allProducts.filter(item => {
+      if (hasSearch) {
+        const matchesSearch = 
+          item.name.toLowerCase().includes(lowerSearchQuery) ||
+          (item.sku && item.sku.toLowerCase().includes(lowerSearchQuery)) ||
+          (item.category && item.category.toLowerCase().includes(lowerSearchQuery));
+        if (!matchesSearch) return false;
+      }
+      if (selectedCategory !== 'All' && item.category !== selectedCategory) return false;
+      if (selectedStatus !== 'All') {
+        const statusMatch = 
+          (selectedStatus === 'In Stock' && item.status === 'in_stock') ||
+          (selectedStatus === 'Low Stock' && item.status === 'low_stock') ||
+          (selectedStatus === 'Out of Stock' && item.status === 'out_of_stock');
+        if (!statusMatch) return false;
+      }
+      return true;
+    }).length;
+  }, [allProducts, searchQuery, selectedCategory, selectedStatus]);
+
+  // Track scroll position for cart screen and handle infinite scroll - optimized
   const handleScroll = useCallback((event: any) => {
     if (!isAddingToCartRef.current) {
       scrollPositionRef.current = event.nativeEvent.contentOffset.y;
       
       // Infinite scroll: detect when near bottom
       const { layoutMeasurement, contentOffset, contentSize } = event.nativeEvent;
-      const paddingToBottom = 200; // Trigger 200px before bottom
+      const paddingToBottom = 200;
       const isNearBottom = layoutMeasurement.height + contentOffset.y >= contentSize.height - paddingToBottom;
       
-      if (isNearBottom && !isLoadingMoreRef.current) {
-        // Calculate filtered products count
-        const filteredProducts = allProducts.filter(item => {
-          const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            (item.sku && item.sku.toLowerCase().includes(searchQuery.toLowerCase())) ||
-            (item.category && item.category.toLowerCase().includes(searchQuery.toLowerCase()));
-          const matchesCategory = selectedCategory === 'All' || item.category === selectedCategory;
-          const matchesStatus = selectedStatus === 'All' || 
-            (selectedStatus === 'In Stock' && item.status === 'in_stock') ||
-            (selectedStatus === 'Low Stock' && item.status === 'low_stock') ||
-            (selectedStatus === 'Out of Stock' && item.status === 'out_of_stock');
-          return matchesSearch && matchesCategory && matchesStatus;
-        });
-        
-        // Load more if there are more items to show
-        if (itemsToShow < filteredProducts.length) {
-          // Save scroll position before loading more
-          isLoadingMoreRef.current = true;
-          scrollOffsetBeforeLoadRef.current = contentOffset.y;
-          setItemsToShow(prev => Math.min(prev + ITEMS_INCREMENT, filteredProducts.length));
-        }
+      if (isNearBottom && !isLoadingMoreRef.current && itemsToShow < totalFilteredCount) {
+        isLoadingMoreRef.current = true;
+        scrollOffsetBeforeLoadRef.current = contentOffset.y;
+        setItemsToShow(prev => Math.min(prev + ITEMS_INCREMENT, totalFilteredCount));
       }
     }
-  }, [allProducts, searchQuery, selectedCategory, selectedStatus, itemsToShow]);
+  }, [itemsToShow, totalFilteredCount]);
 
-  const addToCart = async (item: any) => {
+  const addToCart = useCallback(async (item: any) => {
     if (!user?._id || !store?._id) {
       Alert.alert('Error', 'Please log in and ensure you have a store set up.');
       return;
@@ -755,16 +839,6 @@ const SelfCartSystem = () => {
         }
         isAddingToCartRef.current = false;
       }, 50);
-      // Restore scroll position after state update
-      setTimeout(() => {
-        if (scrollViewRef.current && savedScrollY > 0) {
-          scrollViewRef.current.scrollTo({
-            y: savedScrollY,
-            animated: false
-          });
-        }
-        isAddingToCartRef.current = false;
-      }, 50);
     } catch (err: any) {
       console.error('[Cart] Error in addToCart:', err);
       const errorMessage = err?.response?.data?.message || err?.message || 'Failed to add item to cart';
@@ -789,7 +863,7 @@ const SelfCartSystem = () => {
         isAddingToCartRef.current = false;
       }, 50);
     }
-  };
+  }, [user?._id, store?._id, cartItems, currentCartId, feedback, saveCartToStorage]);
 
   const updateCartQuantity = async (productId: string, delta: number) => {
     setError(null);
@@ -1848,7 +1922,7 @@ const SelfCartSystem = () => {
         contentContainerStyle={styles.scrollContentContainer}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="none"
-        removeClippedSubviews={false}
+        removeClippedSubviews={true}
         onScroll={handleScroll}
         scrollEventThrottle={16}
         onContentSizeChange={handleContentSizeChange}
@@ -1891,67 +1965,31 @@ const SelfCartSystem = () => {
             </View>
           ) : (
             <>
-              {/* Grid View - Enhanced styling */}
+              {/* Grid View - Enhanced styling with memoized components */}
               {viewMode === 'grid' && (
                 <View style={styles.catalogGrid}>
-                  {availableProducts.map(item => {
-                    const isInCart = cartItems.some(cartItem => cartItem.productId === item.productId || cartItem.productId === item.id);
-                    return (
-                    <View key={item.productId || item.id} style={[styles.productCardGrid, isInCart && styles.productCardGridInCart]}>
-                      <View style={styles.productImagePlaceholder}>
-                        <Text style={{ fontSize: isSmallScreen ? 40 : 48 }}>📦</Text>
-                      </View>
-                      <View style={styles.productInfo}>
-                        <Text style={styles.productName} numberOfLines={2}>{item.name}</Text>
-                        <Text style={styles.productCategory}>{item.category || 'Uncategorized'}</Text>
-                        <View style={styles.productFooter}>
-                          {/* <View style={styles.productPriceContainer}>
-                            <Text style={styles.productPrice}>${item.price || 0}</Text>
-                          </View> */}
-                          <TouchableOpacity
-                            style={styles.addToCartBtn}
-                            onPress={() => addToCart(item)}
-                            activeOpacity={0.7}
-                          >
-                            <Plus color="#FFF" size={isSmallScreen ? 16 : 18} strokeWidth={2.5} />
-                          </TouchableOpacity>
-                        </View>
-                      </View>
-                    </View>
-                    );
-                  })}
+                  {availableProducts.map(item => (
+                    <ProductCardGrid
+                      key={item.productId || item.id}
+                      item={item}
+                      isInCart={cartItemIds.has(item.productId) || cartItemIds.has(item.id)}
+                      onAddToCart={addToCart}
+                    />
+                  ))}
                 </View>
               )}
               
-              {/* List View - Enhanced styling */}
+              {/* List View - Enhanced styling with memoized components */}
               {viewMode === 'list' && (
                 <View style={styles.catalogList}>
-                  {availableProducts.map(item => {
-                    const isInCart = cartItems.some(cartItem => cartItem.productId === item.productId || cartItem.productId === item.id);
-                    return (
-                    <View key={item.productId || item.id} style={[styles.productCardList, isInCart && styles.productCardListInCart]}>
-                      <View style={styles.productImagePlaceholderList}>
-                        <Text style={{ fontSize: isSmallScreen ? 36 : 40 }}>📦</Text>
-                      </View>
-                      <View style={styles.productInfoList}>
-                        <Text style={styles.productNameList} numberOfLines={2}>{item.name}</Text>
-                        <Text style={styles.productCategoryList} numberOfLines={1}>
-                          {item.category || 'Uncategorized'} {item.sku && `• ${item.sku}`}
-                        </Text>
-                        {/* <Text style={styles.productPriceList}>${item.price || 0}</Text> */}
-                      </View>
-                      
-                      <TouchableOpacity 
-                        style={[styles.addToCartBtnList, item.status === 'out_of_stock' && styles.addToCartBtnDisabled]}
-                        onPress={() => addToCart(item)}
-                        disabled={item.status === 'out_of_stock'}
-                        activeOpacity={0.7}
-                      >
-                        <Plus color="#FFF" size={isSmallScreen ? 18 : 20} strokeWidth={2.5} />
-                      </TouchableOpacity>
-                    </View>
-                    );
-                  })}
+                  {availableProducts.map(item => (
+                    <ProductCardList
+                      key={item.productId || item.id}
+                      item={item}
+                      isInCart={cartItemIds.has(item.productId) || cartItemIds.has(item.id)}
+                      onAddToCart={addToCart}
+                    />
+                  ))}
                 </View>
               )}
             </>

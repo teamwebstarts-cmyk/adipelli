@@ -43,7 +43,7 @@ export class Inventory {
     if (!storeId) return undefined;
     try {
       const url = `${this.mountPath}/store/${encodeURIComponent(storeId)}`;
-      const res = await apiWithoutAuth.get(url);
+      const res = await apiWithAuth.get(url);
       // attempt to return res.data if present
       return res?.data ?? res;
     } catch (err) {

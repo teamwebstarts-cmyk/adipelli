@@ -1,430 +1,289 @@
-import { StyleSheet,Dimensions } from "react-native";
-const { width } = Dimensions.get('window');
+import { StyleSheet, Dimensions, Platform } from "react-native";
+const { width, height } = Dimensions.get('window');
 
 export const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: '#F8FAFC', // Slate 50
   },
   scrollContent: {
-    paddingBottom: 20,
+    flexGrow: 1,
+    paddingBottom: 40,
   },
-  header: {
-    paddingTop: 50,
-    paddingBottom: 24,
+
+  // --- HEADER GRADIENT (Purple Top) ---
+  headerGradient: {
+    width: '100%',
+    paddingTop: Platform.OS === 'ios' ? 60 : 50,
+    paddingBottom: 40,
     paddingHorizontal: 20,
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
+    zIndex: 0,
   },
-  headerContent: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-  },
-  backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerCenter: {
-    flex: 1,
-    alignItems: 'center',
-    paddingHorizontal: 16,
-  },
-  headerTitle: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    letterSpacing: -0.5,
-    marginBottom: 4,
-  },
-  headerSubtitle: {
-    fontSize: 13,
-    color: 'rgba(255, 255, 255, 0.85)',
-    fontWeight: '500',
-  },
-  headerSpacer: {
-    width: 44,
-  },
-  storeCard: {
-    marginHorizontal: 20,
-    marginTop: 20,
-    marginBottom: 20,
-    borderRadius: 16,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(139, 92, 246, 0.15)',
-  },
-  storeGradient: {
-    padding: 16,
-  },
-  storeContent: {
+
+  // --- NAV BAR (Inside Gradient) ---
+  navBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  storeName: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#111827',
-    marginBottom: 6,
-  },
-  storeMetrics: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  metricItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  metricText: {
-    fontSize: 12,
-    color: '#6B7280',
-    fontWeight: '500',
-    marginLeft: 4,
-  },
-  metricDivider: {
-    width: 3,
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: '#D1D5DB',
-    marginHorizontal: 8,
-  },
-  statusContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#ECFDF5',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 12,
-  },
-  statusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#10B981',
-    marginRight: 6,
-  },
-  statusText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#059669',
-  },
-  heroSection: {
-    marginHorizontal: 20,
-    marginBottom: 24,
-    borderRadius: 24,
-    overflow: 'hidden',
-    elevation: 8,
-    shadowColor: '#8B5CF6',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-  },
-  heroGradient: {
-    padding: 40,
-  },
-  heroInner: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  floatingBadge: {
-    position: 'absolute',
-    top: -15,
-    right: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.98)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-  },
-  badgeDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#10B981',
-    marginRight: 6,
-  },
-  badgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#059669',
-  },
-  discountBadge: {
-    position: 'absolute',
-    top: -15,
-    left: 0,
-    backgroundColor: '#EF4444',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-  },
-  discountText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  infoSection: {
-    paddingHorizontal: 20,
-  },
-  topMeta: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  categoryBadge: {
-    backgroundColor: '#EDE9FE',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  categoryText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#7C3AED',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  skuText: {
-    fontSize: 12,
-    color: '#9CA3AF',
-    fontWeight: '500',
-  },
-  titleSection: {
-    marginBottom: 12,
-  },
-  productTitle: {
-    fontSize: 26,
-    fontWeight: '800',
-    color: '#111827',
-    marginBottom: 4,
-    letterSpacing: -0.5,
-  },
-  brandText: {
-    fontSize: 14,
-    color: '#6B7280',
-    fontWeight: '500',
-  },
-  ratingContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 20,
-    flexWrap: 'wrap',
-  },
-  ratingBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFBEB',
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: 8,
-    marginRight: 8,
-    borderWidth: 1,
-    borderColor: '#FEF3C7',
-  },
-  ratingValue: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#92400E',
-    marginLeft: 4,
-  },
-  ratingReviews: {
-    fontSize: 12,
-    color: '#9CA3AF',
-    fontWeight: '500',
-    marginRight: 8,
-  },
-  stockBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#ECFDF5',
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: 8,
-    gap: 4,
-  },
-  stockText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#059669',
-    marginLeft: 4,
-  },
-  priceCard: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 18,
-    borderRadius: 16,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-  },
-  priceLabel: {
-    fontSize: 11,
-    color: '#6B7280',
-    fontWeight: '600',
-    marginBottom: 4,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  priceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  priceValue: {
-    fontSize: 32,
-    fontWeight: '800',
-    color: '#8B5CF6',
-    letterSpacing: -1,
-  },
-  originalPrice: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#9CA3AF',
-    textDecorationLine: 'line-through',
-  },
-  savingsBox: {
-    backgroundColor: '#ECFDF5',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-  },
-  savingsText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#059669',
-  },
-  infoRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 24,
-  },
-  infoCard: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-    padding: 16,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-  },
-  infoLabel: {
-    fontSize: 11,
-    color: '#6B7280',
-    fontWeight: '600',
-    marginBottom: 6,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  infoValue: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#111827',
-  },
-  section: {
-    marginBottom: 28,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#111827',
-    marginBottom: 14,
-    letterSpacing: -0.3,
-  },
-  descriptionBox: {
-    backgroundColor: '#FFFFFF',
-    padding: 16,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-  },
-  description: {
-    fontSize: 14,
-    color: '#4B5563',
-    lineHeight: 22,
-    fontWeight: '400',
-  },
-  specsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  specCard: {
-    width: (width - 52) / 2,
-    backgroundColor: '#FFFFFF',
-    padding: 16,
-    borderRadius: 16,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-  },
-  specIconBox: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#F5F3FF',
-    alignItems: 'center',
-    justifyContent: 'center',
     marginBottom: 10,
   },
-  specValue: {
-    fontSize: 18,
+  navButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.2)', // Glass effect
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  // --- MAIN CONTENT CARD (Matches Station Profile) ---
+  headerContainer: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    marginHorizontal: 20,
+    marginTop: -30, // Overlap effect
+    padding: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 4,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+    marginBottom: 24,
+  },
+
+  // Product Image inside the card
+  prodImageContainer: {
+    width: '100%',
+    height: 180, // Reduced from 250
+    backgroundColor: '#F8FAFC',
+    borderRadius: 14,
+    marginBottom: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  prodImage: {
+    width: '100%',
+    height: '100%',
+    resizeMode: 'contain',
+  },
+
+  // --- MAIN CONTENT START ---
+  // --- MAIN CONTENT START ---
+  mainContent: {
+    flex: 1,
+    // marginTop removed as we use headerContainer
+    backgroundColor: 'transparent',
+    paddingHorizontal: 20,
+    paddingBottom: 40,
+  },
+
+  // --- HEAD (Title/Price) ---
+  headerSection: {
+    marginBottom: 24,
+  },
+  headerTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  categoryTag: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  categoryTagText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#64748B',
+    textTransform: 'uppercase',
+  },
+  ratingBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  ratingText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#475569',
+  },
+
+  title: {
+    fontSize: 24,
     fontWeight: '800',
-    color: '#111827',
+    color: '#1E293B',
+    lineHeight: 32,
+    marginBottom: 12,
+  },
+
+  stockRow: {
+    marginTop: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  stockTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#DCFCE7', // Green 100
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    gap: 4,
+    alignSelf: 'flex-start', // Ensure it doesn't stretch
+  },
+  stockTagText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#166534',
+  },
+  stockTagOut: {
+    backgroundColor: '#FEE2E2',
+  },
+  stockTagOutText: {
+    color: '#991B1B',
+  },
+
+  // --- STORE CARD (Redesigned) ---
+  storeCard: {
+    flexDirection: 'row',
+    alignItems: 'center', // Can align-items: 'flex-start' if needed for very tall content, but center usually looks balanced with icon
+    backgroundColor: '#FFFFFF',
+    padding: 16,
+    borderRadius: 20,
+    marginBottom: 24,
+    // Add Shadow/Elevation
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(124, 58, 237, 0.1)', // Subtle purple border
+    minHeight: 90, // Increased height as requested
+  },
+  storeIconBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: '#F5F3FF', // Light purple bg
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 16,
+    borderWidth: 1,
+    borderColor: '#EDE9FE',
+  },
+  storeInfoColumn: {
+    flex: 1,
+    marginRight: 8,
+  },
+  storeNameLabel: {
+    fontSize: 12,
+    color: '#64748B',
+    fontWeight: '600',
     marginBottom: 4,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  storeNameValue: {
+    fontSize: 18, // Increased font size
+    fontWeight: '800',
+    color: '#1E293B',
+    marginBottom: 8,
+    lineHeight: 24, // Better line height for wrapping
+  },
+  storeMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap', // Allow wrapping if tags get too long
+    gap: 12,
+  },
+  storeMetaItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#F8FAFC',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  storeMetaText: {
+    fontSize: 12,
+    color: '#475569',
+    fontWeight: '600',
+  },
+
+  // --- SECTIONS ---
+  section: {
+    marginBottom: 24,
+  },
+  sectionHeader: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#1E293B',
+    marginBottom: 12,
+  },
+  descriptionText: {
+    fontSize: 14,
+    lineHeight: 24,
+    color: '#475569',
+  },
+
+  // --- SPECS SCROLL ---
+  specsScroll: {
+    gap: 12,
+    paddingRight: 20,
+  },
+  specItem: {
+    width: 100,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+    alignItems: 'center',
+  },
+  specIcon: {
+    marginBottom: 8,
   },
   specLabel: {
     fontSize: 11,
-    color: '#6B7280',
-    fontWeight: '600',
+    color: '#94A3B8',
+    marginBottom: 2,
     textAlign: 'center',
   },
-  featuresContainer: {
-    gap: 10,
+  specValue: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#334155',
+    textAlign: 'center',
   },
-  featureItem: {
+
+  // --- FEATURES LIST ---
+  featureRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
+    alignItems: 'flex-start', // Top align for multiline
+    marginBottom: 10,
   },
-  featureIcon: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: '#8B5CF6',
-    alignItems: 'center',
-    justifyContent: 'center',
+  featureBullet: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#7C3AED',
+    marginTop: 7,
     marginRight: 10,
   },
   featureText: {
     fontSize: 14,
-    fontWeight: '600',
-    color: '#374151',
+    color: '#475569',
     flex: 1,
+    lineHeight: 20,
   },
-  bottomSpacer: {
-    height: 20,
-  },
+
+
 });

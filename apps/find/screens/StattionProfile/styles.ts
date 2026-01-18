@@ -1,515 +1,392 @@
-import { StyleSheet, Platform } from "react-native";
+import { StyleSheet, Platform, Dimensions } from "react-native";
+
+const { width, height } = Dimensions.get("window");
+const CARD_WIDTH = (width - 48 - 12) / 2; // (Screen - Padding - Gap) / 2
 
 export const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F5F5F5',
+    backgroundColor: '#F8FAFC', // Overall background matches "slate-50"
   },
-  scrollView: {
+  loadingContainer: {
     flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#fff',
   },
-  scrollContent: {
-    paddingBottom: 20,
-  },
-  headerContainer: {
-    height: 280,
-    position: 'relative',
-  },
-  headerImage: {
-    width: '100%',
-    height: '100%',
-  },
+
+
+
+  // --- INTERNAL REFERENCE HEADER (Status 7.1 "Purple Top") ---
   headerGradient: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: 0,
-    bottom: 0,
+    width: width, // Explicit screen width to prevent shrinking
+    paddingTop: Platform.OS === 'ios' ? 60 : 50,
+    paddingBottom: 40,
+    paddingHorizontal: 20,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
+    zIndex: 0,
   },
-  headerContent: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: 0,
-    bottom: 0,
-  },
-  headerTop: {
+
+  // Nav Bar (Now inside Gradient)
+  navBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 50,
+    marginBottom: 10,
   },
-  headerButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.3)',
+  navButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.2)', // Glass effect
     alignItems: 'center',
     justifyContent: 'center',
-    backdropFilter: 'blur(10px)',
   },
-  stationCard: {
-    backgroundColor: '#fff',
-    marginHorizontal: 16,
-    marginTop: -30,
-    padding: 20,
-    borderRadius: 24,
-    shadowColor: '#000',
+
+  // Header Card (Overlaps the gradient)
+  headerContainer: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    marginHorizontal: 20,
+    marginTop: -30, // Overlap effect
+    marginBottom: 24,
+    padding: 16,
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 5,
+    shadowRadius: 10,
+    elevation: 4,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
   },
-  stationHeader: {
+
+  // Status Badges
+  statusBadgeOpen: {
+    backgroundColor: '#DCFCE7',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 100,
+  },
+  statusTextOpen: {
+    color: '#15803D',
+    fontSize: 11,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+  },
+  statusBadgeClosed: {
+    backgroundColor: '#FEE2E2',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 100,
+  },
+  statusTextClosed: {
+    color: '#B91C1C',
+    fontSize: 11,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+  },
+
+  // Header Top: Name & Address
+  headerTopSection: {
+    marginBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+    paddingBottom: 16,
+  },
+  stationTitle: {
+    fontSize: 20, // Matches Product Title
+    fontWeight: '700',
+    color: '#1E293B',
+    marginBottom: 4,
+  },
+  stationAddress: {
+    fontSize: 13,
+    color: '#64748B',
+    marginBottom: 12,
+    lineHeight: 18,
+  },
+
+  // Metrics Row (Like ProductStationCard)
+  metricsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#F8FAFC",
+    padding: 10,
+    borderRadius: 12,
     marginBottom: 16,
   },
-  stationTitleRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  stationName: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: '#1A1A1A',
-  },
-  openBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#E8F5E9',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-    gap: 6,
-  },
-  openDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#4CAF50',
-  },
-  openText: {
-    color: '#4CAF50',
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  statsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 16,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: '#F0F0F0',
-  },
-  statItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  metricItem: {
+    flexDirection: "row",
+    alignItems: "center",
     gap: 6,
     flex: 1,
     justifyContent: 'center',
   },
-  statText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#1A1A1A',
-  },
-  statSubtext: {
+  metricText: {
     fontSize: 12,
-    color: '#999',
+    fontWeight: "600",
+    color: "#475569",
   },
-  statDivider: {
+  metricDivider: {
     width: 1,
-    height: 24,
-    backgroundColor: '#E0E0E0',
+    height: 16,
+    backgroundColor: "#CBD5E1",
+    marginHorizontal: 8,
   },
-  addressRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 16,
-  },
-  addressText: {
-    flex: 1,
-    fontSize: 14,
-    color: '#666',
-  },
-  buttonRow: {
+
+  // Actions Row (Dashboard Style)
+  actionRow: {
     flexDirection: 'row',
     gap: 12,
   },
-  directionButton: {
+  actionBtn: {
     flex: 1,
-    borderRadius: 16,
-    overflow: 'hidden',
-  },
-  reviewsButton: {
-    flex: 1,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderColor: '#8B5CF6',
-    overflow: 'hidden',
-  },
-  reviewsButtonContent: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 14,
-  },
-  reviewsButtonText: {
-    color: '#8B5CF6',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  gradientButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 16,
-  },
-  directionText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  section: {
-    backgroundColor: '#fff',
-    marginHorizontal: 16,
-    marginTop: 16,
-    padding: 20,
-    borderRadius: 24,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#1A1A1A',
-  },
-  itemCount: {
-    fontSize: 14,
-    color: '#999',
-    fontWeight: '600',
-  },
-  searchContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F8F8F8',
-    borderRadius: 16,
-    paddingHorizontal: 16,
+    backgroundColor: '#F3E8FF', // Light Purple
     paddingVertical: 12,
-    marginBottom: 16,
-    gap: 10,
+    borderRadius: 12,
+    gap: 8,
+  },
+  actionBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#7C3AED', // Brand Purple
+  },
+  actionBtnSecondary: {
+    backgroundColor: '#F1F5F9',
+  },
+  actionBtnTextSecondary: {
+    color: '#475569',
+  },
+
+  // --- SEARCH SECTION (Clean) ---
+  searchContainer: {
+    paddingHorizontal: 20,
+    marginBottom: 20,
+  },
+  searchHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  searchBar: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    height: 48,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    gap: 12,
+  },
+  viewToggleBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  viewToggleBtnActive: {
+    backgroundColor: '#F3E8FF',
+    borderColor: '#7C3AED',
   },
   searchInput: {
     flex: 1,
-    fontSize: 15,
-    color: '#1A1A1A',
-  },
-  categoryScroll: {
-    marginBottom: 16,
-  },
-  categoryChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 20,
-    backgroundColor: '#F5F3FF',
-    marginRight: 10,
-  },
-  categoryChipActive: {
-    backgroundColor: '#8B5CF6',
-  },
-  categoryText: {
     fontSize: 14,
-    fontWeight: '600',
-    color: '#8B5CF6',
+    color: '#0F172A',
   },
-  categoryTextActive: {
-    color: '#fff',
+
+  // --- CATEGORIES (Pills) ---
+  tabScroll: {
+    paddingHorizontal: 20,
+    paddingBottom: 20,
   },
-  tabContainer: {
-    flexDirection: 'row',
-    backgroundColor: '#F8F8F8',
-    borderRadius: 16,
-    padding: 4,
-    marginBottom: 20,
+  tabItem: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: '#FFFFFF',
+    marginRight: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 2,
+    elevation: 1,
   },
-  tab: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 12,
-    borderRadius: 12,
-    gap: 6,
-  },
-  activeTab: {
-    backgroundColor: '#8B5CF6',
+  tabItemSelected: {
+    backgroundColor: '#7C3AED',
+    borderColor: '#7C3AED',
   },
   tabText: {
     fontSize: 13,
-    color: '#666',
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  tabTextSelected: {
+    color: '#FFFFFF',
+  },
+
+  // --- PRODUCT GRID (Matches Dashboard Card) ---
+  sectionTitle: {
+    fontSize: 18,
     fontWeight: '700',
+    color: '#0F172A',
+    marginHorizontal: 20,
+    marginBottom: 16,
+    marginTop: 10,
   },
-  activeTabText: {
-    color: '#fff',
+
+  productsGrid: {
+    paddingBottom: 40,
   },
-  countBadge: {
-    backgroundColor: '#E0E0E0',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 10,
-    minWidth: 24,
-    alignItems: 'center',
-  },
-  countBadgeActive: {
-    backgroundColor: 'rgba(255,255,255,0.3)',
-  },
-  countText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#666',
-  },
-  countTextActive: {
-    color: '#fff',
-  },
-  itemsList: {
-    gap: 12,
-  },
-  itemCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FAFAFA',
-    borderRadius: 16,
+  // Ensure productCard matches styles.productStationCard from dashboard
+  productCard: {
+    width: CARD_WIDTH,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    marginBottom: 16,
     padding: 12,
-    gap: 12,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    elevation: 3,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
   },
-  itemIconContainer: {
-    width: 60,
-    height: 60,
-    borderRadius: 16,
-    backgroundColor: '#F5F3FF',
+  prodImageContainer: {
+    width: '100%',
+    height: 120,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 14,
+    marginBottom: 12,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
-  itemIcon: {
-    fontSize: 32,
+  prodImage: {
+    width: '100%',
+    height: '100%',
+    resizeMode: 'contain',
   },
-  itemDetails: {
-    flex: 1,
+  prodTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1E293B',
+    marginBottom: 6,
+    lineHeight: 20,
   },
-  itemName: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#1A1A1A',
-    marginBottom: 4,
-  },
-  itemPrice: {
-    fontSize: 15,
-    color: '#8B5CF6',
-    fontWeight: '700',
-  },
-  stockBadge: {
+  prodMeta: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
+    justifyContent: 'space-between',
   },
   stockDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
   },
-  stockText: {
-    fontSize: 13,
-    fontWeight: '700',
+  stockLabel: {
+    fontSize: 11,
+    fontWeight: '500',
   },
-  emptyState: {
-    alignItems: 'center',
-    paddingVertical: 40,
-  },
-  emptyText: {
-    marginTop: 12,
-    fontSize: 15,
-    color: '#999',
-  },
-  bottomSpacer: {
-    height: 20,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    justifyContent: 'flex-end',
-  },
-  modalBackdrop: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
-  mapModal: {
-    backgroundColor: '#fff',
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
-    padding: 24,
-    paddingTop: 12,
-    maxHeight: '80%',
-  },
-  reviewsModal: {
-    backgroundColor: '#fff',
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
-    padding: 24,
-    paddingTop: 12,
-    maxHeight: '85%',
-  },
-  modalHandle: {
-    width: 40,
-    height: 4,
-    backgroundColor: '#E0E0E0',
-    borderRadius: 2,
+
+  // --- PRODUCT LIST VIEW ---
+  productListCard: {
+    width: width * 0.9, // 90% of screen width
     alignSelf: 'center',
-    marginBottom: 20,
-  },
-  mapHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 24,
-  },
-  mapTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#1A1A1A',
-  },
-  mapPlaceholder: {
-    height: 280,
-    backgroundColor: '#F5F3FF',
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 24,
-  },
-  mapPlaceholderText: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#8B5CF6',
-    marginTop: 16,
-  },
-  mapAddress: {
-    fontSize: 14,
-    color: '#666',
-    marginTop: 8,
-    textAlign: 'center',
-    paddingHorizontal: 40,
-  },
-  openMapsButton: {
-    borderRadius: 16,
-    overflow: 'hidden',
-  },
-  openMapsText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  reviewsModalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 24,
-  },
-  reviewsModalTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#1A1A1A',
-    marginBottom: 16,
-  },
-  reviewsRatingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-  },
-  largeRating: {
-    fontSize: 48,
-    fontWeight: '800',
-    color: '#1A1A1A',
-  },
-  ratingDetails: {
-    justifyContent: 'center',
-  },
-  starsContainer: {
-    flexDirection: 'row',
-    gap: 2,
-  },
-  reviewsCount: {
-    fontSize: 13,
-    color: '#999',
-    marginTop: 4,
-  },
-  reviewsModalList: {
-    paddingBottom: 20,
-  },
-  reviewModalCard: {
-    padding: 16,
-    backgroundColor: '#FAFAFA',
+    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     marginBottom: 12,
+    padding: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
   },
-  reviewHeader: {
+  prodListImageContainer: {
+    width: 70, // Slightly reduced image size
+    height: 70,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    marginRight: 16,
+  },
+  prodListContent: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  prodListTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#1E293B',
+    marginBottom: 8,
+    lineHeight: 22,
+  },
+
+  // --- MODAL ---
+  modalContainer: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0,0,0,0.5)',
+  },
+  modalContent: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    padding: 24,
+    height: '80%',
+  },
+  modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 10,
+    alignItems: 'center',
+    marginBottom: 24,
   },
-  reviewerInfo: {
+  modalTitle: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  reviewCard: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 16,
+  },
+  reviewerRow: {
     flexDirection: 'row',
-    gap: 10,
-    flex: 1,
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 8,
   },
-  avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#F5F3FF',
+  reviewerAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#E2E8F0',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarEmoji: {
-    fontSize: 24,
-  },
-  reviewerDetails: {
-    flex: 1,
-  },
-  reviewerName: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#1A1A1A',
-  },
-  reviewDate: {
-    fontSize: 12,
-    color: '#999',
-    marginTop: 2,
-  },
-  reviewComment: {
+  reviewText: {
     fontSize: 14,
-    color: '#666',
+    color: '#475569',
     lineHeight: 20,
-  },
-  itemSku: {
-    fontSize: 12,
-    color: "#94A3B8", // Subtle gray
-    marginTop: 4,
   },
 });

@@ -52,19 +52,30 @@ const StaticDecoration = () => {
   );
 };
 
+// API Services
+import { userService, authService } from "../../services";
+import { UserRole } from "@adipeli/shared-types/src/user";
+
 const AuthScreens = () => {
   const [screen, setScreen] = useState("login");
+
+  // Form State
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [otp, setOtp] = useState(["", "", "", ""]);
+
+  // UI State
+  const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [emailFocused, setEmailFocused] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
   const [nameFocused, setNameFocused] = useState(false);
+
   const otpRefs = [useRef(null), useRef(null), useRef(null), useRef(null)];
-  const navigation = useNavigation();
-  const handleOtpChange = (value, index) => {
+  const navigation = useNavigation<any>();
+
+  const handleOtpChange = (value: string, index: number) => {
     if (value.length <= 1 && /^\d*$/.test(value)) {
       const newOtp = [...otp];
       newOtp[index] = value;
@@ -76,15 +87,78 @@ const AuthScreens = () => {
     }
   };
 
-  const handleOtpKeyPress = (e, index) => {
+  const handleOtpKeyPress = (e: any, index: number) => {
     if (e.nativeEvent.key === "Backspace" && !otp[index] && index > 0) {
       otpRefs[index - 1].current?.focus();
     }
   };
 
-  const handleLogin = () => {
-    // Navigate to main app screen
-    navigation.navigate("AppTabs", { screen: "home" });
+  const handleLogin = async () => {
+    if (!email || !password) return alert("Please fill all fields");
+
+    setIsLoading(true);
+    try {
+      const res = await authService.authenticate("local", { email, password });
+      // Store token/user if needed, but for now assuming service handles session or just navigate
+      navigation.reset({ index: 0, routes: [{ name: "AppTabs" }] });
+    } catch (e: any) {
+      alert(e.message || "Login failed");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleSignUpInitiate = async () => {
+    if (!email || !password || !name) return alert("Please fill all fields");
+
+    setIsLoading(true);
+    try {
+      // Send verification code first
+      await userService.sendVerificationCode(email);
+      setScreen("otp");
+    } catch (e: any) {
+      alert(e.message || "Failed to send code");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleVerifyAndRegister = async () => {
+    const otpCode = otp.join("");
+    if (otpCode.length !== 4) return alert("Enter full code");
+
+    setIsLoading(true);
+    try {
+      // 1. Verify Code
+      // NOTE: Verify Email usually returns success but doesn't auto-register in all backends.
+      // We verify to ensure it's valid, then we register with 'emailVerified: true'.
+      // The backend *should* trust this if we just verified, OR we might need to rely on the backend session state.
+      // Based on user.ts logic: "emailVerified: true" in payload allows registration.
+      await userService.verifyEmail(email, otpCode);
+
+      // 2. Register User
+      const userDetails = {
+        email,
+        name,
+        // Using defaults for customer
+        role: UserRole.customer,
+        auth: { password },
+        emailVerified: true // CRITICAL: This bypasses the error
+      };
+
+      await userService.add(userDetails);
+
+      // 3. Auto Login
+      await authService.authenticate("local", { email, password });
+
+      navigation.reset({ index: 0, routes: [{ name: "AppTabs" }] });
+
+    } catch (e: any) {
+      console.error(e);
+      alert(e.response?.data?.message || e.message || "Registration failed");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   // Login Screen
@@ -186,6 +260,7 @@ const AuthScreens = () => {
               style={styles.primaryButton}
               onPress={handleLogin}
               activeOpacity={0.9}
+              disabled={isLoading}
             >
               <LinearGradient
                 colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
@@ -193,7 +268,11 @@ const AuthScreens = () => {
                 end={{ x: 1, y: 0 }}
                 style={styles.gradientButton}
               >
-                <Text style={styles.primaryButtonText}>Sign In</Text>
+                {isLoading ? (
+                  <ActivityIndicator color="white" />
+                ) : (
+                  <Text style={styles.primaryButtonText}>Sign In</Text>
+                )}
               </LinearGradient>
             </TouchableOpacity>
 
@@ -337,8 +416,9 @@ const AuthScreens = () => {
 
             <TouchableOpacity
               style={styles.primaryButton}
-              onPress={() => setScreen("otp")}
+              onPress={handleSignUpInitiate}
               activeOpacity={0.9}
+              disabled={isLoading}
             >
               <LinearGradient
                 colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
@@ -346,7 +426,11 @@ const AuthScreens = () => {
                 end={{ x: 1, y: 0 }}
                 style={styles.gradientButton}
               >
-                <Text style={styles.primaryButtonText}>Create Account</Text>
+                {isLoading ? (
+                  <ActivityIndicator color="white" />
+                ) : (
+                  <Text style={styles.primaryButtonText}>Create Account</Text>
+                )}
               </LinearGradient>
             </TouchableOpacity>
 
@@ -475,7 +559,7 @@ const AuthScreens = () => {
         <StaticDecoration />
         <TouchableOpacity
           style={styles.backButtonHeader}
-          onPress={() => setScreen("forgot")}
+          onPress={() => setScreen("signup")}
         >
           <Ionicons name="arrow-back" size={22} color="#8B5CF6" />
         </TouchableOpacity>
@@ -511,8 +595,9 @@ const AuthScreens = () => {
 
           <TouchableOpacity
             style={styles.primaryButton}
-            onPress={() => setScreen("login")}
+            onPress={handleVerifyAndRegister}
             activeOpacity={0.9}
+            disabled={isLoading}
           >
             <LinearGradient
               colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
@@ -520,13 +605,17 @@ const AuthScreens = () => {
               end={{ x: 1, y: 0 }}
               style={styles.gradientButton}
             >
-              <Text style={styles.primaryButtonText}>Verify</Text>
+              {isLoading ? (
+                <ActivityIndicator color="white" />
+              ) : (
+                <Text style={styles.primaryButtonText}>Verify & Register</Text>
+              )}
             </LinearGradient>
           </TouchableOpacity>
 
           <View style={styles.footer}>
             <Text style={styles.footerText}>Didn't receive code? </Text>
-            <TouchableOpacity>
+            <TouchableOpacity onPress={() => userService.sendVerificationCode(email)}>
               <Text style={styles.linkText}>Resend</Text>
             </TouchableOpacity>
           </View>

@@ -106,7 +106,7 @@ class Session {
 
 export const session = new Session();
 
-export const apiBaseUrl = "http://34.57.24.81:8000/api/v1";
+export const apiBaseUrl = "http://10.180.86.19:8000/api/v1";
 
 export function showErrorToast(
   errorCode: "403" | "500",

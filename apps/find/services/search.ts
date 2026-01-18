@@ -3,7 +3,7 @@ import { memoizeFind } from "./cache";
 import { IProduct } from "@adipeli/shared-types/src/product";
 import { IStore } from "@adipeli/shared-types/src/store";
 // NEW IMPORT: Required to fetch location automatically
-import * as Location from 'expo-location'; 
+import * as Location from 'expo-location';
 
 export type SuggestionTypes = "product" | "station" | "both";
 
@@ -31,7 +31,7 @@ export type StationSuggestion = {
   name: string;
   address?: any;
   location?: any;
-  distance?: string; 
+  distance?: string;
   time?: string;
   openNow?: boolean;
   rating?: number;
@@ -42,6 +42,7 @@ export type StationSuggestion = {
 export type SuggestResponse = {
   products: ProductSuggestion[] | IProduct[];
   stations: StationSuggestion[] | IStore[];
+  historyFirst?: any[];
 };
 
 export type InventoryByProductResponse = {
@@ -69,10 +70,10 @@ export type InventoryAvailabilityItem = {
   inStock?: boolean;
   price?: number | null;
   currency?: string;
-  distance?: string | null; 
-  time?: string | null;     
-  _distanceMeters?: number; 
-  _durationSeconds?: number; 
+  distance?: string | null;
+  time?: string | null;
+  _distanceMeters?: number;
+  _durationSeconds?: number;
   color?: string;
   rating?: { avg: number; count: number } | number;
   reviews?: number;
@@ -90,10 +91,10 @@ export class Search {
     this.mfind = memoizeFind<SuggestResponse>(this.mountPath);
   }
 
- /**
-   * Suggest products / stations / history
-   * MUST use apiWithAuth because history is user-based
-   */
+  /**
+    * Suggest products / stations / history
+    * MUST use apiWithAuth because history is user-based
+    */
   async suggest(req: SuggestRequest): Promise<any> {
     // IMPORTANT: allow empty q (for history)
     const params = new URLSearchParams();
@@ -140,25 +141,25 @@ export class Search {
         // Check permissions (fast check)
         const { status } = await Location.getForegroundPermissionsAsync();
         if (status === 'granted') {
-             // Get last known location (faster than current position)
-             let loc = await Location.getLastKnownPositionAsync({});
-             if (!loc) {
-                // Fallback to current position if last known is null
-                loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-             }
-             
-             if (loc) {
-                 lat = loc.coords.latitude;
-                 lng = loc.coords.longitude;
-             }
+          // Get last known location (faster than current position)
+          let loc = await Location.getLastKnownPositionAsync({});
+          if (!loc) {
+            // Fallback to current position if last known is null
+            loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+          }
+
+          if (loc) {
+            lat = loc.coords.latitude;
+            lng = loc.coords.longitude;
+          }
         } else {
-             // Request permission if not granted yet
-             const req = await Location.requestForegroundPermissionsAsync();
-             if (req.status === 'granted') {
-                 const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-                 lat = loc.coords.latitude;
-                 lng = loc.coords.longitude;
-             }
+          // Request permission if not granted yet
+          const req = await Location.requestForegroundPermissionsAsync();
+          if (req.status === 'granted') {
+            const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+            lat = loc.coords.latitude;
+            lng = loc.coords.longitude;
+          }
         }
       } catch (err) {
         console.warn("[SearchService] Location fetch failed, using fallback/null:", err);
@@ -168,8 +169,8 @@ export class Search {
     // Default Fallback (Indore/Dewas Area) for Development if location fails entirely
     // Remove this in Production if you want it to fail strictly
     if (!lat || !lng) {
-        lat = 22.7196; 
-        lng = 75.8577;
+      lat = 22.7196;
+      lng = 75.8577;
     }
 
     const query = new URLSearchParams();
@@ -182,15 +183,15 @@ export class Search {
       encodeURIComponent(productId) +
       (query.toString() ? `?${query.toString()}` : "");
 
-    const res = await apiWithoutAuth.get(url);
+    const res = await apiWithAuth.get(url);
 
     return res?.data?.data ?? res?.data ?? res;
   }
 
-    /**
-   * Record a search / click into user history (requires auth)
-   * payload: { term: string, type?: 'product'|'station'|'query', targetId?: string }
-   */
+  /**
+ * Record a search / click into user history (requires auth)
+ * payload: { term: string, type?: 'product'|'station'|'query', targetId?: string }
+ */
   async record(payload: { term: string; type?: "product" | "station" | "query"; targetId?: string }) {
     try {
       // use apiWithAuth so user token is included

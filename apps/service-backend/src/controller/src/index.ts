@@ -6,7 +6,7 @@ import { sendVerificationCode, verifyEmail } from "./emailVerification";
 
 import Authenticator from "../../middleware/src/authenticator";
 import { json } from "../../middleware/src/middlewareFactory";
-import { add as registerUser, router as userRouter } from "./user";
+import { add as registerUser, router as userRouter, resetPassword } from "./user";
 import { router as storeRouter } from "./store"; // Import store router
 import { router as productRouter } from "./product";
 import { router as inventoryRouter } from "./inventory";
@@ -17,6 +17,7 @@ import { router as adCampaignRouter } from "./adCampaign";
 import { router as eventRouter } from "./event";
 import { router as notificationRouter } from "./notification";
 import { router as categoryRouter } from "./category"; // Import category router
+import { router as favoriteRouter } from "./favorite"; // Import favorite router
 import { router as locationRouter } from "./location";
 import { router as uploadRouter } from "./upload"; // Import upload router
 import { setting } from "../../utils/src/setting";
@@ -43,6 +44,8 @@ console.log("[Route Registration] Registering /users/send-verification-code");
 router.post("/users/send-verification-code", json(sendVerificationCode));
 console.log("[Route Registration] Registering /users/verify-email");
 router.post("/users/verify-email", json(verifyEmail));
+console.log("[Route Registration] Registering /users/reset-password");
+router.post("/users/reset-password", json(resetPassword));
 
 // Test route to verify routing is working
 router.get("/users/test-email-route", (req, res) => {
@@ -53,9 +56,8 @@ router.get("/users/test-email-route", (req, res) => {
 router.post("/users", json(registerUser));
 
 // Apply authentication middleware to all protected routes
-// Apply authentication middleware to all protected routes
 if (!yesno(setting("authentication.disable"))) {
-    router.use(Authenticator);
+  router.use(Authenticator);
 }
 
 // Protected user management routes
@@ -92,6 +94,10 @@ router.use("/search", searchRouter);
 
 // Protected category management routes
 router.use("/categories", categoryRouter);  // Use category router
+
+// Protected favorite routes
+router.use("/favorites", favoriteRouter);
+
 
 
 router.use("/location", locationRouter);

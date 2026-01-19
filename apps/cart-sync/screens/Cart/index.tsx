@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useCallback, useEffect, useMemo, memo } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, StatusBar, Platform, ActivityIndicator, Alert, Modal, RefreshControl, AppState, AppStateStatus, Dimensions } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { Plus, Minus, ShoppingCart, Check, X, AlertCircle, ArrowLeft, Search, Package, Clock, Grid3x3, List, ChevronRight, TrendingUp, Filter } from 'lucide-react-native';
@@ -1170,7 +1170,7 @@ const SelfCartSystem = () => {
         addingToCartProductsRef.current.delete(productId);
       }, 50);
     }
-  }, [user?._id, store?._id, feedback, saveCartToStorage]);
+  };
 
   const updateCartQuantity = async (productId: string, delta: number) => {
     setError(null);

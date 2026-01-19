@@ -257,9 +257,11 @@ const SignIn = () => {
               }
             }, 200);
           }
-        } catch (createError: any) {
+        } catch (authError: any) {
+          console.error('Google backend auth error:', authError);
+          
           // If user already exists, check the error message
-          const errorMessage = createError?.response?.data?.message || createError?.message || '';
+          const errorMessage = authError?.response?.data?.message || authError?.message || '';
           
           if (errorMessage.toLowerCase().includes('already exists') || 
               (errorMessage.toLowerCase().includes('email') && 
@@ -269,14 +271,10 @@ const SignIn = () => {
             // In a production app, you'd want to check the authType and handle accordingly
             feedback.error("This email is already registered. If you signed up with Google before, please try again. Otherwise, please sign in with your email and password.");
           } else {
-            throw createError;
+            const finalErrorMessage = errorMessage || "Authentication failed";
+            feedback.error(`Sign in failed: ${finalErrorMessage}`);
           }
         }
-      } catch (authError: any) {
-        console.error('Google backend auth error:', authError);
-        const errorMessage = authError?.response?.data?.message || authError?.message || "Authentication failed";
-        feedback.error(`Sign in failed: ${errorMessage}`);
-      }
     } catch (err: any) {
       const errorMessage = err?.message || "Google sign in failed";
 

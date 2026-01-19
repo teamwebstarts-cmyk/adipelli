@@ -169,6 +169,8 @@ const SelfCartSystem = () => {
   const scrollViewRef = useRef<ScrollView>(null);
   const scrollPositionRef = useRef(0);
   const isAddingToCartRef = useRef(false);
+  const addingToCartProductsRef = useRef<Set<string>>(new Set()); // Track products being added
+  const currentCartIdRef = useRef<string | null>(null); // Track current cart ID to avoid stale closure
   const hasLoadedShoppingModeRef = useRef(false);
   const isLoadingCartRef = useRef(false);
   const lastSavedCartRef = useRef<string>('');
@@ -496,6 +498,12 @@ const SelfCartSystem = () => {
   }, [user?._id, store?._id]);
 
   // Save cart to local storage
+  // Helper function to update cart ID in both state and ref
+  const updateCurrentCartId = useCallback((cartId: string | null) => {
+    currentCartIdRef.current = cartId;
+    setCurrentCartId(cartId);
+  }, []);
+
   const saveCartToStorage = useCallback(async (itemsToSave?: any[], cartIdToSave?: string | null) => {
     const storageKey = getCartStorageKey();
     if (!storageKey) {
@@ -503,9 +511,9 @@ const SelfCartSystem = () => {
     }
 
     try {
-      // Use provided items/cartId or fall back to current state
+      // Use provided items/cartId or fall back to current state/ref
       const items = itemsToSave !== undefined ? itemsToSave : cartItems;
-      const cartId = cartIdToSave !== undefined ? cartIdToSave : currentCartId;
+      const cartId = cartIdToSave !== undefined ? cartIdToSave : currentCartIdRef.current;
       
       const cartData = {
         cartItems: items,
@@ -550,7 +558,7 @@ const SelfCartSystem = () => {
             console.error('[Cart] Error clearing completed cart from storage:', clearErr);
           }
           setCartItems([]);
-          setCurrentCartId(null);
+          updateCurrentCartId(null);
           return;
         }
         if (cart && cart.items && cart.items.length > 0) {
@@ -581,7 +589,7 @@ const SelfCartSystem = () => {
           });
           setCartItems(mappedItems);
           if (cart._id) {
-            setCurrentCartId(cart._id);
+            updateCurrentCartId(cart._id);
           }
           // Update navigation params with cart count for BottomBar badge
           const totalCount = mappedItems.reduce((sum: number, item: any) => sum + (item.quantity || 0), 0);
@@ -624,13 +632,13 @@ const SelfCartSystem = () => {
           }
         }
         if (cartData.currentCartId) {
-          setCurrentCartId(cartData.currentCartId);
+          updateCurrentCartId(cartData.currentCartId);
         }
       } else {
         console.log('[Cart] No cart data found in storage for key:', storageKey);
         // Clear cart if no data found
         setCartItems([]);
-        setCurrentCartId(null);
+        updateCurrentCartId(null);
       }
     } catch (err) {
       console.error('[Cart] Error loading cart from storage:', err);
@@ -905,43 +913,73 @@ const SelfCartSystem = () => {
       return;
     }
     
-    // Save current scroll position before adding to cart
-    isAddingToCartRef.current = true;
-    const savedScrollY = scrollPositionRef.current;
-    
-    // Optimistic UI update - update immediately
-    const existingItem = cartItems.find(i => i.productId === item.productId);
     const productId = item.productId;
-    
     if (!productId) {
       Alert.alert('Error', 'Product ID is required');
       return;
     }
 
-    // Update UI immediately (optimistic update)
-    if (existingItem && existingItem.productId) {
-      const newQuantity = existingItem.quantity + 1;
-      const updatedItems = cartItems.map(i => 
-        i.productId === item.productId ? { ...i, quantity: newQuantity } : i
-      );
-      setCartItems(updatedItems);
-    } else {
-      const newItems = [...cartItems, { 
-        ...item, 
-        quantity: 1, 
-        productId: productId,
-        id: productId
-      }];
-      setCartItems(newItems);
-      // Show success message when a new product is added
-      feedback.success(`${formatProductName(item)} added to cart!`);
+    // Prevent multiple simultaneous calls for the same product
+    if (addingToCartProductsRef.current.has(productId)) {
+      console.log('[Cart] Already adding product to cart:', productId);
+      return;
     }
+
+    // Mark this product as being added
+    addingToCartProductsRef.current.add(productId);
+    isAddingToCartRef.current = true;
+    const savedScrollY = scrollPositionRef.current;
     
     try {
       setError(null);
 
+      // Use functional state update to get latest cart items and avoid stale closure
+      let existingItem: any = null;
+      let originalQuantity = 0;
+      let wasNewItem = false;
+      
+      setCartItems(prevItems => {
+        existingItem = prevItems.find(i => i.productId === productId);
+        if (existingItem) {
+          originalQuantity = existingItem.quantity;
+          wasNewItem = false;
+        } else {
+          wasNewItem = true;
+        }
+        return prevItems; // Don't change state here, just read it
+      });
+      
+      // Use ref to get current cart ID (always up-to-date)
+      const currentCartIdValue = currentCartIdRef.current;
+
+      // Optimistic UI update - update immediately using functional update
+      setCartItems(prevItems => {
+        const existing = prevItems.find(i => i.productId === productId);
+        if (existing && existing.productId) {
+          const newQuantity = existing.quantity + 1;
+          return prevItems.map(i => 
+            i.productId === productId ? { ...i, quantity: newQuantity } : i
+          );
+        } else {
+          return [...prevItems, { 
+            ...item, 
+            quantity: 1, 
+            productId: productId,
+            id: productId
+          }];
+        }
+      });
+
+      // Show success message after state update (deferred to avoid render-phase state update)
+      if (wasNewItem) {
+        // Use setTimeout to defer the feedback call until after render completes
+        setTimeout(() => {
+          feedback.success(`${formatProductName(item)} added to cart!`);
+        }, 0);
+      }
+
       // Get or create cart for this storeId/ownerId combination
-      let cartId = currentCartId;
+      let cartId = currentCartIdValue;
       if (!cartId) {
         console.log('[Cart] Getting or creating cart for storeId:', store._id, 'ownerId:', user._id);
         // Try to get existing cart first
@@ -959,52 +997,83 @@ const SelfCartSystem = () => {
           });
         }
         cartId = cart._id || '';
-        setCurrentCartId(cartId);
+        updateCurrentCartId(cartId);
         console.log('[Cart] Using cart:', cartId);
         
-        // Update local state with cart items if cart was found
+        // Update local state with cart items if cart was found (merge with optimistic update)
         if (cart.items && cart.items.length > 0) {
-          const mappedItems = cart.items.map((cartItem: any) => {
-            // Handle populated productId (object) or string ID
-            const productDetails = typeof cartItem.productId === 'object' && cartItem.productId !== null 
-              ? cartItem.productId 
-              : {};
-            const productId = typeof cartItem.productId === 'string' 
-              ? cartItem.productId 
-              : (cartItem.productId?._id || cartItem.productId);
+          setCartItems(prevItems => {
+            const mappedItems = cart.items.map((cartItem: any) => {
+              // Handle populated productId (object) or string ID
+              const productDetails = typeof cartItem.productId === 'object' && cartItem.productId !== null 
+                ? cartItem.productId 
+                : {};
+              const pid = typeof cartItem.productId === 'string' 
+                ? cartItem.productId 
+                : (cartItem.productId?._id || cartItem.productId);
+              
+              return {
+                id: pid,
+                productId: pid,
+                name: productDetails.name || 'Unknown Product',
+                price: productDetails.price || 0,
+                category: productDetails.category || '',
+                brand: productDetails.brand || '',
+                sku: productDetails.skuOrUPC || productDetails.sku || '',
+                quantity: cartItem.qty || 1,
+                status: cartItem.status || CartItemStatus.PENDING,
+              };
+            });
             
-            return {
-              id: productId,
-              productId: productId,
-              name: productDetails.name || 'Unknown Product',
-              price: productDetails.price || 0,
-              category: productDetails.category || '',
-              brand: productDetails.brand || '',
-              sku: productDetails.skuOrUPC || productDetails.sku || '',
-              quantity: cartItem.qty || 1,
-              status: cartItem.status || CartItemStatus.PENDING,
-            };
+            // Merge with existing optimistic updates
+            const mergedItems = [...prevItems];
+            mappedItems.forEach(mappedItem => {
+              const existingIndex = mergedItems.findIndex(i => i.productId === mappedItem.productId);
+              if (existingIndex >= 0) {
+                // Keep the optimistic quantity if it's higher (user might have clicked multiple times)
+                mergedItems[existingIndex] = {
+                  ...mappedItem,
+                  quantity: Math.max(mergedItems[existingIndex].quantity, mappedItem.quantity)
+                };
+              } else {
+                mergedItems.push(mappedItem);
+              }
+            });
+            return mergedItems;
           });
-          setCartItems(mappedItems);
         }
       }
 
       // Sync with backend (non-blocking, fire and forget)
+      // Use functional state update to get latest state when API call completes
       if (existingItem && existingItem.productId) {
-        const newQuantity = existingItem.quantity + 1;
-        console.log('[Cart] Syncing existing item update:', existingItem.productId, 'new qty:', newQuantity);
-        cartService.updateItem(cartId, existingItem.productId, {
-          qty: newQuantity
-        }).then(() => {
-          // Save to storage after successful API call
-          const updatedItems = cartItems.map(i => 
-            i.productId === item.productId ? { ...i, quantity: newQuantity } : i
-          );
-          saveCartToStorage(updatedItems, cartId);
-          console.log('[Cart] Item quantity synced successfully');
-        }).catch((err: any) => {
-          console.error('[Cart] Error syncing item update:', err);
-          setError(err?.response?.data?.message || err?.message || 'Failed to sync cart');
+        setCartItems(prevItems => {
+          const currentItem = prevItems.find(i => i.productId === productId);
+          const newQuantity = currentItem ? currentItem.quantity : existingItem.quantity + 1;
+          console.log('[Cart] Syncing existing item update:', existingItem.productId, 'new qty:', newQuantity);
+          
+          cartService.updateItem(cartId, existingItem.productId, {
+            qty: newQuantity
+          }).then(() => {
+            // Save to storage after successful API call - use functional update to get latest state
+            setCartItems(latestItems => {
+              saveCartToStorage(latestItems, cartId);
+              return latestItems; // Don't change state
+            });
+            console.log('[Cart] Item quantity synced successfully');
+          }).catch((err: any) => {
+            console.error('[Cart] Error syncing item update:', err);
+            setError(err?.response?.data?.message || err?.message || 'Failed to sync cart');
+            // Revert optimistic update on error
+            setCartItems(prev => {
+              const reverted = prev.map(i => 
+                i.productId === productId ? { ...i, quantity: existingItem.quantity } : i
+              );
+              return reverted;
+            });
+          });
+          
+          return prevItems; // Return unchanged for this update
         });
       } else {
         // Add new item via API
@@ -1014,20 +1083,17 @@ const SelfCartSystem = () => {
           qty: 1,
           status: CartItemStatus.PENDING
         }).then(() => {
-          // Save to storage after successful API call
-          const newItems = [...cartItems, { 
-            ...item, 
-            quantity: 1, 
-            productId: productId,
-            id: productId
-          }];
-          saveCartToStorage(newItems, cartId);
-          console.log('[Cart] Item synced successfully, total items:', newItems.length);
+          // Save to storage after successful API call - use functional update to get latest state
+          setCartItems(latestItems => {
+            saveCartToStorage(latestItems, cartId);
+            return latestItems; // Don't change state
+          });
+          console.log('[Cart] Item synced successfully');
         }).catch((err: any) => {
           console.error('[Cart] Error syncing new item:', err);
           setError(err?.response?.data?.message || err?.message || 'Failed to sync cart');
           // Revert optimistic update on error
-          setCartItems(cartItems.filter(i => i.productId !== productId));
+          setCartItems(prev => prev.filter(i => i.productId !== productId));
         });
       }
       
@@ -1040,19 +1106,25 @@ const SelfCartSystem = () => {
           });
         }
         isAddingToCartRef.current = false;
+        addingToCartProductsRef.current.delete(productId);
       }, 50);
     } catch (err: any) {
       console.error('[Cart] Error in addToCart:', err);
       const errorMessage = err?.response?.data?.message || err?.message || 'Failed to add item to cart';
       setError(errorMessage);
-      // Revert optimistic update on error
-      if (existingItem) {
-        setCartItems(cartItems.map(i => 
-          i.productId === item.productId ? { ...i, quantity: existingItem.quantity } : i
-        ));
-      } else {
-        setCartItems(cartItems.filter(i => i.productId !== productId));
-      }
+      
+      // Revert optimistic update on error using functional update
+      setCartItems(prevItems => {
+        if (wasNewItem) {
+          // Remove the item if it was new
+          return prevItems.filter(i => i.productId !== productId);
+        } else {
+          // Revert to original quantity if it was an existing item
+          return prevItems.map(i => 
+            i.productId === productId ? { ...i, quantity: originalQuantity } : i
+          );
+        }
+      });
       
       // Restore scroll position even on error
       setTimeout(() => {
@@ -1063,9 +1135,10 @@ const SelfCartSystem = () => {
           });
         }
         isAddingToCartRef.current = false;
+        addingToCartProductsRef.current.delete(productId);
       }, 50);
     }
-  }, [user?._id, store?._id, cartItems, currentCartId, feedback, saveCartToStorage]);
+  }, [user?._id, store?._id, feedback, saveCartToStorage]);
 
   const updateCartQuantity = async (productId: string, delta: number) => {
     setError(null);
@@ -1313,7 +1386,7 @@ const SelfCartSystem = () => {
         }
         cartId = cart?._id || '';
         if (cartId) {
-          setCurrentCartId(cartId);
+          updateCurrentCartId(cartId);
         }
       } else {
         // Sync with backend to get latest cart items with timeout
@@ -1332,7 +1405,7 @@ const SelfCartSystem = () => {
             ]) as any;
             if (cart && cart._id) {
               cartId = cart._id;
-              setCurrentCartId(cartId);
+              updateCurrentCartId(cartId);
             }
           } catch (fallbackErr: any) {
             console.error('[Cart] Error in fallback cart fetch:', fallbackErr);
@@ -1662,7 +1735,7 @@ const SelfCartSystem = () => {
               setCurrentScreen('create');
               setCartItems([]);
               setShoppingItems([]);
-              setCurrentCartId(null);
+              updateCurrentCartId(null);
               // Clear cart from storage
               await clearCartFromStorage();
             } catch (err: any) {
@@ -1672,7 +1745,7 @@ const SelfCartSystem = () => {
               setCurrentScreen('create');
               setCartItems([]);
               setShoppingItems([]);
-              setCurrentCartId(null);
+              updateCurrentCartId(null);
               // Clear cart from storage even on error
               await clearCartFromStorage();
             } finally {

@@ -19,6 +19,13 @@ const STATUSBAR_HEIGHT = Platform.OS === 'ios' ? 44 : StatusBar.currentHeight ||
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const isSmallScreen = SCREEN_WIDTH < 375;
 
+// Helper function to format product name as "brand + name"
+const formatProductName = (product: any): string => {
+  const brand = product.brand || '';
+  const name = product.name || 'Unknown Product';
+  return brand ? `${brand} ${name}` : name;
+};
+
 // Memoized Product Card Components for Performance
 const ProductCardGrid = memo(({ item, isInCart, onAddToCart }: { item: any; isInCart: boolean; onAddToCart: (item: any) => void }) => (
   <View style={[styles.productCardGrid, isInCart && styles.productCardGridInCart]}>
@@ -26,8 +33,8 @@ const ProductCardGrid = memo(({ item, isInCart, onAddToCart }: { item: any; isIn
       <Text style={{ fontSize: isSmallScreen ? 40 : 48 }}>📦</Text>
     </View>
     <View style={styles.productInfo}>
-      <Text style={styles.productName} numberOfLines={2}>{item.name}</Text>
-      <Text style={styles.productCategory}>{item.category || 'Uncategorized'}</Text>
+      <Text style={styles.productName} numberOfLines={2}>{formatProductName(item)}</Text>
+      <Text style={styles.productCategory}>{item.category || 'Uncategorized'}{item.sizeOrVariant ? ` • ${item.sizeOrVariant}` : ''}</Text>
       <View style={styles.productFooter}>
         <TouchableOpacity
           style={styles.addToCartBtn}
@@ -52,9 +59,9 @@ const ProductCardList = memo(({ item, isInCart, onAddToCart }: { item: any; isIn
       <Text style={{ fontSize: isSmallScreen ? 36 : 40 }}>📦</Text>
     </View>
     <View style={styles.productInfoList}>
-      <Text style={styles.productNameList} numberOfLines={2}>{item.name}</Text>
+      <Text style={styles.productNameList} numberOfLines={2}>{formatProductName(item)}</Text>
       <Text style={styles.productCategoryList} numberOfLines={1}>
-        {item.category || 'Uncategorized'} {item.sku && `• ${item.sku}`}
+        {item.category || 'Uncategorized'}{item.sizeOrVariant ? ` • ${item.sizeOrVariant}` : ''} {item.sku && `• ${item.sku}`}
       </Text>
     </View>
     <TouchableOpacity 
@@ -126,7 +133,7 @@ const SelfCartSystem = () => {
   // Reset itemsToShow only when search is cleared (empty string)
   useEffect(() => {
     if (searchQuery === '') {
-      setItemsToShow(1000);
+      setItemsToShow(20);
       isLoadingMoreRef.current = false;
     }
   }, [searchQuery]);
@@ -135,7 +142,7 @@ const SelfCartSystem = () => {
   const handleClearSearch = useCallback(() => {
     setSearchInputValue('');
     setSearchQuery('');
-    setItemsToShow(1000);
+    setItemsToShow(20);
     isLoadingMoreRef.current = false;
     if (searchDebounceTimerRef.current) {
       clearTimeout(searchDebounceTimerRef.current);
@@ -146,8 +153,10 @@ const SelfCartSystem = () => {
   const [filterVisible, setFilterVisible] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedStatus, setSelectedStatus] = useState('All');
-  const [itemsToShow, setItemsToShow] = useState(1000); // Show all products initially (like inventory)
-  const ITEMS_INCREMENT = 100; // Load more items if needed
+  const [itemsToShow, setItemsToShow] = useState(20); // Show 20 products initially
+  const ITEMS_INCREMENT = 20; // Load 20 more items per batch
+  const [totalProductsCount, setTotalProductsCount] = useState<number | null>(null);
+  const [isLoadingMoreProducts, setIsLoadingMoreProducts] = useState(false);
   const [showCartView, setShowCartView] = useState(false);
   const [currentCartId, setCurrentCartId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -166,6 +175,12 @@ const SelfCartSystem = () => {
   const isInShoppingModeRef = useRef(false);
   const isLoadingMoreRef = useRef(false);
   const scrollOffsetBeforeLoadRef = useRef(0);
+  const isFetchingProductsRef = useRef(false);
+  const isFetchingCountRef = useRef(false);
+  const loadedProductsCountRef = useRef(0); // Track actual fetched count from API (not displayed count)
+  const hasInitialLoadRef = useRef(false);
+  const scrollThrottleRef = useRef<NodeJS.Timeout | null>(null);
+  const lastScrollYRef = useRef(0);
 
   // Calculate total cart items count (memoized to prevent recalculation)
   const totalCartItems = useMemo(() => {
@@ -197,33 +212,92 @@ const SelfCartSystem = () => {
   );
 
  
-  // Fetch ALL products from product service (not just inventory)
-  const fetchAllProducts = useCallback(async (isRefresh: boolean = false) => {
+  // Fetch products count
+  const fetchProductsCount = useCallback(async () => {
+    // Prevent multiple simultaneous calls
+    if (isFetchingCountRef.current) {
+      return;
+    }
+    
+    isFetchingCountRef.current = true;
+    try {
+      const countResult = await productService.count();
+      if (countResult && typeof countResult.count === 'number') {
+        setTotalProductsCount(countResult.count);
+        console.log('[Cart] Total products count:', countResult.count);
+      } else {
+        console.warn('[Cart] Invalid count response:', countResult);
+      }
+    } catch (err: any) {
+      console.error('[Cart] Error fetching products count:', err);
+    } finally {
+      isFetchingCountRef.current = false;
+    }
+  }, []);
+
+  // Fetch products in batches
+  const fetchAllProducts = useCallback(async (isRefresh: boolean = false, loadMore: boolean = false) => {
+    // Prevent multiple simultaneous calls (except for refresh)
+    if (!isRefresh && !loadMore && isFetchingProductsRef.current) {
+      return;
+    }
+    if (loadMore && isFetchingProductsRef.current) {
+      return;
+    }
+    
+    isFetchingProductsRef.current = true;
     try {
       // Only show loading on initial load (when no products), use refresh for pull-to-refresh
       if (isRefresh) {
         setIsRefreshing(true);
-      } else if (allProducts.length === 0) {
+      } else if (loadMore) {
+        setIsLoadingMoreProducts(true);
+      } else {
+        // Always set loading for initial load to ensure loading screen shows
         setIsLoading(true);
       }
       setError(null);
       
-      console.log('[Cart] Fetching ALL products...');
-      const products = await productService.find();
+      const limit = loadMore ? ITEMS_INCREMENT : 20; // Load 20 initially, then batches of 20
+      // Use ref to track actual loaded count (accounts for duplicates being filtered)
+      const skip = loadMore ? loadedProductsCountRef.current : 0;
+      
+      console.log('[Cart] Fetching products...', { limit, skip, loadMore, refCount: loadedProductsCountRef.current, stateLength: allProducts.length });
+      const products = await productService.find({ limit, skip });
       
       if (!products || products.length === 0) {
-        console.log('[Cart] No products found');
-        setAllProducts([]);
-        setCategories([]);
+        console.log('[Cart] No products found', { loadMore, isRefresh });
+        if (!loadMore) {
+          // Only clear if initial load or refresh
+          setAllProducts([]);
+          setCategories([]);
+          loadedProductsCountRef.current = 0;
+        } else {
+          // If loadMore and no products, we've reached the end
+          console.log('[Cart] Reached end of products');
+        }
         if (isRefresh) {
           setIsRefreshing(false);
         }
+        if (loadMore) {
+          setIsLoadingMoreProducts(false);
+        }
+        isFetchingProductsRef.current = false;
+        isLoadingMoreRef.current = false;
         return;
       }
 
       // Map products to cart product format
       const mappedProducts = products.map((product: any, index: number) => {
-        const productId = product._id || product.id || `product-${index}`;
+        // Handle both Mongoose documents and plain objects
+        let productId: string;
+        if (product._id) {
+          productId = typeof product._id === 'string' ? product._id : product._id.toString();
+        } else if (product.id) {
+          productId = typeof product.id === 'string' ? product.id : product.id.toString();
+        } else {
+          productId = `product-${index}`;
+        }
         
         return {
           id: productId,
@@ -233,36 +307,96 @@ const SelfCartSystem = () => {
           price: product.price || 0,
           sku: product.skuOrUPC || product.sku || '',
           brand: product.brand || '',
+          sizeOrVariant: product.sizeOrVariant || '',
           quantity: 0, // Not from inventory, so no quantity
           status: 'in_stock', // Default status
           thresholdLow: 0,
         };
       });
 
-      // Extract unique categories
-      const uniqueCategories = Array.from(new Set(
-        mappedProducts.map(p => p.category).filter(Boolean)
-      )).sort();
+      if (loadMore) {
+        // Append products, but filter duplicates only for React keys (not for loading logic)
+        setAllProducts(prev => {
+          const existingIds = new Set(prev.map(p => String(p.productId || p.id)));
+          const newProducts = mappedProducts.filter(p => {
+            const pid = String(p.productId || p.id);
+            return !existingIds.has(pid);
+          });
+          
+          // Update ref with actual fetched count from API (not displayed count)
+          // This is the number of products we've requested from the API, used for skip calculation
+          loadedProductsCountRef.current += mappedProducts.length;
+          
+          if (newProducts.length < mappedProducts.length) {
+            console.log('[Cart] Filtered', mappedProducts.length - newProducts.length, 'duplicates for display');
+          }
+          console.log('[Cart] Added', newProducts.length, 'new products. Total displayed:', prev.length + newProducts.length, 'Total fetched from API:', loadedProductsCountRef.current);
+          return [...prev, ...newProducts];
+        });
+      } else {
+        // Replace all products only if refreshing or initial load
+        if (isRefresh || !hasInitialLoadRef.current) {
+          // Mark as loaded AFTER products are set
+          if (!hasInitialLoadRef.current) {
+            hasInitialLoadRef.current = true;
+          }
+          
+          setAllProducts(mappedProducts);
+          // Update ref with initial fetched count from API
+          loadedProductsCountRef.current = mappedProducts.length;
+          
+          // Extract unique categories only on initial load
+          const uniqueCategories = Array.from(new Set(
+            mappedProducts.map(p => p.category).filter(Boolean)
+          )).sort();
+          setCategories(uniqueCategories);
+          setItemsToShow(20); // Show first 20 products
+        }
+        // If not refresh and already loaded, don't reset products
+      }
 
-      console.log('[Cart] Found', mappedProducts.length, 'products');
-      console.log('[Cart] Found', uniqueCategories.length, 'categories');
+      console.log('[Cart] Loaded', mappedProducts.length, 'products', loadMore ? '(more)' : isRefresh ? '(refresh)' : '(initial)', 'Total loaded:', loadedProductsCountRef.current);
       
-      setAllProducts(mappedProducts);
-      setCategories(uniqueCategories);
-      setItemsToShow(1000); // Show all products (like inventory)
-      isLoadingMoreRef.current = false; // Reset loading more flag
+      // Reset loading states AFTER products are set
+      // Use setTimeout to ensure state updates are applied before resetting loading
+      if (loadMore) {
+        // Don't reset immediately to prevent scroll from triggering again too soon
+        setTimeout(() => {
+          isLoadingMoreRef.current = false;
+          setIsLoadingMoreProducts(false);
+          isFetchingProductsRef.current = false;
+        }, 500); // Increased delay to prevent rapid re-triggers
+      } else {
+        // For initial load and refresh, ensure products are set before resetting loading
+        // Use requestAnimationFrame to ensure React has rendered the products first
+        requestAnimationFrame(() => {
+          setTimeout(() => {
+            setIsLoading(false);
+            setIsRefreshing(false);
+            isLoadingMoreRef.current = false;
+            isFetchingProductsRef.current = false;
+          }, 50); // Small delay to ensure state updates are applied
+        });
+      }
     } catch (err: any) {
       console.error('[Cart] Error fetching products:', err);
       setError(err?.response?.data?.message || err?.message || 'Failed to load products');
-      setAllProducts([]);
-      setCategories([]);
-    } finally {
+      if (!loadMore) {
+        setAllProducts([]);
+        setCategories([]);
+      }
+      // Reset loading states on error
       setIsLoading(false);
       if (isRefresh) {
         setIsRefreshing(false);
       }
+      if (loadMore) {
+        setIsLoadingMoreProducts(false);
+      }
+      isFetchingProductsRef.current = false;
+      isLoadingMoreRef.current = false;
     }
-  }, []);
+  }, [allProducts.length]);
 
   // Memoize cart item IDs set for O(1) lookup instead of O(n) .some() calls
   const cartItemIds = useMemo(() => {
@@ -303,9 +437,9 @@ const SelfCartSystem = () => {
       return true;
     });
 
-    // Apply infinite scroll - show items up to itemsToShow
-    return filtered.slice(0, itemsToShow);
-  }, [allProducts, selectedCategory, selectedStatus, searchQuery, itemsToShow]);
+    // Return all filtered products (pagination handled by API)
+    return filtered;
+  }, [allProducts, selectedCategory, selectedStatus, searchQuery]);
   
   // Handle content size change to restore scroll position for infinite scroll
   const handleContentSizeChange = useCallback((contentWidth: number, contentHeight: number) => {
@@ -324,15 +458,36 @@ const SelfCartSystem = () => {
     }
   }, []);
 
-  // Fetch products on mount
+  // Fetch products on mount - only once
   React.useEffect(() => {
-    // UI loads first, then fetch products asynchronously
-    if (!authLoading && user?._id) {
-      requestAnimationFrame(() => {
-        fetchAllProducts();
-      });
+    // Only fetch if not already loaded and auth is ready
+    if (!authLoading && user?._id && store?._id) {
+      // Check if we should load - either not loaded yet, or initial load failed
+      const shouldLoad = !hasInitialLoadRef.current && !isFetchingProductsRef.current;
+      
+      if (shouldLoad) {
+        // Don't set hasInitialLoadRef here - set it AFTER products are loaded
+        isFetchingProductsRef.current = false;
+        isFetchingCountRef.current = false;
+        
+        console.log('[Cart] Initial load triggered from useEffect', { 
+          authLoading, 
+          hasUser: !!user?._id, 
+          hasStore: !!store?._id,
+          currentProducts: allProducts.length 
+        });
+        
+        // Load immediately without delay for better UX
+        fetchProductsCount();
+        fetchAllProducts(false, false);
+      } else if (allProducts.length > 0 && !hasInitialLoadRef.current) {
+        // If products are already loaded (e.g., from cache), mark as loaded
+        hasInitialLoadRef.current = true;
+        console.log('[Cart] Products already loaded, skipping initial fetch');
+      }
     }
-  }, [fetchAllProducts, authLoading, user?._id]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authLoading, user?._id, store?._id]); // Only depend on auth state, not products
 
   // Storage key for cart persistence (per user/store combination)
   const getCartStorageKey = useCallback(() => {
@@ -421,6 +576,7 @@ const SelfCartSystem = () => {
               category: productDetails.category || item.snapshot?.category || '',
               sku: productDetails.skuOrUPC || productDetails.sku || item.snapshot?.sku || '',
               brand: productDetails.brand || '',
+              sizeOrVariant: productDetails.sizeOrVariant || item.snapshot?.sizeOrVariant || '',
             };
           });
           setCartItems(mappedItems);
@@ -524,6 +680,7 @@ const SelfCartSystem = () => {
         category: productDetails.category || '',
         sku: productDetails.skuOrUPC || productDetails.sku || '',
         brand: productDetails.brand || '',
+        sizeOrVariant: productDetails.sizeOrVariant || '',
         status: uiStatus,
         takenQuantity: takenQuantity,
       };
@@ -679,23 +836,68 @@ const SelfCartSystem = () => {
     }).length;
   }, [allProducts, searchQuery, selectedCategory, selectedStatus]);
 
-  // Track scroll position for cart screen and handle infinite scroll - optimized
+  // Track scroll position for cart screen and handle infinite scroll - production grade with throttling
   const handleScroll = useCallback((event: any) => {
     if (!isAddingToCartRef.current) {
-      scrollPositionRef.current = event.nativeEvent.contentOffset.y;
+      const currentY = event.nativeEvent.contentOffset.y;
+      scrollPositionRef.current = currentY;
+      
+      // Throttle scroll events for better performance (only check every 100ms)
+      if (scrollThrottleRef.current) {
+        return;
+      }
+      
+      scrollThrottleRef.current = setTimeout(() => {
+        scrollThrottleRef.current = null;
+      }, 100);
+      
+      // Only check for infinite scroll if scrolling down (not up)
+      const isScrollingDown = currentY > lastScrollYRef.current;
+      lastScrollYRef.current = currentY;
+      
+      if (!isScrollingDown) {
+        return;
+      }
       
       // Infinite scroll: detect when near bottom
       const { layoutMeasurement, contentOffset, contentSize } = event.nativeEvent;
-      const paddingToBottom = 200;
-      const isNearBottom = layoutMeasurement.height + contentOffset.y >= contentSize.height - paddingToBottom;
+      const paddingToBottom = 500; // Increased padding for smoother pre-loading
+      const distanceFromBottom = contentSize.height - (layoutMeasurement.height + contentOffset.y);
+      const isNearBottom = distanceFromBottom < paddingToBottom;
       
-      if (isNearBottom && !isLoadingMoreRef.current && itemsToShow < totalFilteredCount) {
+      // Check if we need to load more products from API
+      const hasMoreProducts = totalProductsCount === null || loadedProductsCountRef.current < totalProductsCount;
+      
+      // Check if we've loaded most products (90% or more)
+      const hasLoadedMostProducts = totalProductsCount !== null && 
+                                    allProducts.length >= totalProductsCount * 0.95;
+      
+      // Prevent multiple simultaneous scroll-triggered loads
+      const shouldLoadMore = isNearBottom && 
+                            !isLoadingMoreRef.current && 
+                            !isLoadingMoreProducts && 
+                            !isFetchingProductsRef.current && 
+                            hasMoreProducts &&
+                            !hasLoadedMostProducts;
+      
+      if (shouldLoadMore) {
+        console.log('[Cart] Triggering load more from scroll', { 
+          loaded: loadedProductsCountRef.current, 
+          stateLength: allProducts.length,
+          total: totalProductsCount,
+          distanceFromBottom,
+          hasMoreProducts,
+          skip: loadedProductsCountRef.current
+        });
         isLoadingMoreRef.current = true;
         scrollOffsetBeforeLoadRef.current = contentOffset.y;
-        setItemsToShow(prev => Math.min(prev + ITEMS_INCREMENT, totalFilteredCount));
+        // Load more products
+        fetchAllProducts(false, true);
+      } else if (isNearBottom && hasLoadedMostProducts) {
+        console.log('[Cart] Not loading more - loaded most products:', allProducts.length, '/', totalProductsCount);
       }
     }
-  }, [itemsToShow, totalFilteredCount]);
+  }, [totalProductsCount, isLoadingMoreProducts, fetchAllProducts]);
 
   const addToCart = useCallback(async (item: any) => {
     if (!user?._id || !store?._id) {
@@ -732,7 +934,7 @@ const SelfCartSystem = () => {
       }];
       setCartItems(newItems);
       // Show success message when a new product is added
-      feedback.success(`${item.name} added to cart!`);
+      feedback.success(`${formatProductName(item)} added to cart!`);
     }
     
     try {
@@ -1682,8 +1884,8 @@ const SelfCartSystem = () => {
                         <Package color="#8B5CF6" size={isSmallScreen ? 18 : 20} strokeWidth={2.5} />
                       </View>
                       <View style={styles.cartItemInfo}>
-                        <Text style={styles.cartItemNameNew} numberOfLines={2}>{item.name}</Text>
-                        <Text style={styles.cartItemCategory}>{item.category || 'Uncategorized'}</Text>
+                        <Text style={styles.cartItemNameNew} numberOfLines={2}>{formatProductName(item)}</Text>
+                        <Text style={styles.cartItemCategory}>{item.category || 'Uncategorized'}{item.sizeOrVariant ? ` • ${item.sizeOrVariant}` : ''}</Text>
                       </View>
                       <TouchableOpacity 
                         onPress={() => removeFromCart(item.productId || item.id)}
@@ -1846,7 +2048,11 @@ const SelfCartSystem = () => {
             <View style={styles.headerLeft}>
               <Text style={styles.headerTitle}>Self Cart</Text>
               <Text style={styles.headerSubtitle}>
-                {allProducts.length} products available
+                {totalProductsCount !== null 
+                  ? `${totalProductsCount} products available`
+                  : allProducts.length > 0 
+                    ? `${allProducts.length}+ products available`
+                    : 'Loading products...'}
               </Text>
             </View>
             <View style={styles.headerRight}>
@@ -1861,7 +2067,7 @@ const SelfCartSystem = () => {
         </View>
 
         {/* Show full screen loader only on initial load when no products (consistent with Dashboard) */}
-        {isLoading && !isRefreshing && allProducts.length === 0 ? (
+        {(isLoading || (!hasInitialLoadRef.current && allProducts.length === 0)) && !isRefreshing ? (
           <View style={styles.loadingOverlay}>
             <LoadingScreen message="Loading products..." />
           </View>
@@ -1924,13 +2130,23 @@ const SelfCartSystem = () => {
         keyboardDismissMode="none"
         removeClippedSubviews={true}
         onScroll={handleScroll}
-        scrollEventThrottle={16}
+        scrollEventThrottle={200}
+        decelerationRate="normal"
         onContentSizeChange={handleContentSizeChange}
         refreshControl={
           <RefreshControl 
             refreshing={isRefreshing} 
             onRefresh={() => {
-              setItemsToShow(1000);
+              setItemsToShow(20);
+              setAllProducts([]);
+              setTotalProductsCount(null);
+              // Reset refs on refresh
+              isFetchingProductsRef.current = false;
+              isFetchingCountRef.current = false;
+              loadedProductsCountRef.current = 0;
+              hasInitialLoadRef.current = false;
+              isLoadingMoreRef.current = false;
+              fetchProductsCount();
               fetchAllProducts(true);
             }} 
             colors={['#7C3AED']}
@@ -1940,10 +2156,17 @@ const SelfCartSystem = () => {
       >
         {/* Catalog Section - Consistent with Inventory */}
         <View style={styles.section}>
-          <Text style={styles.catalogTitle}>Available Products</Text>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: isSmallScreen ? 10 : 12 }}>
+            <Text style={styles.catalogTitle}>Available Products</Text>
+            {totalProductsCount !== null && (
+              <Text style={{ fontSize: isSmallScreen ? 13 : 14, color: '#6B7280', fontWeight: '500' }}>
+                {allProducts.length} / {totalProductsCount}
+              </Text>
+            )}
+          </View>
           
           {/* Empty State */}
-          {availableProducts.length === 0 && allProducts.length === 0 && !isLoading ? (
+          {availableProducts.length === 0 && allProducts.length === 0 && !isLoading && hasInitialLoadRef.current && !isFetchingProductsRef.current ? (
             <View style={styles.emptyState}>
               <View style={styles.emptyStateIconContainer}>
                 <Package color="#9CA3AF" size={isSmallScreen ? 48 : 56} />
@@ -1953,7 +2176,7 @@ const SelfCartSystem = () => {
                 No products found in the catalog. Please check back later.
               </Text>
             </View>
-          ) : availableProducts.length === 0 && !isLoading ? (
+          ) : availableProducts.length === 0 && !isLoading && hasInitialLoadRef.current && !isFetchingProductsRef.current ? (
             <View style={styles.emptyState}>
               <View style={styles.emptyStateIconContainer}>
                 <Search color="#9CA3AF" size={isSmallScreen ? 48 : 56} />
@@ -1968,28 +2191,49 @@ const SelfCartSystem = () => {
               {/* Grid View - Enhanced styling with memoized components */}
               {viewMode === 'grid' && (
                 <View style={styles.catalogGrid}>
-                  {availableProducts.map(item => (
-                    <ProductCardGrid
-                      key={item.productId || item.id}
-                      item={item}
-                      isInCart={cartItemIds.has(item.productId) || cartItemIds.has(item.id)}
-                      onAddToCart={addToCart}
-                    />
-                  ))}
+                  {availableProducts.map((item, index) => {
+                    const uniqueKey = item.productId || item.id || `product-${index}`;
+                    return (
+                      <ProductCardGrid
+                        key={uniqueKey}
+                        item={item}
+                        isInCart={cartItemIds.has(item.productId) || cartItemIds.has(item.id)}
+                        onAddToCart={addToCart}
+                      />
+                    );
+                  })}
                 </View>
               )}
               
               {/* List View - Enhanced styling with memoized components */}
               {viewMode === 'list' && (
                 <View style={styles.catalogList}>
-                  {availableProducts.map(item => (
-                    <ProductCardList
-                      key={item.productId || item.id}
-                      item={item}
-                      isInCart={cartItemIds.has(item.productId) || cartItemIds.has(item.id)}
-                      onAddToCart={addToCart}
-                    />
-                  ))}
+                  {availableProducts.map((item, index) => {
+                    const uniqueKey = item.productId || item.id || `product-${index}`;
+                    return (
+                      <ProductCardList
+                        key={uniqueKey}
+                        item={item}
+                        isInCart={cartItemIds.has(item.productId) || cartItemIds.has(item.id)}
+                        onAddToCart={addToCart}
+                      />
+                    );
+                  })}
+                </View>
+              )}
+              
+              {/* Loading indicator for loading more products */}
+              {isLoadingMoreProducts && (
+                <View style={{ padding: 20, alignItems: 'center' }}>
+                  <ActivityIndicator size="small" color="#7C3AED" />
+                  <Text style={{ marginTop: 8, color: '#6B7280', fontSize: 12 }}>Loading more products...</Text>
+                </View>
+              )}
+              
+              {/* End of list indicator */}
+              {totalProductsCount !== null && allProducts.length >= totalProductsCount && availableProducts.length > 0 && (
+                <View style={{ padding: 20, alignItems: 'center' }}>
+                  <Text style={{ color: '#9CA3AF', fontSize: 12 }}>All products loaded</Text>
                 </View>
               )}
             </>
@@ -2070,8 +2314,8 @@ const SelfCartSystem = () => {
                     <Package color="#7C3AED" size={isSmallScreen ? 20 : 22} />
                   </View>
                   <View style={styles.shoppingItemInfo}>
-                    <Text style={styles.shoppingItemName}>{item.name}</Text>
-                    <Text style={styles.shoppingItemMeta}>{item.category.replace(/_/g, ' ')}</Text>
+                    <Text style={styles.shoppingItemName}>{formatProductName(item)}</Text>
+                    <Text style={styles.shoppingItemMeta}>{item.category.replace(/_/g, ' ')}{item.sizeOrVariant ? ` • ${item.sizeOrVariant}` : ''}</Text>
                     <Text style={styles.shoppingItemQty}>Need: {item.quantity} units</Text>
                   </View>
                 </View>
@@ -2252,8 +2496,8 @@ const SelfCartSystem = () => {
                   <View style={styles.checkoutItemLeft}>
                     <View style={[styles.checkoutItemDot, { backgroundColor: '#10B981' }]} />
                     <View style={styles.checkoutItemDetails}>
-                      <Text style={styles.checkoutItemName}>{item.name}</Text>
-                      <Text style={styles.checkoutItemMeta}>{item.category.replace(/_/g, ' ')}</Text>
+                      <Text style={styles.checkoutItemName}>{formatProductName(item)}</Text>
+                      <Text style={styles.checkoutItemMeta}>{item.category.replace(/_/g, ' ')}{item.sizeOrVariant ? ` • ${item.sizeOrVariant}` : ''}</Text>
                     </View>
                   </View>
                   <View style={[styles.checkoutItemBadge, { backgroundColor: '#D1FAE5' }]}>
@@ -2278,8 +2522,8 @@ const SelfCartSystem = () => {
                   <View style={styles.checkoutItemLeft}>
                     <View style={[styles.checkoutItemDot, { backgroundColor: '#EF4444' }]} />
                     <View style={styles.checkoutItemDetails}>
-                      <Text style={styles.checkoutItemName}>{item.name}</Text>
-                      <Text style={styles.checkoutItemMeta}>{item.category.replace(/_/g, ' ')}</Text>
+                      <Text style={styles.checkoutItemName}>{formatProductName(item)}</Text>
+                      <Text style={styles.checkoutItemMeta}>{item.category.replace(/_/g, ' ')}{item.sizeOrVariant ? ` • ${item.sizeOrVariant}` : ''}</Text>
                     </View>
                   </View>
                   <View style={[styles.checkoutItemBadge, { backgroundColor: '#FEE2E2' }]}>
@@ -2304,8 +2548,8 @@ const SelfCartSystem = () => {
                   <View style={styles.checkoutItemLeft}>
                     <View style={[styles.checkoutItemDot, { backgroundColor: '#F59E0B' }]} />
                     <View style={styles.checkoutItemDetails}>
-                      <Text style={styles.checkoutItemName}>{item.name}</Text>
-                      <Text style={styles.checkoutItemMeta}>{item.category.replace(/_/g, ' ')}</Text>
+                      <Text style={styles.checkoutItemName}>{formatProductName(item)}</Text>
+                      <Text style={styles.checkoutItemMeta}>{item.category.replace(/_/g, ' ')}{item.sizeOrVariant ? ` • ${item.sizeOrVariant}` : ''}</Text>
                     </View>
                   </View>
                   <View style={[styles.checkoutItemBadge, { backgroundColor: '#FEF3C7' }]}>

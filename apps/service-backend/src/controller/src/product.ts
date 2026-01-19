@@ -141,7 +141,7 @@ const add = async (req: Request) => {
 
 const find = async (req: Request) => {
   const Product = (req as any).models.product;
-  const { productId, name, category, brand, isCoreCatalog, minPrice, maxPrice, search, includeUnverified, tag } = req.query;
+  const { productId, name, category, brand, isCoreCatalog, minPrice, maxPrice, search, includeUnverified, tag, limit, skip } = req.query;
 
   // Check if user is admin
   const user = (req as any).user;
@@ -180,7 +180,22 @@ const find = async (req: Request) => {
   }
   // Admins see all products by default (unless includeUnverified is explicitly set to false)
 
-  const products = await Product.find(filter).sort({ 'meta.createdAt': -1 }); // Sort by newest first
+  // Build query with pagination
+  let query = Product.find(filter).sort({ 'meta.createdAt': -1 }); // Sort by newest first
+  
+  // Apply pagination if provided
+  const limitNum = limit ? parseInt(limit as string, 10) : undefined;
+  const skipNum = skip ? parseInt(skip as string, 10) : undefined;
+  
+  if (skipNum !== undefined && skipNum > 0) {
+    query = query.skip(skipNum);
+  }
+  
+  if (limitNum !== undefined && limitNum > 0) {
+    query = query.limit(limitNum);
+  }
+
+  const products = await query;
 
   // Sign images for all products
   const signedProducts = await Promise.all(products.map(async (p: any) => await signProductImages(p)));
@@ -417,9 +432,51 @@ const bulkAdd = async (req: Request) => {
   }
 };
 
+// Count products with same filters as find
+const count = async (req: Request) => {
+  const Product = (req as any).models.product;
+  const { productId, name, category, brand, isCoreCatalog, minPrice, maxPrice, search, includeUnverified, tag } = req.query;
+
+  // Check if user is admin
+  const user = (req as any).user;
+  const isAdmin = user && (user.role === UserRole.ADMIN || user.role === UserRole.OWNER);
+
+  // Build filter object (same as find)
+  const filter: any = {};
+  if (productId) filter.productId = productId;
+  if (name) filter.name = { $regex: new RegExp(name as string, 'i') };
+  if (category) filter.category = category;
+  if (brand) filter.brand = brand;
+  if (isCoreCatalog !== undefined) filter.isCoreCatalog = isCoreCatalog === "true";
+  if (tag) filter.tag = tag;
+
+  // Price range filter
+  if (minPrice || maxPrice) {
+    filter.price = {};
+    if (minPrice) filter.price.$gte = parseFloat(minPrice as string);
+    if (maxPrice) filter.price.$lte = parseFloat(maxPrice as string);
+  }
+
+  // Text search
+  if (search) {
+    filter.$text = { $search: search as string };
+  }
+
+  // Filter by verification status
+  if (includeUnverified === "false") {
+    filter.isVerified = true;
+  } else if (!isAdmin) {
+    filter.isVerified = true;
+  }
+
+  const totalCount = await Product.countDocuments(filter);
+  return { count: totalCount };
+};
+
 router.post("/", json(add));
 router.post("/bulk", json(bulkAdd));
 router.get("/", json(find));
+router.get("/count", json(count)); // Get products count
 router.get("/pending", json(findPending)); // Admin only - get unverified products
 router.get("/:id", json(get));
 router.put("/:id", json(update));

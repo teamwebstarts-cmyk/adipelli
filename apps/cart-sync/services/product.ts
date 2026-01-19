@@ -12,9 +12,13 @@ export class Product {
     this.mget = memoizeGet<IProduct>(this.mountPath);
   }
 
-  async find(queryParams?: { categoryId?: string } & { [key: string]: any }): Promise<IProduct[]> {
+  async find(queryParams?: { categoryId?: string; limit?: number; skip?: number } & { [key: string]: any }): Promise<IProduct[]> {
     // Use apiWithoutAuth directly instead of memoized function (which uses apiWithAuth)
     return await apiWithAuth.get(this.mountPath, { params: queryParams }) as IProduct[];
+  }
+
+  async count(queryParams?: { categoryId?: string } & { [key: string]: any }): Promise<{ count: number }> {
+    return await apiWithAuth.get(`${this.mountPath}/count`, { params: queryParams }) as { count: number };
   }
 
   async add(properties: { [key: string]: any }): Promise<IProduct> {

@@ -57,6 +57,13 @@ import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const isSmallScreen = SCREEN_WIDTH < 375;
 
+// Helper function to format product name as "brand + name"
+const formatProductName = (product: any): string => {
+  const brand = product.brand || '';
+  const name = product.name || 'Unknown Product';
+  return brand ? `${brand} ${name}` : name;
+};
+
 // Product Stock Input Component with internal state to prevent keyboard closing
 const ProductStockInput = React.memo(({ 
   product, 
@@ -117,10 +124,10 @@ const ProductStockInput = React.memo(({
         </View>
         <View style={{ flex: 1 }}>
           <Text style={[styles.productCardTitle, isSelected && styles.productCardTitleSelected]} numberOfLines={2}>
-            {product.name || 'Unnamed Product'}
+            {formatProductName(product)}
           </Text>
           <Text style={[styles.productCardBrand, isSelected && styles.productCardBrandSelected]} numberOfLines={1}>
-            {product.brand || 'No brand'}
+            {product.sizeOrVariant || product.brand || 'No brand'}
           </Text>
           {/* <Text style={[styles.productCardPrice, isSelected && styles.productCardPriceSelected]}>
             {product.currency || 'INR'} {product.price?.toFixed(2) || '0.00'}
@@ -247,6 +254,7 @@ const InventoryManagement = () => {
           description: product.description || '',
           category: product.category || 'Uncategorized',
           brand: product.brand || 'Unknown',
+          sizeOrVariant: product.sizeOrVariant || '',
           price: product.price?.toString() || '0.00',
           stock: invProduct.quantity?.toString() || '0',
           barcode: product.barcode || '',
@@ -1370,8 +1378,8 @@ const InventoryManagement = () => {
                   </View>
                   
                   <View style={styles.cardContent}>
-                    <Text style={styles.cardTitle} numberOfLines={2}>{product.name}</Text>
-                    <Text style={styles.cardCategory}>{product.category.replace(/_/g, ' ')}</Text>
+                    <Text style={styles.cardTitle} numberOfLines={2}>{formatProductName(product)}</Text>
+                    <Text style={styles.cardCategory}>{product.category.replace(/_/g, ' ')}{product.sizeOrVariant ? ` • ${product.sizeOrVariant}` : ''}</Text>
                     <View style={styles.cardFooter}>
                       {/* <Text style={styles.cardPrice}>${product.price}</Text> */}
                       <Text style={styles.cardStock}>{product.stock} units</Text>
@@ -1435,8 +1443,8 @@ const InventoryManagement = () => {
                   </View>
                   
                   <View style={styles.listCardContent}>
-                    <Text style={styles.listCardTitle}>{product.name}</Text>
-                    <Text style={styles.listCardSKU}>{product.category.replace(/_/g, ' ')}</Text>
+                    <Text style={styles.listCardTitle}>{formatProductName(product)}</Text>
+                    <Text style={styles.listCardSKU}>{product.category.replace(/_/g, ' ')}{product.sizeOrVariant ? ` • ${product.sizeOrVariant}` : ''}</Text>
                     {/* <Text style={styles.listCardPrice}>${product.price}</Text> */}
                   </View>
                   

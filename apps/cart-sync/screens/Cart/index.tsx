@@ -1,5 +1,5 @@
-import React, { useState, useRef, useCallback, useEffect, useMemo, memo } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, FlatList, StyleSheet, StatusBar, Platform, ActivityIndicator, Alert, Modal, RefreshControl, AppState, AppStateStatus, Dimensions } from 'react-native';
+import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, StatusBar, Platform, ActivityIndicator, Alert, Modal, RefreshControl, AppState, AppStateStatus, Dimensions } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { Plus, Minus, ShoppingCart, Check, X, AlertCircle, ArrowLeft, Search, Package, Clock, Grid3x3, List, ChevronRight, TrendingUp, Filter } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -446,32 +446,18 @@ const SelfCartSystem = () => {
       return [];
     }
 
-    const lowerSearchQuery = searchQuery.toLowerCase();
-    const hasSearch = searchQuery !== '';
-    
-    // Filter products using debounced searchQuery - optimize string operations
+    // Filter products using debounced searchQuery
     let filtered = allProducts.filter(item => {
-      if (hasSearch) {
-        const matchesSearch = 
-          item.name.toLowerCase().includes(lowerSearchQuery) ||
-          (item.sku && item.sku.toLowerCase().includes(lowerSearchQuery)) ||
-          (item.category && item.category.toLowerCase().includes(lowerSearchQuery));
-        if (!matchesSearch) return false;
-      }
-      
-      if (selectedCategory !== 'All' && item.category !== selectedCategory) {
-        return false;
-      }
-      
-      if (selectedStatus !== 'All') {
-        const statusMatch = 
-          (selectedStatus === 'In Stock' && item.status === 'in_stock') ||
-          (selectedStatus === 'Low Stock' && item.status === 'low_stock') ||
-          (selectedStatus === 'Out of Stock' && item.status === 'out_of_stock');
-        if (!statusMatch) return false;
-      }
-      
-      return true;
+      const matchesSearch = searchQuery === '' || 
+        item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (item.sku && item.sku.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (item.category && item.category.toLowerCase().includes(searchQuery.toLowerCase()));
+      const matchesCategory = selectedCategory === 'All' || item.category === selectedCategory;
+      const matchesStatus = selectedStatus === 'All' || 
+        (selectedStatus === 'In Stock' && item.status === 'in_stock') ||
+        (selectedStatus === 'Low Stock' && item.status === 'low_stock') ||
+        (selectedStatus === 'Out of Stock' && item.status === 'out_of_stock');
+      return matchesSearch && matchesCategory && matchesStatus;
     });
 
     // Return all filtered products (pagination handled by API)
@@ -942,7 +928,7 @@ const SelfCartSystem = () => {
     }
   }, [totalProductsCount, isLoadingMoreProducts, fetchAllProducts]);
 
-  const addToCart = useCallback(async (item: any) => {
+  const addToCart = async (item: any) => {
     if (!user?._id || !store?._id) {
       Alert.alert('Error', 'Please log in and ensure you have a store set up.');
       return;
@@ -1132,6 +1118,17 @@ const SelfCartSystem = () => {
         });
       }
       
+      // Restore scroll position after state update
+      setTimeout(() => {
+        if (scrollViewRef.current && savedScrollY > 0) {
+          scrollViewRef.current.scrollTo({
+            y: savedScrollY,
+            animated: false
+          });
+        }
+        isAddingToCartRef.current = false;
+        addingToCartProductsRef.current.delete(productId);
+      }, 50);
       // Restore scroll position after state update
       setTimeout(() => {
         if (scrollViewRef.current && savedScrollY > 0) {
@@ -2261,7 +2258,7 @@ const SelfCartSystem = () => {
         contentContainerStyle={styles.scrollContentContainer}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="none"
-        removeClippedSubviews={true}
+        removeClippedSubviews={false}
         onScroll={handleScroll}
         scrollEventThrottle={200}
         decelerationRate="normal"
@@ -2321,7 +2318,7 @@ const SelfCartSystem = () => {
             </View>
           ) : (
             <>
-              {/* Grid View - Enhanced styling with memoized components */}
+              {/* Grid View - Enhanced styling */}
               {viewMode === 'grid' && (
                 <View style={styles.catalogGrid}>
                   {availableProducts.map((item, index) => {
@@ -2338,7 +2335,7 @@ const SelfCartSystem = () => {
                 </View>
               )}
               
-              {/* List View - Enhanced styling with memoized components */}
+              {/* List View - Enhanced styling */}
               {viewMode === 'list' && (
                 <View style={styles.catalogList}>
                   {availableProducts.map((item, index) => {

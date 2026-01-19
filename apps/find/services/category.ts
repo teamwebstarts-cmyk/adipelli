@@ -7,8 +7,8 @@ export class CategoryService {
   private readonly mget!: ReturnType<typeof memoizeGet<ICategory>>;
 
   constructor(private readonly mountPath: string) {
-    this.mfind = memoizeFind<ICategory[]>(this.mountPath);
-    this.mget = memoizeGet<ICategory>(this.mountPath);
+    this.mfind = memoizeFind<ICategory[]>(this.mountPath, { useAuth: true });
+    this.mget = memoizeGet<ICategory>(this.mountPath, { useAuth: true });
   }
 
   async find(queryParams?: { [key: string]: any }): Promise<ICategory[]> {

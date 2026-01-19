@@ -66,7 +66,10 @@ const CampaignApprovals: React.FC = () => {
 
     const columns: Column<IAdCampaign>[] = [
         { header: 'Campaign Name', accessorKey: 'name', cell: (row) => <span style={{ fontWeight: 500 }}>{row.name}</span> },
-        { header: 'Creator', cell: (row) => (row.creatorId as any)?.name || 'Unknown' },
+        { header: 'Creator', cell: (row) => {
+            const creator = (row as any).creatorId;
+            return (creator?.name || creator || 'Unknown');
+        }},
         { header: 'Budget', accessorKey: 'budget', cell: (row) => `$${row.budget?.toLocaleString()}` },
         { header: 'Start Date', cell: (row) => row.startAt ? new Date(row.startAt).toLocaleDateString() : '-' },
         {

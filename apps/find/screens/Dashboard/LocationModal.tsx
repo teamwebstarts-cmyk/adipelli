@@ -1,254 +1,277 @@
-// LocationModal.tsx
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
   TouchableOpacity,
   TextInput,
   ScrollView,
-  ActivityIndicator,
+  StyleSheet,
+  Modal,
   Dimensions,
   KeyboardAvoidingView,
   Platform,
-  StyleSheet,
-  LayoutChangeEvent,
-  Animated,
 } from "react-native";
-import { MapPin, Search, Zap } from "lucide-react-native";
-import { styles as externalStyles } from "./styles";
+import { MapPin, Search, X, Navigation } from "lucide-react-native";
+import { styles as globalStyles } from "./styles";
+
+import { locationService } from "../../services";
 
 interface LocationModalProps {
-  locationSearchQuery: string;
-  setLocationSearchQuery: (s: string) => void;
-  isSearchingLocations: boolean;
-  modalListData: any[]; // list produced by parent (live or fallback)
-  onSelectPlaceSuggestion: (s: any) => Promise<void>;
-  handleUseCurrentLocation: () => Promise<void>;
-  setShowLocationModal: (v: boolean) => void;
+  isVisible: boolean;
+  onClose: () => void;
+  onSelect: (location: string) => void;
 }
 
-/* constants */
-const WINDOW_HEIGHT = Dimensions.get("window").height;
-const MODAL_HEIGHT = Math.round(WINDOW_HEIGHT * 0.92);
+export const LocationModal = ({
+  isVisible,
+  onClose,
+  onSelect,
+}: LocationModalProps) => {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [isFocused, setIsFocused] = useState(false);
+  const [suggestions, setSuggestions] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
 
-const localStyles = StyleSheet.create({
-  overlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    zIndex: 1000,
-    flex: 1,
-  },
-  modalFixed: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: MODAL_HEIGHT,
-    backgroundColor: "#FFFFFF",
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 20,
-    elevation: 20,
-    overflow: "hidden",
-  },
-  listWrapper: {
-    flex: 1,
-  },
-});
-
-export const LocationModal = React.memo(function LocationModal({
-  locationSearchQuery,
-  setLocationSearchQuery,
-  isSearchingLocations,
-  modalListData,
-  onSelectPlaceSuggestion,
-  handleUseCurrentLocation,
-  setShowLocationModal,
-}: LocationModalProps) {
-  // keep last non-empty results so we can show them while new requests run
-  const [lastNonEmpty, setLastNonEmpty] = useState<any[] | null>(null);
-
+  // Debounced Search
   useEffect(() => {
-    if (Array.isArray(modalListData) && modalListData.length > 0) {
-      setLastNonEmpty(modalListData);
-    }
-  }, [modalListData]);
+    const delayDebounceFn = setTimeout(async () => {
+      if (searchQuery.length > 2) {
+        setLoading(true);
+        try {
+          const results = await locationService.find({ query: searchQuery });
+          setSuggestions(results || []);
+        } catch (error) {
+          console.error("Location search failed", error);
+        } finally {
+          setLoading(false);
+        }
+      } else {
+        setSuggestions([]);
+      }
+    }, 500);
 
-  // measured heights for the current-location block and divider
-  const [measuredHeight, setMeasuredHeight] = useState<number>(0); // exact combined height
-  // animated value for placeholder height (collapses to 0 when hiding)
-  const placeholderHeight = useRef(new Animated.Value(0)).current;
-
-  // track whether we've measured at least once
-  const measuredOnce = useRef(false);
-
-  // On layout of the wrapper (button+divider) capture combined height
-  const onCurrentWrapperLayout = useCallback((e: LayoutChangeEvent) => {
-    const h = e.nativeEvent.layout.height || 0;
-    if (h && h !== measuredHeight) {
-      setMeasuredHeight(h);
-      measuredOnce.current = true;
-      // ensure the animated value matches measured height when visible
-      placeholderHeight.setValue(h);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [measuredHeight]);
-
-  // showUseCurrent is true when user has not started typing
-  const showUseCurrent = !locationSearchQuery.trim();
-
-  // decide list to render (live results preferred; fallback to lastNonEmpty while searching)
-  const isTyping = !!locationSearchQuery.trim();
-  const liveHasItems = Array.isArray(modalListData) && modalListData.length > 0;
-  const shouldShowFallback = !liveHasItems && (isSearchingLocations || isTyping);
-  const listToRender = liveHasItems ? modalListData : (shouldShowFallback ? (lastNonEmpty ?? []) : []);
-
-  // Animate placeholder height when showUseCurrent toggles
-  useEffect(() => {
-    // if we haven't measured yet, do nothing (no gap)
-    const target = showUseCurrent ? (measuredOnce.current ? measuredHeight : 0) : (measuredOnce.current ? measuredHeight : 0);
-    // When we hide the real block, we want to animate from measuredHeight -> 0 (collapse)
-    if (!showUseCurrent) {
-      // ensure starting value is measuredHeight to avoid jump
-      placeholderHeight.setValue(measuredOnce.current ? measuredHeight : 0);
-      Animated.timing(placeholderHeight, {
-        toValue: 0,
-        duration: 220,
-        useNativeDriver: false,
-      }).start();
-    } else {
-      // when showing, animate to measuredHeight (grows)
-      placeholderHeight.setValue(measuredOnce.current ? measuredHeight : 0);
-      // small ease-in if desired (quick)
-      Animated.timing(placeholderHeight, {
-        toValue: measuredOnce.current ? measuredHeight : 0,
-        duration: 180,
-        useNativeDriver: false,
-      }).start();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showUseCurrent, measuredHeight]);
+    return () => clearTimeout(delayDebounceFn);
+  }, [searchQuery]);
 
   return (
-    <View style={localStyles.overlay}>
-      <TouchableOpacity
-        style={externalStyles.modalBackdrop}
-        activeOpacity={1}
-        onPress={() => {
-          if (!isSearchingLocations) setShowLocationModal(false);
-        }}
-      />
-
-      <View style={localStyles.modalFixed}>
-        {/* Header (fixed) */}
-        <View style={externalStyles.modalHeader}>
-          <Text style={externalStyles.modalTitle}>Select Location</Text>
-
-          {isSearchingLocations ? (
-            <View style={{ flexDirection: "row", alignItems: "center" }}>
-              <ActivityIndicator size="small" color="#8B5CF6" style={{ marginRight: 8 }} />
-              <Text style={{ color: "#6B7280" }}>Finding nearby stores…</Text>
-            </View>
-          ) : (
-            <TouchableOpacity onPress={() => setShowLocationModal(false)}>
-              <Text style={externalStyles.modalClose}>✕</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-
-        {/* Render the "Use Current Location" real content when visible and measure wrapper */}
-        {showUseCurrent ? (
-          <View onLayout={onCurrentWrapperLayout}>
-            <TouchableOpacity style={externalStyles.currentLocationButton} onPress={handleUseCurrentLocation}>
-              <View style={externalStyles.currentLocationIcon}>
-                <MapPin color="#FFFFFF" size={20} strokeWidth={2.5} fill="#8B5CF6" />
-              </View>
-              <View style={externalStyles.currentLocationInfo}>
-                <Text style={externalStyles.currentLocationTitle}>Use Current Location</Text>
-                <Text style={externalStyles.currentLocationSubtitle}>Auto-detect your location</Text>
-              </View>
-              <Zap color="#8B5CF6" size={20} strokeWidth={2.5} />
-            </TouchableOpacity>
-
-            <View style={externalStyles.modalDivider}>
-              <View style={externalStyles.dividerLine} />
-              <Text style={externalStyles.dividerText}>OR SELECT</Text>
-              <View style={externalStyles.dividerLine} />
-            </View>
-          </View>
-        ) : (
-          // Animated placeholder with exact measured height (collapses smoothly)
-          <Animated.View style={{ height: placeholderHeight }} pointerEvents="none" />
-        )}
-
-        {/* Search (fixed) */}
-        <View style={externalStyles.modalSearch}>
-          <Search color="#8B5CF6" size={18} strokeWidth={2.5} />
-          <TextInput
-            style={externalStyles.modalSearchInput}
-            placeholder="Search location (India or USA)..."
-            placeholderTextColor="#94A3B8"
-            value={locationSearchQuery}
-            onChangeText={setLocationSearchQuery}
-            blurOnSubmit={false}
-            returnKeyType="search"
-            autoCorrect={false}
-          />
-        </View>
-
-        {/* List area — keyboard-aware (only this part moves) */}
+    <Modal visible={isVisible} transparent animationType="slide">
+      <View style={styles.overlay}>
+        <TouchableOpacity style={styles.backdrop} onPress={onClose} />
         <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-          style={localStyles.listWrapper}
-          keyboardVerticalOffset={Platform.OS === "ios" ? 20 : 0}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={styles.modalContainer}
         >
-          <ScrollView
-            style={[externalStyles.locationList, { flex: 1 }]}
-            contentContainerStyle={{ paddingBottom: 40 }}
-            showsVerticalScrollIndicator={false}
-            nestedScrollEnabled
-            keyboardShouldPersistTaps="handled"
-          >
-            {Array.isArray(listToRender) && listToRender.length > 0 ? (
-              listToRender.map((item) => (
+          <View style={styles.content}>
+            <View style={styles.header}>
+              <Text style={styles.title}>Select Location</Text>
+              <TouchableOpacity onPress={onClose} style={styles.closeButton}>
+                <X size={24} color="#64748B" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.searchSection}>
+              <View
+                style={[
+                  styles.inputContainer,
+                  isFocused && styles.inputContainerFocused,
+                ]}
+              >
+                <Search
+                  size={20}
+                  color={isFocused ? "#7C3AED" : "#94A3B8"}
+                />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Search city, area..."
+                  placeholderTextColor="#94A3B8"
+                  value={searchQuery}
+                  onChangeText={setSearchQuery}
+                  onFocus={() => setIsFocused(true)}
+                  onBlur={() => setIsFocused(false)}
+                />
+              </View>
+              <TouchableOpacity
+                style={styles.currentLocationBtn}
+                onPress={() => {
+                  onSelect("Current Location");
+                  onClose();
+                }}
+              >
+                <Navigation size={20} color="#7C3AED" />
+                <Text style={styles.currentLocationText}>Use Current</Text>
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              style={styles.list}
+              contentContainerStyle={styles.listContent}
+              keyboardShouldPersistTaps="handled"
+            >
+              {suggestions.map((item) => (
                 <TouchableOpacity
-                  key={item.id}
-                  style={externalStyles.locationItem}
-                  onPress={async () => {
-                    if (item.raw) {
-                      await onSelectPlaceSuggestion(item.raw);
-                      return;
-                    }
-                    setShowLocationModal(false);
+                  key={item.placeId || Math.random().toString()}
+                  style={styles.item}
+                  onPress={() => {
+                    // Pass description back to parent
+                    onSelect(item.description);
+                    onClose();
                   }}
                 >
-                  <View style={externalStyles.locationIcon}>
-                    <MapPin color="#8B5CF6" size={20} strokeWidth={2.5} />
+                  <View style={styles.iconBox}>
+                    <MapPin size={20} color="#7C3AED" />
                   </View>
-                  <View style={externalStyles.locationDetails}>
-                    <Text style={externalStyles.locationName}>{item.name}</Text>
-                    <Text style={externalStyles.locationState}>{item.state || ""}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.itemName} numberOfLines={1}>
+                      {item.description?.split(",")[0]}
+                    </Text>
+                    <Text style={styles.itemState} numberOfLines={1}>
+                      {item.description}
+                    </Text>
                   </View>
                 </TouchableOpacity>
-              ))
-            ) : (
-              <View style={externalStyles.emptyLocationState}>
-                <MapPin color="#CBD5E1" size={48} strokeWidth={1.5} />
-                <Text style={externalStyles.emptyLocationText}>Type to search locations</Text>
-                <Text style={[externalStyles.emptyLocationText, { fontSize: 13, color: "#94A3B8" }]}>
-                  Try "Mumbai" or "New York" or use current location above
-                </Text>
-              </View>
-            )}
-          </ScrollView>
+              ))}
+
+              {!loading && suggestions.length === 0 && searchQuery.length > 2 && (
+                <Text style={styles.emptyText}>No locations found</Text>
+              )}
+              {!loading && suggestions.length === 0 && searchQuery.length <= 2 && (
+                <Text style={styles.emptyText}>Type to search...</Text>
+              )}
+            </ScrollView>
+          </View>
         </KeyboardAvoidingView>
       </View>
-    </View>
+    </Modal>
   );
+};
+
+const styles = StyleSheet.create({
+  overlay: {
+    flex: 1,
+    justifyContent: "flex-end",
+  },
+  backdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0,0,0,0.5)",
+  },
+  modalContainer: {
+    height: "85%", // Use percentage instead of fixed height calculation
+    width: "100%",
+  },
+  content: {
+    flex: 1,
+    backgroundColor: "#FFFFFF",
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    paddingTop: 24,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 20,
+    overflow: "hidden", // Ensure neat corners
+  },
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 24,
+    marginBottom: 24,
+  },
+  title: {
+    fontSize: 22,
+    fontWeight: "800",
+    color: "#1E293B",
+    letterSpacing: -0.5,
+  },
+  closeButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: "#F1F5F9",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  searchSection: {
+    paddingHorizontal: 24,
+    gap: 16,
+    marginBottom: 24,
+  },
+  inputContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#F8FAFC",
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    height: 56,
+    borderWidth: 1.5, // Slightly thicker for focus effect
+    borderColor: "#E2E8F0",
+  },
+  inputContainerFocused: {
+    borderColor: "#7C3AED",
+    backgroundColor: "#FFFFFF",
+  },
+  input: {
+    flex: 1,
+    marginLeft: 12,
+    fontSize: 16,
+    color: "#1E293B",
+    fontWeight: "500",
+  },
+  currentLocationBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: 16,
+    backgroundColor: "#F3E8FF",
+    borderWidth: 1,
+    borderColor: "rgba(124, 58, 237, 0.1)",
+  },
+  currentLocationText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#7C3AED",
+  },
+  list: {
+    flex: 1,
+  },
+  listContent: {
+    paddingHorizontal: 24,
+    paddingBottom: 40,
+  },
+  item: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: "#F1F5F9",
+  },
+  iconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: "#F8FAFC",
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 16,
+  },
+  itemName: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#1E293B",
+    marginBottom: 2,
+  },
+  itemState: {
+    fontSize: 13,
+    color: "#64748B",
+    fontWeight: "500",
+  },
+  emptyText: {
+    textAlign: "center",
+    marginTop: 40,
+    color: "#94A3B8",
+    fontSize: 16,
+  },
 });

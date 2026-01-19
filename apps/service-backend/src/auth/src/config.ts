@@ -5,7 +5,7 @@ import { Strategy as JwtStrategy, ExtractJwt } from 'passport-jwt';
 import { Strategy as LocalStrategy } from 'passport-local';
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
 
-import { Models } from '../../models/src'; 
+import { Models } from '../../models/src';
 import logger from '../../utils/src/logger';
 import { config } from '../../utils/src/config';
 import { Exception } from '../../utils/src/exception';
@@ -19,13 +19,13 @@ export function addLocalStrategy(checkUser: (req: Request, username: string, pas
       {
         usernameField: 'username',
         passwordField: 'password',
-        passReqToCallback: true, 
+        passReqToCallback: true,
       },
       async (req, username, password, done) => {
         try {
-          
-          const user = await checkUser(req, username, password); 
-          
+
+          const user = await checkUser(req, username, password);
+
           if (!user) {
             return done(null, false, { message: 'Incorrect credentials.' });
           }
@@ -43,7 +43,7 @@ export function addGoogleStrategy(name: string, callbackUrl: string) {
     name,
     new GoogleStrategy(
       {
-        clientID: '121760455325-qhscmk8i4isha2mggiegskg2uptm7673.apps.googleusercontent.com',
+        clientID: '237635410193-a73ngt4deocj9dsrlchgvn1cah8eneda.apps.googleusercontent.com',
         clientSecret: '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',
         callbackURL: callbackUrl,
       },
@@ -65,7 +65,7 @@ export function addGoogleStrategy(name: string, callbackUrl: string) {
 
           // Generate authToken1 with user object
           const authToken = authTokenizer.generate(user);
-          
+
           // Pass the user object and authToken to the callback
           return done(null, { user, authToken });
         } catch (err) {
@@ -93,7 +93,7 @@ export function addJWTStrategy(models: Models) {
           // The jwtPayload from Passport contains { data: "encrypted_string" }
           // We need to decrypt it using accessTokenizer to get the actual payload
           const { accessTokenizer } = await import('./tokenizers');
-          
+
           // Extract the token from the request to decrypt it
           const token = ExtractJwt.fromAuthHeaderAsBearerToken()(req);
           if (!token) {
@@ -105,7 +105,7 @@ export function addJWTStrategy(models: Models) {
           // This will decrypt the encrypted data field and return { sessionId: "..." }
           const accessPayload = accessTokenizer.verify(token);
           const { sessionId } = accessPayload as { sessionId: string };
-          
+
           if (!sessionId) {
             logger.warn('[JWT Strategy] No sessionId in decrypted token payload');
             return done(null, false);
@@ -131,7 +131,7 @@ export function addJWTStrategy(models: Models) {
           // Fallback: get user from database if not in session
           const User = models.user;
           const user = await User.findById(session.userId);
-          
+
           if (!user) {
             logger.warn('[JWT Strategy] User not found:', session.userId);
             return done(null, false);
@@ -151,26 +151,26 @@ export function addJWTStrategy(models: Models) {
   );
 
   passport.use(
-  'jwt-read',
-  new JwtStrategy(
-    {
-      jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
-      secretOrKey: config('AUTH_JWT_SECRET'),
-    },
-    async (payload, done) => {
-      try {
-        // IMPORTANT: no session lookup here
-        const User = models.user;
-        const user = await User.findById(payload.userId || payload.sub).lean();
+    'jwt-read',
+    new JwtStrategy(
+      {
+        jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
+        secretOrKey: config('AUTH_JWT_SECRET'),
+      },
+      async (payload, done) => {
+        try {
+          // IMPORTANT: no session lookup here
+          const User = models.user;
+          const user = await User.findById(payload.userId || payload.sub).lean();
 
-        if (!user) return done(null, false);
-        return done(null, user);
-      } catch (err) {
-        return done(err, false);
+          if (!user) return done(null, false);
+          return done(null, user);
+        } catch (err) {
+          return done(err, false);
+        }
       }
-    }
-  )
-);
+    )
+  );
 
 }
 

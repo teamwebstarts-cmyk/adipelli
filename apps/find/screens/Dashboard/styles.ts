@@ -1,928 +1,501 @@
-import { StyleSheet, Platform } from "react-native";
+import { StyleSheet, Dimensions, Platform } from "react-native";
+
+const { width } = Dimensions.get("window");
 
 export const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F8F9FF",
+    backgroundColor: "#F8FAFC", // Light Slate for contrast
   },
 
-  // Header Styles
-  headerGradient: {
-    backgroundColor: "#7C3AED",
-    paddingTop: 50,
-    paddingBottom: 30,
-    position: "relative",
-    overflow: "hidden",
-  },
-  headerPattern: {
-    position: "absolute",
-    width: "100%",
-    height: "100%",
-  },
-  headerCircle: {
-    position: "absolute",
-    width: 150,
-    height: 150,
-    borderRadius: 75,
-    backgroundColor: "rgba(255, 255, 255, 0.1)",
-  },
-  headerTop: {
+  // Header
+  header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 20,
-    zIndex: 2,
+    paddingHorizontal: 24,
+    paddingTop: Platform.OS === "android" ? 40 : 50, // Standard status bar clearance
+    paddingBottom: 16, // Balanced bottom spacing
+    backgroundColor: "#FFFFFF",
+    borderBottomLeftRadius: 32, // Modern rounded corners
+    borderBottomRightRadius: 32,
+    // Soft, diffused shadow/glow
+    shadowColor: "#64748B",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.1,
+    shadowRadius: 20,
+    elevation: 10,
+    zIndex: 100,
   },
   headerLeft: {
     flex: 1,
   },
-  welcomeText: {
-    fontSize: 28,
-    fontWeight: "700",
-    color: "#FFFFFF",
-    marginBottom: 2,
+  headerRight: {
+    flexDirection: "row",
+    gap: 12,
   },
-  subHeaderText: {
-    fontSize: 14,
-    color: "#E9D5FF",
-    fontWeight: "500",
-  },
-  headerButtons: {
+  locationSelector: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
   },
-  notificationButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: "rgba(255, 255, 255, 0.15)",
-    justifyContent: "center",
+  locationIconBg: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: "#F3E8FF", // Light purple
     alignItems: "center",
+    justifyContent: "center",
+    marginRight: 10,
+  },
+  locationLabel: {
+    fontSize: 12,
+    color: "#64748B",
+    fontWeight: "500",
+  },
+  locationValue: {
+    fontSize: 14,
+    color: "#1E293B",
+    fontWeight: "700",
+    maxWidth: 180,
+  },
+  iconButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "#F8FAFC",
+    alignItems: "center",
+    justifyContent: "center",
     position: "relative",
+  },
+  profileButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "#F1F5F9",
+    alignItems: "center",
+    justifyContent: "center",
   },
   notificationDot: {
     position: "absolute",
-    top: 8,
-    right: 8,
+    top: 10,
+    right: 10,
     width: 8,
     height: 8,
     borderRadius: 4,
     backgroundColor: "#EF4444",
-    borderWidth: 2,
-    borderColor: "#FFFFFF",
-  },
-  profileButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: "#FFFFFF",
-    justifyContent: "center",
-    alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 5,
+    borderWidth: 1.5,
+    borderColor: "#F8FAFC",
   },
 
-  // Curved Separator Section
-  curvedSection: {
-    height: 80,
-    position: "relative",
-    marginTop: -30,
-  },
-  curveBackground: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 60,
-    backgroundColor: "#7C3AED",
-    borderBottomLeftRadius: 40,
-    borderBottomRightRadius: 40,
-  },
+  // Search Bar
   searchContainer: {
-    position: "absolute",
-    top: 15,
-    left: 20,
-    right: 20,
-    zIndex: 10,
+    paddingHorizontal: 20,
+    marginBottom: 20,
+    marginTop: 10, // Kept small margin
   },
   searchBar: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    paddingHorizontal: 18,
-    paddingVertical: 16,
-    shadowColor: "#7C3AED",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
-    elevation: 10,
+    backgroundColor: "#F8FAFC",
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    height: 52,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
   },
   searchInput: {
     flex: 1,
-    marginLeft: 12,
+    marginLeft: 10,
     fontSize: 15,
     color: "#1E293B",
-    fontWeight: "500",
   },
-  locationButton: {
+  filterButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: "#F3E8FF",
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: 8,
+  },
+
+  // Scroll Content
+  scrollContent: {
+    paddingBottom: 120,
+  },
+
+  // Ad Banner
+  bannerContainer: {
+    marginBottom: 24,
+  },
+  bannerContent: {
+    paddingHorizontal: 20,
+  },
+  adBanner: {
+    width: width - 40,
+    height: 150, // Reduced from 180
+    borderRadius: 24, // Slightly tighter radius
+    marginRight: 16,
+    flexDirection: "row",
+    overflow: "hidden",
+    position: "relative",
+  },
+  adContent: {
+    flex: 1,
+    padding: 20, // Reduced padding
+    justifyContent: "center",
+    zIndex: 10,
+    gap: 8, // Tighter gap
+  },
+  adTextContainer: {
+    // Container for text elements
+  },
+  adTitle: {
+    fontSize: 20, // Reduced from 24
+    fontWeight: "800",
+    marginBottom: 2,
+    letterSpacing: -0.5,
+    lineHeight: 24,
+  },
+  adDescription: {
+    fontSize: 14, // Reduced from 15
+    fontWeight: "700",
+    marginBottom: 2,
+    opacity: 0.9,
+  },
+  adSubDescription: {
+    fontSize: 11, // Reduced from 12
+    fontWeight: "500",
+    marginBottom: 6, // Reduced significant spacing
+    opacity: 0.7,
+  },
+  adButton: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#F1F5F9",
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
+    paddingHorizontal: 16, // Compact button
+    paddingVertical: 10,
+    borderRadius: 100,
+    alignSelf: "flex-start",
     gap: 6,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 }, // Subtle shadow
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 3,
   },
-  locationText: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#8B5CF6",
-  },
-
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingTop: 20,
-  },
-
-  // Loading State
-  loadingContainer: {
-    paddingVertical: 60,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  loadingText: {
-    marginTop: 16,
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#8B5CF6",
-  },
-
-  // Empty State
-  emptyStateContainer: {
-    paddingVertical: 80,
-    paddingHorizontal: 40,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  emptyStateIconContainer: {
-    marginBottom: 24,
-    opacity: 0.5,
-  },
-  emptyStateTitle: {
-    fontSize: 20,
+  adButtonText: {
+    color: "#FFFFFF",
+    fontSize: 12,
     fontWeight: "700",
-    color: "#1E293B",
-    marginBottom: 8,
-    textAlign: "center",
+    letterSpacing: 0.5,
   },
-  emptyStateSubtitle: {
-    fontSize: 14,
-    fontWeight: "500",
-    color: "#64748B",
-    textAlign: "center",
-    lineHeight: 20,
+  adDecoration: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 0,
+  },
+  // Decorative circles
+  glassCircleSmall: {
+    position: "absolute",
+    top: -20,
+    right: -20,
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    opacity: 0.15,
+  },
+  glassCircleLarge: {
+    position: "absolute",
+    bottom: -40,
+    right: -10,
+    width: 200,
+    height: 200,
+    borderRadius: 100,
+    opacity: 0.08,
   },
 
   // Categories
-  categoriesSection: {
-    marginBottom: 30,
+  categorySection: {
+    marginBottom: 24,
   },
-  sectionHeader: {
+  categoryList: {
     paddingHorizontal: 20,
-    marginBottom: 20,
+  },
+  categoryPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 20,
+    backgroundColor: "#F8FAFC",
+    marginRight: 10,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+  },
+  categoryPillSelected: {
+    backgroundColor: "#7C3AED",
+    borderColor: "#7C3AED",
+  },
+  categoryPillText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#64748B",
+    marginLeft: 8,
+  },
+  categoryPillTextSelected: {
+    color: "#FFFFFF",
+  },
+
+  // Section Header
+  sectionHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 20,
+    marginBottom: 16,
   },
   sectionTitle: {
-    fontSize: 24,
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#1E293B",
+  },
+  seeAllButton: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  seeAllText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#7C3AED",
+    marginRight: 4,
+  },
+
+  // Stations List
+  stationsGrid: {
+    paddingHorizontal: 20,
+    gap: 16,
+  },
+  stationCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: "#F1F5F9",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    elevation: 2,
+    overflow: "hidden",
+    padding: 16,
+  },
+  cardHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  iconBox: {
+    width: 56,
+    height: 56,
+    borderRadius: 16,
+    backgroundColor: "#F3E8FF", // Light purple bg
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 12,
+  },
+  cardInfo: {
+    flex: 1,
+    justifyContent: "center",
+  },
+  cardTitle: {
+    fontSize: 16,
     fontWeight: "700",
     color: "#1E293B",
     marginBottom: 4,
   },
-  sectionSubtitle: {
-    fontSize: 14,
-    color: "#64748B",
-    fontWeight: "500",
-  },
-  categoriesScroll: {
-    paddingHorizontal: 16,
-  },
-  categoryCard: {
-    marginHorizontal: 8,
+  openBadge: {
+    flexDirection: "row",
     alignItems: "center",
+    backgroundColor: "#DCFCE7", // Light green
+    alignSelf: "flex-start",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    gap: 6,
   },
-  categoryGradient: {
-    width: 95,
-    height: 95,
-    borderRadius: 28,
-    justifyContent: "center",
-    alignItems: "center",
-    position: "relative",
-    overflow: "hidden",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    elevation: 10,
+  closedBadges: {
+    backgroundColor: "#FEE2E2",
   },
-  categoryShine: {
-    position: "absolute",
-    top: -20,
-    right: -20,
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: "rgba(255, 255, 255, 0.25)",
-  },
-  categoryName: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#1E293B",
-    marginTop: 12,
-  },
-  selectedDot: {
+  openDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    marginTop: 8,
+    backgroundColor: "#10B981",
   },
-
-  // Stations
-  stationsSection: {
-    paddingHorizontal: 20,
-  },
-  searchResultStationCard: {
-    marginHorizontal: 20,
-  },
-  stationCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 28,
-    marginBottom: 20,
-    overflow: "hidden",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.15,
-    shadowRadius: 24,
-    elevation: 12,
-  },
-  stationGlassTop: {
-    height: 140,
-    position: "relative",
-    overflow: "hidden",
-  },
-  glassPattern: {
-    position: "absolute",
-    width: "100%",
-    height: "100%",
-    opacity: 0.3,
-  },
-  glassCircle: {
-    position: "absolute",
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    backgroundColor: "rgba(255, 255, 255, 0.3)",
-  },
-  badgesRow: {
-    position: "absolute",
-    top: 16,
-    left: 16,
-    right: 16,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    zIndex: 2,
-  },
-  statusBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 5,
-  },
-  closedBadge: {
-    backgroundColor: "#FEE2E2",
-  },
-  statusText: {
+  openText: {
     fontSize: 12,
-    fontWeight: "700",
-    color: "#10B981",
-    marginLeft: 6,
-  },
-  closedText: {
-    color: "#EF4444",
-  },
-  discountBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#FBBF24",
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 16,
-    shadowColor: "#FBBF24",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 8,
-    elevation: 5,
-  },
-  discountText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#FFFFFF",
-  },
-  stationIconContainer: {
-    position: "absolute",
-    bottom: -20,
-    right: 20,
-    width: 64,
-    height: 64,
-    borderRadius: 20,
-    backgroundColor: "#FFFFFF",
-    justifyContent: "center",
-    alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
-    elevation: 8,
-  },
-  stationInfo: {
-    padding: 20,
-    paddingTop: 28,
-  },
-  stationHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 16,
-  },
-  stationName: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: "#1E293B",
-    flex: 1,
-  },
-  favoriteButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: "#FEE2E2",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  metricsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#F8F9FF",
-    padding: 14,
-    borderRadius: 16,
-    marginBottom: 16,
-  },
-  metric: {
-    flexDirection: "row",
-    alignItems: "center",
-    flex: 1,
-  },
-  metricIcon: {
-    marginRight: 6,
-  },
-  metricText: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#1E293B",
-  },
-  metricSubtext: {
-    fontSize: 12,
-    fontWeight: "500",
-    color: "#94A3B8",
-    marginLeft: 2,
-  },
-  metricDivider: {
-    width: 1,
-    height: 20,
-    backgroundColor: "#E2E8F0",
-    marginHorizontal: 8,
-  },
-  popularContainer: {
-    marginBottom: 0,
-  },
-  popularHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 12,
-  },
-  popularTitle: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: "#1E293B",
-    marginLeft: 8,
-  },
-  popularTags: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-  },
-  popularChip: {
-    backgroundColor: "#F1F5F9",
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 12,
-    marginRight: 8,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-  },
-  popularChipText: {
-    fontSize: 13,
     fontWeight: "600",
-    color: "#475569",
+    color: "#10B981",
   },
-  bottomPadding: {
-    height: 40,
-  },
-
-  // Location Modal Styles
-  modalOverlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    zIndex: 1000,
-  },
-  modalBackdrop: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "rgba(0, 0, 0, 0.5)",
-  },
-  modalContent: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: "#FFFFFF",
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
-    maxHeight: "80%",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 20,
-    elevation: 20,
-  },
-
-  modalHeader: {
+  cardActions: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    padding: 24,
-    borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
+    gap: 8,
   },
-  modalTitle: {
-    fontSize: 22,
-    fontWeight: "700",
-    color: "#1E293B",
-  },
-  modalClose: {
-    fontSize: 28,
-    color: "#94A3B8",
-    fontWeight: "300",
-  },
-  modalSearch: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#F8F9FF",
-    marginHorizontal: 20,
-    marginTop: 16,
-    marginBottom: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderRadius: 16,
-  },
-  modalSearchInput: {
-    flex: 1,
-    marginLeft: 12,
-    fontSize: 15,
-    color: "#1E293B",
-    fontWeight: "500",
-  },
-  locationList: {
-    maxHeight: 400,
-    paddingHorizontal: 20,
-    paddingVertical: 8,
-  },
-  locationItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 16,
-    paddingHorizontal: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
-  },
-  locationIcon: {
+  actionBtnCall: {
     width: 44,
     height: 44,
     borderRadius: 12,
-    backgroundColor: "#F1F5F9",
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 14,
-  },
-  locationDetails: {
-    flex: 1,
-  },
-  locationName: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#1E293B",
-    marginBottom: 2,
-  },
-  locationState: {
-    fontSize: 13,
-    fontWeight: "500",
-    color: "#64748B",
-  },
-  locationDistance: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#8B5CF6",
-  },
-  emptyLocationState: {
-    paddingVertical: 60,
+    backgroundColor: "#F3E8FF",
     alignItems: "center",
     justifyContent: "center",
   },
-  emptyLocationText: {
-    marginTop: 16,
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#94A3B8",
-  },
-
-  // Product Search Results - Separate Station Cards
-  searchResultsSection: {
-    paddingHorizontal: 20,
-    marginBottom: 30,
-  },
-  productResultGroup: {
-    marginBottom: 24,
-  },
-  productStationCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 16,
-    marginBottom: 12,
-    shadowColor: "#000",
+  actionBtnNav: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: "#7C3AED", // Primary Purple (Previous style)
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#7C3AED",
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
     elevation: 4,
   },
-  productStationHeader: {
+  metricsContainer: {
+    flexDirection: "row",
+    backgroundColor: "#FDF4FF", // Very light pink/purple wash
+    borderRadius: 16,
+    padding: 12,
+    alignItems: "center",
+  },
+  metricCol: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 16,
-    paddingBottom: 16,
+    gap: 8,
+  },
+  vertLine: {
+    width: 1,
+    height: 24,
+    backgroundColor: "#E2E8F0",
+    marginHorizontal: 8,
+  },
+  metricIconBoxRating: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: "#FEF3C7", // Light yellow
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  metricIconBoxDistance: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: "#F3E8FF", // Light purple
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  metricIconBoxDuration: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: "#CFFAFE", // Light cyan
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  metricValue: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#1E293B",
+  },
+  metricLabel: {
+    fontSize: 11,
+    color: "#64748B",
+  },
+  emptyState: {
+    padding: 40,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  emptyStateText: {
+    color: "#94A3B8",
+    fontSize: 14,
+  },
+  // Modal basics if needed or used
+
+  // --- Search Results Overlay ---
+  searchOverlay: {
+    paddingHorizontal: 20,
+    marginTop: 10,
+  },
+  sectionTitleSmall: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#64748B",
+    marginBottom: 12,
+    marginTop: 8,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+
+  // History Item
+  historyItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: "#F1F5F9",
   },
-  productStationLeft: {
-    flexDirection: "row",
+  historyIcon: {
+    marginRight: 12,
+  },
+  historyText: {
+    fontSize: 15,
+    color: "#334155",
     flex: 1,
   },
-  productImageContainer: {
-    width: 60,
-    height: 60,
+
+  // Product Results (Horizontal List or Grid)
+  productsList: {
+    marginBottom: 24,
+  },
+  productCard: {
+    width: 140,
+    marginRight: 12,
+    backgroundColor: "#fff",
     borderRadius: 16,
-    backgroundColor: "#F8F9FF",
-    justifyContent: "center",
+    padding: 12,
+    borderWidth: 1,
+    borderColor: "#F1F5F9",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  productImagePlaceholder: {
+    width: "100%",
+    height: 100,
+    backgroundColor: "#F8FAFC",
+    borderRadius: 12,
+    marginBottom: 8,
     alignItems: "center",
-    marginRight: 14,
-  },
-  productEmoji: {
-    fontSize: 28,
-  },
-  productStationInfo: {
-    flex: 1,
     justifyContent: "center",
   },
   productName: {
-    fontSize: 16,
-    fontWeight: "700",
+    fontSize: 14,
+    fontWeight: "600",
     color: "#1E293B",
     marginBottom: 4,
   },
   productCategory: {
-    fontSize: 13,
-    fontWeight: "500",
-    color: "#64748B",
-  },
-  stationDetailsSection: {
-    gap: 12,
-  },
-  stationHeaderRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 4,
-  },
-  stationColorDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    marginRight: 8,
-  },
-  stationNameText: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#1E293B",
-  },
-  productStationMetrics: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#F8F9FF",
-    padding: 12,
-    borderRadius: 14,
-  },
-  metricItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    flex: 1,
-  },
-  metricItemText: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#475569",
-    marginLeft: 6,
-  },
-  productStationFooter: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  priceStockSection: {
-    gap: 8,
-  },
-  stationPrice: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: "#8B5CF6",
-  },
-  stockBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#F8F9FF",
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 10,
-    alignSelf: "flex-start",
-  },
-  stockDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    marginRight: 6,
-  },
-  stockText: {
     fontSize: 11,
-    fontWeight: "700",
-  },
-  actionButtons: {
-    flexDirection: "row",
-    gap: 10,
-  },
-  detailsButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#F1F5F9",
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 12,
-    gap: 6,
-  },
-  detailsButtonText: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#8B5CF6",
-  },
-  directionButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: "#8B5CF6",
-    justifyContent: "center",
-    alignItems: "center",
-    shadowColor: "#8B5CF6",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 5,
+    color: "#64748B",
   },
 
-  // Current Location Button
-  currentLocationButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#F1F5F9",
-    marginHorizontal: 20,
-    marginTop: 16,
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderColor: "#E9D5FF",
-  },
-  currentLocationIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: "#8B5CF6",
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 14,
-  },
-  currentLocationInfo: {
-    flex: 1,
-  },
-  currentLocationTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#1E293B",
-    marginBottom: 2,
-  },
-  currentLocationSubtitle: {
-    fontSize: 13,
-    fontWeight: "500",
-    color: "#64748B",
-  },
-  modalDivider: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginHorizontal: 20,
-    marginVertical: 16,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: "#E2E8F0",
-  },
-  dividerText: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: "#94A3B8",
-    marginHorizontal: 12,
-    letterSpacing: 0.5,
-  },
-
-  // Search Suggestions Styles
-  suggestionsContainer: {
-    marginHorizontal: 20,
-    marginTop: -10,
-    marginBottom: 20,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.12,
-    shadowRadius: 16,
-    elevation: 10,
-    overflow: "hidden",
-  },
-  suggestionSection: {
-    paddingVertical: 8,
-  },
-  suggestionHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: "#F8F9FF",
-    borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
-  },
-  suggestionHeaderText: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: "#64748B",
-    marginLeft: 8,
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-  },
-  suggestionItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: "#F8F9FF",
-  },
-  suggestionIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: "#F8F9FF",
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 12,
-  },
-  suggestionEmoji: {
-    fontSize: 22,
-  },
-  suggestionContent: {
-    flex: 1,
-  },
-  suggestionName: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#1E293B",
-    marginBottom: 4,
-  },
-  suggestionCategory: {
-    fontSize: 13,
-    fontWeight: "500",
-    color: "#64748B",
-  },
-  suggestionMeta: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  suggestionMetaText: {
-    fontSize: 12,
-    fontWeight: "500",
-    color: "#64748B",
-    marginLeft: 4,
-  },
-  suggestionMetaDivider: {
-    fontSize: 12,
-    color: "#CBD5E1",
-    marginHorizontal: 6,
-  },
-  openNowText: {
-    color: "#10B981",
-    fontWeight: "600",
-  },
-  resultHeaderLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: "#F1F5F9",
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 12,
-  },
-  backButtonText: {
-    fontSize: 24,
-    color: "#8B5CF6",
-    fontWeight: "600",
-  },
-  filtersContainer: {
-    marginTop: 0,
-    marginBottom: 20,
-  },
-  filtersContent: {
-    paddingHorizontal: 20,
-    gap: 8,
-  },
-  filterChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 16,
-    backgroundColor: "#F8F9FF",
-    borderWidth: 1.5,
-    borderColor: "#E9D5FF",
-    marginRight: 8,
-  },
-  filterChipActive: {
-    backgroundColor: "#8B5CF6",
-    borderColor: "#8B5CF6",
-    shadowColor: "#8B5CF6",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 5,
-  },
-  filterText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#64748B",
-  },
-  filterTextActive: {
-    color: "#FFFFFF",
-    fontWeight: "700",
+  // Clean empty state for search
+  searchEmpty: {
+    alignItems: 'center',
+    paddingVertical: 40,
   },
 });

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { useRoute, useNavigation } from "@react-navigation/native";
 import {
   View,
@@ -12,21 +12,39 @@ import {
   FlatList,
   ActivityIndicator,
   Alert,
+  StatusBar,
+  Share,
+  Platform
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
+import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
-import { styles } from "./styles"; // Ensure you update styles.ts (see below)
+import {
+  Grid,
+  Utensils,
+  Smartphone,
+  Shirt,
+  Home,
+  Coffee,
+  Package,
+  MapPin,
+  Star as LucideStar,
+  Clock,
+  Navigation,
+  Share as ShareIcon,
+  MessageCircle,
+  Store,
+  Search as SearchIcon,
+  LayoutGrid,
+  List
+} from "lucide-react-native";
+import { styles } from "./styles";
+import { storeService, inventoryService, favoriteService } from "../../services";
 
-import { storeService, inventoryService } from "../../services";
-
-// --- HELPER: TIME FORMATTER ---
+// --- HELPERS ---
 const formatDuration = (raw: string | undefined | null) => {
   if (!raw || raw === "N/A") return "N/A";
-  return raw
-    .replace(/\s*hours?/gi, "h")
-    .replace(/\s*mins?/gi, "min")
-    .trim();
+  return raw.replace(/\s*hours?/gi, "h").replace(/\s*mins?/gi, "min").trim();
 };
 
 const StationProfile: React.FC = () => {
@@ -37,11 +55,11 @@ const StationProfile: React.FC = () => {
   const passedLng: number | undefined = route?.params?.userLng;
 
   // UI / data state
-  const [mapVisible, setMapVisible] = useState(false);
   const [reviewsVisible, setReviewsVisible] = useState(false);
-  const [selectedTab, setSelectedTab] = useState<"available" | "lowStock" | "unavailable">("available");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [isLiked, setIsLiked] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -49,113 +67,17 @@ const StationProfile: React.FC = () => {
   const [items, setItems] = useState<any[]>([]);
   const [reviews, setReviews] = useState<any[]>([]);
 
-  // --- HELPER: DEDUPLICATE ITEMS ---
   const deduplicateItems = (itemList: any[]) => {
     const seenIds = new Set();
     return itemList.filter(item => {
       const id = String(item.id);
-      if (seenIds.has(id)) return false; 
+      if (seenIds.has(id)) return false;
       seenIds.add(id);
       return true;
     });
   };
 
-  // normalizeStore
-  const normalizeStore = (resp: any, fallbackId?: string) => {
-    if (!resp) return null;
-    const id = resp._id ?? fallbackId ?? "";
-    const name = resp.name ?? "";
-    const category = resp.category ?? "";
-    const description = resp.description ?? "";
-    const address = resp.location?.address ?? "";
-    const zip = resp.location?.zip ?? "";
-
-    let coordinates: { lat: number; lng: number } | null = null;
-    const coords = resp.location?.geo?.coordinates;
-    if (Array.isArray(coords) && coords.length === 2) {
-      const [lng, lat] = coords;
-      coordinates = { lat: Number(lat), lng: Number(lng) };
-    } else if (resp.location?.lat != null && resp.location?.lng != null) {
-      coordinates = {
-        lat: Number(resp.location.lat),
-        lng: Number(resp.location.lng),
-      };
-    }
-
-    let image = "";
-    if (Array.isArray(resp.photos) && resp.photos.length > 0) {
-      image = resp.photos[0];
-    } else {
-      image = resp.imageUrl ?? resp.image ?? "";
-    }
-
-    const rating = resp.rating?.avg ?? 0;
-    const reviewsCount = resp.rating?.count ?? (Array.isArray(resp.reviews) ? resp.reviews.length : 0);
-
-    const distance = resp.distanceText || resp._distanceText || "N/A";
-    
-    // FORMAT TIME
-    const rawEta = resp.durationText || resp._durationText || "N/A";
-    const eta = formatDuration(rawEta);
-
-    const verified = Boolean(resp.verified);
-    const status = resp.status ?? "";
-
-    return {
-      id, name, category, description, address, zip, coordinates, image,
-      rating, reviewsCount, distance, eta, verified, status, raw: resp,
-    };
-  };
-
-  const categorizeItems = (flatItems: any[]) => {
-    const available: any[] = [];
-    const lowStock: any[] = [];
-    const unavailable: any[] = [];
-    (flatItems || []).forEach((it) => {
-      const stock = Number(it.stock ?? it.qty ?? it.quantity ?? 0);
-      const rawStatus = (it.status ?? it.statusLabel ?? "").toString().toUpperCase();
-      const statusFromString =
-        rawStatus.includes("OUT_OF_STOCK") || rawStatus.includes("OUT") || rawStatus.includes("UNAVAILABLE") ? "OUT_OF_STOCK"
-          : rawStatus.includes("LOW_STOCK") || rawStatus.includes("LOW") ? "LOW_STOCK"
-          : rawStatus.includes("IN_STOCK") || rawStatus.includes("INSTOCK") || rawStatus.includes("AVAILABLE") || rawStatus.includes("OK") ? "IN_STOCK"
-          : null;
-      if (statusFromString === "OUT_OF_STOCK") { unavailable.push(it); } 
-      else if (statusFromString === "LOW_STOCK") { lowStock.push(it); } 
-      else if (statusFromString === "IN_STOCK") { available.push(it); } 
-      else { if (stock === 0) unavailable.push(it); else if (stock < 5) lowStock.push(it); else available.push(it); }
-    });
-    return { available, lowStock, unavailable };
-  };
-
   function toNumber(v: any): number { if (v == null) return 0; const n = Number(v); return Number.isFinite(n) ? n : 0; }
-  
-  function formatCurrency(val: any, currencySymbol = "₹"): string {
-    if (val == null || val === "") return `${currencySymbol}0`;
-    if (typeof val === "string") { if (/[0-9]/.test(val)) return val; }
-    const n = Number(val);
-    if (Number.isFinite(n)) { const rounded = Math.round(n * 100) / 100; return `${currencySymbol}${rounded}`; }
-    return String(val ?? "");
-  }
-
-  const mapInventoryProductToItem = (p: any) => {
-    const productObj = p.productId && typeof p.productId === "object" ? p.productId : null;
-    const quantity = toNumber(p.quantity ?? p.qty ?? p.stock ?? 0);
-    const rawPrice = productObj?.price ?? p.price ?? null;
-    const price = rawPrice != null ? formatCurrency(rawPrice) : formatCurrency(null);
-    const images = Array.isArray(productObj?.images) ? productObj.images : productObj?.images ? [productObj.images] : [];
-    const name = productObj?.name ?? p.name ?? p.productName ?? p.title ?? "Unnamed product";
-    const sku = productObj?.skuOrUPC ?? productObj?.sku ?? p.sku ?? null;
-    const category = productObj?.category ?? p.category ?? "other";
-    const barcode = productObj?.barcode ?? p.barcode ?? null;
-    const icon = "📦";
-    const rawStatus = (p.status ?? p.itemStatus ?? "").toString().toUpperCase();
-    const status = rawStatus === "IN_STOCK" || rawStatus === "INSTOCK" || rawStatus === "OK" || rawStatus === "AVAILABLE" ? "IN_STOCK" : rawStatus === "LOW_STOCK" || rawStatus === "LOW" ? "LOW_STOCK" : "OUT_OF_STOCK";
-    const statusLabel = status === "IN_STOCK" ? "In Stock" : status === "LOW_STOCK" ? "Low Stock" : "Out of Stock";
-    const productDbId = productObj?._id ?? productObj?.id ?? null;
-    const productIdString = productObj?.productId ?? p.productId ?? null;
-    const id = String(productDbId ?? productIdString ?? `${Date.now()}-${Math.random()}`);
-    return { id, _id: productDbId ?? null, productIdString, name, price, priceValue: toNumber(rawPrice), images, image: images[0] ?? "", category, sku, barcode, stock: quantity, quantity, icon, available: quantity > 0, status, statusLabel, raw: p };
-  };
 
   useEffect(() => {
     let mounted = true;
@@ -177,102 +99,97 @@ const StationProfile: React.FC = () => {
         let lng: number | undefined = passedLng;
 
         if (lat === undefined || lng === undefined) {
-            try {
-                const { status } = await Location.getForegroundPermissionsAsync();
-                if (status === 'granted') {
-                    const loc = await Location.getLastKnownPositionAsync({}) || await Location.getCurrentPositionAsync({});
-                    if (loc) {
-                        lat = loc.coords.latitude;
-                        lng = loc.coords.longitude;
-                    }
-                }
-            } catch (e) { /* ignore */ }
+          try {
+            const { status } = await Location.getForegroundPermissionsAsync();
+            if (status === 'granted') {
+              const loc = await Location.getLastKnownPositionAsync({}) || await Location.getCurrentPositionAsync({});
+              if (loc) {
+                lat = loc.coords.latitude;
+                lng = loc.coords.longitude;
+              }
+            }
+          } catch (e) { /* ignore */ }
         }
 
-        // FIX: Cast response to 'any' to avoid missing property errors (ratings, products, etc)
         const resp: any = await storeService.get(stationId, lat, lng);
-        
+
         if (!mounted) return;
 
         if (!resp) {
           setError("Station not found");
-          setStationData(null);
-          setItems([]);
-          setReviews([]);
           return;
         }
 
-        const normalized = normalizeStore(resp, stationId);
-        
-        setStationData({
-          name: normalized?.name ?? "",
-          address: normalized?.address ?? "",
-          rating: normalized?.rating ?? 0,
-          reviewsCount: normalized?.reviewsCount ?? 0,
-          distance: normalized?.distance ?? "",
-          eta: normalized?.eta ?? "",
-          image: normalized?.image ?? "",
-          coordinates: normalized?.coordinates ?? null,
-          raw: normalized?.raw,
-        });
+        // Normalize info
+        const name = resp.name ?? "";
+        const address = resp.location?.address ?? "";
+        const rating = resp.rating?.avg ?? 0;
+        const reviewsCount = resp.rating?.count ?? (Array.isArray(resp.reviews) ? resp.reviews.length : 0);
+        const distance = resp.distanceText || resp._distanceText || "N/A";
+        const eta = formatDuration(resp.durationText || resp._durationText || "N/A");
+        const isOpen = resp.isOpen !== false; // Default true if not specified
 
-        // normalize items
+        let image = "";
+        if (Array.isArray(resp.photos) && resp.photos.length > 0) image = resp.photos[0];
+        else image = resp.imageUrl ?? resp.image ?? "";
+
+        let coordinates: { lat: number; lng: number } | null = null;
+        const coords = resp.location?.geo?.coordinates;
+        if (Array.isArray(coords) && coords.length === 2) {
+          coordinates = { lat: Number(coords[1]), lng: Number(coords[0]) };
+        } else if (resp.location?.lat != null && resp.location?.lng != null) {
+          coordinates = { lat: Number(resp.location.lat), lng: Number(resp.location.lng) };
+        }
+
+        setStationData({ name, address, rating, reviewsCount, distance, eta, image, coordinates, isOpen, raw: resp });
+
+        // Items
         let combinedItems: any[] = [];
-        try {
-          const nItemsFromStore = (() => {
-            // FIX: Accessing loose properties safely now that resp is 'any'
-            const maybeArray = Array.isArray(resp.products) ? resp.products : Array.isArray(resp.items) ? resp.items : Array.isArray(resp.catalog) ? resp.catalog : [];
-            return maybeArray.map((raw: any, idx: number) => {
-              const id = String(raw._id ?? raw.id ?? raw.productId ?? `${Date.now()}-${idx}`);
-              const name = raw.name ?? raw.title ?? "Unnamed product";
-              const price = raw.price != null ? formatCurrency(raw.price) : formatCurrency(null);
-              const stock = toNumber(raw.stock ?? raw.qty ?? raw.quantity ?? 0);
-              return {
-                id, name, price, stock, category: raw.category ?? "other", sku: raw.sku ?? null, icon: raw.icon ?? "📦",
-                image: raw.image ?? (Array.isArray(raw.images) ? raw.images[0] : ""), available: stock > 0,
-                status: stock === 0 ? "OUT_OF_STOCK" : stock < 5 ? "LOW_STOCK" : "IN_STOCK",
-                statusLabel: stock === 0 ? "Out of Stock" : stock < 5 ? `Only ${stock} left` : "In Stock", raw,
-              };
-            });
-          })();
-          combinedItems = combinedItems.concat(nItemsFromStore);
-        } catch (e) { /* ignore */ }
-
         try {
           const inv = await inventoryService.getByStore(stationId);
           const invProducts = (inv && inv.products) || inv || [];
-          const mapped = Array.isArray(invProducts) ? invProducts.map(mapInventoryProductToItem) : [];
-          
-          const mapById: Record<string, any> = {};
-          mapped.forEach((it) => { mapById[it.id] = it; });
-          combinedItems.forEach((it) => { if (!mapById[it.id]) mapById[it.id] = it; });
-          
-          const finalItems = Object.values(mapById);
-          setItems(deduplicateItems(finalItems));
-        } catch (invErr) {
-          if (combinedItems.length > 0) {
-             setItems(deduplicateItems(combinedItems));
-          } else {
-             setItems([]);
-          }
-        }
 
-        // FIX: Accessing loose properties safely now that resp is 'any'
+          combinedItems = (Array.isArray(invProducts) ? invProducts : []).map((p: any, idx: number) => {
+            const productObj = p.productId && typeof p.productId === "object" ? p.productId : null;
+            const name = productObj?.name ?? p.name ?? "Unnamed Product";
+            const category = productObj?.category ?? p.category ?? "other";
+            const quantity = toNumber(p.quantity ?? p.qty ?? p.stock ?? 0);
+            const images = Array.isArray(productObj?.images) ? productObj.images : productObj?.images ? [productObj.images] : [];
+
+            const rawStatus = (p.status ?? "").toString().toUpperCase();
+            const status = rawStatus.includes("OUT") ? "OUT_OF_STOCK" : rawStatus.includes("LOW") ? "LOW_STOCK" : "IN_STOCK";
+            const statusLabel = status === "IN_STOCK" ? "In Stock" : status === "LOW_STOCK" ? "Low Stock" : "Out of Stock";
+
+            const id = String(productObj?._id ?? p.productId ?? `${Date.now()}-${idx}`);
+
+            return {
+              id, name, category, image: images[0] ?? "", stock: quantity, status, statusLabel
+            };
+          });
+        } catch (e) { console.log("Inventory fetch error", e); }
+
+        setItems(deduplicateItems(combinedItems));
+
+        // Reviews
         const nReviews = (() => {
           const rawRev = Array.isArray(resp.reviews) ? resp.reviews : resp.ratings ?? [];
-          return (rawRev || []).map((r: any, idx: number) => {
-            const id = String(r._id ?? r.id ?? `${Date.now()}-${idx}`);
-            const name = r.name ?? r.user?.name ?? "Anonymous";
-            const rating = Math.max(0, Math.min(5, toNumber(r.rating ?? r.stars ?? r.score)));
-            const comment = (r.comment ?? r.text ?? r.body ?? "").toString();
-            const date = r.createdAt ?? r.date ?? undefined;
-            let avatar = r.avatar || (String(name).trim().split(/\s+/).length >= 2 ? `${String(name).split(/\s+/)[0][0]}${String(name).split(/\s+/)[1][0]}`.toUpperCase() : "👤");
-            return { id, name, rating, comment, date, avatar, raw: r };
-          });
+          return (rawRev || []).map((r: any, idx: number) => ({
+            id: String(r._id ?? `${Date.now()}-${idx}`),
+            name: r.name ?? r.user?.name ?? "Anonymous",
+            rating: toNumber(r.rating ?? r.stars ?? 5),
+            comment: r.comment ?? r.text ?? "",
+            date: r.createdAt
+          }));
         })();
         setReviews(nReviews);
 
-      } catch (err) {
+        // Check Favorite Status
+        try {
+          const favCheck = await favoriteService.check(stationId);
+          setIsLiked(favCheck.isFavorite);
+        } catch (e) { console.log('Fav check failed (likely guest)', e); }
+
+      } catch (err: any) {
         console.error("StationProfile load error:", err);
         setError("Failed to load station data");
       } finally {
@@ -284,231 +201,283 @@ const StationProfile: React.FC = () => {
     return () => { mounted = false; };
   }, [stationId, navigation]);
 
-  const grouped = categorizeItems(items || []);
   const dynamicCategories = [
-    { id: "all", name: "All", icon: "apps" },
+    { id: "all", name: "All" },
     ...Array.from(new Set(items.map((i) => i.category || "other"))).map(
       (cat) => ({
         id: cat,
         name: String(cat).charAt(0).toUpperCase() + String(cat).slice(1),
-        icon: "apps",
       })
     ),
   ];
 
-  const filteredItems = (grouped[selectedTab] ?? []).filter((item) => {
+  const filteredItems = items.filter((item) => {
     const matchesSearch = String(item.name ?? "").toLowerCase().includes(searchQuery.toLowerCase());
     const matchesCategory = selectedCategory === "all" || item.category === selectedCategory;
     return matchesSearch && matchesCategory;
   });
 
-  const renderStars = (rating: number) => (
-    <View style={styles.starsContainer}>
-      {[1, 2, 3, 4, 5].map((star) => (
-        <Ionicons key={star} name={star <= Math.round(rating) ? "star" : "star-outline"} size={16} color="#FFB800" />
-      ))}
-    </View>
-  );
-
-  const getStockColor = (stock: number, status?: string) => {
-    if (status === "OUT_OF_STOCK") return "#FF4444";
-    if (status === "LOW_STOCK") return "#FFA726";
-    return "#4CAF50";
-  };
-
-  const getStockStatus = (stock: number, status?: string) => {
-    if (status === "OUT_OF_STOCK") return "Out of Stock";
-    if (status === "LOW_STOCK") return stock > 0 ? `Only ${stock} left` : "Low Stock";
-    return "In Stock";
+  const getStockColor = (status: string) => {
+    if (status === "OUT_OF_STOCK") return "#EF4444";
+    if (status === "LOW_STOCK") return "#F59E0B";
+    return "#16A34A";
   };
 
   const openGoogleMaps = () => {
     const coords = stationData?.coordinates;
     if (!coords) { Alert.alert("Location not available"); return; }
-    const lat = coords.lat ?? coords.latitude;
-    const lng = coords.lng ?? coords.longitude;
-    const url = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+    const url = `https://www.google.com/maps/dir/?api=1&destination=${coords.lat},${coords.lng}`;
     Linking.openURL(url);
   };
 
-  const renderItem = ({ item }: { item: any }) => {
-    const statusColor = getStockColor(item.stock, item.status);
+  const handleShare = async () => {
+    try {
+      await Share.share({
+        message: `Check out ${stationData?.name} on Find App! ${stationData?.address}`,
+      });
+    } catch (error: any) { console.log(error.message); }
+  };
+
+  // --- RENDERERS ---
+
+  const handleLike = async () => {
+    try {
+      // Optimistic update
+      setIsLiked(prev => !prev);
+      await favoriteService.toggle(stationId!);
+    } catch (error: any) {
+      console.log('Toggle favorite failed', error);
+      // Revert on failure
+      setIsLiked(prev => !prev);
+    }
+  };
+
+  const renderHeader = () => (
+    <>
+      {/* 1. PURPLE GRADIENT TOP (Status 7.1) */}
+      <LinearGradient
+        colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.headerGradient}
+      >
+        <View style={styles.navBar}>
+          <TouchableOpacity style={styles.navButton} onPress={() => navigation.goBack()}>
+            <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.navButton} onPress={handleLike}>
+            <Ionicons name={isLiked ? "heart" : "heart-outline"} size={24} color={isLiked ? "#EF4444" : "#FFFFFF"} />
+          </TouchableOpacity>
+        </View>
+      </LinearGradient>
+
+      {/* 2. REFERENCE CARD HEADER (Status 7.1) */}
+      <View style={styles.headerContainer}>
+        {/* Name & Address */}
+        <View style={styles.headerTopSection}>
+          <Text style={styles.stationTitle}>{stationData?.name}</Text>
+          <Text style={styles.stationAddress}>
+            {stationData?.address || "Address unavailable"}
+          </Text>
+          {/* Open/Closed Badge */}
+          <View style={{ flexDirection: 'row' }}>
+            {stationData?.isOpen ? (
+              <View style={[styles.statusBadgeOpen, { borderRadius: 100 }]}>
+                <Text style={styles.statusTextOpen}>Open Now</Text>
+              </View>
+            ) : (
+              <View style={[styles.statusBadgeClosed, { borderRadius: 100 }]}>
+                <Text style={styles.statusTextClosed}>Closed</Text>
+              </View>
+            )}
+          </View>
+        </View>
+
+        {/* Metrics Row */}
+        <View style={styles.metricsRow}>
+          <View style={styles.metricItem}>
+            <MapPin size={14} color="#7C3AED" strokeWidth={2.5} />
+            <Text style={styles.metricText}>{stationData?.distance || "—"}</Text>
+          </View>
+          <View style={styles.metricDivider} />
+          <View style={styles.metricItem}>
+            <Clock size={14} color="#06B6D4" strokeWidth={2.5} />
+            <Text style={styles.metricText}>{stationData?.eta || "—"}</Text>
+          </View>
+          <View style={styles.metricDivider} />
+          <View style={styles.metricItem}>
+            <LucideStar size={14} color="#FBBF24" fill="#FBBF24" strokeWidth={2.5} />
+            <Text style={styles.metricText}>{stationData?.rating?.toFixed(1) || "New"}</Text>
+          </View>
+        </View>
+
+        {/* Action Buttons */}
+        <View style={styles.actionRow}>
+          <TouchableOpacity style={styles.actionBtn} onPress={openGoogleMaps}>
+            <Navigation size={18} color="#7C3AED" strokeWidth={2.5} />
+            <Text style={styles.actionBtnText}>Directions</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* 3. SEARCH & FILTERS */}
+      <View style={styles.searchContainer}>
+        <View style={styles.searchHeaderRow}>
+          <View style={styles.searchBar}>
+            <SearchIcon size={20} color="#94A3B8" />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search products..."
+              placeholderTextColor="#94A3B8"
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+            />
+          </View>
+
+          <TouchableOpacity
+            style={[styles.viewToggleBtn, viewMode === 'grid' && styles.viewToggleBtnActive]}
+            onPress={() => setViewMode('grid')}
+          >
+            <LayoutGrid size={20} color={viewMode === 'grid' ? '#7C3AED' : '#94A3B8'} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.viewToggleBtn, viewMode === 'list' && styles.viewToggleBtnActive]}
+            onPress={() => setViewMode('list')}
+          >
+            <List size={20} color={viewMode === 'list' ? '#7C3AED' : '#94A3B8'} />
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabScroll}>
+
+        {dynamicCategories?.map((cat, index) => (
+          <TouchableOpacity
+            key={index}
+            style={[styles.tabItem, selectedCategory === cat.id && styles.tabItemSelected]}
+            onPress={() => setSelectedCategory(cat.id)}
+          >
+            <Text style={[styles.tabText, selectedCategory === cat.id && styles.tabTextSelected]}>
+              {cat.name}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+
+      <Text style={styles.sectionTitle}>Products ({filteredItems.length})</Text>
+    </>
+  );
+
+  const renderProduct = ({ item }: { item: any }) => {
+    const statusColor = getStockColor(item.status);
     return (
       <TouchableOpacity
-        activeOpacity={0.9}
-        onPress={() => {
-          const pid = item._id ?? item.productIdString ?? item.id;
-          // FIX: Cast navigation to 'any' to bypass strict RouteParamList check
-          (navigation as any).navigate("product-details", {
-            productId: pid,
-            stationId,
-          });
-        }}
+        style={styles.productCard}
+        onPress={() => (navigation as any).navigate("product-details", { productId: item.id, stationId })}
       >
-        <View style={styles.itemCard}>
-          <View style={styles.itemIconContainer}>
-            <Text style={styles.itemIcon}>{item.icon ?? "📦"}</Text>
-          </View>
-          <View style={styles.itemDetails}>
-            <Text style={styles.itemName}>{item.name}</Text>
-            <Text style={styles.itemPrice}>{item.price ?? "₹0"}</Text>
-          </View>
-          <View style={[styles.stockBadge, { backgroundColor: statusColor + "20" }]}>
+        <View style={styles.prodImageContainer}>
+          {item.image ? (
+            <Image source={{ uri: item.image }} style={styles.prodImage} />
+          ) : (
+            <Package size={32} color="#CBD5E1" />
+          )}
+        </View>
+        <Text style={styles.prodTitle} numberOfLines={2}>{item.name}</Text>
+        <View style={styles.prodMeta}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <View style={[styles.stockDot, { backgroundColor: statusColor }]} />
-            <Text style={[styles.stockText, { color: statusColor }]}>
-              {item.statusLabel ?? getStockStatus(item.stock, item.status)}
-            </Text>
+            <Text style={[styles.stockLabel, { color: statusColor }]}>{item.statusLabel}</Text>
           </View>
         </View>
       </TouchableOpacity>
     );
   };
 
-  const renderReview = ({ item }: { item: any }) => (
-    <View style={styles.reviewModalCard}>
-      <View style={styles.reviewHeader}>
-        <View style={styles.reviewerInfo}>
-          <View style={styles.avatar}><Text style={styles.avatarEmoji}>{item.avatar ?? "👤"}</Text></View>
-          <View style={styles.reviewerDetails}><Text style={styles.reviewerName}>{item.name}</Text><Text style={styles.reviewDate}>{item.date}</Text></View>
+  const renderProductList = ({ item }: { item: any }) => {
+    const statusColor = getStockColor(item.status);
+    return (
+      <TouchableOpacity
+        style={styles.productListCard}
+        onPress={() => (navigation as any).navigate("product-details", { productId: item.id, stationId })}
+      >
+        <View style={styles.prodListImageContainer}>
+          {item.image ? (
+            <Image source={{ uri: item.image }} style={styles.prodImage} />
+          ) : (
+            <Package size={24} color="#CBD5E1" />
+          )}
         </View>
-        {renderStars(item.rating)}
-      </View>
-      <Text style={styles.reviewComment}>{item.comment}</Text>
-    </View>
-  );
+        <View style={styles.prodListContent}>
+          <Text style={styles.prodListTitle} numberOfLines={2}>{item.name}</Text>
+          <View style={styles.prodMeta}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <View style={[styles.stockDot, { backgroundColor: statusColor }]} />
+              <Text style={[styles.stockLabel, { color: statusColor }]}>{item.statusLabel}</Text>
+            </View>
+          </View>
+        </View>
+        <View style={{ marginLeft: 8 }}>
+          <Ionicons name="chevron-forward" size={20} color="#CBD5E1" />
+        </View>
+      </TouchableOpacity>
+    );
+  };
 
   if (loading) {
-    return (<View style={[styles.container, { justifyContent: "center", alignItems: "center" }]}><ActivityIndicator size="large" /></View>);
+    return (<View style={styles.loadingContainer}><ActivityIndicator size="large" color="#7C3AED" /></View>);
   }
 
   return (
     <View style={styles.container}>
-      {error ? (<View style={{ padding: 8, backgroundColor: "#FFEAEA" }}><Text style={{ color: "#D32F2F" }}>{error}</Text></View>) : null}
+      <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
 
-      <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        {/* Header */}
-        <View style={styles.headerContainer}>
-          {stationData?.image ? (<Image source={{ uri: stationData.image }} style={styles.headerImage} />) : (<View style={[styles.headerImage, { backgroundColor: "#eee", justifyContent: "center", alignItems: "center" }]}><Ionicons name="location" size={60} color="#8B5CF6" /></View>)}
-          <LinearGradient colors={["rgba(0,0,0,0.3)", "rgba(0,0,0,0.7)"]} style={styles.headerGradient} />
-          <View style={styles.headerContent}>
-            <View style={styles.headerTop}>
-              <TouchableOpacity style={styles.headerButton} onPress={() => navigation.goBack()}><Ionicons name="arrow-back" size={24} color="#fff" /></TouchableOpacity>
-              <TouchableOpacity style={styles.headerButton}><Ionicons name="heart" size={24} color="#FF4D67" /></TouchableOpacity>
+      <FlatList
+        key={viewMode}
+        data={filteredItems}
+        renderItem={viewMode === 'grid' ? renderProduct : renderProductList}
+        keyExtractor={item => item.id}
+        numColumns={viewMode === 'grid' ? 2 : 1}
+        columnWrapperStyle={viewMode === 'grid' ? { justifyContent: 'space-between', paddingHorizontal: 20 } : null}
+        contentContainerStyle={styles.productsGrid}
+        ListHeaderComponent={renderHeader()}
+        showsVerticalScrollIndicator={false}
+        ListEmptyComponent={
+          <View style={{ alignItems: 'center', marginTop: 40 }}>
+            <Text style={{ color: '#94A3B8' }}>No products found.</Text>
+          </View>
+        }
+      />
+
+      {/* Reviews Modal */}
+      <Modal visible={reviewsVisible} animationType="slide" transparent>
+        <View style={styles.modalContainer}>
+          <TouchableOpacity style={{ flex: 1 }} onPress={() => setReviewsVisible(false)} />
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Reviews</Text>
+              <TouchableOpacity onPress={() => setReviewsVisible(false)}><Ionicons name="close" size={24} color="#1E293B" /></TouchableOpacity>
             </View>
-          </View>
-        </View>
-
-        {/* Station Info Card */}
-        <View style={styles.stationCard}>
-          <View style={styles.stationHeader}>
-            <View style={styles.stationTitleRow}>
-              <Text style={styles.stationName}>{stationData?.name ?? ""}</Text>
-              <View style={styles.openBadge}><View style={styles.openDot} /><Text style={styles.openText}>Open</Text></View>
-            </View>
-          </View>
-
-          <View style={styles.statsRow}>
-            <View style={styles.statItem}>
-              <Ionicons name="star" size={18} color="#FFB800" />
-              <Text style={styles.statText}>{stationData?.rating ?? 0}</Text>
-              <Text style={styles.statSubtext}>({stationData?.reviewsCount ?? 0})</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statItem}>
-              <Ionicons name="location" size={18} color="#8B5CF6" />
-              <Text style={styles.statText}>{stationData?.distance ? stationData.distance : "0.5 mi"}</Text>
-              <Text style={styles.statSubtext}>away</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statItem}>
-              <Ionicons name="time-outline" size={18} color="#4CAF50" />
-              <Text style={styles.statText}>{stationData?.eta ? stationData.eta : "5 min"}</Text>
-              <Text style={styles.statSubtext}>drive</Text>
-            </View>
-          </View>
-
-          <TouchableOpacity style={styles.addressRow} onPress={() => setMapVisible(true)}>
-            <Ionicons name="location-outline" size={20} color="#8B5CF6" />
-            <Text style={styles.addressText}>{stationData?.address ?? ""}</Text>
-            <Ionicons name="chevron-forward" size={20} color="#999" />
-          </TouchableOpacity>
-
-          <View style={styles.buttonRow}>
-            <TouchableOpacity style={styles.directionButton} onPress={openGoogleMaps}>
-              <LinearGradient colors={["#8B5CF6", "#7C3AED"]} style={styles.gradientButton}>
-                <Ionicons name="navigate" size={20} color="#fff" />
-                <Text style={styles.directionText}>Directions</Text>
-              </LinearGradient>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.reviewsButton} onPress={() => setReviewsVisible(true)}>
-              <View style={styles.reviewsButtonContent}><Ionicons name="star" size={20} color="#8B5CF6" /><Text style={styles.reviewsButtonText}>Reviews</Text></View>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Items Section */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Items Available</Text><Text style={styles.itemCount}>{filteredItems.length} items</Text></View>
-          <View style={styles.searchContainer}>
-            <Ionicons name="search" size={20} color="#999" />
-            <TextInput style={styles.searchInput} placeholder="Search products..." placeholderTextColor="#999" value={searchQuery} onChangeText={setSearchQuery} />
-            {searchQuery.length > 0 && (<TouchableOpacity onPress={() => setSearchQuery("")}><Ionicons name="close-circle" size={20} color="#999" /></TouchableOpacity>)}
-          </View>
-
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryScroll}>
-            {dynamicCategories.map((cat) => (
-              <TouchableOpacity key={cat.id} style={[styles.categoryChip, selectedCategory === cat.id && styles.categoryChipActive]} onPress={() => setSelectedCategory(cat.id)}>
-                <Ionicons name={cat.icon as any} size={16} color={selectedCategory === cat.id ? "#fff" : "#8B5CF6"} />
-                <Text style={[styles.categoryText, selectedCategory === cat.id && styles.categoryTextActive]}>{cat.name.replace(/_/g, ' ')}</Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-
-          <View style={styles.tabContainer}>
-            {[{ key: "available", label: "Available", count: (grouped.available ?? []).length }, { key: "lowStock", label: "Low Stock", count: (grouped.lowStock ?? []).length }, { key: "unavailable", label: "Unavailable", count: (grouped.unavailable ?? []).length }].map((tab) => (
-              <TouchableOpacity key={tab.key} style={[styles.tab, selectedTab === tab.key && styles.activeTab]} onPress={() => setSelectedTab(tab.key as any)}>
-                <Text style={[styles.tabText, selectedTab === tab.key && styles.activeTabText]}>{tab.label}</Text>
-                <View style={[styles.countBadge, selectedTab === tab.key && styles.countBadgeActive]}><Text style={[styles.countText, selectedTab === tab.key && styles.countTextActive]}>{tab.count}</Text></View>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          <FlatList 
-            data={filteredItems} 
-            renderItem={renderItem} 
-            keyExtractor={(i) => String(i.id)} 
-            contentContainerStyle={styles.itemsList} 
-            ListEmptyComponent={<View style={styles.emptyState}><Ionicons name="cube-outline" size={48} color="#ccc" /><Text style={styles.emptyText}>No items found</Text></View>} 
-            scrollEnabled={false} 
-          />
-        </View>
-        <View style={styles.bottomSpacer} />
-      </ScrollView>
-
-      {/* Modals... */}
-      <Modal visible={mapVisible} animationType="slide" transparent onRequestClose={() => setMapVisible(false)}>
-        <View style={styles.modalOverlay}>
-          <TouchableOpacity style={styles.modalBackdrop} activeOpacity={1} onPress={() => setMapVisible(false)} />
-          <View style={styles.mapModal}>
-            <View style={styles.modalHandle} />
-            <View style={styles.mapHeader}><Text style={styles.mapTitle}>Location</Text><TouchableOpacity onPress={() => setMapVisible(false)}><Ionicons name="close-circle" size={28} color="#999" /></TouchableOpacity></View>
-            <View style={styles.mapPlaceholder}><Ionicons name="location" size={60} color="#8B5CF6" /><Text style={styles.mapPlaceholderText}>{stationData?.name}</Text><Text style={styles.mapAddress}>{stationData?.address}</Text></View>
-            <TouchableOpacity style={styles.openMapsButton} onPress={() => { setMapVisible(false); openGoogleMaps(); }}>
-              <LinearGradient colors={["#8B5CF6", "#7C3AED"]} style={styles.gradientButton}><Ionicons name="navigate" size={20} color="#fff" /><Text style={styles.openMapsText}>Open in Google Maps</Text></LinearGradient>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-      <Modal visible={reviewsVisible} animationType="slide" transparent onRequestClose={() => setReviewsVisible(false)}>
-        <View style={styles.modalOverlay}>
-          <TouchableOpacity style={styles.modalBackdrop} activeOpacity={1} onPress={() => setReviewsVisible(false)} />
-          <View style={styles.reviewsModal}>
-            <View style={styles.modalHandle} />
-            <View style={styles.reviewsModalHeader}>
-              <View><Text style={styles.reviewsModalTitle}>Customer Reviews</Text><View style={styles.reviewsRatingRow}><Text style={styles.largeRating}>{stationData?.rating?.toFixed(1) ?? "0.0"}</Text><View style={styles.ratingDetails}>{renderStars(Math.floor(stationData?.rating ?? 0))}<Text style={styles.reviewsCount}>{stationData?.reviewsCount ?? 0} reviews</Text></View></View></View>
-              <TouchableOpacity onPress={() => setReviewsVisible(false)}><Ionicons name="close-circle" size={28} color="#999" /></TouchableOpacity>
-            </View>
-            <FlatList data={reviews} renderItem={renderReview} keyExtractor={(r) => String(r.id)} contentContainerStyle={styles.reviewsModalList} showsVerticalScrollIndicator={false} />
+            <FlatList
+              data={reviews}
+              renderItem={({ item }) => (
+                <View style={styles.reviewCard}>
+                  <View style={styles.reviewerRow}>
+                    <View style={styles.reviewerAvatar}>
+                      <Text style={{ fontSize: 16, fontWeight: '700', color: '#64748B' }}>{item.name.charAt(0)}</Text>
+                    </View>
+                    <View>
+                      <Text style={{ fontWeight: '600', color: '#1E293B' }}>{item.name}</Text>
+                      <View style={{ flexDirection: 'row', gap: 2 }}>
+                        {[1, 2, 3, 4, 5].map(s => <Ionicons key={s} name={s <= Math.round(item.rating) ? "star" : "star-outline"} size={12} color="#F59E0B" />)}
+                      </View>
+                    </View>
+                  </View>
+                  <Text style={styles.reviewText}>{item.comment}</Text>
+                </View>
+              )}
+              keyExtractor={item => item.id}
+            />
           </View>
         </View>
       </Modal>

@@ -69,9 +69,10 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
 
     const quantity = Number(chosen.quantity ?? 0);
     const inStock = quantity > 0;
-    
+
     return {
       ...prod,
+      stationId: chosen.stationId, // Add stationId for navigation
       storeName: chosen.stationName ?? prod.storeName ?? null,
       inStock,
       stockCount: quantity,
@@ -82,7 +83,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
       // Store rating (if present) overrides static product rating? 
       // Usually product rating and store rating are different. 
       // We will keep them separate or use store rating if you prefer.
-      storeRating: chosen.rating ?? 0, 
+      storeRating: chosen.rating ?? 0,
       storeReviews: chosen.reviews ?? 0,
       availability,
     };
@@ -109,32 +110,32 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
 
     // FIX: Add ': any' type here so we can extend it later
     let finalProduct: any = {
-        _id: inv.product._id,
-        name: inv.product.name,
-        images: inv.product.images ?? [],
-        category: inv.product.category,
-        price: inv.product.price,
-        currency: inv.product.currency ?? "INR",
-        // DYNAMIC FIELDS
-        description: inv.product.description || STATIC_DESCRIPTION_FALLBACK,
-        brand: inv.product.brand || "Generic",
-        sku: inv.product.sku || inv.product.productId || inv.product._id,
-        size: inv.product.size || "Medium",
-        color: inv.product.color || "Matte Black",
-        originalPrice: inv.product.originalPrice || null,
-        // STATIC FIELDS (Not in schema)
-        rating: STATIC_RATING, 
-        reviews: STATIC_REVIEWS,
-        features: STATIC_FEATURES,
-        specifications: STATIC_SPECIFICATIONS
+      _id: inv.product._id,
+      name: inv.product.name,
+      images: inv.product.images ?? [],
+      category: inv.product.category,
+      price: inv.product.price,
+      currency: inv.product.currency ?? "INR",
+      // DYNAMIC FIELDS
+      description: inv.product.description || STATIC_DESCRIPTION_FALLBACK,
+      brand: inv.product.brand || "Generic",
+      sku: inv.product.sku || inv.product.productId || inv.product._id,
+      size: inv.product.size || "Medium",
+      color: inv.product.color || "Matte Black",
+      originalPrice: inv.product.originalPrice || null,
+      // STATIC FIELDS (Not in schema)
+      rating: STATIC_RATING,
+      reviews: STATIC_REVIEWS,
+      features: STATIC_FEATURES,
+      specifications: STATIC_SPECIFICATIONS
     };
 
     // 2. Merge Inventory Data
     if (inv && Array.isArray(inv.availability)) {
       finalProduct = mergeStoreDetailsIntoProduct(finalProduct, inv.availability, routeStationId);
     } else {
-        // No stores found fallback (Now this works because finalProduct is 'any')
-        finalProduct = { ...finalProduct, inStock: false, stockCount: 0, storeName: "No Nearby Stores" };
+      // No stores found fallback (Now this works because finalProduct is 'any')
+      finalProduct = { ...finalProduct, inStock: false, stockCount: 0, storeName: "No Nearby Stores" };
     }
 
     setProduct(finalProduct);
@@ -164,7 +165,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
       <View style={[styles.container, { justifyContent: "center", alignItems: "center", padding: 20 }]}>
         <Text style={{ marginBottom: 12 }}>{error || "Product not found"}</Text>
         <TouchableOpacity onPress={fetchAll} style={{ padding: 10 }}>
-          <Text style={{color: "#8B5CF6"}}>Try again</Text>
+          <Text style={{ color: "#8B5CF6" }}>Try again</Text>
         </TouchableOpacity>
       </View>
     );
@@ -172,197 +173,153 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
 
   // --- RENDER ---
   const firstImageUrl = product.images && product.images.length > 0
-      ? (typeof product.images[0] === "string" ? product.images[0] : product.images[0]?.url || null)
-      : null;
+    ? (typeof product.images[0] === "string" ? product.images[0] : product.images[0]?.url || null)
+    : null;
 
   const isInStock = !!product.inStock;
   const stockCount = Number(product.stockCount ?? 0);
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
-      <LinearGradient colors={["#8B5CF6", "#7C3AED"]} style={styles.header}>
-        <View style={styles.headerContent}>
-          <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-            <Feather name="arrow-left" size={24} color="#FFFFFF" />
-          </TouchableOpacity>
-          <View style={styles.headerCenter}>
-            <Text style={styles.headerTitle}>Product Details</Text>
-          </View>
-          <View style={styles.headerSpacer} />
-        </View>
-      </LinearGradient>
+      <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        {/* Store card */}
-        <View style={styles.storeCard}>
-          <LinearGradient
-            colors={["rgba(139, 92, 246, 0.08)", "rgba(167, 139, 250, 0.04)"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.storeGradient}
-          >
-            <View style={styles.storeContent}>
-              <View>
-                <Text style={styles.storeName}>{product.storeName}</Text>
-                <View style={styles.storeMetrics}>
-                  <View style={styles.metricItem}>
-                    <Feather name="map-pin" size={12} color="#8B5CF6" />
-                    <Text style={styles.metricText}>{product.distance ?? "—"}</Text>
-                  </View>
-                  <View style={styles.metricDivider} />
-                  <View style={styles.metricItem}>
-                    <Feather name="clock" size={12} color="#8B5CF6" />
-                    <Text style={styles.metricText}>{product.time ?? "—"}</Text>
-                  </View>
-                </View>
-              </View>
-              <View style={styles.statusContainer}>
-                <View style={styles.statusDot} />
-                <Text style={styles.statusText}>Open</Text>
-              </View>
-            </View>
-          </LinearGradient>
-        </View>
+        {/* 1. PURPLE GRADIENT & NAV */}
+        <LinearGradient
+          colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.headerGradient}
+        >
+          <View style={styles.navBar}>
+            <TouchableOpacity style={styles.navButton} onPress={() => navigation.goBack()}>
+              <Feather name="arrow-left" size={24} color="#FFFFFF" />
+            </TouchableOpacity>
+          </View>
+        </LinearGradient>
 
-        {/* Hero / Image */}
-        <View style={styles.heroSection}>
-          <LinearGradient
-            colors={["#8B5CF6", "#A78BFA", "#C4B5FD"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.heroGradient}
-          >
-            <View style={styles.heroInner}>
-              <View style={styles.floatingBadge}>
-                <View style={styles.badgeDot} />
-                <Text style={styles.badgeText}>In Stock</Text>
-              </View>
-              <View style={styles.discountBadge}>
-                <Text style={styles.discountText}>25% OFF</Text>
-              </View>
-              {firstImageUrl ? (
-                <Image source={{ uri: firstImageUrl }} style={{ width: 180, height: 180, resizeMode: "contain" }} />
-              ) : (
-                <MaterialCommunityIcons name="headphones" size={140} color="#FFFFFF" />
-              )}
-            </View>
-          </LinearGradient>
-        </View>
-
-        {/* Info Section */}
-        <View style={styles.infoSection}>
-          <View style={styles.topMeta}>
-            <View style={styles.categoryBadge}>
-              <Text style={styles.categoryText}>{(product.category || "General").replace(/_/g, ' ')}</Text>
-            </View>
-            <Text style={styles.skuText}>SKU: {product.sku || product._id || "N/A"}</Text>
+        {/* 2. OVERLAPPING HEADER CARD */}
+        <View style={styles.headerContainer}>
+          {/* Image */}
+          <View style={styles.prodImageContainer}>
+            {firstImageUrl ? (
+              <Image source={{ uri: firstImageUrl }} style={styles.prodImage} />
+            ) : (
+              <MaterialCommunityIcons name="image-off-outline" size={60} color="#CBD5E1" />
+            )}
           </View>
 
-          <View style={styles.titleSection}>
-            <Text style={styles.productTitle}>{product.name}</Text>
-            <Text style={styles.brandText}>by {product.brand}</Text>
-          </View>
-
-          {/* Rating / Reviews */}
-          <View style={styles.ratingContainer}>
-            <View style={styles.ratingBox}>
-              <Ionicons name="star" size={16} color="#F59E0B" />
-              <Text style={styles.ratingValue}>{product.rating}</Text>
+          {/* Title & Category */}
+          <View style={styles.headerTopRow}>
+            <View style={styles.categoryTag}>
+              <Text style={styles.categoryTagText}>{product.category || "General"}</Text>
             </View>
-            <Text style={styles.ratingReviews}>({product.reviews} reviews)</Text>
-            <View style={styles.stockBadge}>
-              <Feather name="package" size={12} color="#059669" />
-              <Text style={styles.stockText}>{stockCount} units</Text>
+            <View style={styles.ratingBadge}>
+              <Ionicons name="star" size={14} color="#F59E0B" />
+              <Text style={styles.ratingText}>{product.rating} ({product.reviews})</Text>
             </View>
           </View>
 
-          {/* Price Card */}
-          <LinearGradient
-            colors={["#F9FAFB", "#FFFFFF"]}
-            style={styles.priceCard}
-          >
-            <View>
-              <Text style={styles.priceLabel}>Price</Text>
-              <View style={styles.priceRow}>
-                <Text style={styles.priceValue}>
-                  {product.currency || "₹"}{product.price ?? "N/A"}
-                </Text>
-                {product.originalPrice && (
-                  <Text style={styles.originalPrice}>
-                    {product.currency || "₹"}{product.originalPrice}
-                  </Text>
-                )}
+          <Text style={styles.title}>{product.name}</Text>
+
+          {/* Stock Status */}
+          <View style={styles.stockRow}>
+            {isInStock ? (
+              <View style={styles.stockTag}>
+                <Feather name="check" size={14} color="#15803D" />
+                <Text style={styles.stockTagText}>In Stock</Text>
               </View>
-            </View>
-            {product.originalPrice && product.price && (
-              <View style={styles.savingsBox}>
-                <Text style={styles.savingsText}>
-                  Save {product.currency || "₹"}
-                  {(Number(product.originalPrice) - Number(product.price)).toFixed(2)}
-                </Text>
+            ) : (
+              <View style={[styles.stockTag, styles.stockTagOut]}>
+                <Feather name="x" size={14} color="#B91C1C" />
+                <Text style={[styles.stockTagText, styles.stockTagOutText]}>Out of Stock</Text>
               </View>
             )}
-          </LinearGradient>
-
-          {/* Size & Color Info */}
-          <View style={styles.infoRow}>
-            <View style={styles.infoCard}>
-              <Text style={styles.infoLabel}>Size</Text>
-              <Text style={styles.infoValue}>{product.size || "Medium"}</Text>
-            </View>
-            <View style={styles.infoCard}>
-              <Text style={styles.infoLabel}>Color</Text>
-              <Text style={styles.infoValue}>{product.color || "Matte Black"}</Text>
-            </View>
-          </View>
-
-          {/* ABOUT PRODUCT (Dynamic Description) */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>About Product</Text>
-            <View style={styles.descriptionBox}>
-              <Text style={styles.description}>{product.description}</Text>
-            </View>
-          </View>
-
-          {/* SPECIFICATIONS (Static) */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Specifications</Text>
-            <View style={styles.specsGrid}>
-              {product.specifications.map((spec: any, index: number) => (
-                <View key={index} style={styles.specCard}>
-                  <View style={styles.specIconBox}>
-                    <Ionicons name={spec.icon} size={24} color="#8B5CF6" />
-                  </View>
-                  <Text style={styles.specValue}>{spec.value}</Text>
-                  <Text style={styles.specLabel}>{spec.label}</Text>
-                </View>
-              ))}
-            </View>
-          </View>
-
-          {/* KEY FEATURES (Static) */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Key Features</Text>
-            <View style={styles.featuresContainer}>
-              {product.features.map((feature: string, index: number) => (
-                <View key={index} style={styles.featureItem}>
-                  <View style={styles.featureIcon}>
-                    <Feather name="check" size={14} color="#FFFFFF" />
-                  </View>
-                  <Text style={styles.featureText}>{feature}</Text>
-                </View>
-              ))}
-            </View>
           </View>
         </View>
 
-        <View style={styles.bottomSpacer} />
+        {/* 3. MAIN CONTENT BODY */}
+        <View style={styles.mainContent}>
+
+          {/* Store Card (Compact) */}
+          <View style={styles.section}>
+            <Text style={styles.sectionHeader}>Availability</Text>
+            <TouchableOpacity
+              style={styles.storeCard}
+              onPress={() => {
+                if (product.stationId) {
+                  (navigation as any).navigate('station-profile', { stationId: product.stationId });
+                }
+              }}
+            >
+              <View style={styles.storeIconBox}>
+                <MaterialCommunityIcons name="storefront-outline" size={24} color="#7C3AED" />
+              </View>
+              <View style={styles.storeInfoColumn}>
+                <Text style={styles.storeNameLabel}>{product.inStock ? "Available at" : "Unavailable at"}</Text>
+                <Text style={styles.storeNameValue}>{product.storeName}</Text>
+                <View style={styles.storeMeta}>
+                  <View style={styles.storeMetaItem}>
+                    <Feather name="box" size={12} color="#64748B" />
+                    <Text style={styles.storeMetaText}>{stockCount} units</Text>
+                  </View>
+                  <View style={styles.storeMetaItem}>
+                    <Feather name="map-pin" size={12} color="#64748B" />
+                    <Text style={styles.storeMetaText}>{product.distance ?? "?"}</Text>
+                  </View>
+                  <View style={styles.storeMetaItem}>
+                    <Feather name="clock" size={12} color="#64748B" />
+                    <Text style={styles.storeMetaText}>{product.time ?? "?"}</Text>
+                  </View>
+                </View>
+              </View>
+              <Feather name="chevron-right" size={20} color="#CBD5E1" />
+            </TouchableOpacity>
+          </View>
+
+          {/* Description */}
+          <View style={styles.section}>
+            <Text style={styles.sectionHeader}>Description</Text>
+            <Text style={styles.descriptionText} numberOfLines={10}>{product.description}</Text>
+          </View>
+
+          {/* Specifications (Horizontal Scroll) */}
+          <View style={styles.section}>
+            <Text style={styles.sectionHeader}>Specifications</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.specsScroll}>
+              {product.specifications.map((spec: any, index: number) => (
+                <View key={index} style={styles.specItem}>
+                  <View style={styles.specIcon}>
+                    <Ionicons name={spec.icon} size={20} color="#64748B" />
+                  </View>
+                  <Text style={styles.specLabel}>{spec.label}</Text>
+                  <Text style={styles.specValue}>{spec.value}</Text>
+                </View>
+              ))}
+            </ScrollView>
+          </View>
+
+          {/* Key Features (List) */}
+          <View style={styles.section}>
+            <Text style={styles.sectionHeader}>Key Features</Text>
+            {product.features.map((feature: string, index: number) => (
+              <View key={index} style={styles.featureRow}>
+                <View style={styles.featureBullet} />
+                <Text style={styles.featureText}>{feature}</Text>
+              </View>
+            ))}
+          </View>
+
+          <View style={{ height: 60 }} />
+        </View>
       </ScrollView>
+
+      {/* Sticky Bottom Actions */}
+
     </View>
   );
 };

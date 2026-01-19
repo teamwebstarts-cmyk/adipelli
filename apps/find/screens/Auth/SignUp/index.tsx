@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import {
   View,
   Text,
@@ -19,7 +19,7 @@ import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
 import { userService } from "../../../services";
-import {styles} from "../styles"
+import { styles } from "../styles";
 import { UserRole } from "@adipeli/shared-types/src/user";
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
@@ -66,6 +66,19 @@ const SignUp = () => {
   const [passwordFocused, setPasswordFocused] = useState(false);
   const [nameFocused, setNameFocused] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+
+  // OTP State
+  const [step, setStep] = useState<'form' | 'otp'>('form');
+  const [otp, setOtp] = useState(["", "", "", "", "", ""]);
+  const otpRefs = [
+    useRef<TextInput>(null),
+    useRef<TextInput>(null),
+    useRef<TextInput>(null),
+    useRef<TextInput>(null),
+    useRef<TextInput>(null),
+    useRef<TextInput>(null)
+  ];
+
   const navigation = useNavigation<NavProp>();
 
   const showFeedback = (type: 'success' | 'error', message: string) => {
@@ -76,39 +89,82 @@ const SignUp = () => {
     }
   };
 
-  const handleRegister = async () => {
-    console.log("handle register called")
+  const handleOtpChange = (value: string, index: number) => {
+    if (value.length <= 1 && /^\d*$/.test(value)) {
+      const newOtp = [...otp];
+      newOtp[index] = value;
+      setOtp(newOtp);
+
+      if (value && index < 5) {
+        otpRefs[index + 1].current?.focus();
+      }
+    }
+  };
+
+  const handleOtpKeyPress = (e: any, index: number) => {
+    if (e.nativeEvent.key === "Backspace" && !otp[index] && index > 0) {
+      otpRefs[index - 1].current?.focus();
+    }
+  };
+
+  const handleRegisterInitiate = async () => {
     try {
-        if (!name || !email || !password) {
-          showFeedback('error', "Please fill all fields");
-          return;
-        }
+      if (!name || !email || !password) {
+        showFeedback('error', "Please fill all fields");
+        return;
+      }
 
-        setIsLoading(true);
+      setIsLoading(true);
+      await userService.sendVerificationCode(email);
+      setStep('otp');
+      showFeedback('success', `Verification code sent to ${email}`);
+    } catch (err: any) {
+      showFeedback('error', `Failed to send code: ${err?.message}`);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
-        const userDetail = {
-          role: UserRole.CUSTOMER,
-          name,
-          email,
-          auth : {
-            password
-          }
-        };
+  const handleVerifyAndRegister = async () => {
+    const otpCode = otp.join("");
+    if (otpCode.length !== 6) {
+      showFeedback('error', "Please enter the full 6-digit code");
+      return;
+    }
 
-        const response = await userService.add(userDetail);
+    setIsLoading(true);
+    try {
+      await userService.verifyEmail(email, otpCode);
 
-        console.log("response", response)
-        
-        // Show success notification
-        showFeedback('success', `Account Created! Welcome ${name}! Please sign in to continue.`);
+      const userDetail = {
+        role: UserRole.CUSTOMER,
+        name,
+        email,
+        auth: { password },
+        emailVerified: true
+      };
 
-        // Navigate to login screen after a short delay
-        setTimeout(() => {
-          navigation.navigate("sign-in" as any);
-        }, 1000);
+      const response = await userService.add(userDetail);
+      console.log("response", response);
+
+      showFeedback('success', `Account Created! Welcome ${name}!`);
+
+      setTimeout(() => {
+        navigation.navigate("sign-in" as any);
+      }, 1000);
 
     } catch (err: any) {
-        showFeedback('error', `Registration Failed: ${err?.message || "Unable to create account"}`);
+      const errorMsg = err?.response?.data?.message || err?.message || "Unable to create account";
+      console.error("Registration Error", errorMsg);
+
+      if (errorMsg.includes("already exists")) {
+        showFeedback('error', "User already exists! Redirecting to login...");
+        setTimeout(() => {
+          navigation.navigate("sign-in" as any);
+        }, 1500);
+      } else {
+        showFeedback('error', `Registration Failed: ${errorMsg}`);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -117,161 +173,216 @@ const SignUp = () => {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-          style={styles.flex1}
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        style={styles.flex1}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
-          <ScrollView
-            contentContainerStyle={styles.scrollContent}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
+          <LinearGradient
+            colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.gradientHeader}
           >
-            <LinearGradient
-              colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.gradientHeader}
-            >
-              <StaticDecoration />
-              <View style={styles.headerContent}>
-                <View style={styles.logoCircle}>
-                  <View style={styles.logoInner}>
-                    <Ionicons name="person-add" size={40} color="#8B5CF6" />
-                  </View>
-                </View>
-                <Text style={styles.headerTitle}>Create Account</Text>
-                <Text style={styles.headerSubtitle}>Join us today</Text>
-              </View>
-            </LinearGradient>
-    
-            <View style={styles.formContainer}>
-              <View style={styles.formCard}>
-                <View
-                  style={[styles.inputWrapper, nameFocused && styles.inputFocused]}
-                >
-                  <View style={styles.inputIconContainer}>
-                    <Ionicons
-                      name="person-outline"
-                      size={20}
-                      color={nameFocused ? "#8B5CF6" : "#94a3b8"}
-                    />
-                  </View>
-                  <TextInput
-                    style={styles.input}
-                    placeholder="Full Name"
-                    placeholderTextColor="#94a3b8"
-                    value={name}
-                    onChangeText={setName}
-                    onFocus={() => setNameFocused(true)}
-                    onBlur={() => setNameFocused(false)}
-                    autoCapitalize="words"
-                  />
-                </View>
-    
-                <View
-                  style={[styles.inputWrapper, emailFocused && styles.inputFocused]}
-                >
-                  <View style={styles.inputIconContainer}>
-                    <Ionicons
-                      name="mail-outline"
-                      size={20}
-                      color={emailFocused ? "#8B5CF6" : "#94a3b8"}
-                    />
-                  </View>
-                  <TextInput
-                    style={styles.input}
-                    placeholder="Email"
-                    placeholderTextColor="#94a3b8"
-                    value={email}
-                    onChangeText={setEmail}
-                    onFocus={() => setEmailFocused(true)}
-                    onBlur={() => setEmailFocused(false)}
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                  />
-                </View>
-    
-                <View
-                  style={[
-                    styles.inputWrapper,
-                    passwordFocused && styles.inputFocused,
-                  ]}
-                >
-                  <View style={styles.inputIconContainer}>
-                    <Ionicons
-                      name="lock-closed-outline"
-                      size={20}
-                      color={passwordFocused ? "#8B5CF6" : "#94a3b8"}
-                    />
-                  </View>
-                  <TextInput
-                    style={styles.input}
-                    placeholder="Password"
-                    placeholderTextColor="#94a3b8"
-                    value={password}
-                    onChangeText={setPassword}
-                    onFocus={() => setPasswordFocused(true)}
-                    onBlur={() => setPasswordFocused(false)}
-                    secureTextEntry={!showPassword}
-                  />
-                  <TouchableOpacity
-                    onPress={() => setShowPassword(!showPassword)}
-                    style={styles.eyeIcon}
-                  >
-                    <Ionicons
-                      name={showPassword ? "eye-outline" : "eye-off-outline"}
-                      size={20}
-                      color="#94a3b8"
-                    />
-                  </TouchableOpacity>
-                </View>
-    
-                <TouchableOpacity
-                  style={[styles.primaryButton, isLoading && styles.buttonDisabled]}
-                  onPress={()=>handleRegister()}
-                  activeOpacity={0.9}
-                  disabled={isLoading}
-                >
-                  <LinearGradient
-                    colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={styles.gradientButton}
-                  >
-                    {isLoading ? (
-                      <ActivityIndicator size="small" color="#FFFFFF" />
-                    ) : (
-                      <Text style={styles.primaryButtonText}>Create Account</Text>
-                    )}
-                  </LinearGradient>
-                </TouchableOpacity>
-    
-                <View style={styles.divider}>
-                  <View style={styles.dividerLine} />
-                  <Text style={styles.dividerText}>OR</Text>
-                  <View style={styles.dividerLine} />
-                </View>
-    
-                <TouchableOpacity style={styles.googleButton} activeOpacity={0.9}>
-                  <Image
-                    source={{
-                      uri: "https://cdn-icons-png.flaticon.com/512/300/300221.png",
-                    }}
-                    style={styles.googleLogo}
-                  />
-                  <Text style={styles.googleButtonText}>Continue with Google</Text>
-                </TouchableOpacity>
-    
-                <View style={styles.footer}>
-                  <Text style={styles.footerText}>Already have an account? </Text>
-                  <TouchableOpacity onPress={() =>  navigation.navigate("sign-in" as any)}>
-                    <Text style={styles.linkText}>Sign In</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
+            <StaticDecoration />
+            <View style={styles.headerContent}>
+              <TouchableOpacity
+                onPress={() => step === 'otp' ? setStep('form') : navigation.goBack()}
+                style={[styles.logoCircle, { width: 50, height: 50, borderRadius: 25, marginBottom: 10, backgroundColor: 'rgba(255,255,255,0.2)' }]}
+              >
+                <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
+              </TouchableOpacity>
+
+              <Text style={styles.headerTitle}>
+                {step === 'form' ? "Create Account" : "Verification"}
+              </Text>
+              <Text style={styles.headerSubtitle}>
+                {step === 'form' ? "Join us today" : `Enter code sent to ${email}`}
+              </Text>
             </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
+          </LinearGradient>
+
+          <View style={styles.formContainer}>
+            <View style={styles.formCard}>
+              {step === 'form' ? (
+                // Registration Form
+                <View>
+                  <View
+                    style={[styles.inputWrapper, nameFocused && styles.inputFocused]}
+                  >
+                    <View style={styles.inputIconContainer}>
+                      <Ionicons
+                        name="person-outline"
+                        size={20}
+                        color={nameFocused ? "#8B5CF6" : "#94a3b8"}
+                      />
+                    </View>
+                    <TextInput
+                      style={styles.input}
+                      placeholder="Full Name"
+                      placeholderTextColor="#94a3b8"
+                      value={name}
+                      onChangeText={setName}
+                      onFocus={() => setNameFocused(true)}
+                      onBlur={() => setNameFocused(false)}
+                      autoCapitalize="words"
+                    />
+                  </View>
+
+                  <View
+                    style={[styles.inputWrapper, emailFocused && styles.inputFocused]}
+                  >
+                    <View style={styles.inputIconContainer}>
+                      <Ionicons
+                        name="mail-outline"
+                        size={20}
+                        color={emailFocused ? "#8B5CF6" : "#94a3b8"}
+                      />
+                    </View>
+                    <TextInput
+                      style={styles.input}
+                      placeholder="Email"
+                      placeholderTextColor="#94a3b8"
+                      value={email}
+                      onChangeText={setEmail}
+                      onFocus={() => setEmailFocused(true)}
+                      onBlur={() => setEmailFocused(false)}
+                      keyboardType="email-address"
+                      autoCapitalize="none"
+                    />
+                  </View>
+
+                  <View
+                    style={[
+                      styles.inputWrapper,
+                      passwordFocused && styles.inputFocused,
+                    ]}
+                  >
+                    <View style={styles.inputIconContainer}>
+                      <Ionicons
+                        name="lock-closed-outline"
+                        size={20}
+                        color={passwordFocused ? "#8B5CF6" : "#94a3b8"}
+                      />
+                    </View>
+                    <TextInput
+                      style={styles.input}
+                      placeholder="Password"
+                      placeholderTextColor="#94a3b8"
+                      value={password}
+                      onChangeText={setPassword}
+                      onFocus={() => setPasswordFocused(true)}
+                      onBlur={() => setPasswordFocused(false)}
+                      secureTextEntry={!showPassword}
+                    />
+                    <TouchableOpacity
+                      onPress={() => setShowPassword(!showPassword)}
+                      style={styles.eyeIcon}
+                    >
+                      <Ionicons
+                        name={showPassword ? "eye-outline" : "eye-off-outline"}
+                        size={20}
+                        color="#94a3b8"
+                      />
+                    </TouchableOpacity>
+                  </View>
+
+                  <TouchableOpacity
+                    style={[styles.primaryButton, isLoading && styles.buttonDisabled]}
+                    onPress={handleRegisterInitiate}
+                    activeOpacity={0.9}
+                    disabled={isLoading}
+                  >
+                    <LinearGradient
+                      colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 0 }}
+                      style={styles.gradientButton}
+                    >
+                      {isLoading ? (
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                      ) : (
+                        <Text style={styles.primaryButtonText}>Create Account</Text>
+                      )}
+                    </LinearGradient>
+                  </TouchableOpacity>
+
+                  <View style={styles.divider}>
+                    <View style={styles.dividerLine} />
+                    <Text style={styles.dividerText}>OR</Text>
+                    <View style={styles.dividerLine} />
+                  </View>
+
+                  <TouchableOpacity style={styles.googleButton} activeOpacity={0.9}>
+                    <Image
+                      source={{
+                        uri: "https://cdn-icons-png.flaticon.com/512/300/300221.png",
+                      }}
+                      style={styles.googleLogo}
+                    />
+                    <Text style={styles.googleButtonText}>Continue with Google</Text>
+                  </TouchableOpacity>
+
+                  <View style={styles.footer}>
+                    <Text style={styles.footerText}>Already have an account? </Text>
+                    <TouchableOpacity onPress={() => navigation.navigate("sign-in" as any)}>
+                      <Text style={styles.linkText}>Sign In</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ) : (
+                // OTP Form
+                <View>
+                  <View style={styles.otpContainer}>
+                    {otp.map((digit, index) => (
+                      <TextInput
+                        key={index}
+                        ref={otpRefs[index]}
+                        style={[styles.otpInput, digit ? styles.otpInputFilled : null]}
+                        value={digit}
+                        onChangeText={(value) => handleOtpChange(value, index)}
+                        onKeyPress={(e) => handleOtpKeyPress(e, index)}
+                        keyboardType="number-pad"
+                        maxLength={1}
+                      />
+                    ))}
+                  </View>
+
+                  <TouchableOpacity
+                    style={[styles.primaryButton, isLoading && styles.buttonDisabled]}
+                    onPress={handleVerifyAndRegister}
+                    activeOpacity={0.9}
+                    disabled={isLoading}
+                  >
+                    <LinearGradient
+                      colors={["#10B981", "#059669"]} // Green
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 0 }}
+                      style={styles.gradientButton}
+                    >
+                      {isLoading ? (
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                      ) : (
+                        <Text style={styles.primaryButtonText}>Verify & Complete</Text>
+                      )}
+                    </LinearGradient>
+                  </TouchableOpacity>
+
+                  <View style={styles.footer}>
+                    <TouchableOpacity onPress={() => setStep('form')}>
+                      <Text style={[styles.linkText, { color: '#64748B' }]}>Change Email</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
+            </View>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </View>
   );
 };

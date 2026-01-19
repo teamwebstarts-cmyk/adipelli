@@ -1,371 +1,418 @@
-  import express, { Request, Response } from "express";
-  import { Exception } from "../../utils/src/exception";
-  import Crypt from "../../utils/src/crypt";
-  import { authTokenizer } from "../../auth/src/tokenizers";
-  import { json } from "../../middleware/src/middlewareFactory";
-  import {AuthType, IUser, UserRole } from "@adipeli/shared-types/src/user";
-  import { removeAllUserSessions } from "../../auth/src/sessionManager";
-  const crypt = new Crypt();
-  const router = express.Router();
+import express, { Request, Response } from "express";
+import { Exception } from "../../utils/src/exception";
+import Crypt from "../../utils/src/crypt";
+import { authTokenizer } from "../../auth/src/tokenizers";
+import { json } from "../../middleware/src/middlewareFactory";
+import { AuthType, IUser, UserRole } from "@adipeli/shared-types/src/user";
+import { removeAllUserSessions } from "../../auth/src/sessionManager";
+import { otpManager } from "./helper/otpManager";
+const crypt = new Crypt();
+const router = express.Router();
 
-  const add = async (req: Request) => {
-    const { userDetails } = req.body;
-    const { role, email, phone, name, profile, auth, emailVerified } = userDetails;
+const add = async (req: Request) => {
+  const { userDetails } = req.body;
+  const { role, email, phone, name, profile, auth, emailVerified } = userDetails;
 
-    const password = auth?.password;
-    const googleId = auth?.googleId; // Not part of IUser but still used for creating Google users
-    const User = (req as any).models.user;
+  const password = auth?.password;
+  const googleId = auth?.googleId; // Not part of IUser but still used for creating Google users
+  const User = (req as any).models.user;
 
-    // ---- Validations ----
-    if (!role || !Object.values(UserRole).includes(role)) {
+  // ---- Validations ----
+  if (!role || !Object.values(UserRole).includes(role)) {
+    throw new Exception(
+      "Valid role is required (owner, customer, warehouse, manufacturer, admin)",
+      Exception.Type.InvalidParam
+    );
+  }
+
+  if (!email && !phone) {
+    throw new Exception("Either email or phone is required", Exception.Type.InvalidParam);
+  }
+
+  // For local authentication with email, require email verification
+  if (email && password && !emailVerified) {
+    throw new Exception(
+      "Email must be verified before registration. Please verify your email first.",
+      Exception.Type.InvalidParam
+    );
+  }
+
+  // ---- Prepare new user ----
+  const newUser: Partial<IUser> = {
+    role,
+    email: email?.toLowerCase(),
+    phone,
+    name,
+    emailVerified: email && password ? (emailVerified === true) : (googleId ? true : false), // Google users are pre-verified
+    profile: profile || {},
+    preferences: new Map(),
+  };
+
+  try {
+    // ---- Handle Authentication Type ----
+    if (password) {
+      // Local user
+      newUser.authType = AuthType.local;
+      newUser.local = {
+        password: await crypt.encrypt(password), // Hash password
+      };
+    } else if (googleId) {
+      // Google user
+      newUser.authType = AuthType.google;
+      newUser.gmailRefreshToken = googleId; // storing Google token
+    } else {
+      throw new Exception("Either password or googleId is required", Exception.Type.InvalidParam);
+    }
+
+    // ---- Check if user already exists ----
+    const existingUser = await User.findOne({
+      $or: [
+        ...(email ? [{ email: email.toLowerCase() }] : []),
+        ...(phone ? [{ phone }] : []),
+      ]
+    });
+
+    if (existingUser) {
       throw new Exception(
-        "Valid role is required (owner, customer, warehouse, manufacturer, admin)",
+        "User with this email or phone already exists",
         Exception.Type.InvalidParam
       );
     }
 
-    if (!email && !phone) {
-      throw new Exception("Either email or phone is required", Exception.Type.InvalidParam);
-    }
+    // ---- Save User ----
+    const userInstance = new User(newUser);
+    const savedUser = await userInstance.save();
 
-    // For local authentication with email, require email verification
-    if (email && password && !emailVerified) {
-      throw new Exception(
-        "Email must be verified before registration. Please verify your email first.",
-        Exception.Type.InvalidParam
-      );
-    }
+    // ---- Generate Auth Token ----
+    const authToken = authTokenizer.generate({
+      userId: savedUser._id.toString(),
+      authType: savedUser.authType,
+    });
 
-    // ---- Prepare new user ----
-    const newUser: Partial<IUser> = {
-      role,
-      email: email?.toLowerCase(),
-      phone,
-      name,
-      emailVerified: email && password ? (emailVerified === true) : (googleId ? true : false), // Google users are pre-verified
-      profile: profile || {},
-      preferences: new Map(),
-    };
-
-    try {
-      // ---- Handle Authentication Type ----
-      if (password) {
-        // Local user
-        newUser.authType = AuthType.local;
-        newUser.local = {
-          password: await crypt.encrypt(password), // Hash password
-        };
-      } else if (googleId) {
-        // Google user
-        newUser.authType = AuthType.google;
-        newUser.gmailRefreshToken = googleId; // storing Google token
-      } else {
-        throw new Exception("Either password or googleId is required", Exception.Type.InvalidParam);
-      }
-
-      // ---- Check if user already exists ----
-      const existingUser = await User.findOne({
-        $or: [
-          ...(email ? [{ email: email.toLowerCase() }] : []),
-          ...(phone ? [{ phone }] : []),
-        ]
-      });
-
-      if (existingUser) {
-        throw new Exception(
-          "User with this email or phone already exists",
-          Exception.Type.InvalidParam
-        );
-      }
-
-      // ---- Save User ----
-      const userInstance = new User(newUser);
-      const savedUser = await userInstance.save();
-
-      // ---- Generate Auth Token ----
-      const authToken = authTokenizer.generate({
-        userId: savedUser._id.toString(),
+    // ---- Return Registered User ----
+    return {
+      authToken,
+      user: {
+        _id: savedUser._id,
+        role: savedUser.role,
+        email: savedUser.email,
+        phone: savedUser.phone,
+        name: savedUser.name,
         authType: savedUser.authType,
-      });
-
-      // ---- Return Registered User ----
-      return {
-        authToken,
-        user: {
-          _id: savedUser._id,
-          role: savedUser.role,
-          email: savedUser.email,
-          phone: savedUser.phone,
-          name: savedUser.name,
-          authType: savedUser.authType,
-        }
-      };
-
-    } catch (err: any) {
-      console.error(err);
-      throw new Exception(
-        `User registration failed: ${err.message}`,
-        Exception.Type.InternalError
-      );
-    }
-  };
-
-  // const bulkAdd = async (req: Request) => {
-  //   const { users } = req.body;
-  //   const User = (req as any).models.user;
-
-  //   if (!users || users.length === 0) {
-  //     throw new Exception("No users provided", Exception.Type.InvalidParam);
-  //   }
-
-  //   const results: { email?: string; phone?: string; authToken: string; _id: string }[] = [];
-  //   const errors: { email?: string; phone?: string; error: string }[] = [];
-
-  //   for (const userDetails of users) {
-  //     try {
-  //       // Validate required fields
-  //       if (!userDetails.role || !Object.values(UserRole).includes(userDetails.role)) {
-  //         throw new Exception("Valid role is required", Exception.Type.InvalidParam);
-  //       }
-
-  //       if (!userDetails.email && !userDetails.phone) {
-  //         throw new Exception("Either email or phone is required", Exception.Type.InvalidParam);
-  //       }
-
-  //       if (!userDetails.password && !userDetails.googleId) {
-  //         throw new Exception("Either password or googleId is required", Exception.Type.InvalidParam);
-  //       }
-
-  //       // Check if user already exists
-  //       const existingUser = await User.findOne({
-  //         $or: [
-  //           ...(userDetails.email ? [{ email: userDetails.email.toLowerCase() }] : []),
-  //           ...(userDetails.phone ? [{ phone: userDetails.phone }] : []),
-  //         ]
-  //       });
-
-  //       if (existingUser) {
-  //         throw new Exception("User already exists", Exception.Type.InvalidParam);
-  //       }
-
-  //       // Build new user object
-  //       const newUser: Partial<IUser> = {
-  //         role: userDetails.role,
-  //         email: userDetails.email?.toLowerCase(),
-  //         phone: userDetails.phone,
-  //         name: userDetails.name,
-  //         auth: {
-  //           verified: userDetails.googleId ? true : false,
-  //         },
-  //         profile: userDetails.profile || {},
-  //       };
-
-  //       // Handle authentication
-  //       if (userDetails.password) {
-  //         newUser.auth!.passwordHash = await crypt.encrypt(userDetails.password);
-  //       } else if (userDetails.googleId) {
-  //         newUser.auth!.googleId = userDetails.googleId;
-  //       }
-
-  //       // Save user to DB
-  //       const userInstance = new User(newUser);
-  //       const savedUser = await userInstance.save();
-
-  //       // Generate auth token
-  //       // Note: Update authType and orgId based on your authentication system
-  //       const authToken = authTokenizer.generate({
-  //         userId: savedUser._id.toString(),
-  //         authType: userDetails.password ? "local" : "google",
-  //       });
-
-  //       results.push({ 
-  //         email: savedUser.email,
-  //         phone: savedUser.phone,
-  //         authToken,
-  //         _id: savedUser._id.toString()
-  //       });
-  //     } catch (error: any) {
-  //       errors.push({ 
-  //         email: userDetails.email,
-  //         phone: userDetails.phone,
-  //         error: error.message 
-  //       });
-  //     }
-  //   }
-
-  //   return { results, errors };
-  // };
-
-  const find = async (req: Request) => {
-    const User = (req as any).models.user;
-    const { role, email, phone, verified } = req.query;
-
-    // Build filter object
-    const filter: any = {};
-    if (role) filter.role = role;
-    if (email) filter.email = (email as string).toLowerCase();
-    if (phone) filter.phone = phone;
-    if (verified !== undefined) filter["auth.verified"] = verified === "true";
-
-    const users = await User.find(filter).select("-auth.passwordHash");
-    return users;
-  };
-
-  const get = async (req: Request) => {
-    const { id } = req.params;
-    const User = (req as any).models.user;
-    const user = await User.findById(id).select("-auth.passwordHash");
-    
-    if (!user) {
-      throw new Exception("User not found", Exception.Type.NotFound);
-    }
-    
-    return user;
-  };
-
-  const update = async (req: Request) => {
-    const { id } = req.params;
-    const { name, phone, email, profile, preferences } = req.body;
-    const User = (req as any).models.user;
-
-    const user = await User.findById(id);
-    if (!user) {
-      throw new Exception("User not found", Exception.Type.NotFound);
-    }
-
-    // Update allowed fields
-    if (name !== undefined) user.name = name;
-    if (phone !== undefined) user.phone = phone;
-    if (email !== undefined) user.email = email.toLowerCase();
-    if (profile !== undefined) user.profile = { ...user.profile, ...profile };
-    if (preferences !== undefined) user.preferences = preferences;
-
-    const updatedUser = await user.save();
-    return updatedUser;
-  };
-
-  const updatePassword = async (req: Request) => {
-    const { id } = req.params;
-    const { currentPassword, newPassword } = req.body;
-    const User = (req as any).models.user;
-
-    if (!currentPassword || !newPassword) {
-      throw new Exception("Current password and new password are required", Exception.Type.InvalidParam);
-    }
-
-    const user = await User.findById(id);
-    if (!user) {
-      throw new Exception("User not found", Exception.Type.NotFound);
-    }
-
-    // Verify current password
-    if (user.auth.passwordHash) {
-      const isValid = await crypt.compare(currentPassword, user.auth.passwordHash);
-      if (!isValid) {
-        throw new Exception("Current password is incorrect", Exception.Type.InvalidParam);
       }
-    }
-
-    // Update password
-    user.auth.passwordHash = await crypt.encrypt(newPassword);
-    await user.save();
-
-    return { message: "Password updated successfully" };
-  };
-
-  const remove = async (req: Request) => {
-    const { id } = req.params;
-    const User = (req as any).models.user;
-    const Store = (req as any).models.store;
-    const Inventory = (req as any).models.inventory;
-    const Cart = (req as any).models.cart;
-    const Purchase = (req as any).models.purchase;
-    const Session = (req as any).models.session;
-
-    // Verify user exists
-    const user = await User.findById(id);
-    if (!user) {
-      throw new Exception("User not found", Exception.Type.NotFound);
-    }
-
-    // Get all stores owned by this user
-    const stores = await Store.find({ ownerId: id });
-    const storeIds = stores.map((store: any) => store._id);
-
-    // Delete all related data
-    const deletionResults = {
-      stores: 0,
-      inventories: 0,
-      carts: 0,
-      purchases: 0,
-      sessions: 0,
     };
 
-    try {
-      // Delete all stores owned by user
-      if (storeIds.length > 0) {
-        const storeResult = await Store.deleteMany({ ownerId: id });
-        deletionResults.stores = storeResult.deletedCount || 0;
+  } catch (err: any) {
+    console.error(err);
+    throw new Exception(
+      `User registration failed: ${err.message}`,
+      Exception.Type.InternalError
+    );
+  }
+};
 
-        // Delete all inventories for these stores
-        const inventoryResult = await Inventory.deleteMany({ storeId: { $in: storeIds } });
-        deletionResults.inventories = inventoryResult.deletedCount || 0;
+// const bulkAdd = async (req: Request) => {
+//   const { users } = req.body;
+//   const User = (req as any).models.user;
 
-        // Delete all carts for these stores
-        const cartResult = await Cart.deleteMany({ storeId: { $in: storeIds } });
-        deletionResults.carts = cartResult.deletedCount || 0;
+//   if (!users || users.length === 0) {
+//     throw new Exception("No users provided", Exception.Type.InvalidParam);
+//   }
 
-        // Delete all purchases for these stores
-        const purchaseResult = await Purchase.deleteMany({ storeId: { $in: storeIds } });
-        deletionResults.purchases = purchaseResult.deletedCount || 0;
-      }
+//   const results: { email?: string; phone?: string; authToken: string; _id: string }[] = [];
+//   const errors: { email?: string; phone?: string; error: string }[] = [];
 
-      // Delete all carts owned by user (in case there are carts without stores)
-      const userCartResult = await Cart.deleteMany({ ownerId: id });
-      deletionResults.carts += userCartResult.deletedCount || 0;
+//   for (const userDetails of users) {
+//     try {
+//       // Validate required fields
+//       if (!userDetails.role || !Object.values(UserRole).includes(userDetails.role)) {
+//         throw new Exception("Valid role is required", Exception.Type.InvalidParam);
+//       }
 
-      // Delete all purchases owned by user
-      const userPurchaseResult = await Purchase.deleteMany({ ownerId: id });
-      deletionResults.purchases += userPurchaseResult.deletedCount || 0;
+//       if (!userDetails.email && !userDetails.phone) {
+//         throw new Exception("Either email or phone is required", Exception.Type.InvalidParam);
+//       }
 
-      // Delete all sessions for this user
-      // First, clear in-memory session store to prevent session conflicts
-      try {
-        await removeAllUserSessions(id);
-        console.log(`[User Deletion] Cleared in-memory sessions for user ${id}`);
-      } catch (sessionError) {
-        console.error(`[User Deletion] Error clearing in-memory sessions:`, sessionError);
-        // Continue with deletion even if in-memory cleanup fails
-      }
+//       if (!userDetails.password && !userDetails.googleId) {
+//         throw new Exception("Either password or googleId is required", Exception.Type.InvalidParam);
+//       }
 
-      // Then delete from MongoDB
-      if (Session) {
-        const sessionResult = await Session.deleteMany({ userId: id });
-        deletionResults.sessions = sessionResult.deletedCount || 0;
-      }
+//       // Check if user already exists
+//       const existingUser = await User.findOne({
+//         $or: [
+//           ...(userDetails.email ? [{ email: userDetails.email.toLowerCase() }] : []),
+//           ...(userDetails.phone ? [{ phone: userDetails.phone }] : []),
+//         ]
+//       });
 
-      // Finally, delete the user
-      await User.findByIdAndDelete(id);
+//       if (existingUser) {
+//         throw new Exception("User already exists", Exception.Type.InvalidParam);
+//       }
 
-      return {
-        message: "User and all related data deleted successfully",
-        _id: id,
-        deleted: deletionResults,
-      };
-    } catch (error: any) {
-      throw new Exception(
-        `Error deleting user and related data: ${error.message}`,
-        Exception.Type.InternalError
-      );
+//       // Build new user object
+//       const newUser: Partial<IUser> = {
+//         role: userDetails.role,
+//         email: userDetails.email?.toLowerCase(),
+//         phone: userDetails.phone,
+//         name: userDetails.name,
+//         auth: {
+//           verified: userDetails.googleId ? true : false,
+//         },
+//         profile: userDetails.profile || {},
+//       };
+
+//       // Handle authentication
+//       if (userDetails.password) {
+//         newUser.auth!.passwordHash = await crypt.encrypt(userDetails.password);
+//       } else if (userDetails.googleId) {
+//         newUser.auth!.googleId = userDetails.googleId;
+//       }
+
+//       // Save user to DB
+//       const userInstance = new User(newUser);
+//       const savedUser = await userInstance.save();
+
+//       // Generate auth token
+//       // Note: Update authType and orgId based on your authentication system
+//       const authToken = authTokenizer.generate({
+//         userId: savedUser._id.toString(),
+//         authType: userDetails.password ? "local" : "google",
+//       });
+
+//       results.push({ 
+//         email: savedUser.email,
+//         phone: savedUser.phone,
+//         authToken,
+//         _id: savedUser._id.toString()
+//       });
+//     } catch (error: any) {
+//       errors.push({ 
+//         email: userDetails.email,
+//         phone: userDetails.phone,
+//         error: error.message 
+//       });
+//     }
+//   }
+
+//   return { results, errors };
+// };
+
+const find = async (req: Request) => {
+  const User = (req as any).models.user;
+  const { role, email, phone, verified } = req.query;
+
+  // Build filter object
+  const filter: any = {};
+  if (role) filter.role = role;
+  if (email) filter.email = (email as string).toLowerCase();
+  if (phone) filter.phone = phone;
+  if (verified !== undefined) filter["auth.verified"] = verified === "true";
+
+  const users = await User.find(filter).select("-auth.passwordHash");
+  return users;
+};
+
+const get = async (req: Request) => {
+  const { id } = req.params;
+  const User = (req as any).models.user;
+  const user = await User.findById(id).select("-auth.passwordHash");
+
+  if (!user) {
+    throw new Exception("User not found", Exception.Type.NotFound);
+  }
+
+  return user;
+};
+
+const update = async (req: Request) => {
+  const { id } = req.params;
+  const { name, phone, email, profile, preferences } = req.body;
+  const User = (req as any).models.user;
+
+  const user = await User.findById(id);
+  if (!user) {
+    throw new Exception("User not found", Exception.Type.NotFound);
+  }
+
+  // Update allowed fields
+  if (name !== undefined) user.name = name;
+  if (phone !== undefined) user.phone = phone;
+  if (email !== undefined) user.email = email.toLowerCase();
+  if (profile !== undefined) user.profile = { ...user.profile, ...profile };
+  if (preferences !== undefined) user.preferences = preferences;
+
+  const updatedUser = await user.save();
+  return updatedUser;
+};
+
+const updatePassword = async (req: Request) => {
+  const { id } = req.params;
+  const { currentPassword, newPassword } = req.body;
+  const User = (req as any).models.user;
+
+  if (!currentPassword || !newPassword) {
+    throw new Exception("Current password and new password are required", Exception.Type.InvalidParam);
+  }
+
+  const user = await User.findById(id);
+  if (!user) {
+    throw new Exception("User not found", Exception.Type.NotFound);
+  }
+
+  // Verify current password
+  if (user.auth.passwordHash) {
+    const isValid = await crypt.compare(currentPassword, user.auth.passwordHash);
+    if (!isValid) {
+      throw new Exception("Current password is incorrect", Exception.Type.InvalidParam);
     }
+  }
+
+  // Update password
+  user.auth.passwordHash = await crypt.encrypt(newPassword);
+  await user.save();
+
+  return { message: "Password updated successfully" };
+};
+
+const remove = async (req: Request) => {
+  const { id } = req.params;
+  const User = (req as any).models.user;
+  const Store = (req as any).models.store;
+  const Inventory = (req as any).models.inventory;
+  const Cart = (req as any).models.cart;
+  const Purchase = (req as any).models.purchase;
+  const Session = (req as any).models.session;
+
+  // Verify user exists
+  const user = await User.findById(id);
+  if (!user) {
+    throw new Exception("User not found", Exception.Type.NotFound);
+  }
+
+  // Get all stores owned by this user
+  const stores = await Store.find({ ownerId: id });
+  const storeIds = stores.map((store: any) => store._id);
+
+  // Delete all related data
+  const deletionResults = {
+    stores: 0,
+    inventories: 0,
+    carts: 0,
+    purchases: 0,
+    sessions: 0,
   };
 
-  router.post("/", json(add)); 
-  // router.post("/bulk", json(bulkAdd)); 
-  router.get("/", json(find)); 
-  router.get("/:id", json(get)); 
-  router.put("/:id", json(update)); 
-  router.put("/:id/password", json(updatePassword)); 
-  router.delete("/:id", json(remove)); 
+  try {
+    // Delete all stores owned by user
+    if (storeIds.length > 0) {
+      const storeResult = await Store.deleteMany({ ownerId: id });
+      deletionResults.stores = storeResult.deletedCount || 0;
 
-  export { router, add };
+      // Delete all inventories for these stores
+      const inventoryResult = await Inventory.deleteMany({ storeId: { $in: storeIds } });
+      deletionResults.inventories = inventoryResult.deletedCount || 0;
+
+      // Delete all carts for these stores
+      const cartResult = await Cart.deleteMany({ storeId: { $in: storeIds } });
+      deletionResults.carts = cartResult.deletedCount || 0;
+
+      // Delete all purchases for these stores
+      const purchaseResult = await Purchase.deleteMany({ storeId: { $in: storeIds } });
+      deletionResults.purchases = purchaseResult.deletedCount || 0;
+    }
+
+    // Delete all carts owned by user (in case there are carts without stores)
+    const userCartResult = await Cart.deleteMany({ ownerId: id });
+    deletionResults.carts += userCartResult.deletedCount || 0;
+
+    // Delete all purchases owned by user
+    const userPurchaseResult = await Purchase.deleteMany({ ownerId: id });
+    deletionResults.purchases += userPurchaseResult.deletedCount || 0;
+
+    // Delete all sessions for this user
+    // First, clear in-memory session store to prevent session conflicts
+    try {
+      await removeAllUserSessions(id);
+      console.log(`[User Deletion] Cleared in-memory sessions for user ${id}`);
+    } catch (sessionError) {
+      console.error(`[User Deletion] Error clearing in-memory sessions:`, sessionError);
+      // Continue with deletion even if in-memory cleanup fails
+    }
+
+    // Then delete from MongoDB
+    if (Session) {
+      const sessionResult = await Session.deleteMany({ userId: id });
+      deletionResults.sessions = sessionResult.deletedCount || 0;
+    }
+
+    // Finally, delete the user
+    await User.findByIdAndDelete(id);
+
+    return {
+      message: "User and all related data deleted successfully",
+      _id: id,
+      deleted: deletionResults,
+    };
+  } catch (error: any) {
+    throw new Exception(
+      `Error deleting user and related data: ${error.message}`,
+      Exception.Type.InternalError
+    );
+  }
+};
+
+const resetPassword = async (req: Request) => {
+  const { email, otp, newPassword } = req.body;
+  const User = (req as any).models.user;
+
+  if (!email || !otp || !newPassword) {
+    throw new Exception("Email, OTP and new password are required", Exception.Type.InvalidParam);
+  }
+
+  const normalizedEmail = email.toLowerCase().trim();
+
+  // 1. Validate OTP (and consume it)
+  const isValid = await otpManager.validateOTP(normalizedEmail, otp);
+  if (!isValid) {
+    throw new Exception("Invalid or expired verification code", Exception.Type.InvalidParam);
+  }
+
+  // 2. Find user
+  const user = await User.findOne({ email: normalizedEmail });
+  if (!user) {
+    throw new Exception("User not found", Exception.Type.NotFound);
+  }
+
+  // 3. Update password
+  if (!user.local) {
+    user.local = {};
+  }
+  user.local.password = await crypt.encrypt(newPassword);
+
+  // Ensure the user can log in locally if they were Google-only or had no auth type
+  if (!user.authType || user.authType === AuthType.google) {
+    user.authType = AuthType.local;
+  }
+
+  await user.save();
+
+  // 4. Clear sessions (optional but secure)
+  try {
+    await removeAllUserSessions(user._id.toString());
+  } catch (e) {
+    console.warn("Failed to clear sessions after password reset", e);
+  }
+
+  return { message: "Password reset successfully" };
+};
+
+router.post("/", json(add));
+// router.post("/bulk", json(bulkAdd)); 
+router.get("/", json(find));
+router.get("/:id", json(get));
+router.put("/:id", json(update));
+router.put("/:id/password", json(updatePassword));
+router.post("/reset-password", json(resetPassword));
+router.delete("/:id", json(remove));
+
+export { router, add, resetPassword };

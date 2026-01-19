@@ -1,5 +1,5 @@
 import { apiWithAuth } from "./utils";
-import { IStore } from "@adipeli/shared-types/src/store";
+import type { IStore } from "@adipeli/shared-types/src/store";
 
 export class StoreService {
     constructor(private readonly mountPath: string = "/stores") { }

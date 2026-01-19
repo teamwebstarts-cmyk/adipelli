@@ -1,4 +1,4 @@
-import { LayoutDashboard, TrendingUp, Megaphone, BarChart3, Store } from 'lucide-react';
+import { LayoutDashboard, Megaphone, BarChart3, Store } from 'lucide-react';
 import { UserRole } from '@adipeli/shared-types/src/user';
 
 export interface SidebarItem {

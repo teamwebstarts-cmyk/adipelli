@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { campaignService } from '../../services/campaign';
 import { categoryService } from '../../services/category';
 import type { IAdCampaign } from '@adipeli/shared-types/src/adCampaign';
-import { AUDIENCE } from '@adipeli/shared-types/src/adCampaign';
+import { AUDIENCE, type AdCampaignStatus } from '@adipeli/shared-types/src/adCampaign';
 import toast from 'react-hot-toast';
 import styles from './CampaignForm.module.css';
 import { mediaService } from '../../services/media';
@@ -43,7 +43,7 @@ const CampaignForm: React.FC = () => {
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
     const [availableCategories, setAvailableCategories] = useState<{ value: string, label: string }[]>([]);
 
-    const [form, setForm] = useState<Partial<IAdCampaign>>({
+    const [form, setForm] = useState<Partial<IAdCampaign> & { conversionUrl?: string }>({
         name: '',
         budget: 0,
         target: { audience: [] as any, regions: [], categories: [], storeTypes: [] },
@@ -274,13 +274,13 @@ const CampaignForm: React.FC = () => {
                 return;
             }
 
-            let updatedForm = {
+            let updatedForm: Partial<IAdCampaign> & { creatorId?: string; conversionUrl?: string } = {
                 ...form,
                 creatorId: currentUser._id,
                 budget: Number(form.budget),
                 startAt: form.startAt ? form.startAt : undefined,
                 endAt: form.endAt ? form.endAt : undefined,
-                status: 'pending_approval' as const,
+                status: 'pending_approval' as AdCampaignStatus,
             };
 
             // Remove empty strings from arrays

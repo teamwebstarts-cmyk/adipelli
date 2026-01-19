@@ -187,7 +187,8 @@ const CampaignList: React.FC = () => {
             header: 'Actions',
             align: 'right',
             cell: (row) => {
-                const creatorId = typeof (row as any).creatorId === 'object' ? ((row as any).creatorId as any)._id : (row as any).creatorId;
+                const campaignWithCreator = row as IAdCampaign & { creatorId?: string | { _id: string } };
+                const creatorId = typeof campaignWithCreator.creatorId === 'object' && campaignWithCreator.creatorId !== null ? (campaignWithCreator.creatorId as any)._id : campaignWithCreator.creatorId;
                 const isOwner = user?._id === creatorId;
 
                 if (!isOwner) return null;
@@ -311,7 +312,11 @@ const CampaignList: React.FC = () => {
                                         </div>
 
                                         {/* Mobile Actions */}
-                                        {(typeof campaign.creatorId === 'object' ? (campaign.creatorId as any)._id : campaign.creatorId) === user?._id && (
+                                        {(() => {
+                                            const campaignWithCreator = campaign as IAdCampaign & { creatorId?: string | { _id: string } };
+                                            const creatorId = typeof campaignWithCreator.creatorId === 'object' && campaignWithCreator.creatorId !== null ? (campaignWithCreator.creatorId as any)._id : campaignWithCreator.creatorId;
+                                            return creatorId === user?._id;
+                                        })() && (
                                             <div className={styles.cardActions}>
                                                 <Button
                                                     size="sm"

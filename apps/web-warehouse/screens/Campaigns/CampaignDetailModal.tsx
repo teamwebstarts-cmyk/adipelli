@@ -122,14 +122,14 @@ const CampaignDetailModal: React.FC<CampaignDetailModalProps> = ({ campaign, isO
                         <h3 className={styles.sectionTitle}>Creative</h3>
                         <div className={styles.field}>
                             <span className={styles.label}>Conversion URL</span>
-                            {campaign.conversionUrl ? (
+                            {(campaign as any).conversionUrl ? (
                                 <a
-                                    href={campaign.conversionUrl}
+                                    href={(campaign as any).conversionUrl}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className={styles.link}
                                 >
-                                    {campaign.conversionUrl} <ExternalLink size={12} style={{ display: 'inline', marginLeft: 4 }} />
+                                    {(campaign as any).conversionUrl} <ExternalLink size={12} style={{ display: 'inline', marginLeft: 4 }} />
                                 </a>
                             ) : (
                                 <span className={styles.value}>N/A</span>

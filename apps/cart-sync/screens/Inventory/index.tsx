@@ -1075,6 +1075,34 @@ const InventoryManagement = () => {
     // Update UI immediately (optimistic update) - THIS IS INSTANT
     setInventoryItems(updatedInventoryItems);
 
+    // Update selectedProduct if we're on the detail screen and it matches this product
+    if (selectedProduct && selectedProduct.inventoryId === inventoryId && 
+        (selectedProduct.productInventoryId === productId || selectedProduct.productId === productId)) {
+      // Find the updated product from the new inventoryItems
+      const updatedInv = updatedInventoryItems.find(inv => inv._id === inventoryId);
+      if (updatedInv && updatedInv.products) {
+        const updatedProduct = (updatedInv as any).products.find((invProduct: any) => {
+          const prodId = typeof invProduct.productId === 'string' 
+            ? invProduct.productId 
+            : invProduct.productId?._id || invProduct.productId;
+          return String(prodId) === String(productId);
+        });
+        
+        if (updatedProduct) {
+          // Find the corresponding product in the products array
+          const products = inventoryToProducts(updatedInventoryItems);
+          const matchingProduct = products.find(p => 
+            p.inventoryId === inventoryId && 
+            (p.productInventoryId === productId || p.productId === productId)
+          );
+          
+          if (matchingProduct) {
+            setSelectedProduct(matchingProduct);
+          }
+        }
+      }
+    }
+
     // Update API in background (completely non-blocking, don't set loading state)
     try {
       const operation = adjustment > 0 ? 'add' : 'subtract';
@@ -1083,10 +1111,12 @@ const InventoryManagement = () => {
       inventoryService.updateQuantity(inventoryId, productId, Math.abs(adjustment), operation)
         .then(() => {
           // Success - no need to refresh or show feedback, optimistic update is already done
+          console.log('[QuickStockUpdate] Stock updated successfully');
         })
         .catch((err: any) => {
           // Revert optimistic update on error
           setInventoryItems(previousInventoryItems);
+          console.error('[QuickStockUpdate] Error updating stock:', err);
           const errorMessage = getUserFriendlyErrorMessage(err);
           if (err?.response?.status !== 401 && err?.response?.status !== 403) {
             feedback.error(errorMessage || 'Failed to update stock');
@@ -1100,12 +1130,13 @@ const InventoryManagement = () => {
     } catch (err: any) {
       // Revert optimistic update on error
       setInventoryItems(previousInventoryItems);
+      console.error('[QuickStockUpdate] Error in stock update:', err);
       const errorMessage = getUserFriendlyErrorMessage(err);
       if (err?.response?.status !== 401 && err?.response?.status !== 403) {
         feedback.error(errorMessage || 'Failed to update stock');
       }
     }
-  }, [inventoryItems, fetchInventory, feedback]);
+  }, [inventoryItems, fetchInventory, feedback, selectedProduct]);
 
 
   // Memoize profit margin calculation to prevent recalculation on every render
@@ -2099,6 +2130,12 @@ const InventoryManagement = () => {
       <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
       
       <View style={styles.formHeader}>
+        {/* Decorative Pattern Circles */}
+        <View style={styles.headerPattern}>
+          <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+          <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+          <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
+        </View>
         <TouchableOpacity 
           onPress={() => {
             resetForm();
@@ -2546,6 +2583,12 @@ const InventoryManagement = () => {
         <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
         
         <View style={styles.detailHeader}>
+          {/* Decorative Pattern Circles */}
+          <View style={styles.headerPattern}>
+            <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+            <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+            <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
+          </View>
           <TouchableOpacity 
             onPress={() => setCurrentScreen('list')}
             style={styles.backButton}
@@ -2622,32 +2665,68 @@ const InventoryManagement = () => {
               <View style={styles.detailQuickButtons}>
                 <TouchableOpacity 
                   style={styles.detailStockButton}
-                  onPress={() => handleQuickStockUpdate(selectedProduct.inventoryId, selectedProduct.productInventoryId || selectedProduct.productId, -10)}
-                  disabled={isLoading}
+                  onPress={() => {
+                    const inventoryId = selectedProduct?.inventoryId;
+                    const productId = selectedProduct?.productInventoryId || selectedProduct?.productId;
+                    if (inventoryId && productId) {
+                      handleQuickStockUpdate(inventoryId, productId, -10);
+                    } else {
+                      console.error('[Detail] Missing inventoryId or productId:', { inventoryId, productId, selectedProduct });
+                      feedback.error('Unable to update stock: Missing product information');
+                    }
+                  }}
+                  disabled={isLoading || !selectedProduct?.inventoryId || !(selectedProduct?.productInventoryId || selectedProduct?.productId)}
                 >
                   <PackageMinus color="#EF4444" size={20} />
                   <Text style={styles.detailStockButtonText}>-10</Text>
                 </TouchableOpacity>
                 <TouchableOpacity 
                   style={styles.detailStockButton}
-                  onPress={() => handleQuickStockUpdate(selectedProduct.inventoryId, selectedProduct.productInventoryId || selectedProduct.productId, -5)}
-                  disabled={isLoading}
+                  onPress={() => {
+                    const inventoryId = selectedProduct?.inventoryId;
+                    const productId = selectedProduct?.productInventoryId || selectedProduct?.productId;
+                    if (inventoryId && productId) {
+                      handleQuickStockUpdate(inventoryId, productId, -5);
+                    } else {
+                      console.error('[Detail] Missing inventoryId or productId:', { inventoryId, productId, selectedProduct });
+                      feedback.error('Unable to update stock: Missing product information');
+                    }
+                  }}
+                  disabled={isLoading || !selectedProduct?.inventoryId || !(selectedProduct?.productInventoryId || selectedProduct?.productId)}
                 >
                   <PackageMinus color="#EF4444" size={20} />
                   <Text style={styles.detailStockButtonText}>-5</Text>
                 </TouchableOpacity>
                 <TouchableOpacity 
                   style={styles.detailStockButton}
-                  onPress={() => handleQuickStockUpdate(selectedProduct.inventoryId, selectedProduct.productInventoryId || selectedProduct.productId, 5)}
-                  disabled={isLoading}
+                  onPress={() => {
+                    const inventoryId = selectedProduct?.inventoryId;
+                    const productId = selectedProduct?.productInventoryId || selectedProduct?.productId;
+                    if (inventoryId && productId) {
+                      handleQuickStockUpdate(inventoryId, productId, 5);
+                    } else {
+                      console.error('[Detail] Missing inventoryId or productId:', { inventoryId, productId, selectedProduct });
+                      feedback.error('Unable to update stock: Missing product information');
+                    }
+                  }}
+                  disabled={isLoading || !selectedProduct?.inventoryId || !(selectedProduct?.productInventoryId || selectedProduct?.productId)}
                 >
                   <PackagePlus color="#10B981" size={20} />
                   <Text style={styles.detailStockButtonText}>+5</Text>
                 </TouchableOpacity>
                 <TouchableOpacity 
                   style={styles.detailStockButton}
-                  onPress={() => handleQuickStockUpdate(selectedProduct.inventoryId, selectedProduct.productInventoryId || selectedProduct.productId, 10)}
-                  disabled={isLoading}
+                  onPress={() => {
+                    const inventoryId = selectedProduct?.inventoryId;
+                    const productId = selectedProduct?.productInventoryId || selectedProduct?.productId;
+                    if (inventoryId && productId) {
+                      handleQuickStockUpdate(inventoryId, productId, 10);
+                    } else {
+                      console.error('[Detail] Missing inventoryId or productId:', { inventoryId, productId, selectedProduct });
+                      feedback.error('Unable to update stock: Missing product information');
+                    }
+                  }}
+                  disabled={isLoading || !selectedProduct?.inventoryId || !(selectedProduct?.productInventoryId || selectedProduct?.productId)}
                 >
                   <PackagePlus color="#10B981" size={20} />
                   <Text style={styles.detailStockButtonText}>+10</Text>

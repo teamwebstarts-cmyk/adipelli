@@ -1072,6 +1072,22 @@ export const styles = StyleSheet.create({
     shadowOpacity: 0.2,
     shadowRadius: 16,
     elevation: 8,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  headerPattern: {
+    position: 'absolute',
+    width: '100%',
+    height: '100%',
+    top: 0,
+    left: 0,
+  },
+  headerCircle: {
+    position: 'absolute',
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
   },
   backButton: {
     width: isSmallScreen ? 38 : 42,
@@ -1082,12 +1098,16 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.3)',
+    position: 'relative',
+    zIndex: 2,
   },
   formHeaderTitle: {
     fontSize: isSmallScreen ? 18 : 20,
     fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: -0.3,
+    position: 'relative',
+    zIndex: 2,
   },
   
   formScroll: {
@@ -1321,6 +1341,8 @@ export const styles = StyleSheet.create({
     borderBottomLeftRadius: isSmallScreen ? 24 : 32,
     borderBottomRightRadius: isSmallScreen ? 24 : 32,
     shadowColor: '#000',
+    position: 'relative',
+    overflow: 'hidden',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.2,
     shadowRadius: 16,
@@ -1331,10 +1353,14 @@ export const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: -0.3,
+    position: 'relative',
+    zIndex: 2,
   },
   detailHeaderActions: {
     flexDirection: 'row',
     gap: 8,
+    position: 'relative',
+    zIndex: 2,
   },
   headerActionButton: {
     width: 40,

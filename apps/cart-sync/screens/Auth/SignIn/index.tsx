@@ -244,19 +244,20 @@ const SignIn = () => {
 
           feedback.success(`Welcome! Signed in as ${user.name || googleUser.email}`);
 
-            setTimeout(() => {
-              try {
-                navigation.reset({
-                  index: 0,
-                  routes: [{ name: "AppTabs", params: { screen: "home" } }],
-                });
-              } catch (navError) {
-                // Silently handle navigation errors - don't show on UI
-                // This can happen if user is already logged in and tries to log in again
-                console.log('[SignIn] Navigation error handled silently:', navError);
-              }
-            }, 200);
-          }
+          setTimeout(() => {
+            try {
+              navigation.reset({
+                index: 0,
+                routes: [{ name: "AppTabs", params: { screen: "home" } }],
+              });
+            } catch (navError) {
+              // Silently handle navigation errors - don't show on UI
+              // This can happen if user is already logged in and tries to log in again
+              console.log('[SignIn] Navigation error handled silently:', navError);
+            }
+          }, 200);
+          return;
+        }
         } catch (createError: any) {
           // If user already exists, check the error message
           const errorMessage = createError?.response?.data?.message || createError?.message || '';
@@ -272,11 +273,6 @@ const SignIn = () => {
             throw createError;
           }
         }
-      } catch (authError: any) {
-        console.error('Google backend auth error:', authError);
-        const errorMessage = authError?.response?.data?.message || authError?.message || "Authentication failed";
-        feedback.error(`Sign in failed: ${errorMessage}`);
-      }
     } catch (err: any) {
       const errorMessage = err?.message || "Google sign in failed";
 

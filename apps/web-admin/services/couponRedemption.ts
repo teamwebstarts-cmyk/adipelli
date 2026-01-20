@@ -9,7 +9,7 @@ class CouponRedemptionService {
     }
 
     async getRedemptionHistory(couponId: string): Promise<ICouponRedemption[]> {
-        return apiWithAuth.get(`/coupons/${couponId}/redemptions`);
+        return apiWithAuth.get(`${this.mountPath}/${couponId}/redemptions`);
     }
 }
 

@@ -1,0 +1,170 @@
+import express, { Request } from "express";
+import { Exception } from "../../utils/src/exception";
+import { json } from "../../middleware/src/middlewareFactory";
+import { googleMapsService, LatLng } from "./googleMaps";
+
+const router = express.Router();
+
+// --- HELPERS ---
+
+const extractCoords = (store: any): LatLng | null => {
+    if (!store) return null;
+    if (store.location?.geo?.coordinates?.length >= 2) {
+        return { lat: Number(store.location.geo.coordinates[1]), lng: Number(store.location.geo.coordinates[0]) };
+    }
+    if (store.location?.coordinates?.length >= 2) {
+        return { lat: Number(store.location.coordinates[1]), lng: Number(store.location.coordinates[0]) };
+    }
+    if (store.lat != null && store.lng != null) {
+        return { lat: Number(store.lat), lng: Number(store.lng) };
+    }
+    return null;
+};
+
+function calculateHaversineDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
+    if (lat1 == null || lon1 == null || lat2 == null || lon2 == null) return 0;
+    const R = 6371e3;
+    const φ1 = lat1 * Math.PI / 180;
+    const φ2 = lat2 * Math.PI / 180;
+    const Δφ = (lat2 - lat1) * Math.PI / 180;
+    const Δλ = (lon2 - lon1) * Math.PI / 180;
+    const a = Math.sin(Δφ / 2) * Math.sin(Δφ / 2) + Math.cos(φ1) * Math.cos(φ2) * Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+}
+
+// Toggle favorite (Like/Unlike)
+const toggle = async (req: Request) => {
+    const { stationId } = req.body;
+    const user = (req as any).user;
+    if (!user || !user._id) throw new Exception("Unauthorized", Exception.Type.AuthFailed);
+
+    const Favorite = (req as any).models.favorite;
+
+    if (!stationId) {
+        throw new Exception("Station ID is required", Exception.Type.InvalidParam);
+    }
+
+    const existing = await Favorite.findOne({ user: user._id, station: stationId });
+
+    if (existing) {
+        await existing.deleteOne();
+        return { status: "removed", stationId };
+    } else {
+        // Verify station exists
+        const Store = (req as any).models.store;
+        const station = await Store.findById(stationId);
+        if (!station) throw new Exception("Station not found", Exception.Type.NotFound);
+
+        const newFavorite = new Favorite({ user: user._id, station: stationId });
+        await newFavorite.save();
+        return { status: "added", stationId };
+    }
+};
+
+// Check if specific station is favorited
+const check = async (req: Request) => {
+    const { stationId } = req.params;
+    const user = (req as any).user;
+    // If route is protected, user should be present. If not, just return false.
+    if (!user || !user._id) return { isFavorite: false };
+
+    const Favorite = (req as any).models.favorite;
+    const existing = await Favorite.exists({ user: user._id, station: stationId });
+
+    return { isFavorite: !!existing };
+};
+
+// List user's favorites
+const list = async (req: Request) => {
+    const user = (req as any).user;
+    if (!user || !user._id) throw new Exception("Unauthorized", Exception.Type.AuthFailed);
+
+    const lat = req.query.lat ? parseFloat(req.query.lat as string) : NaN;
+    const lng = req.query.lng ? parseFloat(req.query.lng as string) : NaN;
+
+    const Favorite = (req as any).models.favorite;
+    let favorites = await Favorite.find({ user: user._id })
+        .populate("station", "name location rating photos imageUrl image") // Populate basic station info
+        .sort({ createdAt: -1 })
+        .lean();
+
+    // Calculate distances if location provided
+    if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
+        const destinations: LatLng[] = [];
+        const favoritesToEnrich: any[] = [];
+
+        favorites.forEach((fav: any) => {
+            if (fav.station) {
+                const c = extractCoords(fav.station);
+                if (c) {
+                    destinations.push(c);
+                    favoritesToEnrich.push(fav);
+                }
+            }
+        });
+
+        let distanceData: any[] = [];
+        if (destinations.length > 0) {
+            try {
+                // Try Google Matrix
+                distanceData = await googleMapsService.getDistanceMatrix({ lat, lng }, destinations);
+            } catch (e) {
+                console.warn("Google Matrix failed in favorites list", e);
+                // Fallback handled below
+            }
+        }
+
+        favorites = favorites.map((fav: any) => {
+            // Find matching enriched index? 
+            // Logic above separates them. Easier to iterate and match if needed or just iterate all.
+            if (!fav.station) return fav;
+
+            const c = extractCoords(fav.station);
+            if (!c) return fav;
+
+            // Find if we have matrix data. 
+            // Note: destinations array aligned with favoritesToEnrich array.
+            // We need to map back carefully. 
+            // Best to just re-map carefully or use map index if 1:1.
+            // But favorites array might have items without coords.
+
+            const idx = favoritesToEnrich.findIndex(f => f._id.toString() === fav._id.toString());
+
+            if (idx !== -1) {
+                const gData = distanceData[idx] || {};
+                const station = fav.station;
+
+                if (gData.distanceValue) {
+                    station._distanceMeters = gData.distanceValue;
+                    station._distanceText = gData.distanceText;
+                    station._durationSeconds = gData.durationValue;
+                    station._durationText = gData.durationText;
+                } else {
+                    // Haversine fallback
+                    const dist = calculateHaversineDistance(lat, lng, c.lat, c.lng);
+                    station._distanceMeters = dist;
+                    station._distanceText = dist < 1000 ? `${Math.round(dist)} m` : `${(dist / 1000).toFixed(1)} km`;
+                    station._durationText = `${Math.ceil(dist / 500)} min`;
+                }
+                fav.station = station;
+            }
+            return fav;
+        });
+
+        // Optional: Sort by distance instead of created time if location provided?
+        // User might prefer "Nearest Favorites". 
+        // For now, let's keep CreatedAt sort or just client sort. 
+        // Task is "show distance time correctly", not "sort by distance".
+    }
+
+    return favorites;
+};
+
+// Routes
+// Authentication is handled in the main router (index.ts) before this router is mounted.
+router.post("/toggle", json(toggle));
+router.get("/check/:stationId", json(check));
+router.get("/", json(list));
+
+export { router };

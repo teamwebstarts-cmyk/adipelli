@@ -39,28 +39,35 @@ const CampaignList: React.FC = () => {
     const filteredCampaigns = campaigns.filter(c => {
         const matchesSearch = c.name.toLowerCase().includes(searchTerm.toLowerCase());
         let matchesFilter = true;
-        if (filter === 'PENDING') matchesFilter = c.status === 'pending_approval';
-        else if (filter === 'ACTIVE') matchesFilter = c.status === 'running' || c.status === 'approved';
-        else if (filter === 'HISTORY') matchesFilter = ['ended', 'rejected'].includes(c.status || '');
+        const status = c.status as string | undefined;
+        if (filter === 'PENDING') matchesFilter = status === 'pending_approval';
+        else if (filter === 'ACTIVE') matchesFilter = status === 'running' || status === 'approved';
+        else if (filter === 'HISTORY') matchesFilter = ['ended', 'rejected'].includes(status || '');
 
         return matchesSearch && matchesFilter;
     });
 
     const columns: Column<IAdCampaign>[] = [
         { header: 'Campaign Name', accessorKey: 'name', cell: (row) => <span style={{ fontWeight: 500 }}>{row.name}</span> },
-        { header: 'Creator', cell: (row) => (row.creatorId as any)?.name || 'Unknown' },
+        { header: 'Creator', cell: (row) => {
+            const creator = (row as any).creatorId;
+            return (creator?.name || creator || 'Unknown');
+        }},
         { header: 'Budget', accessorKey: 'budget', cell: (row) => `$${row.budget?.toLocaleString()}` },
         {
             header: 'Status',
-            cell: (row) => (
-                <span style={{
-                    padding: '2px 8px', borderRadius: '4px', fontSize: '12px', fontWeight: 600, textTransform: 'uppercase',
-                    background: row.status === 'pending_approval' ? '#fef9c3' : row.status === 'approved' ? '#dcfce7' : '#f3f4f6',
-                    color: row.status === 'pending_approval' ? '#854d0e' : row.status === 'approved' ? '#166534' : '#374151'
-                }}>
-                    {row.status?.replace('_', ' ')}
-                </span>
-            )
+            cell: (row) => {
+                const status = row.status as string | undefined;
+                return (
+                    <span style={{
+                        padding: '2px 8px', borderRadius: '4px', fontSize: '12px', fontWeight: 600, textTransform: 'uppercase',
+                        background: status === 'pending_approval' ? '#fef9c3' : status === 'approved' ? '#dcfce7' : '#f3f4f6',
+                        color: status === 'pending_approval' ? '#854d0e' : status === 'approved' ? '#166534' : '#374151'
+                    }}>
+                        {status?.replace('_', ' ')}
+                    </span>
+                );
+            }
         },
         {
             header: 'Start Date',

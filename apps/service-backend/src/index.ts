@@ -44,16 +44,27 @@ app.use(helmet({
 // CORS configuration - Environment-based
 const getAllowedOrigins = (): string[] | boolean => {
   if (isProduction) {
+    console.log("isProduction", isProduction);
     // In production, use specific allowed origins
     const allowedOriginsEnv = process.env.ALLOWED_ORIGINS;
     if (allowedOriginsEnv) {
+      console.log("allowedOriginsEnv", allowedOriginsEnv);
       return allowedOriginsEnv.split(",").map(origin => origin.trim());
     }
     // Fallback to CLIENT_URL if ALLOWED_ORIGINS not set
+    console.log("DEFAULT_CLIENT_URL", DEFAULT_CLIENT_URL);
     return [DEFAULT_CLIENT_URL];
   }
   // In development, allow all origins
-  return true;
+  // return true;
+  return [
+    "http://localhost:5173",
+    "http://34.57.24.81:5173",
+    "http://34.57.24.81:8000",
+    "http://34.57.24.81:5174",
+    "http://127.0.0.1:5173",
+    "http://127.0.0.1:5174",
+  ];
 };
 
 app.use(cors({

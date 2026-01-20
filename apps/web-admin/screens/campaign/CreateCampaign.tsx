@@ -43,7 +43,7 @@ const CreateCampaign: React.FC = () => {
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
     const [availableCategories, setAvailableCategories] = useState<{ value: string, label: string }[]>([]);
 
-    const [form, setForm] = useState<Partial<IAdCampaign>>({
+    const [form, setForm] = useState<Partial<IAdCampaign> & { conversionUrl?: string }>({
         name: '',
         budget: 0,
         target: { audience: [] as any, regions: [], categories: [], storeTypes: [] },
@@ -277,13 +277,13 @@ const CreateCampaign: React.FC = () => {
                 return;
             }
 
-            let updatedForm = {
+            let updatedForm: Partial<IAdCampaign<string>> & { creatorId?: string; conversionUrl?: string } = {
                 ...form,
                 creatorId: currentUser._id,
                 budget: Number(form.budget),
                 startAt: form.startAt ? form.startAt : undefined,
                 endAt: form.endAt ? form.endAt : undefined,
-                status: isEdit ? form.status : 'pending_approval' as const, // Default strict status
+                status: (isEdit ? form.status : 'pending_approval') as any,
             };
 
             // Remove empty strings from arrays

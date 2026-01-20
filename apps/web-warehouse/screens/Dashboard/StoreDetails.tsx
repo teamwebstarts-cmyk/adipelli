@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { storeService } from '../../services/store';
-import { demandService, IDemandAnalytics, IProductDemand } from '../../services/demand';
-import { IStore } from '@adipeli/shared-types/src/store';
+import { demandService } from '../../services/demand';
+import type { IDemandAnalytics, IProductDemand } from '../../services/demand';
+import type { IStore } from '@adipeli/shared-types/src/store';
 import SectionHeader from '../../components/Header/SectionHeader';
 import { Card } from '../../components/common/Card';
 import { Table, type Column } from '../../components/common/Table';
 import { Loader } from '../../components/common/Loader';
-import { MapPin, ShoppingCart, Package } from 'lucide-react';
+import { MapPin } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import styles from './StoreDetails.module.css';
 
@@ -102,7 +103,7 @@ const StoreDetails: React.FC = () => {
                     <div className={styles.storeMeta}>
                         <div className={styles.metaItem}>
                             <MapPin size={16} />
-                            {store.location?.address}, {store.location?.city}, {store.location?.zip}
+                            {store.location?.address}{store.location?.zip ? `, ${store.location.zip}` : ''}
                         </div>
                         <div className={styles.metaItem}>
                             <span className={styles.tag}>{(store.category || 'General').replace(/_/g, ' ')}</span>
@@ -127,9 +128,9 @@ const StoreDetails: React.FC = () => {
 
             <div className={styles.contentGrid}>
                 {/* Main Table */}
-                <Card title="Products in Demand" icon={<Package size={20} />} noPadding>
+                <Card title="Products in Demand" noPadding>
                     <Table
-                        data={allItems}
+                        data={allItems.map((item, index) => ({ ...item, _id: `item-${index}` }))}
                         columns={columns}
                         isLoading={loading}
                         // Add pagination if needed later
@@ -137,7 +138,7 @@ const StoreDetails: React.FC = () => {
                 </Card>
 
                 {/* Chart Side Panel */}
-                <Card title="Top Items" icon={<ComponentTrend size={20} />}>
+                <Card title="Top Items">
                     <div className={styles.chartContainer}>
                          <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={analytics?.topRequestedItems || []} layout="vertical" margin={{ top: 0, right: 30, left: 40, bottom: 0 }}>
@@ -160,13 +161,5 @@ const StoreDetails: React.FC = () => {
         </div>
     );
 };
-
-// Helper for icon
-const ComponentTrend = ({ size }: { size: number }) => (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
-        <polyline points="17 6 23 6 23 12"></polyline>
-    </svg>
-);
 
 export default StoreDetails;

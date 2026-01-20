@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { storeService } from '../../services/store';
-import { IStore } from '@adipeli/shared-types/src/store';
+import type { IStore } from '@adipeli/shared-types/src/store';
 import SectionHeader from '../../components/Header/SectionHeader';
 import { Card } from '../../components/common/Card';
 import { Table, type Column } from '../../components/common/Table';
@@ -53,7 +53,7 @@ const StoreInsights: React.FC = () => {
     const filteredStores = useMemo(() => {
         return stores.filter(store => {
             const matchesSearch = store.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                store.location?.city?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                store.location?.address?.toLowerCase().includes(searchTerm.toLowerCase()) ||
                 store.location?.zip?.includes(searchTerm);
             
             const matchesCategory = categoryFilter === 'ALL' || (store.category || 'General') === categoryFilter;
@@ -99,7 +99,7 @@ const StoreInsights: React.FC = () => {
             cell: (row) => (
                 <div style={{ display: 'flex', alignItems: 'center', color: '#4b5563', fontSize: 14 }}>
                     <MapPin size={16} style={{ marginRight: 6, color: '#9ca3af' }} />
-                    {row.location?.city || 'Unknown City'}
+                    {row.location?.address || 'Unknown Address'}
                     {row.location?.zip ? `, ${row.location.zip}` : ''}
                 </div>
             )
@@ -210,7 +210,7 @@ const StoreInsights: React.FC = () => {
                                         <div className={styles.cardRow}>
                                             <span className={styles.cardLabel}>Location</span>
                                             <span className={styles.cardValue}>
-                                                {store.location?.city || 'Unknown City'}
+                                                {store.location?.address || 'Unknown Address'}
                                                 {store.location?.zip ? `, ${store.location.zip}` : ''}
                                             </span>
                                         </div>

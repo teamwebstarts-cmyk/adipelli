@@ -35,7 +35,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
     const [description, setDescription] = useState(initialValues.description || '');
     const [category, setCategory] = useState(initialValues.category || '');
     const [brand, setBrand] = useState(initialValues.brand || '');
-    const [sku, setSku] = useState(initialValues.sku || '');
+    const [sku, setSku] = useState((initialValues as any).sku || '');
 
     // UI State
     const [categories, setCategories] = useState<{ value: string, label: string }[]>([]);

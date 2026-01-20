@@ -1,4 +1,4 @@
-import { apiWithAuth } from './utils';
+import { apiWithAuth, apiWithoutAuth } from './utils';
 import { memoizeFind, memoizeGet } from './cache';
 import { IStore } from "@adipeli/shared-types/src/store";
 
@@ -7,8 +7,8 @@ export class Store {
     private readonly mget!: ReturnType<typeof memoizeGet<IStore>>;
 
     constructor(private readonly mountPath: string = "/stores") {
-        this.mfind = memoizeFind<IStore[]>(this.mountPath);
-        this.mget = memoizeGet<IStore>(this.mountPath);
+        this.mfind = memoizeFind<IStore[]>(this.mountPath, { useAuth: true });
+        this.mget = memoizeGet<IStore>(this.mountPath, { useAuth: true });
     }
 
     async find(queryParams?: { [key: string]: any }): Promise<IStore[]> {

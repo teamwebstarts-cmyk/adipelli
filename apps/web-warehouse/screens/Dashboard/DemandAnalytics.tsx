@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { demandService, type IDemandAnalytics } from '../../services/demand';
 import { Button } from '../../components/common/Button';
-import { ShoppingCart, TrendingUp, RefreshCw } from 'lucide-react';
+import { ShoppingCart, RefreshCw } from 'lucide-react';
 import {
     BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
     PieChart, Pie, Cell, Legend

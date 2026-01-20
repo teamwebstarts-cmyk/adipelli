@@ -5,6 +5,7 @@ import Onboarding from "./screens/Onboarding";
 import AppTabs from "./AppTabs";
 import SignIn from "./screens/Auth/SignIn";
 import SignUp from "./screens/Auth/SignUp";
+import RewardsScreen from "./screens/Rewards";
 
 const Stack = createNativeStackNavigator();
 
@@ -21,6 +22,7 @@ export default function App() {
         <Stack.Screen name="sign-in" component={SignIn} />
         <Stack.Screen name="sign-up" component={SignUp} />
         <Stack.Screen name="AppTabs" component={AppTabs} />
+        <Stack.Screen name="Rewards" component={RewardsScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );

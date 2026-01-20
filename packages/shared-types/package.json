@@ -64,6 +64,14 @@
     "./src/navigation": {
       "types": "./dist/navigation.d.ts",
       "default": "./dist/navigation.js"
+    },
+    "./src/coupon": {
+      "types": "./dist/coupon.d.ts",
+      "default": "./dist/coupon.js"
+    },
+    "./src/couponRedemption": {
+      "types": "./dist/couponRedemption.d.ts",
+      "default": "./dist/couponRedemption.js"
     }
   },
   "scripts": {

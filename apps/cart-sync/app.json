@@ -25,6 +25,12 @@
         {
           "locationAlwaysAndWhenInUsePermission": "This app needs access to your location to set your store location on the map."
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow $(PRODUCT_NAME) to access your camera to scan customer coupon QR codes."
+        }
       ]
     ],
     "extra": {

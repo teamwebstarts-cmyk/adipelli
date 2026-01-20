@@ -13,6 +13,8 @@ import { notification } from "./notification";
 import { session } from "./session";
 import { category } from "./category"; // new model import
 import { history } from "./history";
+import { coupon } from "./coupon";
+import { couponRedemption } from "./couponRedemption";
 
 export class Models {
  readonly organization;
@@ -29,6 +31,8 @@ export class Models {
   readonly session;
   readonly category;
   readonly history;
+  readonly coupon;
+  readonly couponRedemption;
 
   constructor(readonly connection: Connection) {
    this.organization = organization(this.connection);
@@ -45,6 +49,8 @@ export class Models {
     this.session = session(this.connection);
     this.category = category(this.connection); // new model added
     this.history = history(this.connection);
+    this.coupon = coupon(this.connection);
+    this.couponRedemption = couponRedemption(this.connection);
   }
 }
 

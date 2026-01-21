@@ -223,59 +223,44 @@ const SignIn = () => {
 
       // Authenticate with backend using the ID token
       // The backend will verify the token and either login or register the user
-      try {
-        const authResponse = await authService.authenticate(AuthType.google, {
-          idToken: googleUser.idToken,
-        });
+      const authResponse = await authService.authenticate(AuthType.google, {
+        idToken: googleUser.idToken,
+      });
 
-        const authToken = authResponse.authToken;
-        const user = authResponse.user;
+      const authToken = authResponse.authToken;
+      const user = authResponse.user;
 
-        if (authToken && user) {
-          // Use force=true to avoid session conflicts
-          await session.start(authToken, true);
+      if (!authToken || !user) {
+        throw new Error("Authentication failed");
+      }
 
-          const hasLoggedInKey = `user_${user._id}_has_logged_in`;
-          const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));
+      // Use force=true to avoid session conflicts
+      await session.start(authToken, true);
 
-          if (isFirstLogin) {
-            await AsyncStorage.setItem(hasLoggedInKey, 'true');
-          }
+      const hasLoggedInKey = `user_${user._id}_has_logged_in`;
+      const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));
 
-          feedback.success(`Welcome! Signed in as ${user.name || googleUser.email}`);
+      if (isFirstLogin) {
+        await AsyncStorage.setItem(hasLoggedInKey, "true");
+      }
 
-          setTimeout(() => {
-            try {
-              navigation.reset({
-                index: 0,
-                routes: [{ name: "AppTabs", params: { screen: "home" } }],
-              });
-            } catch (navError) {
-              // Silently handle navigation errors - don't show on UI
-              // This can happen if user is already logged in and tries to log in again
-              console.log('[SignIn] Navigation error handled silently:', navError);
-            }
-          }, 200);
-          return;
+      feedback.success(`Welcome! Signed in as ${user.name || googleUser.email}`);
+
+      setTimeout(() => {
+        try {
+          navigation.reset({
+            index: 0,
+            routes: [{ name: "AppTabs", params: { screen: "home" } }],
+          });
+        } catch (navError) {
+          // Silently handle navigation errors - don't show on UI
+          // This can happen if user is already logged in and tries to log in again
+          console.log("[SignIn] Navigation error handled silently:", navError);
         }
-        } catch (createError: any) {
-          // If user already exists, check the error message
-          const errorMessage = authError?.response?.data?.message || authError?.message || '';
-          
-          if (errorMessage.toLowerCase().includes('already exists') || 
-              (errorMessage.toLowerCase().includes('email') && 
-               errorMessage.toLowerCase().includes('phone'))) {
-            // User exists - this could be a Google user or a local user
-            // For now, inform the user to try email/password or contact support
-            // In a production app, you'd want to check the authType and handle accordingly
-            feedback.error("This email is already registered. If you signed up with Google before, please try again. Otherwise, please sign in with your email and password.");
-          } else {
-            const finalErrorMessage = errorMessage || "Authentication failed";
-            feedback.error(`Sign in failed: ${finalErrorMessage}`);
-          }
-        }
+      }, 200);
     } catch (err: any) {
-      const errorMessage = err?.message || "Google sign in failed";
+      const errorMessage =
+        err?.response?.data?.message || err?.message || "Google sign in failed";
 
       // Handle User Cancellation (Normal behavior)
       if (errorMessage.includes("cancelled")) {
@@ -287,6 +272,18 @@ const SignIn = () => {
       if (errorMessage.includes("dismissed")) {
         console.warn('Google sign-in dismissed:', errorMessage);
         feedback.error("Sign-in dismissed. Please try again or check your network.");
+        return;
+      }
+
+      // Handle "already exists" / conflicting account cases
+      const lowerErrorMessage = String(errorMessage).toLowerCase();
+      if (
+        lowerErrorMessage.includes("already exists") ||
+        (lowerErrorMessage.includes("email") && lowerErrorMessage.includes("phone"))
+      ) {
+        feedback.error(
+          "This email is already registered. If you signed up with Google before, please try again. Otherwise, please sign in with your email and password.",
+        );
         return;
       }
 

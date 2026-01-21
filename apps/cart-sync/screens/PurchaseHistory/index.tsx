@@ -299,7 +299,7 @@ export default function PurchaseHistory() {
             style={styles.quickActionButton}
             onPress={() => setSearchQuery('')}
           >
-            <Package color="#FFF" size={24} />
+            <Package color="#FFF" size={20} />
           </TouchableOpacity>
         </View>
       </View>
@@ -322,7 +322,7 @@ export default function PurchaseHistory() {
           {stats.map((stat, index) => (
             <View key={index} style={[styles.statCard, { backgroundColor: stat.bgColor }]}>
               <View style={[styles.statIconWrapper, { backgroundColor: '#fff' }]}>
-                <Ionicons name={stat.icon} size={24} color={stat.color} />
+                <Ionicons name={stat.icon} size={20} color={stat.color} />
               </View>
               <Text style={[styles.statValue, { color: stat.color }]}>{stat.value}</Text>
               <Text style={styles.statLabel}>{stat.label}</Text>
@@ -333,7 +333,7 @@ export default function PurchaseHistory() {
         {/* Search */}
         <View style={styles.searchSection}>
           <View style={styles.searchBar}>
-            <Ionicons name="search" size={20} color="#9CA3AF" />
+                <Ionicons name="search" size={18} color="#9CA3AF" />
             <SearchInput
               value={searchQuery}
               onChangeText={setSearchQuery}
@@ -430,7 +430,7 @@ export default function PurchaseHistory() {
                         }]}>
                           <Ionicons 
                             name="business" 
-                            size={24} 
+                            size={20} 
                             color={displayStatus === 'completed' ? '#7C3AED' : '#F59E0B'} 
                           />
                         </View>
@@ -439,12 +439,12 @@ export default function PurchaseHistory() {
                         <Text style={styles.warehouseName}>{storeName}</Text>
                         <View style={styles.dateTimeRow}>
                           <View style={styles.dateTimeItem}>
-                            <Ionicons name="calendar" size={14} color="#7C3AED" />
+                            <Ionicons name="calendar" size={12} color="#7C3AED" />
                             <Text style={styles.dateTimeText}>{formatDate(item.createdAt)}</Text>
                           </View>
                           <View style={styles.dateTimeDivider} />
                           <View style={styles.dateTimeItem}>
-                            <Ionicons name="time" size={14} color="#7C3AED" />
+                            <Ionicons name="time" size={12} color="#7C3AED" />
                             <Text style={styles.dateTimeText}>{formatTime(item.createdAt)}</Text>
                           </View>
                         </View>
@@ -455,7 +455,7 @@ export default function PurchaseHistory() {
                           onPress={() => handleDeletePurchase(item)}
                           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                         >
-                          <Ionicons name="trash-outline" size={20} color="#EF4444" />
+                          <Ionicons name="trash-outline" size={18} color="#EF4444" />
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -466,7 +466,7 @@ export default function PurchaseHistory() {
                         <View style={styles.infoItem}>
                           <Text style={styles.infoLabel}>Total Products</Text>
                           <View style={styles.infoBadge}>
-                            <Ionicons name="cube" size={16} color="#7C3AED" />
+                            <Ionicons name="cube" size={14} color="#7C3AED" />
                             <Text style={styles.infoValue}>{itemCount} Items</Text>
                           </View>
                         </View>
@@ -481,7 +481,7 @@ export default function PurchaseHistory() {
                     {/* Card Footer */}
                     <View style={styles.cardFooter}>
                       <Text style={styles.viewDetailsText}>Tap to view products</Text>
-                      <Ionicons name="chevron-forward" size={18} color="#7C3AED" />
+                      <Ionicons name="chevron-forward" size={16} color="#7C3AED" />
                     </View>
                   </TouchableOpacity>
                 );
@@ -512,7 +512,7 @@ export default function PurchaseHistory() {
                 onPress={() => setModalVisible(false)}
                 style={styles.closeButton}
               >
-                <Ionicons name="close-circle" size={32} color="#9CA3AF" />
+                <Ionicons name="close-circle" size={28} color="#9CA3AF" />
               </TouchableOpacity>
             </View>
 
@@ -521,14 +521,14 @@ export default function PurchaseHistory() {
               <>
                 <View style={styles.modalInfoSection}>
                   <View style={styles.modalInfoCard}>
-                    <Ionicons name="calendar" size={20} color="#7C3AED" />
+                    <Ionicons name="calendar" size={18} color="#7C3AED" />
                     <View>
                       <Text style={styles.modalInfoLabel}>Date</Text>
                       <Text style={styles.modalInfoValue}>{formatDate(selectedPurchase.createdAt)}</Text>
                     </View>
                   </View>
                   <View style={styles.modalInfoCard}>
-                    <Ionicons name="time" size={20} color="#7C3AED" />
+                    <Ionicons name="time" size={18} color="#7C3AED" />
                     <View>
                       <Text style={styles.modalInfoLabel}>Time</Text>
                       <Text style={styles.modalInfoValue}>{formatTime(selectedPurchase.createdAt)}</Text>
@@ -548,7 +548,7 @@ export default function PurchaseHistory() {
                 {/* Status and Payment Info */}
                 <View style={styles.modalInfoSection}>
                   <View style={styles.modalInfoCard}>
-                    <Ionicons name="information-circle" size={20} color="#7C3AED" />
+                    <Ionicons name="information-circle" size={18} color="#7C3AED" />
                     <View>
                       <Text style={styles.modalInfoLabel}>Status</Text>
                       <Text style={styles.modalInfoValue}>
@@ -559,7 +559,7 @@ export default function PurchaseHistory() {
                     </View>
                   </View>
                   <View style={styles.modalInfoCard}>
-                    <Ionicons name="card" size={20} color="#10B981" />
+                    <Ionicons name="card" size={18} color="#10B981" />
                     <View>
                       <Text style={styles.modalInfoLabel}>Payment</Text>
                       <Text style={styles.modalInfoValue}>
@@ -587,7 +587,7 @@ export default function PurchaseHistory() {
                   {selectedPurchase.items?.map((item: any, index: number) => (
                     <View key={index} style={styles.productItem}>
                       <View style={styles.productIconContainer}>
-                        <Ionicons name="cube-outline" size={24} color="#7C3AED" />
+                        <Ionicons name="cube-outline" size={20} color="#7C3AED" />
                       </View>
                       <View style={styles.productDetails}>
                         <Text style={styles.productName}>
@@ -651,7 +651,7 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingTop: 50,
-    paddingBottom: 18,
+    paddingBottom: 14,
     paddingHorizontal: 16,
     backgroundColor: '#7C3AED',
     borderBottomLeftRadius: 24,
@@ -699,14 +699,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   headerTitle: {
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: '800',
     color: '#FFFFFF',
-    marginBottom: 4,
+    marginBottom: 3,
     letterSpacing: -0.5,
   },
   headerSubtitle: {
-    fontSize: 13,
+    fontSize: 12,
     color: 'rgba(255, 255, 255, 0.90)',
     fontWeight: '500',
   },
@@ -720,19 +720,19 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
   },
   statsWrapper: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 28,
-    marginBottom: 24,
-    gap: 12,
+    marginTop: 20,
+    marginBottom: 18,
+    gap: 10,
   },
   statCard: {
     flex: 1,
-    padding: 18,
-    borderRadius: 16,
+    padding: 12,
+    borderRadius: 14,
     alignItems: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
@@ -741,35 +741,35 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   statIconWrapper: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 8,
   },
   statValue: {
-    fontSize: 28,
+    fontSize: 22,
     fontWeight: 'bold',
-    marginBottom: 4,
+    marginBottom: 3,
   },
   statLabel: {
-    fontSize: 12,
+    fontSize: 11,
     color: '#6B7280',
     textAlign: 'center',
     fontWeight: '600',
   },
   searchSection: {
-    marginBottom: 16,
+    marginBottom: 12,
   },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#fff',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 12,
-    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 10,
+    gap: 8,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
@@ -780,19 +780,19 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    fontSize: 15,
+    fontSize: 14,
     color: '#1F2937',
     fontWeight: '400',
   },
   filterContainer: {
-    marginBottom: 24,
+    marginBottom: 18,
   },
   filterTab: {
-    paddingHorizontal: 20,
-    paddingVertical: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
     borderRadius: 8,
     backgroundColor: '#F3F4F6',
-    marginRight: 10,
+    marginRight: 8,
     borderWidth: 1,
     borderColor: '#E5E7EB',
   },
@@ -801,7 +801,7 @@ const styles = StyleSheet.create({
     borderColor: '#7C3AED',
   },
   filterTabText: {
-    fontSize: 14,
+    fontSize: 12,
     color: '#6B7280',
     fontWeight: '600',
   },
@@ -812,15 +812,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 12,
   },
   listTitle: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: 'bold',
     color: '#1F2937',
   },
   listCount: {
-    fontSize: 14,
+    fontSize: 13,
     color: '#7C3AED',
     fontWeight: '600',
   },
@@ -873,9 +873,9 @@ const styles = StyleSheet.create({
   },
   purchaseCard: {
     backgroundColor: '#fff',
-    borderRadius: 16,
-    padding: 18,
-    marginBottom: 16,
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 12,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.06,
@@ -887,15 +887,15 @@ const styles = StyleSheet.create({
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    marginBottom: 16,
+    marginBottom: 12,
   },
   warehouseIconContainer: {
-    marginRight: 12,
+    marginRight: 10,
   },
   warehouseIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: 12,
+    width: 44,
+    height: 44,
+    borderRadius: 10,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -903,11 +903,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   warehouseName: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: 'bold',
     color: '#1F2937',
-    marginBottom: 10,
-    letterSpacing: 0.3,
+    marginBottom: 8,
+    letterSpacing: 0.2,
   },
   dateTimeRow: {
     flexDirection: 'row',
@@ -926,30 +926,30 @@ const styles = StyleSheet.create({
     marginHorizontal: 8,
   },
   dateTimeText: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#6B7280',
     fontWeight: '500',
   },
   statusBadge: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
   },
   statusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   cardHeaderRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
   deleteButton: {
-    width: 36,
-    height: 36,
+    width: 32,
+    height: 32,
     borderRadius: 8,
     backgroundColor: '#FEF2F2',
     justifyContent: 'center',
@@ -959,9 +959,9 @@ const styles = StyleSheet.create({
   },
   cardBody: {
     backgroundColor: '#F9FAFB',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 10,
     borderWidth: 1,
     borderColor: '#E5E7EB',
   },
@@ -973,22 +973,22 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   infoLabel: {
-    fontSize: 12,
+    fontSize: 11,
     color: '#6B7280',
-    marginBottom: 6,
+    marginBottom: 5,
     fontWeight: '500',
   },
   infoBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
     backgroundColor: '#EDE9FE',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     borderRadius: 6,
   },
   infoValue: {
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: '700',
     color: '#1F2937',
   },
@@ -1008,11 +1008,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingVertical: 8,
-    gap: 6,
+    paddingVertical: 6,
+    gap: 5,
   },
   viewDetailsText: {
-    fontSize: 14,
+    fontSize: 13,
     color: '#7C3AED',
     fontWeight: '600',
   },
@@ -1023,28 +1023,28 @@ const styles = StyleSheet.create({
   },
   modalContent: {
     backgroundColor: '#fff',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingTop: 24,
-    paddingHorizontal: 20,
-    paddingBottom: 40,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingTop: 18,
+    paddingHorizontal: 16,
+    paddingBottom: 32,
     maxHeight: '85%',
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: 24,
+    marginBottom: 18,
   },
   modalTitle: {
-    fontSize: 24,
+    fontSize: 20,
     fontWeight: 'bold',
     color: '#1F2937',
   },
   modalSubtitle: {
-    fontSize: 14,
+    fontSize: 13,
     color: '#6B7280',
-    marginTop: 4,
+    marginTop: 3,
   },
   closeButton: {
     padding: 4,
@@ -1052,35 +1052,35 @@ const styles = StyleSheet.create({
   modalInfoSection: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 24,
-    gap: 10,
+    marginBottom: 18,
+    gap: 8,
   },
   modalInfoCard: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
     backgroundColor: '#F9FAFB',
-    padding: 10,
-    borderRadius: 10,
+    padding: 8,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: '#E5E7EB',
   },
   modalInfoLabel: {
-    fontSize: 11,
+    fontSize: 10,
     color: '#6B7280',
     marginBottom: 2,
   },
   modalInfoValue: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: '#1F2937',
   },
   productsHeader: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: 'bold',
     color: '#1F2937',
-    marginBottom: 16,
+    marginBottom: 12,
   },
   productsList: {
     maxHeight: 400,
@@ -1089,38 +1089,38 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#fff',
-    padding: 16,
-    borderRadius: 12,
-    marginBottom: 12,
+    padding: 12,
+    borderRadius: 10,
+    marginBottom: 10,
     borderWidth: 1,
     borderColor: '#E5E7EB',
   },
   productIconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 10,
+    width: 40,
+    height: 40,
+    borderRadius: 8,
     backgroundColor: '#F3F4F6',
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
+    marginRight: 10,
   },
   productDetails: {
     flex: 1,
   },
   productName: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '700',
     color: '#1F2937',
-    marginBottom: 5,
-    letterSpacing: 0.2,
+    marginBottom: 4,
+    letterSpacing: 0.1,
   },
   productQty: {
-    fontSize: 14,
+    fontSize: 12,
     color: '#6B7280',
     fontWeight: '500',
   },
   productSku: {
-    fontSize: 12,
+    fontSize: 11,
     color: '#9CA3AF',
     marginTop: 2,
   },

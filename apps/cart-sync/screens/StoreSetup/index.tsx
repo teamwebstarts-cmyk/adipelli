@@ -1152,7 +1152,7 @@ const StoreSetupWizard = () => {
         <View style={styles.managersHeader}>
           <View style={styles.managersHeaderLeft}>
             <View style={styles.iconBox}>
-              <UserCircle2 color="#7C3AED" size={24} strokeWidth={2.5} />
+              <UserCircle2 color="#7C3AED" size={20} strokeWidth={2.5} />
             </View>
             <View>
               <Text style={styles.managersTitle}>Store Managers</Text>
@@ -1164,7 +1164,7 @@ const StoreSetupWizard = () => {
             style={styles.addButton}
             activeOpacity={0.8}
           >
-            <Plus color="#FFF" size={20} strokeWidth={3} />
+            <Plus color="#FFF" size={18} strokeWidth={3} />
             <Text style={styles.addButtonText}>Add</Text>
           </TouchableOpacity>
         </View>
@@ -1177,7 +1177,7 @@ const StoreSetupWizard = () => {
           </View>
         ) : storeManagers.length === 0 ? (
           <View style={styles.emptyManagersContainer}>
-            <UserCircle2 size={48} color="#9CA3AF" />
+            <UserCircle2 size={40} color="#9CA3AF" />
             <Text style={styles.emptyManagersText}>No store managers added yet</Text>
             <Text style={styles.emptyManagersSubtext}>Add store managers to help manage your store</Text>
           </View>
@@ -1199,7 +1199,7 @@ const StoreSetupWizard = () => {
                 <View style={styles.managerInfo}>
                   <Text style={styles.managerName}>{manager.name || 'No name'}</Text>
                   <View style={styles.emailContainer}>
-                    <Mail color="#9CA3AF" size={12} />
+                    <Mail color="#9CA3AF" size={11} />
                     <Text style={styles.managerEmail}>{manager.email}</Text>
                   </View>
                 </View>
@@ -1209,7 +1209,7 @@ const StoreSetupWizard = () => {
                 style={styles.deleteButton}
                 activeOpacity={0.7}
               >
-                <Trash2 color="#EF4444" size={18} strokeWidth={2} />
+                <Trash2 color="#EF4444" size={16} strokeWidth={2} />
               </TouchableOpacity>
             </View>
           ))
@@ -1269,7 +1269,7 @@ const StoreSetupWizard = () => {
               {/* Modal Header */}
               <View style={styles.modalHeader}>
                 <View style={styles.modalIconBox}>
-                  <UserCircle2 color="#7C3AED" size={24} strokeWidth={2.5} />
+                  <UserCircle2 color="#7C3AED" size={20} strokeWidth={2.5} />
                 </View>
                 <Text style={styles.modalTitle}>Add Store Manager</Text>
                 <TouchableOpacity
@@ -1280,7 +1280,7 @@ const StoreSetupWizard = () => {
                   style={styles.closeButton}
                   activeOpacity={0.7}
                 >
-                  <X color="#6B7280" size={22} strokeWidth={2.5} />
+                  <X color="#6B7280" size={20} strokeWidth={2.5} />
                 </TouchableOpacity>
               </View>
 
@@ -1290,7 +1290,7 @@ const StoreSetupWizard = () => {
                   Full Name <Text style={styles.required}>*</Text>
                 </Text>
                 <View style={styles.inputWrapper}>
-                  <UserCircle2 color="#9CA3AF" size={20} strokeWidth={2} />
+                  <UserCircle2 color="#9CA3AF" size={18} strokeWidth={2} />
                   <TextInput
                     value={newManagerData.name}
                     onChangeText={(text) => setNewManagerData({ ...newManagerData, name: text })}
@@ -1308,7 +1308,7 @@ const StoreSetupWizard = () => {
                   Email Address <Text style={styles.required}>*</Text>
                 </Text>
                 <View style={styles.inputWrapper}>
-                  <Mail color="#9CA3AF" size={20} strokeWidth={2} />
+                  <Mail color="#9CA3AF" size={18} strokeWidth={2} />
                   <TextInput
                     value={newManagerData.email}
                     onChangeText={(text) => setNewManagerData({ ...newManagerData, email: text })}
@@ -1327,7 +1327,7 @@ const StoreSetupWizard = () => {
                   Password <Text style={styles.required}>*</Text>
                 </Text>
                 <View style={styles.inputWrapper}>
-                  <Lock color="#9CA3AF" size={20} strokeWidth={2} />
+                  <Lock color="#9CA3AF" size={18} strokeWidth={2} />
                   <TextInput
                     value={newManagerData.password}
                     onChangeText={(text) => setNewManagerData({ ...newManagerData, password: text })}
@@ -1361,7 +1361,7 @@ const StoreSetupWizard = () => {
                     <ActivityIndicator size="small" color="#FFFFFF" />
                   ) : (
                     <>
-                      <Check color="#FFF" size={20} strokeWidth={3} />
+                      <Check color="#FFF" size={18} strokeWidth={3} />
                       <Text style={styles.submitButtonText}>Add Manager</Text>
                     </>
                   )}

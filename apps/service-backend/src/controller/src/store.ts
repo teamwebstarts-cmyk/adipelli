@@ -10,6 +10,10 @@ import { bucket, bucketName } from "../../config/storage";
 
 const router = express.Router();
 
+// Simple in-memory cache for pincode -> city mapping to avoid excessive API calls
+// Format: { "500001": "Hyderabad", ... }
+const PINCODE_CITY_CACHE = new Map<string, string>();
+
 // --- HELPERS ---
 
 const signDocumentUrl = async (url: string | undefined): Promise<string | undefined> => {
@@ -220,12 +224,12 @@ const updateStatus = async (req: Request) => {
   const store = await Store.findById(id);
   if (!store) throw new Exception("Store not found", Exception.Type.NotFound);
   store.status = status;
-  
+
   // If status is active, also set verified to true (similar to product approval behavior)
   if (status === StoreStatus.ACTIVE) {
     store.verified = true;
   }
-  
+
   return await store.save();
 };
 
@@ -234,12 +238,12 @@ const updateVerification = async (req: Request) => {
   const { verified } = req.body;
   const Store = (req as any).models.store;
   const user = (req as any).user;
-  
+
   // Check if user is admin - only admins can verify stores
   if (!user || user.role !== UserRole.ADMIN) {
     throw new Exception("Only admins can verify stores", Exception.Type.AuthFailed);
   }
-  
+
   if (verified === undefined) throw new Exception("Verified status required", Exception.Type.InvalidParam);
   const store = await Store.findById(id);
   if (!store) throw new Exception("Store not found", Exception.Type.NotFound);
@@ -410,7 +414,57 @@ export const getNearestStores = async (req: Request) => {
   return enriched;
 };
 
+const getUniqueLocations = async (req: Request) => {
+  const Store = (req as any).models.store;
+  // Get distinct zip codes from active stores
+  const locations = await Store.distinct("location.zip", { status: StoreStatus.ACTIVE });
+  // Filter out any null/undefined values and sort
+  const validPincodes = locations.filter((zip: string) => zip).sort();
+
+  const results = [];
+
+  for (const pincode of validPincodes) {
+    // 1. Check Cache
+    if (PINCODE_CITY_CACHE.has(pincode)) {
+      results.push({ pincode, city: PINCODE_CITY_CACHE.get(pincode) });
+      continue;
+    }
+
+    // 2. Fetch from Google Maps (if not cached)
+    try {
+      // Add a small delay/throttle if processing many to avoid rate limits? 
+      // For now, assume low volume or handled by API.
+      const details = await googleMapsService.getPincodeDetails(pincode);
+      let cityName = pincode; // Fallback to pincode if name not found
+
+      if (details?.city) {
+        cityName = details.city;
+      }
+
+      // 3. Update Cache
+      PINCODE_CITY_CACHE.set(pincode, cityName);
+      results.push({ pincode, city: cityName });
+
+    } catch (e) {
+      // Fallback on error
+      results.push({ pincode, city: pincode });
+    }
+  }
+
+  return { locations: results };
+};
+
+const getUniqueCategories = async (req: Request) => {
+  const Store = (req as any).models.store;
+  // Get distinct categories from active stores
+  const categories = await Store.distinct("category", { status: StoreStatus.ACTIVE });
+  const validCategories = categories.filter((c: string) => c).sort();
+  return { categories: validCategories };
+};
+
 router.post("/nearby-stores", json(getNearestStores));
+router.get("/locations", json(getUniqueLocations));
+router.get("/categories", json(getUniqueCategories));
 router.post("/", json(add));
 router.get("/", json(find));
 router.get("/:id", json(get));

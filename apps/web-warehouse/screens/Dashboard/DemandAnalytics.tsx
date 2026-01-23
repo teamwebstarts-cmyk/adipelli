@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { demandService, type IDemandAnalytics } from '../../services/demand';
+import { storeService } from '../../services/store';
 import { Button } from '../../components/common/Button';
-import { ShoppingCart, TrendingUp, RefreshCw } from 'lucide-react';
+import { ShoppingCart, RefreshCw } from 'lucide-react';
 import {
     BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
     PieChart, Pie, Cell, Legend
@@ -17,24 +18,47 @@ const DemandAnalytics: React.FC = () => {
     const [data, setData] = useState<IDemandAnalytics | null>(null);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
-    const [pincode, setPincode] = useState("");
+    const [selectedCity, setSelectedCity] = useState("");
+    const [availableLocations, setAvailableLocations] = useState<{ pincode: string; city: string }[]>([]);
     const [isMobile, setIsMobile] = useState(false);
     const navigate = useNavigate();
 
+    // Derived state for unique cities
+    const uniqueCities = React.useMemo(() => {
+        const cities = new Set(availableLocations.map(l => l.city || l.pincode)); // Fallback to pincode if city missing
+        return Array.from(cities).sort();
+    }, [availableLocations]);
+
     useEffect(() => {
         loadData(true);
+        fetchLocations();
         const checkMobile = () => setIsMobile(window.innerWidth < 768);
         checkMobile();
         window.addEventListener('resize', checkMobile);
         return () => window.removeEventListener('resize', checkMobile);
     }, []);
 
-    const loadData = async (initial = false) => {
+    const getPincodesForCity = (city: string) => {
+        return availableLocations
+            .filter(l => (l.city || l.pincode) === city)
+            .map(l => l.pincode)
+            .join(',');
+    };
+
+    const loadData = async (initial = false, cityOverride?: string) => {
         try {
             if (initial) setLoading(true);
             else setRefreshing(true);
 
-            const result = await demandService.getAnalytics(pincode);
+            // Determine pincode(s) to send
+            let queryPincode = "";
+            const cityToUse = cityOverride !== undefined ? cityOverride : selectedCity;
+            
+            if (cityToUse) {
+                queryPincode = getPincodesForCity(cityToUse);
+            }
+
+            const result = await demandService.getAnalytics(queryPincode);
             setData(result);
         } catch (error) {
             console.error('Failed to load demand analytics', error);
@@ -43,6 +67,34 @@ const DemandAnalytics: React.FC = () => {
             setRefreshing(false);
         }
     };
+
+    const fetchLocations = async () => {
+        try {
+            const { locations } = await storeService.getStoreLocations();
+            setAvailableLocations(locations);
+        } catch (error) {
+            console.error('Failed to load store locations', error);
+        }
+    };
+
+    // Memoized chart data to limit categories and prevent overflow
+    const chartData = React.useMemo(() => {
+        if (!data?.categoryBreakdown) return [];
+        
+        // Sort by value descending
+        const sorted = [...data.categoryBreakdown].sort((a, b) => b.value - a.value);
+        
+        if (sorted.length <= 5) return sorted;
+
+        const top5 = sorted.slice(0, 5);
+        const othersValue = sorted.slice(5).reduce((sum, item) => sum + item.value, 0);
+
+        if (othersValue > 0) {
+            top5.push({ name: 'Others', value: othersValue });
+        }
+        
+        return top5;
+    }, [data]);
 
     if (loading) {
         return <Loader centered message="Loading demand insights..." />;
@@ -58,23 +110,30 @@ const DemandAnalytics: React.FC = () => {
             />
 
             <div className={styles.toolbar} style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                <input
-                    type="text"
-                    placeholder="Filter by Pincode"
-                    value={pincode}
-                    onChange={(e) => setPincode(e.target.value)}
+                <select
+                    value={selectedCity}
+                    onChange={(e) => {
+                        const newVal = e.target.value;
+                        setSelectedCity(newVal);
+                        loadData(false, newVal);
+                    }}
                     style={{
                         padding: '8px 12px',
                         border: '1px solid #D1D5DB',
                         borderRadius: '6px',
                         fontSize: '14px',
                         outline: 'none',
-                        width: '200px'
+                        width: '200px',
+                        backgroundColor: 'white'
                     }}
-                    onKeyDown={(e) => {
-                        if (e.key === 'Enter') loadData(false);
-                    }}
-                />
+                >
+                    <option value="">All Cities</option>
+                    {uniqueCities.map(city => (
+                        <option key={city} value={city}>
+                            {city}
+                        </option>
+                    ))}
+                </select>
                 <Button
                     variant="secondary"
                     size="sm"
@@ -166,7 +225,7 @@ const DemandAnalytics: React.FC = () => {
                         <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                             <PieChart margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
                                 <Pie
-                                    data={data.categoryBreakdown}
+                                    data={chartData}
                                     cx="50%"
                                     cy="50%"
                                     innerRadius={60}
@@ -174,7 +233,7 @@ const DemandAnalytics: React.FC = () => {
                                     paddingAngle={5}
                                     dataKey="value"
                                 >
-                                    {data.categoryBreakdown.map((_, index) => (
+                                    {chartData.map((_, index) => (
                                         <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                                     ))}
                                 </Pie>

@@ -89,9 +89,7 @@ const CampaignList: React.FC = () => {
                 if (sortConfig.key === 'name') {
                     aValue = a.name.toLowerCase();
                     bValue = b.name.toLowerCase();
-                } else if (sortConfig.key === 'budget') {
-                    aValue = a.budget || 0;
-                    bValue = b.budget || 0;
+
                 } else if (sortConfig.key === 'startAt') {
                     aValue = new Date(a.startAt || 0).getTime();
                     bValue = new Date(b.startAt || 0).getTime();
@@ -149,15 +147,6 @@ const CampaignList: React.FC = () => {
                     {row.status?.replace('_', ' ') || 'PENDING'}
                 </span>
             )
-        },
-        {
-            header: (
-                <div style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }} onClick={() => handleSort('budget')}>
-                    Budget <SortIcon columnKey="budget" />
-                </div>
-            ),
-            accessorKey: 'budget',
-            cell: (row) => `$${row.budget?.toLocaleString()}`
         },
         {
             header: (
@@ -298,10 +287,7 @@ const CampaignList: React.FC = () => {
                                     </div>
                                     <div className={styles.cardBody}>
                                         <div className={styles.cardRow}>
-                                            <span className={styles.cardLabel}>Budget</span>
-                                            <span className={styles.cardValue}>${campaign.budget?.toLocaleString()}</span>
-                                        </div>
-                                        <div className={styles.cardRow}>
+
                                             <span className={styles.cardLabel}>Start Date</span>
                                             <span className={styles.cardValue}>{campaign.startAt ? new Date(campaign.startAt).toLocaleDateString() : '-'}</span>
                                         </div>
@@ -353,10 +339,9 @@ const CampaignList: React.FC = () => {
                 />
             </Card>
 
-            {selectedCampaign && (
+            {isDetailModalOpen && selectedCampaign && (
                 <CampaignDetailModal
                     campaign={selectedCampaign}
-                    isOpen={isDetailModalOpen}
                     onClose={() => setIsDetailModalOpen(false)}
                 />
             )}

@@ -1,153 +1,133 @@
+
 import React from 'react';
-import { X, ExternalLink } from 'lucide-react';
 import type { IAdCampaign } from '@adipeli/shared-types/src/adCampaign';
+import { X, Calendar, Target, Globe, Layout, MousePointer, Activity, ExternalLink } from 'lucide-react';
+
+import BannerPreview from '../../components/BannerPreview';
 import styles from './CampaignDetailModal.module.css';
 
 interface CampaignDetailModalProps {
     campaign: IAdCampaign<string>;
-    isOpen: boolean;
     onClose: () => void;
 }
 
-const CampaignDetailModal: React.FC<CampaignDetailModalProps> = ({ campaign, isOpen, onClose }) => {
-    if (!isOpen) return null;
-
-    const formatDate = (dateString?: Date | string) => {
-        if (!dateString) return 'N/A';
-        return new Date(dateString).toLocaleDateString('en-US', {
-            year: 'numeric',
-            month: 'short',
-            day: 'numeric'
-        });
-    };
-
-    const formatCurrency = (amount?: number) => {
-        return new Intl.NumberFormat('en-US', {
-            style: 'currency',
-            currency: 'USD',
-            maximumFractionDigits: 0
-        }).format(amount || 0);
-    };
-
-    // Prevent propagation to avoid closing when clicking inside modal
-    const handleModalClick = (e: React.MouseEvent) => {
-        e.stopPropagation();
-    };
-
-    const handleImageClick = () => {
-        if (campaign.creatives && campaign.creatives.length > 0) {
-            window.open(campaign.creatives[0], '_blank');
-        }
-    };
+const CampaignDetailModal: React.FC<CampaignDetailModalProps> = ({ campaign, onClose }) => {
+    // Construct a config for display: use existing bannerConfig, or fallback to legacy creative image
+    const displayConfig = campaign.bannerConfig || (campaign.creatives?.[0] ? {
+        backgroundImage: campaign.creatives[0],
+        title: campaign.name,
+        description: "",
+        alignment: 'center' as const
+    } : null);
 
     return (
-        <div className={styles.overlay} onClick={onClose}>
-            <div className={styles.modal} onClick={handleModalClick}>
+        <div className={styles.overlay}>
+            <div className={styles.modal}>
                 <div className={styles.header}>
                     <h2>Campaign Details</h2>
-                    <button className={styles.closeButton} onClick={onClose}>
-                        <X size={20} />
+                    <button onClick={onClose} className={styles.closeButton}>
+                        <X size={24} />
                     </button>
                 </div>
-
+                
                 <div className={styles.content}>
-                    {/* Header Info: Status & Basic */}
-                    <div className={styles.section}>
-                        <div className={styles.grid}>
-                            <div className={styles.field}>
-                                <span className={styles.label}>Campaign Name</span>
-                                <span className={styles.value}>{campaign.name}</span>
+                    {/* Banner Section - Top Visual */}
+                    <div className={styles.bannerSection}>
+                        {displayConfig ? (
+                            <div className={styles.previewContainer}>
+                                <BannerPreview config={displayConfig} variant="compact" />
                             </div>
-                            <div className={styles.field}>
-                                <span className={styles.label}>Status</span>
-                                <div>
-                                    <span className={`${styles.badge} ${styles[`status_${campaign.status || 'pending_approval'}`]}`}>
-                                        {(campaign.status || 'pending_approval').replace('_', ' ')}
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Financials & Dates */}
-                    <div className={styles.section}>
-                        <h3 className={styles.sectionTitle}>Overview</h3>
-                        <div className={styles.grid}>
-                            <div className={styles.field}>
-                                <span className={styles.label}>Budget</span>
-                                <span className={styles.value}>{formatCurrency(campaign.budget)}</span>
-                            </div>
-                            <div className={styles.field}>
-                                <span className={styles.label}>Dates</span>
-                                <span className={styles.value}>
-                                    {formatDate(campaign.startAt)} - {formatDate(campaign.endAt)}
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Targeting */}
-                    <div className={styles.section}>
-                        <h3 className={styles.sectionTitle}>Targeting</h3>
-                        <div className={styles.grid}>
-                            <div className={styles.field}>
-                                <span className={styles.label}>Target Audience</span>
-                                <div className={styles.chips}>
-                                    {(campaign.target?.audience as unknown as string[])?.map((aud, idx) => (
-                                        <span key={idx} className={styles.chip}>{aud.charAt(0).toUpperCase() + aud.slice(1)}</span>
-                                    )) || <span className={styles.value}>All</span>}
-                                </div>
-                            </div>
-                            <div className={styles.field}>
-                                <span className={styles.label}>Categories</span>
-                                <div className={styles.chips}>
-                                    {campaign.target?.categories?.map((cat, idx) => (
-                                        <span key={idx} className={styles.chip}>{cat}</span>
-                                    )) || <span className={styles.value}>All</span>}
-                                </div>
-                            </div>
-                            <div className={styles.field} style={{ gridColumn: 'span 2' }}>
-                                <span className={styles.label}>Regions</span>
-                                <div className={styles.chips}>
-                                    {campaign.target?.regions?.map((region, idx) => (
-                                        <span key={idx} className={styles.chip}>{region}</span>
-                                    )) || <span className={styles.value}>All</span>}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Creative & Links */}
-                    <div className={styles.section}>
-                        <h3 className={styles.sectionTitle}>Creative</h3>
-                        <div className={styles.field}>
-                            <span className={styles.label}>Conversion URL</span>
-                            {campaign.conversionUrl ? (
-                                <a
-                                    href={campaign.conversionUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className={styles.link}
-                                >
-                                    {campaign.conversionUrl} <ExternalLink size={12} style={{ display: 'inline', marginLeft: 4 }} />
-                                </a>
-                            ) : (
-                                <span className={styles.value}>N/A</span>
-                            )}
-                        </div>
-
-                        {campaign.creatives && campaign.creatives.length > 0 && (
-                            <div className={styles.field}>
-                                <span className={styles.label}>Campaign Image (Click to open)</span>
-                                <div className={styles.imageContainer} onClick={handleImageClick}>
-                                    <img
-                                        src={campaign.creatives[0]}
-                                        alt="Campaign Creative"
-                                        className={styles.campaignImage}
-                                    />
-                                </div>
-                            </div>
+                        ) : (
+                            <div className={styles.noBanner}>No banner configured</div>
                         )}
+                    </div>
+
+                    <div className={styles.gridContainer}>
+                        {/* Info Column */}
+                        <div className={styles.column}>
+                             <div className={styles.card}>
+                                <div className={styles.cardHeader}>
+                                    <Activity size={18} className="text-gray-400" />
+                                    <h3>Campaign Overview</h3>
+                                </div>
+                                <div className={styles.fieldGroup}>
+                                    <div className={styles.row}>
+                                        <strong>Name</strong> <span>{campaign.name}</span>
+                                    </div>
+                                    <div className={styles.row}>
+                                        <strong>Status</strong> 
+                                        <span className={`${styles.statusBadge} ${styles[`status_${campaign.status}`]}`}>
+                                            {campaign.status?.replace('_', ' ')}
+                                        </span>
+                                    </div>
+                                    <div className={styles.row}>
+                                        <strong>Destination</strong> 
+                                        {campaign.conversionUrl ? (
+                                            <a href={campaign.conversionUrl} target="_blank" rel="noreferrer" className={styles.visitButton}>
+                                                Visit Link <ExternalLink size={12} />
+                                            </a>
+                                        ) : <span>-</span>}
+                                    </div>
+                                </div>
+                             </div>
+
+                             <div className={styles.card}>
+                                <div className={styles.cardHeader}>
+                                    <Activity size={18} className="text-gray-400" />
+                                    <h3>Performance</h3>
+                                </div>
+                                <div className={styles.metricsGrid}>
+                                    <div className={styles.metricItem}>
+                                        <label>Impressions</label>
+                                        <span>{campaign.metrics?.impressions || 0}</span>
+                                    </div>
+                                    <div className={styles.metricItem}>
+                                        <label>Clicks</label>
+                                        <span>{campaign.metrics?.clicks || 0}</span>
+                                    </div>
+                                    <div className={styles.metricItem}>
+                                        <label>Conversions</label>
+                                        <span>{campaign.metrics?.conversions || 0}</span>
+                                    </div>
+                                </div>
+                             </div>
+                        </div>
+
+                        {/* Target Column */}
+                        <div className={styles.column}>
+                             <div className={styles.card}>
+                                <div className={styles.cardHeader}>
+                                    <Target size={18} className="text-gray-400" />
+                                    <h3>Targeting</h3>
+                                </div>
+                                <div className={styles.fieldGroup}>
+                                    <div className={styles.field}>
+                                        <label>Audience</label>
+                                        <div className={styles.tags}>
+                                            {(campaign.target?.audience as unknown as string[])?.map(a => (
+                                                <span key={a} className={styles.tag}>{a}</span>
+                                            ))}
+                                        </div>
+                                    </div>
+                                    <div className={styles.field}>
+                                        <label>Categories</label>
+                                        <div className={styles.tags}>
+                                            {campaign.target?.categories?.map(c => (
+                                                <span key={c} className={styles.tag}>{c}</span>
+                                            ))}
+                                        </div>
+                                    </div>
+                                    <div className={styles.field}>
+                                        <label>Regions</label>
+                                        <div className={styles.tags}>
+                                            {campaign.target?.regions?.map(r => (
+                                                <span key={r} className={styles.tag}>{r}</span>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+                             </div>
+                        </div>
                     </div>
                 </div>
             </div>

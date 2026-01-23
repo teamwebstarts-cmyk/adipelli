@@ -12,6 +12,8 @@ const TargetSchema = new Schema({
   }],
   regions: [{ type: String }],
   categories: [{ type: String }],
+  productCategories: [{ type: String }],
+  storeCategories: [{ type: String }],
   storeTypes: [{ type: String }],
 });
 
@@ -29,12 +31,28 @@ const AdCampaignSchema = new Schema<_AdCampaign>(
     name: { type: String, required: true },
     target: { type: TargetSchema },
     creatives: [{ type: String }],
-    budget: { type: Number, default: 0 },
     startAt: { type: Date },
     endAt: { type: Date },
     trackingPixels: { type: String },
     conversionUrl: { type: String },
     metrics: { type: MetricsSchema },
+    bannerConfig: {
+      type: new Schema({
+        title: { type: String },
+        description: { type: String },
+        longDescription: { type: String },
+        titleColor: { type: String },
+        descriptionColor: { type: String },
+        backgroundColor: { type: String },
+        backgroundImage: { type: String },
+        buttonText: { type: String },
+        buttonColor: { type: String },
+        buttonTextColor: { type: String },
+        buttonLink: { type: String },
+        alignment: { type: String, enum: ['left', 'center', 'right'], default: 'left' },
+        templateId: { type: String }
+      })
+    },
     status: {
       type: String,
       enum: [...AD_CAMPAIGN_STATUSES],

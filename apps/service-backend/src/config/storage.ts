@@ -150,40 +150,28 @@ export const uploadToGCS = async (
           return;
         }
 
-        // Try to make the file public
-        // If this fails, we'll still return the URL (bucket might have public access policy)
+        // Generate Signed URL instead of relying on public access
+        // This ensures the file is accessible even if the bucket is private
         try {
-          await blob.makePublic();
-          console.log(`File ${filename} made public successfully`);
-        } catch (makePublicErr: any) {
-          // Log but don't fail - file might already be public or bucket might have public access policy
-          const errorMessage = makePublicErr?.message || String(makePublicErr);
-          console.warn(`Could not make file public (this is OK if bucket has public access): ${errorMessage}`);
+          const [signedUrl] = await blob.getSignedUrl({
+            action: 'read',
+            expires: Date.now() + 7 * 24 * 60 * 60 * 1000, // 7 days
+          });
 
-          // Check if file is already public by trying to get metadata
-          try {
-            const [metadata] = await blob.getMetadata();
-            console.log('File uploaded successfully, metadata retrieved');
-
-            // Check if file is already public
-            const acl = await blob.acl.get({ entity: 'allUsers' }).catch(() => null);
-            if (acl) {
-              console.log('File is already publicly accessible');
-            }
-          } catch (metaErr: any) {
-            console.warn('Could not verify file metadata:', metaErr?.message || metaErr);
-            // Continue anyway - file exists, URL should work if bucket allows public access
-          }
+          console.log(`File uploaded successfully (Signed URL): ${signedUrl}`);
+          resolve(signedUrl);
+        } catch (signErr: any) {
+          console.error('Failed to generate signed URL:', signErr);
+          // Fallback to public URL construction if signing fails (e.g. no credentials for signing)
+          const publicUrl = `https://storage.googleapis.com/${bucketName}/${filename}`;
+          console.log(`Fallback to public URL: ${publicUrl}`);
+          resolve(publicUrl);
         }
 
-        // Get public URL (works even if makePublic() failed, as long as bucket allows public access)
-        const publicUrl = `https://storage.googleapis.com/${bucketName}/${filename}`;
-        console.log(`File uploaded successfully: ${publicUrl}`);
-        resolve(publicUrl);
       } catch (err: any) {
         console.error('Error in upload finish handler:', err);
         const errorMessage = err?.message || String(err);
-        reject(new Error(`Failed to generate public URL: ${errorMessage}`));
+        reject(new Error(`Failed to generate URL: ${errorMessage}`));
       }
     });
 

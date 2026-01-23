@@ -1,5 +1,5 @@
 import { apiWithAuth } from "./utils";
-import { IStore } from "@adipeli/shared-types/src/store";
+import type { IStore } from "@adipeli/shared-types/src/store";
 
 export class StoreService {
     constructor(private readonly mountPath: string = "/stores") { }
@@ -15,6 +15,14 @@ export class StoreService {
 
     async getStore(id: string): Promise<IStore> {
         return await apiWithAuth.get(`${this.mountPath}/${id}`);
+    }
+
+    async getStoreLocations(): Promise<{ locations: { pincode: string; city: string }[] }> {
+        return await apiWithAuth.get(`${this.mountPath}/locations`);
+    }
+
+    async getStoreCategories(): Promise<{ categories: string[] }> {
+        return await apiWithAuth.get(`${this.mountPath}/categories`);
     }
 }
 

@@ -13,8 +13,7 @@ const autocomplete = async (req: Request) => {
     }
 
     const results = await googleMapsService.autocomplete(String(query), {
-      includedPrimaryTypes: ["locality"],
-      regionCode: "in"
+        regionCode: "in"
     });
 
     return results;

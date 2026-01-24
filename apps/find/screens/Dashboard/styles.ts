@@ -56,7 +56,7 @@ export const styles = StyleSheet.create({
     fontSize: 14,
     color: "#1E293B",
     fontWeight: "700",
-    maxWidth: 180,
+    maxWidth: 140, // Reduced from 180 to fit better
   },
   iconButton: {
     width: 40,

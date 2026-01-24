@@ -1,5 +1,5 @@
 import { Connection, Model, Schema, Types } from "mongoose";
-import {IUser, UserRole, AuthType} from "@adipeli/shared-types/src/user"
+import { IUser, UserRole, AuthType } from "@adipeli/shared-types/src/user"
 
 // MongoDB-specific type
 type _User = IUser<Types.ObjectId>;
@@ -37,7 +37,7 @@ const LocalSchema = new Schema(
 const UserSchema = new Schema(
   {
     _id: { type: Schema.Types.ObjectId, auto: true },
-        authType: {
+    authType: {
       type: String,
       enum: Object.values(AuthType),
       default: AuthType.local,
@@ -58,6 +58,15 @@ const UserSchema = new Schema(
     profile: { type: ProfileSchema },
     preferences: { type: Map, of: String },
     history: [{ type: Schema.Types.ObjectId, ref: "History" }],
+    recentLocations: [{
+      id: { type: String, required: true },
+      type: { type: String, enum: ["Home", "Work", "Other"], default: "Other" },
+      address: { type: String, required: true },
+      lat: { type: Number, required: true },
+      lng: { type: Number, required: true },
+      label: { type: String },
+      timestamp: { type: Date, default: Date.now }
+    }],
   },
   {
     timestamps: { createdAt: "createdAt", updatedAt: "updatedAt" },

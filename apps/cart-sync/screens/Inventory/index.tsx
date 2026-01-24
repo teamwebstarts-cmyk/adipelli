@@ -120,7 +120,15 @@ const ProductStockInput = React.memo(({
     >
       <View style={styles.productCardLeft}>
         <View style={[styles.productCardImage, isSelected && styles.productCardImageSelected]}>
-          <Text style={styles.productEmoji}>📦</Text>
+          {product.images && Array.isArray(product.images) && product.images.length > 0 && product.images[0] ? (
+            <Image
+              source={{ uri: product.images[0] }}
+              style={{ width: '100%', height: '100%', borderRadius: 12 }}
+              resizeMode="cover"
+            />
+          ) : (
+            <Text style={styles.productEmoji}>📦</Text>
+          )}
         </View>
         <View style={{ flex: 1 }}>
           <Text style={[styles.productCardTitle, isSelected && styles.productCardTitleSelected]} numberOfLines={2}>
@@ -259,6 +267,7 @@ const InventoryManagement = () => {
           stock: invProduct.quantity?.toString() || '0',
           barcode: product.barcode || '',
           image: '📦',
+          images: product.images || [],
           status: mapStatusToUI(invProduct.status),
           variants: product.variants || 'Standard',
           storeId: inv.storeId,
@@ -1393,7 +1402,15 @@ const InventoryManagement = () => {
                   }}
                 >
                   <View style={styles.cardImageContainer}>
-                    <Text style={styles.productEmoji}>{product.image}</Text>
+                    {product.images && Array.isArray(product.images) && product.images.length > 0 && product.images[0] ? (
+                      <Image
+                        source={{ uri: product.images[0] }}
+                        style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 12 : 14 }}
+                        resizeMode="cover"
+                      />
+                    ) : (
+                      <Text style={styles.productEmoji}>{product.image}</Text>
+                    )}
                     <View style={[styles.statusBadge, 
                       product.status === 'In Stock' && styles.statusInStock,
                       product.status === 'Low Stock' && styles.statusLowStock,
@@ -1470,7 +1487,15 @@ const InventoryManagement = () => {
                   }}
                 >
                   <View style={styles.listCardImage}>
-                    <Text style={styles.listEmoji}>{product.image}</Text>
+                    {product.images && Array.isArray(product.images) && product.images.length > 0 && product.images[0] ? (
+                      <Image
+                        source={{ uri: product.images[0] }}
+                        style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 10 : 12 }}
+                        resizeMode="cover"
+                      />
+                    ) : (
+                      <Text style={styles.listEmoji}>{product.image}</Text>
+                    )}
                   </View>
                   
                   <View style={styles.listCardContent}>
@@ -2618,7 +2643,15 @@ const InventoryManagement = () => {
           contentContainerStyle={styles.detailScrollContent}
         >
           <View style={styles.detailImageCard}>
-            <Text style={styles.detailEmoji}>{selectedProduct.image}</Text>
+            {selectedProduct.images && Array.isArray(selectedProduct.images) && selectedProduct.images.length > 0 && selectedProduct.images[0] ? (
+              <Image
+                source={{ uri: selectedProduct.images[0] }}
+                style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 16 : 18 }}
+                resizeMode="cover"
+              />
+            ) : (
+              <Text style={styles.detailEmoji}>{selectedProduct.image}</Text>
+            )}
           </View>
 
           <View style={styles.detailCard}>

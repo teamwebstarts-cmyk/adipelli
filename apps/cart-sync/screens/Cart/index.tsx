@@ -1,5 +1,5 @@
 import React, { useState, useRef, useCallback, useEffect, useMemo, memo } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, StatusBar, Platform, ActivityIndicator, Alert, Modal, RefreshControl, AppState, AppStateStatus, Dimensions } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, StatusBar, Platform, ActivityIndicator, Alert, Modal, RefreshControl, AppState, AppStateStatus, Dimensions, Image } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { Plus, Minus, ShoppingCart, Check, X, AlertCircle, ArrowLeft, Search, Package, Clock, Grid3x3, List, ChevronRight, TrendingUp, Filter } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -45,7 +45,15 @@ const ProductCardGrid = memo(({ item, isInCart, onAddToCart }: { item: any; isIn
     >
       <View style={styles.productImagePlaceholder}>
         <View style={styles.productImageContainer}>
-          <Text style={styles.productEmoji}>{item.emoji || '📦'}</Text>
+          {item.images && Array.isArray(item.images) && item.images.length > 0 && item.images[0] ? (
+            <Image
+              source={{ uri: item.images[0] }}
+              style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 14 : 16 }}
+              resizeMode="cover"
+            />
+          ) : (
+            <Text style={styles.productEmoji}>{item.emoji || '📦'}</Text>
+          )}
         </View>
         {isInCart && (
           <View style={styles.inCartBadge}>
@@ -91,7 +99,15 @@ ProductCardGrid.displayName = 'ProductCardGrid';
 const ProductCardList = memo(({ item, isInCart, onAddToCart }: { item: any; isInCart: boolean; onAddToCart: (item: any) => void }) => (
   <View style={[styles.productCardList, isInCart && styles.productCardListInCart]}>
     <View style={styles.productImagePlaceholderList}>
-      <Text style={{ fontSize: isSmallScreen ? 36 : 40 }}>📦</Text>
+      {item.images && Array.isArray(item.images) && item.images.length > 0 && item.images[0] ? (
+        <Image
+          source={{ uri: item.images[0] }}
+          style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 10 : 12 }}
+          resizeMode="cover"
+        />
+      ) : (
+        <Text style={{ fontSize: isSmallScreen ? 36 : 40 }}>📦</Text>
+      )}
     </View>
     <View style={styles.productInfoList}>
       <Text style={styles.productNameList} numberOfLines={2}>{formatProductName(item)}</Text>
@@ -345,6 +361,7 @@ const SelfCartSystem = () => {
           sku: product.skuOrUPC || product.sku || '',
           brand: product.brand || '',
           sizeOrVariant: product.sizeOrVariant || '',
+          images: product.images || [],
           quantity: 0, // Not from inventory, so no quantity
           status: 'in_stock', // Default status
           thresholdLow: 0,

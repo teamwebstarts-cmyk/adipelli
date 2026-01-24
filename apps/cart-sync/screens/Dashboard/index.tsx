@@ -81,15 +81,25 @@ const ProductCard = ({
       </View>
     )}
     
-    <LinearGradient
-      colors={['#F5F3FF', '#EDE9FE', '#DDD6FE']}
-      style={allNewProductsStyles.productIconContainer}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-    >
-      <View style={allNewProductsStyles.productIconGlow} />
-      <Feather name="box" size={isSmallScreen ? 28 : 32} color="#8B5CF6" strokeWidth={2} />
-    </LinearGradient>
+    {product.images && Array.isArray(product.images) && product.images.length > 0 && product.images[0] ? (
+      <View style={allNewProductsStyles.productIconContainer}>
+        <Image
+          source={{ uri: product.images[0] }}
+          style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 16 : 18 }}
+          resizeMode="cover"
+        />
+      </View>
+    ) : (
+      <LinearGradient
+        colors={['#F5F3FF', '#EDE9FE', '#DDD6FE']}
+        style={allNewProductsStyles.productIconContainer}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+      >
+        <View style={allNewProductsStyles.productIconGlow} />
+        <Feather name="box" size={isSmallScreen ? 28 : 32} color="#8B5CF6" strokeWidth={2} />
+      </LinearGradient>
+    )}
     
     <View style={allNewProductsStyles.cardContent}>
       <Text style={allNewProductsStyles.productTitle} numberOfLines={2}>
@@ -1382,15 +1392,25 @@ export default function SellerDashboard() {
                     </View>
                   )}
                   
-                  <LinearGradient
-                    colors={['#F5F3FF', '#EDE9FE', '#DDD6FE']}
-                    style={styles.productImageContainer}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                  >
-                    <View style={styles.productIconGlow} />
-                    <Feather name="box" size={isSmallScreen ? 28 : 32} color="#8B5CF6" strokeWidth={2} />
-                  </LinearGradient>
+                  {product.images && Array.isArray(product.images) && product.images.length > 0 && product.images[0] ? (
+                    <View style={styles.productImageContainer}>
+                      <Image
+                        source={{ uri: product.images[0] }}
+                        style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 16 : 18 }}
+                        resizeMode="cover"
+                      />
+                    </View>
+                  ) : (
+                    <LinearGradient
+                      colors={['#F5F3FF', '#EDE9FE', '#DDD6FE']}
+                      style={styles.productImageContainer}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                    >
+                      <View style={styles.productIconGlow} />
+                      <Feather name="box" size={isSmallScreen ? 28 : 32} color="#8B5CF6" strokeWidth={2} />
+                    </LinearGradient>
+                  )}
                   
                   <View style={styles.productInfo}>
                     <Text style={styles.productName} numberOfLines={2}>

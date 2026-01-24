@@ -210,6 +210,7 @@ const SelfCartSystem = () => {
   const [isLoadingMoreProducts, setIsLoadingMoreProducts] = useState(false);
   const [showCartView, setShowCartView] = useState(false);
   const [currentCartId, setCurrentCartId] = useState<string | null>(null);
+  const [selectedCartCategory, setSelectedCartCategory] = useState<string>('All');
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1917,6 +1918,60 @@ const SelfCartSystem = () => {
   const cartViewTotalItems = getTotalCartItems();
   const cartViewTotalProducts = cartItems.length;
 
+  // Get categories in order for display (All first, then alphabetically)
+  const sortedCartCategories = useMemo(() => {
+    const categories = Array.from(
+      new Set(cartItems.map(item => item.category || 'Uncategorized').filter(Boolean))
+    ).sort();
+    return ['All', ...categories];
+  }, [cartItems]);
+
+  // Reset selected category if it no longer exists in cart items
+  useEffect(() => {
+    if (selectedCartCategory !== 'All' && !sortedCartCategories.includes(selectedCartCategory)) {
+      setSelectedCartCategory('All');
+    }
+  }, [sortedCartCategories, selectedCartCategory]);
+
+  // Group cart items by category and sort alphabetically within each category
+  const groupedCartItems = useMemo(() => {
+    if (cartItems.length === 0) return {};
+
+    // Group items by category
+    const grouped: { [key: string]: any[] } = {};
+    cartItems.forEach(item => {
+      const category = item.category || 'Uncategorized';
+      if (!grouped[category]) {
+        grouped[category] = [];
+      }
+      grouped[category].push(item);
+    });
+
+    // Sort items alphabetically within each category (by formatted product name)
+    Object.keys(grouped).forEach(category => {
+      grouped[category].sort((a, b) => {
+        const nameA = formatProductName(a).toLowerCase();
+        const nameB = formatProductName(b).toLowerCase();
+        return nameA.localeCompare(nameB);
+      });
+    });
+
+    return grouped;
+  }, [cartItems]);
+
+  // Filter cart items based on selected category
+  const filteredCartItems = useMemo(() => {
+    if (selectedCartCategory === 'All') {
+      // Return all items sorted alphabetically across all categories
+      return cartItems.slice().sort((a, b) => {
+        const nameA = formatProductName(a).toLowerCase();
+        const nameB = formatProductName(b).toLowerCase();
+        return nameA.localeCompare(nameB);
+      });
+    }
+    return groupedCartItems[selectedCartCategory] || [];
+  }, [cartItems, selectedCartCategory, groupedCartItems]);
+
   return (
     <>
       {showCartView ? (
@@ -1981,6 +2036,38 @@ const SelfCartSystem = () => {
                 </View>
               </View>
 
+              {/* Category Filter Chips */}
+              {sortedCartCategories.length > 1 && (
+                <View style={styles.categoryChipsContainer}>
+                  <ScrollView 
+                    horizontal 
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.categoryChipsScrollContent}
+                  >
+                    {sortedCartCategories.map((category) => (
+                      <TouchableOpacity
+                        key={category}
+                        style={[
+                          styles.cartCategoryChip,
+                          selectedCartCategory === category && styles.cartCategoryChipActive
+                        ]}
+                        onPress={() => setSelectedCartCategory(category)}
+                        activeOpacity={0.7}
+                      >
+                        <Text
+                          style={[
+                            styles.cartCategoryChipText,
+                            selectedCartCategory === category && styles.cartCategoryChipTextActive
+                          ]}
+                        >
+                          {category}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                </View>
+              )}
+
               {/* Cart Items List */}
               <ScrollView 
                 style={styles.cartScrollView}
@@ -1998,90 +2085,212 @@ const SelfCartSystem = () => {
                   />
                 }
               >
-                {/* Cart Items - Professional Design */}
-                {cartItems.map((item) => (
-                  <View key={item.id} style={styles.cartItemNew}>
-                    {/* Main Content Row */}
-                    <View style={styles.cartItemContent}>
-                      {/* Product Icon */}
-                      <View style={styles.cartItemIconContainer}>
-                        <Package color="#8B5CF6" size={isSmallScreen ? 20 : 22} strokeWidth={2.5} />
-                      </View>
-                      
-                      {/* Product Info Section */}
-                      <View style={styles.cartItemInfo}>
-                        <Text style={styles.cartItemNameNew} numberOfLines={2}>{formatProductName(item)}</Text>
-                        <View style={styles.cartItemMetaRow}>
-                          {item.category && (
-                            <Text style={styles.cartItemCategory}>{item.category}</Text>
-                          )}
-                          {item.sizeOrVariant && (
-                            <Text style={styles.cartItemVariant}>{item.sizeOrVariant}</Text>
-                          )}
-                          {item.sku && (
-                            <Text style={styles.cartItemSku}>• {item.sku}</Text>
-                          )}
-                        </View>
-                      </View>
-                      
-                      {/* Remove Button - Top Right */}
-                      <TouchableOpacity 
-                        onPress={() => removeFromCart(item.productId || item.id)}
-                        style={styles.cartRemoveButton}
-                        activeOpacity={0.7}
-                      >
-                        <X color="#EF4444" size={isSmallScreen ? 16 : 18} strokeWidth={2.5} />
-                      </TouchableOpacity>
-                    </View>
-
-                    {/* Quantity Control Row */}
-                    <View style={styles.cartItemFooter}>
-                      <View style={styles.cartQuantityContainer}>
-                        <TouchableOpacity 
-                          onPress={() => updateCartQuantity(item.productId || item.id, -1)}
-                          style={styles.cartQuantityButton}
-                          activeOpacity={0.7}
-                        >
-                          <Minus color="#7C3AED" size={isSmallScreen ? 14 : 16} strokeWidth={2.5} />
-                        </TouchableOpacity>
-                        {editingQuantityId === (item.productId || item.id) ? (
-                          <TextInput
-                            style={styles.cartQuantityTextInput}
-                            value={tempQuantityValue}
-                            onChangeText={handleQuantityInputChange}
-                            onBlur={() => handleQuantityInputEnd(item.productId || item.id)}
-                            onSubmitEditing={() => handleQuantityInputEnd(item.productId || item.id)}
-                            keyboardType="numeric"
-                            selectTextOnFocus
-                            autoFocus
-                          />
-                        ) : (
-                          <TouchableOpacity
-                            onPress={() => handleQuantityInputStart(item.productId || item.id, item.quantity)}
-                            activeOpacity={0.7}
-                            style={styles.cartQuantityTextContainer}
-                          >
-                            <Text style={styles.cartQuantityText}>{item.quantity}</Text>
-                          </TouchableOpacity>
-                        )}
-                        <TouchableOpacity 
-                          onPress={() => updateCartQuantity(item.productId || item.id, 1)}
-                          style={styles.cartQuantityButton}
-                          activeOpacity={0.7}
-                        >
-                          <Plus color="#7C3AED" size={isSmallScreen ? 14 : 16} strokeWidth={2.5} />
-                        </TouchableOpacity>
-                      </View>
-                      {item.quantity > 0 && (
-                        <View style={styles.cartQuantityLabel}>
-                          <Text style={styles.cartQuantityLabelText}>
-                            {item.quantity === 1 ? 'item' : 'items'}
+                {/* Cart Items - Professional Design - Grouped by Category */}
+                {selectedCartCategory === 'All' ? (
+                  // Show all items grouped by category
+                  Object.keys(groupedCartItems).sort().map((category) => (
+                    <View key={category}>
+                      {/* Category Header */}
+                      <View style={styles.cartCategoryHeader}>
+                        <View style={styles.cartCategoryHeaderLeft}>
+                          <View style={styles.cartCategoryHeaderIcon}>
+                            <Grid3x3 color="#6B7280" size={isSmallScreen ? 16 : 18} strokeWidth={2} />
+                          </View>
+                          <Text style={styles.cartCategoryHeaderText}>
+                            {category} <Text style={styles.cartCategoryHeaderCount}>
+                              ({groupedCartItems[category].length})
+                            </Text>
                           </Text>
                         </View>
-                      )}
+                      </View>
+                      {/* Items in this category */}
+                      {groupedCartItems[category].map((item) => (
+                        <View key={item.id} style={styles.cartItemNew}>
+                          {/* Main Content Row */}
+                          <View style={styles.cartItemContent}>
+                            {/* Product Icon */}
+                            <View style={styles.cartItemIconContainer}>
+                              <Package color="#8B5CF6" size={isSmallScreen ? 20 : 22} strokeWidth={2.5} />
+                            </View>
+                            
+                            {/* Product Info Section */}
+                            <View style={styles.cartItemInfo}>
+                              <Text style={styles.cartItemNameNew} numberOfLines={2}>{formatProductName(item)}</Text>
+                              <View style={styles.cartItemMetaRow}>
+                                {item.category && (
+                                  <Text style={styles.cartItemCategory}>{item.category}</Text>
+                                )}
+                                {item.sizeOrVariant && (
+                                  <Text style={styles.cartItemVariant}>{item.sizeOrVariant}</Text>
+                                )}
+                                {item.sku && (
+                                  <Text style={styles.cartItemSku}>• {item.sku}</Text>
+                                )}
+                              </View>
+                            </View>
+                            
+                            {/* Remove Button - Top Right */}
+                            <TouchableOpacity 
+                              onPress={() => removeFromCart(item.productId || item.id)}
+                              style={styles.cartRemoveButton}
+                              activeOpacity={0.7}
+                            >
+                              <X color="#EF4444" size={isSmallScreen ? 16 : 18} strokeWidth={2.5} />
+                            </TouchableOpacity>
+                          </View>
+
+                          {/* Quantity Control Row */}
+                          <View style={styles.cartItemFooter}>
+                            <View style={styles.cartQuantityContainer}>
+                              <TouchableOpacity 
+                                onPress={() => updateCartQuantity(item.productId || item.id, -1)}
+                                style={styles.cartQuantityButton}
+                                activeOpacity={0.7}
+                              >
+                                <Minus color="#7C3AED" size={isSmallScreen ? 14 : 16} strokeWidth={2.5} />
+                              </TouchableOpacity>
+                              {editingQuantityId === (item.productId || item.id) ? (
+                                <TextInput
+                                  style={styles.cartQuantityTextInput}
+                                  value={tempQuantityValue}
+                                  onChangeText={handleQuantityInputChange}
+                                  onBlur={() => handleQuantityInputEnd(item.productId || item.id)}
+                                  onSubmitEditing={() => handleQuantityInputEnd(item.productId || item.id)}
+                                  keyboardType="numeric"
+                                  selectTextOnFocus
+                                  autoFocus
+                                />
+                              ) : (
+                                <TouchableOpacity
+                                  onPress={() => handleQuantityInputStart(item.productId || item.id, item.quantity)}
+                                  activeOpacity={0.7}
+                                  style={styles.cartQuantityTextContainer}
+                                >
+                                  <Text style={styles.cartQuantityText}>{item.quantity}</Text>
+                                </TouchableOpacity>
+                              )}
+                              <TouchableOpacity 
+                                onPress={() => updateCartQuantity(item.productId || item.id, 1)}
+                                style={styles.cartQuantityButton}
+                                activeOpacity={0.7}
+                              >
+                                <Plus color="#7C3AED" size={isSmallScreen ? 14 : 16} strokeWidth={2.5} />
+                              </TouchableOpacity>
+                            </View>
+                            {item.quantity > 0 && (
+                              <View style={styles.cartQuantityLabel}>
+                                <Text style={styles.cartQuantityLabelText}>
+                                  {item.quantity === 1 ? 'item' : 'items'}
+                                </Text>
+                              </View>
+                            )}
+                          </View>
+                        </View>
+                      ))}
                     </View>
-                  </View>
-                ))}
+                  ))
+                ) : (
+                  // Show filtered items (single category)
+                  <>
+                    {/* Category Header */}
+                    <View style={styles.cartCategoryHeader}>
+                      <View style={styles.cartCategoryHeaderLeft}>
+                        <View style={styles.cartCategoryHeaderIcon}>
+                          <Grid3x3 color="#6B7280" size={isSmallScreen ? 16 : 18} strokeWidth={2} />
+                        </View>
+                        <Text style={styles.cartCategoryHeaderText}>
+                          {selectedCartCategory} <Text style={styles.cartCategoryHeaderCount}>
+                            ({filteredCartItems.length})
+                          </Text>
+                        </Text>
+                      </View>
+                    </View>
+                    {/* Items in selected category */}
+                    {filteredCartItems.map((item) => (
+                      <View key={item.id} style={styles.cartItemNew}>
+                        {/* Main Content Row */}
+                        <View style={styles.cartItemContent}>
+                          {/* Product Icon */}
+                          <View style={styles.cartItemIconContainer}>
+                            <Package color="#8B5CF6" size={isSmallScreen ? 20 : 22} strokeWidth={2.5} />
+                          </View>
+                          
+                          {/* Product Info Section */}
+                          <View style={styles.cartItemInfo}>
+                            <Text style={styles.cartItemNameNew} numberOfLines={2}>{formatProductName(item)}</Text>
+                            <View style={styles.cartItemMetaRow}>
+                              {item.category && (
+                                <Text style={styles.cartItemCategory}>{item.category}</Text>
+                              )}
+                              {item.sizeOrVariant && (
+                                <Text style={styles.cartItemVariant}>{item.sizeOrVariant}</Text>
+                              )}
+                              {item.sku && (
+                                <Text style={styles.cartItemSku}>• {item.sku}</Text>
+                              )}
+                            </View>
+                          </View>
+                          
+                          {/* Remove Button - Top Right */}
+                          <TouchableOpacity 
+                            onPress={() => removeFromCart(item.productId || item.id)}
+                            style={styles.cartRemoveButton}
+                            activeOpacity={0.7}
+                          >
+                            <X color="#EF4444" size={isSmallScreen ? 16 : 18} strokeWidth={2.5} />
+                          </TouchableOpacity>
+                        </View>
+
+                        {/* Quantity Control Row */}
+                        <View style={styles.cartItemFooter}>
+                          <View style={styles.cartQuantityContainer}>
+                            <TouchableOpacity 
+                              onPress={() => updateCartQuantity(item.productId || item.id, -1)}
+                              style={styles.cartQuantityButton}
+                              activeOpacity={0.7}
+                            >
+                              <Minus color="#7C3AED" size={isSmallScreen ? 14 : 16} strokeWidth={2.5} />
+                            </TouchableOpacity>
+                            {editingQuantityId === (item.productId || item.id) ? (
+                              <TextInput
+                                style={styles.cartQuantityTextInput}
+                                value={tempQuantityValue}
+                                onChangeText={handleQuantityInputChange}
+                                onBlur={() => handleQuantityInputEnd(item.productId || item.id)}
+                                onSubmitEditing={() => handleQuantityInputEnd(item.productId || item.id)}
+                                keyboardType="numeric"
+                                selectTextOnFocus
+                                autoFocus
+                              />
+                            ) : (
+                              <TouchableOpacity
+                                onPress={() => handleQuantityInputStart(item.productId || item.id, item.quantity)}
+                                activeOpacity={0.7}
+                                style={styles.cartQuantityTextContainer}
+                              >
+                                <Text style={styles.cartQuantityText}>{item.quantity}</Text>
+                              </TouchableOpacity>
+                            )}
+                            <TouchableOpacity 
+                              onPress={() => updateCartQuantity(item.productId || item.id, 1)}
+                              style={styles.cartQuantityButton}
+                              activeOpacity={0.7}
+                            >
+                              <Plus color="#7C3AED" size={isSmallScreen ? 14 : 16} strokeWidth={2.5} />
+                            </TouchableOpacity>
+                          </View>
+                          {item.quantity > 0 && (
+                            <View style={styles.cartQuantityLabel}>
+                              <Text style={styles.cartQuantityLabelText}>
+                                {item.quantity === 1 ? 'item' : 'items'}
+                              </Text>
+                            </View>
+                          )}
+                        </View>
+                      </View>
+                    ))}
+                  </>
+                )}
               </ScrollView>
 
               {/* Fixed Bottom Button - Enhanced */}
@@ -2713,13 +2922,21 @@ const SelfCartSystem = () => {
             {/* Action Buttons */}
             <View style={styles.actionButtonsContainer}>
           <TouchableOpacity 
-            style={styles.actionBtn}
+            style={[styles.actionBtn, isLoading && styles.actionBtnLoading]}
             onPress={saveHistory}
+            disabled={isLoading}
+            activeOpacity={isLoading ? 1 : 0.7}
           >
             <View style={styles.actionBtnIcon}>
-              <Package color="#7C3AED" size={20} />
+              {isLoading ? (
+                <ActivityIndicator color="#7C3AED" size="small" />
+              ) : (
+                <Package color="#7C3AED" size={20} />
+              )}
             </View>
-            <Text style={styles.actionBtnText}>Save History</Text>
+            <Text style={[styles.actionBtnText, isLoading && styles.actionBtnTextLoading]}>
+              {isLoading ? 'Saving...' : 'Save History'}
+            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity 

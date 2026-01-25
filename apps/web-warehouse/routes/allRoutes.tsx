@@ -8,7 +8,6 @@ export interface IRoute {
 }
 
 // Lazy imports
-const Dashboard = lazy(() => import('../screens/Dashboard/Dashboard'));
 const Login = lazy(() => import('../screens/LogIn/Login'));
 const SignUp = lazy(() => import('../screens/SignUp/SignUp'));
 const ForgotPassword = lazy(() => import('../screens/ForgotPassword/ForgotPassword'));

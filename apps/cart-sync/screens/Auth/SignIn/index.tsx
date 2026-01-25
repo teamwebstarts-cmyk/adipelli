@@ -16,7 +16,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation } from "@react-navigation/native";
-import {styles} from "../styles"
+import { styles } from "../styles"
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
 import { authService, session, userService } from "../../../services";
@@ -77,7 +77,7 @@ const SignIn = () => {
   const navigation = useNavigation<NavProp>();
   const feedback = useFeedback();
 
-  const handleSubmit = async () => { 
+  const handleSubmit = async () => {
     try {
       if (!email || !password) {
         feedback.error("Please fill all fields");
@@ -130,14 +130,20 @@ const SignIn = () => {
       // Navigate immediately with reset to prevent flash
       // Small delay ensures session state is fully updated
       setTimeout(() => {
-        navigation.reset({
-          index: 0,
-          routes: [{ name: "AppTabs", params: { screen: "home" } }],
-        });
+        try {
+          navigation.reset({
+            index: 0,
+            routes: [{ name: "AppTabs", params: { screen: "home" } }],
+          });
+        } catch (navError) {
+          // Silently handle navigation errors - don't show on UI
+          // This can happen if user is already logged in and tries to log in again
+          console.log('[SignIn] Navigation error handled silently:', navError);
+        }
       }, 200);
     } catch (err: any) {
       console.error('Login error:', err);
-      
+
       // Check if this is a session conflict error
       if (err.response && err.response.status === 409 && err.response.data.code === 'SESSION_CONFLICT') {
         console.log('Session conflict detected - retrying with force=true');
@@ -151,10 +157,16 @@ const SignIn = () => {
             await session.start(authResponse.authToken, true);
             feedback.success(`Welcome! Signed in as ${authResponse.user?.name || email}`);
             setTimeout(() => {
-              navigation.reset({
-                index: 0,
-                routes: [{ name: "AppTabs", params: { screen: "home" } }],
-              });
+              try {
+                navigation.reset({
+                  index: 0,
+                  routes: [{ name: "AppTabs", params: { screen: "home" } }],
+                });
+              } catch (navError) {
+                // Silently handle navigation errors - don't show on UI
+                // This can happen if user is already logged in and tries to log in again
+                console.log('[SignIn] Navigation error handled silently:', navError);
+              }
             }, 200);
             return;
           }
@@ -172,20 +184,20 @@ const SignIn = () => {
       // Check for authentication errors (401, 403, or specific error messages)
       const status = err?.response?.status;
       const errorMessage = err?.response?.data?.message || err?.message || '';
-      
+
       let errorText1 = "Sign In Failed";
       let errorText2 = "Invalid credentials";
 
       // Check if it's an authentication error (wrong email/password)
-      if (status === 401 || status === 403 || 
-          errorMessage.toLowerCase().includes('invalid') ||
-          errorMessage.toLowerCase().includes('incorrect') ||
-          errorMessage.toLowerCase().includes('wrong') ||
-          errorMessage.toLowerCase().includes('password') ||
-          errorMessage.toLowerCase().includes('email') ||
-          errorMessage.toLowerCase().includes('credentials') ||
-          errorMessage.toLowerCase().includes('authentication failed') ||
-          errorMessage.toLowerCase().includes('username')) {
+      if (status === 401 || status === 403 ||
+        errorMessage.toLowerCase().includes('invalid') ||
+        errorMessage.toLowerCase().includes('incorrect') ||
+        errorMessage.toLowerCase().includes('wrong') ||
+        errorMessage.toLowerCase().includes('password') ||
+        errorMessage.toLowerCase().includes('email') ||
+        errorMessage.toLowerCase().includes('credentials') ||
+        errorMessage.toLowerCase().includes('authentication failed') ||
+        errorMessage.toLowerCase().includes('username')) {
         errorText1 = "Invalid Credentials";
         errorText2 = "You have entered wrong email or password. Please verify and try again.";
       } else if (errorMessage) {
@@ -205,55 +217,44 @@ const SignIn = () => {
       const googleUser = await authenticateWithGoogle();
       console.log("Google user info:", googleUser);
 
-      // Try to authenticate with Google authType
-      // Note: The backend expects an authToken, but we'll try to work around this
-      // by first checking if user exists, then creating if needed for SignIn flow
+      if (!googleUser.idToken) {
+        throw new Error("No ID token received from Google");
+      }
+
+      // Authenticate with backend using the ID token
+      // The backend will verify the token and either login or register the user
       try {
-        // Try to create user first - if it fails with "already exists", user exists
-        const userDetail = {
-          role: UserRole.OWNER,
-          name: googleUser.name,
-          email: googleUser.email,
-          auth: {
-            googleId: googleUser.id,
-          },
-        };
+        const authResponse = await authService.authenticate(AuthType.google, {
+          idToken: googleUser.idToken,
+        });
 
-        // Clear any existing session before signing in to avoid conflicts
-        try {
-          await session.end();
-        } catch (sessionError: any) {
-          // Ignore session errors - might not have an active session
-          console.log("[GoogleSignIn] No existing session to clear or error clearing:", sessionError?.message);
-        }
+        const authToken = authResponse.authToken;
+        const user = authResponse.user;
 
-        try {
-          // Try to create - if user exists, this will fail
-          const createResponse = await userService.add(userDetail);
-          
-          // If creation succeeds, user didn't exist - sign them in
-          // The response structure from backend is { authToken, user }
-          const authToken = (createResponse as any).authToken;
-          const user = createResponse.user || (createResponse as any).user;
-          
-          if (authToken && user) {
-            // Use force=true to avoid session conflicts
-            await session.start(authToken, true);
-            
-            const hasLoggedInKey = `user_${user._id}_has_logged_in`;
-            const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));
+        if (authToken && user) {
+          // Use force=true to avoid session conflicts
+          await session.start(authToken, true);
 
-            if (isFirstLogin) {
-              await AsyncStorage.setItem(hasLoggedInKey, 'true');
-            }
+          const hasLoggedInKey = `user_${user._id}_has_logged_in`;
+          const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));
 
-            feedback.success(`Welcome! Signed in as ${user.name || googleUser.email}`);
+          if (isFirstLogin) {
+            await AsyncStorage.setItem(hasLoggedInKey, 'true');
+          }
+
+          feedback.success(`Welcome! Signed in as ${user.name || googleUser.email}`);
 
             setTimeout(() => {
-              navigation.reset({
-                index: 0,
-                routes: [{ name: "AppTabs", params: { screen: "home" } }],
-              });
+              try {
+                navigation.reset({
+                  index: 0,
+                  routes: [{ name: "AppTabs", params: { screen: "home" } }],
+                });
+              } catch (navError) {
+                // Silently handle navigation errors - don't show on UI
+                // This can happen if user is already logged in and tries to log in again
+                console.log('[SignIn] Navigation error handled silently:', navError);
+              }
             }, 200);
           }
         } catch (createError: any) {
@@ -272,15 +273,29 @@ const SignIn = () => {
           }
         }
       } catch (authError: any) {
-        console.error('Google signin error:', authError);
-        throw authError;
+        console.error('Google backend auth error:', authError);
+        const errorMessage = authError?.response?.data?.message || authError?.message || "Authentication failed";
+        feedback.error(`Sign in failed: ${errorMessage}`);
       }
     } catch (err: any) {
-      console.error('Google signin error:', err);
       const errorMessage = err?.message || "Google sign in failed";
-      if (!errorMessage.includes("cancelled")) {
-        feedback.error(`Google Sign In Failed: ${errorMessage}`);
+
+      // Handle User Cancellation (Normal behavior)
+      if (errorMessage.includes("cancelled")) {
+        console.log('Google sign-in cancelled by user');
+        return;
       }
+
+      // Handle Dismissal (Possible config issue)
+      if (errorMessage.includes("dismissed")) {
+        console.warn('Google sign-in dismissed:', errorMessage);
+        feedback.error("Sign-in dismissed. Please try again or check your network.");
+        return;
+      }
+
+      // Handle Genuine Errors
+      console.error('Google signin error:', err);
+      feedback.error(`Google Sign In Failed: ${errorMessage}`);
     } finally {
       setIsLoading(false);
     }
@@ -290,151 +305,151 @@ const SignIn = () => {
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
 
-  <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-      style={styles.flex1}
-    >
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        style={styles.flex1}
       >
-        <LinearGradient
-          colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.gradientHeader}
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
-          <StaticDecoration />
-          <View style={styles.headerContent}>
-            <View style={styles.logoCircle}>
-              <View style={styles.logoInner}>
-                <Ionicons name="flash" size={40} color="#8B5CF6" />
+          <LinearGradient
+            colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.gradientHeader}
+          >
+            <StaticDecoration />
+            <View style={styles.headerContent}>
+              <View style={styles.logoCircle}>
+                <View style={styles.logoInner}>
+                  <Ionicons name="flash" size={40} color="#8B5CF6" />
+                </View>
               </View>
+              <Text style={styles.headerTitle}>Welcome!</Text>
+              <Text style={styles.headerSubtitle}>Sign in to continue</Text>
             </View>
-            <Text style={styles.headerTitle}>Welcome!</Text>
-            <Text style={styles.headerSubtitle}>Sign in to continue</Text>
-          </View>
-        </LinearGradient>
+          </LinearGradient>
 
-        <View style={styles.formContainer}>
-          <View style={styles.formCard}>
-            <View
-              style={[styles.inputWrapper, emailFocused && styles.inputFocused]}
-            >
-              <View style={styles.inputIconContainer}>
-                <Ionicons
-                  name="mail-outline"
-                  size={20}
-                  color={emailFocused ? "#8B5CF6" : "#94a3b8"}
+          <View style={styles.formContainer}>
+            <View style={styles.formCard}>
+              <View
+                style={[styles.inputWrapper, emailFocused && styles.inputFocused]}
+              >
+                <View style={styles.inputIconContainer}>
+                  <Ionicons
+                    name="mail-outline"
+                    size={20}
+                    color={emailFocused ? "#8B5CF6" : "#94a3b8"}
+                  />
+                </View>
+                <TextInput
+                  style={styles.input}
+                  placeholder="Email"
+                  placeholderTextColor="#94a3b8"
+                  value={email}
+                  onChangeText={setEmail}
+                  onFocus={() => setEmailFocused(true)}
+                  onBlur={() => setEmailFocused(false)}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
                 />
               </View>
-              <TextInput
-                style={styles.input}
-                placeholder="Email"
-                placeholderTextColor="#94a3b8"
-                value={email}
-                onChangeText={setEmail}
-                onFocus={() => setEmailFocused(true)}
-                onBlur={() => setEmailFocused(false)}
-                keyboardType="email-address"
-                autoCapitalize="none"
-              />
-            </View>
 
-            <View
-              style={[
-                styles.inputWrapper,
-                passwordFocused && styles.inputFocused,
-              ]}
-            >
-              <View style={styles.inputIconContainer}>
-                <Ionicons
-                  name="lock-closed-outline"
-                  size={20}
-                  color={passwordFocused ? "#8B5CF6" : "#94a3b8"}
+              <View
+                style={[
+                  styles.inputWrapper,
+                  passwordFocused && styles.inputFocused,
+                ]}
+              >
+                <View style={styles.inputIconContainer}>
+                  <Ionicons
+                    name="lock-closed-outline"
+                    size={20}
+                    color={passwordFocused ? "#8B5CF6" : "#94a3b8"}
+                  />
+                </View>
+                <TextInput
+                  style={styles.input}
+                  placeholder="Password"
+                  placeholderTextColor="#94a3b8"
+                  value={password}
+                  onChangeText={setPassword}
+                  onFocus={() => setPasswordFocused(true)}
+                  onBlur={() => setPasswordFocused(false)}
+                  secureTextEntry={!showPassword}
                 />
+                <TouchableOpacity
+                  onPress={() => setShowPassword(!showPassword)}
+                  style={styles.eyeIcon}
+                >
+                  <Ionicons
+                    name={showPassword ? "eye-outline" : "eye-off-outline"}
+                    size={20}
+                    color="#94a3b8"
+                  />
+                </TouchableOpacity>
               </View>
-              <TextInput
-                style={styles.input}
-                placeholder="Password"
-                placeholderTextColor="#94a3b8"
-                value={password}
-                onChangeText={setPassword}
-                onFocus={() => setPasswordFocused(true)}
-                onBlur={() => setPasswordFocused(false)}
-                secureTextEntry={!showPassword}
-              />
+
               <TouchableOpacity
-                onPress={() => setShowPassword(!showPassword)}
-                style={styles.eyeIcon}
+                onPress={() => navigation.navigate("forget-password")}
+                style={styles.forgotButton}
               >
-                <Ionicons
-                  name={showPassword ? "eye-outline" : "eye-off-outline"}
-                  size={20}
-                  color="#94a3b8"
+                <Text style={styles.forgotText}>Forgot Password?</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.primaryButton, isLoading && styles.buttonDisabled]}
+                onPress={handleSubmit}
+                activeOpacity={0.9}
+                disabled={isLoading}
+              >
+                <LinearGradient
+                  colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.gradientButton}
+                >
+                  {isLoading ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.primaryButtonText}>Sign In</Text>
+                  )}
+                </LinearGradient>
+              </TouchableOpacity>
+
+              <View style={styles.divider}>
+                <View style={styles.dividerLine} />
+                <Text style={styles.dividerText}>OR</Text>
+                <View style={styles.dividerLine} />
+              </View>
+
+              <TouchableOpacity
+                style={[styles.googleButton, isLoading && styles.buttonDisabled]}
+                onPress={handleGoogleSignIn}
+                activeOpacity={0.9}
+                disabled={isLoading}
+              >
+                <Image
+                  source={{
+                    uri: "https://cdn-icons-png.flaticon.com/512/300/300221.png",
+                  }}
+                  style={styles.googleLogo}
                 />
+                <Text style={styles.googleButtonText}>Continue with Google</Text>
               </TouchableOpacity>
-            </View>
 
-            <TouchableOpacity
-              onPress={() =>  navigation.navigate("forget-password")}
-              style={styles.forgotButton}
-            >
-              <Text style={styles.forgotText}>Forgot Password?</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.primaryButton, isLoading && styles.buttonDisabled]}
-              onPress={handleSubmit}
-              activeOpacity={0.9}
-              disabled={isLoading}
-            >
-              <LinearGradient
-                colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.gradientButton}
-              >
-                {isLoading ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.primaryButtonText}>Sign In</Text>
-                )}
-              </LinearGradient>
-            </TouchableOpacity>
-
-            <View style={styles.divider}>
-              <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>OR</Text>
-              <View style={styles.dividerLine} />
-            </View>
-
-            <TouchableOpacity 
-              style={[styles.googleButton, isLoading && styles.buttonDisabled]} 
-              onPress={handleGoogleSignIn}
-              activeOpacity={0.9}
-              disabled={isLoading}
-            >
-              <Image
-                source={{
-                  uri: "https://cdn-icons-png.flaticon.com/512/300/300221.png",
-                }}
-                style={styles.googleLogo}
-              />
-              <Text style={styles.googleButtonText}>Continue with Google</Text>
-            </TouchableOpacity>
-
-            <View style={styles.footer}>
-              <Text style={styles.footerText}>Don't have an account? </Text>
-              <TouchableOpacity onPress={() =>  navigation.navigate("sign-up")}>
-                <Text style={styles.linkText}>Sign Up</Text>
-              </TouchableOpacity>
+              <View style={styles.footer}>
+                <Text style={styles.footerText}>Don't have an account? </Text>
+                <TouchableOpacity onPress={() => navigation.navigate("sign-up")}>
+                  <Text style={styles.linkText}>Sign Up</Text>
+                </TouchableOpacity>
+              </View>
             </View>
           </View>
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </View>
   );
 };

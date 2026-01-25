@@ -43,6 +43,7 @@ import { pickImage, pickMultipleImages, pickDocument, validateFileSize } from ".
 import { getCurrentLocation, geocodeAddress, reverseGeocode } from "../../utils/locationHelper";
 import { LocationPicker } from "../../components/LocationPicker";
 import { LoadingScreen } from "../../components/LoadingScreen";
+import { useSmoothLoader } from "../../hooks/useSmoothLoader";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFeedback } from "../../components/FeedbackSystem";
 import { handleError } from "../../utils/errorHandler";
@@ -71,6 +72,12 @@ const STORE_SETUP_STEP_KEY = '@store_setup_current_step';
 const StoreSetupWizard = () => {
   const { user, store: existingStore, isLoading: authLoading, refreshAuthInfo } = useAuth();
   const feedback = useFeedback();
+
+  // Use smooth loader to prevent flickering
+  const displayLoader = useSmoothLoader(authLoading, {
+    minDisplayDuration: 300,
+    showDelay: 100,
+  });
   const [currentStep, setCurrentStep] = useState(1);
   const [formData, setFormData] = useState<FormData>({
     storeName: "",
@@ -645,7 +652,7 @@ const StoreSetupWizard = () => {
                   formData.category === cat && styles.categoryTextActive,
                 ]}
               >
-                {cat}
+                {cat.replace(/_/g, ' ')}
               </Text>
             </TouchableOpacity>
           ))}
@@ -926,7 +933,7 @@ const StoreSetupWizard = () => {
         <View style={styles.reviewItem}>
           <Text style={styles.reviewLabel}>Category</Text>
           <Text style={styles.reviewValue}>
-            {formData.category || "Not selected"}
+            {formData.category ? formData.category.replace(/_/g, ' ') : "Not selected"}
           </Text>
         </View>
         <View style={styles.reviewItem}>
@@ -1222,7 +1229,7 @@ const StoreSetupWizard = () => {
   );
 
   // Show loading state while checking auth
-  if (authLoading) {
+  if (displayLoader) {
     return <LoadingScreen message="Loading store setup..." />;
   }
 

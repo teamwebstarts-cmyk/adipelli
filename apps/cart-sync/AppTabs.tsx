@@ -27,10 +27,11 @@ export default function AppTabs() {
   const screenParam = (route.params as any)?.screen;
 
   // Navigate to the correct screen based on params or user role
-  // Since home screen is always rendered now, navigation should work
+  // Store managers go directly to inventory, owners go to home (dashboard)
   useEffect(() => {
     if (!isLoading && user && !hasNavigatedRef.current) {
-      const targetScreen = screenParam || (!isStoreManager ? "home" : "inventory");
+      // Store managers should always start with inventory (unless explicitly navigating elsewhere)
+      const targetScreen = screenParam || (isStoreManager ? "inventory" : "home");
       
       // Small delay to ensure navigator is ready
       const timer = setTimeout(() => {
@@ -49,8 +50,8 @@ export default function AppTabs() {
     }
   }, [isLoading, user, isStoreManager, navigation, screenParam]);
 
-  // Always default to "home" for non-store managers, "inventory" for store managers
-  // Always render "home" screen so navigation works, but BottomBar will hide it for store managers
+  // Store managers start with inventory, owners start with home (dashboard)
+  // Always render "home" screen for compatibility, but initialRoute determines where to start
   const initialRoute = (!isLoading && isStoreManager) ? "inventory" : "home";
 
   return (

@@ -23,6 +23,7 @@ export type RootStackParamList = {
   "sign-up": { emailVerified?: boolean; email?: string } | undefined;
   "email-verification": { email: string };
   "forget-password": undefined;
+  "reset-password": { email: string };
   AppTabs: {
     screen?: keyof AppTabParamList;
     params?: object;

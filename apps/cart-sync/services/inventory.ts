@@ -53,7 +53,11 @@ export class Inventory {
   // Update quantity for a specific product
   async updateQuantity(inventoryId: string, productId: string, quantity: number, operation?: 'set' | 'add' | 'subtract'): Promise<IInventory> {
     this.clearCache();
-    return await apiWithAuth.put(`${this.mountPath}/${inventoryId}/products/${productId}/quantity`, { quantity, operation }) as IInventory;
+    // Suppress global error handling - errors are handled by the component
+    return await apiWithAuth.put(`${this.mountPath}/${inventoryId}/products/${productId}/quantity`, 
+      { quantity, operation },
+      { headers: { 'X-Suppress-Global-Error': 'true' } }
+    ) as IInventory;
   }
 
   // Update status for a specific product

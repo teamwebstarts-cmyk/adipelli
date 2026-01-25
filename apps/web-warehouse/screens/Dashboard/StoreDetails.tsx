@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { storeService } from '../../services/store';
 import { demandService } from '../../services/demand';
 import type { IDemandAnalytics, IProductDemand } from '../../services/demand';
 import type { IStore } from '@adipeli/shared-types/src/store';
+import SectionHeader from '../../components/Header/SectionHeader';
+import { Card } from '../../components/common/Card';
 import { Table, type Column } from '../../components/common/Table';
 import { Loader } from '../../components/common/Loader';
 import { MapPin, ShoppingCart, Package, Store as StoreIcon, TrendingUp, ArrowLeft } from 'lucide-react';
@@ -71,7 +73,7 @@ const StoreDetails: React.FC = () => {
             accessorKey: 'category',
             cell: (row) => (
                 <span className={styles.tag} style={{ background: '#e0f2fe', color: '#0369a1' }}>
-                    {row.category}
+                    {row.category.replace(/_/g, ' ')}
                 </span>
             )
         },

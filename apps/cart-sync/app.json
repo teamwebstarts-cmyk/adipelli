@@ -1,10 +1,10 @@
 {
   "expo": {
-    "name": "nativeAppPoc",
+    "name": "Cart-Sync",
     "slug": "nativeAppPoc",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/cart-sync.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "splash": {
@@ -29,9 +29,12 @@
     ],
     "extra": {
       "googleMapsApiKey": "AIzaSyALAzGyO5yhPn9ycIpZ7mibWfao4Br22oo",
-      "googleClientId": "121760455325-qhscmk8i4isha2mggiegskg2uptm7673.apps.googleusercontent.com"
+      "googleClientId": "237635410193-a73ngt4deocj9dsrlchgvn1cah8eneda.apps.googleusercontent.com",
+      "eas": {
+        "projectId": "073e8edd-0c86-43df-a1c7-e1ada671ec5c"
+      }
     },
-    "scheme": "nativeapppoc",
+    "scheme": "nativeAppPoc",
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
@@ -52,17 +55,10 @@
         "android.permission.READ_MEDIA_IMAGES",
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.RECORD_AUDIO",
-        "android.permission.CAMERA",
-        "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE",
-        "android.permission.READ_MEDIA_IMAGES",
-        "android.permission.ACCESS_FINE_LOCATION",
-        "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.RECORD_AUDIO"
       ],
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
+        "foregroundImage": "./assets/cart-sync.png",
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,

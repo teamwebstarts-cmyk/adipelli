@@ -4,7 +4,7 @@ import { campaignService } from '../../services/campaign';
 import { categoryService } from '../../services/category';
 import { storeService } from '../../services/store';
 import type { IAdCampaign, IBannerConfig } from '@adipeli/shared-types/src/adCampaign';
-import { AUDIENCE } from '@adipeli/shared-types/src/adCampaign';
+import { AUDIENCE, type AdCampaignStatus } from '@adipeli/shared-types/src/adCampaign';
 import toast from 'react-hot-toast';
 import styles from './CampaignForm.module.css';
 import { session } from '../../services/sessionManager';
@@ -113,7 +113,7 @@ const CampaignForm: React.FC = () => {
             // Load Product Categories
             const categories = await categoryService.getAll();
             if (Array.isArray(categories)) {
-                setAvailableCategories(categories.map((c: any) => ({ value: c.name, label: c.name })));
+                setAvailableCategories(categories.map((c: any) => ({ value: c.name, label: c.name.replace(/_/g, ' ') })));
             } else {
                 setAvailableCategories([]);
             }
@@ -359,12 +359,12 @@ const CampaignForm: React.FC = () => {
                 return;
             }
 
-            let updatedForm = {
+            let updatedForm: Partial<IAdCampaign> & { creatorId?: string; conversionUrl?: string } = {
                 ...form,
                 creatorId: currentUser._id,
                 startAt: form.startAt ? form.startAt : undefined,
                 endAt: form.endAt ? form.endAt : undefined,
-                status: 'pending_approval' as const,
+                status: 'pending_approval' as AdCampaignStatus,
             };
 
             // Remove empty strings

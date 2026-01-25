@@ -20,6 +20,7 @@ import { IPurchase, PurchaseStatus } from '@adipeli/shared-types/src/purchase';
 import { useAuth } from '../../hooks/useAuth';
 import { InlineLoader } from '../../components/LoadingIndicator';
 import { LoadingScreen } from '../../components/LoadingScreen';
+import { useSmoothLoader } from '../../hooks/useSmoothLoader';
 import { Package } from 'lucide-react-native';
 import { useFeedback } from '../../components/FeedbackSystem';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
@@ -70,12 +71,20 @@ export default function PurchaseHistory() {
   const [purchases, setPurchases] = useState<IPurchase[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
+
+  // Use smooth loader to prevent flickering
+  const displayLoader = useSmoothLoader(authLoading || isInitialLoading, {
+    minDisplayDuration: 300,
+    showDelay: 150,
+  });
 
   // Fetch purchases from backend
-  const fetchPurchases = useCallback(async (isRefresh: boolean = false) => {
+  const fetchPurchases = useCallback(async (isRefresh: boolean = false, isInitial: boolean = false) => {
     if (!store?._id) {
       setPurchases([]);
       setIsLoading(false);
+      setIsInitialLoading(false);
       if (isRefresh) {
         setIsRefreshing(false);
       }
@@ -87,6 +96,10 @@ export default function PurchaseHistory() {
         setIsRefreshing(true);
       } else {
         setIsLoading(true);
+        // Only set initial loading on first fetch
+        if (isInitial) {
+          setIsInitialLoading(true);
+        }
       }
       
       const fetchedPurchases = await purchaseService.find({ storeId: store._id });
@@ -98,11 +111,12 @@ export default function PurchaseHistory() {
       setPurchases([]);
     } finally {
       setIsLoading(false);
+      setIsInitialLoading(false);
       if (isRefresh) {
         setIsRefreshing(false);
       }
     }
-  }, [store?._id]);
+  }, [store?._id, feedback]);
 
   // Pull-to-refresh handler
   const onRefresh = useCallback(() => {
@@ -114,13 +128,15 @@ export default function PurchaseHistory() {
     if (!authLoading && !store?._id) {
       setPurchases([]);
       setIsLoading(false);
+      setIsInitialLoading(false);
     }
   }, [store?._id, authLoading]);
 
   const hasLoadedDataRef = useRef(false);
   const lastStoreIdRef = useRef<string | null>(null);
+  const isInitialFetchRef = useRef(true);
 
-  // Fetch purchases asynchronously when screen is focused (only if needed)
+  // Fetch purchases immediately when screen is focused (only if needed)
   useFocusEffect(
     useCallback(() => {
       if (authLoading) {
@@ -131,16 +147,21 @@ export default function PurchaseHistory() {
       
       // Only fetch if store changed or data hasn't been loaded yet
       if (currentStoreId && (currentStoreId !== lastStoreIdRef.current || !hasLoadedDataRef.current)) {
+        // Reset initial fetch flag if store changed
+        if (currentStoreId !== lastStoreIdRef.current) {
+          isInitialFetchRef.current = true;
+        }
         lastStoreIdRef.current = currentStoreId;
-        // UI loads first, then fetch data asynchronously
-        requestAnimationFrame(() => {
-          fetchPurchases();
-          hasLoadedDataRef.current = true;
-        });
+        const isInitial = isInitialFetchRef.current;
+        isInitialFetchRef.current = false;
+        // Fetch immediately to prevent blank screen
+        fetchPurchases(false, isInitial);
+        hasLoadedDataRef.current = true;
       } else if (!currentStoreId) {
         // If no store, show empty state (no loading) only after auth is loaded
         setPurchases([]);
         setIsLoading(false);
+        setIsInitialLoading(false);
       }
     }, [store?._id, fetchPurchases, authLoading])
   );
@@ -246,8 +267,8 @@ export default function PurchaseHistory() {
     );
   }, [fetchPurchases]);
 
-  // Loading state - show loader while auth is loading
-  if (authLoading) {
+  // Loading state - show loader while auth is loading or initial data is being fetched
+  if (displayLoader) {
     return <LoadingScreen message="Loading purchase history..." />;
   }
 
@@ -358,10 +379,12 @@ export default function PurchaseHistory() {
         </ScrollView>
 
         {/* Purchase List */}
-        <View style={styles.listHeader}>
-          <Text style={styles.listTitle}>Recent Transactions</Text>
-          <Text style={styles.listCount}>{filteredPurchases.length} purchases</Text>
-        </View>
+        {filteredPurchases.length > 0 && (
+          <View style={styles.listHeader}>
+            <Text style={styles.listTitle}>Recent Transactions</Text>
+            <Text style={styles.listCount}>{filteredPurchases.length} purchases</Text>
+          </View>
+        )}
 
         {filteredPurchases.length === 0 ? (
           <View style={styles.emptyContainer}>
@@ -434,15 +457,6 @@ export default function PurchaseHistory() {
                         >
                           <Ionicons name="trash-outline" size={20} color="#EF4444" />
                         </TouchableOpacity>
-                        <View style={[
-                          styles.statusBadge,
-                          { backgroundColor: displayStatus === 'completed' ? '#D1FAE5' : '#FEF3C7' }
-                        ]}>
-                          <View style={[
-                            styles.statusDot,
-                            { backgroundColor: displayStatus === 'completed' ? '#10B981' : '#F59E0B' }
-                          ]} />
-                        </View>
                       </View>
                     </View>
 
@@ -456,11 +470,11 @@ export default function PurchaseHistory() {
                             <Text style={styles.infoValue}>{itemCount} Items</Text>
                           </View>
                         </View>
-                        <View style={styles.infoDivider} />
+                        {/* <View style={styles.infoDivider} />
                         <View style={styles.infoItem}>
                           <Text style={styles.infoLabel}>Total Amount</Text>
                           <Text style={styles.amountText}>{formatCurrency(totalAmount)}</Text>
-                        </View>
+                        </View> */}
                       </View>
                     </View>
 
@@ -520,7 +534,7 @@ export default function PurchaseHistory() {
                       <Text style={styles.modalInfoValue}>{formatTime(selectedPurchase.createdAt)}</Text>
                     </View>
                   </View>
-                  <View style={styles.modalInfoCard}>
+                  {/* <View style={styles.modalInfoCard}>
                     <Ionicons name="cash" size={20} color="#10B981" />
                     <View>
                       <Text style={styles.modalInfoLabel}>Total</Text>
@@ -528,7 +542,7 @@ export default function PurchaseHistory() {
                         {formatCurrency(selectedPurchase.totals?.grandTotal)}
                       </Text>
                     </View>
-                  </View>
+                  </View> */}
                 </View>
 
                 {/* Status and Payment Info */}
@@ -584,12 +598,12 @@ export default function PurchaseHistory() {
                           <Text style={styles.productSku}>SKU: {item.snapshot.sku}</Text>
                         )}
                       </View>
-                      <View style={styles.productPriceContainer}>
+                      {/* <View style={styles.productPriceContainer}>
                         <Text style={styles.productPrice}>{formatCurrency(item.totalPrice)}</Text>
                         <Text style={styles.productUnitPrice}>
                           @{formatCurrency(item.unitPrice)} each
                         </Text>
-                      </View>
+                      </View> */}
                     </View>
                   ))}
                 </ScrollView>

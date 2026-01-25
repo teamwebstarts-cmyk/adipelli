@@ -68,6 +68,9 @@ export function makeApi(
         return response.data;
       },
       async (error: AxiosError) => {
+        // Check if global error handling is suppressed for this request
+        const suppressGlobalError = error.config?.headers?.['X-Suppress-Global-Error'] === 'true';
+        
         if (error.response) {
           const status = error.response.status;
           const isSessionEndpoint = error.config?.url?.includes("/session");
@@ -101,15 +104,21 @@ export function makeApi(
                 }
               }
             }
-            // Show toast message for 401 errors
-            handleApiError(error, true);
+            // Show toast message for 401 errors (unless suppressed)
+            if (!suppressGlobalError) {
+              handleApiError(error, true);
+            }
           } else {
-            // Handle all other errors (403, 404, 500, etc.) - show toast for all
-            handleApiError(error, true);
+            // Handle all other errors (403, 404, 500, etc.) - show toast for all (unless suppressed)
+            if (!suppressGlobalError) {
+              handleApiError(error, true);
+            }
           }
         } else {
-          // Handle network errors (no response)
-          handleApiError(error, true);
+          // Handle network errors (no response) - unless suppressed
+          if (!suppressGlobalError) {
+            handleApiError(error, true);
+          }
         }
 
         return Promise.reject(error);

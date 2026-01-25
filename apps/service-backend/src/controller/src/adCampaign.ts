@@ -266,9 +266,8 @@ const getActive = async (req: Request) => {
 
   const now = new Date();
 
-  // Build filter for active campaigns
-  const filter: any = {
-    status: "running",
+  // Build filter for active campaigns - date filtering
+  const dateFilter = {
     $or: [
       { startAt: { $lte: now }, endAt: { $gte: now } },
       { startAt: { $lte: now }, endAt: null },
@@ -277,16 +276,30 @@ const getActive = async (req: Request) => {
     ]
   };
 
+  // Build filter for active campaigns
+  const filter: any = {
+    status: "running",
+    ...dateFilter
+  };
+
   // Add targeting filters
+  // For array fields, direct assignment works - MongoDB will match if array contains the value
   if (audience) {
-    filter.$or = [
-      { "target.audience": audience },
-      { "target.audience": "both" }
-    ];
+    // Check if target.audience array contains the requested audience or "both"
+    filter["target.audience"] = { $in: [audience, "both"] };
   }
-  if (region) filter["target.regions"] = region;
-  if (category) filter["target.categories"] = category;
-  if (storeType) filter["target.storeTypes"] = storeType;
+  if (region) {
+    // MongoDB will match if target.regions array contains this region
+    filter["target.regions"] = region;
+  }
+  if (category) {
+    // MongoDB will match if target.categories array contains this category
+    filter["target.categories"] = category;
+  }
+  if (storeType) {
+    // MongoDB will match if target.storeTypes array contains this storeType
+    filter["target.storeTypes"] = storeType;
+  }
 
   const activeAdCampaigns = await AdCampaign.find(filter)
     .populate('creatorId', 'name email')

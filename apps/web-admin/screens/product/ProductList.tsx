@@ -3,11 +3,13 @@ import { Pagination } from '../../components/common/Pagination';
 import SectionHeader from '../../components/Header/SectionHeader';
 import { Card } from '../../components/common/Card';
 import { Table, type Column } from '../../components/common/Table';
+import { Modal } from '../../components/common/Modal';
 import { Button } from '../../components/common/Button';
 import { Input } from '../../components/common/Input';
 import { SearchableSelect } from '../../components/common/SearchableSelect/SearchableSelect';
 import { Loader } from '../../components/Loader/Loader';
-import { Edit2, Search, Package } from 'lucide-react';
+import { Edit2, Search, Package, Trash2 } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { Toggle } from '../../components/common/Toggle';
 import { productService } from '../../services/product';
 import { categoryService } from '../../services/category';
@@ -22,34 +24,50 @@ const ProductList: React.FC = () => {
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
     const [filterCategory, setFilterCategory] = useState<string>('ALL');
+    const [showDeleteConfirm, setShowDeleteConfirm] = useState<string | null>(null);
     const [pageSize, setPageSize] = useState(10);
     const [currentPage, setCurrentPage] = useState(1);
 
+    const fetchData = async () => {
+        try {
+            setLoading(true);
+            const [productsData, categoriesData] = await Promise.all([
+                productService.find(),
+                categoryService.find()
+            ]);
+            setProducts(productsData);
+
+            // Merge categories from products and system
+            const productCats = new Set(productsData.map(p => p.category).filter(Boolean));
+            const systemCats = new Set(categoriesData.map((c: any) => c.name).filter(Boolean));
+            const combined = Array.from(new Set([...productCats, ...systemCats])).sort();
+
+            setCategories(combined.map(c => ({ value: c, label: c })));
+
+        } catch (error) {
+            console.error("Failed to fetch data", error);
+            toast.error("Failed to fetch products");
+        } finally {
+            setLoading(false);
+        }
+    };
+
     useEffect(() => {
-        const loadData = async () => {
-            try {
-                setLoading(true);
-                const [productsData, categoriesData] = await Promise.all([
-                    productService.find(),
-                    categoryService.find()
-                ]);
-                setProducts(productsData);
-
-                // Merge categories from products and system
-                const productCats = new Set(productsData.map(p => p.category).filter(Boolean));
-                const systemCats = new Set(categoriesData.map((c: any) => c.name).filter(Boolean));
-                const combined = Array.from(new Set([...productCats, ...systemCats])).sort();
-
-                setCategories(combined.map(c => ({ value: c, label: c })));
-
-            } catch (error) {
-                console.error("Failed to fetch data", error);
-            } finally {
-                setLoading(false);
-            }
-        };
-        loadData();
+        fetchData();
     }, []);
+
+    const handleDelete = async () => {
+        if (!showDeleteConfirm) return;
+        try {
+            await productService.remove(showDeleteConfirm);
+            await fetchData();
+            setShowDeleteConfirm(null);
+            toast.success("Product deleted successfully");
+        } catch (err) {
+            console.error("Delete failed", err);
+            toast.error("Failed to delete product");
+        }
+    };
 
     const filteredProducts = useMemo(() => {
         return products.filter(p => {
@@ -119,13 +137,20 @@ const ProductList: React.FC = () => {
         {
             header: 'Actions',
             cell: (row) => (
-                <div className={styles.actionCell}>
+                <div className={styles.actionCell} style={{ display: 'flex', gap: '8px' }}>
                     <Button size="sm" variant="ghost" icon={<Edit2 size={16} />} onClick={(e) => {
                         e.stopPropagation();
                         // Use _id || id fallback just like CategoryList
                         const pid = row._id || (row as any).id;
                         navigate(`/product/edit/${pid}`);
                     }} />
+                    <Button variant="outline" size="sm" style={{ color: '#ef4444', borderColor: '#fee2e2' }} onClick={(e) => {
+                        e.stopPropagation();
+                        const pid = row._id || (row as any).id;
+                        setShowDeleteConfirm(pid);
+                    }}>
+                        <Trash2 size={14} />
+                    </Button>
                 </div>
             )
         }
@@ -184,6 +209,20 @@ const ProductList: React.FC = () => {
 
 
 
+            <Modal
+                isOpen={!!showDeleteConfirm}
+                onClose={() => setShowDeleteConfirm(null)}
+                title="Delete Product"
+                size="sm"
+            >
+                <div style={{ padding: '0 0 10px 0' }}>
+                    <p style={{ fontSize: '14px', color: '#4b5563', marginBottom: '20px' }}>Are you sure you want to delete this product? This action cannot be undone.</p>
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                        <Button variant="ghost" onClick={() => setShowDeleteConfirm(null)}>Cancel</Button>
+                        <Button variant="primary" style={{ background: '#ef4444', borderColor: '#ef4444' }} onClick={handleDelete}>Delete</Button>
+                    </div>
+                </div>
+            </Modal>
         </div>
     );
 };

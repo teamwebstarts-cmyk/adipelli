@@ -336,76 +336,78 @@ export default function ProductAvailabilityScreen() {
                             </Text>
                         </View>
                     ) : !loading && location ? (
-                        availability.map((store, idx) => {
-                            const storeStock = Number(store.quantity ?? 0);
-                            const isStoreInStock = storeStock > 0;
+                        <>
+                            {availability.map((store, idx) => {
+                                const storeStock = Number(store.quantity ?? 0);
+                                const isStoreInStock = storeStock > 0;
 
-                            return (
-                                <TouchableOpacity
-                                    key={`${store.stationId || 'store'}-${idx}`}
-                                    style={styles.storeCard}
-                                    onPress={() => {
-                                        if (store.stationId) {
-                                            navigation.navigate("product-details", {
-                                                productId: productId,
-                                                stationId: store.stationId
-                                            });
-                                        }
-                                    }}
-                                    activeOpacity={0.7}
-                                >
-                                    <View style={styles.storeIconBox}>
-                                        <Store size={24} color="#7C3AED" strokeWidth={2} />
-                                    </View>
-                                    <View style={styles.storeInfoColumn}>
-                                        <View style={styles.storeHeaderRow}>
-                                            <Text style={styles.storeNameValue} numberOfLines={1}>
-                                                {store.stationName || "Unknown Store"}
-                                            </Text>
-                                            <View style={[
-                                                styles.stockBadge,
-                                                isStoreInStock ? styles.stockBadgeAvailable : styles.stockBadgeOut
-                                            ]}>
-                                                {isStoreInStock ? (
-                                                    <CheckCircle2 size={14} color="#10B981" />
-                                                ) : (
-                                                    <XCircle size={14} color="#EF4444" />
-                                                )}
-                                                <Text style={[
-                                                    styles.stockText,
-                                                    isStoreInStock ? styles.stockAvailable : styles.stockOut
-                                                ]}>
-                                                    {isStoreInStock ? "In Stock" : "Out of Stock"}
+                                return (
+                                    <TouchableOpacity
+                                        key={`${store.stationId || 'store'}-${idx}`}
+                                        style={styles.storeCard}
+                                        onPress={() => {
+                                            if (store.stationId) {
+                                                navigation.navigate("product-details", {
+                                                    productId: productId,
+                                                    stationId: store.stationId
+                                                });
+                                            }
+                                        }}
+                                        activeOpacity={0.7}
+                                    >
+                                        <View style={styles.storeIconBox}>
+                                            <Store size={24} color="#7C3AED" strokeWidth={2} />
+                                        </View>
+                                        <View style={styles.storeInfoColumn}>
+                                            <View style={styles.storeHeaderRow}>
+                                                <Text style={styles.storeNameValue} numberOfLines={1}>
+                                                    {store.stationName || "Unknown Store"}
                                                 </Text>
+                                                <View style={[
+                                                    styles.stockBadge,
+                                                    isStoreInStock ? styles.stockBadgeAvailable : styles.stockBadgeOut
+                                                ]}>
+                                                    {isStoreInStock ? (
+                                                        <CheckCircle2 size={14} color="#10B981" />
+                                                    ) : (
+                                                        <XCircle size={14} color="#EF4444" />
+                                                    )}
+                                                    <Text style={[
+                                                        styles.stockText,
+                                                        isStoreInStock ? styles.stockAvailable : styles.stockOut
+                                                    ]}>
+                                                        {isStoreInStock ? "In Stock" : "Out of Stock"}
+                                                    </Text>
+                                                </View>
+                                            </View>
+
+                                            <View style={styles.storeMeta}>
+                                                {storeStock > 0 && (
+                                                    <View style={styles.metaBadge}>
+                                                        <Box size={14} color="#0284C7" />
+                                                        <Text style={styles.metaBadgeText}>{storeStock} units</Text>
+                                                    </View>
+                                                )}
+                                                {store.distance && (
+                                                    <View style={styles.metaBadge}>
+                                                        <MapPin size={14} color="#64748B" />
+                                                        <Text style={styles.metaBadgeText}>{store.distance}</Text>
+                                                    </View>
+                                                )}
+                                                {store.time && (
+                                                    <View style={styles.metaBadge}>
+                                                        <Clock size={14} color="#64748B" />
+                                                        <Text style={styles.metaBadgeText}>{store.time}</Text>
+                                                    </View>
+                                                )}
                                             </View>
                                         </View>
-
-                                        <View style={styles.storeMeta}>
-                                            {storeStock > 0 && (
-                                                <View style={styles.metaBadge}>
-                                                    <Box size={14} color="#0284C7" />
-                                                    <Text style={styles.metaBadgeText}>{storeStock} units</Text>
-                                                </View>
-                                            )}
-                                            {store.distance && (
-                                                <View style={styles.metaBadge}>
-                                                    <MapPin size={14} color="#64748B" />
-                                                    <Text style={styles.metaBadgeText}>{store.distance}</Text>
-                                                </View>
-                                            )}
-                                            {store.time && (
-                                                <View style={styles.metaBadge}>
-                                                    <Clock size={14} color="#64748B" />
-                                                    <Text style={styles.metaBadgeText}>{store.time}</Text>
-                                                </View>
-                                            )}
-                                        </View>
-                                    </View>
-                                    <ArrowRight size={20} color="#CBD5E1" />
-                                </TouchableOpacity>
-                            );
-                        })
-                    )}
+                                        <ArrowRight size={20} color="#CBD5E1" />
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </>
+                    ) : null}
                 </ScrollView>
             </Animated.View>
         </View>

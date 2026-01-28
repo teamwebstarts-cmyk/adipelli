@@ -217,15 +217,15 @@ export default function LocationSelectScreen() {
 
     // Render Suggestion Item
     const renderSuggestion = ({ item }: { item: LocationSuggestion }) => (
-        <TouchableOpacity style={styles.actionItem} onPress={() => handleSelectSuggestion(item)}>
-            <View style={styles.actionIconBox}>
-                <MaterialCommunityIcons name="map-marker-outline" size={22} color="#64748B" />
+        <TouchableOpacity style={styles.suggestionCard} onPress={() => handleSelectSuggestion(item)}>
+            <View style={styles.suggestionIconContainer}>
+                <MaterialCommunityIcons name="map-marker-outline" size={20} color="#7C3AED" />
             </View>
-            <View style={styles.actionContent}>
-                <Text style={styles.actionTitle} numberOfLines={1}>{item.description}</Text>
-                <Text style={styles.actionSubtitle} numberOfLines={1}>Global Search</Text>
+            <View style={styles.suggestionContent}>
+                <Text style={styles.suggestionTitle} numberOfLines={1}>{item.description}</Text>
+                <Text style={styles.suggestionSubtitle} numberOfLines={1}>Search result</Text>
             </View>
-            <Feather name="arrow-up-left" size={20} color="#CBD5E1" />
+            <Feather name="chevron-right" size={18} color="#CBD5E1" />
         </TouchableOpacity>
     );
 
@@ -240,13 +240,27 @@ export default function LocationSelectScreen() {
                 colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
-                style={styles.header}
+                style={styles.headerGradient}
             >
-                <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-                    <Feather name="chevron-left" size={28} color="#FFFFFF" />
-                </TouchableOpacity>
-                <View style={styles.headerTitleContainer}>
-                    <Text style={styles.headerTitle}>Select a location</Text>
+                <View style={styles.navBar}>
+                    <TouchableOpacity 
+                        onPress={() => navigation.goBack()} 
+                        style={styles.backButton}
+                        activeOpacity={0.7}
+                    >
+                        <View style={styles.backButtonCircle}>
+                            <Feather name="arrow-left" size={20} color="#7C3AED" />
+                        </View>
+                    </TouchableOpacity>
+                    <View style={styles.headerTitleContainer}>
+                        <View style={styles.headerIconContainer}>
+                            <MaterialCommunityIcons name="map-marker" size={22} color="#FFFFFF" />
+                        </View>
+                        <View style={styles.headerTextContainer}>
+                            <Text style={styles.headerTitle}>Select Location</Text>
+                            <Text style={styles.headerSubtitle}>Choose your location</Text>
+                        </View>
+                    </View>
                 </View>
             </LinearGradient>
 
@@ -272,79 +286,117 @@ export default function LocationSelectScreen() {
 
             {/* Content: Either Suggestions OR Default View */}
             {searchQuery.length > 0 ? (
-                <View style={{ flex: 1, paddingHorizontal: 16 }}>
+                <View style={styles.searchResultsContainer}>
                     {isSearching && (
-                        <ActivityIndicator size="small" color="#7C3AED" style={{ marginTop: 20 }} />
+                        <View style={styles.loadingContainer}>
+                            <ActivityIndicator size="small" color="#7C3AED" />
+                            <Text style={styles.loadingText}>Searching...</Text>
+                        </View>
+                    )}
+                    {!isSearching && suggestions.length === 0 && searchQuery.trim().length > 2 && (
+                        <View style={styles.emptyState}>
+                            <MaterialCommunityIcons name="map-marker-off-outline" size={48} color="#CBD5E1" />
+                            <Text style={styles.emptyStateText}>No locations found</Text>
+                            <Text style={styles.emptyStateSubtext}>Try a different search term</Text>
+                        </View>
                     )}
                     <FlatList
                         data={suggestions}
                         keyExtractor={(item) => item.placeId}
                         renderItem={renderSuggestion}
                         keyboardShouldPersistTaps="always"
+                        contentContainerStyle={styles.suggestionsList}
+                        showsVerticalScrollIndicator={false}
                     />
                 </View>
             ) : (
-                <ScrollView contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-                    {/* Actions */}
+                <ScrollView 
+                    contentContainerStyle={styles.scrollContent} 
+                    keyboardShouldPersistTaps="handled"
+                    showsVerticalScrollIndicator={false}
+                >
+                    {/* Quick Actions */}
                     <View style={styles.actionGroup}>
-                        <TouchableOpacity style={styles.actionItem} onPress={handleUseCurrentLocation} disabled={loading}>
-                            <View style={styles.actionIconBox}>
+                        <TouchableOpacity 
+                            style={styles.actionCard} 
+                            onPress={handleUseCurrentLocation} 
+                            disabled={loading}
+                            activeOpacity={0.7}
+                        >
+                            <View style={styles.actionIconContainer}>
                                 {loading ? (
                                     <ActivityIndicator size="small" color="#7C3AED" />
                                 ) : (
-                                    <MaterialCommunityIcons name="crosshairs-gps" size={22} color="#7C3AED" />
+                                    <MaterialCommunityIcons name="crosshairs-gps" size={24} color="#7C3AED" />
                                 )}
                             </View>
                             <View style={styles.actionContent}>
-                                <Text style={[styles.actionTitle, styles.textGreen]}>Use current location</Text>
-                                <Text style={styles.actionSubtitle}>{currentLocationText}</Text>
+                                <Text style={styles.actionTitle}>Use current location</Text>
+                                <Text style={styles.actionSubtitle} numberOfLines={1}>{currentLocationText}</Text>
                             </View>
                             <Feather name="chevron-right" size={20} color="#CBD5E1" />
                         </TouchableOpacity>
 
-                        <TouchableOpacity style={styles.actionItem} onPress={handleAddAddress}>
-                            <View style={styles.actionIconBox}>
-                                <Feather name="map" size={22} color="#7C3AED" />
+                        <TouchableOpacity 
+                            style={styles.actionCard} 
+                            onPress={handleAddAddress}
+                            activeOpacity={0.7}
+                        >
+                            <View style={styles.actionIconContainer}>
+                                <Feather name="map" size={24} color="#7C3AED" />
                             </View>
                             <View style={styles.actionContent}>
-                                <Text style={[styles.actionTitle, styles.textGreen]}>Select Location on Map</Text>
+                                <Text style={styles.actionTitle}>Select on map</Text>
+                                <Text style={styles.actionSubtitle}>Choose location manually</Text>
                             </View>
                             <Feather name="chevron-right" size={20} color="#CBD5E1" />
                         </TouchableOpacity>
                     </View>
 
-
-
                     {/* Recent Locations */}
-                    <View style={styles.sectionHeader}>
-                        <View style={styles.sectionLine} />
-                        <Text style={styles.sectionTitle}>RECENT LOCATIONS</Text>
-                        <View style={styles.sectionLine} />
-                    </View>
-
-                    <View style={styles.addressList}>
-                        {recentLocations.map((addr) => (
-                            <View key={addr.id} style={styles.addressCard}>
-                                <TouchableOpacity style={{ flex: 1, flexDirection: 'row' }} onPress={() => handleSelectAddress(addr)}>
-                                    <View style={styles.recentIcon}>
-                                        <Feather name="clock" size={20} color="#64748B" />
-                                    </View>
-                                    <View style={styles.recentContent}>
-                                        <Text style={styles.recentTitle}>{addr.label || "Recent Location"}</Text>
-                                        <Text style={styles.recentDistance}>
-                                            {/* Distance calc/mock */}
-                                        </Text>
-                                        <Text style={styles.recentSub} numberOfLines={1}>{addr.address}</Text>
-                                    </View>
-                                </TouchableOpacity>
-
-                                <TouchableOpacity style={{ padding: 10 }} onPress={() => handleRemoveRecent(addr.id)}>
-                                    <Feather name="x" size={16} color="#94A3B8" />
-                                </TouchableOpacity>
+                    {recentLocations.length > 0 && (
+                        <>
+                            <View style={styles.sectionHeader}>
+                                <Text style={styles.sectionTitle}>Recent Locations</Text>
                             </View>
-                        ))}
-                    </View>
 
+                            <View style={styles.addressList}>
+                                {recentLocations.map((addr) => (
+                                    <TouchableOpacity 
+                                        key={addr.id} 
+                                        style={styles.addressCard}
+                                        onPress={() => handleSelectAddress(addr)}
+                                        activeOpacity={0.7}
+                                    >
+                                        <View style={styles.recentIconContainer}>
+                                            <Feather name="clock" size={18} color="#7C3AED" />
+                                        </View>
+                                        <View style={styles.recentContent}>
+                                            <Text style={styles.recentTitle}>{addr.label || "Recent Location"}</Text>
+                                            <Text style={styles.recentSub} numberOfLines={2}>{addr.address}</Text>
+                                        </View>
+                                        <TouchableOpacity 
+                                            style={styles.removeButton}
+                                            onPress={(e) => {
+                                                e.stopPropagation();
+                                                handleRemoveRecent(addr.id);
+                                            }}
+                                        >
+                                            <Feather name="x" size={16} color="#94A3B8" />
+                                        </TouchableOpacity>
+                                    </TouchableOpacity>
+                                ))}
+                            </View>
+                        </>
+                    )}
+
+                    {!loading && recentLocations.length === 0 && (
+                        <View style={styles.emptyState}>
+                            <MaterialCommunityIcons name="clock-outline" size={48} color="#CBD5E1" />
+                            <Text style={styles.emptyStateText}>No recent locations</Text>
+                            <Text style={styles.emptyStateSubtext}>Your recent locations will appear here</Text>
+                        </View>
+                    )}
                 </ScrollView>
             )}
         </View>

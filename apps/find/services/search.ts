@@ -214,6 +214,26 @@ export class Search {
     }
   }
 
+  async removeHistoryItem(id: string) {
+    try {
+      const res = await apiWithAuth.delete(`${this.mountPath}/history/${id}`);
+      return res?.data ?? res;
+    } catch (err) {
+      console.warn("[SearchService] removeHistoryItem failed", err);
+      return null;
+    }
+  }
+
+  async clearHistory() {
+    try {
+      const res = await apiWithAuth.delete(`${this.mountPath}/history`);
+      return res?.data ?? res;
+    } catch (err) {
+      console.warn("[SearchService] clearHistory failed", err);
+      return null;
+    }
+  }
+
   clearCache() {
     const cache = (this.mfind as any).cache;
     if (cache && typeof cache.clear === "function") cache.clear();

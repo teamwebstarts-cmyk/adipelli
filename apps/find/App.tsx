@@ -1,5 +1,8 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { useEffect, useState } from "react";
+import { View, ActivityIndicator } from 'react-native';
 
 import Onboarding from "./screens/Onboarding";
 import AppTabs from "./AppTabs";
@@ -11,17 +14,48 @@ import SignUp from "./screens/Auth/SignUp";
 import ProductDetailsScreen from "./screens/Product";
 import StattionProfile from "./screens/StattionProfile";
 import FavoritesScreen from "./screens/Favorites";
+import SearchScreen from "./screens/SearchScreen";
+import ProductAvailabilityScreen from "./screens/ProductAvailability";
+import LocationSelectScreen from "./screens/Location/LocationSelectScreen";
+import MapLocationScreen from "./screens/Location/MapLocationScreen";
+import NavigationScreen from "./screens/Location/NavigationScreen";
 
 const Stack = createNativeStackNavigator();
 
 export default function App() {
+  const [isReady, setIsReady] = useState(false);
+  const [initialRoute, setInitialRoute] = useState("Onboarding");
   const isLoggedIn = false; // later dynamic (AsyncStorage/JWT/check API)
+
+  useEffect(() => {
+    const checkOnboarding = async () => {
+      try {
+        const hasSeen = await AsyncStorage.getItem("hasSeenOnboarding");
+        if (hasSeen === "true") {
+          setInitialRoute("sign-in");
+        }
+      } catch (e) {
+        console.error("Failed to load onboarding status", e);
+      } finally {
+        setIsReady(true);
+      }
+    };
+    checkOnboarding();
+  }, []);
+
+  if (!isReady) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+        <ActivityIndicator size="large" color="#7C3AED" />
+      </View>
+    );
+  }
 
   return (
     <NavigationContainer>
       <Stack.Navigator
         screenOptions={{ headerShown: false }}
-        initialRouteName={isLoggedIn ? "AppTabs" : "Onboarding"}
+        initialRouteName={isLoggedIn ? "AppTabs" : initialRoute}
       >
         <Stack.Screen name="Onboarding" component={Onboarding} />
         <Stack.Screen name="sign-in" component={SignIn} />
@@ -35,6 +69,13 @@ export default function App() {
         <Stack.Screen name="station-profile" component={StattionProfile} />
         <Stack.Screen name="product-details" component={ProductDetailsScreen} />
         <Stack.Screen name="favorites" component={FavoritesScreen} />
+        <Stack.Screen name="product-availability" component={ProductAvailabilityScreen} />
+        <Stack.Screen name="location-select" component={LocationSelectScreen} />
+        <Stack.Screen name="map-location" component={MapLocationScreen} />
+        <Stack.Screen name="navigation-screen" component={NavigationScreen} />
+        <Stack.Screen name="search-screen" component={SearchScreen}
+          options={{ animation: 'fade_from_bottom' }}
+        />
 
       </Stack.Navigator>
     </NavigationContainer>

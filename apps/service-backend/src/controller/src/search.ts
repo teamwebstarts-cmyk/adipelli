@@ -5,11 +5,11 @@ import { Types } from "mongoose";
 import Authenticator from "../../middleware/src/authenticator";
 import passport from "passport";
 
-import { 
-  googleMapsService, 
-  DistanceMatrixResult, 
-  LatLng 
-} from "./googleMaps"; 
+import {
+  googleMapsService,
+  DistanceMatrixResult,
+  LatLng
+} from "./googleMaps";
 
 const router = express.Router();
 
@@ -42,18 +42,18 @@ const extractCoords = (store: any): LatLng | null => {
 
 // RELAXED MATCHER (Distance Only ~5km)
 const matchGooglePlacesToMongoStores = (googlePlaces: any[], mongoStores: any[]) => {
-  const matchedStoreIds: string[] = []; 
+  const matchedStoreIds: string[] = [];
   const placeMap = new Map<string, any>();
   const DISTANCE_THRESHOLD = 0.05; // ~5.5 km buffer for test data
 
   for (const ms of mongoStores) {
     const coords = extractCoords(ms);
-    if(!coords) continue;
+    if (!coords) continue;
 
     const bestMatch = googlePlaces.find(gp => {
-        const latDiff = Math.abs(coords.lat - gp.lat);
-        const lngDiff = Math.abs(coords.lng - gp.lng);
-        return latDiff < DISTANCE_THRESHOLD && lngDiff < DISTANCE_THRESHOLD;
+      const latDiff = Math.abs(coords.lat - gp.lat);
+      const lngDiff = Math.abs(coords.lng - gp.lng);
+      return latDiff < DISTANCE_THRESHOLD && lngDiff < DISTANCE_THRESHOLD;
     });
 
     if (bestMatch) {
@@ -72,7 +72,7 @@ const matchGooglePlacesToMongoStores = (googlePlaces: any[], mongoStores: any[])
 export const getSuggestions = async (req: Request) => {
   const models = ensureModels(req);
   const Product = models.product;
-  const Store = models.store; 
+  const Store = models.store;
   const Inventory = models.inventory;
 
   const q = (req.query.q as string) || "";
@@ -96,7 +96,7 @@ export const getSuggestions = async (req: Request) => {
         .sort({ createdAt: -1 })
         .limit(10)
         .lean();
-        console.log("recent" , recent);
+      console.log("recent", recent);
 
       return { historyFirst: recent, products: [], stations: [] };
     }
@@ -242,32 +242,32 @@ export const getSuggestions = async (req: Request) => {
 
     const availableProductIds = new Set<string>();
 
-(inventoryMatches as any[]).forEach((inv: any) => {
-  (inv.products as any[]).forEach((p: any) => {
-    if (
-      matchedProductIds.find(
-        (mp: any) => mp.toString() === p.productId.toString()
-      )
-    ) {
-      availableProductIds.add(p.productId.toString());
-    }
-  });
-});
+    (inventoryMatches as any[]).forEach((inv: any) => {
+      (inv.products as any[]).forEach((p: any) => {
+        if (
+          matchedProductIds.find(
+            (mp: any) => mp.toString() === p.productId.toString()
+          )
+        ) {
+          availableProductIds.add(p.productId.toString());
+        }
+      });
+    });
 
     productResults = matchedProducts
-  .filter((p: any, index: number, arr: any[]) => {
-    return arr.findIndex(
-      (x: any) => x._id.toString() === p._id.toString()
-    ) === index;
-  })
-  .filter((p: any) => availableProductIds.has(p._id.toString()))
-  .slice(0, limit)
-  .map((p: any) => ({
-    id: p._id,
-    name: p.name,
-    category: p.category,
-    image: p.images?.[0] || null
-  }));
+      .filter((p: any, index: number, arr: any[]) => {
+        return arr.findIndex(
+          (x: any) => x._id.toString() === p._id.toString()
+        ) === index;
+      })
+      .filter((p: any) => availableProductIds.has(p._id.toString()))
+      .slice(0, limit)
+      .map((p: any) => ({
+        id: p._id,
+        name: p.name,
+        category: p.category,
+        image: p.images?.[0] || null
+      }));
 
   }
 
@@ -289,34 +289,34 @@ export const getInventoryByProduct = async (req: Request) => {
   const productIdParam = req.params.productId;
   const lat = parseFloat((req.query.lat as string) || "");
   const lng = parseFloat((req.query.lng as string) || "");
-  
+
   if (!productIdParam) throw new Exception("productId required", Exception.Type.InvalidParam);
   if (Number.isNaN(lat) || Number.isNaN(lng)) throw new Exception("User location (lat, lng) required", Exception.Type.InvalidParam);
 
   const isObjectId = Types.ObjectId.isValid(productIdParam);
-  const productMatch = isObjectId 
-    ? { $or: [{ _id: new Types.ObjectId(productIdParam) }, { productId: productIdParam }] } 
+  const productMatch = isObjectId
+    ? { $or: [{ _id: new Types.ObjectId(productIdParam) }, { productId: productIdParam }] }
     : { productId: productIdParam };
 
   // 1. Parallel Fetch
   const [product, googlePlaces] = await Promise.all([
-      Product.findOne(productMatch).lean(),
-      googleMapsService.getNearbyPlaces(lat, lng, 50000)
+    Product.findOne(productMatch).lean(),
+    googleMapsService.getNearbyPlaces(lat, lng, 50000)
   ]);
 
   if (!product) throw new Exception("Product not found", Exception.Type.NotFound);
-  
+
   const baseProductResponse = {
-      _id: product._id,
-      productId: product.productId,
-      name: product.name,
-      images: product.images || [],
-      category: product.category,
-      price: product.price,
-      currency: product.currency || "INR",
-      description: product.description || "",
-      brand: product.brand || "",
-      skuOrUpc: product.skuOrUPC || null,
+    _id: product._id,
+    productId: product.productId,
+    name: product.name,
+    images: product.images || [],
+    category: product.category,
+    price: product.price,
+    currency: product.currency || "INR",
+    description: product.description || "",
+    brand: product.brand || "",
+    skuOrUpc: product.skuOrUPC || null,
   };
 
   if (googlePlaces.length === 0) return { product: baseProductResponse, availability: [] };
@@ -324,15 +324,15 @@ export const getInventoryByProduct = async (req: Request) => {
   // 2. Fetch Candidates
   const bboxBuffer = 0.5;
   const candidateStores = await Store.find({
-      "location.geo.coordinates.1": { $gte: lat - bboxBuffer, $lte: lat + bboxBuffer },
-      "location.geo.coordinates.0": { $gte: lng - bboxBuffer, $lte: lng + bboxBuffer },
-      status: "active",
-      verified: true // Only return verified stores to users
+    "location.geo.coordinates.1": { $gte: lat - bboxBuffer, $lte: lat + bboxBuffer },
+    "location.geo.coordinates.0": { $gte: lng - bboxBuffer, $lte: lng + bboxBuffer },
+    status: "active",
+    verified: true // Only return verified stores to users
   }).lean();
 
   // 3. Match
   const { matchedStoreIds } = matchGooglePlacesToMongoStores(googlePlaces, candidateStores);
-  
+
   if (matchedStoreIds.length === 0) return { product: baseProductResponse, availability: [] };
 
   // 4. Inventory
@@ -340,13 +340,13 @@ export const getInventoryByProduct = async (req: Request) => {
     {
       $match: {
         storeId: { $in: matchedStoreIds.map(id => new Types.ObjectId(id)) },
-        $or: [ { "products.productId": product._id }, { "products.productId": product.productId } ]
+        $or: [{ "products.productId": product._id }, { "products.productId": product.productId }]
       }
     },
     { $unwind: "$products" },
     {
       $match: {
-        $or: [ { "products.productId": product._id }, { "products.productId": product.productId } ],
+        $or: [{ "products.productId": product._id }, { "products.productId": product.productId }],
         "products.quantity": { $gt: 0 }
       }
     },
@@ -383,34 +383,34 @@ export const getInventoryByProduct = async (req: Request) => {
   const resultsToEnrich: any[] = [];
 
   inventoryResults.forEach((inv: any) => {
-      const coords = extractCoords({ location: { geo: inv.location } });
-      if (coords) {
-          destinations.push(coords);
-          resultsToEnrich.push(inv);
-      }
+    const coords = extractCoords({ location: { geo: inv.location } });
+    if (coords) {
+      destinations.push(coords);
+      resultsToEnrich.push(inv);
+    }
   });
 
   let distanceData: DistanceMatrixResult[] = [];
   if (destinations.length > 0) {
-      distanceData = await googleMapsService.getDistanceMatrix(origin, destinations);
+    distanceData = await googleMapsService.getDistanceMatrix(origin, destinations);
   }
 
   // 6. Format Final Response
   const finalAvailability = resultsToEnrich.map((inv: any, index: number) => {
-      const gData = distanceData[index] || {};
-      return {
-          ...inv,
-          price: product.price, 
-          currency: product.currency || "INR",
-          inStock: true,
-          color: inv.storeMeta?.color || "#8B5CF6",
-          rating: inv.rating?.avg ?? 0,
-          reviews: inv.rating?.count ?? 0,
-          distance: gData.distanceText || "N/A",
-          time: gData.durationText || "N/A",
-          _distanceMeters: gData.distanceValue,
-          _durationSeconds: gData.durationValue
-      };
+    const gData = distanceData[index] || {};
+    return {
+      ...inv,
+      price: product.price,
+      currency: product.currency || "INR",
+      inStock: true,
+      color: inv.storeMeta?.color || "#8B5CF6",
+      rating: inv.rating?.avg ?? 0,
+      reviews: inv.rating?.count ?? 0,
+      distance: gData.distanceText || "N/A",
+      time: gData.durationText || "N/A",
+      _distanceMeters: gData.distanceValue,
+      _durationSeconds: gData.durationValue
+    };
   });
 
   finalAvailability.sort((a: any, b: any) => (a._durationSeconds || 9999999) - (b._durationSeconds || 9999999));
@@ -485,7 +485,7 @@ export const getHistory = async (req: Request) => {
     .limit(limit)
     .lean();
 
-    console.log(history);
+  console.log(history);
 
   return { history };
 };
@@ -506,17 +506,31 @@ export const deleteHistory = async (req: Request) => {
   return { ok: true };
 };
 
+export const clearHistory = async (req: Request) => {
+  const models = ensureModels(req);
+  const History = models.history;
+  const User = models.user;
+  const userId = (req as any).user?._id;
+  if (!userId) throw new Exception("Authentication required", Exception.Type.AuthFailed);
+
+  // Delete all history for this user
+  await History.deleteMany({ user: userId }).exec();
+
+  // Clear user's history array
+  await User.findByIdAndUpdate(userId, { $set: { history: [] } }).exec();
+
+  return { ok: true };
+};
 
 router.use(passport.initialize());
 
 
-router.get("/",Authenticator, json(getSuggestions));
+router.get("/", Authenticator, json(getSuggestions));
 router.get("/inventory/by-product/:productId", json(getInventoryByProduct));
 
 router.post("/history", Authenticator, json(recordHistory));
 router.get("/history", Authenticator, json(getHistory));
 router.delete("/history/:id", Authenticator, json(deleteHistory));
-
-
+router.delete("/history", Authenticator, json(clearHistory));
 
 export { router };

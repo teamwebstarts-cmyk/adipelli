@@ -42,4 +42,15 @@ export interface IUser<_Id = string> {
   preferences?: Map<string, string>;
   createdAt?: Date;
   updatedAt?: Date;
+  recentLocations?: IRecentLocation[];
+}
+
+export interface IRecentLocation {
+  id: string; // Unique ID for the location entry
+  type: "Home" | "Work" | "Other";
+  address: string;
+  lat: number;
+  lng: number;
+  label?: string;
+  timestamp?: Date;
 }

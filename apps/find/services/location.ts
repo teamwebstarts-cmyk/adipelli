@@ -12,13 +12,124 @@ export type PlaceDetails = {
   lng: number;
 };
 
+export type AddressType = "Home" | "Work" | "Other";
+
+export type Address = {
+  id: string;
+  type: AddressType;
+  label?: string; // e.g. "Gopal Nagar"
+  address: string; // Full address string
+  details?: string; // e.g. "House 123, Floor 2"
+  lat: number;
+  lng: number;
+};
+
 export class LocationService {
   private readonly mfind!: ReturnType<typeof memoizeFind<LocationSuggestion[]>>;
   private readonly mget!: ReturnType<typeof memoizeGet<PlaceDetails>>;
 
-  constructor(private readonly mountPath: string = "/maps") {
+  // Mock In-Memory Storage for now (replace with AsyncStorage or Backend later)
+  // Removed savedAddresses as per user request
+
+  // State Management
+  private currentLocation: Address | null = null;
+  private listeners: ((addr: Address | null) => void)[] = [];
+
+  // Recent Locations
+  private recentLocations: Address[] = [];
+
+  constructor(private readonly mountPath: string = "/location") {
     this.mfind = memoizeFind<LocationSuggestion[]>(`${this.mountPath}/autocomplete`, { useAuth: true });
     this.mget = memoizeGet<PlaceDetails>(`${this.mountPath}/place-details`, { useAuth: true });
+  }
+
+  subscribe(listener: (addr: Address | null) => void) {
+    this.listeners.push(listener);
+    listener(this.currentLocation); // Emit current immediately
+    return () => {
+      this.listeners = this.listeners.filter(l => l !== listener);
+    };
+  }
+
+  getCurrentLocation() {
+    return this.currentLocation;
+  }
+
+  setCurrentLocation(addr: Address) {
+    this.currentLocation = addr;
+    this.listeners.forEach(l => l(addr));
+  }
+
+  // ... (Existing methods)
+
+  async getRecentLocations(): Promise<Address[]> {
+    try {
+      const { session } = require("./sessionManager"); // Lazy import to avoid cycle if any
+      const user = await session.getUser();
+      if (!user?._id) return [];
+
+      const { apiWithAuth } = require("./utils");
+      const resp = await apiWithAuth.get(`/users/${user._id}/recent-locations`);
+
+      // Interceptor returns response.data, so resp IS the array
+      this.recentLocations = Array.isArray(resp) ? resp : (resp.data || []);
+      return this.recentLocations;
+    } catch (e) {
+      console.warn("Failed to fetch recent locations", e);
+      return [];
+    }
+  }
+
+  // Removed getSavedAddresses, saveAddress, removeAddress
+
+  async removeRecentLocation(id: string): Promise<void> {
+    try {
+      const { session } = require("./sessionManager");
+      const user = await session.getUser();
+      if (!user?._id) return;
+
+      const { apiWithAuth } = require("./utils");
+      await apiWithAuth.delete(`/users/${user._id}/recent-locations/${id}`);
+
+      this.recentLocations = this.recentLocations.filter(a => a.id !== id);
+    } catch (e) {
+      console.warn("Failed to remove recent location", e);
+    }
+  }
+
+  async addRecentLocation(addr: Omit<Address, "id">): Promise<Address | null> {
+    try {
+      const { session } = require("./sessionManager");
+      const user = await session.getUser();
+
+      // If no user logic could fallback to local, but requirement says "store in db with user"
+      if (!user?._id) {
+        // Fallback for guest (optional, but good for UX)
+        const newAddr = { ...addr, id: Math.random().toString(36).substr(2, 9) };
+        this.recentLocations.unshift(newAddr);
+        if (this.recentLocations.length > 5) this.recentLocations.pop();
+        return newAddr;
+      }
+
+      const { apiWithAuth } = require("./utils");
+
+      // Address object to send
+      const locationData = {
+        ...addr,
+        id: Math.random().toString(36).substr(2, 9) // ID generated here or backend
+      };
+
+      const resp = await apiWithAuth.post(`/users/${user._id}/recent-locations`, {
+        location: locationData
+      });
+
+      // Interceptor returns response.data, so resp IS the array
+      this.recentLocations = Array.isArray(resp) ? resp : (resp.data || []);
+      return locationData as Address; // Return what we added
+    } catch (e) {
+      console.warn("Failed to add recent location", e);
+      return null;
+    }
   }
 
   async find(queryParams?: { query?: string } & { [key: string]: any }): Promise<LocationSuggestion[]> {
@@ -82,4 +193,4 @@ export class LocationService {
   }
 }
 
-export const locationService = new LocationService("/maps");
+export const locationService = new LocationService("/location");

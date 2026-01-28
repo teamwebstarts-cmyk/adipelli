@@ -12,6 +12,7 @@ import {
   UIManager,
   ActivityIndicator,
   Alert,
+  DeviceEventEmitter,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import {
@@ -39,17 +40,16 @@ import {
   Package,
   Leaf, // For Vegan
   X, // New import
+  Map, // For View on Map
 } from "lucide-react-native";
 import { useNavigation } from "@react-navigation/native";
 import * as Location from "expo-location";
 import { styles } from "./styles";
 import { LocationModal } from "./LocationModal";
-import { categoryService, searchService } from "../../services";
+import { categoryService, searchService, storeService, locationService } from "../../services";
 import { ICategory } from "@adipeli/shared-types/src/category";
-import { StationSuggestion, ProductSuggestion } from "../../services/search";
-import { SearchDropdown } from "./SearchDropdown";
+import { StationSuggestion } from "../../services/search";
 import { ProductStationCard } from "./ProductStationCard";
-import { storeService } from "../../services";
 
 // Enable LayoutAnimation on Android
 if (
@@ -115,71 +115,110 @@ export default function CustomerHomeScreen() {
   const [isStationLoading, setIsStationLoading] = useState(true);
   // Removed unused state vars: showSearchResults, filteredProducts, selectedSearchType
 
-  // Search & Dropdown State
-  const [isSearchFocused, setIsSearchFocused] = useState(false);
-  const [isSearchLoading, setIsSearchLoading] = useState(false);
+  // Search State
   const [searchHistory, setSearchHistory] = useState<any[]>([]);
-  const [searchSuggestions, setSearchSuggestions] = useState<{
-    stations: StationSuggestion[];
-    products: ProductSuggestion[];
-  }>({ stations: [], products: [] });
+
 
   // Location State
-  const [locationName, setLocationName] = useState("Determining...");
+  const [locationName, setLocationName] = useState("Select Location");
+  const [locationLabel, setLocationLabel] = useState("Start Here");
   const [coordinates, setCoordinates] = useState<{ lat: number; lng: number } | null>(null);
 
   // Animation values
   const scrollY = useRef(new Animated.Value(0)).current;
 
-  // --- 1. Fetch Categories ---
+  // --- 1. Subscribe to Location Changes ---
   useEffect(() => {
-    // ... categories fetch ...
+    // Initial fetch if needed, but mostly rely on subscription
+    const unsubscribe = locationService.subscribe((addr) => {
+      if (addr) {
+        setLocationName(addr.address || "Unknown Address");
+        setLocationLabel(addr.label || addr.type || "Current Location");
+        setCoordinates({ lat: addr.lat, lng: addr.lng });
+      }
+    });
+    return unsubscribe;
   }, []);
 
-  // --- 2. Initial Location logic ---
+  // Force sync on focus to ensure updates from other screens are caught
+  useEffect(() => {
+    const updateLocation = () => {
+      const current = locationService.getCurrentLocation();
+      if (current) {
+        setLocationName(current.address || "Unknown Address");
+        setLocationLabel(current.label || current.type || "Current Location");
+        setCoordinates({ lat: current.lat, lng: current.lng });
+      }
+    };
+
+    const unsubscribe = navigation.addListener('focus', updateLocation);
+    // Add event emitter backup for robust updates
+    const subscription = DeviceEventEmitter.addListener('location_updated', updateLocation);
+
+    return () => {
+      unsubscribe();
+      subscription.remove();
+    };
+  }, [navigation]);
+
+  // --- 2. Initial Location logic (Fallback if no saved location) ---
+  // --- 2. Initial Location logic (Priority: Last Selected -> Last Known -> Current) ---
   useEffect(() => {
     (async () => {
+      // If we already have a location from service, skip
+      if (locationService.getCurrentLocation()) return;
+
+      let { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== "granted") {
+        Alert.alert("Permission denied", "Allow location access to find nearby stores.");
+        return;
+      }
+
+      // 1. Try to get LAST SELECTED location from backend (Persistence)
       try {
-        let { status } = await Location.getForegroundPermissionsAsync();
-        if (status !== "granted") {
-          const res = await Location.requestForegroundPermissionsAsync();
-          status = res.status;
-        }
-        if (status !== "granted") {
-          setLocationName("Permission Denied");
+        const recents = await locationService.getRecentLocations();
+        if (recents && recents.length > 0) {
+          // Use the most recent one (index 0)
+          const lastSelected = recents[0];
+          locationService.setCurrentLocation(lastSelected);
+          // The subscription above will update the UI, so we can stop here
           return;
         }
+      } catch (e) {
+        console.warn("Failed to load recent location", e);
+      }
 
-        // 1. Fast: Get Last Known Position
-        const lastKnown = await Location.getLastKnownPositionAsync({});
-        if (lastKnown) {
-          handleLocationUpdate(lastKnown.coords.latitude, lastKnown.coords.longitude, "Current Location");
-          // Reverse geocode in background to update name
-          Location.reverseGeocodeAsync({
-            latitude: lastKnown.coords.latitude,
-            longitude: lastKnown.coords.longitude
-          }).then(places => {
-            if (places && places.length > 0) {
-              setLocationName(`${places[0].city}, ${places[0].isoCountryCode}`);
-            }
-          });
-        }
+      // 2. Fallback: Fast GPS (Last Known)
+      let location = await Location.getLastKnownPositionAsync({});
 
-        // 2. Accurate: Get Current Position
-        const location = await Location.getCurrentPositionAsync({});
-        const place = await Location.reverseGeocodeAsync({
+      if (!location) {
+        // 3. Fallback: Fresh GPS
+        location = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      }
+
+      if (location) {
+        // Reverse Geocode
+        const reverse = await Location.reverseGeocodeAsync({
           latitude: location.coords.latitude,
-          longitude: location.coords.longitude,
+          longitude: location.coords.longitude
         });
 
-        let city = "Current Location";
-        if (place && place.length > 0) {
-          city = `${place[0].city}, ${place[0].isoCountryCode}`;
+        let addressName = "Current Location";
+        if (reverse && reverse.length > 0) {
+          const r = reverse[0];
+          addressName = [r.street, r.district, r.city, r.region].filter(Boolean).join(", ");
         }
-        handleLocationUpdate(location.coords.latitude, location.coords.longitude, city);
-      } catch (error) {
-        // Fallback or ignore if user denied etc
-        console.log("Location fetch error", error);
+
+        const initialAddr = {
+          id: "curr",
+          type: "Other" as any,
+          label: "Current Location",
+          address: addressName,
+          lat: location.coords.latitude,
+          lng: location.coords.longitude
+        };
+
+        locationService.setCurrentLocation(initialAddr);
       }
     })();
   }, []);
@@ -220,117 +259,6 @@ export default function CustomerHomeScreen() {
 
     fetchStations();
   }, [coordinates]);
-
-  // ... (lines 243-557 unchanged)
-
-  /* In render: */
-  <TextInput
-    style={styles.searchInput}
-    placeholder="Search for store, products..."
-    placeholderTextColor="#94A3B8"
-    value={searchQuery}
-    onChangeText={(text) => {
-      setSearchQuery(text);
-      // if (text === "") { ... logic removed ... }
-    }}
-    onFocus={() => setIsSearchFocused(true)}
-  />
-
-  // --- 4. Search Suggestions Logic ---
-  useEffect(() => {
-    if (!isSearchFocused) return;
-
-    // Load history when focused but empty
-    if (!searchQuery.trim()) {
-      searchService.getHistory().then(res => {
-        setSearchHistory(res?.history || []);
-        setSearchSuggestions({ stations: [], products: [] });
-      });
-      return;
-    }
-
-    // Fetch suggestions when typing
-    const fetchSuggestions = async () => {
-      setIsSearchLoading(true);
-      try {
-        const res = await searchService.suggest({
-          q: searchQuery,
-          types: "both",
-          lat: coordinates?.lat,
-          lng: coordinates?.lng,
-        });
-
-        // Update suggestions & history from result
-        setSearchSuggestions({
-          stations: res?.stations || [],
-          products: res?.products || []
-        });
-
-        // If backend returns history matches, show them
-        if (res?.historyFirst && Array.isArray(res.historyFirst)) {
-          setSearchHistory(res.historyFirst);
-        } else {
-          // If no specific history matches query, maybe clear history list while searching?
-          // Or keep showing recent history? Usually when searching, we only show MATCHING history.
-          setSearchHistory([]);
-        }
-
-      } catch (e) {
-        /* ignore */
-      } finally {
-        setIsSearchLoading(false);
-      }
-    };
-
-    const debounce = setTimeout(fetchSuggestions, 300);
-    return () => clearTimeout(debounce);
-
-  }, [searchQuery, isSearchFocused]);
-
-  const handleSearchSelect = async (type: 'station' | 'product' | 'history', item: any) => {
-    if (type === 'history') {
-      setSearchQuery(item);
-      // Optional: Record re-search of history term?
-      // searchService.record({ term: item, type: 'query' });
-    } else if (type === 'station') {
-      // Record selection
-      searchService.record({
-        term: item.name,
-        type: 'station',
-        targetId: item.id
-      });
-      navigation.navigate("station-profile", { stationId: item.id });
-      setIsSearchFocused(false);
-    } else if (type === 'product') {
-      // Record selection
-      searchService.record({
-        term: item.name,
-        type: 'product',
-        targetId: item.id || item.productId
-      });
-      setIsSearchFocused(false);
-      setSearchQuery(item.name);
-      // Navigate directly to product if possible, or perform search and navigate
-      // Assuming we have a Product Detail screen or Station Profile can show product
-      // For now, let's navigate to a product detail screen if it exists or use Search Service logic?
-      // Since SearchService.getByProductId returns availability, we likely want to show WHERE it is available.
-      // If we removing the "Results View", where do we show this list? 
-      // User said "search result... in drop down". 
-      // But a single product might be in 5 stores. 
-      // If the dropdown only shows the PRODUCT, clicking it must show the availability list.
-      // If "no other place", maybe the dropdown EXPANDS? Or we navigate to a new screen "ProductAvailability"?
-
-      // Let's assume we navigate to a new "Search Results" screen or similar if the list is complex.
-      // But based on "Undo all things" and "dropdown only", maybe the user wants the dropdown to show the STATIONS that have the product?
-
-      // Actually, standard behavior: Click Product -> Go to "Product Detail" which lists stations.
-      // I'll assume navigation to 'product-detail' exists as seen in file list context, or fallback to station profile if product is unique.
-
-      // Let's rely on navigating to a screen that HANDLES the product ID. 
-      // Checking file list: screens/Product/index.tsx exists.
-      navigation.navigate("product-details", { productId: item.id || item.productId });
-    }
-  };
 
 
   // Helper to update location state
@@ -591,27 +519,22 @@ export default function CustomerHomeScreen() {
         <View style={styles.headerLeft}>
           <TouchableOpacity
             style={styles.locationSelector}
-            onPress={() => setShowLocationModal(true)}
+            onPress={() => navigation.navigate("location-select")}
           >
             <View style={[styles.locationIconBg, { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
               <MapPin size={20} color="#FFFFFF" />
             </View>
             <View>
-              <Text style={[styles.locationLabel, { color: 'rgba(255,255,255,0.8)' }]}>Current Location</Text>
+              <Text style={[styles.locationLabel, { color: 'rgba(255,255,255,0.8)' }]}>{locationLabel}</Text>
               <Text style={[styles.locationValue, { color: '#FFFFFF' }]} numberOfLines={1}>
                 {locationName}
               </Text>
             </View>
           </TouchableOpacity>
         </View>
+
         <View style={styles.headerRight}>
-          <TouchableOpacity
-            style={[styles.iconButton, { backgroundColor: 'rgba(255,255,255,0.2)' }]}
-            onPress={() => navigation.navigate("alerts")}
-          >
-            <Bell size={20} color="#FFFFFF" />
-            <View style={styles.notificationDot} />
-          </TouchableOpacity>
+
           <TouchableOpacity
             style={[styles.profileButton, { backgroundColor: 'rgba(255,255,255,0.2)' }]}
             onPress={() => navigation.navigate("profile")}
@@ -625,21 +548,12 @@ export default function CustomerHomeScreen() {
       <View style={[styles.searchContainer, { zIndex: 20 }]}>
         <View style={styles.searchBar}>
           <SearchIcon size={20} color="#94A3B8" />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search for store, products..."
-            placeholderTextColor="#94A3B8"
-            value={searchQuery}
-            onChangeText={(text) => {
-              setSearchQuery(text);
-            }}
-            onFocus={() => setIsSearchFocused(true)}
-          />
-          {searchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => { setSearchQuery(""); setIsSearchFocused(false); }}>
-              <X size={18} color="#94A3B8" />
-            </TouchableOpacity>
-          )}
+          <TouchableOpacity
+            style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}
+            onPress={() => navigation.navigate("search-screen")}
+          >
+            <Text style={{ color: "#94A3B8", fontSize: 14 }}>Search for store, products...</Text>
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -660,9 +574,9 @@ export default function CustomerHomeScreen() {
         <View style={styles.stationsGrid}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Nearby Stores</Text>
-            <TouchableOpacity style={styles.seeAllButton} onPress={() => navigation.navigate("favorites")}>
-              <Text style={styles.seeAllText}>My Favorites</Text>
-              <ArrowRight size={16} color="#7C3AED" />
+            <TouchableOpacity style={styles.seeAllButton} onPress={() => navigation.navigate("map-location", { mode: 'view' })}>
+              <Text style={styles.seeAllText}>View on Map</Text>
+              <Map size={16} color="#7C3AED" />
             </TouchableOpacity>
           </View>
 
@@ -688,19 +602,7 @@ export default function CustomerHomeScreen() {
         onSelect={handleLocationSelect}
       />
 
-      {/* Search Dropdown Overlay */}
-      <SearchDropdown
-        visible={isSearchFocused}
-        onClose={() => setIsSearchFocused(false)}
-        searchText={searchQuery}
-        history={searchHistory}
-        stations={searchSuggestions.stations}
-        products={searchSuggestions.products}
-        loading={isSearchLoading}
-        onSelectHistory={(term) => handleSearchSelect('history', term)}
-        onSelectStation={(s) => handleSearchSelect('station', s)}
-        onSelectProduct={(p) => handleSearchSelect('product', p)}
-      />
+
     </View>
   );
 }

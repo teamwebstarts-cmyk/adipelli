@@ -39,7 +39,7 @@ import {
   List
 } from "lucide-react-native";
 import { styles } from "./styles";
-import { storeService, inventoryService, favoriteService } from "../../services";
+import { storeService, inventoryService, favoriteService, locationService } from "../../services";
 
 // --- HELPERS ---
 const formatDuration = (raw: string | undefined | null) => {
@@ -99,16 +99,25 @@ const StationProfile: React.FC = () => {
         let lng: number | undefined = passedLng;
 
         if (lat === undefined || lng === undefined) {
-          try {
-            const { status } = await Location.getForegroundPermissionsAsync();
-            if (status === 'granted') {
-              const loc = await Location.getLastKnownPositionAsync({}) || await Location.getCurrentPositionAsync({});
-              if (loc) {
-                lat = loc.coords.latitude;
-                lng = loc.coords.longitude;
+          // 1. Try to get from LocationService (Selected Location)
+          const storedLocation = locationService.getCurrentLocation();
+          if (storedLocation) {
+            console.log("Using stored location for store:", storedLocation);
+            lat = storedLocation.lat;
+            lng = storedLocation.lng;
+          } else {
+            // 2. Fallback to native location request
+            try {
+              const { status } = await Location.getForegroundPermissionsAsync();
+              if (status === 'granted') {
+                const loc = await Location.getLastKnownPositionAsync({}) || await Location.getCurrentPositionAsync({});
+                if (loc) {
+                  lat = loc.coords.latitude;
+                  lng = loc.coords.longitude;
+                }
               }
-            }
-          } catch (e) { /* ignore */ }
+            } catch (e) { /* ignore */ }
+          }
         }
 
         const resp: any = await storeService.get(stationId, lat, lng);
@@ -225,7 +234,20 @@ const StationProfile: React.FC = () => {
 
   const openGoogleMaps = () => {
     const coords = stationData?.coordinates;
+    const userLoc = locationService.getCurrentLocation(); // Fix 2: Get origin from stored logic
+
     if (!coords) { Alert.alert("Location not available"); return; }
+
+    // If we have user location, use in-app navigation
+    if (userLoc) {
+      (navigation as any).navigate('navigation-screen', {
+        origin: { lat: userLoc.lat, lng: userLoc.lng },
+        destination: { lat: coords.lat, lng: coords.lng, name: stationData?.name }
+      });
+      return;
+    }
+
+    // Fallback if no user location (should rarely happen with fix above): External Map
     const url = `https://www.google.com/maps/dir/?api=1&destination=${coords.lat},${coords.lng}`;
     Linking.openURL(url);
   };
@@ -426,6 +448,24 @@ const StationProfile: React.FC = () => {
 
   if (loading) {
     return (<View style={styles.loadingContainer}><ActivityIndicator size="large" color="#7C3AED" /></View>);
+  }
+
+  if (error) {
+    return (
+      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
+        <Store size={48} color="#94A3B8" />
+        <Text style={{ fontSize: 18, fontWeight: '600', color: '#1E293B', marginTop: 16 }}>Store Not Found</Text>
+        <Text style={{ fontSize: 14, color: '#64748B', marginTop: 8, textAlign: 'center', paddingHorizontal: 40 }}>
+          The store you are looking for does not exist or has been removed.
+        </Text>
+        <TouchableOpacity
+          style={{ marginTop: 24, paddingVertical: 12, paddingHorizontal: 24, backgroundColor: '#7C3AED', borderRadius: 8 }}
+          onPress={() => navigation.goBack()}
+        >
+          <Text style={{ color: 'white', fontWeight: '600' }}>Go Back</Text>
+        </TouchableOpacity>
+      </View>
+    );
   }
 
   return (

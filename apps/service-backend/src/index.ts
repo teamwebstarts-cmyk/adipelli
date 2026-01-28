@@ -59,6 +59,7 @@ const getAllowedOrigins = (): string[] | boolean => {
   // return true;
   return [
     "http://localhost:5173",
+    "http://localhost:5174",
     "http://34.57.24.81:5173",
     "http://34.57.24.81:8000",
     "http://34.57.24.81:5174",

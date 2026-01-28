@@ -270,7 +270,7 @@ const StoreSetupWizard = () => {
     }
     if (!formData.zipCode.trim()) {
       errors.zipCode = "Please enter zip code";
-    } else if (!/^\d{5}(-\d{4})?$/.test(formData.zipCode.trim())) {
+    } else if (!/^\d{6}$/.test(formData.zipCode.trim())) {
       errors.zipCode = "Please enter a valid zip code";
     }
 

@@ -74,10 +74,13 @@ const StoreMarker = memo(({ store, onPress }: { store: StoreData, onPress: (stor
 const MapLocationScreen = ({ navigation }: MapLocationScreenProps) => {
     const route: any = useRoute();
     const mapRef = useRef<MapView>(null);
+    const rotateAnim = useRef(new Animated.Value(0)).current;
+    const rotateAnimationRef = useRef<Animated.CompositeAnimation | null>(null);
     const [mode, setMode] = useState<'stores' | 'picker'>('stores');
     const { latitude, longitude, name } = route.params || {};
 
     const [loading, setLoading] = useState(false);
+    const [refreshing, setRefreshing] = useState(false);
     const [isMoving, setIsMoving] = useState(false);
     const [showSearchAreaBtn, setShowSearchAreaBtn] = useState(false);
     const [stores, setStores] = useState<StoreData[]>([]);
@@ -121,7 +124,7 @@ const MapLocationScreen = ({ navigation }: MapLocationScreenProps) => {
         setShowSearchAreaBtn(false);
         // If switching to stores, maybe fetch if empty?
         if (mode === 'picker' && stores.length === 0) {
-            fetchStores(region.latitude, region.longitude);
+            fetchStores();
         }
     };
 
@@ -129,28 +132,81 @@ const MapLocationScreen = ({ navigation }: MapLocationScreenProps) => {
         setLoading(true);
         setShowSearchAreaBtn(false);
         try {
-            console.log(`Fetching all stores (db scan)`);
+            console.log(`[Map] Fetching all stores (db scan)`);
             // getNearestStores has a 50km limit and depends on Google Maps (causes 500 if radius too big)
             // find({}) returns ALL stores from DB directly.
             const results = await storeService.find({ status: 'active' });
+            console.log(`[Map] API returned ${results?.length || 0} stores`);
+
+            if (results.length > 0) {
+                console.log(`[Map] Sample store location:`, {
+                    name: results[0].name,
+                    location: results[0].location,
+                    geo: results[0].location?.geo,
+                    geoType: typeof results[0].location?.geo,
+                    geoIsArray: Array.isArray(results[0].location?.geo),
+                    geoCoordinates: results[0].location?.geo?.coordinates,
+                });
+            }
 
             const mappedStores: StoreData[] = results.map((s: any) => {
-                const coords = s.location?.geo?.coordinates;
-                // Fallback for different coordinate structures if needed
-                const lat = coords ? coords[1] : (s.location?.coordinates ? s.location.coordinates[1] : 0);
-                const lng = coords ? coords[0] : (s.location?.coordinates ? s.location.coordinates[0] : 0);
+                let lat = 0, lng = 0;
+                
+                // Try multiple ways to get coordinates
+                // GeoJSON format: { type: "Point", coordinates: [longitude, latitude] }
+                if (s.location?.geo?.coordinates && Array.isArray(s.location.geo.coordinates) && s.location.geo.coordinates.length >= 2) {
+                    // Standard GeoJSON: [longitude, latitude]
+                    lng = Number(s.location.geo.coordinates[0]);
+                    lat = Number(s.location.geo.coordinates[1]);
+                } else if (s.location?.geo && Array.isArray(s.location.geo) && s.location.geo.length >= 2) {
+                    // Sometimes geo is directly an array [lng, lat]
+                    lng = Number(s.location.geo[0]);
+                    lat = Number(s.location.geo[1]);
+                } else if (s.location?.coordinates && Array.isArray(s.location.coordinates) && s.location.coordinates.length >= 2) {
+                    // Try coordinates array
+                    const coord0 = Number(s.location.coordinates[0]);
+                    const coord1 = Number(s.location.coordinates[1]);
+                    // If first value is > 90 or < -90, it's likely longitude (GeoJSON format)
+                    if (Math.abs(coord0) > 90) {
+                        lng = coord0;
+                        lat = coord1;
+                    } else {
+                        lat = coord0;
+                        lng = coord1;
+                    }
+                }
 
-                return {
+                const storeData = {
                     id: s._id,
                     name: s.name,
                     latitude: lat,
                     longitude: lng,
                     address: s.location?.address,
-                    // distance not available in find(), but we can calc simplistic logic if needed or omit
                 };
-            }).filter(s => s.latitude !== 0 && s.longitude !== 0);
 
-            console.log(`Loaded ${mappedStores.length} stores`);
+                if (lat === 0 || lng === 0 || isNaN(lat) || isNaN(lng)) {
+                    console.warn(`[Map] Invalid coordinates for store ${s.name}: lat=${lat}, lng=${lng}`, {
+                        location: s.location,
+                        geo: s.location?.geo,
+                    });
+                }
+
+                return storeData;
+            }).filter(s => {
+                const isValid = s.latitude !== 0 && s.longitude !== 0 && !isNaN(s.latitude) && !isNaN(s.longitude);
+                if (!isValid) {
+                    console.warn(`[Map] Filtered out store ${s.name} due to invalid coordinates`);
+                }
+                return isValid;
+            });
+
+            console.log(`[Map] Successfully mapped ${mappedStores.length} stores from ${results.length} results`);
+            if (mappedStores.length > 0) {
+                console.log(`[Map] First store: ${mappedStores[0].name} at (${mappedStores[0].latitude}, ${mappedStores[0].longitude})`);
+            } else {
+                console.error(`[Map] No valid stores found! All stores filtered out due to invalid coordinates.`);
+            }
+            
             setStores(mappedStores);
 
             // Auto-zoom to show stores if we found any (and user didn't manually search area nearby)
@@ -178,6 +234,35 @@ const MapLocationScreen = ({ navigation }: MapLocationScreenProps) => {
     const handleSearchArea = () => {
         fetchStores();
     };
+
+    // Pull to refresh handler - refreshes stores on demand
+    const onRefresh = async () => {
+        setRefreshing(true);
+        // Start rotation animation
+        rotateAnimationRef.current = Animated.loop(
+            Animated.timing(rotateAnim, {
+                toValue: 1,
+                duration: 1000,
+                useNativeDriver: true,
+            })
+        );
+        rotateAnimationRef.current.start();
+        
+        await fetchStores();
+        
+        setRefreshing(false);
+        // Stop rotation animation
+        if (rotateAnimationRef.current) {
+            rotateAnimationRef.current.stop();
+            rotateAnim.setValue(0);
+        }
+    };
+
+    // Rotation interpolation for refresh icon
+    const rotateInterpolate = rotateAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: ['0deg', '360deg'],
+    });
 
     const onRegionChangeComplete = (newRegion: Region) => {
         setRegion(newRegion);
@@ -244,6 +329,22 @@ const MapLocationScreen = ({ navigation }: MapLocationScreenProps) => {
                     </TouchableOpacity>
                 </View>
 
+                {/* Refresh Button */}
+                <TouchableOpacity
+                    style={styles.iconButton}
+                    onPress={onRefresh}
+                    disabled={refreshing || loading}
+                    activeOpacity={0.7}
+                >
+                    <Animated.View style={{ transform: [{ rotate: rotateInterpolate }] }}>
+                        <Feather 
+                            name="refresh-cw" 
+                            size={20} 
+                            color={refreshing || loading ? "#94A3B8" : "#7c3aed"} 
+                        />
+                    </Animated.View>
+                </TouchableOpacity>
+
                 {/* Locate Me */}
                 <TouchableOpacity
                     style={styles.iconButton}
@@ -308,10 +409,6 @@ const MapLocationScreen = ({ navigation }: MapLocationScreenProps) => {
                 </TouchableOpacity>
             </View>
 
-            {/* Full screen loading overlay if needed (optional) */}
-            {loading && mode === 'stores' && (
-                <View pointerEvents="none" style={styles.loadingOverlay} />
-            )}
         </View>
     );
 };
@@ -584,8 +681,39 @@ const styles = StyleSheet.create({
     },
     loadingOverlay: {
         ...StyleSheet.absoluteFillObject,
-        backgroundColor: 'rgba(255,255,255,0.0)',
-    }
+        backgroundColor: 'rgba(0, 0, 0, 0.3)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        zIndex: 200,
+    },
+    loadingCard: {
+        backgroundColor: '#FFFFFF',
+        borderRadius: 16,
+        padding: 32,
+        alignItems: 'center',
+        minWidth: 160,
+    },
+    loaderContainer: {
+        width: 48,
+        height: 48,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: 16,
+    },
+    loaderCircle: {
+        width: 48,
+        height: 48,
+        borderRadius: 24,
+        borderWidth: 3,
+        borderColor: '#E5E7EB',
+        borderTopColor: '#7C3AED',
+    },
+    loadingText: {
+        fontSize: 15,
+        fontWeight: '500',
+        color: '#6B7280',
+        letterSpacing: 0.3,
+    },
 });
 
 export default MapLocationScreen;

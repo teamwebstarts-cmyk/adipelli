@@ -190,12 +190,25 @@ export default function LocationSelectScreen() {
         try {
             const details = await locationService.fetchPlaceDetailsOnce(item.placeId);
             if (details) {
-                // 2. Navigate to Map with these coords to confirm
-                navigation.navigate("map-location", {
-                    latitude: details.lat,
-                    longitude: details.lng,
-                    name: item.description
-                });
+                // 2. Create Address object and set it directly without opening map
+                const newAddr: Address = {
+                    id: Math.random().toString(36).substr(2, 9),
+                    type: "Other",
+                    label: item.description?.split(",")[0] || "Selected Location",
+                    address: details.formattedAddress || item.description,
+                    lat: details.lat,
+                    lng: details.lng
+                };
+
+                // 3. Set as current location and add to recent locations
+                locationService.setCurrentLocation(newAddr);
+                locationService.addRecentLocation(newAddr);
+
+                // 4. Emit location update event
+                DeviceEventEmitter.emit('location_updated');
+
+                // 5. Navigate back to home
+                navigation.navigate('AppTabs', { screen: 'home' });
             }
         } catch (e) {
             console.warn("Failed to fetch details", e);

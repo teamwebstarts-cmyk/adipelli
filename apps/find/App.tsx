@@ -2,13 +2,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useEffect, useState } from "react";
-import { View, ActivityIndicator } from 'react-native';
 
 import Onboarding from "./screens/Onboarding";
 import AppTabs from "./AppTabs";
 import ForgotScreen from "./screens/Auth/ForgotPassword";
 import SignIn from "./screens/Auth/SignIn";
 import SignUp from "./screens/Auth/SignUp";
+import { session } from "./services/sessionManager";
 
 // Detail Screens moved to Stack for proper history/back behavior
 import ProductDetailsScreen from "./screens/Product";
@@ -25,30 +25,39 @@ const Stack = createNativeStackNavigator();
 export default function App() {
   const [isReady, setIsReady] = useState(false);
   const [initialRoute, setInitialRoute] = useState("Onboarding");
-  const isLoggedIn = false; // later dynamic (AsyncStorage/JWT/check API)
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
 
   useEffect(() => {
-    const checkOnboarding = async () => {
+    const checkAuthAndOnboarding = async () => {
       try {
+        // Check if user has seen onboarding
         const hasSeen = await AsyncStorage.getItem("hasSeenOnboarding");
         if (hasSeen === "true") {
           setInitialRoute("sign-in");
         }
+
+        // Check if user has active session
+        const hasActiveSession = await session.hasActiveSession(false);
+        setIsLoggedIn(hasActiveSession);
+        
+        // If logged in, set initial route to AppTabs
+        if (hasActiveSession) {
+          setInitialRoute("AppTabs");
+        }
       } catch (e) {
-        console.error("Failed to load onboarding status", e);
+        console.error("Failed to load auth/onboarding status", e);
+        setIsLoggedIn(false);
       } finally {
         setIsReady(true);
       }
     };
-    checkOnboarding();
+    checkAuthAndOnboarding();
   }, []);
 
-  if (!isReady) {
-    return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-        <ActivityIndicator size="large" color="#7C3AED" />
-      </View>
-    );
+  // Wait for auth check to complete before rendering navigation
+  // Return null (no skeleton loader) while checking auth
+  if (!isReady || isLoggedIn === null) {
+    return null;
   }
 
   return (
@@ -81,3 +90,4 @@ export default function App() {
     </NavigationContainer>
   );
 }
+

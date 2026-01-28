@@ -12,8 +12,10 @@ import {
     Platform,
     UIManager,
     Keyboard,
+    Animated,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
+import { LinearGradient } from "expo-linear-gradient";
 import {
     ArrowLeft,
     X,
@@ -23,12 +25,13 @@ import {
     Store,
     Package,
     MapPin,
-    Star
+    Star,
+    SearchX,
 } from "lucide-react-native";
-import * as Location from "expo-location";
+import { DeviceEventEmitter } from "react-native";
 
 import { styles } from "./styles";
-import { searchService } from "../../services";
+import { searchService, locationService } from "../../services";
 import { StationSuggestion, ProductSuggestion } from "../../services/search";
 
 // Enable animations
@@ -52,8 +55,28 @@ export default function SearchScreen() {
     const [products, setProducts] = useState<ProductSuggestion[]>([]);
 
     const [location, setLocation] = useState<{ lat: number, lng: number } | null>(null);
+    
+    // Animation values
+    const fadeAnim = useRef(new Animated.Value(0)).current;
+    const slideAnim = useRef(new Animated.Value(20)).current;
 
     // Initial Setup: Focus input, Load History, Get Location
+    useEffect(() => {
+        // Animate content in
+        Animated.parallel([
+            Animated.timing(fadeAnim, {
+                toValue: 1,
+                duration: 300,
+                useNativeDriver: true,
+            }),
+            Animated.timing(slideAnim, {
+                toValue: 0,
+                duration: 300,
+                useNativeDriver: true,
+            }),
+        ]).start();
+    }, []);
+
     useEffect(() => {
         // 1. Focus
         setTimeout(() => {
@@ -63,19 +86,42 @@ export default function SearchScreen() {
         // 2. History
         loadHistory();
 
-        // 3. Location (Silent)
-        (async () => {
-            try {
-                const lastKnown = await Location.getLastKnownPositionAsync({});
-                if (lastKnown) {
-                    setLocation({
-                        lat: lastKnown.coords.latitude,
-                        lng: lastKnown.coords.longitude
-                    });
-                }
-            } catch (e) { /* ignore */ }
-        })();
-    }, []);
+        // 3. Get Selected Location from locationService (not GPS)
+        const updateLocation = () => {
+            const current = locationService.getCurrentLocation();
+            if (current) {
+                setLocation({
+                    lat: current.lat,
+                    lng: current.lng
+                });
+            }
+        };
+
+        // Initial load
+        updateLocation();
+
+        // Subscribe to location changes
+        const unsubscribe = locationService.subscribe((addr) => {
+            if (addr) {
+                setLocation({
+                    lat: addr.lat,
+                    lng: addr.lng
+                });
+            }
+        });
+
+        // Listen for navigation focus to update location
+        const focusUnsubscribe = navigation.addListener('focus', updateLocation);
+        
+        // Listen for location_updated event
+        const eventSubscription = DeviceEventEmitter.addListener('location_updated', updateLocation);
+
+        return () => {
+            unsubscribe();
+            focusUnsubscribe();
+            eventSubscription.remove();
+        };
+    }, [navigation]);
 
     const loadHistory = async () => {
         try {
@@ -180,14 +226,34 @@ export default function SearchScreen() {
     };
 
     const renderHistory = () => {
-        if (history.length === 0) return null;
+        if (history.length === 0) {
+            return (
+                <View style={styles.emptyState}>
+                    <View style={styles.emptyIconContainer}>
+                        <View style={styles.emptyIconCircle}>
+                            <Clock size={32} color="#7C3AED" strokeWidth={1.5} />
+                        </View>
+                    </View>
+                    <Text style={styles.emptyTitle}>No recent searches</Text>
+                    <Text style={styles.emptyText}>
+                        Start searching to see your recent searches here
+                    </Text>
+                </View>
+            );
+        }
 
         return (
             <View style={styles.section}>
                 <View style={styles.sectionHeader}>
-                    <Text style={styles.sectionTitle}>Recent Searches</Text>
-                    <TouchableOpacity onPress={handleClearHistory}>
-                        <Text style={[styles.sectionAction, { color: '#EF4444' }]}>Clear All</Text>
+                    <View style={styles.sectionTitleContainer}>
+                        <Clock size={16} color="#7C3AED" />
+                        <Text style={styles.sectionTitle}>Recent Searches</Text>
+                    </View>
+                    <TouchableOpacity 
+                        onPress={handleClearHistory}
+                        style={styles.clearAllButton}
+                    >
+                        <Text style={styles.clearAllText}>Clear All</Text>
                     </TouchableOpacity>
                 </View>
                 {history.map((item, index) => {
@@ -217,13 +283,14 @@ export default function SearchScreen() {
                     }
 
                     return (
-                        <View key={`${itemId || 'hist'}-${index}`} style={styles.row}>
+                        <View key={`${itemId || 'hist'}-${index}`} style={styles.historyCard}>
                             <TouchableOpacity
-                                style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}
+                                style={styles.historyRow}
                                 onPress={() => handleSelectHistory(item)}
+                                activeOpacity={0.7}
                             >
                                 <View style={[styles.iconBox, { backgroundColor: iconBg }]}>
-                                    <Icon size={20} color={iconColor} />
+                                    <Icon size={20} color={iconColor} strokeWidth={2} />
                                 </View>
                                 <View style={styles.rowContent}>
                                     <Text style={styles.rowTitle} numberOfLines={1}>
@@ -231,30 +298,38 @@ export default function SearchScreen() {
                                     </Text>
                                     {/* Meta Row: Type Label + Availability */}
                                     <View style={styles.historyMeta}>
-                                        <View style={styles.typePill}>
-                                            <Text style={styles.typePillText}>{typeLabel}</Text>
+                                        <View style={[styles.typePill, { backgroundColor: iconBg }]}>
+                                            <Text style={[styles.typePillText, { color: iconColor }]}>{typeLabel}</Text>
                                         </View>
                                         {/* Availability Status: Only for Products */}
                                         {isProduct && (
-                                            <Text
-                                                style={[
-                                                    styles.statusText,
-                                                    item.status === 'unavailable' ? styles.statusUnavailable : styles.statusAvailable
-                                                ]}
-                                            >
-                                                {item.status === 'unavailable' ? "Not available nearby" : "Available in nearby stores"}
-                                            </Text>
+                                            <View style={styles.availabilityBadge}>
+                                                <View style={[
+                                                    styles.availabilityDot,
+                                                    item.status === 'unavailable' ? styles.availabilityDotUnavailable : styles.availabilityDotAvailable
+                                                ]} />
+                                                <Text
+                                                    style={[
+                                                        styles.statusText,
+                                                        item.status === 'unavailable' ? styles.statusUnavailable : styles.statusAvailable
+                                                    ]}
+                                                >
+                                                    {item.status === 'unavailable' ? "Not available" : "Available nearby"}
+                                                </Text>
+                                            </View>
                                         )}
                                     </View>
                                 </View>
+                                <ArrowUpLeft size={18} color="#CBD5E1" />
                             </TouchableOpacity>
 
-                            {/* Remove Button */}
+                            {/* Remove Button - Same Row */}
                             <TouchableOpacity
-                                style={{ padding: 8 }}
+                                style={styles.removeButton}
                                 onPress={() => handleRemoveHistoryItem(itemId)}
+                                activeOpacity={0.7}
                             >
-                                <X size={16} color="#94A3B8" />
+                                <X size={18} color="#94A3B8" />
                             </TouchableOpacity>
                         </View>
                     );
@@ -269,31 +344,38 @@ export default function SearchScreen() {
         return (
             <View style={styles.section}>
                 <View style={styles.sectionHeader}>
-                    <Text style={styles.sectionTitle}>Dishes & Products</Text>
-                    <Text style={styles.sectionAction}>
-                        {products.length > 5 ? `See all ${products.length}` : ""}
-                    </Text>
+                    <View style={styles.sectionTitleContainer}>
+                        <Package size={16} color="#0EA5E9" />
+                        <Text style={[styles.sectionTitle, { color: '#0EA5E9' }]}>Dishes & Products</Text>
+                    </View>
+                    {products.length > 5 && (
+                        <Text style={styles.sectionAction}>
+                            See all {products.length}
+                        </Text>
+                    )}
                 </View>
                 {products.map((p, i) => (
-                    <React.Fragment key={p.id || i}>
-                        <TouchableOpacity
-                            style={styles.row}
-                            onPress={() => handleSelectProduct(p)}
-                        >
-                            {p.image ? (
-                                <Image source={{ uri: p.image }} style={styles.productImage} />
-                            ) : (
-                                <View style={[styles.productImage, { alignItems: 'center', justifyContent: 'center' }]}>
-                                    <Package size={20} color="#94A3B8" />
-                                </View>
-                            )}
-                            <View style={styles.rowContent}>
-                                <Text style={styles.rowTitle}>{p.name}</Text>
-                                <Text style={styles.rowSubtitle}>{p.category || "Dish"}</Text>
+                    <TouchableOpacity
+                        key={p.id || i}
+                        style={styles.resultCard}
+                        onPress={() => handleSelectProduct(p)}
+                        activeOpacity={0.7}
+                    >
+                        {p.image ? (
+                            <Image source={{ uri: p.image }} style={styles.productImage} />
+                        ) : (
+                            <View style={styles.productImagePlaceholder}>
+                                <Package size={22} color="#0EA5E9" strokeWidth={2} />
                             </View>
-                        </TouchableOpacity>
-                        {i < products.length - 1 && <View style={styles.separator} />}
-                    </React.Fragment>
+                        )}
+                        <View style={styles.rowContent}>
+                            <Text style={styles.rowTitle}>{p.name}</Text>
+                            <View style={styles.categoryBadge}>
+                                <Text style={styles.categoryText}>{p.category || "Product"}</Text>
+                            </View>
+                        </View>
+                        <ArrowUpLeft size={18} color="#CBD5E1" />
+                    </TouchableOpacity>
                 ))}
             </View>
         );
@@ -305,35 +387,44 @@ export default function SearchScreen() {
         return (
             <View style={[styles.section, styles.lastSection]}>
                 <View style={styles.sectionHeader}>
-                    <Text style={styles.sectionTitle}>Restaurants & Stores</Text>
+                    <View style={styles.sectionTitleContainer}>
+                        <Store size={16} color="#7C3AED" />
+                        <Text style={[styles.sectionTitle, { color: '#7C3AED' }]}>Restaurants & Stores</Text>
+                    </View>
                 </View>
                 {stations.map((s, i) => (
-                    <React.Fragment key={s.id || i}>
-                        <TouchableOpacity
-                            style={styles.row}
-                            onPress={() => handleSelectStation(s)}
-                        >
-                            <View style={[styles.iconBox, { backgroundColor: '#F3E8FF' }]}>
-                                <Store size={20} color="#7C3AED" />
+                    <TouchableOpacity
+                        key={s.id || i}
+                        style={styles.resultCard}
+                        onPress={() => handleSelectStation(s)}
+                        activeOpacity={0.7}
+                    >
+                        <View style={styles.storeIconBox}>
+                            <Store size={22} color="#7C3AED" strokeWidth={2} />
+                        </View>
+                        <View style={styles.rowContent}>
+                            <Text style={styles.rowTitle}>{s.name}</Text>
+                            <View style={styles.rowMeta}>
+                                {/* Safe check for rating to avoid rendering number 0 outside Text */}
+                                {!!s.rating && (
+                                    <View style={styles.ratingBadge}>
+                                        <Star size={12} color="#F59E0B" fill="#F59E0B" />
+                                        <Text style={styles.ratingText}>{s.rating}</Text>
+                                    </View>
+                                )}
+                                {s.distance && (
+                                    <View style={styles.distanceBadge}>
+                                        <MapPin size={12} color="#64748B" />
+                                        <Text style={styles.distanceText}>{s.distance}</Text>
+                                    </View>
+                                )}
+                                <Text style={styles.rowSubtitle} numberOfLines={1}>
+                                    {s.address || s.location || "Nearby"}
+                                </Text>
                             </View>
-                            <View style={styles.rowContent}>
-                                <Text style={styles.rowTitle}>{s.name}</Text>
-                                <View style={styles.rowMeta}>
-                                    {/* Safe check for rating to avoid rendering number 0 outside Text */}
-                                    {!!s.rating && (
-                                        <View style={[styles.metaBadge, { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FEF3C7' }]}>
-                                            <Text style={[styles.metaText, { color: '#B45309', marginRight: 2 }]}>{s.rating}</Text>
-                                            <Star size={10} color="#B45309" fill="#B45309" />
-                                        </View>
-                                    )}
-                                    <Text style={styles.rowSubtitle} numberOfLines={1}>
-                                        {s.address || s.location || "Nearby"}
-                                    </Text>
-                                </View>
-                            </View>
-                        </TouchableOpacity>
-                        {i < stations.length - 1 && <View style={styles.separator} />}
-                    </React.Fragment>
+                        </View>
+                        <ArrowUpLeft size={18} color="#CBD5E1" />
+                    </TouchableOpacity>
                 ))}
             </View>
         );
@@ -344,69 +435,98 @@ export default function SearchScreen() {
 
     return (
         <View style={styles.container}>
-            <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+            <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
 
-            {/* Header */}
-            <View style={styles.header}>
-                <View style={[styles.searchBarContainer, styles.shadowProp]}>
+            {/* Gradient Header */}
+            <LinearGradient
+                colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.headerGradient}
+            >
+                <View style={styles.header}>
                     <TouchableOpacity
                         style={styles.backButton}
                         onPress={() => navigation.goBack()}
+                        activeOpacity={0.7}
                     >
-                        {/* Theme Purple Back Arrow */}
-                        <ArrowLeft size={24} color="#7C3AED" />
+                        <View style={styles.backButtonCircle}>
+                            <ArrowLeft size={20} color="#7C3AED" />
+                        </View>
                     </TouchableOpacity>
 
-                    <TextInput
-                        ref={inputRef}
-                        style={styles.searchInput}
-                        placeholder="Restaurant name or a dish..."
-                        placeholderTextColor="#94A3B8"
-                        value={query}
-                        onChangeText={setQuery}
-                        returnKeyType="search"
-                    />
-                    {query.length > 0 && (
-                        <TouchableOpacity
-                            style={styles.clearButton}
-                            onPress={() => setQuery("")}
-                        >
-                            <X size={20} color="#64748B" />
-                        </TouchableOpacity>
-                    )}
-                </View>
-            </View>
-
-            <ScrollView
-                contentContainerStyle={styles.scrollContent}
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator={false}
-            >
-                {/* Loading */}
-                {loading && (
-                    <View style={styles.loadingContainer}>
-                        <ActivityIndicator size="small" color="#7C3AED" />
-                    </View>
-                )}
-
-                {!loading && !isTyping && renderHistory()}
-
-                {!loading && isTyping && (
-                    <>
-                        {renderProducts()}
-                        {renderStations()}
-
-                        {!hasResults && (
-                            <View style={styles.emptyState}>
-                                <Text style={styles.emptyTitle}>No matches found</Text>
-                                <Text style={styles.emptyText}>
-                                    We couldn't find any stores or products matching "{query}".
-                                </Text>
-                            </View>
+                    <View style={styles.searchBarContainer}>
+                        <Search size={20} color="#7C3AED" style={styles.searchIcon} />
+                        <TextInput
+                            ref={inputRef}
+                            style={styles.searchInput}
+                            placeholder="Search stores, products..."
+                            placeholderTextColor="#94A3B8"
+                            value={query}
+                            onChangeText={setQuery}
+                            returnKeyType="search"
+                        />
+                        {query.length > 0 && (
+                            <TouchableOpacity
+                                style={styles.clearButton}
+                                onPress={() => setQuery("")}
+                                activeOpacity={0.7}
+                            >
+                                <View style={styles.clearButtonCircle}>
+                                    <X size={16} color="#64748B" />
+                                </View>
+                            </TouchableOpacity>
                         )}
-                    </>
-                )}
-            </ScrollView>
+                    </View>
+                </View>
+            </LinearGradient>
+
+            <Animated.View 
+                style={[
+                    styles.contentWrapper,
+                    {
+                        opacity: fadeAnim,
+                        transform: [{ translateY: slideAnim }],
+                    },
+                ]}
+            >
+                <ScrollView
+                    contentContainerStyle={styles.scrollContent}
+                    keyboardShouldPersistTaps="handled"
+                    showsVerticalScrollIndicator={false}
+                >
+                    {/* Loading */}
+                    {loading && (
+                        <View style={styles.loadingContainer}>
+                            <ActivityIndicator size="large" color="#7C3AED" />
+                            <Text style={styles.loadingText}>Searching...</Text>
+                        </View>
+                    )}
+
+                    {!loading && !isTyping && renderHistory()}
+
+                    {!loading && isTyping && (
+                        <>
+                            {renderProducts()}
+                            {renderStations()}
+
+                            {!hasResults && (
+                                <View style={styles.emptyState}>
+                                    <View style={styles.emptyIconContainer}>
+                                        <View style={styles.emptyIconCircle}>
+                                            <SearchX size={40} color="#7C3AED" strokeWidth={1.5} />
+                                        </View>
+                                    </View>
+                                    <Text style={styles.emptyTitle}>No matches found</Text>
+                                    <Text style={styles.emptyText}>
+                                        We couldn't find any stores or products matching "{query}". Try different keywords or check your spelling.
+                                    </Text>
+                                </View>
+                            )}
+                        </>
+                    )}
+                </ScrollView>
+            </Animated.View>
         </View>
     );
 }

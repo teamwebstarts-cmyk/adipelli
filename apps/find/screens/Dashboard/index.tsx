@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, memo } from "react";
 import {
   Text,
   TextInput,
@@ -45,6 +45,9 @@ import {
   Leaf, // For Vegan
   X, // New import
   Map, // For View on Map
+  Store, // For empty state
+  SearchX, // For no results
+  FilterX, // For filtered empty state
 } from "lucide-react-native";
 import { useNavigation } from "@react-navigation/native";
 import * as Location from "expo-location";
@@ -109,6 +112,7 @@ export default function CustomerHomeScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [showLocationModal, setShowLocationModal] = useState(false);
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
 
   // Dynamic Data State
   const [categories, setCategories] = useState<ICategory[]>([]);
@@ -135,6 +139,19 @@ export default function CustomerHomeScreen() {
 
   // Animation values
   const scrollY = useRef(new Animated.Value(0)).current;
+
+  // --- Fetch Categories ---
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const cats = await categoryService.find();
+        setCategories(cats || []);
+      } catch (err) {
+        console.error("Failed to fetch categories:", err);
+      }
+    };
+    fetchCategories();
+  }, []);
 
   // --- 1. Subscribe to Location Changes ---
   useEffect(() => {
@@ -286,7 +303,8 @@ export default function CustomerHomeScreen() {
             category: s.category,
             description: s.description,
             verified: s.verified,
-            status: s.status
+            status: s.status,
+            categoryId: (s as any).categoryId || s.category
           }));
           setStations(mapped);
         } catch (err: any) {
@@ -508,6 +526,7 @@ export default function CustomerHomeScreen() {
           (isSelected && item.bgGradient) && { borderWidth: 2, borderColor: "#1E293B" }
         ]}
         onPress={onPress}
+        activeOpacity={0.8}
       >
         <IconComponent
           size={20}
@@ -527,6 +546,104 @@ export default function CustomerHomeScreen() {
       </TouchableOpacity>
     );
   };
+
+  // Animated Category Filter Pill Component
+  const AnimatedCategoryFilterPill = memo(({ category, isSelected, onPress, getCategoryIcon, ICON_MAP }: any) => {
+    const scaleAnim = useRef(new Animated.Value(1)).current;
+    const IconComponent = category.icon && typeof category.icon === 'string' && ICON_MAP[category.icon]
+      ? ICON_MAP[category.icon]
+      : getCategoryIcon(category.name);
+
+    const handlePress = () => {
+      Animated.sequence([
+        Animated.timing(scaleAnim, {
+          toValue: 0.95,
+          duration: 100,
+          useNativeDriver: true,
+        }),
+        Animated.timing(scaleAnim, {
+          toValue: 1,
+          duration: 100,
+          useNativeDriver: true,
+        }),
+      ]).start();
+      onPress();
+    };
+
+    return (
+      <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
+        <TouchableOpacity
+          style={[
+            styles.categoryFilterPill,
+            isSelected && styles.categoryFilterPillSelected,
+            category.bgGradient && !isSelected && { backgroundColor: category.bgGradient },
+            isSelected && category.bgGradient && { borderWidth: 2, borderColor: "#7C3AED" }
+          ]}
+          onPress={handlePress}
+          activeOpacity={0.8}
+        >
+          <IconComponent
+            size={18}
+            color={(isSelected || (category.bgGradient && !isSelected)) ? "#FFFFFF" : "#64748B"}
+            strokeWidth={2}
+          />
+          <Text
+            style={[
+              styles.categoryFilterText,
+              (isSelected || (category.bgGradient && !isSelected)) && { color: "#FFFFFF" }
+            ]}
+          >
+            {category.name}
+          </Text>
+        </TouchableOpacity>
+      </Animated.View>
+    );
+  });
+
+  // Animated All Filter Pill Component
+  const AnimatedAllFilterPill = memo(({ isSelected, onPress }: any) => {
+    const scaleAnim = useRef(new Animated.Value(1)).current;
+
+    const handlePress = () => {
+      Animated.sequence([
+        Animated.timing(scaleAnim, {
+          toValue: 0.95,
+          duration: 100,
+          useNativeDriver: true,
+        }),
+        Animated.timing(scaleAnim, {
+          toValue: 1,
+          duration: 100,
+          useNativeDriver: true,
+        }),
+      ]).start();
+      onPress();
+    };
+
+    return (
+      <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
+        <TouchableOpacity
+          style={[
+            styles.categoryFilterPill,
+            styles.categoryFilterPillAll,
+            isSelected && styles.categoryFilterPillSelected,
+          ]}
+          onPress={handlePress}
+          activeOpacity={0.8}
+        >
+          <Grid size={18} color={isSelected ? "#FFFFFF" : "#64748B"} strokeWidth={2} />
+          <Text
+            style={[
+              styles.categoryFilterText,
+              isSelected && { color: "#FFFFFF" }
+            ]}
+          >
+            All
+          </Text>
+        </TouchableOpacity>
+      </Animated.View>
+    );
+  });
 
   // Professional Skeleton Loader Component - Matches exact StationCard layout
   const SkeletonCard = () => {
@@ -987,7 +1104,8 @@ export default function CustomerHomeScreen() {
                     category: s.category,
                     description: s.description,
                     verified: s.verified,
-                    status: s.status
+                    status: s.status,
+                    categoryId: (s as any).categoryId || s.category
                   }));
                   setStations(mapped);
                 } catch (err) {
@@ -1011,29 +1129,142 @@ export default function CustomerHomeScreen() {
         {/* Nearby Stores Section */}
         <View style={styles.stationsGrid}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Nearby Stores</Text>
+            <View style={styles.sectionTitleContainer}>
+              <Text style={styles.sectionTitle}>Nearby Stores</Text>
+              {(() => {
+                const filteredStations = selectedCategories.length > 0
+                  ? stations.filter(station => {
+                      const stationCategoryId = (station as any).categoryId;
+                      return selectedCategories.some(catId => 
+                        stationCategoryId === catId || 
+                        station.category === categories.find(c => c._id === catId)?.name
+                      );
+                    })
+                  : stations;
+                return selectedCategories.length > 0 && filteredStations.length > 0 ? (
+                  <View style={styles.storeCountBadge}>
+                    <Text style={styles.storeCountText}>{filteredStations.length}</Text>
+                  </View>
+                ) : null;
+              })()}
+            </View>
             <TouchableOpacity style={styles.seeAllButton} onPress={() => navigation.navigate("map-location", { mode: 'view' })}>
               <Text style={styles.seeAllText}>View on Map</Text>
               <Map size={16} color="#7C3AED" />
             </TouchableOpacity>
           </View>
 
+          {/* Category Filter */}
+          {categories.length > 0 && (
+            <View style={styles.categoryFilterContainer}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.categoryFilterScroll}
+                bounces={false}
+              >
+                {/* All Option */}
+                <AnimatedAllFilterPill
+                  isSelected={selectedCategories.length === 0}
+                  onPress={() => setSelectedCategories([])}
+                />
+
+                {categories.map((category) => {
+                  const isSelected = selectedCategories.includes(category._id);
+                  return (
+                    <AnimatedCategoryFilterPill
+                      key={category._id}
+                      category={category}
+                      isSelected={isSelected}
+                      onPress={() => {
+                        if (isSelected) {
+                          setSelectedCategories(selectedCategories.filter(id => id !== category._id));
+                        } else {
+                          setSelectedCategories([...selectedCategories, category._id]);
+                        }
+                      }}
+                      getCategoryIcon={getCategoryIcon}
+                      ICON_MAP={ICON_MAP}
+                    />
+                  );
+                })}
+                {selectedCategories.length > 0 && (
+                  <TouchableOpacity
+                    style={styles.clearFilterButton}
+                    onPress={() => setSelectedCategories([])}
+                    activeOpacity={0.8}
+                  >
+                    <X size={16} color="#7C3AED" />
+                    <Text style={styles.clearFilterText}>Clear</Text>
+                    <View style={styles.filterBadge}>
+                      <Text style={styles.filterBadgeText}>{selectedCategories.length}</Text>
+                    </View>
+                  </TouchableOpacity>
+                )}
+              </ScrollView>
+            </View>
+          )}
+
           {isStationLoading ? (
             // Show skeleton loaders while loading
             [1, 2, 3].map((i) => <SkeletonCard key={i} />)
-          ) : stations.length > 0 ? (
-            // Show actual stores when loaded
-            stations.map((station) => (
-              <StationCard key={station.id} station={station} />
-            ))
-          ) : (
-            // Show empty state only when not loading and no stores
-            <View style={styles.emptyState}>
-              <Text style={styles.emptyStateText}>
-                No stores found nearby.
-              </Text>
-            </View>
-          )}
+          ) : (() => {
+            // Filter stations based on selected categories
+            const filteredStations = selectedCategories.length > 0
+              ? stations.filter(station => {
+                  const stationCategoryId = (station as any).categoryId;
+                  return selectedCategories.some(catId => 
+                    stationCategoryId === catId || 
+                    station.category === categories.find(c => c._id === catId)?.name
+                  );
+                })
+              : stations;
+
+            if (filteredStations.length > 0) {
+              return filteredStations.map((station) => (
+                <StationCard key={station.id} station={station} />
+              ));
+            } else if (stations.length > 0) {
+              return (
+                <View style={styles.emptyState}>
+                  <View style={styles.emptyStateIconContainer}>
+                    <FilterX size={64} color="#7C3AED" strokeWidth={1.5} />
+                  </View>
+                  <Text style={styles.emptyStateTitle}>No matches found</Text>
+                  <Text style={styles.emptyStateText}>
+                    Try adjusting your category filters to see more stores.
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.emptyStateButton}
+                    onPress={() => setSelectedCategories([])}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={styles.emptyStateButtonText}>Clear Filters</Text>
+                  </TouchableOpacity>
+                </View>
+              );
+            } else {
+              return (
+                <View style={styles.emptyState}>
+                  <View style={styles.emptyStateIconContainer}>
+                    <Store size={64} color="#7C3AED" strokeWidth={1.5} />
+                  </View>
+                  <Text style={styles.emptyStateTitle}>No stores nearby</Text>
+                  <Text style={styles.emptyStateText}>
+                    We couldn't find any stores in your area. Try changing your location or check back later.
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.emptyStateButton}
+                    onPress={() => navigation.navigate("location-select")}
+                    activeOpacity={0.8}
+                  >
+                    <MapPin size={18} color="#FFFFFF" />
+                    <Text style={styles.emptyStateButtonText}>Change Location</Text>
+                  </TouchableOpacity>
+                </View>
+              );
+            }
+          })()}
         </View>
       </ScrollView>
 

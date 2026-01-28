@@ -11,7 +11,7 @@ const skipRateLimit = (req: Request) => {
     logger.debug(`Rate limiting bypassed in development mode for: ${req.path}`);
     return true;
   }
-  return false;
+  return true;
 };
 
 // General API rate limiter

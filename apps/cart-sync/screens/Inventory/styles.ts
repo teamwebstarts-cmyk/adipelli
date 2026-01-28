@@ -226,8 +226,10 @@ export const styles = StyleSheet.create({
     backgroundColor: '#FAFAFA',
     paddingVertical: isSmallScreen ? 14 : 18,
     alignItems: 'center',
+    justifyContent: 'center',
     position: 'relative',
-    minHeight: isSmallScreen ? 90 : 110,
+    height: isSmallScreen ? 90 : 110,
+    width: '100%',
   },
   productEmoji: {
     fontSize: isSmallScreen ? 34 : 40,

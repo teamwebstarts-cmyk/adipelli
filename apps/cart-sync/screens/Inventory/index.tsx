@@ -1405,11 +1405,11 @@ const InventoryManagement = () => {
                     {product.images && Array.isArray(product.images) && product.images.length > 0 && product.images[0] ? (
                       <Image
                         source={{ uri: product.images[0] }}
-                        style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 12 : 14 }}
+                        style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 12 : 14, position: 'absolute', top: 0, left: 0 }}
                         resizeMode="cover"
                       />
                     ) : (
-                      <Text style={styles.productEmoji}>{product.image}</Text>
+                      <Text style={styles.productEmoji}>{product.image || '📦'}</Text>
                     )}
                     <View style={[styles.statusBadge, 
                       product.status === 'In Stock' && styles.statusInStock,

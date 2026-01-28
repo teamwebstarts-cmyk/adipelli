@@ -1,0 +1,44 @@
+import { apiWithAuth } from './utils';
+import { memoizeFind, memoizeGet } from './cache';
+import { ICategory } from "@adipeli/shared-types/src/category";
+
+export class CategoryService {
+  private readonly mfind!: ReturnType<typeof memoizeFind<ICategory[]>>;
+  private readonly mget!: ReturnType<typeof memoizeGet<ICategory>>;
+
+  constructor(private readonly mountPath: string) {
+    this.mfind = memoizeFind<ICategory[]>(this.mountPath);
+    this.mget = memoizeGet<ICategory>(this.mountPath);
+  }
+
+  async find(queryParams?: { [key: string]: any }): Promise<ICategory[]> {
+    return await this.mfind(queryParams);
+  }
+
+  async get(entityId: string): Promise<ICategory | undefined> {
+    return await this.mget(entityId);
+  }
+
+  async add(properties: { [key: string]: any }): Promise<ICategory> {
+    this.clearCache();
+    return await apiWithAuth.post(this.mountPath, properties) as ICategory;
+  }
+
+  async modify(entityId: string, properties: { [key: string]: any }): Promise<ICategory> {
+    this.clearCache();
+    return await apiWithAuth.put(`${this.mountPath}/${entityId}`, properties) as ICategory;
+  }
+
+  async delete(entityId: string): Promise<ICategory> {
+    this.clearCache();
+    return await apiWithAuth.delete(`${this.mountPath}/${entityId}`) as ICategory;
+  }
+
+  private clearCache() {
+    const c1 = this.mfind.cache;
+    c1 && typeof c1.clear === "function" && c1.clear();
+
+    const c2 = this.mget.cache;
+    c2 && typeof c2.clear === "function" && c2.clear();
+  }
+}

@@ -186,6 +186,112 @@ export const styles = StyleSheet.create({
     padding: 16,
     fontSize: 16,
     color: "#111827",
+    flex: 1,
+  },
+  inputWrapper: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#fff",
+    borderWidth: 1,
+    borderColor: "#D1D5DB",
+    borderRadius: 12,
+    paddingLeft: 16,
+    paddingRight: 12,
+    minHeight: 52,
+  },
+  inputInWrapper: {
+    backgroundColor: "transparent",
+    borderWidth: 0,
+    borderRadius: 0,
+    padding: 0,
+    paddingRight: 8,
+    flex: 1,
+    fontSize: 16,
+    color: "#111827",
+    minHeight: 20,
+  },
+  inputError: {
+    borderColor: "#EF4444",
+  },
+  errorIconContainer: {
+    marginLeft: 8,
+  },
+  errorText: {
+    color: "#EF4444",
+    fontSize: 12,
+    marginTop: 4,
+    marginLeft: 4,
+  },
+  statePickerButton: {
+    backgroundColor: "#fff",
+    borderWidth: 1,
+    borderColor: "#D1D5DB",
+    borderRadius: 12,
+    padding: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  statePickerText: {
+    fontSize: 16,
+    color: "#111827",
+    flex: 1,
+  },
+  statePickerPlaceholder: {
+    color: "#9CA3AF",
+  },
+  statePickerRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  stateCheckIcon: {
+    marginRight: 4,
+  },
+  statePickerModal: {
+    backgroundColor: "#fff",
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    maxHeight: "80%",
+    paddingBottom: 20,
+  },
+  statePickerHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: "#E5E7EB",
+  },
+  statePickerTitle: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: "#111827",
+  },
+  statePickerCloseButton: {
+    padding: 4,
+  },
+  statePickerList: {
+    maxHeight: 400,
+  },
+  statePickerItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: "#F3F4F6",
+  },
+  statePickerItemSelected: {
+    backgroundColor: "#F3F4F6",
+  },
+  statePickerItemText: {
+    fontSize: 16,
+    color: "#111827",
+  },
+  statePickerItemTextSelected: {
+    color: "#7C3AED",
+    fontWeight: "600",
   },
   textArea: {
     minHeight: 100,
@@ -214,6 +320,44 @@ export const styles = StyleSheet.create({
   },
   categoryTextActive: {
     color: "#fff",
+  },
+  categoryLoadingContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 12,
+  },
+  categoryLoadingText: {
+    fontSize: 14,
+    color: "#6B7280",
+  },
+  categoryErrorContainer: {
+    flexDirection: "column",
+    paddingVertical: 12,
+    gap: 8,
+  },
+  categoryErrorText: {
+    fontSize: 14,
+    color: "#DC2626",
+  },
+  categoryRetryButton: {
+    alignSelf: "flex-start",
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    backgroundColor: "#EDE9FE",
+    borderRadius: 8,
+  },
+  categoryRetryText: {
+    fontSize: 14,
+    color: "#7C3AED",
+    fontWeight: "600",
+  },
+  categoryEmptyContainer: {
+    paddingVertical: 12,
+  },
+  categoryEmptyText: {
+    fontSize: 14,
+    color: "#6B7280",
   },
   mapContainer: {
     marginTop: 16,
@@ -409,15 +553,15 @@ export const styles = StyleSheet.create({
     borderTopColor: "#E5E7EB",
     gap: 12,
   },
-  backButton: {
-    flex: 1,
-    backgroundColor: "#fff",
-    borderWidth: 1,
-    borderColor: "#D1D5DB",
-    borderRadius: 12,
-    padding: 16,
-    alignItems: "center",
-  },
+  // backButton: {
+  //   flex: 1,
+  //   backgroundColor: "#fff",
+  //   borderWidth: 1,
+  //   borderColor: "#D1D5DB",
+  //   borderRadius: 12,
+  //   padding: 16,
+  //   alignItems: "center",
+  // },
   backButtonText: {
     fontSize: 16,
     fontWeight: "600",
@@ -941,7 +1085,7 @@ export const styles = StyleSheet.create({
   required: {
     color: '#EF4444',
   },
-  inputWrapper: {
+  modalInputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#F9FAFB',

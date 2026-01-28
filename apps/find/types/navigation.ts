@@ -4,6 +4,10 @@ export type RootStackParamList = {
   storeSetup: undefined;
   storeVerification: undefined;
   main: undefined;
+  "navigation-screen": {
+    origin: { lat: number; lng: number };
+    destination: { lat: number; lng: number; name?: string; address?: string };
+  };
 };
 
 export type AuthStackParamList = {

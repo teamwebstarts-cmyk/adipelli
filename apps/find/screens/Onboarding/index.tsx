@@ -8,36 +8,39 @@ import {
   TouchableOpacity,
   ScrollView,
   StatusBar,
+  NativeSyntheticEvent,
+  NativeScrollEvent,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
-import {styles} from "./styles";
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { styles } from "./styles";
 const { width } = Dimensions.get('window');
 
 const OnboardingScreen = () => {
   const [currentSlide, setCurrentSlide] = useState(0);
-  const scrollViewRef = useRef(null);
-  const navigation = useNavigation();
+  const scrollViewRef = useRef<ScrollView>(null);
+  const navigation = useNavigation<any>();
 
   const slides = [
     {
       title: "Discover Products Nearby",
       description: "Browse vapes, drinks, snacks, and more from gas stations in your area. Everything you need in one place.",
-      gradient: ['#7C3AED', '#6D28D9'],
+      gradient: ['#7C3AED', '#6D28D9'] as const,
       accentColor: '#7C3AED',
       illustration: 'search',
     },
     {
       title: "Real-Time Inventory",
       description: "Check live stock availability before you visit. Save time by knowing exactly what's available.",
-      gradient: ['#EC4899', '#DB2777'],
+      gradient: ['#EC4899', '#DB2777'] as const,
       accentColor: '#EC4899',
       illustration: 'location',
     },
     {
       title: "Shop Smarter, Save More",
       description: "Make informed decisions with real-time pricing and availability. One trip, everything done.",
-      gradient: ['#10B981', '#059669'],
+      gradient: ['#10B981', '#059669'] as const,
       accentColor: '#10B981',
       illustration: 'time',
     },
@@ -62,12 +65,17 @@ const OnboardingScreen = () => {
     });
   };
 
-  const handleScroll = (event) => {
+  const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const slideIndex = Math.round(event.nativeEvent.contentOffset.x / width);
     setCurrentSlide(slideIndex);
   };
-  const handleGetStarted = () => {
+  const handleGetStarted = async () => {
     console.log("Get Started pressed!");
+    try {
+      await AsyncStorage.setItem("hasSeenOnboarding", "true");
+    } catch (e) {
+      console.error("Failed to save onboarding status", e);
+    }
     // Navigate to main app screen
     navigation.navigate("sign-in");
   };
@@ -76,7 +84,7 @@ const OnboardingScreen = () => {
       <View style={[styles.circle, styles.circle1]} />
       <View style={[styles.circle, styles.circle2]} />
       <View style={[styles.circle, styles.circle3]} />
-      
+
       <View style={styles.mainIconContainer}>
         <LinearGradient
           colors={['#7C3AED', '#6D28D9']}
@@ -188,7 +196,7 @@ const OnboardingScreen = () => {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
-      
+
       <View style={styles.header}>
         <View style={styles.pagination}>
           {slides.map((_, index) => (
@@ -230,7 +238,7 @@ const OnboardingScreen = () => {
               {index === 1 && <Illustration2 />}
               {index === 2 && <Illustration3 />}
             </View>
-            
+
             <View style={styles.textContent}>
               <Text style={styles.slideTitle}>{slide.title}</Text>
               <Text style={styles.slideDescription}>{slide.description}</Text>
@@ -240,7 +248,7 @@ const OnboardingScreen = () => {
       </ScrollView>
 
       <View style={styles.footer}>
-        <TouchableOpacity 
+        <TouchableOpacity
           onPress={currentSlide === slides.length - 1 ? handleGetStarted : nextSlide}
           activeOpacity={0.9}
         >

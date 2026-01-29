@@ -9,6 +9,7 @@ import {
     ActivityIndicator,
     Animated
 } from 'react-native';
+import * as Location from 'expo-location';
 import MapView, { Marker, PROVIDER_GOOGLE, Region, MapPressEvent } from 'react-native-maps';
 import {
     Ionicons,
@@ -35,10 +36,49 @@ interface MapLocationScreenProps {
     navigation?: any; // Replace with proper navigation type if available
 }
 
+// Helper to format address
+const formatAddress = (address?: string) => {
+    if (!address) return '';
+    // Heuristic: "Landmark, Street, Area, City"
+    // We want "Street, Area, City"
+    const parts = address.split(',').map(p => p.trim());
+    if (parts.length > 2) {
+        // Assume first part might be landmark/building name if specific
+        // But tough to know for sure. Let's try to show the last 2-3 parts or middle parts?
+        // Better: Just show the first 2 parts if it's short, or handle "Street, Area".
+        // If user says "Dont show landmark", typically landmark is at the start.
+        // Let's try skipping the first part if it's "Ke Pass" or similar, but generic is hard.
+        // Option 3: Just show the whole thing but let user see it.
+        // User requested: "only show street and area name"
+
+        // Let's try to map the raw string.
+        // Example: "Trilok Nagar, Dewas, Madhya Pradesh" -> "Trilok Nagar, Dewas"
+        return parts.slice(0, 2).join(', ');
+    }
+    return address;
+};
+
+const mapStyle = [
+    {
+        "featureType": "poi",
+        "stylers": [
+            { "visibility": "off" }
+        ]
+    },
+    {
+        "featureType": "transit",
+        "stylers": [
+            { "visibility": "off" }
+        ]
+    }
+];
+
 /**
  * REFINED CUSTOM STORE MARKER
  */
 const StoreMarker = memo(({ store, onPress }: { store: StoreData, onPress: (store: StoreData) => void }) => {
+    const displayAddress = formatAddress(store.address);
+
     return (
         <Marker
             coordinate={{
@@ -49,7 +89,6 @@ const StoreMarker = memo(({ store, onPress }: { store: StoreData, onPress: (stor
                 e.stopPropagation();
                 onPress(store);
             }}
-        // tracksViewChanges={false} // Optimization
         >
             <View style={styles.markerContainer}>
                 {/* LABEL */}
@@ -57,6 +96,11 @@ const StoreMarker = memo(({ store, onPress }: { store: StoreData, onPress: (stor
                     <Text style={styles.markerLabelText}>
                         {store.name}
                     </Text>
+                    {displayAddress ? (
+                        <Text style={styles.markerAddressText}>
+                            {displayAddress}
+                        </Text>
+                    ) : null}
                 </View>
 
                 {/* PIN */}
@@ -76,6 +120,8 @@ const MapLocationScreen = ({ navigation }: MapLocationScreenProps) => {
     const mapRef = useRef<MapView>(null);
     const [mode, setMode] = useState<'stores' | 'picker'>('stores');
     const { latitude, longitude, name } = route.params || {};
+
+    const [centerAddress, setCenterAddress] = useState('');
 
     const [loading, setLoading] = useState(false);
     const [isMoving, setIsMoving] = useState(false);
@@ -179,10 +225,26 @@ const MapLocationScreen = ({ navigation }: MapLocationScreenProps) => {
         fetchStores();
     };
 
-    const onRegionChangeComplete = (newRegion: Region) => {
+    const onRegionChangeComplete = async (newRegion: Region) => {
         setRegion(newRegion);
         if (mode === 'picker') {
             setIsMoving(false);
+            // Reverse Geocode Center
+            try {
+                const reverse = await Location.reverseGeocodeAsync({
+                    latitude: newRegion.latitude,
+                    longitude: newRegion.longitude
+                });
+                if (reverse.length > 0) {
+                    const r = reverse[0];
+                    // Strict formatting: Street, District/City
+                    // Avoid r.name (often landmark)
+                    const parts = [r.street, r.district || r.city].filter(Boolean);
+                    setCenterAddress(parts.join(', '));
+                }
+            } catch (e) {
+                // ignore
+            }
         }
         // Logic to show "Search this area" button if moved significantly in Store mode
         if (mode === 'stores') {
@@ -210,6 +272,7 @@ const MapLocationScreen = ({ navigation }: MapLocationScreenProps) => {
                 showsUserLocation={true}
                 showsMyLocationButton={false} // Custom button used
                 rotateEnabled={false}
+                customMapStyle={mapStyle} // Hide POIs
             >
                 {mode === 'stores' && stores.map((store) => (
                     <StoreMarker
@@ -255,6 +318,15 @@ const MapLocationScreen = ({ navigation }: MapLocationScreenProps) => {
                     <Feather name="navigation" size={22} color="#7c3aed" />
                 </TouchableOpacity>
             </SafeAreaView>
+
+            {/* Picker Mode Address Display */}
+            {mode === 'picker' && centerAddress ? (
+                <View style={styles.addressPillContainer} pointerEvents="none">
+                    <View style={styles.addressPill}>
+                        <Text style={styles.addressPillText}>{centerAddress}</Text>
+                    </View>
+                </View>
+            ) : null}
 
             {/* SEARCH AREA BUTTON */}
             {(showSearchAreaBtn || (mode === 'stores' && loading)) && (
@@ -391,6 +463,34 @@ const styles = StyleSheet.create({
         textTransform: 'uppercase',
     },
 
+    // Address Pill (Picker Mode)
+    addressPillContainer: {
+        position: 'absolute',
+        top: 80, // Below header
+        left: 0,
+        right: 0,
+        alignItems: 'center',
+        zIndex: 40,
+    },
+    addressPill: {
+        backgroundColor: '#0f172a',
+        paddingHorizontal: 16,
+        paddingVertical: 8,
+        borderRadius: 20,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.2,
+        shadowRadius: 8,
+        elevation: 5,
+        maxWidth: '80%',
+    },
+    addressPillText: {
+        color: '#FFFFFF',
+        fontSize: 12,
+        fontWeight: '600',
+        textAlign: 'center',
+    },
+
     // Search Area Button
     searchButtonWrapper: {
         position: 'absolute',
@@ -429,17 +529,17 @@ const styles = StyleSheet.create({
         backgroundColor: '#FFFFFF',
         paddingHorizontal: 12,
         paddingVertical: 6,
-        borderRadius: 8, // Changed to 8 for better multiline look (or keep pill if prefer)
+        borderRadius: 8,
         borderWidth: 2,
         borderColor: '#f1f5f9',
         marginBottom: 6,
-        // maxWidth: 160, <--- REMOVED
+        // maxWidth moved to no limit for full text
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.15,
         shadowRadius: 8,
         elevation: 3,
-        alignSelf: 'flex-start' // Allow it to fit content
+        alignSelf: 'flex-start'
     },
     markerLabelText: {
         fontSize: 11,
@@ -447,7 +547,13 @@ const styles = StyleSheet.create({
         color: '#0f172a',
         textTransform: 'uppercase',
         textAlign: 'center',
-        // numberOfLines removed (default is wrap)
+    },
+    markerAddressText: {
+        fontSize: 10,
+        fontWeight: '500',
+        color: '#64748B',
+        textAlign: 'center',
+        marginTop: 2
     },
     pinContainer: {
         alignItems: 'center',

@@ -3,36 +3,31 @@ import { Exception } from '../../utils/src/exception';
 import { json } from '../../middleware/src/middlewareFactory';
 import { otpManager } from './helper/otpManager';
 import { sendEmail } from './helper/sendEmail';
-import { getPartner } from './authenticate';
 import Crypt from '../../utils/src/crypt';
 
 const router = express.Router();
 const crypt = new Crypt();
 
-// Function to send OTP to email with username validation
+// Function to send OTP to email
 const forgotPassword = async (req: Request) => {
-  const { email, username } = req.body as any;
+  const { email } = req.body as any;
   
-  if (!email || !username) {
-    throw new Exception('Email and username are required', Exception.Type.InvalidParam);
+  if (!email) {
+    throw new Exception('Email is required', Exception.Type.InvalidParam);
   }
 
   const normalizedEmail = String(email).toLowerCase().trim();
-  const normalizedUsername = String(username).trim();
 
-  const organization = await getPartner(req);
   const User = (req as any).models.user;
 
-  // Check if user exists and username matches email for this org
+  // Check if user exists with this email and has local auth
   const user = await User.findOne({ 
-    email: normalizedEmail, 
-    id: normalizedUsername,
-    orgId: organization._id,
-    isActive: true 
+    email: normalizedEmail,
+    authType: 'local'
   });
 
   if (!user) {
-    throw new Exception('User not found for provided email and username', Exception.Type.NotFound);
+    throw new Exception('No account found with this email', Exception.Type.NotFound);
   }
 
   // Generate OTP keyed by email
@@ -58,12 +53,12 @@ Skillr Team`;
   };
 };
 
-// Function to verify OTP and reset password directly (email + username)
+// Function to verify OTP and reset password
 const resetPassword = async (req: Request) => {
-  const { email, username, otp, newPassword } = req.body as any;
+  const { email, otp, newPassword } = req.body as any;
   
-  if (!email || !username || !otp || !newPassword) {
-    throw new Exception('Email, username, OTP, and new password are required', Exception.Type.InvalidParam);
+  if (!email || !otp || !newPassword) {
+    throw new Exception('Email, OTP, and new password are required', Exception.Type.InvalidParam);
   }
 
   // Validate password strength
@@ -72,21 +67,17 @@ const resetPassword = async (req: Request) => {
   }
 
   const normalizedEmail = String(email).toLowerCase().trim();
-  const normalizedUsername = String(username).trim();
 
-  const organization = await getPartner(req);
   const User = (req as any).models.user;
 
-  // Find user with matching email and username in org
+  // Find user with matching email
   const user = await User.findOne({ 
-    email: normalizedEmail, 
-    id: normalizedUsername,
-    orgId: organization._id,
-    isActive: true 
+    email: normalizedEmail,
+    authType: 'local'
   });
 
   if (!user) {
-    throw new Exception('User not found for provided email and username', Exception.Type.NotFound);
+    throw new Exception('No account found with this email', Exception.Type.NotFound);
   }
 
   // Validate OTP (keyed by email)
@@ -107,7 +98,7 @@ const resetPassword = async (req: Request) => {
 
   return { 
     message: 'Password reset successfully',
-    userId: user.id
+    email: normalizedEmail
   };
 };
 

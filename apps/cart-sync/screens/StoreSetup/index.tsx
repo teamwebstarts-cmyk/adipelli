@@ -56,7 +56,7 @@ interface UploadedFile {
 
 interface FormData {
   storeName: string;
-  category: string;
+  categories: string[];
   description: string;
   addressLine1: string;
   addressLine2: string;
@@ -92,7 +92,7 @@ const StoreSetupWizard = () => {
   const [currentStep, setCurrentStep] = useState(1);
   const [formData, setFormData] = useState<FormData>({
     storeName: "",
-    category: "",
+    categories: [],
     description: "",
     addressLine1: "",
     addressLine2: "",
@@ -159,10 +159,18 @@ const StoreSetupWizard = () => {
             isRestoringState.current = true;
             try {
               const parsedData = JSON.parse(savedFormData);
+              // Normalize categories: support legacy single category or new categories array
+              const categories = Array.isArray(parsedData.categories) && parsedData.categories.length > 0
+                ? parsedData.categories
+                : (parsedData.category != null && parsedData.category !== ""
+                  ? [parsedData.category]
+                  : []);
+              const normalized = { ...parsedData, categories };
+              if (normalized.category != null) delete normalized.category;
               // Only restore if we don't already have form data or if saved data is more recent
               // This prevents overwriting state when coming back from picker
               if (!formData.storeName || parsedData.storeName) {
-                setFormData(parsedData);
+                setFormData(normalized);
               }
               if (savedStep) {
                 const step = parseInt(savedStep, 10);
@@ -255,6 +263,15 @@ const StoreSetupWizard = () => {
       });
     }
   }, [validationErrors]);
+
+  const toggleCategory = useCallback((cat: string) => {
+    setFormData((prev) => {
+      const next = prev.categories?.includes(cat)
+        ? prev.categories.filter((c) => c !== cat)
+        : [...(prev.categories || []), cat];
+      return { ...prev, categories: next };
+    });
+  }, []);
 
   const validateStep2 = useCallback((): boolean => {
     const errors: ValidationErrors = {};
@@ -636,8 +653,8 @@ const StoreSetupWizard = () => {
       feedback.error("Store name is required");
       return;
     }
-    if (!formData.category) {
-      feedback.error("Category is required");
+    if (!formData.categories?.length) {
+      feedback.error("Select at least one category");
       return;
     }
     if (!formData.description) {
@@ -692,7 +709,7 @@ const StoreSetupWizard = () => {
       const storeData = {
         ownerId: user._id, // Use authenticated user's ID
         name: formData.storeName,
-        category: formData.category || undefined,
+        categories: formData.categories,
         description: formData.description || undefined,
         location: Object.keys(location).length > 0 ? location : undefined,
         photos: photos.length > 0 ? photos : undefined, // Send undefined if empty (backend will default to [])
@@ -776,7 +793,8 @@ const StoreSetupWizard = () => {
       </View>
 
       <View style={styles.inputGroup}>
-        <Text style={styles.label}>Category *</Text>
+        <Text style={styles.label}>Categories *</Text>
+        <Text style={styles.categoryHint}>Select one or more categories for your store</Text>
         {isLoadingCategories ? (
           <View style={styles.categoryLoadingContainer}>
             <ActivityIndicator size="small" color="#7C3AED" />
@@ -788,25 +806,28 @@ const StoreSetupWizard = () => {
             showsHorizontalScrollIndicator={false}
             style={styles.categoryScroll}
           >
-            {categories.map((cat) => (
-              <TouchableOpacity
-                key={cat}
-                style={[
-                  styles.categoryChip,
-                  formData.category === cat && styles.categoryChipActive,
-                ]}
-                onPress={() => updateField("category", cat)}
-              >
-                <Text
+            {categories.map((cat) => {
+              const isSelected = formData.categories?.includes(cat);
+              return (
+                <TouchableOpacity
+                  key={cat}
                   style={[
-                    styles.categoryText,
-                    formData.category === cat && styles.categoryTextActive,
+                    styles.categoryChip,
+                    isSelected && styles.categoryChipActive,
                   ]}
+                  onPress={() => toggleCategory(cat)}
                 >
-                  {cat.replace(/_/g, ' ')}
-                </Text>
-              </TouchableOpacity>
-            ))}
+                  <Text
+                    style={[
+                      styles.categoryText,
+                      isSelected && styles.categoryTextActive,
+                    ]}
+                  >
+                    {cat.replace(/_/g, ' ')}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </ScrollView>
         )}
       </View>
@@ -826,7 +847,7 @@ const StoreSetupWizard = () => {
         />
       </View>
     </View>
-  ), [formData.storeName, formData.category, formData.description, updateField, categories, isLoadingCategories]);
+  ), [formData.storeName, formData.categories, formData.description, updateField, toggleCategory, categories, isLoadingCategories]);
 
   const Step2 = useMemo(() => (
     <View style={styles.stepContainer}>
@@ -1191,9 +1212,11 @@ const StoreSetupWizard = () => {
           </Text>
         </View>
         <View style={styles.reviewItem}>
-          <Text style={styles.reviewLabel}>Category</Text>
+          <Text style={styles.reviewLabel}>Categories</Text>
           <Text style={styles.reviewValue}>
-            {formData.category ? formData.category.replace(/_/g, ' ') : "Not selected"}
+            {formData.categories?.length
+              ? formData.categories.map((c) => c.replace(/_/g, ' ')).join(', ')
+              : "Not selected"}
           </Text>
         </View>
         <View style={styles.reviewItem}>

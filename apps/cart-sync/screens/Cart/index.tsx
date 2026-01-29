@@ -233,7 +233,7 @@ const SelfCartSystem = () => {
   const isFetchingCountRef = useRef(false);
   const loadedProductsCountRef = useRef(0); // Track actual fetched count from API (not displayed count)
   const hasInitialLoadRef = useRef(false);
-  const scrollThrottleRef = useRef<NodeJS.Timeout | null>(null);
+  const scrollThrottleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastScrollYRef = useRef(0);
 
   // Calculate total cart items count (memoized to prevent recalculation)
@@ -969,13 +969,15 @@ const SelfCartSystem = () => {
     isAddingToCartRef.current = true;
     const savedScrollY = scrollPositionRef.current;
     
+    // Declare variables outside try block so they're accessible in catch block
+    let existingItem: any = null;
+    let originalQuantity = 0;
+    let wasNewItem = false;
+    
     try {
       setError(null);
 
       // Use functional state update to get latest cart items and avoid stale closure
-      let existingItem: any = null;
-      let originalQuantity = 0;
-      let wasNewItem = false;
       
       setCartItems(prevItems => {
         existingItem = prevItems.find(i => i.productId === productId);
@@ -1041,8 +1043,9 @@ const SelfCartSystem = () => {
         
         // Update local state with cart items if cart was found (merge with optimistic update)
         if (cart.items && cart.items.length > 0) {
+          const cartItemsArray = cart.items; // Store in variable to help TypeScript narrow type
           setCartItems(prevItems => {
-            const mappedItems = cart.items.map((cartItem: any) => {
+            const mappedItems = cartItemsArray.map((cartItem: any) => {
               // Handle populated productId (object) or string ID
               const productDetails = typeof cartItem.productId === 'object' && cartItem.productId !== null 
                 ? cartItem.productId 
@@ -1136,17 +1139,6 @@ const SelfCartSystem = () => {
         });
       }
       
-      // Restore scroll position after state update
-      setTimeout(() => {
-        if (scrollViewRef.current && savedScrollY > 0) {
-          scrollViewRef.current.scrollTo({
-            y: savedScrollY,
-            animated: false
-          });
-        }
-        isAddingToCartRef.current = false;
-        addingToCartProductsRef.current.delete(productId);
-      }, 50);
       // Restore scroll position after state update
       setTimeout(() => {
         if (scrollViewRef.current && savedScrollY > 0) {
@@ -2850,7 +2842,17 @@ const SelfCartSystem = () => {
               {getTakenItems().map(item => (
                 <View key={item.id} style={styles.checkoutItem}>
                   <View style={styles.checkoutItemLeft}>
-                    <View style={[styles.checkoutItemDot, { backgroundColor: '#10B981' }]} />
+                    <View style={styles.checkoutItemImageContainer}>
+                      {item.images && Array.isArray(item.images) && item.images.length > 0 && item.images[0] ? (
+                        <Image
+                          source={{ uri: item.images[0] }}
+                          style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 10 : 12 }}
+                          resizeMode="cover"
+                        />
+                      ) : (
+                        <Text style={styles.checkoutItemEmoji}>📦</Text>
+                      )}
+                    </View>
                     <View style={styles.checkoutItemDetails}>
                       <Text style={styles.checkoutItemName}>{formatProductName(item)}</Text>
                       <Text style={styles.checkoutItemMeta}>{item.category.replace(/_/g, ' ')}{item.sizeOrVariant ? ` • ${item.sizeOrVariant}` : ''}</Text>
@@ -2876,7 +2878,17 @@ const SelfCartSystem = () => {
                   {getNotAvailableItems().map(item => (
                 <View key={item.id} style={styles.checkoutItem}>
                   <View style={styles.checkoutItemLeft}>
-                    <View style={[styles.checkoutItemDot, { backgroundColor: '#EF4444' }]} />
+                    <View style={styles.checkoutItemImageContainer}>
+                      {item.images && Array.isArray(item.images) && item.images.length > 0 && item.images[0] ? (
+                        <Image
+                          source={{ uri: item.images[0] }}
+                          style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 10 : 12 }}
+                          resizeMode="cover"
+                        />
+                      ) : (
+                        <Text style={styles.checkoutItemEmoji}>📦</Text>
+                      )}
+                    </View>
                     <View style={styles.checkoutItemDetails}>
                       <Text style={styles.checkoutItemName}>{formatProductName(item)}</Text>
                       <Text style={styles.checkoutItemMeta}>{item.category.replace(/_/g, ' ')}{item.sizeOrVariant ? ` • ${item.sizeOrVariant}` : ''}</Text>
@@ -2902,7 +2914,17 @@ const SelfCartSystem = () => {
                   {getForgottenItems().map(item => (
                 <View key={item.id} style={styles.checkoutItem}>
                   <View style={styles.checkoutItemLeft}>
-                    <View style={[styles.checkoutItemDot, { backgroundColor: '#F59E0B' }]} />
+                    <View style={styles.checkoutItemImageContainer}>
+                      {item.images && Array.isArray(item.images) && item.images.length > 0 && item.images[0] ? (
+                        <Image
+                          source={{ uri: item.images[0] }}
+                          style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 10 : 12 }}
+                          resizeMode="cover"
+                        />
+                      ) : (
+                        <Text style={styles.checkoutItemEmoji}>📦</Text>
+                      )}
+                    </View>
                     <View style={styles.checkoutItemDetails}>
                       <Text style={styles.checkoutItemName}>{formatProductName(item)}</Text>
                       <Text style={styles.checkoutItemMeta}>{item.category.replace(/_/g, ' ')}{item.sizeOrVariant ? ` • ${item.sizeOrVariant}` : ''}</Text>

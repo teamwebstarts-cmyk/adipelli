@@ -28,6 +28,7 @@ const StoreSchema: Schema<_Store> = new Schema<_Store>(
     ownerId: { type: Schema.Types.ObjectId, ref: "User", required: true },
     name: { type: String, required: true, index: true },
     category: { type: String },
+    categories: [{ type: String }],
     description: { type: String },
     location: { type: LocationSchema },
     photos: [{ type: String }], // Array of photo URLs

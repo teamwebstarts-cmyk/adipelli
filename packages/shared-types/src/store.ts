@@ -11,6 +11,8 @@ export interface IStore<_Id = string> {
   ownerId: _Id;
   name: string;
   category?: string;
+  /** Multiple store categories. When present, `category` may still be set (e.g. first item) for backward compatibility. */
+  categories?: string[];
   description?: string;
   location?: {
     address?: string;

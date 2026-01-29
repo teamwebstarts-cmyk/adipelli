@@ -331,6 +331,11 @@ export const styles = StyleSheet.create({
     fontSize: 14,
     color: "#6B7280",
   },
+  categoryHint: {
+    fontSize: 13,
+    color: "#6B7280",
+    marginBottom: 10,
+  },
   categoryErrorContainer: {
     flexDirection: "column",
     paddingVertical: 12,
@@ -597,7 +602,7 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#FCA5A5",
   },
-  errorText: {
+  errorContainerText: {
     fontSize: 14,
     color: "#DC2626",
     fontWeight: "500",

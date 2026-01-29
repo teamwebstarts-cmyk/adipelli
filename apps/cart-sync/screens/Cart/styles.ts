@@ -1603,6 +1603,21 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     marginRight: 12,
   },
+  checkoutItemImageContainer: {
+    width: isSmallScreen ? 50 : 56,
+    height: isSmallScreen ? 50 : 56,
+    borderRadius: isSmallScreen ? 10 : 12,
+    backgroundColor: '#F3F4F6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: isSmallScreen ? 12 : 14,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  checkoutItemEmoji: {
+    fontSize: isSmallScreen ? 24 : 28,
+  },
   checkoutItemDot: {
     width: 12,
     height: 12,

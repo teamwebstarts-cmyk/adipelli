@@ -95,7 +95,7 @@ const matchGooglePlacesToMongoStores = (googlePlaces: any[], mongoStores: any[])
 // --- CRUD HANDLERS ---
 
 const add = async (req: Request) => {
-  const { ownerId, name, category, description, location, photos, gstDocument, licenseDocument, metadata } = req.body;
+  const { ownerId, name, category, categories, description, location, photos, gstDocument, licenseDocument, metadata } = req.body;
   const Store = (req as any).models.store;
 
   if (!ownerId) throw new Exception("Owner ID is required", Exception.Type.InvalidParam);
@@ -109,8 +109,16 @@ const add = async (req: Request) => {
     sanitizedLocation = { ...location, geo: { ...location.geo, coordinates: [lng, lat] } };
   }
 
+  const cats = Array.isArray(categories) && categories.length > 0
+    ? categories.filter((c: any) => typeof c === 'string')
+    : (category != null && category !== '' ? [category] : undefined);
+  const primaryCategory = cats && cats.length > 0 ? cats[0] : category;
+
   const newStore: Partial<IStore> = {
-    ownerId, name, category, description, location: sanitizedLocation, photos: photos || [],
+    ownerId, name,
+    category: primaryCategory,
+    categories: cats,
+    description, location: sanitizedLocation, photos: photos || [],
     gstDocument, licenseDocument, verified: false, status: StoreStatus.ACTIVE, metadata: metadata || {},
   };
   const existingStore = await Store.findOne({ ownerId, name: { $regex: new RegExp(`^${name}$`, 'i') } });
@@ -126,7 +134,12 @@ const find = async (req: Request) => {
   const filter: any = {};
   if (ownerId) filter.ownerId = ownerId;
   if (name) filter.name = { $regex: new RegExp(name as string, 'i') };
-  if (category) filter.category = category;
+  if (category) {
+    filter.$or = [
+      { category },
+      { categories: category },
+    ];
+  }
   if (verified !== undefined) filter.verified = verified === "true";
   if (status) filter.status = status;
 
@@ -189,13 +202,18 @@ const get = async (req: Request) => {
 
 const update = async (req: Request) => {
   const { id } = req.params;
-  const { name, category, description, location, photos, gstDocument, licenseDocument, metadata } = req.body;
+  const { name, category, categories, description, location, photos, gstDocument, licenseDocument, metadata } = req.body;
   const Store = (req as any).models.store;
   const store = await Store.findById(id);
   if (!store) throw new Exception("Store not found", Exception.Type.NotFound);
 
   if (name !== undefined) store.name = name;
   if (category !== undefined) store.category = category;
+  if (categories !== undefined) {
+    const cats = Array.isArray(categories) ? categories.filter((c: any) => typeof c === 'string') : [];
+    store.categories = cats.length > 0 ? cats : undefined;
+    if (cats.length > 0 && store.category === undefined) store.category = cats[0];
+  }
   if (description !== undefined) store.description = description;
   if (location !== undefined) {
     let sanitizedLocation = { ...store.location, ...location };

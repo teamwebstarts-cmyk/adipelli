@@ -9,7 +9,6 @@ import { type IProduct } from '@adipeli/shared-types/src/product';
 import toast from 'react-hot-toast';
 import styles from './CreateCoupon.module.css';
 import { session } from '../../services/sessionManager';
-import { uploadService } from '../../services/upload';
 
 // Shared Components
 import SectionHeader from '../../components/Header/SectionHeader';
@@ -17,7 +16,6 @@ import { Card } from '../../components/common/Card';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
 import { SearchableSelect } from '../../components/common/SearchableSelect/SearchableSelect';
-import { ImageUpload } from '../../components/common/ImageUpload/ImageUpload';
 import { Loader2, X } from 'lucide-react';
 
 type CouponFormData = Omit<Partial<ICoupon>, 'startDate' | 'endDate'> & {
@@ -32,25 +30,20 @@ const CreateCoupon: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const isEdit = !!id;
 
-    // Track selected file locally
-    const [selectedFile, setSelectedFile] = useState<File | null>(null);
     const [availableCategories, setAvailableCategories] = useState<{ value: string, label: string }[]>([]);
     const [allProducts, setAllProducts] = useState<IProduct[]>([]);
 
     const [form, setForm] = useState<CouponFormData>({
-        code: '',
         name: '',
         description: '',
         type: 'percentage',
         value: 0,
         minPurchaseAmount: 0,
         maxDiscountAmount: undefined,
-        image: undefined,
         products: [],
         categories: [],
         startDate: undefined,
         endDate: undefined,
-        usageLimit: undefined,
         status: 'active',
     });
     const [loading, setLoading] = useState(false);
@@ -132,7 +125,7 @@ const CreateCoupon: React.FC = () => {
 
         setForm((prev: CouponFormData) => {
             const updated: any = { ...prev };
-            if (name === 'value' || name === 'minPurchaseAmount' || name === 'maxDiscountAmount' || name === 'usageLimit') {
+            if (name === 'value' || name === 'minPurchaseAmount' || name === 'maxDiscountAmount') {
                 updated[name] = value === '' ? undefined : Number(value);
             } else {
                 updated[name] = value;
@@ -190,26 +183,9 @@ const CreateCoupon: React.FC = () => {
         }));
     };
 
-    const handleImageChange = (file: File | null, previewUrl: string | null) => {
-        setSelectedFile(file);
-        if (!file && !previewUrl) {
-            setForm((prev: CouponFormData) => ({ ...prev, image: undefined }));
-        }
-        if (errors.image) {
-            setErrors((prev: Record<string, string>) => {
-                const newErr = { ...prev };
-                delete newErr.image;
-                return newErr;
-            });
-        }
-    };
-
     const validate = () => {
         const newErrors: Record<string, string> = {};
 
-        if (!form.code?.trim()) {
-            newErrors.code = 'Coupon code is required';
-        }
         if (!form.name?.trim()) {
             newErrors.name = 'Coupon name is required';
         }
@@ -225,9 +201,6 @@ const CreateCoupon: React.FC = () => {
             if (end <= start) {
                 newErrors.endDate = 'End date must be after start date';
             }
-        }
-        if (form.usageLimit !== undefined && form.usageLimit < 1) {
-            newErrors.usageLimit = 'Usage limit must be at least 1';
         }
 
         setErrors(newErrors);
@@ -253,23 +226,9 @@ const CreateCoupon: React.FC = () => {
                 value: Number(form.value),
                 minPurchaseAmount: form.minPurchaseAmount ? Number(form.minPurchaseAmount) : undefined,
                 maxDiscountAmount: form.maxDiscountAmount ? Number(form.maxDiscountAmount) : undefined,
-                usageLimit: form.usageLimit ? Number(form.usageLimit) : undefined,
                 startDate: form.startDate ? new Date(form.startDate).toISOString() : undefined,
                 endDate: form.endDate ? new Date(form.endDate).toISOString() : undefined,
             };
-
-            // Upload image if selected
-            if (selectedFile) {
-                try {
-                    const uploadRes = await uploadService.uploadFile(selectedFile);
-                    updatedForm.image = uploadRes.url;
-                } catch (err) {
-                    console.error("Upload failed", err);
-                    toast.error('Failed to upload image');
-                    setLoading(false);
-                    return;
-                }
-            }
 
             if (isEdit && id) {
                 await couponService.update(id, updatedForm);
@@ -308,19 +267,6 @@ const CreateCoupon: React.FC = () => {
                             <div className={styles.row}>
                                 <div className={styles.col}>
                                     <Input
-                                        label="Coupon Code *"
-                                        name="code"
-                                        value={form.code || ''}
-                                        onChange={handleChange}
-                                        placeholder="e.g. SUMMER2024"
-                                        fullWidth
-                                        error={errors.code}
-                                        disabled={isEdit}
-                                    />
-                                    <p className={styles.hint}>Code will be converted to uppercase</p>
-                                </div>
-                                <div className={styles.col}>
-                                    <Input
                                         label="Coupon Name *"
                                         name="name"
                                         value={form.name || ''}
@@ -329,6 +275,7 @@ const CreateCoupon: React.FC = () => {
                                         fullWidth
                                         error={errors.name}
                                     />
+                                    <p className={styles.hint}>Display name for the coupon</p>
                                 </div>
                             </div>
 
@@ -437,20 +384,6 @@ const CreateCoupon: React.FC = () => {
 
                             <div className={styles.row}>
                                 <div className={styles.col}>
-                                    <Input
-                                        type="number"
-                                        label="Usage Limit"
-                                        name="usageLimit"
-                                        value={form.usageLimit || ''}
-                                        onChange={handleChange}
-                                        placeholder="Unlimited"
-                                        fullWidth
-                                        error={errors.usageLimit}
-                                        min={1}
-                                    />
-                                    <p className={styles.hint}>Leave empty for unlimited usage</p>
-                                </div>
-                                <div className={styles.col}>
                                     <label className={styles.fieldLabel}>Status *</label>
                                     <select
                                         name="status"
@@ -519,34 +452,6 @@ const CreateCoupon: React.FC = () => {
                                     </p>
                                 </div>
                             </div>
-
-                            <div className={styles.fullWidthSection}>
-                                <label className={styles.fieldLabel}>Coupon Image</label>
-                                <div className={styles.imageUploadWrapper}>
-                                    <ImageUpload
-                                        value={form.image}
-                                        onChange={handleImageChange}
-                                        error={errors.image}
-                                    />
-                                </div>
-                                <p className={styles.hint}>Upload an image for the coupon (optional)</p>
-                            </div>
-
-                            {form.qrCode && (
-                                <div className={styles.fullWidthSection}>
-                                    <label className={styles.fieldLabel}>QR Code (Auto-generated)</label>
-                                    <div className={styles.qrCodeContainer}>
-                                        <img 
-                                            src={form.qrCode} 
-                                            alt="QR Code" 
-                                            className={styles.qrCodeImage}
-                                        />
-                                        <p className={styles.hint}>
-                                            QR code contains the coupon code: <strong>{form.code}</strong>
-                                        </p>
-                                    </div>
-                                </div>
-                            )}
                         </div>
 
                         <div className={styles.actions}>

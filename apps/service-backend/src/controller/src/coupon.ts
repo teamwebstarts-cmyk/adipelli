@@ -87,8 +87,41 @@ const generateAndUploadQRCode = async (couponCode: string): Promise<string> => {
   }
 };
 
+/**
+ * Generate a unique 8-character alphanumeric code for customer redemption
+ */
+const generateUniqueCode = (couponId: string, couponName: string, userId: string): string => {
+  // Use chars that are easy to read (exclude 0, O, I, 1, l)
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const timestamp = Date.now();
+  const seed = `${couponId}-${couponName}-${userId}-${timestamp}`;
+  
+  let code = '';
+  let hash = 0;
+  
+  // Generate hash from seed
+  for (let i = 0; i < seed.length; i++) {
+    const char = seed.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash = hash & hash; // Convert to 32bit integer
+  }
+  
+  // Generate 8-character code
+  let num = Math.abs(hash) + timestamp;
+  for (let i = 0; i < 8; i++) {
+    code += chars[num % chars.length];
+    num = Math.floor(num / chars.length);
+    // Add more entropy if we run out
+    if (num < chars.length && i < 7) {
+      num = Math.abs(hash) + timestamp + i * 1000;
+    }
+  }
+  
+  return code;
+};
+
 const add = async (req: Request) => {
-  const { code, name, description, type, value, minPurchaseAmount, maxDiscountAmount, image, products, categories, startDate, endDate, usageLimit, status } = req.body;
+  const { name, description, type, value, minPurchaseAmount, maxDiscountAmount, products, categories, startDate, endDate, status } = req.body;
   const Coupon = (req as any).models.coupon;
   const Product = (req as any).models.product;
   const user = (req as any).user;
@@ -99,9 +132,6 @@ const add = async (req: Request) => {
   }
 
   // Validate required fields
-  if (!code) {
-    throw new Exception("Coupon code is required", Exception.Type.InvalidParam);
-  }
   if (!name) {
     throw new Exception("Coupon name is required", Exception.Type.InvalidParam);
   }
@@ -130,27 +160,17 @@ const add = async (req: Request) => {
     }
   }
 
-  // Check if code already exists
-  const existingCoupon = await Coupon.findOne({ code: code.toUpperCase() });
-  if (existingCoupon) {
-    throw new Exception("Coupon code already exists", Exception.Type.InvalidParam);
-  }
-
   const newCoupon: Partial<ICoupon> = {
-    code: code.toUpperCase().trim(),
     name,
     description,
     type,
     value,
     minPurchaseAmount,
     maxDiscountAmount,
-    image,
     products: products || [],
     categories: categories || [],
     startDate: startDate ? new Date(startDate) : undefined,
     endDate: endDate ? new Date(endDate) : undefined,
-    usageLimit,
-    usedCount: 0,
     status: status || "active",
     createdBy: user._id,
   };
@@ -159,16 +179,7 @@ const add = async (req: Request) => {
     const couponInstance = new Coupon(newCoupon);
     const savedCoupon = await couponInstance.save();
     
-    // Generate and upload QR code
-    try {
-      const qrCodeUrl = await generateAndUploadQRCode(savedCoupon.code);
-      savedCoupon.qrCode = qrCodeUrl;
-      await savedCoupon.save();
-    } catch (qrError: any) {
-      console.error('Failed to generate QR code, but coupon was created:', qrError);
-      // Don't fail the entire operation if QR code generation fails
-      // The coupon is still valid without QR code
-    }
+    // No QR code generation at admin creation - QR codes are generated per-customer on scratch
     
     return await signCouponImage(savedCoupon);
   } catch (err: any) {
@@ -276,6 +287,62 @@ const getByCode = async (req: Request) => {
   }
 
   return await signCouponImage(coupon);
+};
+
+// Get redemption by unique code (for owner scanning)
+const getByUniqueCode = async (req: Request) => {
+  const { code } = req.query;
+  const CouponRedemption = (req as any).models.couponRedemption;
+
+  if (!code || typeof code !== 'string') {
+    throw new Exception("Unique code is required", Exception.Type.InvalidParam);
+  }
+
+  const redemption = await CouponRedemption.findOne({ uniqueCode: code })
+    .populate('userId', 'name email')
+    .populate({
+      path: 'couponId',
+      populate: {
+        path: 'products',
+        select: 'name price'
+      }
+    });
+
+  if (!redemption) {
+    throw new Exception("Coupon not found", Exception.Type.NotFound);
+  }
+
+  // Check if already redeemed
+  if (redemption.status === 'redeemed') {
+    throw new Exception("This coupon has already been redeemed", Exception.Type.InvalidParam);
+  }
+
+  const coupon = redemption.couponId;
+  
+  // Check if coupon still exists (might be deleted)
+  if (!coupon) {
+    throw new Exception("This coupon is no longer available", Exception.Type.NotFound);
+  }
+  
+  // Check if coupon is still active
+  if (coupon.status !== "active") {
+    throw new Exception("Coupon is no longer active", Exception.Type.InvalidParam);
+  }
+
+  const now = new Date();
+  if (coupon.startDate && new Date(coupon.startDate) > now) {
+    throw new Exception("Coupon not yet available", Exception.Type.InvalidParam);
+  }
+  if (coupon.endDate && new Date(coupon.endDate) < now) {
+    throw new Exception("Coupon has expired", Exception.Type.InvalidParam);
+  }
+
+  // Sign the QR code URL if it exists
+  if (redemption.qrCode) {
+    redemption.qrCode = await signImageUrl(redemption.qrCode);
+  }
+
+  return redemption;
 };
 
 const update = async (req: Request) => {
@@ -494,16 +561,19 @@ const getScratchedCoupons = async (req: Request) => {
   })
     .populate({
       path: 'couponId',
-      select: 'code name description type value image qrCode startDate endDate status'
+      select: 'name description type value startDate endDate status minPurchaseAmount maxDiscountAmount'
     })
     .sort({ scratchedAt: -1 })
     .lean();
 
-  // Sign coupon images
+  // Sign coupon images and QR codes
   const signedRedemptions = await Promise.all(
     redemptions.map(async (r: any) => {
       if (r.couponId) {
         r.couponId = await signCouponImage(r.couponId);
+      }
+      if (r.qrCode) {
+        r.qrCode = await signImageUrl(r.qrCode);
       }
       return r;
     })
@@ -552,29 +622,98 @@ const scratchCoupon = async (req: Request) => {
   });
 
   if (existingRedemption) {
-    throw new Exception("You have already scratched this coupon", Exception.Type.InvalidParam);
+    // Check if old redemption is missing uniqueCode (backwards compatibility)
+    if (!existingRedemption.uniqueCode) {
+      // Generate and update with unique code
+      const uniqueCode = generateUniqueCode(id, coupon.name, user._id.toString());
+      existingRedemption.uniqueCode = uniqueCode;
+      
+      // Try to generate QR code if missing (optional - not critical)
+      if (!existingRedemption.qrCode) {
+        try {
+          const qrCodeUrl = await generateAndUploadQRCode(uniqueCode);
+          existingRedemption.qrCode = qrCodeUrl;
+        } catch (qrError: any) {
+          console.error('Failed to generate QR code for existing redemption:', qrError.message);
+          // Continue without QR code - the frontend will generate it from uniqueCode
+        }
+      }
+      
+      await existingRedemption.save();
+    }
+    
+    // Return existing redemption if already scratched
+    const populatedRedemption = await CouponRedemption.findById(existingRedemption._id)
+      .populate({
+        path: 'couponId',
+        select: 'name description type value startDate endDate status minPurchaseAmount maxDiscountAmount'
+      })
+      .lean();
+
+    if (populatedRedemption && (populatedRedemption as any).couponId) {
+      (populatedRedemption as any).couponId = await signCouponImage((populatedRedemption as any).couponId);
+    }
+    
+    // Sign QR code URL if exists (optional)
+    if (populatedRedemption && (populatedRedemption as any).qrCode) {
+      try {
+        (populatedRedemption as any).qrCode = await signImageUrl((populatedRedemption as any).qrCode);
+      } catch (signError: any) {
+        console.error('Failed to sign QR URL:', signError.message);
+        // Remove invalid QR URL - frontend will generate from uniqueCode
+        (populatedRedemption as any).qrCode = undefined;
+      }
+    }
+
+    return populatedRedemption;
+  }
+
+  // Generate unique code for this customer
+  const uniqueCode = generateUniqueCode(id, coupon.name, user._id.toString());
+  console.log(`Generated uniqueCode for coupon ${id} and user ${user._id}: ${uniqueCode}`);
+  
+  // Generate QR code with unique code (optional - frontend can generate from uniqueCode)
+  let qrCodeUrl: string | undefined;
+  try {
+    qrCodeUrl = await generateAndUploadQRCode(uniqueCode);
+    console.log(`QR code uploaded successfully: ${qrCodeUrl}`);
+  } catch (qrError: any) {
+    console.error('Failed to generate QR code:', qrError.message);
+    console.log('Continuing without QR URL - frontend will generate from uniqueCode');
+    // Continue without QR code - it's not critical
   }
 
   // Create redemption record with "scratched" status
   const redemption = new CouponRedemption({
     couponId: id,
     userId: user._id,
+    uniqueCode,
+    qrCode: qrCodeUrl,
     status: "scratched",
     scratchedAt: new Date()
   });
 
   await redemption.save();
 
+  console.log(`Redemption saved with ID: ${redemption._id}, uniqueCode: ${redemption.uniqueCode}`);
+
   // Return coupon with signed images
   const populatedRedemption = await CouponRedemption.findById(redemption._id)
     .populate({
       path: 'couponId',
-      select: 'code name description type value image qrCode startDate endDate status'
+      select: 'name description type value startDate endDate status minPurchaseAmount maxDiscountAmount'
     })
     .lean();
 
+  console.log('Populated redemption:', JSON.stringify(populatedRedemption, null, 2));
+
   if (populatedRedemption && (populatedRedemption as any).couponId) {
     (populatedRedemption as any).couponId = await signCouponImage((populatedRedemption as any).couponId);
+  }
+  
+  // Sign QR code URL
+  if (populatedRedemption && (populatedRedemption as any).qrCode) {
+    (populatedRedemption as any).qrCode = await signImageUrl((populatedRedemption as any).qrCode);
   }
 
   return populatedRedemption;
@@ -584,37 +723,34 @@ const scratchCoupon = async (req: Request) => {
  * Redeem a coupon (owner scans customer's QR code)
  */
 const redeemCoupon = async (req: Request) => {
-  const { id } = req.params; // coupon ID
-  const { customerId, orderAmount } = req.body;
+  const { uniqueCode, orderAmount } = req.body;
   const Coupon = (req as any).models.coupon;
   const CouponRedemption = (req as any).models.couponRedemption;
   const Store = (req as any).models.store;
   const user = (req as any).user; // Owner
 
   // Only owners can redeem coupons
-  if (user.role !== UserRole.OWNER) {
+  if (user.role !== UserRole.OWNER && user.role !== UserRole.STORE_MANAGER) {
     throw new Exception("Only store owners can redeem coupons", Exception.Type.AuthFailed);
   }
 
-  if (!customerId) {
-    throw new Exception("Customer ID is required", Exception.Type.InvalidParam);
+  if (!uniqueCode) {
+    throw new Exception("Unique code is required", Exception.Type.InvalidParam);
   }
 
-  // Check if coupon exists
-  const coupon = await Coupon.findById(id);
-  if (!coupon) {
-    throw new Exception("Coupon not found", Exception.Type.NotFound);
-  }
-
-  // Find customer's redemption record
+  // Find redemption by unique code
   const redemption = await CouponRedemption.findOne({
-    couponId: id,
-    userId: customerId,
-    status: "scratched" // Must be scratched first
-  });
+    uniqueCode,
+    status: "scratched" // Must be scratched, not yet redeemed
+  }).populate('couponId');
 
   if (!redemption) {
-    throw new Exception("Customer has not scratched this coupon or already redeemed it", Exception.Type.InvalidParam);
+    throw new Exception("Coupon not found or already redeemed", Exception.Type.InvalidParam);
+  }
+
+  const coupon = await Coupon.findById(redemption.couponId);
+  if (!coupon) {
+    throw new Exception("Coupon not found", Exception.Type.NotFound);
   }
 
   // Check if coupon is still valid
@@ -657,20 +793,10 @@ const redeemCoupon = async (req: Request) => {
   redemption.discountApplied = discountApplied;
   await redemption.save();
 
-  // Increment coupon usage count
-  coupon.usedCount = (coupon.usedCount || 0) + 1;
-  if (coupon.usageLimit && coupon.usedCount >= coupon.usageLimit) {
-    coupon.status = "used";
-  }
-  await coupon.save();
-
   // Return populated redemption
   const populatedRedemption = await CouponRedemption.findById(redemption._id)
-    .populate('couponId', 'code name type value')
-    .populate('userId', 'name email')
-    .populate('ownerId', 'name')
-    .populate('storeId', 'name')
-    .lean();
+    .populate('couponId', 'name type value')
+    .populate('userId', 'name email');
 
   return populatedRedemption;
 };
@@ -703,14 +829,14 @@ router.post("/", json(add));
 router.get("/", json(find));
 router.get("/available", json(getAvailableCoupons)); // Get available coupons for customer
 router.get("/my-coupons", json(getScratchedCoupons)); // Get customer's scratched/redeemed coupons
-router.get("/code/:code", json(getByCode)); // Get coupon by code (for scanning)
+router.get("/scan", json(getByUniqueCode)); // Get redemption by unique code (for owner scanning)
+router.get("/code/:code", json(getByCode)); // Get coupon by code (legacy)
 router.get("/:id", json(get));
 router.get("/:id/redemptions", json(getRedemptionHistory)); // Get redemption history (admin)
 router.post("/:id/scratch", json(scratchCoupon)); // Scratch coupon (customer)
-router.post("/:id/redeem", json(redeemCoupon)); // Redeem coupon (owner)
+router.post("/redeem", json(redeemCoupon)); // Redeem coupon by unique code (owner)
 router.put("/:id", json(update));
 router.put("/:id/status", json(updateStatus));
-router.put("/:id/increment-usage", json(incrementUsage));
 router.delete("/:id", json(remove));
 
 export { router, add };

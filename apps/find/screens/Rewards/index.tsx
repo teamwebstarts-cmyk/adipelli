@@ -21,44 +21,25 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import { styles } from './styles';
 import QRCode from 'react-native-qrcode-svg';
+import type { ICoupon } from '@adipeli/shared-types/src/coupon';
+import type { ICouponRedemption } from '@adipeli/shared-types/src/couponRedemption';
 
 const { width } = Dimensions.get('window');
 
-interface Coupon {
-  _id: string;
-  code: string;
-  name: string;
-  description?: string;
-  type: 'percentage' | 'fixed' | 'free_shipping';
-  value: number;
-  image?: string;
-  qrCode?: string;
-  startDate?: string;
-  endDate?: string;
-  minPurchaseAmount?: number;
-  maxDiscountAmount?: number;
-  status: string;
-}
-
-interface Redemption {
-  _id: string;
-  couponId: Coupon;
-  status: 'scratched' | 'redeemed';
-  scratchedAt?: string;
-  redeemedAt?: string;
-  discountApplied?: number;
+interface PopulatedRedemption extends Omit<ICouponRedemption, 'couponId'> {
+  couponId: ICoupon | null;
 }
 
 const RewardsScreen = () => {
   const navigation = useNavigation();
-  const [availableCoupons, setAvailableCoupons] = useState<Coupon[]>([]);
-  const [myCoupons, setMyCoupons] = useState<Redemption[]>([]);
+  const [availableCoupons, setAvailableCoupons] = useState<ICoupon[]>([]);
+  const [myCoupons, setMyCoupons] = useState<PopulatedRedemption[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedTab, setSelectedTab] = useState<'available' | 'my'>('available');
-  const [qrModal, setQrModal] = useState<{ visible: boolean; coupon: Coupon | null }>({
+  const [qrModal, setQrModal] = useState<{ visible: boolean; redemption: PopulatedRedemption | null }>({
     visible: false,
-    coupon: null,
+    redemption: null,
   });
 
   useEffect(() => {
@@ -71,8 +52,12 @@ const RewardsScreen = () => {
       const { couponService } = await import('../../services/coupon');
       const available = await couponService.getAvailable();
       const my = await couponService.getMyCoupons();
-      setAvailableCoupons(available as Coupon[]);
-      setMyCoupons(my as Redemption[]);
+      setAvailableCoupons(available as ICoupon[]);
+      // Filter out redemptions where couponId is null (deleted coupons)
+      const validRedemptions = (my as any[]).filter(
+        (redemption) => redemption.couponId !== null
+      ) as PopulatedRedemption[];
+      setMyCoupons(validRedemptions);
     } catch (error) {
       console.error('Failed to fetch coupons:', error);
     } finally {
@@ -85,6 +70,7 @@ const RewardsScreen = () => {
     try {
       const { couponService } = await import('../../services/coupon');
       const result = await couponService.scratch(couponId);
+      console.log('Scratch result:', JSON.stringify(result, null, 2));
       // Refresh to show scratched coupon in "My Coupons"
       await fetchCoupons();
       // Switch to "My Coupons" tab to show the newly scratched coupon
@@ -95,7 +81,7 @@ const RewardsScreen = () => {
     }
   };
 
-  const formatDiscount = (coupon: Coupon) => {
+  const formatDiscount = (coupon: ICoupon) => {
     if (coupon.type === 'percentage') {
       return `${coupon.value}% OFF`;
     } else if (coupon.type === 'fixed') {
@@ -105,7 +91,7 @@ const RewardsScreen = () => {
     }
   };
 
-  const ScratchCard = ({ coupon }: { coupon: Coupon }) => (
+  const ScratchCard = ({ coupon }: { coupon: ICoupon }) => (
     <TouchableOpacity
       style={styles.scratchCard}
       onPress={() => handleScratch(coupon._id)}
@@ -138,14 +124,19 @@ const RewardsScreen = () => {
     </TouchableOpacity>
   );
 
-  const CouponCard = ({ redemption }: { redemption: Redemption }) => {
+  const CouponCard = ({ redemption }: { redemption: PopulatedRedemption }) => {
     const coupon = redemption.couponId;
     const isRedeemed = redemption.status === 'redeemed';
+
+    // Safety check - should not happen after filtering, but add as fallback
+    if (!coupon) {
+      return null;
+    }
 
     return (
       <TouchableOpacity
         style={[styles.couponCard, isRedeemed && styles.couponCardRedeemed]}
-        onPress={() => !isRedeemed && setQrModal({ visible: true, coupon })}
+        onPress={() => !isRedeemed && setQrModal({ visible: true, redemption })}
         activeOpacity={0.8}
       >
         <View style={styles.couponHeader}>
@@ -170,7 +161,7 @@ const RewardsScreen = () => {
         <View style={styles.couponFooter}>
           <View style={styles.couponCode}>
             <Ticket size={16} color="#7C3AED" />
-            <Text style={styles.couponCodeText}>{coupon.code}</Text>
+            <Text style={styles.couponCodeText}>{redemption.uniqueCode}</Text>
           </View>
           {coupon.endDate && (
             <View style={styles.couponExpiry}>
@@ -185,7 +176,7 @@ const RewardsScreen = () => {
         {!isRedeemed && (
           <TouchableOpacity
             style={styles.showQrButton}
-            onPress={() => setQrModal({ visible: true, coupon })}
+            onPress={() => setQrModal({ visible: true, redemption })}
           >
             <Text style={styles.showQrButtonText}>Show QR Code</Text>
           </TouchableOpacity>
@@ -283,17 +274,17 @@ const RewardsScreen = () => {
         visible={qrModal.visible}
         transparent
         animationType="fade"
-        onRequestClose={() => setQrModal({ visible: false, coupon: null })}
+        onRequestClose={() => setQrModal({ visible: false, redemption: null })}
       >
         <View style={styles.modalOverlay}>
           <View style={styles.qrModal}>
             <Text style={styles.qrModalTitle}>Show this QR to Store Owner</Text>
-            {qrModal.coupon && (
+            {qrModal.redemption && qrModal.redemption.couponId && (
               <>
-                <Text style={styles.qrModalCouponName}>{qrModal.coupon.name}</Text>
+                <Text style={styles.qrModalCouponName}>{qrModal.redemption.couponId.name}</Text>
                 <View style={styles.qrCodeContainer}>
                   <QRCode
-                    value={qrModal.coupon.code}
+                    value={qrModal.redemption.uniqueCode}
                     size={200}
                     backgroundColor="white"
                     color="black"
@@ -301,21 +292,23 @@ const RewardsScreen = () => {
                 </View>
                 <View style={styles.qrCodeInfo}>
                   <Text style={styles.qrCodeLabel}>Coupon Code</Text>
-                  <Text style={styles.qrCodeValue}>{qrModal.coupon.code}</Text>
+                  <Text style={styles.qrCodeValue}>
+                    {qrModal.redemption.uniqueCode || 'Generating...'}
+                  </Text>
                 </View>
                 <Text style={styles.qrModalDiscount}>
-                  {formatDiscount(qrModal.coupon)}
+                  {formatDiscount(qrModal.redemption.couponId)}
                 </Text>
-                {qrModal.coupon.minPurchaseAmount && (
+                {qrModal.redemption.couponId.minPurchaseAmount && (
                   <Text style={styles.qrModalCondition}>
-                    Min. purchase: ₹{qrModal.coupon.minPurchaseAmount}
+                    Min. purchase: ₹{qrModal.redemption.couponId.minPurchaseAmount}
                   </Text>
                 )}
               </>
             )}
             <TouchableOpacity
               style={styles.qrModalCloseButton}
-              onPress={() => setQrModal({ visible: false, coupon: null })}
+              onPress={() => setQrModal({ visible: false, redemption: null })}
             >
               <Text style={styles.qrModalCloseText}>Close</Text>
             </TouchableOpacity>

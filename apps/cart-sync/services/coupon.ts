@@ -23,12 +23,12 @@ class CouponService {
     }
 
     // Owner endpoints
-    async getByCode(code: string): Promise<ICoupon> {
-        return apiWithAuth.get(`${this.mountPath}/code/${code}`);
+    async getByUniqueCode(uniqueCode: string): Promise<any> {
+        return apiWithAuth.get(`${this.mountPath}/scan?code=${uniqueCode}`);
     }
 
-    async redeem(couponId: string, data: { customerId: string; orderAmount: number }): Promise<ICouponRedemption> {
-        return apiWithAuth.post(`${this.mountPath}/${couponId}/redeem`, data);
+    async redeem(uniqueCode: string, data: { orderAmount: number }): Promise<ICouponRedemption> {
+        return apiWithAuth.post(`${this.mountPath}/redeem`, { uniqueCode, ...data });
     }
 }
 

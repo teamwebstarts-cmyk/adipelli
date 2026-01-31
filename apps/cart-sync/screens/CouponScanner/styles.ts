@@ -174,6 +174,30 @@ export const styles = StyleSheet.create({
     padding: 20,
     marginBottom: 24,
   },
+  customerInfo: {
+    backgroundColor: '#EEF2FF',
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 16,
+  },
+  sectionTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#6B7280',
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+    marginBottom: 12,
+  },
+  customerName: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 4,
+  },
+  customerEmail: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
   couponName: {
     fontSize: 20,
     fontWeight: '700',
@@ -203,6 +227,19 @@ export const styles = StyleSheet.create({
     fontSize: 13,
     color: '#9CA3AF',
     fontStyle: 'italic',
+    marginTop: 4,
+  },
+  productsInfo: {
+    backgroundColor: '#FEF3C7',
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 24,
+  },
+  productItem: {
+    fontSize: 14,
+    color: '#78350F',
+    marginBottom: 6,
+    paddingLeft: 8,
   },
   inputSection: {
     marginBottom: 20,

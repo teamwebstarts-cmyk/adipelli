@@ -12,6 +12,8 @@ const CouponRedemptionSchema = new Schema<_CouponRedemption>(
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
     ownerId: { type: Schema.Types.ObjectId, ref: "User" },
     storeId: { type: Schema.Types.ObjectId, ref: "Store" },
+    uniqueCode: { type: String, required: true, unique: true, index: true }, // Unique 8-char code for customer
+    qrCode: { type: String }, // URL to QR code image (optional)
     status: {
       type: String,
       enum: [...REDEMPTION_STATUSES],
@@ -30,6 +32,7 @@ const CouponRedemptionSchema = new Schema<_CouponRedemption>(
 
 // ---- Indexes ----
 CouponRedemptionSchema.index({ couponId: 1, userId: 1 }, { unique: true }); // One redemption per user per coupon
+CouponRedemptionSchema.index({ uniqueCode: 1 }, { unique: true }); // Unique code lookup
 CouponRedemptionSchema.index({ userId: 1, status: 1 });
 CouponRedemptionSchema.index({ ownerId: 1, redeemedAt: 1 });
 CouponRedemptionSchema.index({ storeId: 1 });

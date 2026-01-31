@@ -19,6 +19,7 @@ export interface IAdCampaign<_Id = string> {
     storeTypes?: string[];
   };
   creatives?: string[];
+  budget?: number;
   startAt?: Date;
   endAt?: Date;
   metrics?: {

@@ -31,6 +31,7 @@ const AdCampaignSchema = new Schema<_AdCampaign>(
     name: { type: String, required: true },
     target: { type: TargetSchema },
     creatives: [{ type: String }],
+    budget: { type: Number },
     startAt: { type: Date },
     endAt: { type: Date },
     trackingPixels: { type: String },

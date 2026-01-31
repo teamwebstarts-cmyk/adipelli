@@ -15,6 +15,7 @@ import {
     Alert,
     StatusBar
 } from 'react-native';
+import * as Location from 'expo-location';
 import MapView, { Marker, PROVIDER_GOOGLE, Region, MapPressEvent } from 'react-native-maps';
 import {
     Ionicons,
@@ -44,6 +45,43 @@ interface StoreData {
 interface MapLocationScreenProps {
     navigation?: any; // Replace with proper navigation type if available
 }
+
+// Helper to format address
+const formatAddress = (address?: string) => {
+    if (!address) return '';
+    // Heuristic: "Landmark, Street, Area, City"
+    // We want "Street, Area, City"
+    const parts = address.split(',').map(p => p.trim());
+    if (parts.length > 2) {
+        // Assume first part might be landmark/building name if specific
+        // But tough to know for sure. Let's try to show the last 2-3 parts or middle parts?
+        // Better: Just show the first 2 parts if it's short, or handle "Street, Area".
+        // If user says "Dont show landmark", typically landmark is at the start.
+        // Let's try skipping the first part if it's "Ke Pass" or similar, but generic is hard.
+        // Option 3: Just show the whole thing but let user see it.
+        // User requested: "only show street and area name"
+
+        // Let's try to map the raw string.
+        // Example: "Trilok Nagar, Dewas, Madhya Pradesh" -> "Trilok Nagar, Dewas"
+        return parts.slice(0, 2).join(', ');
+    }
+    return address;
+};
+
+const mapStyle = [
+    {
+        "featureType": "poi",
+        "stylers": [
+            { "visibility": "off" }
+        ]
+    },
+    {
+        "featureType": "transit",
+        "stylers": [
+            { "visibility": "off" }
+        ]
+    }
+];
 
 /**
  * ENHANCED CUSTOM STORE MARKER WITH ANIMATIONS
@@ -183,6 +221,8 @@ const MapLocationScreen = ({ navigation }: MapLocationScreenProps) => {
     const rotateAnimationRef = useRef<Animated.CompositeAnimation | null>(null);
     const [mode, setMode] = useState<'stores' | 'picker'>('stores');
     const { latitude, longitude, name } = route.params || {};
+
+    const [centerAddress, setCenterAddress] = useState('');
 
     const [loading, setLoading] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
@@ -450,6 +490,22 @@ const MapLocationScreen = ({ navigation }: MapLocationScreenProps) => {
         setRegion(newRegion);
         if (mode === 'picker') {
             setIsMoving(false);
+            // Reverse Geocode Center
+            try {
+                const reverse = await Location.reverseGeocodeAsync({
+                    latitude: newRegion.latitude,
+                    longitude: newRegion.longitude
+                });
+                if (reverse.length > 0) {
+                    const r = reverse[0];
+                    // Strict formatting: Street, District/City
+                    // Avoid r.name (often landmark)
+                    const parts = [r.street, r.district || r.city].filter(Boolean);
+                    setCenterAddress(parts.join(', '));
+                }
+            } catch (e) {
+                // ignore
+            }
         }
         // Logic to show "Search this area" button if moved significantly in Store mode
         if (mode === 'stores') {
@@ -569,6 +625,7 @@ const MapLocationScreen = ({ navigation }: MapLocationScreenProps) => {
                 showsUserLocation={true}
                 showsMyLocationButton={false}
                 rotateEnabled={false}
+                customMapStyle={mapStyle} // Hide POIs
             >
                 {mode === 'stores' && stores.map((store) => (
                     <StoreMarker

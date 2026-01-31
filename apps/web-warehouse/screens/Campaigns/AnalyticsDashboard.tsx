@@ -104,7 +104,7 @@ const AnalyticsDashboard: React.FC = () => {
     }, [campaigns, dateRange]);
 
     const metrics = useMemo(() => {
-        const totalBudget = visibleCampaigns.reduce((sum, c) => sum + (c.budget || 0), 0);
+
         const totalImpressions = visibleCampaigns.reduce((sum, c) => sum + (c.metrics?.impressions || 0), 0);
         const totalClicks = visibleCampaigns.reduce((sum, c) => sum + (c.metrics?.clicks || 0), 0);
         const totalConversions = visibleCampaigns.reduce((sum, c) => sum + (c.metrics?.conversions || 0), 0);
@@ -116,7 +116,7 @@ const AnalyticsDashboard: React.FC = () => {
         const estimatedSpend = totalClicks * 0.5;
 
         return {
-            totalBudget,
+
             estimatedSpend,
             totalImpressions,
             totalClicks,

@@ -55,7 +55,7 @@ const signCampaignCreatives = async (campaign: any) => {
 };
 
 const add = async (req: Request) => {
-  const { name, target, creatives, budget, startAt, endAt, status, trackingPixels, conversionUrl } = req.body;
+  const { name, target, creatives, startAt, endAt, status, trackingPixels, conversionUrl, bannerConfig } = req.body;
   const AdCampaign = (req as any).models.adCampaign;
   const user = (req as any).user;
 
@@ -72,7 +72,6 @@ const add = async (req: Request) => {
     name,
     target: target || {},
     creatives: creatives || [],
-    budget: budget || 0,
     startAt: startAt ? new Date(startAt) : undefined,
     endAt: endAt ? new Date(endAt) : undefined,
     metrics: {
@@ -83,6 +82,7 @@ const add = async (req: Request) => {
     status: status || "draft",
     trackingPixels,
     conversionUrl,
+    bannerConfig
   };
 
   try {
@@ -164,7 +164,7 @@ const get = async (req: Request) => {
 
 const update = async (req: Request) => {
   const id = req.params.id;
-  const { name, target, creatives, budget, startAt, endAt, trackingPixels, conversionUrl } = req.body;
+  const { name, target, creatives, startAt, endAt, trackingPixels, conversionUrl, bannerConfig } = req.body;
   const AdCampaign = (req as any).models.adCampaign;
   const user = (req as any).user;
 
@@ -186,11 +186,11 @@ const update = async (req: Request) => {
   if (name !== undefined) adCampaign.name = name;
   if (target !== undefined) adCampaign.target = { ...adCampaign.target, ...target };
   if (creatives !== undefined) adCampaign.creatives = creatives;
-  if (budget !== undefined) adCampaign.budget = budget;
   if (startAt !== undefined) adCampaign.startAt = new Date(startAt);
   if (endAt !== undefined) adCampaign.endAt = new Date(endAt);
   if (trackingPixels !== undefined) adCampaign.trackingPixels = trackingPixels;
   if (conversionUrl !== undefined) adCampaign.conversionUrl = conversionUrl;
+  if (bannerConfig !== undefined) adCampaign.bannerConfig = bannerConfig;
 
   // Any update triggering re-approval logic could go here, e.g. set status to 'pending_approval'
   // But for now, we leave status management to updateStatus or separate call.

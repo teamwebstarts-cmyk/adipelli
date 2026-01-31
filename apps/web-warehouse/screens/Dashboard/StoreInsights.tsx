@@ -9,8 +9,7 @@ import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
 import { Select } from '../../components/common/Select';
 import { Pagination } from '../../components/common/Pagination';
-import { Loader } from '../../components/common/Loader';
-import { Search, MapPin, ChevronRight, Store as StoreIcon } from 'lucide-react';
+import { Search, MapPin, ChevronRight } from 'lucide-react';
 import styles from './StoreInsights.module.css';
 
 const StoreInsights: React.FC = () => {
@@ -22,7 +21,7 @@ const StoreInsights: React.FC = () => {
     const [searchTerm, setSearchTerm] = useState("");
     const [categoryFilter, setCategoryFilter] = useState("ALL");
     const [currentPage, setCurrentPage] = useState(1);
-    const [pageSize, setPageSize] = useState(10);
+    const [pageSize, setPageSize] = useState(10); // List view typically shows fewer items per page scan
 
     useEffect(() => {
         loadStores();
@@ -52,8 +51,9 @@ const StoreInsights: React.FC = () => {
     // Client-side filtering
     const filteredStores = useMemo(() => {
         return stores.filter(store => {
+            const city = (store.location as any)?.city?.toLowerCase() || '';
             const matchesSearch = store.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                store.location?.address?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                city.includes(searchTerm.toLowerCase()) ||
                 store.location?.zip?.includes(searchTerm);
             
             const matchesCategory = categoryFilter === 'ALL' || (store.category || 'General') === categoryFilter;
@@ -78,168 +78,127 @@ const StoreInsights: React.FC = () => {
         setCurrentPage(1);
     };
 
-    const columns: Column<IStore>[] = [
-        {
-            header: 'Store Name',
-            accessorKey: 'name',
-            cell: (row) => (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <div className={styles.cardIcon}>
-                        <StoreIcon size={18} />
-                    </div>
-                    <div>
-                        <div style={{ fontWeight: 500, color: '#111827' }}>{row.name}</div>
-                        <div style={{ fontSize: 12, color: '#6b7280' }}>ID: {row._id?.toString().slice(-6)}</div>
-                    </div>
-                </div>
-            )
-        },
-        {
-            header: 'Location',
-            cell: (row) => (
-                <div style={{ display: 'flex', alignItems: 'center', color: '#4b5563', fontSize: 14 }}>
-                    <MapPin size={16} style={{ marginRight: 6, color: '#9ca3af' }} />
-                    {row.location?.address || 'Unknown Address'}
-                    {row.location?.zip ? `, ${row.location.zip}` : ''}
-                </div>
-            )
-        },
-        {
-            header: 'Category',
-            accessorKey: 'category',
-            cell: (row) => (
-                <span style={{ 
-                    padding: '4px 10px', 
-                    borderRadius: '99px', 
-                    background: '#e0f2fe', 
-                    color: '#0369a1',
-                    fontSize: 12,
-                    fontWeight: 600,
-                    textTransform: 'uppercase'
-                }}>
-                    {(row.category || 'GENERAL').replace(/_/g, ' ')}
-                </span>
-            )
-        },
-        {
-            header: '',
-            align: 'right',
-            cell: (row) => (
-                <div className={styles.actions}>
-                    <Button
-                        size="sm"
-                        variant="ghost"
-                        className={styles.viewBtn}
-                        onClick={() => navigate(`/dashboard/stores/${row._id}`)}
-                    >
-                        View Details <ChevronRight size={16} />
-                    </Button>
-                </div>
-            )
-        }
-    ];
-
     return (
         <div className={styles.page}>
-            <SectionHeader
-                title="Store Insights"
-                breadcrumb="Dashboard / Stores"
-            />
+            <div className={styles.headerSection}>
+                <h1 className={styles.headerTitle}>Store Insights</h1>
+                <p className={styles.headerSubtitle}>
+                    Manage and monitor performance across {stores.length} locations
+                </p>
+            </div>
 
-            <Card noPadding>
-                <div className={styles.filters}>
-                    <div className={styles.filtersContainer}>
-                        <div className={styles.leftControls}>
-                            <div className={styles.searchWrapper}>
-                                <Input
-                                    placeholder="Search stores..."
-                                    icon={<Search size={16} />}
-                                    value={searchTerm}
-                                    onChange={handleSearchChange}
-                                    fullWidth
-                                    style={{ marginBottom: 0 }}
-                                />
-                            </div>
-                            <div className={styles.filterItem}>
-                                <Select
-                                    label=""
-                                    name="category"
-                                    value={categoryFilter}
-                                    options={categoryOptions}
-                                    onChange={handleCategoryChange}
-                                    fullWidth
-                                    style={{ marginBottom: 0 }}
-                                />
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div className={styles.desktopView}>
-                    <Table
-                        data={paginatedStores}
-                        columns={columns}
-                        isLoading={loading}
-                        onRowClick={(row) => navigate(`/dashboard/stores/${row._id}`)}
+            <div className={styles.controlsBar}>
+                <div className={styles.searchContainer}>
+                    <Search className={styles.searchIcon} size={20} />
+                    <input
+                        type="text"
+                        placeholder="Search by name, city, or zip..."
+                        className={styles.searchInput}
+                        value={searchTerm}
+                        onChange={handleSearchChange}
                     />
                 </div>
+                <div className={styles.filterContainer}>
+                    <Select
+                        label=""
+                        name="category"
+                        value={categoryFilter}
+                        options={categoryOptions}
+                        onChange={handleCategoryChange}
+                        fullWidth
+                        style={{ marginBottom: 0, height: '46px', borderRadius: '12px' }}
+                    />
+                </div>
+            </div>
 
-                <div className={styles.mobileView}>
-                    {loading ? (
-                        <div className="p-8"><Loader centered message="Loading stores..." /></div>
-                    ) : (
-                        <div className={styles.cardGrid}>
-                            {paginatedStores.map((store) => (
-                                <div
-                                    key={store._id}
-                                    className={`${styles.mobileCard} cursor-pointer`}
-                                    onClick={() => navigate(`/dashboard/stores/${store._id}`)}
-                                >
-                                    <div className={styles.cardHeader}>
-                                        <div className={styles.cardTitle}>
-                                            <div className={styles.cardIcon} style={{ width: 28, height: 28 }}>
-                                                <StoreIcon size={16} />
+            {!loading ? (
+                <>
+                    <div className={styles.listContainer}>
+                        {paginatedStores.length > 0 && (
+                            <div className={styles.listHeader}>
+
+                                <div>Store Name</div>
+                                <div>Category</div>
+                                <div>Location</div>
+                                <div></div> {/* Action space */}
+                            </div>
+                        )}
+                        
+                        {paginatedStores.length > 0 ? (
+                            paginatedStores.map((store) => {
+                                const city = (store.location as any)?.city || 'Unknown City';
+                                return (
+                                    <div 
+                                        key={store._id} 
+                                        className={styles.listItem}
+                                        onClick={() => navigate(`/dashboard/stores/${store._id}`)}
+                                    >
+
+                                        
+                                        <div className={styles.mainInfo}>
+                                            <div className={styles.storeName}>{store.name}</div>
+
+                                            {/* Mobile View Meta Data */}
+                                            <div className={styles.mobileMeta}>
+                                                 <span style={{marginRight: 8}}>{city}</span>
+                                                 {store.category && (
+                                                     <span style={{background: '#f3f4f6', padding: '0 6px', borderRadius: 4}}>{store.category}</span>
+                                                 )}
                                             </div>
-                                            {store.name}
                                         </div>
-                                        <span style={{ fontSize: 11, color: '#6b7280' }}>
-                                            {(store.category || 'General').replace(/_/g, ' ')}
-                                        </span>
-                                    </div>
-                                    <div className={styles.cardBody}>
-                                        <div className={styles.cardRow}>
-                                            <span className={styles.cardLabel}>Location</span>
-                                            <span className={styles.cardValue}>
-                                                {store.location?.address || 'Unknown Address'}
+
+                                        <div className={styles.categoryCell}>
+                                            <span className={styles.categoryBadge}>
+                                                {store.category || 'General'}
+                                            </span>
+                                        </div>
+
+                                        <div className={styles.locationCell}>
+                                            <MapPin size={16} className={styles.locationIcon} />
+                                            <span>
+                                                {city}
                                                 {store.location?.zip ? `, ${store.location.zip}` : ''}
                                             </span>
                                         </div>
-                                        <div className={styles.cardActions}>
-                                            <Button
-                                                size="sm"
-                                                variant="ghost"
-                                                className={styles.viewBtn}
-                                                onClick={() => navigate(`/dashboard/stores/${store._id}`)}
-                                            >
-                                                View Details <ChevronRight size={16} />
-                                            </Button>
+
+                                        <div className={styles.actionCell}>
+                                            <div className={styles.viewBtn}>
+                                                <ChevronRight size={20} />
+                                            </div>
                                         </div>
                                     </div>
-                                </div>
-                            ))}
-                        </div>
-                    )}
+                                )
+                            })
+                        ) : (
+                            <div className={styles.emptyState}>
+                                <h3 style={{ fontSize: '1.25rem', fontWeight: 600, color: '#374151', marginBottom: '0.5rem' }}>
+                                    No stores found
+                                </h3>
+                                <p style={{ color: '#6B7280' }}>
+                                    Try adjusting your search or filters to find what you're looking for.
+                                </p>
+                            </div>
+                        )}
+                    </div>
+
+                    <div style={{ marginTop: '2rem' }}>
+                        <Pagination
+                            currentPage={currentPage}
+                            totalPages={Math.ceil(filteredStores.length / pageSize)}
+                            totalItems={filteredStores.length}
+                            pageSize={pageSize}
+                            onPageSizeChange={setPageSize}
+                            onPageChange={setCurrentPage}
+                        />
+                    </div>
+                </>
+            ) : (
+                <div className={styles.listContainer}>
+                    {[1, 2, 3, 4, 5].map((i) => (
+                        <div key={i} className={styles.loadingSkeleton} />
+                    ))}
                 </div>
-                
-                <Pagination
-                    currentPage={currentPage}
-                    totalPages={Math.ceil(filteredStores.length / pageSize)}
-                    totalItems={filteredStores.length}
-                    pageSize={pageSize}
-                    onPageSizeChange={setPageSize}
-                    onPageChange={setCurrentPage}
-                />
-            </Card>
+            )}
         </div>
     );
 };

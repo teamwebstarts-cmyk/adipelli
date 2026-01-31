@@ -39,9 +39,9 @@ const CampaignForm: React.FC = () => {
     const [selectedState, setSelectedState] = useState('');
     const [selectedCity, setSelectedCity] = useState('');
 
-    const countries = Country.getAllCountries().map(c => ({ value: c.isoCode, label: c.name }));
-    const states = selectedCountry ? State.getStatesOfCountry(selectedCountry).map(s => ({ value: s.isoCode, label: s.name })) : [];
-    const cities = selectedState ? City.getCitiesOfState(selectedCountry, selectedState).map(c => ({ value: c.name, label: c.name })) : [];
+    const countries = Country.getAllCountries().map((c) => ({ value: c.isoCode, label: c.name }));
+    const states = selectedCountry ? State.getStatesOfCountry(selectedCountry).map((s) => ({ value: s.isoCode, label: s.name })) : [];
+    const cities = selectedState ? City.getCitiesOfState(selectedCountry, selectedState).map((c) => ({ value: c.name, label: c.name })) : [];
 
 
     const [form, setForm] = useState<Partial<IAdCampaign>>({
@@ -196,7 +196,7 @@ const CampaignForm: React.FC = () => {
             ...prev,
             target: {
                 ...prev.target!,
-                productCategories: (prev.target?.productCategories || []).filter(c => c !== category)
+                productCategories: (prev.target?.productCategories || []).filter((c: string) => c !== category)
             }
         }));
     };
@@ -219,7 +219,7 @@ const CampaignForm: React.FC = () => {
             ...prev,
             target: {
                 ...prev.target!,
-                storeCategories: (prev.target?.storeCategories || []).filter(c => c !== category)
+                storeCategories: (prev.target?.storeCategories || []).filter((c: string) => c !== category)
             }
         }));
     };
@@ -490,7 +490,7 @@ const CampaignForm: React.FC = () => {
                                     error={errors['target.productCategories']}
                                 />
                                 <div className={styles.chipsContainer}>
-                                    {form.target?.productCategories?.map(cat => (
+                                    {form.target?.productCategories?.map((cat: string) => (
                                         <div key={cat} className={styles.chip}>
                                             <span>{cat}</span>
                                             <X size={14} onClick={() => handleProductCategoryRemove(cat)} className={styles.chipRemove} />
@@ -507,7 +507,7 @@ const CampaignForm: React.FC = () => {
                                     error={errors['target.storeCategories']}
                                 />
                                 <div className={styles.chipsContainer}>
-                                    {form.target?.storeCategories?.map(cat => (
+                                    {form.target?.storeCategories?.map((cat: string) => (
                                         <div key={cat} className={styles.chip}>
                                             <span>{cat}</span>
                                             <X size={14} onClick={() => handleStoreCategoryRemove(cat)} className={styles.chipRemove} />

@@ -1,7 +1,7 @@
 
 import React from 'react';
 import type { IAdCampaign } from '@adipeli/shared-types/src/adCampaign';
-import { X, Calendar, Target, Globe, Layout, MousePointer, Activity, ExternalLink } from 'lucide-react';
+import { X, Target, Activity, ExternalLink } from 'lucide-react';
 
 import BannerPreview from '../../components/BannerPreview';
 import styles from './CampaignDetailModal.module.css';

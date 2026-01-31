@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { campaignService } from '../../services/campaign';
+import { campaignService } from '../services/campaign';
 import type { IAdCampaign } from '@adipeli/shared-types/src/adCampaign';
 import { Card } from './common/Card';
 import SectionHeader from './Header/SectionHeader';

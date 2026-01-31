@@ -1,5 +1,6 @@
 import React from 'react';
-import { BANNER_TEMPLATES, BannerTemplate } from './common/BannerTemplatesConfig';
+import { BANNER_TEMPLATES } from './common/BannerTemplatesConfig';
+import type { BannerTemplate } from './common/BannerTemplatesConfig';
 import styles from './BannerTemplateSelector.module.css';
 
 interface BannerTemplateSelectorProps {

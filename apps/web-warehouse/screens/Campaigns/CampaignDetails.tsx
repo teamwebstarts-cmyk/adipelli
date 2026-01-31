@@ -6,8 +6,8 @@ import { useSession } from '../../contexts/SessionContext';
 import { Loader } from '../../components/common/Loader';
 import { Button } from '../../components/common/Button';
 import { 
-    ArrowLeft, Edit, Trash2, Calendar, DollarSign, 
-    Target, Image as ImageIcon, ExternalLink, Activity, Globe
+    ArrowLeft, Edit, Trash2, 
+    Target, Image as ImageIcon, ExternalLink, Activity
 } from 'lucide-react';
 import BannerPreview from '../../components/BannerPreview';
 import toast from 'react-hot-toast';

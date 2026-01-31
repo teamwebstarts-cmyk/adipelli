@@ -11,6 +11,8 @@ import {
   Alert,
   Dimensions,
   StyleSheet,
+  Image,
+  Linking,
 } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -40,16 +42,19 @@ import { RootStackParamList } from "../../types/navigation";
 
 type NavProp = NativeStackNavigationProp<any>;
 
-import { inventoryService, storeService, cartService, productService } from '../../services';
+import { inventoryService, storeService, cartService, productService, adCampaignService } from '../../services';
 import { IInventory, InventoryStatus } from '@adipeli/shared-types/src/inventory';
 import { IStore } from '@adipeli/shared-types/src/store';
 import { ICart, CartItemStatus } from '@adipeli/shared-types/src/cart';
 import { IProduct } from '@adipeli/shared-types/src/product';
+import { IAdCampaign } from '@adipeli/shared-types/src/adCampaign';
 import { useAuth } from '../../hooks/useAuth';
-import { useFeedback, handleApiError } from '../../components/FeedbackSystem';
+import { useFeedback, handleApiError, FeedbackProvider } from '../../components/FeedbackSystem';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 import { InlineLoader } from '../../components/LoadingIndicator';
 import { LoadingScreen } from '../../components/LoadingScreen';
+import { useSmoothLoader } from '../../hooks/useSmoothLoader';
+import { cartEvents } from '../../utils/cartEvents';
 import { styles } from './styles';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -94,7 +99,7 @@ const ProductCard = ({
         <View style={allNewProductsStyles.categoryBadge}>
           <Tag size={10} color="#8B5CF6" strokeWidth={2.5} />
           <Text style={allNewProductsStyles.categoryText} numberOfLines={1}>
-            {product.category || 'Uncategorized'}
+            {(product.category || 'Uncategorized').replace(/_/g, ' ')}
           </Text>
         </View>
         {product.brand && (
@@ -127,7 +132,7 @@ const ProductCard = ({
   </View>
 );
 
-const AllNewProductsModal = ({
+const AllNewProductsModalContent = ({
   products,
   onClose,
   onAddToInventory,
@@ -136,10 +141,35 @@ const AllNewProductsModal = ({
 }: {
   products: IProduct[];
   onClose: () => void;
-  onAddToInventory: (product: IProduct) => void;
-  onAddToCart: (product: IProduct) => void;
+  onAddToInventory: (product: IProduct, suppressFeedback?: boolean) => Promise<void>;
+  onAddToCart: (product: IProduct, suppressFeedback?: boolean) => Promise<void>;
   isAddingProduct: boolean;
 }) => {
+  const modalFeedback = useFeedback();
+  
+  // Local handlers that use modal's feedback system
+  const handleAddToInventoryLocal = useCallback(async (product: IProduct) => {
+    try {
+      // Call parent handler with suppressFeedback flag
+      await onAddToInventory(product, true);
+      // Show toast in modal instead
+      modalFeedback.success(`${product.name} added to inventory!`);
+    } catch (err: any) {
+      modalFeedback.error('Failed to add product to inventory');
+    }
+  }, [onAddToInventory, modalFeedback]);
+  
+  const handleAddToCartLocal = useCallback(async (product: IProduct) => {
+    try {
+      // Call parent handler with suppressFeedback flag
+      await onAddToCart(product, true);
+      // Show toast in modal instead
+      modalFeedback.success(`${product.name} added to cart!`);
+    } catch (err: any) {
+      modalFeedback.error('Failed to add product to cart');
+    }
+  }, [onAddToCart, modalFeedback]);
+  
   return (
     <View style={allNewProductsStyles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
@@ -200,8 +230,8 @@ const AllNewProductsModal = ({
               <ProductCard
                 key={product._id}
                 product={product}
-                onAddToInventory={onAddToInventory}
-                onAddToCart={onAddToCart}
+                onAddToInventory={handleAddToInventoryLocal}
+                onAddToCart={handleAddToCartLocal}
                 isAddingProduct={isAddingProduct}
               />
             ))}
@@ -209,6 +239,21 @@ const AllNewProductsModal = ({
         )}
       </ScrollView>
     </View>
+  );
+};
+
+// Wrapper component with its own FeedbackProvider for modal-specific toasts
+const AllNewProductsModal = (props: {
+  products: IProduct[];
+  onClose: () => void;
+  onAddToInventory: (product: IProduct, suppressFeedback?: boolean) => Promise<void>;
+  onAddToCart: (product: IProduct, suppressFeedback?: boolean) => Promise<void>;
+  isAddingProduct: boolean;
+}) => {
+  return (
+    <FeedbackProvider>
+      <AllNewProductsModalContent {...props} />
+    </FeedbackProvider>
   );
 };
 
@@ -470,6 +515,16 @@ export default function SellerDashboard() {
   const { user, store: authStore, isLoading: authLoading } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+
+  // Use smooth loader to prevent flickering
+  const displayAuthLoader = useSmoothLoader(authLoading, {
+    minDisplayDuration: 300,
+    showDelay: 100,
+  });
+  const displayDataLoader = useSmoothLoader(isLoading && !isRefreshing, {
+    minDisplayDuration: 300,
+    showDelay: 150,
+  });
   
   // Dashboard data
   const [inventoryItems, setInventoryItems] = useState<IInventory[]>([]);
@@ -479,6 +534,94 @@ export default function SellerDashboard() {
   const [showAllProductsModal, setShowAllProductsModal] = useState(false);
   const [selectedProductDropdown, setSelectedProductDropdown] = useState<string | null>(null);
   const [isAddingProduct, setIsAddingProduct] = useState(false);
+  const [activeAdCampaigns, setActiveAdCampaigns] = useState<IAdCampaign[]>([]);
+  const [isLoadingAdCampaigns, setIsLoadingAdCampaigns] = useState(false);
+
+  // Extract region from store location (from zip code or address)
+  const extractRegionFromStore = useCallback((store: IStore | null): string | undefined => {
+    if (!store?.location) return undefined;
+    
+    // Try to extract from address first (better for region matching)
+    if (store.location.address) {
+      const addressParts = store.location.address.split(',').map(s => s.trim());
+      // Usually address format: street, city, state/region, zip, country
+      // Prefer city (usually second-to-last before country) or state
+      if (addressParts.length >= 2) {
+        // Return city (usually 2nd or 3rd from end) or state
+        const cityOrState = addressParts[addressParts.length - 3] || addressParts[addressParts.length - 2];
+        if (cityOrState) return cityOrState;
+      }
+    }
+    
+    // Fallback to zip code if address parsing didn't work
+    if (store.location.zip) {
+      // Use zip code as region identifier
+      // Campaigns can target specific zip codes if needed
+      return store.location.zip;
+    }
+    
+    return undefined;
+  }, []);
+
+  // Fetch active ad campaigns based on store location and category
+  const fetchActiveAdCampaigns = useCallback(async (currentStore: IStore | null) => {
+    if (!currentStore) {
+      setActiveAdCampaigns([]);
+      return;
+    }
+
+    try {
+      setIsLoadingAdCampaigns(true);
+      
+      const region = extractRegionFromStore(currentStore);
+      const category = currentStore.category;
+      
+      // Build query params for active campaigns
+      const queryParams: { region?: string; category?: string } = {};
+      if (region) queryParams.region = region;
+      if (category) queryParams.category = category;
+      
+      console.log('[Dashboard] Fetching active ad campaigns with params:', queryParams);
+      
+      const campaigns = await adCampaignService.getActive(queryParams);
+      
+      // Additional frontend filtering to ensure perfect matching
+      // (Backend filtering might not be perfect, so this is a safety net)
+      const matchingCampaigns = (campaigns || []).filter((campaign) => {
+        // Check category match if both campaign and store have categories
+        if (category && campaign.target?.categories && campaign.target.categories.length > 0) {
+          const categoryMatches = campaign.target.categories.some((cat: string) => 
+            cat.toLowerCase() === category.toLowerCase() ||
+            category.toLowerCase().includes(cat.toLowerCase()) ||
+            cat.toLowerCase().includes(category.toLowerCase())
+          );
+          if (!categoryMatches) return false;
+        }
+        
+        // Check region match if both campaign and store have regions
+        if (region && campaign.target?.regions && campaign.target.regions.length > 0) {
+          const regionMatches = campaign.target.regions.some((reg: string) => 
+            reg.toLowerCase() === region.toLowerCase() ||
+            reg.toLowerCase().includes(region.toLowerCase()) ||
+            region.toLowerCase().includes(reg.toLowerCase())
+          );
+          if (!regionMatches) return false;
+        }
+        
+        // Campaign matches if it passes all checks
+        return true;
+      });
+      
+      setActiveAdCampaigns(matchingCampaigns || []);
+      console.log('[Dashboard] Loaded', matchingCampaigns?.length || 0, 'matching ad campaigns');
+    } catch (err: any) {
+      console.error('[Dashboard] Error fetching ad campaigns:', err);
+      // Don't show error to user - just don't display any ads
+      setActiveAdCampaigns([]);
+    } finally {
+      setIsLoadingAdCampaigns(false);
+    }
+  }, [extractRegionFromStore]);
 
   // Fetch dashboard data
   const fetchDashboardData = async (isRefresh = false) => {
@@ -584,6 +727,9 @@ export default function SellerDashboard() {
         console.log('[Dashboard] Error fetching new products:', productErr);
         setNewProducts([]);
       }
+
+      // Fetch active ad campaigns based on store location and category
+      await fetchActiveAdCampaigns(currentStore);
 
     } catch (err: any) {
       console.error('[Dashboard] Error fetching data:', err);
@@ -745,99 +891,242 @@ export default function SellerDashboard() {
   );
 
   // Handle adding product to inventory
-  const handleAddToInventory = async (product: IProduct) => {
+  const handleAddToInventory = async (product: IProduct, suppressFeedback = false) => {
     if (!user?._id || !authStore?._id) {
-      feedback.error('Please log in and ensure you have a store set up.');
+      if (!suppressFeedback) feedback.error('Please log in and ensure you have a store set up.');
       return;
     }
+
+    // Save previous state for potential revert
+    const previousInventoryItems = [...inventoryItems];
 
     try {
       setIsAddingProduct(true);
 
-      // Add product to inventory with default quantity of 1
-      await inventoryService.add({
+      // Optimistically update inventory state immediately
+      const currentInventory = inventoryItems.length > 0 ? inventoryItems[0] : null;
+      const quantity = 1;
+      const thresholdLow = 5;
+      const status = quantity > thresholdLow ? InventoryStatus.IN_STOCK : InventoryStatus.LOW_STOCK;
+
+      if (currentInventory) {
+        // Check if product already exists in inventory
+        const existingProductIndex = (currentInventory.products || []).findIndex(
+          (p: any) => String(p.productId?._id || p.productId) === String(product._id)
+        );
+
+        if (existingProductIndex !== -1) {
+          // Update existing product quantity
+          const updatedProducts = [...(currentInventory.products || [])];
+          updatedProducts[existingProductIndex] = {
+            ...updatedProducts[existingProductIndex],
+            quantity: (updatedProducts[existingProductIndex].quantity || 0) + quantity,
+            status: (updatedProducts[existingProductIndex].quantity || 0) + quantity > thresholdLow 
+              ? InventoryStatus.IN_STOCK 
+              : InventoryStatus.LOW_STOCK,
+          };
+          setInventoryItems([{
+            ...currentInventory,
+            products: updatedProducts,
+            lastUpdatedAt: new Date(),
+          }]);
+        } else {
+          // Add new product to inventory
+          setInventoryItems([{
+            ...currentInventory,
+            products: [
+              ...(currentInventory.products || []),
+              {
+                productId: product._id,
+                quantity,
+                thresholdLow,
+                status,
+              }
+            ],
+            lastUpdatedAt: new Date(),
+          }]);
+        }
+      } else {
+        // Create new inventory optimistically
+        const newInventory: IInventory = {
+          _id: `temp-${Date.now()}` as any,
+          storeId: authStore._id as any,
+          products: [{
+            productId: product._id as any,
+            quantity,
+            thresholdLow,
+            status,
+          }],
+          lastUpdatedAt: new Date(),
+        };
+        setInventoryItems([newInventory]);
+      }
+
+      // Show success message immediately (unless suppressed)
+      if (!suppressFeedback) feedback.success(`${product.name} has been added to your inventory!`);
+
+      // Call API in background (non-blocking)
+      inventoryService.add({
         storeId: authStore._id,
         productId: product._id,
         quantity: 1,
         thresholdLow: 5,
+      }).then(async () => {
+        // Sync with server after success (silent refresh)
+        const inventory = await inventoryService.getByStore(authStore._id);
+        if (inventory) {
+          setInventoryItems([inventory]);
+        }
+      }).catch((err: any) => {
+        console.error('[Dashboard] Error adding to inventory:', err);
+        // Revert optimistic update on error
+        setInventoryItems(previousInventoryItems);
+        const errorMessage = getUserFriendlyErrorMessage(err);
+        if (!suppressFeedback) feedback.error(errorMessage || 'Failed to add product to inventory');
       });
-
-      feedback.success(`${product.name} has been added to your inventory!`);
-      
-      // Refresh inventory data
-      const inventory = await inventoryService.getByStore(authStore._id);
-      setInventoryItems(inventory ? [inventory] : []);
     } catch (err: any) {
-      console.error('[Dashboard] Error adding to inventory:', err);
+      console.error('[Dashboard] Error in handleAddToInventory:', err);
+      // Revert optimistic update on error
+      setInventoryItems(previousInventoryItems);
       const errorMessage = getUserFriendlyErrorMessage(err);
-      feedback.error(errorMessage || 'Failed to add product to inventory');
+      if (!suppressFeedback) feedback.error(errorMessage || 'Failed to add product to inventory');
     } finally {
       setIsAddingProduct(false);
     }
   };
 
   // Handle adding product to cart
-  const handleAddToCart = async (product: IProduct) => {
+  const handleAddToCart = async (product: IProduct, suppressFeedback = false) => {
     if (!user?._id || !authStore?._id) {
-      feedback.error('Please log in and ensure you have a store set up.');
+      if (!suppressFeedback) feedback.error('Please log in and ensure you have a store set up.');
       return;
+    }
+
+    // Save previous cart state for potential revert
+    const previousCarts = [...carts];
+    let previousCartBadgeCount = 0;
+    try {
+      const currentCart = carts.length > 0 ? carts[0] : null;
+      previousCartBadgeCount = currentCart?.items?.reduce((sum, item) => sum + (item.qty || 0), 0) || 0;
+    } catch (e) {
+      // Ignore
     }
 
     try {
       setIsAddingProduct(true);
 
-      // Get or create shopping cart
-      let cart = await cartService.getByStoreAndOwner(authStore._id, user._id);
+      // Optimistically update cart badge count immediately
+      const currentCart = carts.length > 0 ? carts[0] : null;
+      let newCartBadgeCount = previousCartBadgeCount;
       
-      if (!cart || !cart._id) {
-        cart = await cartService.add({
-          storeId: authStore._id,
-          ownerId: user._id,
-          name: 'Shopping Cart',
-          items: [],
-          metadata: {},
-        });
-      }
-
-      const cartId = cart._id || '';
-      
-      // Check if product already in cart
-      const existingItem = cart.items?.find((item: any) => 
-        (item.productId?._id || item.productId) === product._id
-      );
-
-      if (existingItem) {
-        // Update quantity
-        await cartService.updateItem(cartId, product._id, {
-          qty: (existingItem.qty || 1) + 1,
-        });
+      if (currentCart && currentCart.items) {
+        const existingItem = currentCart.items.find((item: any) => 
+          (item.productId?._id || item.productId) === product._id
+        );
+        if (existingItem) {
+          newCartBadgeCount = previousCartBadgeCount + 1;
+        } else {
+          newCartBadgeCount = previousCartBadgeCount + 1;
+        }
       } else {
-        // Add new item
-        await cartService.addItem(cartId, {
-          productId: product._id,
-          qty: 1,
-          status: CartItemStatus.PENDING,
-        });
+        newCartBadgeCount = 1;
       }
 
-      // Refresh cart data - Cart screen will reload when focused, and BottomBar will update badge
-      // when user navigates to Cart or when BottomBar refreshes (on mount/app state changes)
-      const updatedCart = await cartService.getByStoreAndOwner(authStore._id, user._id);
-      if (updatedCart) {
-        // Calculate total items count
-        const totalItems = updatedCart.items?.reduce((sum, item) => sum + (item.qty || 0), 0) || 0;
-        
-        // Update navigation params on current route (for potential future use)
+      // Update navigation params immediately (optimistic update)
+      try {
         navigation.setParams({
-          cartBadgeCount: totalItems,
+          cartBadgeCount: newCartBadgeCount,
         } as any);
+      } catch (navErr) {
+        console.log('[Dashboard] Navigation params update skipped:', navErr);
       }
 
-      feedback.success(`${product.name} has been added to your cart!`);
+      // Show success message immediately (unless suppressed)
+      if (!suppressFeedback) feedback.success(`${product.name} has been added to your cart!`);
+
+      // Call API in background (non-blocking)
+      // Get or create shopping cart
+      cartService.getByStoreAndOwner(authStore._id, user._id).then(async (cart) => {
+        let cartToUse = cart;
+        
+        if (!cartToUse || !cartToUse._id) {
+          cartToUse = await cartService.add({
+            storeId: authStore._id,
+            ownerId: user._id,
+            name: 'Shopping Cart',
+            items: [],
+            metadata: {},
+          });
+        }
+
+        const cartId = cartToUse._id || '';
+        
+        // Check if product already in cart
+        const existingItem = cartToUse.items?.find((item: any) => 
+          (item.productId?._id || item.productId) === product._id
+        );
+
+        if (existingItem) {
+          // Update quantity
+          await cartService.updateItem(cartId, product._id, {
+            qty: (existingItem.qty || 1) + 1,
+          });
+        } else {
+          // Add new item
+          await cartService.addItem(cartId, {
+            productId: product._id,
+            qty: 1,
+            status: CartItemStatus.PENDING,
+          });
+        }
+
+        // Sync with server after success (silent refresh)
+        const updatedCart = await cartService.getByStoreAndOwner(authStore._id, user._id);
+        if (updatedCart) {
+          // Calculate total items count
+          const totalItems = updatedCart.items?.reduce((sum, item) => sum + (item.qty || 0), 0) || 0;
+          
+          // Update navigation params with actual count
+          try {
+            navigation.setParams({
+              cartBadgeCount: totalItems,
+            } as any);
+          } catch (navErr) {
+            console.log('[Dashboard] Navigation params update skipped:', navErr);
+          }
+          
+          setCarts([updatedCart]);
+          
+          // Emit cart update event for real-time sync with Cart screen
+          cartEvents.emit();
+        }
+      }).catch((err: any) => {
+        console.error('[Dashboard] Error adding to cart:', err);
+        // Revert optimistic update on error
+        try {
+          navigation.setParams({
+            cartBadgeCount: previousCartBadgeCount,
+          } as any);
+        } catch (navErr) {
+          console.log('[Dashboard] Navigation params revert skipped:', navErr);
+        }
+        setCarts(previousCarts);
+        const errorMessage = getUserFriendlyErrorMessage(err);
+        if (!suppressFeedback) feedback.error(errorMessage || 'Failed to add product to cart');
+      });
     } catch (err: any) {
-      console.error('[Dashboard] Error adding to cart:', err);
+      console.error('[Dashboard] Error in handleAddToCart:', err);
+      // Revert optimistic update on error
+      try {
+        navigation.setParams({
+          cartBadgeCount: previousCartBadgeCount,
+        } as any);
+      } catch (navErr) {
+        console.log('[Dashboard] Navigation params revert skipped:', navErr);
+      }
+      setCarts(previousCarts);
       const errorMessage = getUserFriendlyErrorMessage(err);
-      feedback.error(errorMessage || 'Failed to add product to cart');
+      if (!suppressFeedback) feedback.error(errorMessage || 'Failed to add product to cart');
     } finally {
       setIsAddingProduct(false);
     }
@@ -897,7 +1186,7 @@ export default function SellerDashboard() {
 
 
   // Show loading state while auth is being checked
-  if (authLoading) {
+  if (displayAuthLoader) {
     return <LoadingScreen message="Loading dashboard..." />;
   }
 
@@ -961,7 +1250,7 @@ export default function SellerDashboard() {
       </View>
 
       {/* Show full screen loader only on initial load */}
-      {isLoading && !isRefreshing ? (
+      {displayDataLoader ? (
         <View style={styles.loadingOverlay}>
           <LoadingScreen message="Loading dashboard..." />
         </View>
@@ -1111,7 +1400,7 @@ export default function SellerDashboard() {
                       <View style={styles.categoryBadge}>
                         <Feather name="tag" size={10} color="#8B5CF6" />
                         <Text style={styles.productCategory} numberOfLines={1}>
-                          {product.category || 'Uncategorized'}
+                          {(product.category || 'Uncategorized').replace(/_/g, ' ')}
                         </Text>
                       </View>
                       {product.brand && (
@@ -1145,42 +1434,131 @@ export default function SellerDashboard() {
           )}
         </View>
 
-        {/* Special Offer Banner with Pattern */}
-        <View style={styles.section}>
-          <View style={styles.offerWrapper}>
-          <LinearGradient
-            colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.offerCard}
-          >
-            {/* Pattern Circles */}
-            <View style={[styles.patternCircle, { top: -30, right: -30, width: 120, height: 120 }]} />
-            <View style={[styles.patternCircle, { bottom: -20, left: -20, width: 80, height: 80 }]} />
-            <View style={[styles.patternCircle, { top: 40, right: 30, width: 60, height: 60 }]} />
-            
-            <View style={styles.offerContent}>
-              <View style={styles.offerBadge}>
-                <Feather name="zap" size={10} color="#FBBF24" />
-                <Text style={styles.offerBadgeText}>SPECIAL OFFER</Text>
-              </View>
-              <Text style={styles.offerTitle}>Bulk Order Discount</Text>
-              <Text style={styles.offerDescription}>
-                Save up to 35% on bulk inventory orders. Free shipping on orders above $500.
-              </Text>
-              <View style={styles.offerFooter}>
-                <View style={styles.discountBadge}>
-                  <Text style={styles.discountText}>35% OFF</Text>
-                </View>
-                <TouchableOpacity style={styles.learnMoreButton}>
-                  <Text style={styles.learnMoreText}>Learn More</Text>
-                  <Feather name="arrow-right" size={13} color="#8B5CF6" />
+        {/* Dynamic Ad Campaign Banner */}
+        {activeAdCampaigns.length > 0 && (
+          <View style={styles.section}>
+            {activeAdCampaigns.slice(0, 1).map((campaign) => {
+              // Get first creative (image) if available
+              const creativeUrl = campaign.creatives && campaign.creatives.length > 0 
+                ? campaign.creatives[0] 
+                : null;
+              
+              const handleBannerPress = async () => {
+                if (campaign.conversionUrl) {
+                  try {
+                    // Track click if needed
+                    // await adCampaignService.updateMetrics(campaign._id, { clicks: 1, increment: true });
+                    await Linking.openURL(campaign.conversionUrl);
+                  } catch (err) {
+                    console.error('[Dashboard] Error opening conversion URL:', err);
+                  }
+                }
+              };
+
+              return (
+                <TouchableOpacity
+                  key={campaign._id}
+                  activeOpacity={0.9}
+                  onPress={handleBannerPress}
+                  disabled={!campaign.conversionUrl}
+                >
+                  <View style={styles.offerWrapper}>
+                    <LinearGradient
+                      colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={styles.offerCard}
+                    >
+                      {/* Pattern Circles */}
+                      <View style={[styles.patternCircle, { top: -30, right: -30, width: 120, height: 120 }]} />
+                      <View style={[styles.patternCircle, { bottom: -20, left: -20, width: 80, height: 80 }]} />
+                      <View style={[styles.patternCircle, { top: 40, right: 30, width: 60, height: 60 }]} />
+                      
+                      <View style={styles.offerContent}>
+                        {creativeUrl ? (
+                          // Display campaign creative (image)
+                          <View style={styles.adBannerImageContainer}>
+                            <Image
+                              source={{ uri: creativeUrl }}
+                              style={styles.adBannerImage}
+                              resizeMode="cover"
+                              onError={(error) => {
+                                console.error('[Dashboard] Error loading ad image:', error);
+                              }}
+                            />
+                          </View>
+                        ) : (
+                          // Fallback to text-based banner
+                          <>
+                            <View style={styles.offerBadge}>
+                              <Feather name="zap" size={10} color="#FBBF24" />
+                              <Text style={styles.offerBadgeText}>SPECIAL OFFER</Text>
+                            </View>
+                            <Text style={styles.offerTitle} numberOfLines={2}>
+                              {campaign.name || 'Special Offer'}
+                            </Text>
+                            {campaign.budget && campaign.budget > 0 && (
+                              <Text style={styles.offerDescription} numberOfLines={2}>
+                                Check out our latest deals and offers!
+                              </Text>
+                            )}
+                            {campaign.conversionUrl && (
+                              <View style={styles.offerFooter}>
+                                <TouchableOpacity 
+                                  style={styles.learnMoreButton}
+                                  onPress={handleBannerPress}
+                                >
+                                  <Text style={styles.learnMoreText}>Learn More</Text>
+                                  <Feather name="arrow-right" size={13} color="#8B5CF6" />
+                                </TouchableOpacity>
+                              </View>
+                            )}
+                          </>
+                        )}
+                      </View>
+                    </LinearGradient>
+                  </View>
                 </TouchableOpacity>
-              </View>
-            </View>
-          </LinearGradient>
+              );
+            })}
           </View>
-        </View>
+        )}
+
+        {/* Fallback static banner if no active campaigns */}
+        {activeAdCampaigns.length === 0 && !isLoadingAdCampaigns && (
+          <View style={styles.section}>
+            <View style={styles.offerWrapper}>
+              <LinearGradient
+                colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.offerCard}
+              >
+                {/* Pattern Circles */}
+                <View style={[styles.patternCircle, { top: -30, right: -30, width: 120, height: 120 }]} />
+                <View style={[styles.patternCircle, { bottom: -20, left: -20, width: 80, height: 80 }]} />
+                <View style={[styles.patternCircle, { top: 40, right: 30, width: 60, height: 60 }]} />
+                
+                <View style={styles.offerContent}>
+                  <View style={styles.offerBadge}>
+                    <Feather name="zap" size={10} color="#FBBF24" />
+                    <Text style={styles.offerBadgeText}>SPECIAL OFFER</Text>
+                  </View>
+                  <Text style={styles.offerTitle}>Bulk Order Discount</Text>
+                  <Text style={styles.offerDescription}>
+                    Special bulk order discounts available. Contact for details.
+                  </Text>
+                  <View style={styles.offerFooter}>
+                    <TouchableOpacity style={styles.learnMoreButton}>
+                      <Text style={styles.learnMoreText}>Learn More</Text>
+                      <Feather name="arrow-right" size={13} color="#8B5CF6" />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </LinearGradient>
+            </View>
+          </View>
+        )}
 
         {/* Quick Actions */}
         <View style={styles.section}>

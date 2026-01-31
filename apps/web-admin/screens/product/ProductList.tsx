@@ -122,7 +122,11 @@ const ProductList: React.FC = () => {
             ),
             // width: '40%' - Removed to match StoreList behavior
         },
-        { header: 'Category', accessorKey: 'category' },
+        { 
+            header: 'Category', 
+            accessorKey: 'category',
+            cell: (row) => <span>{(row.category || '').replace(/_/g, ' ')}</span>
+        },
         { 
             header: 'New Tag', 
             cell: (row) => (

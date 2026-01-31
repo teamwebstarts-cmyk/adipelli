@@ -243,7 +243,7 @@ const StoreApprovals: React.FC = () => {
                             <div className={styles.storeAvatar}></div>
                             <div>
                                 <div className={styles.modalTitle}>{selectedStore.name}</div>
-                                <div className={styles.modalSubtitle}>{selectedStore.category} • {selectedStore.location?.address}</div>
+                                <div className={styles.modalSubtitle}>{(selectedStore.category || '').replace(/_/g, ' ')} • {selectedStore.location?.address}</div>
                             </div>
                             <Badge variant="warning">Pending Approval</Badge>
                         </div>

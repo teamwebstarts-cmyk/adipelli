@@ -184,7 +184,7 @@ const ProductApprovals: React.FC = () => {
                             <div>
                                 <h3 className={styles.modalTitle}>{selectedProduct.name}</h3>
                                 <Badge variant="warning">Pending Approval</Badge>
-                                <div className={styles.modalDetail}>Category: {selectedProduct.category}</div>
+                                <div className={styles.modalDetail}>Category: {selectedProduct.category.replace(/_/g, ' ')}</div>
                                 <div className={styles.modalDetail}>Price: ${selectedProduct.price}</div>
                             </div>
                         </div>

@@ -108,7 +108,7 @@ const AllCategories: React.FC = () => {
             accessorKey: 'name',
             width: '30%',
             sortable: true,
-             cell: (item) => <span style={{ fontWeight: 600, color: '#111827' }}>{item.name}</span>
+             cell: (item) => <span style={{ fontWeight: 600, color: '#111827' }}>{item.name.replace(/_/g, ' ')}</span>
         },
         {
             header: 'Unique Items',

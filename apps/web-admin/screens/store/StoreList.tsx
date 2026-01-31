@@ -170,7 +170,11 @@ const StoreList: React.FC = () => {
         </div>
       )
     },
-    { header: 'Category', accessorKey: 'category' },
+    { 
+      header: 'Category', 
+      accessorKey: 'category',
+      cell: (row) => <span>{(row.category || '').replace(/_/g, ' ')}</span>
+    },
     {
       header: 'Location',
       cell: (row) => <span style={{ fontSize: '13px', color: '#6b7280' }}>{row.location?.address || 'N/A'}</span>
@@ -300,7 +304,7 @@ const StoreList: React.FC = () => {
               <div style={{ flex: 1 }}>
                 <h3 style={{ fontSize: '18px', fontWeight: '600', marginBottom: '4px' }}>{selectedStore.name}</h3>
                 <div style={{ display: 'flex', gap: '8px', fontSize: '13px', color: '#6b7280' }}>
-                  <span>{selectedStore.category}</span>
+                  <span>{(selectedStore.category || '').replace(/_/g, ' ')}</span>
                   <span>•</span>
                   <span>{selectedStore.location?.address || 'No Address'}</span>
                 </div>

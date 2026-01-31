@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   View,
   Text,
@@ -11,10 +11,12 @@ import {
   StatusBar,
   Image,
   ActivityIndicator,
-  // Alert, // Removed native alert
+  Animated,
+  Modal,
+  Dimensions,
 } from "react-native";
 import CustomAlert from "../../../components/CustomAlert";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation } from "@react-navigation/native";
 import { styles } from "../styles"
@@ -23,6 +25,8 @@ import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
 import { authService, session } from "../../../services";
 import { AuthType, UserRole } from "@adipeli/shared-types/src/user";
 import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const { width, height } = Dimensions.get('window');
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -66,9 +70,18 @@ const SignIn = () => {
   const [emailFocused, setEmailFocused] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [showSuccessScreen, setShowSuccessScreen] = useState(false);
+  const [userName, setUserName] = useState("");
   const navigation = useNavigation<NavProp>();
 
-  /* Custom Alert State */
+  // Success Screen Animations
+  const successScale = useRef(new Animated.Value(0)).current;
+  const successOpacity = useRef(new Animated.Value(0)).current;
+  const checkmarkScale = useRef(new Animated.Value(0)).current;
+  const checkmarkOpacity = useRef(new Animated.Value(0)).current;
+  const contentOpacity = useRef(new Animated.Value(0)).current;
+
+  /* Custom Alert State - Only for errors and confirmations */
   const [alertConfig, setAlertConfig] = useState<{
     visible: boolean;
     title: string;
@@ -97,12 +110,53 @@ const SignIn = () => {
   };
 
   const showFeedback = (type: 'success' | 'error', message: string) => {
-    showAlert(
-      type === 'success' ? 'Success' : 'Error',
-      message,
-      type
-    );
+    // Only show alert for errors, success will use animated screen
+    if (type === 'error') {
+      showAlert('Error', message, 'error');
+    }
   };
+
+  // Animated Success Screen
+  useEffect(() => {
+    if (showSuccessScreen) {
+      // Reset and start animations immediately
+      successOpacity.setValue(1); // Show immediately
+      successScale.setValue(1);
+      
+      // Start animations
+      Animated.sequence([
+        // Checkmark animation with delay
+        Animated.delay(200),
+        Animated.parallel([
+          Animated.spring(checkmarkScale, {
+            toValue: 1,
+            tension: 100,
+            friction: 5,
+            useNativeDriver: true,
+          }),
+          Animated.timing(checkmarkOpacity, {
+            toValue: 1,
+            duration: 300,
+            useNativeDriver: true,
+          }),
+        ]),
+        // Content fade in
+        Animated.delay(100),
+        Animated.timing(contentOpacity, {
+          toValue: 1,
+          duration: 400,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    } else {
+      // Reset animations
+      successScale.setValue(0);
+      successOpacity.setValue(0);
+      checkmarkScale.setValue(0);
+      checkmarkOpacity.setValue(0);
+      contentOpacity.setValue(0);
+    }
+  }, [showSuccessScreen]);
 
   const handleSubmit = async () => {
     let authToken: string | null = null;
@@ -150,17 +204,21 @@ const SignIn = () => {
         await AsyncStorage.setItem(hasLoggedInKey, 'true');
       }
 
-      // Show success notification
-      showFeedback('success', `Welcome! Signed in as ${user.name || email}`);
+      // Show professional animated success screen immediately
+      setUserName(user.name || email);
+      setShowSuccessScreen(true);
 
-      // Navigate immediately with reset to prevent flash
-      // Small delay ensures session state is fully updated
+      // Navigate after showing success screen - keep success visible during navigation
       setTimeout(() => {
         navigation.reset({
           index: 0,
           routes: [{ name: "AppTabs", params: { screen: "home" } }],
         });
-      }, 1500); // Increased delay slightly to let user see success popup
+        // Hide success screen only after navigation completes
+        setTimeout(() => {
+          setShowSuccessScreen(false);
+        }, 500);
+      }, 2000);
     } catch (err: any) {
       console.error('Login error:', err);
 
@@ -184,10 +242,16 @@ const SignIn = () => {
               if (user && !(await AsyncStorage.getItem(hasLoggedInKey))) {
                 await AsyncStorage.setItem(hasLoggedInKey, 'true');
               }
-              showFeedback('success', `Welcome! Signed in as ${user?.name || email}`);
+              // Show professional animated success screen
+              setUserName(user?.name || email);
+              setShowSuccessScreen(true);
+
               setTimeout(() => {
                 navigation.reset({ index: 0, routes: [{ name: 'AppTabs', params: { screen: 'home' } }] });
-              }, 1500);
+                setTimeout(() => {
+                  setShowSuccessScreen(false);
+                }, 500);
+              }, 2000);
             } catch (forceErr: any) {
               console.error('Force login failed:', forceErr);
               showFeedback('error', forceErr?.message || 'Unable to force login');
@@ -377,8 +441,9 @@ const SignIn = () => {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+      {/* Custom Alert - Only for errors and confirmations */}
       <CustomAlert
-        visible={alertConfig.visible}
+        visible={alertConfig.visible && alertConfig.type !== 'success'}
         title={alertConfig.title}
         message={alertConfig.message}
         type={alertConfig.type}
@@ -387,8 +452,148 @@ const SignIn = () => {
         confirmText="Yes, Force Login"
         cancelText="Cancel"
       />
+
+      {/* Professional Animated Success Screen */}
+      <Modal
+        visible={showSuccessScreen}
+        transparent={true}
+        animationType="none"
+        onRequestClose={() => {}}
+        statusBarTranslucent={true}
+        hardwareAccelerated={true}
+      >
+        <View style={successStyles.overlay}>
+          <LinearGradient
+            colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={successStyles.gradientBackground}
+          >
+            <Animated.View
+              style={[
+                successStyles.successContainer,
+                {
+                  opacity: successOpacity,
+                  transform: [{ scale: successScale }],
+                },
+              ]}
+            >
+              {/* Animated Checkmark */}
+              <Animated.View
+                style={[
+                  successStyles.checkmarkContainer,
+                  {
+                    transform: [{ scale: checkmarkScale }],
+                    opacity: checkmarkOpacity,
+                  },
+                ]}
+              >
+                <LinearGradient
+                  colors={["#10B981", "#059669"]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={successStyles.checkmarkCircle}
+                >
+                  <View style={successStyles.checkmarkInner}>
+                    <Ionicons name="checkmark" size={64} color="#FFFFFF" />
+                  </View>
+                </LinearGradient>
+              </Animated.View>
+
+              {/* Success Content */}
+              <Animated.View
+                style={[
+                  successStyles.contentContainer,
+                  {
+                    opacity: contentOpacity,
+                  },
+                ]}
+              >
+                <Text style={successStyles.successTitle}>Welcome Back!</Text>
+                <Text style={successStyles.successSubtitle}>
+                  {userName ? `Signed in as ${userName}` : 'Successfully signed in'}
+                </Text>
+                <View style={successStyles.successIconContainer}>
+                  <Ionicons name="star" size={20} color="#FFFFFF" />
+                  <Ionicons name="star" size={24} color="#FFFFFF" style={{ marginHorizontal: 8 }} />
+                  <Ionicons name="star" size={20} color="#FFFFFF" />
+                </View>
+              </Animated.View>
+            </Animated.View>
+          </LinearGradient>
+        </View>
+      </Modal>
     </View>
   );
 };
+
+const successStyles = StyleSheet.create({
+  overlay: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#8B5CF6',
+  },
+  gradientBackground: {
+    width: '100%',
+    height: '100%',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  successContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 40,
+  },
+  checkmarkContainer: {
+    marginBottom: 40,
+  },
+  checkmarkCircle: {
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#10B981',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.4,
+    shadowRadius: 20,
+    elevation: 20,
+  },
+  checkmarkInner: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 4,
+    borderColor: 'rgba(255, 255, 255, 0.3)',
+  },
+  contentContainer: {
+    alignItems: 'center',
+  },
+  successTitle: {
+    fontSize: 36,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    marginBottom: 12,
+    letterSpacing: -0.5,
+    textAlign: 'center',
+  },
+  successSubtitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: 'rgba(255, 255, 255, 0.95)',
+    textAlign: 'center',
+    marginBottom: 24,
+  },
+  successIconContainer: {
+    marginTop: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
 
 export default SignIn;

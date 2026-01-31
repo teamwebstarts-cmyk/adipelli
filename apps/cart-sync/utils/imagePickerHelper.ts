@@ -201,17 +201,27 @@ export const pickDocument = async (): Promise<PickedFile | null> => {
           text: 'Choose Document',
           onPress: async () => {
             try {
-              const result = await DocumentPicker.getDocumentAsync({
+              // Request document picker permissions if needed (Android 11+)
+              const permissionResult = await DocumentPicker.getDocumentAsync({
                 type: ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
                 copyToCacheDirectory: true,
+                multiple: false,
               });
 
-              if (result.canceled || !result.assets || result.assets.length === 0) {
+              if (permissionResult.canceled || !permissionResult.assets || permissionResult.assets.length === 0) {
                 resolve(null);
                 return;
               }
 
-              const doc = result.assets[0];
+              const doc = permissionResult.assets[0];
+              
+              // Validate file exists
+              if (!doc.uri || !doc.name) {
+                Alert.alert('Error', 'Invalid document selected');
+                resolve(null);
+                return;
+              }
+
               resolve({
                 uri: doc.uri,
                 name: doc.name,
@@ -220,7 +230,15 @@ export const pickDocument = async (): Promise<PickedFile | null> => {
               });
             } catch (error: any) {
               console.error('Document picker error:', error);
-              Alert.alert('Error', 'Failed to pick document');
+              
+              // Provide more specific error messages
+              if (error.code === 'DOCUMENT_PICKER_CANCELED') {
+                resolve(null);
+                return;
+              }
+              
+              const errorMessage = error.message || 'Failed to pick document. Please try again.';
+              Alert.alert('Error', errorMessage);
               resolve(null);
             }
           },

@@ -4,6 +4,9 @@ import { makeSseApi } from "./sse";
 
 const AUTHINFO_KEY = 'authInfo';
 
+// Track last network error log time to prevent spam
+let lastNetworkErrorLog = 0;
+
 class Session {
   private get authInfo() {
     console.log("[Session] Reading authInfo from storage");
@@ -184,7 +187,19 @@ export function makeApi(
         return response.data;
       },
       async (error: AxiosError) => {
-        console.error("[API Response] Error intercepted:", error?.response?.status, error?.response?.data);
+        // Check if it's a network error (no response)
+        const isNetworkError = !error.response && (error.message === "Network Error" || error.code === "ERR_NETWORK");
+        
+        if (isNetworkError) {
+          // Only log network errors once per minute to avoid spam
+          const now = Date.now();
+          if (now - lastNetworkErrorLog > 60000) { // 1 minute
+            console.warn("[API Response] Network Error - Check your internet connection");
+            lastNetworkErrorLog = now;
+          }
+        } else {
+          console.error("[API Response] Error intercepted:", error?.response?.status, error?.response?.data);
+        }
 
         if (error.response) {
           const status = error.response.status;

@@ -84,7 +84,7 @@ const CreateCampaign: React.FC = () => {
         try {
             const categories = await categoryService.find();
             if (Array.isArray(categories)) {
-                setAvailableCategories(categories.map((c: any) => ({ value: c.name, label: c.name })));
+                setAvailableCategories(categories.map((c: any) => ({ value: c.name, label: c.name.replace(/_/g, ' ') })));
             } else {
                 console.warn('Categories response is not an array:', categories);
                 setAvailableCategories([]);

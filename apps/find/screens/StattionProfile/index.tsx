@@ -14,11 +14,16 @@ import {
   Alert,
   StatusBar,
   Share,
-  Platform
+  Platform,
+  Animated,
+  Easing,
+  Dimensions
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
+
+const { width } = Dimensions.get("window");
 import {
   Grid,
   Utensils,
@@ -276,7 +281,7 @@ const StationProfile: React.FC = () => {
 
   const renderHeader = () => (
     <>
-      {/* 1. PURPLE GRADIENT TOP (Status 7.1) */}
+      {/* 1. PURPLE GRADIENT TOP */}
       <LinearGradient
         colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
         start={{ x: 0, y: 0 }}
@@ -284,60 +289,116 @@ const StationProfile: React.FC = () => {
         style={styles.headerGradient}
       >
         <View style={styles.navBar}>
-          <TouchableOpacity style={styles.navButton} onPress={() => navigation.goBack()}>
-            <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
+          <TouchableOpacity 
+            style={styles.navButton} 
+            onPress={() => navigation.goBack()}
+            activeOpacity={0.7}
+          >
+            <View style={styles.navButtonCircle}>
+              <Ionicons name="arrow-back" size={20} color="#7C3AED" />
+            </View>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.navButton} onPress={handleLike}>
-            <Ionicons name={isLiked ? "heart" : "heart-outline"} size={24} color={isLiked ? "#EF4444" : "#FFFFFF"} />
+          <TouchableOpacity 
+            style={styles.navButton} 
+            onPress={handleLike}
+            activeOpacity={0.7}
+          >
+            <View style={styles.navButtonCircle}>
+              <Ionicons 
+                name={isLiked ? "heart" : "heart-outline"} 
+                size={20} 
+                color={isLiked ? "#EF4444" : "#7C3AED"} 
+              />
+            </View>
           </TouchableOpacity>
         </View>
       </LinearGradient>
 
-      {/* 2. REFERENCE CARD HEADER (Status 7.1) */}
+      {/* 2. HEADER CARD */}
       <View style={styles.headerContainer}>
         {/* Name & Address */}
         <View style={styles.headerTopSection}>
-          <Text style={styles.stationTitle}>{stationData?.name}</Text>
-          <Text style={styles.stationAddress}>
-            {stationData?.address || "Address unavailable"}
-          </Text>
-          {/* Open/Closed Badge */}
-          <View style={{ flexDirection: 'row' }}>
-            {stationData?.isOpen ? (
-              <View style={[styles.statusBadgeOpen, { borderRadius: 100 }]}>
-                <Text style={styles.statusTextOpen}>Open Now</Text>
+          <View style={styles.titleRow}>
+            <View style={styles.storeIconContainer}>
+              <Store size={20} color="#7C3AED" />
+            </View>
+            <View style={styles.titleContainer}>
+              <Text style={styles.stationTitle}>{stationData?.name}</Text>
+              <View style={styles.badgeRow}>
+                {stationData?.isOpen ? (
+                  <View style={styles.statusBadgeOpen}>
+                    <View style={styles.statusDotOpen} />
+                    <Text style={styles.statusTextOpen}>Open Now</Text>
+                  </View>
+                ) : (
+                  <View style={styles.statusBadgeClosed}>
+                    <View style={styles.statusDotClosed} />
+                    <Text style={styles.statusTextClosed}>Closed</Text>
+                  </View>
+                )}
               </View>
-            ) : (
-              <View style={[styles.statusBadgeClosed, { borderRadius: 100 }]}>
-                <Text style={styles.statusTextClosed}>Closed</Text>
-              </View>
-            )}
+            </View>
+          </View>
+          <View style={styles.addressRow}>
+            <MapPin size={14} color="#64748B" />
+            <Text style={styles.stationAddress}>
+              {stationData?.address || "Address unavailable"}
+            </Text>
           </View>
         </View>
 
         {/* Metrics Row */}
         <View style={styles.metricsRow}>
-          <View style={styles.metricItem}>
-            <MapPin size={14} color="#7C3AED" strokeWidth={2.5} />
-            <Text style={styles.metricText}>{stationData?.distance || "—"}</Text>
+          <View style={styles.metricCard}>
+            <View style={styles.metricIconContainer}>
+              <MapPin size={16} color="#7C3AED" strokeWidth={2.5} />
+            </View>
+            <View style={styles.metricContent}>
+              <Text style={styles.metricValue}>{stationData?.distance || "—"}</Text>
+              <Text style={styles.metricLabel}>Distance</Text>
+            </View>
           </View>
-          <View style={styles.metricDivider} />
-          <View style={styles.metricItem}>
-            <Clock size={14} color="#06B6D4" strokeWidth={2.5} />
-            <Text style={styles.metricText}>{stationData?.eta || "—"}</Text>
+          <View style={styles.metricCard}>
+            <View style={[styles.metricIconContainer, styles.metricIconContainerBlue]}>
+              <Clock size={16} color="#06B6D4" strokeWidth={2.5} />
+            </View>
+            <View style={styles.metricContent}>
+              <Text style={styles.metricValue}>{stationData?.eta || "—"}</Text>
+              <Text style={styles.metricLabel}>Duration</Text>
+            </View>
           </View>
-          <View style={styles.metricDivider} />
-          <View style={styles.metricItem}>
-            <LucideStar size={14} color="#FBBF24" fill="#FBBF24" strokeWidth={2.5} />
-            <Text style={styles.metricText}>{stationData?.rating?.toFixed(1) || "New"}</Text>
+          <View style={styles.metricCard}>
+            <View style={[styles.metricIconContainer, styles.metricIconContainerYellow]}>
+              <LucideStar size={16} color="#FBBF24" fill="#FBBF24" strokeWidth={2.5} />
+            </View>
+            <View style={styles.metricContent}>
+              <Text style={styles.metricValue}>{stationData?.rating?.toFixed(1) || "New"}</Text>
+              <Text style={styles.metricLabel}>Rating</Text>
+            </View>
           </View>
         </View>
 
         {/* Action Buttons */}
         <View style={styles.actionRow}>
-          <TouchableOpacity style={styles.actionBtn} onPress={openGoogleMaps}>
-            <Navigation size={18} color="#7C3AED" strokeWidth={2.5} />
-            <Text style={styles.actionBtnText}>Directions</Text>
+          <TouchableOpacity 
+            style={styles.actionBtn} 
+            onPress={openGoogleMaps}
+            activeOpacity={0.7}
+          >
+            <View style={styles.actionIconContainer}>
+              <Navigation size={18} color="#7C3AED" strokeWidth={2.5} />
+            </View>
+            <Text style={styles.actionBtnText}>Get Directions</Text>
+          </TouchableOpacity>
+          <TouchableOpacity 
+            style={styles.actionBtnSecondary} 
+            onPress={handleShare}
+            activeOpacity={0.7}
+          >
+            <View style={styles.actionIconContainerSecondary}>
+              <ShareIcon size={18} color="#64748B" strokeWidth={2.5} />
+            </View>
+            <Text style={styles.actionBtnTextSecondary}>Share</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -346,7 +407,7 @@ const StationProfile: React.FC = () => {
       <View style={styles.searchContainer}>
         <View style={styles.searchHeaderRow}>
           <View style={styles.searchBar}>
-            <SearchIcon size={20} color="#94A3B8" />
+            <SearchIcon size={20} color="#7C3AED" />
             <TextInput
               style={styles.searchInput}
               placeholder="Search products..."
@@ -354,63 +415,101 @@ const StationProfile: React.FC = () => {
               value={searchQuery}
               onChangeText={setSearchQuery}
             />
+            {searchQuery.length > 0 && (
+              <TouchableOpacity onPress={() => setSearchQuery("")}>
+                <Ionicons name="close-circle" size={20} color="#94A3B8" />
+              </TouchableOpacity>
+            )}
           </View>
 
-          <TouchableOpacity
-            style={[styles.viewToggleBtn, viewMode === 'grid' && styles.viewToggleBtnActive]}
-            onPress={() => setViewMode('grid')}
-          >
-            <LayoutGrid size={20} color={viewMode === 'grid' ? '#7C3AED' : '#94A3B8'} />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.viewToggleBtn, viewMode === 'list' && styles.viewToggleBtnActive]}
-            onPress={() => setViewMode('list')}
-          >
-            <List size={20} color={viewMode === 'list' ? '#7C3AED' : '#94A3B8'} />
-          </TouchableOpacity>
+          <View style={styles.viewToggleContainer}>
+            <TouchableOpacity
+              style={[styles.viewToggleBtn, viewMode === 'grid' && styles.viewToggleBtnActive]}
+              onPress={() => setViewMode('grid')}
+              activeOpacity={0.7}
+            >
+              <LayoutGrid size={18} color={viewMode === 'grid' ? '#FFFFFF' : '#7C3AED'} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.viewToggleBtn, viewMode === 'list' && styles.viewToggleBtnActive]}
+              onPress={() => setViewMode('list')}
+              activeOpacity={0.7}
+            >
+              <List size={18} color={viewMode === 'list' ? '#FFFFFF' : '#7C3AED'} />
+            </TouchableOpacity>
+          </View>
         </View>
+
+        <ScrollView 
+          horizontal 
+          showsHorizontalScrollIndicator={false} 
+          contentContainerStyle={styles.tabScroll}
+        >
+          {dynamicCategories?.map((cat, index) => (
+            <TouchableOpacity
+              key={index}
+              style={[styles.tabItem, selectedCategory === cat.id && styles.tabItemSelected]}
+              onPress={() => setSelectedCategory(cat.id)}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.tabText, selectedCategory === cat.id && styles.tabTextSelected]}>
+                {cat.name}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabScroll}>
-
-        {dynamicCategories?.map((cat, index) => (
-          <TouchableOpacity
-            key={index}
-            style={[styles.tabItem, selectedCategory === cat.id && styles.tabItemSelected]}
-            onPress={() => setSelectedCategory(cat.id)}
-          >
-            <Text style={[styles.tabText, selectedCategory === cat.id && styles.tabTextSelected]}>
-              {cat.name}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
-
-      <Text style={styles.sectionTitle}>Products ({filteredItems.length})</Text>
+      <View style={styles.sectionHeader}>
+        <View style={styles.sectionTitleContainer}>
+          <View style={styles.sectionIconContainer}>
+            <Package size={20} color="#7C3AED" />
+          </View>
+          <Text style={styles.sectionTitle}>Products</Text>
+        </View>
+        <View style={styles.productCountBadge}>
+          <Text style={styles.productCountText}>{filteredItems.length}</Text>
+        </View>
+      </View>
     </>
   );
 
   const renderProduct = ({ item }: { item: any }) => {
     const statusColor = getStockColor(item.status);
+    const statusBgColor = item.status === "OUT_OF_STOCK" ? "#FEE2E2" : item.status === "LOW_STOCK" ? "#FEF3C7" : "#DCFCE7";
+    
     return (
       <TouchableOpacity
         style={styles.productCard}
         onPress={() => (navigation as any).navigate("product-details", { productId: item.id, stationId })}
+        activeOpacity={0.8}
       >
         <View style={styles.prodImageContainer}>
           {item.image ? (
             <Image source={{ uri: item.image }} style={styles.prodImage} />
           ) : (
-            <Package size={32} color="#CBD5E1" />
+            <View style={styles.prodImagePlaceholder}>
+              <View style={styles.prodImagePlaceholderBg}>
+                <Package size={36} color="#CBD5E1" strokeWidth={1.5} />
+              </View>
+            </View>
           )}
-        </View>
-        <Text style={styles.prodTitle} numberOfLines={2}>{item.name}</Text>
-        <View style={styles.prodMeta}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <LinearGradient
+            colors={['transparent', 'rgba(0,0,0,0.1)']}
+            style={styles.prodImageOverlay}
+          />
+          <View style={[styles.stockBadgeAbsolute, { backgroundColor: statusBgColor }]}>
             <View style={[styles.stockDot, { backgroundColor: statusColor }]} />
-            <Text style={[styles.stockLabel, { color: statusColor }]}>{item.statusLabel}</Text>
+            <Text style={[styles.stockLabelAbsolute, { color: statusColor }]}>{item.statusLabel}</Text>
           </View>
+        </View>
+        <View style={styles.prodContent}>
+          <Text style={styles.prodTitle} numberOfLines={2}>{item.name}</Text>
+          {item.stock > 0 && (
+            <View style={styles.stockInfo}>
+              <Text style={styles.stockQuantity}>{item.stock} available</Text>
+            </View>
+          )}
         </View>
       </TouchableOpacity>
     );
@@ -418,36 +517,182 @@ const StationProfile: React.FC = () => {
 
   const renderProductList = ({ item }: { item: any }) => {
     const statusColor = getStockColor(item.status);
+    const statusBgColor = item.status === "OUT_OF_STOCK" ? "#FEE2E2" : item.status === "LOW_STOCK" ? "#FEF3C7" : "#DCFCE7";
+    
     return (
       <TouchableOpacity
         style={styles.productListCard}
         onPress={() => (navigation as any).navigate("product-details", { productId: item.id, stationId })}
+        activeOpacity={0.8}
       >
         <View style={styles.prodListImageContainer}>
           {item.image ? (
-            <Image source={{ uri: item.image }} style={styles.prodImage} />
+            <>
+              <Image source={{ uri: item.image }} style={styles.prodListImage} />
+              <LinearGradient
+                colors={['transparent', 'rgba(0,0,0,0.1)']}
+                style={styles.prodListImageOverlay}
+              />
+            </>
           ) : (
-            <Package size={24} color="#CBD5E1" />
+            <View style={styles.prodListImagePlaceholder}>
+              <View style={styles.prodListImagePlaceholderBg}>
+                <Package size={28} color="#CBD5E1" strokeWidth={1.5} />
+              </View>
+            </View>
           )}
         </View>
         <View style={styles.prodListContent}>
           <Text style={styles.prodListTitle} numberOfLines={2}>{item.name}</Text>
-          <View style={styles.prodMeta}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View style={styles.prodListMeta}>
+            <View style={[styles.stockBadgeInline, { backgroundColor: statusBgColor }]}>
               <View style={[styles.stockDot, { backgroundColor: statusColor }]} />
-              <Text style={[styles.stockLabel, { color: statusColor }]}>{item.statusLabel}</Text>
+              <Text style={[styles.stockLabelInline, { color: statusColor }]}>{item.statusLabel}</Text>
             </View>
+            {item.stock > 0 && (
+              <Text style={styles.stockQuantityInline}>{item.stock} available</Text>
+            )}
           </View>
         </View>
-        <View style={{ marginLeft: 8 }}>
-          <Ionicons name="chevron-forward" size={20} color="#CBD5E1" />
+        <View style={styles.prodListArrow}>
+          <View style={styles.arrowContainer}>
+            <Ionicons name="chevron-forward" size={20} color="#7C3AED" />
+          </View>
         </View>
       </TouchableOpacity>
     );
   };
 
+  // Skeleton Loader Component
+  const SkeletonLoader = () => {
+    const shimmerAnim = useRef(new Animated.Value(0)).current;
+
+    useEffect(() => {
+      Animated.loop(
+        Animated.timing(shimmerAnim, {
+          toValue: 1,
+          duration: 1500,
+          easing: Easing.linear,
+          useNativeDriver: true,
+        })
+      ).start();
+    }, []);
+
+    const shimmerTranslateX = shimmerAnim.interpolate({
+      inputRange: [0, 1],
+      outputRange: [-200, 200],
+    });
+
+    const shimmerOpacity = shimmerAnim.interpolate({
+      inputRange: [0, 0.3, 0.5, 0.7, 1],
+      outputRange: [0.3, 0.6, 0.9, 0.6, 0.3],
+    });
+
+    const ShimmerView = ({ style }: { style: any }) => (
+      <View style={[style, { backgroundColor: '#F1F5F9', overflow: 'hidden' }]}>
+        <Animated.View
+          style={[
+            styles.shimmerOverlay,
+            {
+              transform: [{ translateX: shimmerTranslateX }],
+              opacity: shimmerOpacity,
+            },
+          ]}
+        />
+      </View>
+    );
+
+    return (
+      <View style={styles.container}>
+        <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+        
+        {/* Header Skeleton */}
+        <LinearGradient
+          colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.headerGradient}
+        >
+          <View style={styles.navBar}>
+            <ShimmerView style={styles.navButtonCircle} />
+            <ShimmerView style={styles.navButtonCircle} />
+          </View>
+        </LinearGradient>
+
+        {/* Header Card Skeleton */}
+        <View style={styles.headerContainer}>
+          <View style={styles.headerTopSection}>
+            <View style={styles.titleRow}>
+              <ShimmerView style={styles.storeIconContainer} />
+              <View style={{ flex: 1 }}>
+                <ShimmerView style={{ height: 24, width: '70%', borderRadius: 6, marginBottom: 8 }} />
+                <ShimmerView style={{ height: 16, width: '50%', borderRadius: 6, marginBottom: 12 }} />
+                <ShimmerView style={{ height: 20, width: 80, borderRadius: 10 }} />
+              </View>
+            </View>
+            <ShimmerView style={{ height: 14, width: '90%', borderRadius: 4, marginTop: 8 }} />
+          </View>
+
+          {/* Metrics Skeleton */}
+          <View style={styles.metricsRow}>
+            {[1, 2, 3].map((i) => (
+              <View key={i} style={styles.metricCard}>
+                <ShimmerView style={styles.metricIconContainer} />
+                <View style={{ marginTop: 8 }}>
+                  <ShimmerView style={{ height: 16, width: 50, borderRadius: 4, marginBottom: 4 }} />
+                  <ShimmerView style={{ height: 11, width: 60, borderRadius: 4 }} />
+                </View>
+              </View>
+            ))}
+          </View>
+
+          {/* Actions Skeleton */}
+          <View style={styles.actionRow}>
+            <ShimmerView style={{ flex: 1, height: 48, borderRadius: 14 }} />
+            <ShimmerView style={{ flex: 1, height: 48, borderRadius: 14 }} />
+          </View>
+        </View>
+
+        {/* Search Section Skeleton */}
+        <View style={styles.searchContainer}>
+          <View style={styles.searchHeaderRow}>
+            <ShimmerView style={{ flex: 1, height: 56, borderRadius: 16 }} />
+            <ShimmerView style={{ width: 100, height: 56, borderRadius: 16 }} />
+          </View>
+          <View style={{ flexDirection: 'row', marginTop: 12 }}>
+            {[1, 2, 3, 4].map((i) => (
+              <ShimmerView key={i} style={{ height: 36, width: 80, borderRadius: 20, marginRight: 10 }} />
+            ))}
+          </View>
+        </View>
+
+        {/* Products Section Skeleton */}
+        <View style={styles.sectionHeader}>
+          <ShimmerView style={{ height: 22, width: 120, borderRadius: 6 }} />
+          <ShimmerView style={{ height: 28, width: 40, borderRadius: 16 }} />
+        </View>
+
+        {/* Product Cards Skeleton */}
+        <View style={{ paddingHorizontal: 20, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+          {[1, 2, 3, 4].map((i) => {
+            const CARD_WIDTH = (width - 48 - 12) / 2;
+            return (
+              <View key={i} style={[styles.productCard, { width: CARD_WIDTH }]}>
+                <ShimmerView style={styles.prodImageContainer} />
+                <View style={styles.prodContent}>
+                  <ShimmerView style={{ height: 16, width: '90%', borderRadius: 4, marginBottom: 8 }} />
+                  <ShimmerView style={{ height: 12, width: '60%', borderRadius: 4 }} />
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      </View>
+    );
+  };
+
   if (loading) {
-    return (<View style={styles.loadingContainer}><ActivityIndicator size="large" color="#7C3AED" /></View>);
+    return <SkeletonLoader />;
   }
 
   if (error) {
@@ -483,8 +728,12 @@ const StationProfile: React.FC = () => {
         ListHeaderComponent={renderHeader()}
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={
-          <View style={{ alignItems: 'center', marginTop: 40 }}>
-            <Text style={{ color: '#94A3B8' }}>No products found.</Text>
+          <View style={styles.emptyState}>
+            <Package size={48} color="#CBD5E1" />
+            <Text style={styles.emptyStateText}>No products found</Text>
+            <Text style={styles.emptyStateSubtext}>
+              {searchQuery ? 'Try a different search term' : 'This store has no products available'}
+            </Text>
           </View>
         }
       />

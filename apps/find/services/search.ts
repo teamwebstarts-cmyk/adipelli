@@ -37,6 +37,10 @@ export type StationSuggestion = {
   rating?: number;
   reviews?: number;
   color?: string;
+  category?: string;
+  description?: string;
+  verified?: boolean;
+  status?: string;
 };
 
 export type SuggestResponse = {

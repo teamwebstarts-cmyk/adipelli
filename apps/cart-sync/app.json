@@ -1,11 +1,10 @@
 {
   "expo": {
-    "name": "nativeAppPoc",
-    "owner": "tanisha06",
+    "name": "Cart-Sync",
     "slug": "nativeAppPoc",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/cart-sync.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "splash": {
@@ -59,7 +58,7 @@
         "android.permission.RECORD_AUDIO"
       ],
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
+        "foregroundImage": "./assets/cart-sync.png",
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,

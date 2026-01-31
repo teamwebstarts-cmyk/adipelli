@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import {
   View,
   Text,
@@ -8,12 +8,18 @@ import {
   ActivityIndicator,
   Image,
   RefreshControl,
+  Animated,
+  Easing,
+  Dimensions,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Feather, MaterialCommunityIcons, Ionicons } from "@expo/vector-icons";
+import { Package, Store, MapPin, Clock, Box } from "lucide-react-native";
 import { styles } from "./styles";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { productService, searchService } from "../../services";
+
+const { width } = Dimensions.get("window");
 
 type RouteParams = {
   ProductDetails: { id?: string; productId?: string; stationId?: string | number };
@@ -152,12 +158,125 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
     setRefreshing(false);
   };
 
-  if (loading) {
-    return (
-      <View style={[styles.container, { justifyContent: "center", alignItems: "center" }]}>
-        <ActivityIndicator size="large" color="#8B5CF6" />
+  // Skeleton Loader Component
+  const SkeletonLoader = () => {
+    const shimmerAnim = useRef(new Animated.Value(0)).current;
+
+    useEffect(() => {
+      Animated.loop(
+        Animated.timing(shimmerAnim, {
+          toValue: 1,
+          duration: 1500,
+          easing: Easing.linear,
+          useNativeDriver: true,
+        })
+      ).start();
+    }, []);
+
+    const shimmerTranslateX = shimmerAnim.interpolate({
+      inputRange: [0, 1],
+      outputRange: [-200, 200],
+    });
+
+    const shimmerOpacity = shimmerAnim.interpolate({
+      inputRange: [0, 0.3, 0.5, 0.7, 1],
+      outputRange: [0.3, 0.6, 0.9, 0.6, 0.3],
+    });
+
+    const ShimmerView = ({ style }: { style: any }) => (
+      <View style={[style, { backgroundColor: '#F1F5F9', overflow: 'hidden' }]}>
+        <Animated.View
+          style={[
+            styles.shimmerOverlay,
+            {
+              transform: [{ translateX: shimmerTranslateX }],
+              opacity: shimmerOpacity,
+            },
+          ]}
+        />
       </View>
     );
+
+    return (
+      <View style={styles.container}>
+        <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+        
+        {/* Header Skeleton */}
+        <LinearGradient
+          colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.headerGradient}
+        >
+          <View style={styles.navBar}>
+            <ShimmerView style={styles.navButtonCircle} />
+          </View>
+        </LinearGradient>
+
+        {/* Header Card Skeleton */}
+        <View style={styles.headerContainer}>
+          <ShimmerView style={styles.prodImageContainer} />
+          <View style={styles.headerTopRow}>
+            <ShimmerView style={{ height: 24, width: 100, borderRadius: 8 }} />
+            <ShimmerView style={{ height: 20, width: 80, borderRadius: 8 }} />
+          </View>
+          <ShimmerView style={{ height: 28, width: '80%', borderRadius: 6, marginBottom: 12 }} />
+          <ShimmerView style={{ height: 24, width: 100, borderRadius: 12 }} />
+        </View>
+
+        {/* Store Card Skeleton */}
+        <View style={styles.mainContent}>
+          <View style={styles.section}>
+            <ShimmerView style={{ height: 18, width: 120, borderRadius: 4, marginBottom: 12 }} />
+            <View style={styles.storeCard}>
+              <ShimmerView style={styles.storeIconBox} />
+              <View style={{ flex: 1 }}>
+                <ShimmerView style={{ height: 14, width: 100, borderRadius: 4, marginBottom: 8 }} />
+                <ShimmerView style={{ height: 20, width: '70%', borderRadius: 4, marginBottom: 12 }} />
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <ShimmerView style={{ height: 24, width: 70, borderRadius: 8 }} />
+                  <ShimmerView style={{ height: 24, width: 70, borderRadius: 8 }} />
+                  <ShimmerView style={{ height: 24, width: 70, borderRadius: 8 }} />
+                </View>
+              </View>
+            </View>
+          </View>
+
+          {/* Description Skeleton */}
+          <View style={styles.section}>
+            <ShimmerView style={{ height: 18, width: 100, borderRadius: 4, marginBottom: 12 }} />
+            <ShimmerView style={{ height: 14, width: '100%', borderRadius: 4, marginBottom: 8 }} />
+            <ShimmerView style={{ height: 14, width: '95%', borderRadius: 4, marginBottom: 8 }} />
+            <ShimmerView style={{ height: 14, width: '90%', borderRadius: 4 }} />
+          </View>
+
+          {/* Specifications Skeleton */}
+          <View style={styles.section}>
+            <ShimmerView style={{ height: 18, width: 120, borderRadius: 4, marginBottom: 12 }} />
+            <View style={{ flexDirection: 'row', gap: 12 }}>
+              {[1, 2, 3, 4].map((i) => (
+                <ShimmerView key={i} style={styles.specItem} />
+              ))}
+            </View>
+          </View>
+
+          {/* Features Skeleton */}
+          <View style={styles.section}>
+            <ShimmerView style={{ height: 18, width: 100, borderRadius: 4, marginBottom: 12 }} />
+            {[1, 2, 3, 4].map((i) => (
+              <View key={i} style={{ flexDirection: 'row', marginBottom: 10 }}>
+                <ShimmerView style={{ width: 6, height: 6, borderRadius: 3, marginTop: 7, marginRight: 10 }} />
+                <ShimmerView style={{ height: 14, width: '80%', borderRadius: 4 }} />
+              </View>
+            ))}
+          </View>
+        </View>
+      </View>
+    );
+  };
+
+  if (loading) {
+    return <SkeletonLoader />;
   }
 
   if (error || !product) {
@@ -196,8 +315,14 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
           style={styles.headerGradient}
         >
           <View style={styles.navBar}>
-            <TouchableOpacity style={styles.navButton} onPress={() => navigation.goBack()}>
-              <Feather name="arrow-left" size={24} color="#FFFFFF" />
+            <TouchableOpacity 
+              style={styles.navButton} 
+              onPress={() => navigation.goBack()}
+              activeOpacity={0.7}
+            >
+              <View style={styles.navButtonCircle}>
+                <Feather name="arrow-left" size={20} color="#7C3AED" />
+              </View>
             </TouchableOpacity>
           </View>
         </LinearGradient>
@@ -207,36 +332,62 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
           {/* Image */}
           <View style={styles.prodImageContainer}>
             {firstImageUrl ? (
-              <Image source={{ uri: firstImageUrl }} style={styles.prodImage} />
+              <>
+                <Image source={{ uri: firstImageUrl }} style={styles.prodImage} />
+                <LinearGradient
+                  colors={['transparent', 'rgba(0,0,0,0.05)']}
+                  style={styles.prodImageOverlay}
+                />
+              </>
             ) : (
-              <MaterialCommunityIcons name="image-off-outline" size={60} color="#CBD5E1" />
+              <View style={styles.prodImagePlaceholder}>
+                <View style={styles.prodImagePlaceholderBg}>
+                  <Package size={36} color="#CBD5E1" strokeWidth={1.5} />
+                </View>
+              </View>
+            )}
+            {isInStock && (
+              <View style={styles.stockBadgeAbsolute}>
+                <View style={styles.stockDotGreen} />
+                <Text style={styles.stockBadgeTextAbsolute}>In Stock</Text>
+              </View>
             )}
           </View>
 
           {/* Title & Category */}
           <View style={styles.headerTopRow}>
             <View style={styles.categoryTag}>
+              <Package size={10} color="#7C3AED" />
               <Text style={styles.categoryTagText}>{product.category || "General"}</Text>
             </View>
             <View style={styles.ratingBadge}>
               <Ionicons name="star" size={14} color="#F59E0B" />
-              <Text style={styles.ratingText}>{product.rating} ({product.reviews})</Text>
+              <Text style={styles.ratingText}>{product.rating?.toFixed(1) || "4.5"}</Text>
+              <Text style={styles.ratingCount}>({product.reviews || 0})</Text>
             </View>
           </View>
 
           <Text style={styles.title}>{product.name}</Text>
 
-          {/* Stock Status */}
+          {/* Stock Status & Price */}
           <View style={styles.stockRow}>
             {isInStock ? (
               <View style={styles.stockTag}>
-                <Feather name="check" size={14} color="#15803D" />
+                <View style={styles.stockDotGreen} />
                 <Text style={styles.stockTagText}>In Stock</Text>
+                {stockCount > 0 && (
+                  <Text style={styles.stockCount}>({stockCount} available)</Text>
+                )}
               </View>
             ) : (
               <View style={[styles.stockTag, styles.stockTagOut]}>
-                <Feather name="x" size={14} color="#B91C1C" />
+                <View style={styles.stockDotRed} />
                 <Text style={[styles.stockTagText, styles.stockTagOutText]}>Out of Stock</Text>
+              </View>
+            )}
+            {product.price && (
+              <View style={styles.priceContainer}>
+                <Text style={styles.priceText}>{product.currency || 'INR'} {product.price}</Text>
               </View>
             )}
           </View>
@@ -245,9 +396,14 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
         {/* 3. MAIN CONTENT BODY */}
         <View style={styles.mainContent}>
 
-          {/* Store Card (Compact) */}
+          {/* Store Card (Enhanced) */}
           <View style={styles.section}>
-            <Text style={styles.sectionHeader}>Availability</Text>
+            <View style={styles.sectionHeaderContainer}>
+              <View style={styles.sectionIconContainer}>
+                <Store size={16} color="#7C3AED" />
+              </View>
+              <Text style={styles.sectionHeader}>Availability</Text>
+            </View>
             <TouchableOpacity
               style={styles.storeCard}
               onPress={() => {
@@ -255,46 +411,61 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
                   (navigation as any).navigate('station-profile', { stationId: product.stationId });
                 }
               }}
+              activeOpacity={0.7}
             >
               <View style={styles.storeIconBox}>
-                <MaterialCommunityIcons name="storefront-outline" size={24} color="#7C3AED" />
+                <Store size={20} color="#7C3AED" />
               </View>
               <View style={styles.storeInfoColumn}>
                 <Text style={styles.storeNameLabel}>{product.inStock ? "Available at" : "Unavailable at"}</Text>
                 <Text style={styles.storeNameValue}>{product.storeName || "Unknown Store"}</Text>
                 <View style={styles.storeMeta}>
                   <View style={styles.storeMetaItem}>
-                    <Feather name="box" size={12} color="#64748B" />
+                    <Box size={12} color="#7C3AED" />
                     <Text style={styles.storeMetaText}>{stockCount} units</Text>
                   </View>
                   <View style={styles.storeMetaItem}>
-                    <Feather name="map-pin" size={12} color="#64748B" />
+                    <MapPin size={12} color="#06B6D4" />
                     <Text style={styles.storeMetaText}>{product.distance ?? "?"}</Text>
                   </View>
                   <View style={styles.storeMetaItem}>
-                    <Feather name="clock" size={12} color="#64748B" />
+                    <Clock size={12} color="#F59E0B" />
                     <Text style={styles.storeMetaText}>{product.time ?? "?"}</Text>
                   </View>
                 </View>
               </View>
-              <Feather name="chevron-right" size={20} color="#CBD5E1" />
+              <View style={styles.chevronContainer}>
+                <Feather name="chevron-right" size={20} color="#7C3AED" />
+              </View>
             </TouchableOpacity>
           </View>
 
           {/* Description */}
           <View style={styles.section}>
-            <Text style={styles.sectionHeader}>Description</Text>
-            <Text style={styles.descriptionText} numberOfLines={10}>{product.description}</Text>
+            <View style={styles.sectionHeaderContainer}>
+              <View style={styles.sectionIconContainer}>
+                <Feather name="file-text" size={16} color="#7C3AED" />
+              </View>
+              <Text style={styles.sectionHeader}>Description</Text>
+            </View>
+            <View style={styles.descriptionCard}>
+              <Text style={styles.descriptionText}>{product.description}</Text>
+            </View>
           </View>
 
           {/* Specifications (Horizontal Scroll) */}
           <View style={styles.section}>
-            <Text style={styles.sectionHeader}>Specifications</Text>
+            <View style={styles.sectionHeaderContainer}>
+              <View style={styles.sectionIconContainer}>
+                <Feather name="settings" size={16} color="#7C3AED" />
+              </View>
+              <Text style={styles.sectionHeader}>Specifications</Text>
+            </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.specsScroll}>
               {product.specifications.map((spec: any, index: number) => (
                 <View key={index} style={styles.specItem}>
-                  <View style={styles.specIcon}>
-                    <Ionicons name={spec.icon} size={20} color="#64748B" />
+                  <View style={styles.specIconContainer}>
+                    <Ionicons name={spec.icon} size={20} color="#7C3AED" />
                   </View>
                   <Text style={styles.specLabel}>{spec.label}</Text>
                   <Text style={styles.specValue}>{spec.value}</Text>
@@ -305,13 +476,22 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
 
           {/* Key Features (List) */}
           <View style={styles.section}>
-            <Text style={styles.sectionHeader}>Key Features</Text>
-            {product.features.map((feature: string, index: number) => (
-              <View key={index} style={styles.featureRow}>
-                <View style={styles.featureBullet} />
-                <Text style={styles.featureText}>{feature}</Text>
+            <View style={styles.sectionHeaderContainer}>
+              <View style={styles.sectionIconContainer}>
+                <Feather name="check-circle" size={16} color="#7C3AED" />
               </View>
-            ))}
+              <Text style={styles.sectionHeader}>Key Features</Text>
+            </View>
+            <View style={styles.featuresCard}>
+              {product.features.map((feature: string, index: number) => (
+                <View key={index} style={styles.featureRow}>
+                  <View style={styles.featureBulletContainer}>
+                    <View style={styles.featureBullet} />
+                  </View>
+                  <Text style={styles.featureText}>{feature}</Text>
+                </View>
+              ))}
+            </View>
           </View>
 
           <View style={{ height: 60 }} />

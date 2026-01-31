@@ -130,10 +130,16 @@ const SignIn = () => {
       // Navigate immediately with reset to prevent flash
       // Small delay ensures session state is fully updated
       setTimeout(() => {
-        navigation.reset({
-          index: 0,
-          routes: [{ name: "AppTabs", params: { screen: "home" } }],
-        });
+        try {
+          navigation.reset({
+            index: 0,
+            routes: [{ name: "AppTabs", params: { screen: "home" } }],
+          });
+        } catch (navError) {
+          // Silently handle navigation errors - don't show on UI
+          // This can happen if user is already logged in and tries to log in again
+          console.log('[SignIn] Navigation error handled silently:', navError);
+        }
       }, 200);
     } catch (err: any) {
       console.error('Login error:', err);
@@ -151,10 +157,16 @@ const SignIn = () => {
             await session.start(authResponse.authToken, true);
             feedback.success(`Welcome! Signed in as ${authResponse.user?.name || email}`);
             setTimeout(() => {
-              navigation.reset({
-                index: 0,
-                routes: [{ name: "AppTabs", params: { screen: "home" } }],
-              });
+              try {
+                navigation.reset({
+                  index: 0,
+                  routes: [{ name: "AppTabs", params: { screen: "home" } }],
+                });
+              } catch (navError) {
+                // Silently handle navigation errors - don't show on UI
+                // This can happen if user is already logged in and tries to log in again
+                console.log('[SignIn] Navigation error handled silently:', navError);
+              }
             }, 200);
             return;
           }
@@ -232,12 +244,33 @@ const SignIn = () => {
 
           feedback.success(`Welcome! Signed in as ${user.name || googleUser.email}`);
 
-          setTimeout(() => {
-            navigation.reset({
-              index: 0,
-              routes: [{ name: "AppTabs", params: { screen: "home" } }],
-            });
-          }, 200);
+            setTimeout(() => {
+              try {
+                navigation.reset({
+                  index: 0,
+                  routes: [{ name: "AppTabs", params: { screen: "home" } }],
+                });
+              } catch (navError) {
+                // Silently handle navigation errors - don't show on UI
+                // This can happen if user is already logged in and tries to log in again
+                console.log('[SignIn] Navigation error handled silently:', navError);
+              }
+            }, 200);
+          }
+        } catch (createError: any) {
+          // If user already exists, check the error message
+          const errorMessage = createError?.response?.data?.message || createError?.message || '';
+          
+          if (errorMessage.toLowerCase().includes('already exists') || 
+              (errorMessage.toLowerCase().includes('email') && 
+               errorMessage.toLowerCase().includes('phone'))) {
+            // User exists - this could be a Google user or a local user
+            // For now, inform the user to try email/password or contact support
+            // In a production app, you'd want to check the authType and handle accordingly
+            feedback.error("This email is already registered. If you signed up with Google before, please try again. Otherwise, please sign in with your email and password.");
+          } else {
+            throw createError;
+          }
         }
       } catch (authError: any) {
         console.error('Google backend auth error:', authError);

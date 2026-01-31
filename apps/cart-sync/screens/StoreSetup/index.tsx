@@ -43,7 +43,7 @@ import { useEffect } from "react";
 import { pickImage, pickMultipleImages, pickDocument, validateFileSize } from "../../utils/imagePickerHelper";
 import { getCurrentLocation, geocodeAddress, reverseGeocode, reverseGeocodeStructured } from "../../utils/locationHelper";
 import { LocationPicker } from "../../components/LocationPicker";
-import { LoadingScreen } from "../../components/LoadingScreen";
+import { StoreSetupSkeleton } from "../../components/SkeletonLoader";
 import { useSmoothLoader } from "../../hooks/useSmoothLoader";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFeedback } from "../../components/FeedbackSystem";
@@ -1531,9 +1531,9 @@ const StoreSetupWizard = () => {
     </ScrollView>
   );
 
-  // Show loading state while checking auth
+  // Show skeleton while checking auth
   if (displayLoader) {
-    return <LoadingScreen message="Loading store setup..." />;
+    return <StoreSetupSkeleton />;
   }
 
   // Show message if store already exists

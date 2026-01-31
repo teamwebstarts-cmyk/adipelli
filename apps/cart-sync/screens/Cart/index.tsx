@@ -9,8 +9,7 @@ import { ICart, ICartItem, CartItemStatus } from '@adipeli/shared-types/src/cart
 import { InventoryStatus } from '@adipeli/shared-types/src/inventory'; // Import Inventory types
 import { IPurchaseItem, PaymentType, PurchaseStatus } from '@adipeli/shared-types/src/purchase';
 import { useAuth } from '../../hooks/useAuth';
-import { LoadingScreen } from '../../components/LoadingScreen';
-import { InlineLoader } from '../../components/LoadingIndicator';
+import { CartSkeleton, InlineSkeleton } from '../../components/SkeletonLoader';
 import { useSmoothLoader } from '../../hooks/useSmoothLoader';
 import { useFeedback } from '../../components/FeedbackSystem';
 import { cartEvents } from '../../utils/cartEvents';
@@ -2350,7 +2349,7 @@ const SelfCartSystem = () => {
         <>
           {currentScreen === 'create' && (
             displayLoader ? (
-              <LoadingScreen message="Loading cart..." />
+              <CartSkeleton />
             ) : !user || !store ? (
               <View style={styles.container}>
                 <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
@@ -2414,11 +2413,9 @@ const SelfCartSystem = () => {
           </View>
         </View>
 
-        {/* Show full screen loader only on initial load when no products (consistent with Dashboard) */}
+        {/* Show skeleton loader only on initial load when no products (consistent with Dashboard) */}
         {(isLoading || (!hasInitialLoadRef.current && allProducts.length === 0)) && !isRefreshing ? (
-          <View style={styles.loadingOverlay}>
-            <LoadingScreen message="Loading products..." />
-          </View>
+          <CartSkeleton />
         ) : (
           <>
       {/* Search and Filter Bar - Consistent with Inventory */}

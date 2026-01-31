@@ -18,8 +18,7 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { purchaseService } from '../../services';
 import { IPurchase, PurchaseStatus } from '@adipeli/shared-types/src/purchase';
 import { useAuth } from '../../hooks/useAuth';
-import { InlineLoader } from '../../components/LoadingIndicator';
-import { LoadingScreen } from '../../components/LoadingScreen';
+import { InlineSkeleton, PurchaseHistorySkeleton } from '../../components/SkeletonLoader';
 import { useSmoothLoader } from '../../hooks/useSmoothLoader';
 import { Package } from 'lucide-react-native';
 import { useFeedback } from '../../components/FeedbackSystem';
@@ -267,9 +266,9 @@ export default function PurchaseHistory() {
     );
   }, [fetchPurchases]);
 
-  // Loading state - show loader while auth is loading or initial data is being fetched
+  // Loading state - show skeleton while auth is loading or initial data is being fetched
   if (displayLoader) {
-    return <LoadingScreen message="Loading purchase history..." />;
+    return <PurchaseHistorySkeleton />;
   }
 
   return (

@@ -45,8 +45,7 @@ import { inventoryService, productService, uploadService } from '../../services'
 import { IInventory, InventoryStatus } from '@adipeli/shared-types/src/inventory';
 import { IProduct } from '@adipeli/shared-types/src/product';
 import { useAuth } from '../../hooks/useAuth';
-import { InlineLoader } from '../../components/LoadingIndicator';
-import { LoadingScreen } from '../../components/LoadingScreen';
+import { InlineSkeleton, InventorySkeleton } from '../../components/SkeletonLoader';
 import { useSmoothLoader } from '../../hooks/useSmoothLoader';
 import { pickImage, validateFileSize } from '../../utils/imagePickerHelper';
 import { Image } from 'react-native';
@@ -1161,11 +1160,11 @@ const InventoryManagement = () => {
 
   // Main render - using conditional rendering instead of function components
   if (currentScreen === 'list') {
-    // Show loading state while auth is being checked
+    // Show skeleton loader while auth is being checked
     if (displayAuthLoader) {
       return (
         <View style={styles.app}>
-          <LoadingScreen message="Loading inventory..." />
+          <InventorySkeleton />
         </View>
       );
     }
@@ -1200,11 +1199,11 @@ const InventoryManagement = () => {
       );
     }
 
-    // Show loading state while initial data is being fetched (only if store exists)
+    // Show skeleton loader while initial data is being fetched (only if store exists)
     if (displayInitialLoader) {
       return (
         <View style={styles.app}>
-          <LoadingScreen message="Loading inventory..." />
+          <InventorySkeleton />
         </View>
       );
     }
@@ -2795,7 +2794,7 @@ const InventoryManagement = () => {
   // Default fallback
   return (
     <View style={styles.app}>
-      <LoadingScreen message="Loading..." />
+      <InventorySkeleton />
     </View>
   );
 };

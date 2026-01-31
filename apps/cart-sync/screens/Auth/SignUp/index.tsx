@@ -129,7 +129,17 @@ const SignUp = () => {
       }, 100);
     } catch (err: any) {
       const errorMessage = err?.response?.data?.message || err?.message || "Failed to send verification code";
-      feedback.error(errorMessage);
+      
+      // Check if email already exists - redirect to sign-in
+      if (errorMessage.toLowerCase().includes("already registered") || 
+          errorMessage.toLowerCase().includes("already exists")) {
+        feedback.error("This email is already registered. Redirecting to sign in...");
+        setTimeout(() => {
+          navigation.navigate("sign-in");
+        }, 1500);
+      } else {
+        feedback.error(errorMessage);
+      }
     } finally {
       setIsSendingCode(false);
     }
@@ -312,7 +322,8 @@ const SignUp = () => {
         }, 1000);
 
     } catch (err: any) {
-        console.error('[SignUp] Registration error:', err);
+        // Use console.log instead of console.error to avoid triggering LogBox in dev mode
+        console.log('[SignUp] Registration error:', err?.response?.data || err?.message);
         
         // Only show user-friendly error messages via toast, no system errors
         const errorMessage = err?.response?.data?.message || err?.message || "Unable to create account";
@@ -429,7 +440,8 @@ const SignUp = () => {
         }
       }
     } catch (err: any) {
-      console.error('Google signup error:', err);
+      // Use console.log instead of console.error to avoid triggering LogBox in dev mode
+      console.log('[SignUp] Google signup error:', err?.response?.data || err?.message);
       
       // Only show user-friendly error messages via toast, no system errors
       if (err?.message?.toLowerCase().includes('navigator') || err?.message?.toLowerCase().includes('payload')) {

@@ -23,11 +23,14 @@ const getAggregatedDemand = async (models: Models, pincode?: string, storeId?: s
         matchStage = { storeId: new Types.ObjectId(storeId) };
         console.log(`[DemandService] Match Stage:`, JSON.stringify(matchStage));
     } else if (pincode) {
-        // Find stores with this pincode
-        const matchingStores = await Store.find({ "location.zip": pincode }).select("_id");
+        // Handle comma-separated pincodes (for City-level filtering)
+        const pincodeList = pincode.split(',').map(p => p.trim()).filter(p => p);
+
+        // Find stores with these pincodes
+        const matchingStores = await Store.find({ "location.zip": { $in: pincodeList } }).select("_id");
         const storeIds = matchingStores.map(s => s._id);
 
-        // If no stores found for this pincode, return empty data immediately to save processing
+        // If no stores found for these pincodes, return empty data immediately
         if (storeIds.length === 0) {
             return {
                 topRequestedItems: [],

@@ -225,7 +225,7 @@ import { useSession } from '../../contexts/SessionContext';
 import { Alert, ActivityIndicator } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { userService } from '../../services';
-import { LoadingScreen } from '../../components/LoadingScreen';
+import { SettingsSkeleton } from '../../components/SkeletonLoader';
 import { useSmoothLoader } from '../../hooks/useSmoothLoader';
 import { UserRole } from '@adipeli/shared-types/src/user';
 
@@ -297,9 +297,9 @@ const SettingsScreen = () => {
     }
   }, [countdown]);
 
-  // Show loading state while auth is being checked (consistent with Dashboard/Inventory)
+  // Show skeleton while auth is being checked (consistent with Dashboard/Inventory)
   if (displayLoader) {
-    return <LoadingScreen message="Loading settings..." />;
+    return <SettingsSkeleton />;
   }
 
   const handleLogout = async () => {

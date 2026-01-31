@@ -14,6 +14,7 @@ import { Notification } from "./notification";
 import { Store } from "./store";
 import { Upload } from "./upload";
 import { PasswordReset } from "./passwordReset";
+import { CategoryService } from "./category";
 
 export * from "./utils";
 export { session } from "./sessionManager";
@@ -32,6 +33,7 @@ const purchaseMountPath = "purchases";
 const notificationMountPath = "notifications";
 const adCampaignMountPath = "ad-campaigns";
 const passwordResetMountPath = "password-reset";
+const categoryMountPath = "categories";
 
 // Export APIs centrally
 
@@ -47,4 +49,5 @@ export const notificationService = new Notification(notificationMountPath);
 export const adCampaignService = new AdCampaign(adCampaignMountPath);
 export const uploadService = new Upload("upload");
 export const passwordResetService = new PasswordReset(passwordResetMountPath);
+export const categoryService = new CategoryService(categoryMountPath);
 

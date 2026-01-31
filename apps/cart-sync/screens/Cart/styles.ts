@@ -1603,6 +1603,21 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     marginRight: 12,
   },
+  checkoutItemImageContainer: {
+    width: isSmallScreen ? 50 : 56,
+    height: isSmallScreen ? 50 : 56,
+    borderRadius: isSmallScreen ? 10 : 12,
+    backgroundColor: '#F3F4F6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: isSmallScreen ? 12 : 14,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  checkoutItemEmoji: {
+    fontSize: isSmallScreen ? 24 : 28,
+  },
   checkoutItemDot: {
     width: 12,
     height: 12,
@@ -1669,6 +1684,11 @@ export const styles = StyleSheet.create({
   actionBtnDisabled: {
     opacity: 0.6,
   },
+  actionBtnLoading: {
+    backgroundColor: '#EDE9FE',
+    borderColor: '#C4B5FD',
+    opacity: 0.9,
+  },
   actionBtnIcon: {
     width: 48,
     height: 48,
@@ -1690,6 +1710,10 @@ export const styles = StyleSheet.create({
     textAlign: 'center',
     letterSpacing: 0.2,
     marginTop: isSmallScreen ? 1 : 2,
+  },
+  actionBtnTextLoading: {
+    color: '#6D28D9',
+    fontWeight: '700',
   },
 
   // Loading and Empty States (Enhanced - Consistent with Inventory)
@@ -1918,6 +1942,72 @@ export const styles = StyleSheet.create({
     color: '#6B7280',
     fontWeight: '600',
     letterSpacing: 0.1,
+  },
+  categoryChipsContainer: {
+    paddingHorizontal: isSmallScreen ? 14 : 18,
+    paddingTop: isSmallScreen ? 12 : 14,
+    paddingBottom: isSmallScreen ? 12 : 14,
+    backgroundColor: 'transparent',
+  },
+  categoryChipsScrollContent: {
+    paddingRight: isSmallScreen ? 14 : 18,
+    gap: 8,
+  },
+  cartCategoryChip: {
+    paddingHorizontal: isSmallScreen ? 14 : 16,
+    paddingVertical: isSmallScreen ? 8 : 10,
+    borderRadius: 12,
+    backgroundColor: 'transparent',
+    borderWidth: 1.5,
+    borderColor: '#E5E7EB',
+    marginRight: 8,
+  },
+  cartCategoryChipActive: {
+    backgroundColor: 'transparent',
+    borderColor: '#7C3AED',
+    borderWidth: 2,
+  },
+  cartCategoryChipText: {
+    fontSize: isSmallScreen ? 13 : 14,
+    fontWeight: '600',
+    color: '#6B7280',
+  },
+  cartCategoryChipTextActive: {
+    color: '#7C3AED',
+    fontWeight: '700',
+  },
+  cartCategoryHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: isSmallScreen ? 6 : 8,
+    marginTop: isSmallScreen ? 4 : 6,
+    marginBottom: isSmallScreen ? 8 : 10,
+    borderBottomWidth: 2,
+    borderBottomColor: '#E5E7EB',
+  },
+  cartCategoryHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  cartCategoryHeaderIcon: {
+    width: isSmallScreen ? 18 : 20,
+    height: isSmallScreen ? 18 : 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 8,
+  },
+  cartCategoryHeaderText: {
+    fontSize: isSmallScreen ? 14 : 15,
+    fontWeight: '700',
+    color: '#374151',
+    letterSpacing: 0.2,
+    textTransform: 'capitalize',
+  },
+  cartCategoryHeaderCount: {
+    fontSize: isSmallScreen ? 12 : 13,
+    fontWeight: '600',
+    color: '#6B7280',
   },
   cartScrollView: {
     flex: 1,

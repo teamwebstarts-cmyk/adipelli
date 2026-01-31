@@ -10,4 +10,16 @@ export default defineConfig({
             '@adipeli/shared-types': path.resolve(__dirname, '../../packages/shared-types'),
         },
     },
+    server: {
+        proxy: {
+            '/api': {
+                target: 'http://localhost:8000',
+                changeOrigin: true,
+            },
+            '/uploads': { // Assuming uploads are served from /uploads
+                target: 'http://localhost:8000',
+                changeOrigin: true,
+            }
+        }
+    }
 })

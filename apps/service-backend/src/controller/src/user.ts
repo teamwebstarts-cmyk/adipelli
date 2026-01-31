@@ -406,6 +406,73 @@ const resetPassword = async (req: Request) => {
   return { message: "Password reset successfully" };
 };
 
+const addRecentLocation = async (req: Request) => {
+  const { id } = req.params;
+  const { location } = req.body;
+  const User = (req as any).models.user;
+
+  if (!location || !location.address || !location.lat || !location.lng) {
+    throw new Exception("Invalid location data", Exception.Type.InvalidParam);
+  }
+
+  const user = await User.findById(id);
+  if (!user) {
+    throw new Exception("User not found", Exception.Type.NotFound);
+  }
+
+  // Ensure array exists
+  if (!user.recentLocations) {
+    user.recentLocations = [];
+  }
+
+  // Remove duplicates (by address or close proximity if desired, simple address check here)
+  user.recentLocations = user.recentLocations.filter((l: any) => l.address !== location.address);
+
+  // Add new location to top
+  user.recentLocations.unshift({
+    ...location,
+    id: location.id || Math.random().toString(36).substr(2, 9),
+    timestamp: new Date()
+  });
+
+  // Limit to 5
+  if (user.recentLocations.length > 5) {
+    user.recentLocations = user.recentLocations.slice(0, 5);
+  }
+
+  await user.save();
+  return user.recentLocations;
+};
+
+const getRecentLocations = async (req: Request) => {
+  const { id } = req.params;
+  const User = (req as any).models.user;
+
+  const user = await User.findById(id).select("recentLocations");
+  if (!user) {
+    throw new Exception("User not found", Exception.Type.NotFound);
+  }
+
+  return user.recentLocations || [];
+};
+
+const removeRecentLocation = async (req: Request) => {
+  const { id, locationId } = req.params;
+  const User = (req as any).models.user;
+
+  const user = await User.findById(id);
+  if (!user) {
+    throw new Exception("User not found", Exception.Type.NotFound);
+  }
+
+  if (user.recentLocations) {
+    user.recentLocations = user.recentLocations.filter((l: any) => l.id !== locationId);
+    await user.save();
+  }
+
+  return user.recentLocations || [];
+};
+
 router.post("/", json(add));
 // router.post("/bulk", json(bulkAdd)); 
 router.get("/", json(find));
@@ -414,5 +481,10 @@ router.put("/:id", json(update));
 router.put("/:id/password", json(updatePassword));
 router.post("/reset-password", json(resetPassword));
 router.delete("/:id", json(remove));
+
+// Recent Locations Routes
+router.post("/:id/recent-locations", json(addRecentLocation));
+router.get("/:id/recent-locations", json(getRecentLocations));
+router.delete("/:id/recent-locations/:locationId", json(removeRecentLocation));
 
 export { router, add, resetPassword };

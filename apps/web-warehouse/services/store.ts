@@ -16,6 +16,14 @@ export class StoreService {
     async getStore(id: string): Promise<IStore> {
         return await apiWithAuth.get(`${this.mountPath}/${id}`);
     }
+
+    async getStoreLocations(): Promise<{ locations: { pincode: string; city: string }[] }> {
+        return await apiWithAuth.get(`${this.mountPath}/locations`);
+    }
+
+    async getStoreCategories(): Promise<{ categories: string[] }> {
+        return await apiWithAuth.get(`${this.mountPath}/categories`);
+    }
 }
 
 export const storeService = new StoreService();

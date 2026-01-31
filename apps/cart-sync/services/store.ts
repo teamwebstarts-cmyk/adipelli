@@ -15,7 +15,7 @@ export class Store {
     return await this.mfind(queryParams);
   }
 
-  async add(properties: { ownerId?: string; name: string; category?: string; description?: string; location?: { address?: string; zip?: string; geo?: { type?: string; coordinates?: number[] } }; photos?: string[]; gstDocument?: string; metadata?: { [key: string]: any } }): Promise<IStore> {
+  async add(properties: { ownerId?: string; name: string; category?: string; categories?: string[]; description?: string; location?: { address?: string; zip?: string; geo?: { type?: string; coordinates?: number[] } }; photos?: string[]; gstDocument?: string; metadata?: { [key: string]: any } }): Promise<IStore> {
     this.clearCache();
     return await apiWithAuth.post(this.mountPath, properties) as IStore;
   }
@@ -24,7 +24,7 @@ export class Store {
     return await this.mget(entityId);
   }
 
-  async update(entityId: string, properties: { name?: string; category?: string; description?: string; location?: { address?: string; zip?: string; geo?: { type?: string; coordinates?: number[] } }; photos?: string[]; gstDocument?: string; metadata?: { [key: string]: any } }): Promise<IStore> {
+  async update(entityId: string, properties: { name?: string; category?: string; categories?: string[]; description?: string; location?: { address?: string; zip?: string; geo?: { type?: string; coordinates?: number[] } }; photos?: string[]; gstDocument?: string; metadata?: { [key: string]: any } }): Promise<IStore> {
     this.clearCache();
     return await apiWithAuth.put(`${this.mountPath}/${entityId}`, properties) as IStore;
   }

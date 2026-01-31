@@ -261,7 +261,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
               </View>
               <View style={styles.storeInfoColumn}>
                 <Text style={styles.storeNameLabel}>{product.inStock ? "Available at" : "Unavailable at"}</Text>
-                <Text style={styles.storeNameValue}>{product.storeName}</Text>
+                <Text style={styles.storeNameValue}>{product.storeName || "Unknown Store"}</Text>
                 <View style={styles.storeMeta}>
                   <View style={styles.storeMetaItem}>
                     <Feather name="box" size={12} color="#64748B" />

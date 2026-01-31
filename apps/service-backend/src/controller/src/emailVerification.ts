@@ -22,6 +22,18 @@ const sendVerificationCode = async (req: Request) => {
     throw new Exception("Invalid email format", Exception.Type.InvalidParam);
   }
 
+  // Check if user with this email already exists
+  const User = (req as any).models?.user;
+  if (User) {
+    const existingUser = await User.findOne({ email: normalizedEmail });
+    if (existingUser) {
+      throw new Exception(
+        "This email is already registered. Please sign in instead.",
+        Exception.Type.InvalidParam
+      );
+    }
+  }
+
   // Generate OTP
   const otp = await otpManager.generateOTP(normalizedEmail);
 

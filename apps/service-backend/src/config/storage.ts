@@ -1,6 +1,7 @@
 import { Storage } from '@google-cloud/storage';
 import multer from 'multer';
 import path from 'path';
+import fs from 'fs';
 import { config } from '../utils/src/config';
 
 // Initialize Google Cloud Storage
@@ -17,9 +18,23 @@ const getStorageConfig = () => {
   const keyFile = process.env.GCS_KEY_FILE;
   if (keyFile) {
     // Resolve path relative to project root (apps/service-backend/)
-    const keyFilePath = path.isAbsolute(keyFile)
-      ? keyFile
-      : path.resolve(__dirname, '../../', keyFile);
+    let keyFilePath: string;
+    if (path.isAbsolute(keyFile)) {
+      keyFilePath = keyFile;
+    } else {
+      // Resolve relative to apps/service-backend/ directory
+      keyFilePath = path.resolve(__dirname, '../../', keyFile);
+    }
+
+    // Verify the file exists
+    if (!fs.existsSync(keyFilePath)) {
+      console.error(`GCS key file not found at: ${keyFilePath}`);
+      console.error(`Resolved from: ${keyFile} (relative to ${__dirname})`);
+      throw new Error(`GCS key file not found at: ${keyFilePath}`);
+    }
+
+    console.log(`Loading GCS credentials from: ${keyFilePath}`);
+    console.log(`Using bucket: ${bucketName}, project: ${projectId}`);
 
     return {
       storage: new Storage({
@@ -53,8 +68,27 @@ const getStorageConfig = () => {
   throw new Error('Either GCS_KEY_FILE or (GCS_CLIENT_EMAIL and GCS_PRIVATE_KEY) must be set');
 };
 
-const { storage, bucketName } = getStorageConfig();
-const bucket = storage.bucket(bucketName);
+let storage: Storage;
+let bucketName: string;
+let bucket: any;
+
+try {
+  const config = getStorageConfig();
+  storage = config.storage;
+  bucketName = config.bucketName;
+  bucket = storage.bucket(bucketName);
+  console.log(`GCS Storage initialized successfully with bucket: ${bucketName}`);
+} catch (error: any) {
+  console.error('Failed to initialize GCS Storage:', error);
+  console.error('Error details:', {
+    message: error?.message,
+    stack: error?.stack,
+    GCS_PROJECT_ID: process.env.GCS_PROJECT_ID,
+    GCS_BUCKET_NAME: process.env.GCS_BUCKET_NAME,
+    GCS_KEY_FILE: process.env.GCS_KEY_FILE,
+  });
+  throw error;
+}
 
 // Multer configuration for memory storage
 // Files will be stored in memory temporarily before uploading to GCS
@@ -136,9 +170,26 @@ export const uploadToGCS = async (
   return new Promise((resolve, reject) => {
     const blobStream = blob.createWriteStream(uploadOptions);
 
-    blobStream.on('error', (err) => {
+    blobStream.on('error', (err: any) => {
       console.error('GCS upload error:', err);
-      reject(new Error('Failed to upload file to cloud storage'));
+      console.error('Error details:', {
+        message: err?.message,
+        code: err?.code,
+        errors: err?.errors,
+        bucket: bucketName,
+        filename,
+      });
+      
+      // Provide helpful error message for permission issues
+      if (err?.code === 403) {
+        const serviceAccount = process.env.GCS_CLIENT_EMAIL || 'your-service-account';
+        const errorMsg = `Permission denied. The service account needs Storage Admin or Storage Object Admin role on bucket '${bucketName}'. ` +
+          `Grant permissions to: ${serviceAccount} in Google Cloud Console → Cloud Storage → Buckets → ${bucketName} → Permissions`;
+        console.error(errorMsg);
+        reject(new Error(errorMsg));
+      } else {
+        reject(new Error(`Failed to upload file to cloud storage: ${err?.message || String(err)}`));
+      }
     });
 
     blobStream.on('finish', async () => {
@@ -150,40 +201,28 @@ export const uploadToGCS = async (
           return;
         }
 
-        // Try to make the file public
-        // If this fails, we'll still return the URL (bucket might have public access policy)
+        // Generate Signed URL instead of relying on public access
+        // This ensures the file is accessible even if the bucket is private
         try {
-          await blob.makePublic();
-          console.log(`File ${filename} made public successfully`);
-        } catch (makePublicErr: any) {
-          // Log but don't fail - file might already be public or bucket might have public access policy
-          const errorMessage = makePublicErr?.message || String(makePublicErr);
-          console.warn(`Could not make file public (this is OK if bucket has public access): ${errorMessage}`);
+          const [signedUrl] = await blob.getSignedUrl({
+            action: 'read',
+            expires: Date.now() + 7 * 24 * 60 * 60 * 1000, // 7 days
+          });
 
-          // Check if file is already public by trying to get metadata
-          try {
-            const [metadata] = await blob.getMetadata();
-            console.log('File uploaded successfully, metadata retrieved');
-
-            // Check if file is already public
-            const acl = await blob.acl.get({ entity: 'allUsers' }).catch(() => null);
-            if (acl) {
-              console.log('File is already publicly accessible');
-            }
-          } catch (metaErr: any) {
-            console.warn('Could not verify file metadata:', metaErr?.message || metaErr);
-            // Continue anyway - file exists, URL should work if bucket allows public access
-          }
+          console.log(`File uploaded successfully (Signed URL): ${signedUrl}`);
+          resolve(signedUrl);
+        } catch (signErr: any) {
+          console.error('Failed to generate signed URL:', signErr);
+          // Fallback to public URL construction if signing fails (e.g. no credentials for signing)
+          const publicUrl = `https://storage.googleapis.com/${bucketName}/${filename}`;
+          console.log(`Fallback to public URL: ${publicUrl}`);
+          resolve(publicUrl);
         }
 
-        // Get public URL (works even if makePublic() failed, as long as bucket allows public access)
-        const publicUrl = `https://storage.googleapis.com/${bucketName}/${filename}`;
-        console.log(`File uploaded successfully: ${publicUrl}`);
-        resolve(publicUrl);
       } catch (err: any) {
         console.error('Error in upload finish handler:', err);
         const errorMessage = err?.message || String(err);
-        reject(new Error(`Failed to generate public URL: ${errorMessage}`));
+        reject(new Error(`Failed to generate URL: ${errorMessage}`));
       }
     });
 

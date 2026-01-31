@@ -6,6 +6,7 @@ import {
   Image,
   TouchableOpacity,
   StatusBar,
+  // Alert, // Removed native alert
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
@@ -20,16 +21,60 @@ import {
   ChevronRight,
   LogOut,
   Camera,
-  Crown
+  Crown,
+  Heart // For Favorites
 } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import { styles } from "./styles";
+import { session } from '../../services/sessionManager';
+import CustomAlert from '../../components/CustomAlert';
 
 const ProfileScreen = () => {
-  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+
   const navigation = useNavigation<any>();
 
+  const [alertConfig, setAlertConfig] = useState<{
+    visible: boolean;
+    title: string;
+    message: string;
+    type: 'success' | 'error' | 'warning' | 'info' | 'confirm';
+    onConfirm?: () => void;
+  }>({
+    visible: false,
+    title: '',
+    message: '',
+    type: 'info',
+  });
+
+  const performLogout = async () => {
+    try {
+      await session.end();
+      // Reset navigation to Login to prevent going back
+      navigation.reset({
+        index: 0,
+        routes: [{ name: 'sign-in' }],
+      });
+    } catch (e) {
+      console.warn("Logout failed", e);
+    }
+  };
+
+  const handleLogout = () => {
+    setAlertConfig({
+      visible: true,
+      title: "Log Out",
+      message: "Are you sure you want to log out?",
+      type: 'confirm',
+      onConfirm: performLogout
+    });
+  };
+
   const menuItems = [
+    { icon: Heart, label: 'My Favorites', badge: null, route: 'favorites' },
+    { icon: Shield, label: 'Privacy & Security', badge: null, route: null },
+    { icon: Gift, label: 'Rewards & Offers', badge: '2 New', route: null },
+    { icon: HelpCircle, label: 'Help Center', badge: null, route: null },
+    { icon: Star, label: 'Rate Us', badge: null, route: null },
     { icon: Bell, label: 'Notifications', hasToggle: true, route: null },
     { icon: Shield, label: 'Privacy & Security', badge: null, route: null },
     { icon: Gift, label: 'Rewards & Offers', badge: '2 New', route: 'Rewards' },
@@ -58,9 +103,7 @@ const ProfileScreen = () => {
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Profile</Text>
           <View style={styles.headerRight}>
-            <TouchableOpacity style={styles.headerIconBtn} onPress={() => navigation.navigate("alerts")}>
-              <Bell size={20} color="#fff" />
-            </TouchableOpacity>
+
 
           </View>
         </View>
@@ -131,7 +174,7 @@ const ProfileScreen = () => {
                     index === menuItems.length - 1 && styles.menuItemLast
                   ]}
                   activeOpacity={0.7}
-                  onPress={() => !item.hasToggle && handleMenuItemPress(item)}
+                  onPress={() => item.route && navigation.navigate(item.route)}
                 >
                   <View style={styles.menuLeft}>
                     <View style={styles.menuIconBg}>
@@ -145,16 +188,7 @@ const ProfileScreen = () => {
                         <Text style={styles.menuBadgeText}>{item.badge}</Text>
                       </View>
                     )}
-                    {item.hasToggle ? (
-                      <TouchableOpacity
-                        style={[styles.toggle, notificationsEnabled && styles.toggleActive]}
-                        onPress={() => setNotificationsEnabled(!notificationsEnabled)}
-                      >
-                        <View style={[styles.toggleKnob, notificationsEnabled && styles.toggleKnobActive]} />
-                      </TouchableOpacity>
-                    ) : (
-                      <ChevronRight size={18} color="#CBD5E1" />
-                    )}
+                    <ChevronRight size={18} color="#CBD5E1" />
                   </View>
                 </TouchableOpacity>
               );
@@ -163,13 +197,23 @@ const ProfileScreen = () => {
         </View>
 
         {/* Logout */}
-        <TouchableOpacity style={styles.logoutBtn} activeOpacity={0.8}>
+        <TouchableOpacity style={styles.logoutBtn} activeOpacity={0.8} onPress={handleLogout}>
           <LogOut size={18} color="#EF4444" />
           <Text style={styles.logoutText}>Log Out</Text>
         </TouchableOpacity>
 
         <Text style={styles.version}>v1.0.0 • Made with 💜 (Adipelli)</Text>
       </ScrollView>
+      <CustomAlert
+        visible={alertConfig.visible}
+        title={alertConfig.title}
+        message={alertConfig.message}
+        type={alertConfig.type}
+        onClose={() => setAlertConfig(prev => ({ ...prev, visible: false }))}
+        onConfirm={alertConfig.onConfirm}
+        confirmText="Log Out"
+        cancelText="Cancel"
+      />
     </View>
   );
 };

@@ -7,8 +7,9 @@ import {
   StyleSheet,
   ActivityIndicator,
   Alert,
+  Platform,
 } from 'react-native';
-import { WebView } from 'react-native-webview';
+import MapView, { Marker, PROVIDER_GOOGLE, PROVIDER_DEFAULT, Region } from 'react-native-maps';
 import { MapPin, X, Navigation } from 'lucide-react-native';
 import { getCurrentLocation, reverseGeocode } from '../utils/locationHelper';
 
@@ -37,44 +38,92 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
   );
   const [isLoading, setIsLoading] = useState(false);
   const [address, setAddress] = useState<string>('');
-  const webViewRef = useRef<WebView>(null);
+  const mapRef = useRef<MapView | null>(null);
 
+  // Default location (Delhi, India)
+  const defaultLatitude = 28.6139;
+  const defaultLongitude = 77.2090;
+
+  // Initialize region
+  const [region, setRegion] = useState<Region>({
+    latitude: initialLatitude || defaultLatitude,
+    longitude: initialLongitude || defaultLongitude,
+    latitudeDelta: 0.015,
+    longitudeDelta: 0.0121,
+  });
+
+  // Update region when initial location changes
   useEffect(() => {
-    if (visible && initialLatitude && initialLongitude && webViewRef.current) {
+    if (visible && initialLatitude && initialLongitude) {
+      const newRegion: Region = {
+        latitude: initialLatitude,
+        longitude: initialLongitude,
+        latitudeDelta: 0.015,
+        longitudeDelta: 0.0121,
+      };
+      setRegion(newRegion);
       setSelectedLocation({ latitude: initialLatitude, longitude: initialLongitude });
-      // Update map to show initial location
-      const script = `
-        if (typeof map !== 'undefined' && typeof marker !== 'undefined') {
-          map.setCenter({ lat: ${initialLatitude}, lng: ${initialLongitude} });
-          marker.setPosition({ lat: ${initialLatitude}, lng: ${initialLongitude} });
-        }
-      `;
-      setTimeout(() => {
-        webViewRef.current?.injectJavaScript(script);
-      }, 500);
+      
+      // Animate map to initial location
+      if (mapRef.current) {
+        mapRef.current.animateToRegion(newRegion, 500);
+      }
     }
   }, [visible, initialLatitude, initialLongitude]);
 
-  const handleMapMessage = async (event: any) => {
-    try {
-      const data = JSON.parse(event.nativeEvent.data);
-      if (data.type === 'location_selected') {
-        const { lat, lng } = data;
-        setSelectedLocation({ latitude: lat, longitude: lng });
-        
-        // Get address for selected location
-        setIsLoading(true);
+  // Get address when location changes
+  useEffect(() => {
+    if (selectedLocation) {
+      const fetchAddress = async () => {
         try {
-          const addr = await reverseGeocode(lat, lng);
+          const addr = await reverseGeocode(selectedLocation.latitude, selectedLocation.longitude);
           setAddress(addr || '');
         } catch (error) {
           console.error('Error getting address:', error);
-        } finally {
-          setIsLoading(false);
         }
-      }
+      };
+      fetchAddress();
+    }
+  }, [selectedLocation]);
+
+  const handleMapPress = async (event: any) => {
+    const { latitude, longitude } = event.nativeEvent.coordinate;
+    setSelectedLocation({ latitude, longitude });
+    
+    // Update region to center on selected location
+    const newRegion: Region = {
+      latitude,
+      longitude,
+      latitudeDelta: region.latitudeDelta,
+      longitudeDelta: region.longitudeDelta,
+    };
+    setRegion(newRegion);
+    
+    // Get address for selected location
+    setIsLoading(true);
+    try {
+      const addr = await reverseGeocode(latitude, longitude);
+      setAddress(addr || '');
     } catch (error) {
-      console.error('Error parsing map message:', error);
+      console.error('Error getting address:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleMarkerDragEnd = async (event: any) => {
+    const { latitude, longitude } = event.nativeEvent.coordinate;
+    setSelectedLocation({ latitude, longitude });
+    
+    // Get address for dragged location
+    setIsLoading(true);
+    try {
+      const addr = await reverseGeocode(latitude, longitude);
+      setAddress(addr || '');
+    } catch (error) {
+      console.error('Error getting address:', error);
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -83,17 +132,18 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
     try {
       const location = await getCurrentLocation();
       if (location) {
+        const newRegion: Region = {
+          latitude: location.latitude,
+          longitude: location.longitude,
+          latitudeDelta: 0.015,
+          longitudeDelta: 0.0121,
+        };
+        setRegion(newRegion);
         setSelectedLocation({ latitude: location.latitude, longitude: location.longitude });
         
-        // Update map to show current location
-        if (webViewRef.current) {
-          const script = `
-            if (typeof map !== 'undefined' && typeof marker !== 'undefined') {
-              map.setCenter({ lat: ${location.latitude}, lng: ${location.longitude} });
-              marker.setPosition({ lat: ${location.latitude}, lng: ${location.longitude} });
-            }
-          `;
-          webViewRef.current.injectJavaScript(script);
+        // Animate map to current location
+        if (mapRef.current) {
+          mapRef.current.animateToRegion(newRegion, 1000);
         }
         
         const addr = await reverseGeocode(location.latitude, location.longitude);
@@ -101,6 +151,7 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
       }
     } catch (error) {
       console.error('Error getting current location:', error);
+      Alert.alert('Error', 'Failed to get your current location. Please check location permissions.');
     } finally {
       setIsLoading(false);
     }
@@ -115,145 +166,9 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
     }
   };
 
-  const mapHtml = `
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-      <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyALAzGyO5yhPn9ycIpZ7mibWfao4Br22oo&libraries=places&callback=initMap" async defer></script>
-      <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body, html { height: 100%; width: 100%; overflow: hidden; }
-        #map { height: 100%; width: 100%; }
-        #error { 
-          display: none; 
-          position: absolute; 
-          top: 50%; 
-          left: 50%; 
-          transform: translate(-50%, -50%);
-          text-align: center;
-          padding: 20px;
-          background: white;
-          border-radius: 8px;
-          box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-          z-index: 1000;
-        }
-        #error.show { display: block; }
-      </style>
-    </head>
-    <body>
-      <div id="error">
-        <p style="color: #EF4444; font-weight: bold; margin-bottom: 10px;">Map Loading Error</p>
-        <p style="color: #6B7280; font-size: 14px;">Please check your Google Maps API key settings.</p>
-      </div>
-      <div id="map"></div>
-      <script>
-        let map, marker;
-        const initialLat = ${initialLatitude || 28.6139};
-        const initialLng = ${initialLongitude || 77.2090};
-        let mapError = false;
-        
-        function initMap() {
-          try {
-            if (typeof google === 'undefined' || typeof google.maps === 'undefined') {
-              showError();
-              return;
-            }
-            
-            map = new google.maps.Map(document.getElementById('map'), {
-              center: { lat: initialLat, lng: initialLng },
-              zoom: 15,
-              disableDefaultUI: false,
-              zoomControl: true,
-              mapTypeControl: false,
-              streetViewControl: false,
-              fullscreenControl: false
-            });
-            
-            marker = new google.maps.Marker({
-              position: { lat: initialLat, lng: initialLng },
-              map: map,
-              draggable: true,
-              animation: google.maps.Animation.DROP,
-              title: 'Selected Location'
-            });
-            
-            // Handle map click
-            map.addListener('click', (e) => {
-              const lat = e.latLng.lat();
-              const lng = e.latLng.lng();
-              marker.setPosition({ lat, lng });
-              if (window.ReactNativeWebView) {
-                window.ReactNativeWebView.postMessage(JSON.stringify({
-                  type: 'location_selected',
-                  lat: lat,
-                  lng: lng
-                }));
-              }
-            });
-            
-            // Handle marker drag
-            marker.addListener('dragend', (e) => {
-              const lat = e.latLng.lat();
-              const lng = e.latLng.lng();
-              if (window.ReactNativeWebView) {
-                window.ReactNativeWebView.postMessage(JSON.stringify({
-                  type: 'location_selected',
-                  lat: lat,
-                  lng: lng
-                }));
-              }
-            });
-            
-            // Try to get user location
-            if (navigator.geolocation) {
-              navigator.geolocation.getCurrentPosition((position) => {
-                const userLat = position.coords.latitude;
-                const userLng = position.coords.longitude;
-                map.setCenter({ lat: userLat, lng: userLng });
-                marker.setPosition({ lat: userLat, lng: userLng });
-                if (window.ReactNativeWebView) {
-                  window.ReactNativeWebView.postMessage(JSON.stringify({
-                    type: 'location_selected',
-                    lat: userLat,
-                    lng: userLng
-                  }));
-                }
-              }, () => {
-                console.log('Geolocation failed');
-              });
-            }
-          } catch (error) {
-            console.error('Map initialization error:', error);
-            showError();
-          }
-        }
-        
-        function showError() {
-          const errorDiv = document.getElementById('error');
-          if (errorDiv) {
-            errorDiv.classList.add('show');
-          }
-          mapError = true;
-        }
-        
-        // Handle Google Maps API loading errors
-        window.gm_authFailure = function() {
-          showError();
-        };
-        
-        // Fallback if script doesn't load
-        setTimeout(function() {
-          if (typeof google === 'undefined' || typeof google.maps === 'undefined') {
-            showError();
-          }
-        }, 5000);
-        
-        window.initMap = initMap;
-      </script>
-    </body>
-    </html>
-  `;
+  const handleRegionChangeComplete = (newRegion: Region) => {
+    setRegion(newRegion);
+  };
 
   return (
     <Modal visible={visible} animationType="slide" transparent={false}>
@@ -266,21 +181,40 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
         </View>
 
         <View style={styles.mapContainer}>
-          <WebView
-            ref={webViewRef}
+          <MapView
+            ref={mapRef}
             style={styles.map}
-            source={{ html: mapHtml }}
-            onMessage={handleMapMessage}
-            javaScriptEnabled={true}
-            domStorageEnabled={true}
-            startInLoadingState={true}
-            renderLoading={() => (
-              <View style={styles.loadingOverlay}>
-                <ActivityIndicator size="large" color="#7C3AED" />
-                <Text style={styles.loadingText}>Loading map...</Text>
-              </View>
+            provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : PROVIDER_DEFAULT}
+            initialRegion={region}
+            region={region}
+            onRegionChangeComplete={handleRegionChangeComplete}
+            onPress={handleMapPress}
+            showsUserLocation={true}
+            showsMyLocationButton={false}
+            zoomEnabled={true}
+            scrollEnabled={true}
+            rotateEnabled={false}
+            pitchEnabled={false}
+          >
+            {selectedLocation && (
+              <Marker
+                coordinate={{
+                  latitude: selectedLocation.latitude,
+                  longitude: selectedLocation.longitude,
+                }}
+                draggable={true}
+                onDragEnd={handleMarkerDragEnd}
+                title="Selected Location"
+                pinColor="#7C3AED"
+              >
+                <View style={styles.markerContainer}>
+                  <View style={styles.markerPin}>
+                    <MapPin size={24} color="#FFFFFF" fill="#FFFFFF" />
+                  </View>
+                </View>
+              </Marker>
             )}
-          />
+          </MapView>
         </View>
 
         {isLoading && (
@@ -358,6 +292,25 @@ const styles = StyleSheet.create({
   map: {
     flex: 1,
   },
+  markerContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  markerPin: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#7C3AED',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 3,
+    borderColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 5,
+  },
   loadingOverlay: {
     position: 'absolute',
     top: '50%',
@@ -369,6 +322,7 @@ const styles = StyleSheet.create({
     padding: 20,
     alignItems: 'center',
     justifyContent: 'center',
+    zIndex: 1000,
   },
   loadingText: {
     marginTop: 8,

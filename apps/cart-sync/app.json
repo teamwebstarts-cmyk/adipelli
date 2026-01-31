@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Cart-Sync",
-    "slug": "nativeAppPoc",
+    "slug": "Cart-Sync",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/cart-sync.png",
@@ -10,7 +10,7 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#00ffffff"
     },
     "plugins": [
       [
@@ -40,7 +40,7 @@
         "projectId": "073e8edd-0c86-43df-a1c7-e1ada671ec5c"
       }
     },
-    "scheme": "nativeAppPoc",
+    "scheme": "Cart-Sync",
     "ios": {
       "supportsTablet": true,
       "infoPlist": {

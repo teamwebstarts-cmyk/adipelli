@@ -1,57 +1,78 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { campaignService } from '../../services/campaign';
 import { categoryService } from '../../services/category';
-import type { IAdCampaign } from '@adipeli/shared-types/src/adCampaign';
+import { storeService } from '../../services/store';
+import type { IAdCampaign, IBannerConfig } from '@adipeli/shared-types/src/adCampaign';
 import { AUDIENCE, type AdCampaignStatus } from '@adipeli/shared-types/src/adCampaign';
 import toast from 'react-hot-toast';
 import styles from './CampaignForm.module.css';
-import { mediaService } from '../../services/media';
 import { session } from '../../services/sessionManager';
-// Shared Components
 import SectionHeader from '../../components/Header/SectionHeader';
 import { Card } from '../../components/common/Card';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
-import SearchableSelect from '../../components/Input/SearchableSelect'; // Default export in web-warehouse
-import ImageUpload from '../../components/Input/ImageUpload';
+import SearchableSelect from '../../components/Input/SearchableSelect';
+import BannerEditor from '../../components/BannerEditor';
+import BannerPreview from '../../components/BannerPreview';
+import { BannerTemplateSelector } from '../../components/BannerTemplateSelector';
+import type { BannerTemplate } from '../../components/common/BannerTemplatesConfig';
 import { X } from 'lucide-react';
 
-const REGIONS = [
-    { value: 'North', label: 'North' },
-    { value: 'South', label: 'South' },
-    { value: 'East', label: 'East' },
-    { value: 'West', label: 'West' },
-    { value: 'Midwest', label: 'Midwest' },
-    { value: 'Northeast', label: 'Northeast' },
-    { value: 'Southeast', label: 'Southeast' },
-    { value: 'Southwest', label: 'Southwest' },
-    { value: 'NY', label: 'New York' },
-    { value: 'CA', label: 'California' },
-    { value: 'TX', label: 'Texas' }
-];
+import { Country, State, City } from 'country-state-city';
 
-const CAMPAIGN_STEPS = ['Details', 'Targeting', 'Creative', 'Preview'];
+
+const CAMPAIGN_STEPS = ['Details', 'Targeting', 'Banner Design', 'Preview'];
 
 const CampaignForm: React.FC = () => {
-    // ... hooks ...
     const navigate = useNavigate();
+    // @ts-ignore
+    const location = useLocation();
     const { id } = useParams<{ id: string }>();
     const isEdit = !!id;
 
-    // Track selected file locally
-    const [selectedFile, setSelectedFile] = useState<File | null>(null);
     const [availableCategories, setAvailableCategories] = useState<{ value: string, label: string }[]>([]);
+    const [storeCategories, setStoreCategories] = useState<{ value: string, label: string }[]>([]);
 
-    const [form, setForm] = useState<Partial<IAdCampaign> & { conversionUrl?: string }>({
+    // Location State
+    const [selectedCountry, setSelectedCountry] = useState('');
+    const [selectedState, setSelectedState] = useState('');
+    const [selectedCity, setSelectedCity] = useState('');
+
+    const countries = Country.getAllCountries().map((c) => ({ value: c.isoCode, label: c.name }));
+    const states = selectedCountry ? State.getStatesOfCountry(selectedCountry).map((s) => ({ value: s.isoCode, label: s.name })) : [];
+    const cities = selectedState ? City.getCitiesOfState(selectedCountry, selectedState).map((c) => ({ value: c.name, label: c.name })) : [];
+
+
+    const [form, setForm] = useState<Partial<IAdCampaign>>({
         name: '',
-        budget: 0,
-        target: { audience: [] as any, regions: [], categories: [], storeTypes: [] },
+        target: { audience: [] as any, regions: [], categories: [], productCategories: [], storeCategories: [], storeTypes: [] },
         creatives: [],
         conversionUrl: '',
         startAt: undefined,
         endAt: undefined,
+        bannerConfig: {
+            title: '',
+            description: '',
+            buttonText: 'Shop Now',
+            // Default values required by type but not editable in UI
+            alignment: 'left',
+            backgroundColor: '#6366F1', // Matches new gradient theme
+            titleColor: '#ffffff',
+            descriptionColor: '#ffffff',
+            buttonColor: '#ffffff',
+            buttonTextColor: '#4F46E5'
+        }
     });
+
+
+
+    useEffect(() => {
+        if (location.state?.template) {
+             setForm(prev => ({ ...prev, bannerConfig: location.state.template }));
+             toast.success('Template loaded');
+        }
+    }, [location.state]);
     const [loading, setLoading] = useState(false);
     
     // Wizard State
@@ -69,7 +90,16 @@ const CampaignForm: React.FC = () => {
         try {
             setLoading(true);
             const data = await campaignService.getById(campaignId);
-            setForm(data);
+            setForm(prev => ({
+                 ...data,
+                 bannerConfig: data.bannerConfig || prev.bannerConfig,
+                 target: {
+                     ...data.target,
+                     // Backfill categories if editing old campaign
+                     productCategories: data.target?.productCategories || data.target?.categories || [],
+                     storeCategories: data.target?.storeCategories || []
+                 }
+            }));
         } catch (error) {
             toast.error('Failed to load campaign details');
             navigate('/campaigns');
@@ -80,16 +110,25 @@ const CampaignForm: React.FC = () => {
 
     const loadCategories = async () => {
         try {
+            // Load Product Categories
             const categories = await categoryService.getAll();
             if (Array.isArray(categories)) {
                 setAvailableCategories(categories.map((c: any) => ({ value: c.name, label: c.name.replace(/_/g, ' ') })));
             } else {
-                console.warn('Categories response is not an array:', categories);
                 setAvailableCategories([]);
             }
+
+            // Load Store Categories
+            const { categories: sCats } = await storeService.getStoreCategories();
+            if (Array.isArray(sCats)) {
+                setStoreCategories(sCats.map((c: any) => ({ value: c, label: c })));
+            } else {
+                setStoreCategories([]);
+            }
+
         } catch (error) {
             console.error('Failed to load categories', error);
-            setAvailableCategories([]);
+            // setAvailableCategories([]); // Don't wipe both if one fails
         }
     };
 
@@ -109,7 +148,6 @@ const CampaignForm: React.FC = () => {
         } else {
             setForm((prev: Partial<IAdCampaign>) => ({ ...prev, [name]: value }));
         }
-        // Clear error for field when changed
         if (errors[name]) {
             setErrors(prev => {
                 const newErrors = { ...prev };
@@ -119,45 +157,92 @@ const CampaignForm: React.FC = () => {
         }
     };
 
-    const handleImageChange = (file: File | null, previewUrl: string | null) => {
-        setSelectedFile(file);
-        if (!file && !previewUrl) {
-            setForm(prev => ({ ...prev, creatives: [] }));
-        }
-        if (errors.image) {
-            setErrors(prev => {
-                const newErr = { ...prev };
-                delete newErr.image;
-                return newErr;
-            });
-        }
+    const handleBannerConfigChange = (newConfig: IBannerConfig) => {
+        setForm(prev => ({ ...prev, bannerConfig: newConfig }));
     };
 
-    const handleCategoryAdd = (category: string) => {
+    const handleTemplateSelect = (template: BannerTemplate) => {
+        setForm(prev => ({
+            ...prev,
+            bannerConfig: {
+                ...prev.bannerConfig, // Keep existing text (or defaults)
+                ...template.config,   // Overwrite styles (bg, colors, etc.)
+                // Explicitly preserve text fields if they have value, else take from template or default
+                 title: prev.bannerConfig?.title || template.config.title || '', 
+                 description: prev.bannerConfig?.description || template.config.description || '',
+                 
+                 // Overwrite alignment as it matches design
+                 alignment: template.config.alignment || 'left'
+            } as IBannerConfig
+        }));
+        toast.success(`Selected ${template.name} template`);
+    };
+
+    const handleProductCategoryAdd = (category: string) => {
         if (!category) return;
         setForm(prev => {
-            const current = prev.target?.categories || [];
+            const current = prev.target?.productCategories || [];
             if (current.includes(category)) return prev;
-            const updated = [...current, category];
-             // Clear error if resolved
-             if (errors['target.categories'] && updated.length > 0) {
-                 setErrors(e => { const n = {...e}; delete n['target.categories']; return n; });
-             }
             return {
                 ...prev,
-                target: { ...prev.target!, categories: updated }
+                target: { ...prev.target!, productCategories: [...current, category] }
             };
         });
+        if (errors['target.productCategories']) setErrors(e => { const n = {...e}; delete n['target.productCategories']; return n; });
     };
 
-    const handleCategoryRemove = (category: string) => {
+    const handleProductCategoryRemove = (category: string) => {
         setForm(prev => ({
             ...prev,
             target: {
                 ...prev.target!,
-                categories: (prev.target?.categories || []).filter(c => c !== category)
+                productCategories: (prev.target?.productCategories || []).filter((c: string) => c !== category)
             }
         }));
+    };
+
+    const handleStoreCategoryAdd = (category: string) => {
+        if (!category) return;
+        setForm(prev => {
+            const current = prev.target?.storeCategories || [];
+            if (current.includes(category)) return prev;
+            return {
+                ...prev,
+                target: { ...prev.target!, storeCategories: [...current, category] }
+            };
+        });
+        if (errors['target.storeCategories']) setErrors(e => { const n = {...e}; delete n['target.storeCategories']; return n; });
+    };
+
+    const handleStoreCategoryRemove = (category: string) => {
+        setForm(prev => ({
+            ...prev,
+            target: {
+                ...prev.target!,
+                storeCategories: (prev.target?.storeCategories || []).filter((c: string) => c !== category)
+            }
+        }));
+    };
+
+
+    const handleAddCustomLocation = () => {
+         if (!selectedCountry) return;
+         
+         const countryName = Country.getCountryByCode(selectedCountry)?.name;
+         const stateName = selectedState ? State.getStateByCodeAndCountry(selectedState, selectedCountry)?.name : null;
+         
+         const parts = [];
+         if (selectedCity) parts.push(selectedCity);
+         if (stateName) parts.push(stateName);
+         if (countryName) parts.push(countryName);
+         
+         const regionString = parts.join(', ');
+         
+         if (regionString) {
+            handleRegionAdd(regionString);
+            // Reset lower levels for easier next selection
+            setSelectedCity('');
+         }
     };
 
     const handleRegionAdd = (region: string) => {
@@ -165,15 +250,12 @@ const CampaignForm: React.FC = () => {
         setForm(prev => {
             const current = prev.target?.regions || [];
             if (current.includes(region)) return prev;
-            const updated = [...current, region];
-            if (errors['target.regions'] && updated.length > 0) {
-                 setErrors(e => { const n = {...e}; delete n['target.regions']; return n; });
-            }
             return {
                 ...prev,
-                target: { ...prev.target!, regions: updated }
+                target: { ...prev.target!, regions: [...current, region] }
             };
         });
+        if (errors['target.regions']) setErrors(e => { const n = {...e}; delete n['target.regions']; return n; });
     };
 
     const handleRegionRemove = (region: string) => {
@@ -186,20 +268,18 @@ const CampaignForm: React.FC = () => {
         }));
     };
 
+
     const handleAudienceAdd = (audience: string) => {
         if (!audience) return;
         setForm(prev => {
             const current = (prev.target?.audience as unknown as string[]) || [];
             if (current.includes(audience)) return prev;
-            const updated = [...current, audience];
-            if (errors['target.audience'] && updated.length > 0) {
-                 setErrors(e => { const n = {...e}; delete n['target.audience']; return n; });
-            }
             return {
                 ...prev,
-                target: { ...prev.target!, audience: updated as any }
+                target: { ...prev.target!, audience: [...current, audience] as any }
             };
         });
+        if (errors['target.audience']) setErrors(e => { const n = {...e}; delete n['target.audience']; return n; });
     };
 
     const handleAudienceRemove = (audience: string) => {
@@ -220,7 +300,6 @@ const CampaignForm: React.FC = () => {
             if (form.conversionUrl && !/^https?:\/\/.+/.test(form.conversionUrl)) {
                 newErrors.conversionUrl = 'Must be a valid URL (starting with http:// or https://)';
             }
-            if (!form.budget || Number(form.budget) <= 0) newErrors.budget = 'Budget must be greater than 0';
             if (!form.startAt) newErrors.startAt = 'Start Date is required';
             if (!form.endAt) newErrors.endAt = 'End Date is required';
 
@@ -233,11 +312,18 @@ const CampaignForm: React.FC = () => {
             }
         } else if (step === 1) { // Targeting
             if (!form.target?.audience || form.target.audience.length === 0) newErrors['target.audience'] = 'Target Audience is required';
-            if (!form.target?.categories || form.target.categories.length === 0) newErrors['target.categories'] = 'At least one Category is required';
             if (!form.target?.regions || form.target.regions.length === 0) newErrors['target.regions'] = 'At least one Region is required';
-        } else if (step === 2) { // Creative
-             if ((!form.creatives || form.creatives.length === 0) && !selectedFile) {
-                newErrors.image = 'Campaign Creative Image is required';
+            
+            const hasProductCats = form.target?.productCategories && form.target.productCategories.length > 0;
+            const hasStoreCats = form.target?.storeCategories && form.target.storeCategories.length > 0;
+            
+            if (!hasProductCats && !hasStoreCats) {
+                 newErrors['target.productCategories'] = 'Select at least one Product OR Store Category';
+            }
+        } else if (step === 2) { // Banner Design
+            if (!form.bannerConfig?.title?.trim()) {
+                newErrors.title = 'Banner Title is required';
+                toast.error('Banner Title is required');
             }
         }
 
@@ -250,7 +336,7 @@ const CampaignForm: React.FC = () => {
             setCurrentStep(prev => Math.min(prev + 1, CAMPAIGN_STEPS.length - 1));
             window.scrollTo(0, 0);
         } else {
-            toast.error("Please fix the errors before proceeding");
+            // toast.error("Please fix the errors before proceeding"); 
         }
     };
 
@@ -260,7 +346,6 @@ const CampaignForm: React.FC = () => {
     };
 
     const handleSubmit = async () => {
-        // Final validation just in case
         if (!validateStep(0) || !validateStep(1) || !validateStep(2)) {
              toast.error('Please fix the errors in previous steps');
              return;
@@ -277,30 +362,22 @@ const CampaignForm: React.FC = () => {
             let updatedForm: Partial<IAdCampaign> & { creatorId?: string; conversionUrl?: string } = {
                 ...form,
                 creatorId: currentUser._id,
-                budget: Number(form.budget),
                 startAt: form.startAt ? form.startAt : undefined,
                 endAt: form.endAt ? form.endAt : undefined,
                 status: 'pending_approval' as AdCampaignStatus,
             };
 
-            // Remove empty strings from arrays
+            // Remove empty strings
             if (updatedForm.target) {
-                updatedForm.target.categories = updatedForm.target.categories?.filter(Boolean) || [];
+                updatedForm.target.productCategories = updatedForm.target.productCategories?.filter(Boolean) || [];
+                updatedForm.target.storeCategories = updatedForm.target.storeCategories?.filter(Boolean) || [];
                 updatedForm.target.regions = updatedForm.target.regions?.filter(Boolean) || [];
             }
 
-            // Upload image if selected
-            if (selectedFile) {
-                try {
-                    const uploadRes = await mediaService.upload(selectedFile);
-                    updatedForm.creatives = [uploadRes.url];
-                } catch (err) {
-                    toast.error('Failed to upload image');
-                    setLoading(false);
-                    return;
-                }
-            }
-
+            // Logic for Banner vs Image: if Banner Config exists, we can proceed.
+            // Requirement was "choose either a background image or solid color".
+            // Banner Config handles background image.
+            
             if (isEdit && id) {
                 await campaignService.update(id, updatedForm);
                 toast.success('Campaign updated (Pending Approval)');
@@ -352,19 +429,7 @@ const CampaignForm: React.FC = () => {
                                 />
                             </div>
                         </div>
-                        <div className={styles.row}>
-                            <div className={styles.col}>
-                                <Input
-                                    type="number"
-                                    label="Budget"
-                                    name="budget"
-                                    value={form.budget}
-                                    onChange={handleChange}
-                                    fullWidth
-                                    error={errors.budget}
-                                />
-                            </div>
-                        </div>
+
                         <div className={styles.row}>
                             <div className={styles.col}>
                                 <Input
@@ -416,33 +481,87 @@ const CampaignForm: React.FC = () => {
                         </div>
                         <div className={styles.row}>
                             <div className={styles.col}>
-                                <label className={styles.fieldLabel}>Target Categories <span style={{ color: 'red' }}>*</span></label>
+                                <label className={styles.fieldLabel}>Target Product Categories <span style={{ color: 'red' }}>*</span></label>
                                 <SearchableSelect
-                                    options={availableCategories}
+                                    options={availableCategories} 
                                     value=""
-                                    onChange={handleCategoryAdd}
-                                    placeholder="Select categories to target"
-                                    error={errors['target.categories']}
+                                    onChange={handleProductCategoryAdd}
+                                    placeholder="Select product categories"
+                                    error={errors['target.productCategories']}
                                 />
                                 <div className={styles.chipsContainer}>
-                                    {form.target?.categories?.map(cat => (
+                                    {form.target?.productCategories?.map((cat: string) => (
                                         <div key={cat} className={styles.chip}>
                                             <span>{cat}</span>
-                                            <X size={14} onClick={() => handleCategoryRemove(cat)} className={styles.chipRemove} />
+                                            <X size={14} onClick={() => handleProductCategoryRemove(cat)} className={styles.chipRemove} />
                                         </div>
                                     ))}
                                 </div>
+
+                                <label className={styles.fieldLabel} style={{ marginTop: '15px' }}>Target Store Categories <span style={{ color: 'red' }}>*</span></label>
+                                <SearchableSelect
+                                    options={storeCategories}
+                                    value=""
+                                    onChange={handleStoreCategoryAdd}
+                                    placeholder="Select store categories"
+                                    error={errors['target.storeCategories']}
+                                />
+                                <div className={styles.chipsContainer}>
+                                    {form.target?.storeCategories?.map((cat: string) => (
+                                        <div key={cat} className={styles.chip}>
+                                            <span>{cat}</span>
+                                            <X size={14} onClick={() => handleStoreCategoryRemove(cat)} className={styles.chipRemove} />
+                                        </div>
+                                    ))}
+                                </div>
+
                             </div>
                             <div className={styles.col}>
                                 <label className={styles.fieldLabel}>Target Regions <span style={{ color: 'red' }}>*</span></label>
-                                <SearchableSelect
-                                    options={REGIONS}
-                                    value=""
-                                    onChange={handleRegionAdd}
-                                    placeholder="Select regions to target"
-                                    allOptionLabel="All Regions"
-                                    error={errors['target.regions']}
-                                />
+                                
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '10px' }}>
+                                    <SearchableSelect
+                                        options={countries}
+                                        value={selectedCountry}
+                                        onChange={(val) => {
+                                            setSelectedCountry(val);
+                                            setSelectedState('');
+                                            setSelectedCity('');
+                                        }}
+                                        placeholder="Select Country"
+                                    />
+                                    
+                                     {selectedCountry && (
+                                        <SearchableSelect
+                                            options={states}
+                                            value={selectedState}
+                                            onChange={(val) => {
+                                                setSelectedState(val);
+                                                setSelectedCity('');
+                                            }}
+                                            placeholder="Select State"
+                                        />
+                                     )}
+                                     
+                                     {selectedState && (
+                                        <SearchableSelect
+                                            options={cities}
+                                            value={selectedCity}
+                                            onChange={setSelectedCity}
+                                            placeholder="Select City"
+                                        />
+                                     )}
+
+                                     <Button 
+                                        type="button" 
+                                        onClick={handleAddCustomLocation}
+                                        disabled={!selectedCountry}
+                                        variant="secondary"
+                                        style={{ marginTop: '5px' }}
+                                     >
+                                        Add Location
+                                     </Button>
+                                </div>
                                 <div className={styles.chipsContainer}>
                                     {form.target?.regions?.map(region => (
                                         <div key={region} className={styles.chip}>
@@ -455,20 +574,30 @@ const CampaignForm: React.FC = () => {
                         </div>
                     </div>
                 );
-            case 2: // Creative
+             case 2: // Banner Design
                 return (
                      <div className={styles.formSection}>
-                        <div className={styles.fullWidthSection}>
-                            <label className={styles.fieldLabel}>Campaign Creative (Image) <span style={{ color: 'red' }}>*</span></label>
-                            <div className={styles.imageUploadWrapper}>
-                                <ImageUpload
-                                    value={form.creatives?.[0] || ''}
-                                    onChange={handleImageChange}
-                                    error={errors.image}
-                                />
-                            </div>
-                            <p className={styles.hint}>* Image will be uploaded when you save the campaign.</p>
-                        </div>
+                         <div className={styles.row}>
+                             <div className={styles.col}>
+                                 <div className={styles.formGroup}>
+                                     <label className={styles.fieldLabel}>Choose a Style</label>
+                                     <BannerTemplateSelector 
+                                         onSelect={handleTemplateSelect} 
+                                         // activeTemplateId is not stored in backend model currently, so just visual for now
+                                     />
+                                 </div>
+                                 <BannerEditor 
+                                    config={form.bannerConfig!}
+                                    onChange={handleBannerConfigChange}
+                                 />
+                             </div>
+                         </div>
+                         <div className={styles.row}>
+                             <div className={styles.col}>
+                                 <label className={styles.fieldLabel}>Live Preview</label>
+                                 <BannerPreview config={form.bannerConfig} />
+                             </div>
+                         </div>
                      </div>
                 );
             case 3: // Preview
@@ -478,9 +607,6 @@ const CampaignForm: React.FC = () => {
                         
                         <div className={styles.previewRow}>
                             <strong>Name:</strong> <span>{form.name}</span>
-                        </div>
-                        <div className={styles.previewRow}>
-                            <strong>Budget:</strong> <span>${form.budget}</span>
                         </div>
                         <div className={styles.previewRow}>
                             <strong>Duration:</strong> <span>{form.startAt ? new Date(form.startAt).toLocaleDateString() : '-'} to {form.endAt ? new Date(form.endAt).toLocaleDateString() : '-'}</span>
@@ -497,9 +623,16 @@ const CampaignForm: React.FC = () => {
                         </div>
 
                          <div className={styles.previewGroup}>
-                            <strong>Categories:</strong>
+                            <strong>Product Categories:</strong>
                             <div className={styles.tags}>
-                                {form.target?.categories?.map((c: string) => <span key={c} className={styles.tag}>{c}</span>)}
+                                {form.target?.productCategories?.map((c: string) => <span key={c} className={styles.tag}>{c}</span>)}
+                            </div>
+                        </div>
+
+                        <div className={styles.previewGroup}>
+                            <strong>Store Categories:</strong>
+                            <div className={styles.tags}>
+                                {form.target?.storeCategories?.map((c: string) => <span key={c} className={styles.tag}>{c}</span>)}
                             </div>
                         </div>
 
@@ -511,15 +644,9 @@ const CampaignForm: React.FC = () => {
                         </div>
 
                         <div className={styles.previewGroup}>
-                            <strong>Creative:</strong>
+                            <strong>Banner Preview:</strong>
                             <div className={styles.previewImageContainer}>
-                                {selectedFile ? (
-                                    <img src={URL.createObjectURL(selectedFile)} alt="Preview" className={styles.previewImage} />
-                                ) : form.creatives?.[0] ? (
-                                    <img src={form.creatives[0]} alt="Preview" className={styles.previewImage} />
-                                ) : (
-                                    <span>No image selected</span>
-                                )}
+                                <BannerPreview config={form.bannerConfig} />
                             </div>
                         </div>
                     </div>
@@ -536,7 +663,6 @@ const CampaignForm: React.FC = () => {
                 breadcrumb={isEdit ? 'Edit Campaign' : 'Create Campaign'}
             />
             
-            {/* Stepper Header */}
             <div className={styles.stepperContainer}>
                 {CAMPAIGN_STEPS.map((step, index) => (
                     <div key={step} className={`${styles.stepItem} ${index <= currentStep ? styles.stepActive : ''} ${index < currentStep ? styles.stepCompleted : ''}`}>

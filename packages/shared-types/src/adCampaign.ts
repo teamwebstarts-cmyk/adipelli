@@ -14,6 +14,8 @@ export interface IAdCampaign<_Id = string> {
     audience?: Audience[];
     regions?: string[];
     categories?: string[];
+    productCategories?: string[]; // distinct from store categories
+    storeCategories?: string[]; // distinct from product categories
     storeTypes?: string[];
   };
   creatives?: string[];
@@ -28,4 +30,21 @@ export interface IAdCampaign<_Id = string> {
   trackingPixels?: string;
   conversionUrl?: string;
   status?: AdCampaignStatus;
+  bannerConfig?: IBannerConfig;
+}
+
+export interface IBannerConfig {
+  title: string;
+  description: string;
+  longDescription?: string;
+  titleColor?: string;
+  descriptionColor?: string;
+  backgroundColor?: string;
+  backgroundImage?: string; // URL
+  buttonText?: string;
+  buttonColor?: string;
+  buttonTextColor?: string;
+  buttonLink?: string;
+  alignment: 'left' | 'center' | 'right';
+  templateId?: string; // If based on a saved template
 }

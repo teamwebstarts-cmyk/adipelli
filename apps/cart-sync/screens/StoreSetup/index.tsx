@@ -33,16 +33,17 @@ import {
   Mail,
   Lock,
   Sparkles,
+  AlertTriangle,
 } from "lucide-react-native";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import {styles} from "./styles"
-import { storeService, uploadService, userService } from "../../services";
+import { storeService, uploadService, userService, categoryService } from "../../services";
 import { useAuth } from "../../hooks/useAuth";
 import { useEffect } from "react";
 import { pickImage, pickMultipleImages, pickDocument, validateFileSize } from "../../utils/imagePickerHelper";
-import { getCurrentLocation, geocodeAddress, reverseGeocode } from "../../utils/locationHelper";
+import { getCurrentLocation, geocodeAddress, reverseGeocode, reverseGeocodeStructured } from "../../utils/locationHelper";
 import { LocationPicker } from "../../components/LocationPicker";
-import { LoadingScreen } from "../../components/LoadingScreen";
+import { StoreSetupSkeleton } from "../../components/SkeletonLoader";
 import { useSmoothLoader } from "../../hooks/useSmoothLoader";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFeedback } from "../../components/FeedbackSystem";
@@ -55,15 +56,25 @@ interface UploadedFile {
 
 interface FormData {
   storeName: string;
-  category: string;
+  categories: string[];
   description: string;
-  address: string;
+  addressLine1: string;
+  addressLine2: string;
+  city: string;
+  state: string;
   zipCode: string;
   latitude: string;
   longitude: string;
   storePhotos: UploadedFile[];
   gstDocument: UploadedFile | null;
   licenseDocument: UploadedFile | null;
+}
+
+interface ValidationErrors {
+  addressLine1?: string;
+  city?: string;
+  state?: string;
+  zipCode?: string;
 }
 
 const STORE_SETUP_STORAGE_KEY = '@store_setup_form_data';
@@ -81,9 +92,12 @@ const StoreSetupWizard = () => {
   const [currentStep, setCurrentStep] = useState(1);
   const [formData, setFormData] = useState<FormData>({
     storeName: "",
-    category: "",
+    categories: [],
     description: "",
-    address: "",
+    addressLine1: "",
+    addressLine2: "",
+    city: "",
+    state: "",
     zipCode: "",
     latitude: "",
     longitude: "",
@@ -91,6 +105,7 @@ const StoreSetupWizard = () => {
     gstDocument: null,
     licenseDocument: null,
   });
+  const [validationErrors, setValidationErrors] = useState<ValidationErrors>({});
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadingType, setUploadingType] = useState<"photo" | "gst" | "license" | null>(null); // Track which upload is active
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -103,6 +118,8 @@ const StoreSetupWizard = () => {
   const [showAddManagerModal, setShowAddManagerModal] = useState(false);
   const [newManagerData, setNewManagerData] = useState({ name: '', email: '', password: '' });
   const [isAddingManager, setIsAddingManager] = useState(false);
+  const [categories, setCategories] = useState<string[]>([]);
+  const [isLoadingCategories, setIsLoadingCategories] = useState(false);
   const navigation = useNavigation();
   const isInitialMount = useRef(true);
   const isRestoringState = useRef(false);
@@ -142,10 +159,18 @@ const StoreSetupWizard = () => {
             isRestoringState.current = true;
             try {
               const parsedData = JSON.parse(savedFormData);
+              // Normalize categories: support legacy single category or new categories array
+              const categories = Array.isArray(parsedData.categories) && parsedData.categories.length > 0
+                ? parsedData.categories
+                : (parsedData.category != null && parsedData.category !== ""
+                  ? [parsedData.category]
+                  : []);
+              const normalized = { ...parsedData, categories };
+              if (normalized.category != null) delete normalized.category;
               // Only restore if we don't already have form data or if saved data is more recent
               // This prevents overwriting state when coming back from picker
               if (!formData.storeName || parsedData.storeName) {
-                setFormData(parsedData);
+                setFormData(normalized);
               }
               if (savedStep) {
                 const step = parseInt(savedStep, 10);
@@ -197,19 +222,78 @@ const StoreSetupWizard = () => {
     };
     
     checkExistingStore();
-  }, [authLoading, existingStore]); 
-  const categories = [
-    "Restaurant",
-    "Grocery",
-    "Fashion",
-    "Electronics",
-    "Pharmacy",
-    "Other",
-  ];
+  }, [authLoading, existingStore]);
+
+  // Fetch categories dynamically
+  useEffect(() => {
+    // Only fetch categories if auth is not loading
+    if (authLoading) return;
+
+    const fetchCategories = async () => {
+      setIsLoadingCategories(true);
+      try {
+        const fetchedCategories = await categoryService.find();
+        // Extract category names from the fetched categories
+        const categoryNames = fetchedCategories
+          .map((cat) => cat.name)
+          .filter((name): name is string => Boolean(name)); // Filter out any undefined/null names
+        setCategories(categoryNames.length > 0 ? categoryNames : ["Other"]); // Fallback to "Other" if no categories
+      } catch (err: any) {
+        console.error("Error fetching categories:", err);
+        // Fallback to default categories on error
+        setCategories(["Restaurant", "Grocery", "Fashion", "Electronics", "Pharmacy", "Other"]);
+        const errorMessage = handleError(err, 'StoreSetup');
+        feedback.error(`Failed to load categories: ${errorMessage}`);
+      } finally {
+        setIsLoadingCategories(false);
+      }
+    };
+
+    fetchCategories();
+  }, [authLoading]);
 
   const updateField = useCallback((field: keyof FormData, value: any) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
+    // Clear validation error for this field when user starts typing
+    if (validationErrors[field as keyof ValidationErrors]) {
+      setValidationErrors((prev) => {
+        const newErrors = { ...prev };
+        delete newErrors[field as keyof ValidationErrors];
+        return newErrors;
+      });
+    }
+  }, [validationErrors]);
+
+  const toggleCategory = useCallback((cat: string) => {
+    setFormData((prev) => {
+      const next = prev.categories?.includes(cat)
+        ? prev.categories.filter((c) => c !== cat)
+        : [...(prev.categories || []), cat];
+      return { ...prev, categories: next };
+    });
   }, []);
+
+  const validateStep2 = useCallback((): boolean => {
+    const errors: ValidationErrors = {};
+    
+    if (!formData.addressLine1.trim()) {
+      errors.addressLine1 = "Please enter address line 1";
+    }
+    if (!formData.city.trim()) {
+      errors.city = "Please enter city";
+    }
+    if (!formData.state.trim()) {
+      errors.state = "Please select state";
+    }
+    if (!formData.zipCode.trim()) {
+      errors.zipCode = "Please enter zip code";
+    } else if (!/^\d{6}$/.test(formData.zipCode.trim())) {
+      errors.zipCode = "Please enter a valid zip code";
+    }
+
+    setValidationErrors(errors);
+    return Object.keys(errors).length === 0;
+  }, [formData]);
 
   const handleFileUpload = async (type: "photo" | "gst" | "license") => {
     // Set uploading flag to prevent navigation
@@ -386,6 +470,11 @@ const StoreSetupWizard = () => {
   };
 
   const nextStep = () => {
+    // Validate Step 2 before proceeding
+    if (currentStep === 2 && !validateStep2()) {
+      return;
+    }
+    
     if (currentStep < 4) {
       setCurrentStep(currentStep + 1);
     }
@@ -410,13 +499,32 @@ const StoreSetupWizard = () => {
     setShowLocationPicker(true);
   };
 
-  const handleLocationSelect = (latitude: number, longitude: number, address?: string) => {
+  const handleLocationSelect = async (latitude: number, longitude: number, address?: string) => {
     updateField("latitude", latitude.toString());
     updateField("longitude", longitude.toString());
-    if (address) {
-      // Update address if we got one from reverse geocoding
-      updateField("address", address);
+    
+    // Get structured address components from reverse geocoding
+    const addressData = await reverseGeocodeStructured(latitude, longitude);
+    if (addressData) {
+      // Populate address fields from location data
+      if (addressData.street || addressData.streetNumber) {
+        const addressLine1 = [addressData.streetNumber, addressData.street].filter(Boolean).join(' ');
+        updateField("addressLine1", addressLine1);
+      }
+      if (addressData.city) {
+        updateField("city", addressData.city);
+      }
+      if (addressData.region) {
+        updateField("state", addressData.region);
+      }
+      if (addressData.postalCode) {
+        updateField("zipCode", addressData.postalCode);
+      }
+    } else if (address) {
+      // Fallback to provided address string if structured geocoding fails
+      updateField("addressLine1", address);
     }
+    
     setShowLocationPicker(false);
     // Clear flag after closing picker
     isLocationPickerOpen.current = false;
@@ -427,7 +535,14 @@ const StoreSetupWizard = () => {
         ...prev,
         latitude: latitude.toString(),
         longitude: longitude.toString(),
-        ...(address ? { address } : {}),
+        ...(addressData ? {
+          addressLine1: addressData.street || addressData.streetNumber 
+            ? [addressData.streetNumber, addressData.street].filter(Boolean).join(' ') 
+            : prev.addressLine1,
+          city: addressData.city || prev.city,
+          state: addressData.region || prev.state,
+          zipCode: addressData.postalCode || prev.zipCode,
+        } : address ? { addressLine1: address } : {}),
       };
       AsyncStorage.setItem(STORE_SETUP_STORAGE_KEY, JSON.stringify(updated)).catch(console.error);
       return updated;
@@ -442,10 +557,29 @@ const StoreSetupWizard = () => {
         updateField("latitude", location.latitude.toString());
         updateField("longitude", location.longitude.toString());
         
-        // Try to get address
-        const address = await reverseGeocode(location.latitude, location.longitude);
-        if (address) {
-          updateField("address", address);
+        // Get structured address components from reverse geocoding
+        const addressData = await reverseGeocodeStructured(location.latitude, location.longitude);
+        if (addressData) {
+          // Populate address fields from location data
+          if (addressData.street || addressData.streetNumber) {
+            const addressLine1 = [addressData.streetNumber, addressData.street].filter(Boolean).join(' ');
+            updateField("addressLine1", addressLine1);
+          }
+          if (addressData.city) {
+            updateField("city", addressData.city);
+          }
+          if (addressData.region) {
+            updateField("state", addressData.region);
+          }
+          if (addressData.postalCode) {
+            updateField("zipCode", addressData.postalCode);
+          }
+        } else {
+          // Fallback to simple reverse geocode if structured fails
+          const address = await reverseGeocode(location.latitude, location.longitude);
+          if (address) {
+            updateField("addressLine1", address);
+          }
         }
       }
     } catch (error) {
@@ -457,17 +591,41 @@ const StoreSetupWizard = () => {
   };
 
   const handleGeocodeAddress = async () => {
-    if (!formData.address.trim()) {
+    if (!formData.addressLine1.trim()) {
       Alert.alert("No Address", "Please enter an address first.");
       return;
     }
 
     setIsGettingLocation(true);
     try {
-      const location = await geocodeAddress(formData.address);
-      if (location) {
+      // Combine address fields for geocoding
+      const fullAddress = [
+        formData.addressLine1,
+        formData.addressLine2,
+        formData.city,
+        formData.state,
+        formData.zipCode
+      ].filter(Boolean).join(", ");
+      
+      const location = await geocodeAddress(fullAddress);
+      if (location && location.latitude && location.longitude) {
         updateField("latitude", location.latitude.toString());
         updateField("longitude", location.longitude.toString());
+        
+        // Get structured address components from reverse geocoding to populate missing fields
+        const addressData = await reverseGeocodeStructured(location.latitude, location.longitude);
+        if (addressData) {
+          // Only update fields that are empty or if we got better data
+          if (addressData.city && !formData.city) {
+            updateField("city", addressData.city);
+          }
+          if (addressData.region && !formData.state) {
+            updateField("state", addressData.region);
+          }
+          if (addressData.postalCode && !formData.zipCode) {
+            updateField("zipCode", addressData.postalCode);
+          }
+        }
       }
     } catch (error) {
       const errorMessage = handleError(error, 'StoreSetup');
@@ -495,29 +653,33 @@ const StoreSetupWizard = () => {
       feedback.error("Store name is required");
       return;
     }
-    if (!formData.category) {
-      feedback.error("Category is required");
+    if (!formData.categories?.length) {
+      feedback.error("Select at least one category");
       return;
     }
     if (!formData.description) {
       feedback.error("Description is required");
       return;
     }
-    if (!formData.address) {
-      feedback.error("Address is required");
-      return;
-    }
-    if (!formData.zipCode) {
-      feedback.error("Zip code is required");
+    if (!validateStep2()) {
+      feedback.error("Please fill in all required address fields");
       return;
     }
 
     setIsLoading(true);
 
     try {
+      // Combine address fields
+      const fullAddress = [
+        formData.addressLine1,
+        formData.addressLine2,
+        formData.city,
+        formData.state
+      ].filter(Boolean).join(", ");
+
       // Map form data to API format
       const location: any = {
-        address: formData.address,
+        address: fullAddress,
         zip: formData.zipCode,
       };
 
@@ -547,7 +709,7 @@ const StoreSetupWizard = () => {
       const storeData = {
         ownerId: user._id, // Use authenticated user's ID
         name: formData.storeName,
-        category: formData.category || undefined,
+        categories: formData.categories,
         description: formData.description || undefined,
         location: Object.keys(location).length > 0 ? location : undefined,
         photos: photos.length > 0 ? photos : undefined, // Send undefined if empty (backend will default to [])
@@ -631,32 +793,43 @@ const StoreSetupWizard = () => {
       </View>
 
       <View style={styles.inputGroup}>
-        <Text style={styles.label}>Category *</Text>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.categoryScroll}
-        >
-          {categories.map((cat) => (
-            <TouchableOpacity
-              key={cat}
-              style={[
-                styles.categoryChip,
-                formData.category === cat && styles.categoryChipActive,
-              ]}
-              onPress={() => updateField("category", cat)}
-            >
-              <Text
-                style={[
-                  styles.categoryText,
-                  formData.category === cat && styles.categoryTextActive,
-                ]}
-              >
-                {cat.replace(/_/g, ' ')}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
+        <Text style={styles.label}>Categories *</Text>
+        <Text style={styles.categoryHint}>Select one or more categories for your store</Text>
+        {isLoadingCategories ? (
+          <View style={styles.categoryLoadingContainer}>
+            <ActivityIndicator size="small" color="#7C3AED" />
+            <Text style={styles.categoryLoadingText}>Loading categories...</Text>
+          </View>
+        ) : (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.categoryScroll}
+          >
+            {categories.map((cat) => {
+              const isSelected = formData.categories?.includes(cat);
+              return (
+                <TouchableOpacity
+                  key={cat}
+                  style={[
+                    styles.categoryChip,
+                    isSelected && styles.categoryChipActive,
+                  ]}
+                  onPress={() => toggleCategory(cat)}
+                >
+                  <Text
+                    style={[
+                      styles.categoryText,
+                      isSelected && styles.categoryTextActive,
+                    ]}
+                  >
+                    {cat.replace(/_/g, ' ')}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        )}
       </View>
 
       <View style={styles.inputGroup}>
@@ -674,7 +847,7 @@ const StoreSetupWizard = () => {
         />
       </View>
     </View>
-  ), [formData.storeName, formData.category, formData.description, updateField]);
+  ), [formData.storeName, formData.categories, formData.description, updateField, toggleCategory, categories, isLoadingCategories]);
 
   const Step2 = useMemo(() => (
     <View style={styles.stepContainer}>
@@ -682,37 +855,135 @@ const StoreSetupWizard = () => {
         <View style={styles.iconCircle}>
           <MapPin size={32} color="#7C3AED" />
         </View>
-        <Text style={styles.stepTitle}>Location Details</Text>
+        <Text style={styles.stepTitle}>Address Location Details</Text>
         <Text style={styles.stepSubtitle}>Where is your store located?</Text>
       </View>
 
       <View style={styles.inputGroup}>
-        <Text style={styles.label}>Store Address *</Text>
+        <Text style={styles.label}>Address *</Text>
+        <View style={[
+          styles.inputWrapper,
+          validationErrors.addressLine1 && styles.inputError
+        ]}>
+          <TextInput
+            style={[styles.input, styles.inputInWrapper]}
+            placeholder="Enter address line 1"
+            value={formData.addressLine1}
+            onChangeText={(text) => updateField("addressLine1", text)}
+            placeholderTextColor="#9CA3AF"
+            autoCapitalize="words"
+            blurOnSubmit={false}
+            returnKeyType="next"
+          />
+          {validationErrors.addressLine1 && (
+            <View style={styles.errorIconContainer}>
+              <AlertTriangle size={16} color="#EF4444" />
+            </View>
+          )}
+        </View>
+        {validationErrors.addressLine1 && (
+          <Text style={styles.errorText}>{validationErrors.addressLine1}</Text>
+        )}
+      </View>
+
+      <View style={styles.inputGroup}>
         <TextInput
-          style={[styles.input, styles.textArea]}
-          placeholder="Enter full address"
-          value={formData.address}
-          onChangeText={(text) => updateField("address", text)}
-          multiline
-          numberOfLines={3}
+          style={styles.input}
+          placeholder="C/O, Apartment, Floor"
+          value={formData.addressLine2}
+          onChangeText={(text) => updateField("addressLine2", text)}
           placeholderTextColor="#9CA3AF"
           autoCapitalize="words"
           blurOnSubmit={false}
+          returnKeyType="next"
         />
       </View>
 
       <View style={styles.inputGroup}>
         <Text style={styles.label}>Zip Code *</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Enter zip code"
-          value={formData.zipCode}
-          onChangeText={(text) => updateField("zipCode", text)}
-          keyboardType="numeric"
-          placeholderTextColor="#9CA3AF"
-          blurOnSubmit={false}
-          returnKeyType="next"
-        />
+        <View style={[
+          styles.inputWrapper,
+          validationErrors.zipCode && styles.inputError
+        ]}>
+          <TextInput
+            style={[styles.input, styles.inputInWrapper]}
+            placeholder="Enter zip code"
+            value={formData.zipCode}
+            onChangeText={(text) => updateField("zipCode", text)}
+            keyboardType="numeric"
+            placeholderTextColor="#9CA3AF"
+            blurOnSubmit={false}
+            returnKeyType="next"
+          />
+          {validationErrors.zipCode && (
+            <View style={styles.errorIconContainer}>
+              <AlertTriangle size={16} color="#EF4444" />
+            </View>
+          )}
+        </View>
+        {validationErrors.zipCode && (
+          <Text style={styles.errorText}>{validationErrors.zipCode}</Text>
+        )}
+      </View>
+
+      <View style={styles.inputGroup}>
+        <Text style={styles.label}>City *</Text>
+        <View style={[
+          styles.inputWrapper,
+          validationErrors.city && styles.inputError
+        ]}>
+          <TextInput
+            style={[styles.input, styles.inputInWrapper]}
+            placeholder="Enter city"
+            value={formData.city}
+            onChangeText={(text) => updateField("city", text)}
+            placeholderTextColor="#9CA3AF"
+            autoCapitalize="words"
+            blurOnSubmit={false}
+            returnKeyType="next"
+          />
+          {validationErrors.city && (
+            <View style={styles.errorIconContainer}>
+              <AlertTriangle size={16} color="#EF4444" />
+            </View>
+          )}
+        </View>
+        {validationErrors.city && (
+          <Text style={styles.errorText}>{validationErrors.city}</Text>
+        )}
+      </View>
+
+      <View style={styles.inputGroup}>
+        <Text style={styles.label}>State *</Text>
+        <View style={[
+          styles.inputWrapper,
+          validationErrors.state && styles.inputError
+        ]}>
+          <TextInput
+            style={[styles.input, styles.inputInWrapper]}
+            placeholder="Enter state"
+            value={formData.state}
+            onChangeText={(text) => updateField("state", text)}
+            placeholderTextColor="#9CA3AF"
+            autoCapitalize="words"
+            blurOnSubmit={false}
+            returnKeyType="next"
+            editable={true}
+          />
+          {validationErrors.state && (
+            <View style={styles.errorIconContainer}>
+              <AlertTriangle size={16} color="#EF4444" />
+            </View>
+          )}
+        </View>
+        {validationErrors.state && (
+          <Text style={styles.errorText}>{validationErrors.state}</Text>
+        )}
+        {!formData.state && (
+          <Text style={styles.helperText}>
+            Tip: State will be auto-filled when you use "Use Current Location" or select a location on the map
+          </Text>
+        )}
       </View>
 
       <View style={styles.mapContainer}>
@@ -742,7 +1013,7 @@ const StoreSetupWizard = () => {
           <TouchableOpacity
             style={styles.locationButton}
             onPress={handleGeocodeAddress}
-            disabled={isGettingLocation || !formData.address.trim()}
+            disabled={isGettingLocation || !formData.addressLine1.trim()}
           >
             <MapPin size={16} color="#7C3AED" />
             <Text style={styles.locationButtonText}>Get from Address</Text>
@@ -779,7 +1050,17 @@ const StoreSetupWizard = () => {
         </View>
       </View>
     </View>
-  ), [formData.address, formData.zipCode, formData.latitude, formData.longitude, updateField]);
+  ), [
+    formData.addressLine1,
+    formData.addressLine2,
+    formData.city,
+    formData.state,
+    formData.zipCode,
+    formData.latitude,
+    formData.longitude,
+    updateField,
+    validationErrors
+  ]);
 
   const Step3 = () => (
     <View style={styles.stepContainer}>
@@ -931,9 +1212,11 @@ const StoreSetupWizard = () => {
           </Text>
         </View>
         <View style={styles.reviewItem}>
-          <Text style={styles.reviewLabel}>Category</Text>
+          <Text style={styles.reviewLabel}>Categories</Text>
           <Text style={styles.reviewValue}>
-            {formData.category ? formData.category.replace(/_/g, ' ') : "Not selected"}
+            {formData.categories?.length
+              ? formData.categories.map((c) => c.replace(/_/g, ' ')).join(', ')
+              : "Not selected"}
           </Text>
         </View>
         <View style={styles.reviewItem}>
@@ -947,9 +1230,29 @@ const StoreSetupWizard = () => {
       <View style={styles.reviewSection}>
         <Text style={styles.reviewSectionTitle}>Location</Text>
         <View style={styles.reviewItem}>
-          <Text style={styles.reviewLabel}>Address</Text>
+          <Text style={styles.reviewLabel}>Address Line 1</Text>
           <Text style={styles.reviewValue}>
-            {formData.address || "Not provided"}
+            {formData.addressLine1 || "Not provided"}
+          </Text>
+        </View>
+        {formData.addressLine2 && (
+          <View style={styles.reviewItem}>
+            <Text style={styles.reviewLabel}>Address Line 2</Text>
+            <Text style={styles.reviewValue}>
+              {formData.addressLine2}
+            </Text>
+          </View>
+        )}
+        <View style={styles.reviewItem}>
+          <Text style={styles.reviewLabel}>City</Text>
+          <Text style={styles.reviewValue}>
+            {formData.city || "Not provided"}
+          </Text>
+        </View>
+        <View style={styles.reviewItem}>
+          <Text style={styles.reviewLabel}>State</Text>
+          <Text style={styles.reviewValue}>
+            {formData.state || "Not provided"}
           </Text>
         </View>
         <View style={styles.reviewItem}>
@@ -1228,9 +1531,9 @@ const StoreSetupWizard = () => {
     </ScrollView>
   );
 
-  // Show loading state while checking auth
+  // Show skeleton while checking auth
   if (displayLoader) {
-    return <LoadingScreen message="Loading store setup..." />;
+    return <StoreSetupSkeleton />;
   }
 
   // Show message if store already exists
@@ -1289,7 +1592,7 @@ const StoreSetupWizard = () => {
                 <Text style={styles.inputLabel}>
                   Full Name <Text style={styles.required}>*</Text>
                 </Text>
-                <View style={styles.inputWrapper}>
+                <View style={styles.modalInputWrapper}>
                   <UserCircle2 color="#9CA3AF" size={18} strokeWidth={2} />
                   <TextInput
                     value={newManagerData.name}
@@ -1307,7 +1610,7 @@ const StoreSetupWizard = () => {
                 <Text style={styles.inputLabel}>
                   Email Address <Text style={styles.required}>*</Text>
                 </Text>
-                <View style={styles.inputWrapper}>
+                <View style={styles.modalInputWrapper}>
                   <Mail color="#9CA3AF" size={18} strokeWidth={2} />
                   <TextInput
                     value={newManagerData.email}
@@ -1326,7 +1629,7 @@ const StoreSetupWizard = () => {
                 <Text style={styles.inputLabel}>
                   Password <Text style={styles.required}>*</Text>
                 </Text>
-                <View style={styles.inputWrapper}>
+                <View style={styles.modalInputWrapper}>
                   <Lock color="#9CA3AF" size={18} strokeWidth={2} />
                   <TextInput
                     value={newManagerData.password}
@@ -1474,6 +1777,7 @@ const StoreSetupWizard = () => {
           AsyncStorage.setItem(STORE_SETUP_STORAGE_KEY, JSON.stringify(formData)).catch(console.error);
         }}
       />
+
     </View>
   );
 };

@@ -7,6 +7,16 @@ export interface LocationData {
   address?: string;
 }
 
+export interface AddressComponents {
+  street?: string;
+  streetNumber?: string;
+  city?: string;
+  region?: string; // State/Province
+  postalCode?: string; // Zip code
+  country?: string;
+  fullAddress?: string;
+}
+
 /**
  * Get current location using device GPS
  */
@@ -64,6 +74,52 @@ export const reverseGeocode = async (
       if (addr.country) parts.push(addr.country);
 
       return parts.join(', ') || null;
+    }
+
+    return null;
+  } catch (error: any) {
+    console.error('Error reverse geocoding:', error);
+    return null;
+  }
+};
+
+/**
+ * Reverse geocode coordinates to get structured address components
+ */
+export const reverseGeocodeStructured = async (
+  latitude: number,
+  longitude: number
+): Promise<AddressComponents | null> => {
+  try {
+    const addresses = await Location.reverseGeocodeAsync({
+      latitude,
+      longitude,
+    });
+
+    if (addresses && addresses.length > 0) {
+      const addr = addresses[0];
+      
+      // Build address line 1 from street and street number
+      const addressLine1Parts = [];
+      if (addr.streetNumber) addressLine1Parts.push(addr.streetNumber);
+      if (addr.street) addressLine1Parts.push(addr.street);
+      const addressLine1 = addressLine1Parts.join(' ');
+
+      return {
+        street: addr.street,
+        streetNumber: addr.streetNumber,
+        city: addr.city,
+        region: addr.region, // State/Province
+        postalCode: addr.postalCode, // Zip code
+        country: addr.country,
+        fullAddress: [
+          addressLine1,
+          addr.city,
+          addr.region,
+          addr.postalCode,
+          addr.country
+        ].filter(Boolean).join(', '),
+      };
     }
 
     return null;

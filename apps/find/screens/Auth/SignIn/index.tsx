@@ -11,8 +11,9 @@ import {
   StatusBar,
   Image,
   ActivityIndicator,
-  Alert,
+  // Alert, // Removed native alert
 } from "react-native";
+import CustomAlert from "../../../components/CustomAlert";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation } from "@react-navigation/native";
@@ -67,12 +68,40 @@ const SignIn = () => {
   const [isLoading, setIsLoading] = useState(false);
   const navigation = useNavigation<NavProp>();
 
+  /* Custom Alert State */
+  const [alertConfig, setAlertConfig] = useState<{
+    visible: boolean;
+    title: string;
+    message: string;
+    type: 'success' | 'error' | 'warning' | 'info' | 'confirm';
+    onConfirm?: () => void;
+  }>({
+    visible: false,
+    title: '',
+    message: '',
+    type: 'info',
+  });
+
+  const showAlert = (title: string, message: string, type: 'success' | 'error' | 'warning' | 'info' | 'confirm' = 'info', onConfirm?: () => void) => {
+    setAlertConfig({
+      visible: true,
+      title,
+      message,
+      type,
+      onConfirm,
+    });
+  };
+
+  const hideAlert = () => {
+    setAlertConfig(prev => ({ ...prev, visible: false }));
+  };
+
   const showFeedback = (type: 'success' | 'error', message: string) => {
-    if (type === 'success') {
-      Alert.alert('Success', message);
-    } else {
-      Alert.alert('Error', message);
-    }
+    showAlert(
+      type === 'success' ? 'Success' : 'Error',
+      message,
+      type
+    );
   };
 
   const handleSubmit = async () => {
@@ -131,7 +160,7 @@ const SignIn = () => {
           index: 0,
           routes: [{ name: "AppTabs", params: { screen: "home" } }],
         });
-      }, 200);
+      }, 1500); // Increased delay slightly to let user see success popup
     } catch (err: any) {
       console.error('Login error:', err);
 
@@ -139,42 +168,33 @@ const SignIn = () => {
       if (err.response && err.response.status === 409 && err.response.data.code === 'SESSION_CONFLICT') {
         console.log('Session conflict detected - prompting user to force login');
         // Prompt the user to force login (invalidate other sessions) or cancel
-        Alert.alert(
+        showAlert(
           'Session Conflict',
           'An active session already exists for this account. Do you want to force login and invalidate other sessions?',
-          [
-            {
-              text: 'Cancel',
-              style: 'cancel',
-            },
-            {
-              text: 'Force Login',
-              onPress: async () => {
-                try {
-                  setIsLoading(true);
-                  if (!authToken) {
-                    throw new Error('Auth token not available to force login');
-                  }
-                  await session.start(authToken, true);
-                  // after forcing login, mark first login and navigate
-                  const hasLoggedInKey = `user_${user?._id}_has_logged_in`;
-                  if (user && !(await AsyncStorage.getItem(hasLoggedInKey))) {
-                    await AsyncStorage.setItem(hasLoggedInKey, 'true');
-                  }
-                  showFeedback('success', `Welcome! Signed in as ${user?.name || email}`);
-                  setTimeout(() => {
-                    navigation.reset({ index: 0, routes: [{ name: 'AppTabs', params: { screen: 'home' } }] });
-                  }, 200);
-                } catch (forceErr: any) {
-                  console.error('Force login failed:', forceErr);
-                  showFeedback('error', forceErr?.message || 'Unable to force login');
-                } finally {
-                  setIsLoading(false);
-                }
-              },
-            },
-          ],
-          { cancelable: true }
+          'confirm',
+          async () => {
+            try {
+              setIsLoading(true);
+              if (!authToken) {
+                throw new Error('Auth token not available to force login');
+              }
+              await session.start(authToken, true);
+              // after forcing login, mark first login and navigate
+              const hasLoggedInKey = `user_${user?._id}_has_logged_in`;
+              if (user && !(await AsyncStorage.getItem(hasLoggedInKey))) {
+                await AsyncStorage.setItem(hasLoggedInKey, 'true');
+              }
+              showFeedback('success', `Welcome! Signed in as ${user?.name || email}`);
+              setTimeout(() => {
+                navigation.reset({ index: 0, routes: [{ name: 'AppTabs', params: { screen: 'home' } }] });
+              }, 1500);
+            } catch (forceErr: any) {
+              console.error('Force login failed:', forceErr);
+              showFeedback('error', forceErr?.message || 'Unable to force login');
+            } finally {
+              setIsLoading(false);
+            }
+          }
         );
         return;
       }
@@ -357,6 +377,16 @@ const SignIn = () => {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+      <CustomAlert
+        visible={alertConfig.visible}
+        title={alertConfig.title}
+        message={alertConfig.message}
+        type={alertConfig.type}
+        onClose={hideAlert}
+        onConfirm={alertConfig.onConfirm}
+        confirmText="Yes, Force Login"
+        cancelText="Cancel"
+      />
     </View>
   );
 };

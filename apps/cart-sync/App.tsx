@@ -16,7 +16,7 @@ import CouponScannerScreen from "./screens/CouponScanner";
 import { SessionProvider, useSession } from "./contexts/SessionContext";
 import { FeedbackProvider } from "./components/FeedbackSystem";
 import { ErrorBoundary } from "./components/ErrorBoundary";
-import { LoadingScreen } from "./components/LoadingScreen";
+import { AppSkeleton } from "./components/SkeletonLoader";
 import { useSmoothLoader } from "./hooks/useSmoothLoader";
 
 // Suppress navigation-related error messages in LogBox
@@ -147,9 +147,9 @@ function AppContent() {
     prevIsLoggedInRef.current = isLoggedIn;
   }, [isLoggedIn, isNavigationReady]);
 
-  // Show loading screen only on initial load, not when app comes back from background
+  // Show skeleton only on initial load, not when app comes back from background
   if (displayLoader) {
-    return <LoadingScreen message="Initializing app..." />;
+    return <AppSkeleton />;
   }
 
   // Determine initial route name

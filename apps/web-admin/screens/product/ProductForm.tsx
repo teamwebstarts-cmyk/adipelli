@@ -8,6 +8,7 @@ import styles from './AddProduct.module.css'; // Reusing existing styles
 import { categoryService } from '../../services/category';
 import { uploadService } from '../../services/upload';
 import { type IProduct } from '@adipeli/shared-types/src/product';
+import toast from 'react-hot-toast';
 
 interface ProductFormProps {
     initialValues?: Partial<IProduct>;
@@ -20,8 +21,6 @@ interface ImageItem {
     file: File | null;
     preview: string;
 }
-
-import toast from 'react-hot-toast';
 
 export const ProductForm: React.FC<ProductFormProps> = ({
     initialValues = {},

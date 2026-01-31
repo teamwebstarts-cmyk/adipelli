@@ -1,0 +1,350 @@
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StatusBar,
+  Alert,
+  Modal,
+  TextInput,
+  ScrollView,
+} from 'react-native';
+import { ChevronLeft, Camera as CameraIcon, CheckCircle, XCircle } from 'lucide-react-native';
+import { useNavigation } from '@react-navigation/native';
+import { styles } from './styles';
+import { CameraView, useCameraPermissions } from 'expo-camera';
+
+interface RedemptionData {
+  _id: string;
+  uniqueCode: string;
+  status: 'scratched' | 'redeemed';
+  userId: {
+    _id: string;
+    name: string;
+    email: string;
+  };
+  couponId: {
+    _id: string;
+    name: string;
+    description?: string;
+    type: 'percentage' | 'fixed' | 'free_shipping';
+    value: number;
+    minPurchaseAmount?: number;
+    maxDiscountAmount?: number;
+    products?: Array<{
+      _id: string;
+      name: string;
+    }>;
+  };
+}
+
+const CouponScannerScreen = () => {
+  const navigation = useNavigation();
+  const [permission, requestPermission] = useCameraPermissions();
+  const [scanned, setScanned] = useState(false);
+  const [redemptionData, setRedemptionData] = useState<RedemptionData | null>(null);
+  const [showRedeemModal, setShowRedeemModal] = useState(false);
+  const [orderAmount, setOrderAmount] = useState('');
+  const [redeeming, setRedeeming] = useState(false);
+
+  const requestCameraPermission = async () => {
+    if (!permission?.granted) {
+      await requestPermission();
+    }
+  };
+
+  const handleBarCodeScanned = async ({ type, data }: { type: string; data: string }) => {
+    setScanned(true);
+    
+    try {
+      const { couponService } = await import('../../services/coupon');
+      const redemption = await couponService.getByUniqueCode(data);
+      
+      setRedemptionData(redemption as RedemptionData);
+      setShowRedeemModal(true);
+    } catch (error: any) {
+      Alert.alert('Error', error.message || 'Invalid coupon code');
+      setScanned(false);
+    }
+  };
+
+  const calculateDiscount = () => {
+    if (!redemptionData || !orderAmount) return 0;
+    
+    const amount = parseFloat(orderAmount);
+    if (isNaN(amount)) return 0;
+    
+    const coupon = redemptionData.couponId;
+    if (coupon.type === 'percentage') {
+      let discount = (amount * coupon.value) / 100;
+      if (coupon.maxDiscountAmount && discount > coupon.maxDiscountAmount) {
+        discount = coupon.maxDiscountAmount;
+      }
+      return discount;
+    } else if (coupon.type === 'fixed') {
+      return Math.min(coupon.value, amount);
+    }
+    return 0;
+  };
+
+  const handleRedeem = async () => {
+    if (!redemptionData) return;
+    
+    const amount = parseFloat(orderAmount);
+    if (isNaN(amount) || amount <= 0) {
+      Alert.alert('Error', 'Please enter a valid order amount');
+      return;
+    }
+    
+    const coupon = redemptionData.couponId;
+    if (coupon.minPurchaseAmount && amount < coupon.minPurchaseAmount) {
+      Alert.alert(
+        'Minimum Purchase Required',
+        `Minimum purchase amount is ₹${coupon.minPurchaseAmount}`
+      );
+      return;
+    }
+    
+    try {
+      setRedeeming(true);
+      
+      const { couponService } = await import('../../services/coupon');
+      await couponService.redeem(redemptionData.uniqueCode, {
+        orderAmount: amount,
+      });
+      
+      Alert.alert(
+        'Success',
+        `Coupon redeemed successfully!\nDiscount: ₹${calculateDiscount().toFixed(2)}`,
+        [
+          {
+            text: 'OK',
+            onPress: () => {
+              setShowRedeemModal(false);
+              setRedemptionData(null);
+              setOrderAmount('');
+              setScanned(false);
+            },
+          },
+        ]
+      );
+    } catch (error: any) {
+      Alert.alert('Error', error.message || 'Failed to redeem coupon');
+    } finally {
+      setRedeeming(false);
+    }
+  };
+
+  const handleManualEntry = () => {
+    Alert.prompt(
+      'Enter Coupon Code',
+      'Enter the coupon code manually',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'OK',
+          onPress: (code: string | undefined) => {
+            if (code) {
+              handleBarCodeScanned({ type: 'manual', data: code });
+            }
+          },
+        },
+      ],
+      'plain-text'
+    );
+  };
+
+  if (permission === null) {
+    return (
+      <View style={styles.container}>
+        <Text style={styles.permissionText}>Requesting camera permission...</Text>
+      </View>
+    );
+  }
+
+  if (!permission.granted) {
+    return (
+      <View style={styles.container}>
+        <Text style={styles.permissionText}>No access to camera</Text>
+        <TouchableOpacity style={styles.permissionButton} onPress={requestCameraPermission}>
+          <Text style={styles.permissionButtonText}>Grant Permission</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.container}>
+      <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+
+      {/* Header */}
+      <View style={styles.header}>
+        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+          <ChevronLeft size={28} color="#FFFFFF" strokeWidth={2.5} />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Scan Coupon</Text>
+        <View style={styles.placeholder} />
+      </View>
+
+      {/* Camera View */}
+      <View style={styles.cameraContainer}>
+        <CameraView
+          style={styles.camera}
+          onBarcodeScanned={scanned ? undefined : handleBarCodeScanned}
+          barcodeScannerSettings={{
+            barcodeTypes: ['qr'],
+          }}
+        />
+
+        {/* Scan Frame */}
+        <View style={styles.scanFrame}>
+          <View style={[styles.corner, styles.cornerTopLeft]} />
+          <View style={[styles.corner, styles.cornerTopRight]} />
+          <View style={[styles.corner, styles.cornerBottomLeft]} />
+          <View style={[styles.corner, styles.cornerBottomRight]} />
+        </View>
+
+        <View style={styles.instructionContainer}>
+          <Text style={styles.instructionText}>
+            Align QR code within the frame
+          </Text>
+        </View>
+      </View>
+
+      {/* Manual Entry Button */}
+      <View style={styles.bottomContainer}>
+        <TouchableOpacity
+          style={styles.manualButton}
+          onPress={handleManualEntry}
+          disabled={scanned}
+        >
+          <Text style={styles.manualButtonText}>Enter Code Manually</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Redeem Modal */}
+      <Modal
+        visible={showRedeemModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => {
+          setShowRedeemModal(false);
+          setScanned(false);
+        }}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.redeemModal}>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <View style={styles.modalHeader}>
+                <CheckCircle size={48} color="#10B981" />
+                <Text style={styles.modalTitle}>Coupon Found!</Text>
+              </View>
+
+              {redemptionData && (
+                <>
+                  {/* Customer Info */}
+                  <View style={styles.customerInfo}>
+                    <Text style={styles.sectionTitle}>Customer Details</Text>
+                    <Text style={styles.customerName}>{redemptionData.userId.name}</Text>
+                    <Text style={styles.customerEmail}>{redemptionData.userId.email}</Text>
+                  </View>
+
+                  {/* Coupon Info */}
+                  <View style={styles.couponInfo}>
+                    <Text style={styles.sectionTitle}>Coupon Details</Text>
+                    <Text style={styles.couponName}>{redemptionData.couponId.name}</Text>
+                    {redemptionData.couponId.description && (
+                      <Text style={styles.couponDescription}>
+                        {redemptionData.couponId.description}
+                      </Text>
+                    )}
+                    <View style={styles.couponDiscount}>
+                      <Text style={styles.couponDiscountText}>
+                        {redemptionData.couponId.type === 'percentage'
+                          ? `${redemptionData.couponId.value}% OFF`
+                          : redemptionData.couponId.type === 'fixed'
+                          ? `₹${redemptionData.couponId.value} OFF`
+                          : 'FREE SHIPPING'}
+                      </Text>
+                    </View>
+                    {redemptionData.couponId.minPurchaseAmount && (
+                      <Text style={styles.couponCondition}>
+                        Min. purchase: ₹{redemptionData.couponId.minPurchaseAmount}
+                      </Text>
+                    )}
+                    {redemptionData.couponId.maxDiscountAmount && (
+                      <Text style={styles.couponCondition}>
+                        Max. discount: ₹{redemptionData.couponId.maxDiscountAmount}
+                      </Text>
+                    )}
+                  </View>
+
+                  {/* Applicable Products */}
+                  {redemptionData.couponId.products && redemptionData.couponId.products.length > 0 && (
+                    <View style={styles.productsInfo}>
+                      <Text style={styles.sectionTitle}>Applicable Products</Text>
+                      {redemptionData.couponId.products.map((product) => (
+                        <Text key={product._id} style={styles.productItem}>
+                          • {product.name}
+                        </Text>
+                      ))}
+                    </View>
+                  )}
+
+                  {/* <View style={styles.inputSection}>
+                    <Text style={styles.inputLabel}>Order Amount (₹) *</Text>
+                    <TextInput
+                      style={styles.input}
+                      value={orderAmount}
+                      onChangeText={setOrderAmount}
+                      placeholder="0.00"
+                      keyboardType="decimal-pad"
+                      placeholderTextColor="#9CA3AF"
+                    />
+                  </View> */}
+
+                  {/* {orderAmount && parseFloat(orderAmount) > 0 && (
+                    <View style={styles.discountPreview}>
+                      <Text style={styles.discountPreviewLabel}>
+                        Discount to be applied:
+                      </Text>
+                      <Text style={styles.discountPreviewValue}>
+                        ₹{calculateDiscount().toFixed(2)}
+                      </Text>
+                    </View>
+                  )} */}
+
+                  <View style={styles.modalActions}>
+                    <TouchableOpacity
+                      style={styles.cancelButton}
+                      onPress={() => {
+                        setShowRedeemModal(false);
+                        setScanned(false);
+                        setRedemptionData(null);
+                        setOrderAmount('');
+                      }}
+                      disabled={redeeming}
+                    >
+                      <Text style={styles.cancelButtonText}>Cancel</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.redeemButton, redeeming && styles.redeemButtonDisabled]}
+                      onPress={handleRedeem}
+                      disabled={redeeming}
+                    >
+                      <Text style={styles.redeemButtonText}>
+                        {redeeming ? 'Redeeming...' : 'Redeem'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </>
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+};
+
+export default CouponScannerScreen;

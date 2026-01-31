@@ -75,7 +75,18 @@ const ProfileScreen = () => {
     { icon: Gift, label: 'Rewards & Offers', badge: '2 New', route: null },
     { icon: HelpCircle, label: 'Help Center', badge: null, route: null },
     { icon: Star, label: 'Rate Us', badge: null, route: null },
+    { icon: Bell, label: 'Notifications', hasToggle: true, route: null },
+    { icon: Shield, label: 'Privacy & Security', badge: null, route: null },
+    { icon: Gift, label: 'Rewards & Offers', badge: '2 New', route: 'Rewards' },
+    { icon: HelpCircle, label: 'Help Center', badge: null, route: null },
+    { icon: Star, label: 'Rate Us', badge: null, route: null },
   ];
+
+  const handleMenuItemPress = (item: typeof menuItems[0]) => {
+    if (item.route) {
+      navigation.navigate(item.route);
+    }
+  };
 
   return (
     <View style={styles.container}>

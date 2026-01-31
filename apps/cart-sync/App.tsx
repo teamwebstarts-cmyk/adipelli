@@ -12,6 +12,7 @@ import SignUp from "./screens/Auth/SignUp";
 import ForgetPassword from "./screens/Auth/ForgotPassword";
 import EmailVerification from "./screens/Auth/EmailVerification";
 import ResetPassword from "./screens/Auth/ResetPassword";
+import CouponScannerScreen from "./screens/CouponScanner";
 import { SessionProvider, useSession } from "./contexts/SessionContext";
 import { FeedbackProvider } from "./components/FeedbackSystem";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -178,6 +179,7 @@ function AppContent() {
           <Stack.Screen name="forget-password" component={ForgetPassword} />
           <Stack.Screen name="reset-password" component={ResetPassword} />
           <Stack.Screen name="AppTabs" component={AppTabs} />
+          <Stack.Screen name="CouponScanner" component={CouponScannerScreen} />
         </Stack.Navigator>
       </FeedbackProvider>
     </NavigationContainer>

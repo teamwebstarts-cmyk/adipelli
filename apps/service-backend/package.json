@@ -23,6 +23,7 @@
     "@types/passport-google-oauth20": "^2.0.17",
     "@types/passport-jwt": "^4.0.1",
     "@types/passport-local": "^1.0.38",
+    "@types/qrcode": "^1.5.6",
     "aws-sdk": "^2.1687.0",
     "axios": "^1.6.8",
     "bcryptjs": "^2.4.3",
@@ -50,6 +51,7 @@
     "passport-google-oauth20": "^2.0.0",
     "passport-jwt": "^4.0.1",
     "passport-local": "^1.0.0",
+    "qrcode": "^1.5.4",
     "uuid": "^11.1.0",
     "winston": "^3.12.0"
   },

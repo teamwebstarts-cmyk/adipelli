@@ -20,6 +20,7 @@ import { router as categoryRouter } from "./category"; // Import category router
 import { router as favoriteRouter } from "./favorite"; // Import favorite router
 import { router as locationRouter } from "./location";
 import { router as uploadRouter } from "./upload"; // Import upload router
+import { router as couponRouter } from "./coupon"; // Import coupon router
 import { setting } from "../../utils/src/setting";
 import { yesno } from "../../utils/src/misc";
 import { apiLimiter, authLimiter, passwordResetLimiter } from "../../middleware/src/rateLimiter";
@@ -98,7 +99,8 @@ router.use("/categories", categoryRouter);  // Use category router
 // Protected favorite routes
 router.use("/favorites", favoriteRouter);
 
-
+// Protected coupon management routes
+router.use("/coupons", couponRouter);
 
 router.use("/location", locationRouter);
 

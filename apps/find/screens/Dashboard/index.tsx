@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, memo } from "react";
 import {
   Text,
   TextInput,
@@ -8,12 +8,16 @@ import {
   StatusBar,
   Dimensions,
   Animated,
+  Easing,
   Platform,
   UIManager,
   ActivityIndicator,
   Alert,
   DeviceEventEmitter,
+  RefreshControl,
 } from "react-native";
+
+const { width } = Dimensions.get("window");
 import { LinearGradient } from "expo-linear-gradient";
 import {
   Search as SearchIcon,
@@ -41,6 +45,9 @@ import {
   Leaf, // For Vegan
   X, // New import
   Map, // For View on Map
+  Store, // For empty state
+  SearchX, // For no results
+  FilterX, // For filtered empty state
 } from "lucide-react-native";
 import { useNavigation } from "@react-navigation/native";
 import * as Location from "expo-location";
@@ -105,6 +112,7 @@ export default function CustomerHomeScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [showLocationModal, setShowLocationModal] = useState(false);
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
 
   // Dynamic Data State
   const [categories, setCategories] = useState<ICategory[]>([]);
@@ -113,6 +121,11 @@ export default function CustomerHomeScreen() {
   const [stations, setStations] = useState<StationSuggestion[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isStationLoading, setIsStationLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [hasInitiallyLoaded, setHasInitiallyLoaded] = useState(false);
+  
+  // Animation values for professional loader
+  const rotateAnim = useRef(new Animated.Value(0)).current;
   // Removed unused state vars: showSearchResults, filteredProducts, selectedSearchType
 
   // Search State
@@ -126,6 +139,19 @@ export default function CustomerHomeScreen() {
 
   // Animation values
   const scrollY = useRef(new Animated.Value(0)).current;
+
+  // --- Fetch Categories ---
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const cats = await categoryService.find();
+        setCategories(cats || []);
+      } catch (err) {
+        console.error("Failed to fetch categories:", err);
+      }
+    };
+    fetchCategories();
+  }, []);
 
   // --- 1. Subscribe to Location Changes ---
   useEffect(() => {
@@ -224,41 +250,91 @@ export default function CustomerHomeScreen() {
   }, []);
 
   // --- 3. Fetch Nearby Stations (Static, ignores search query) ---
+  const fetchingStationsRef = useRef(false);
+  const lastCoordinatesRef = useRef<string | null>(null);
+  const fetchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
   useEffect(() => {
     if (!coordinates) return;
 
-    const fetchStations = async () => {
-      setIsStationLoading(true);
-      try {
-        const nearby = await storeService.getNearestStores({
-          lat: coordinates.lat,
-          lng: coordinates.lng,
-          radius: 10000,
-          limit: 20
-        });
+    // Clear any pending fetch
+    if (fetchTimeoutRef.current) {
+      clearTimeout(fetchTimeoutRef.current);
+    }
 
-        const mapped: StationSuggestion[] = nearby.map(s => ({
-          id: s._id,
-          name: s.name,
-          location: s.location,
-          distance: s._distanceText || "Nearby",
-          time: s._durationText,
-          rating: 4.5,
-          reviews: 0,
-          openNow: true,
-          address: (s as any).address
-        }));
-        setStations(mapped);
-      } catch (err) {
-        console.error("Failed to fetch stations:", err);
-      } finally {
-        setIsStationLoading(false);
-        setIsLoading(false);
+    // Create a stable key from coordinates to prevent unnecessary re-fetches
+    const coordKey = `${coordinates.lat.toFixed(6)}_${coordinates.lng.toFixed(6)}`;
+    
+    // Skip if already fetching or same coordinates
+    if (fetchingStationsRef.current || lastCoordinatesRef.current === coordKey) {
+      return;
+    }
+
+    // Debounce the fetch to prevent rapid successive calls
+    fetchTimeoutRef.current = setTimeout(async () => {
+      // Double-check after debounce delay
+      if (fetchingStationsRef.current || lastCoordinatesRef.current === coordKey) {
+        return;
+      }
+
+      const fetchStations = async () => {
+        fetchingStationsRef.current = true;
+        lastCoordinatesRef.current = coordKey;
+        setIsStationLoading(true);
+        
+        try {
+          const nearby = await storeService.getNearestStores({
+            lat: coordinates.lat,
+            lng: coordinates.lng,
+            radius: 10000,
+            limit: 20
+          });
+
+          const mapped: StationSuggestion[] = nearby.map(s => ({
+            id: s._id,
+            name: s.name,
+            location: s.location,
+            distance: s._distanceText || "Nearby",
+            time: s._durationText,
+            rating: 4.5,
+            reviews: 0,
+            openNow: s.status === "active",
+            address: s.location?.address || (s as any).address,
+            category: s.category,
+            description: s.description,
+            verified: s.verified,
+            status: s.status,
+            categoryId: (s as any).categoryId || s.category
+          }));
+          setStations(mapped);
+        } catch (err: any) {
+          // Only log non-network errors to avoid spam
+          const isNetworkError = err?.message === "Network Error" || err?.code === "ERR_NETWORK";
+          if (!isNetworkError) {
+            console.error("Failed to fetch stations:", err);
+          }
+          // Reset lastCoordinatesRef on error so it can retry on next location change
+          // But only if it's not a network error (network errors should retry)
+          if (!isNetworkError) {
+            lastCoordinatesRef.current = null;
+          }
+        } finally {
+          setIsStationLoading(false);
+          setIsLoading(false);
+          setHasInitiallyLoaded(true);
+          fetchingStationsRef.current = false;
+        }
+      };
+
+      await fetchStations();
+    }, 500); // 500ms debounce
+
+    return () => {
+      if (fetchTimeoutRef.current) {
+        clearTimeout(fetchTimeoutRef.current);
       }
     };
-
-    fetchStations();
-  }, [coordinates]);
+  }, [coordinates?.lat, coordinates?.lng]);
 
 
   // Helper to update location state
@@ -306,55 +382,104 @@ export default function CustomerHomeScreen() {
     }
   };
 
-  const AdBanner = () => (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={styles.bannerContainer}
-      contentContainerStyle={styles.bannerContent}
-      pagingEnabled
-    >
-      {AD_BANNERS.map((banner) => (
-        <View
-          key={banner.id}
-          style={[styles.adBanner, { backgroundColor: banner.color }]}
+  const AdBanner = () => {
+    const [currentIndex, setCurrentIndex] = useState(0);
+    const scrollViewRef = useRef<ScrollView>(null);
+
+    const bannerWidth = width - 40;
+    const bannerSpacing = 16;
+    const snapInterval = bannerWidth + bannerSpacing;
+
+    const handleScroll = (event: any) => {
+      const contentOffsetX = event.nativeEvent.contentOffset.x;
+      const index = Math.round(contentOffsetX / snapInterval);
+      setCurrentIndex(index);
+    };
+
+    return (
+      <View style={styles.bannerWrapper}>
+        <ScrollView
+          ref={scrollViewRef}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.bannerContainer}
+          contentContainerStyle={styles.bannerContent}
+          pagingEnabled
+          onScroll={handleScroll}
+          scrollEventThrottle={16}
+          snapToInterval={snapInterval}
+          decelerationRate="fast"
         >
-          <View style={styles.adContent}>
-            <View style={styles.adTextContainer}>
-              <Text style={[styles.adTitle, { color: banner.textColor }]}>
-                {banner.title}
-              </Text>
-              <Text style={[styles.adDescription, { color: banner.textColor }]}>
-                {banner.description}
-              </Text>
-              <Text
-                style={[styles.adSubDescription, { color: banner.textColor }]}
-              >
-                {banner.subDescription}
-              </Text>
-            </View>
-
-            <TouchableOpacity
-              style={[
-                styles.adButton,
-                { backgroundColor: banner.accentColor },
-              ]}
-              activeOpacity={0.9}
+          {AD_BANNERS.map((banner) => (
+            <View
+              key={banner.id}
+              style={[styles.adBanner, { backgroundColor: banner.color }]}
             >
-              <Text style={styles.adButtonText}>Shop Now</Text>
-              <ArrowRight size={16} color="#FFFFFF" />
-            </TouchableOpacity>
-          </View>
+              <View style={styles.adContent}>
+                <View style={styles.adTextContainer}>
+                  <Text style={[styles.adTitle, { color: banner.textColor }]}>
+                    {banner.title}
+                  </Text>
+                  <Text style={[styles.adDescription, { color: banner.textColor }]}>
+                    {banner.description}
+                  </Text>
+                  <Text
+                    style={[styles.adSubDescription, { color: banner.textColor }]}
+                  >
+                    {banner.subDescription}
+                  </Text>
+                </View>
 
-          {/* Decorative Elements */}
-          <View style={styles.adDecoration}>
-            <View style={[styles.glassCircleSmall, { backgroundColor: banner.accentColor }]} />
-            <View style={[styles.glassCircleLarge, { backgroundColor: banner.accentColor }]} />
+                <TouchableOpacity
+                  style={[
+                    styles.adButton,
+                    { backgroundColor: banner.accentColor },
+                  ]}
+                  activeOpacity={0.9}
+                >
+                  <Text style={styles.adButtonText}>Shop Now</Text>
+                  <ArrowRight size={18} color="#FFFFFF" />
+                </TouchableOpacity>
+              </View>
+
+              {/* Decorative Elements */}
+              <View style={styles.adDecoration}>
+                <View style={[styles.glassCircleSmall, { backgroundColor: banner.accentColor }]} />
+                <View style={[styles.glassCircleLarge, { backgroundColor: banner.accentColor }]} />
+              </View>
+            </View>
+          ))}
+        </ScrollView>
+        
+        {/* Scroll Indicators */}
+        {AD_BANNERS.length > 1 && (
+          <View style={styles.bannerIndicators}>
+            {AD_BANNERS.map((_, index) => (
+                <TouchableOpacity
+                  key={index}
+                  onPress={() => {
+                    const bannerWidth = width - 40;
+                    const bannerSpacing = 16;
+                    scrollViewRef.current?.scrollTo({
+                      x: index * (bannerWidth + bannerSpacing),
+                      animated: true,
+                    });
+                  }}
+                  activeOpacity={0.7}
+                >
+                <View
+                  style={[
+                    styles.bannerDot,
+                    currentIndex === index && styles.bannerDotActive,
+                  ]}
+                />
+              </TouchableOpacity>
+            ))}
           </View>
-        </View>
-      ))}
-    </ScrollView>
-  );
+        )}
+      </View>
+    );
+  };
 
   // Helper: map string to Lucide Icon
   const getCategoryIcon = (iconName: string) => {
@@ -401,6 +526,7 @@ export default function CustomerHomeScreen() {
           (isSelected && item.bgGradient) && { borderWidth: 2, borderColor: "#1E293B" }
         ]}
         onPress={onPress}
+        activeOpacity={0.8}
       >
         <IconComponent
           size={20}
@@ -421,93 +547,478 @@ export default function CustomerHomeScreen() {
     );
   };
 
-  const StationCard = ({ station }: { station: StationSuggestion }) => (
-    <TouchableOpacity
-      style={styles.stationCard}
-      activeOpacity={0.95}
-      onPress={() =>
-        navigation.navigate("station-profile", { stationId: station.id })
-      }
-    >
-      {/* Top Section: Icon | Info | Actions */}
-      <View style={styles.cardHeader}>
-        {/* Left Icon Box */}
-        <View style={styles.iconBox}>
-          <MapPin size={24} color="#7C3AED" />
+  // Animated Category Filter Pill Component
+  const AnimatedCategoryFilterPill = memo(({ category, isSelected, onPress, getCategoryIcon, ICON_MAP }: any) => {
+    const scaleAnim = useRef(new Animated.Value(1)).current;
+    const IconComponent = category.icon && typeof category.icon === 'string' && ICON_MAP[category.icon]
+      ? ICON_MAP[category.icon]
+      : getCategoryIcon(category.name);
+
+    const handlePress = () => {
+      Animated.sequence([
+        Animated.timing(scaleAnim, {
+          toValue: 0.95,
+          duration: 100,
+          useNativeDriver: true,
+        }),
+        Animated.timing(scaleAnim, {
+          toValue: 1,
+          duration: 100,
+          useNativeDriver: true,
+        }),
+      ]).start();
+      onPress();
+    };
+
+    return (
+      <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
+        <TouchableOpacity
+          style={[
+            styles.categoryFilterPill,
+            isSelected && styles.categoryFilterPillSelected,
+            category.bgGradient && !isSelected && { backgroundColor: category.bgGradient },
+            isSelected && category.bgGradient && { borderWidth: 2, borderColor: "#7C3AED" }
+          ]}
+          onPress={handlePress}
+          activeOpacity={0.8}
+        >
+          <IconComponent
+            size={18}
+            color={(isSelected || (category.bgGradient && !isSelected)) ? "#FFFFFF" : "#64748B"}
+            strokeWidth={2}
+          />
+          <Text
+            style={[
+              styles.categoryFilterText,
+              (isSelected || (category.bgGradient && !isSelected)) && { color: "#FFFFFF" }
+            ]}
+          >
+            {category.name}
+          </Text>
+        </TouchableOpacity>
+      </Animated.View>
+    );
+  });
+
+  // Animated All Filter Pill Component
+  const AnimatedAllFilterPill = memo(({ isSelected, onPress }: any) => {
+    const scaleAnim = useRef(new Animated.Value(1)).current;
+
+    const handlePress = () => {
+      Animated.sequence([
+        Animated.timing(scaleAnim, {
+          toValue: 0.95,
+          duration: 100,
+          useNativeDriver: true,
+        }),
+        Animated.timing(scaleAnim, {
+          toValue: 1,
+          duration: 100,
+          useNativeDriver: true,
+        }),
+      ]).start();
+      onPress();
+    };
+
+    return (
+      <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
+        <TouchableOpacity
+          style={[
+            styles.categoryFilterPill,
+            styles.categoryFilterPillAll,
+            isSelected && styles.categoryFilterPillSelected,
+          ]}
+          onPress={handlePress}
+          activeOpacity={0.8}
+        >
+          <Grid size={18} color={isSelected ? "#FFFFFF" : "#64748B"} strokeWidth={2} />
+          <Text
+            style={[
+              styles.categoryFilterText,
+              isSelected && { color: "#FFFFFF" }
+            ]}
+          >
+            All
+          </Text>
+        </TouchableOpacity>
+      </Animated.View>
+    );
+  });
+
+  // Professional Skeleton Loader Component - Matches exact StationCard layout
+  const SkeletonCard = () => {
+    const shimmerAnim = useRef(new Animated.Value(0)).current;
+
+    useEffect(() => {
+      Animated.loop(
+        Animated.timing(shimmerAnim, {
+          toValue: 1,
+          duration: 1500,
+          easing: Easing.linear,
+          useNativeDriver: true,
+        })
+      ).start();
+    }, []);
+
+    // Smooth shimmer effect with gradient-like animation
+    const shimmerTranslateX = shimmerAnim.interpolate({
+      inputRange: [0, 1],
+      outputRange: [-200, 200],
+    });
+
+    const shimmerOpacity = shimmerAnim.interpolate({
+      inputRange: [0, 0.3, 0.5, 0.7, 1],
+      outputRange: [0.3, 0.6, 0.9, 0.6, 0.3],
+    });
+
+    return (
+      <View style={styles.stationCard}>
+        {/* Top Section: Icon | Info | Actions - Exact match */}
+        <View style={styles.cardHeader}>
+          {/* Left Icon Box - 60x60 */}
+          <View style={[styles.iconBox, styles.skeletonBox]}>
+            <Animated.View
+              style={[
+                styles.shimmerOverlay,
+                {
+                  transform: [{ translateX: shimmerTranslateX }],
+                  opacity: shimmerOpacity,
+                },
+              ]}
+            />
+          </View>
+          
+          {/* Middle Info */}
+          <View style={styles.cardInfo}>
+            {/* Title Row */}
+            <View style={styles.cardTitleRow}>
+              <View style={styles.skeletonLineContainer}>
+                <View style={[styles.skeletonLine, styles.skeletonTitle]} />
+                <Animated.View
+                  style={[
+                    styles.shimmerOverlay,
+                    {
+                      transform: [{ translateX: shimmerTranslateX }],
+                      opacity: shimmerOpacity,
+                    },
+                  ]}
+                />
+              </View>
+            </View>
+            
+            {/* Badge Row */}
+            <View style={styles.badgeRow}>
+              <View style={[styles.skeletonBadge, styles.skeletonCategoryBadge]}>
+                <Animated.View
+                  style={[
+                    styles.shimmerOverlay,
+                    {
+                      transform: [{ translateX: shimmerTranslateX }],
+                      opacity: shimmerOpacity,
+                    },
+                  ]}
+                />
+              </View>
+              <View style={[styles.skeletonBadge, styles.skeletonOpenBadge]}>
+                <Animated.View
+                  style={[
+                    styles.shimmerOverlay,
+                    {
+                      transform: [{ translateX: shimmerTranslateX }],
+                      opacity: shimmerOpacity,
+                    },
+                  ]}
+                />
+              </View>
+            </View>
+          </View>
+
+          {/* Right Actions - Navigation Button */}
+          <View style={styles.cardActions}>
+            <View style={[styles.actionBtnNav, styles.skeletonButton]}>
+              <Animated.View
+                style={[
+                  styles.shimmerOverlay,
+                  {
+                    transform: [{ translateX: shimmerTranslateX }],
+                    opacity: shimmerOpacity,
+                  },
+                ]}
+              />
+            </View>
+          </View>
         </View>
 
-        {/* Middle Info */}
-        <View style={styles.cardInfo}>
-          <Text style={styles.cardTitle}>{station.name}</Text>
-          {station.openNow ? (
-            <View style={styles.openBadge}>
-              <View style={styles.openDot} />
-              <Text style={styles.openText}>Open Now</Text>
+        {/* Bottom Metrics Section - Exact match with 3 columns */}
+        <View style={styles.metricsContainer}>
+          {/* Distance Column */}
+          <View style={styles.metricCol}>
+            <View style={[styles.metricIconBoxDistance, styles.skeletonMetricIcon]}>
+              <Animated.View
+                style={[
+                  styles.shimmerOverlay,
+                  {
+                    transform: [{ translateX: shimmerTranslateX }],
+                    opacity: shimmerOpacity,
+                  },
+                ]}
+              />
             </View>
-          ) : (
-            <View style={[styles.openBadge, styles.closedBadges]}>
-              <View style={[styles.openDot, { backgroundColor: "#EF4444" }]} />
-              <Text style={[styles.openText, { color: "#EF4444" }]}>
-                Closed
-              </Text>
+            <View>
+              <View style={styles.skeletonLineContainer}>
+                <View style={[styles.skeletonLine, styles.skeletonMetricValue]} />
+                <Animated.View
+                  style={[
+                    styles.shimmerOverlay,
+                    {
+                      transform: [{ translateX: shimmerTranslateX }],
+                      opacity: shimmerOpacity,
+                    },
+                  ]}
+                />
+              </View>
+              <View style={styles.skeletonLineContainer}>
+                <View style={[styles.skeletonLine, styles.skeletonMetricLabel]} />
+                <Animated.View
+                  style={[
+                    styles.shimmerOverlay,
+                    {
+                      transform: [{ translateX: shimmerTranslateX }],
+                      opacity: shimmerOpacity,
+                    },
+                  ]}
+                />
+              </View>
             </View>
-          )}
-        </View>
+          </View>
 
-        {/* Right Actions */}
-        <View style={styles.cardActions}>
+          <View style={styles.vertLine} />
 
-          <TouchableOpacity style={styles.actionBtnNav}>
-            <Navigation size={18} color="#FFFFFF" fill="#FFFFFF" />
-          </TouchableOpacity>
+          {/* Duration Column */}
+          <View style={styles.metricCol}>
+            <View style={[styles.metricIconBoxDuration, styles.skeletonMetricIcon]}>
+              <Animated.View
+                style={[
+                  styles.shimmerOverlay,
+                  {
+                    transform: [{ translateX: shimmerTranslateX }],
+                    opacity: shimmerOpacity,
+                  },
+                ]}
+              />
+            </View>
+            <View>
+              <View style={styles.skeletonLineContainer}>
+                <View style={[styles.skeletonLine, styles.skeletonMetricValue]} />
+                <Animated.View
+                  style={[
+                    styles.shimmerOverlay,
+                    {
+                      transform: [{ translateX: shimmerTranslateX }],
+                      opacity: shimmerOpacity,
+                    },
+                  ]}
+                />
+              </View>
+              <View style={styles.skeletonLineContainer}>
+                <View style={[styles.skeletonLine, styles.skeletonMetricLabel]} />
+                <Animated.View
+                  style={[
+                    styles.shimmerOverlay,
+                    {
+                      transform: [{ translateX: shimmerTranslateX }],
+                      opacity: shimmerOpacity,
+                    },
+                  ]}
+                />
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.vertLine} />
+
+          {/* Rating Column */}
+          <View style={styles.metricCol}>
+            <View style={[styles.metricIconBoxRating, styles.skeletonMetricIcon]}>
+              <Animated.View
+                style={[
+                  styles.shimmerOverlay,
+                  {
+                    transform: [{ translateX: shimmerTranslateX }],
+                    opacity: shimmerOpacity,
+                  },
+                ]}
+              />
+            </View>
+            <View>
+              <View style={styles.skeletonLineContainer}>
+                <View style={[styles.skeletonLine, styles.skeletonMetricValue]} />
+                <Animated.View
+                  style={[
+                    styles.shimmerOverlay,
+                    {
+                      transform: [{ translateX: shimmerTranslateX }],
+                      opacity: shimmerOpacity,
+                    },
+                  ]}
+                />
+              </View>
+              <View style={styles.skeletonLineContainer}>
+                <View style={[styles.skeletonLine, styles.skeletonMetricLabel]} />
+                <Animated.View
+                  style={[
+                    styles.shimmerOverlay,
+                    {
+                      transform: [{ translateX: shimmerTranslateX }],
+                      opacity: shimmerOpacity,
+                    },
+                  ]}
+                />
+              </View>
+            </View>
+          </View>
         </View>
       </View>
+    );
+  };
 
-      {/* Bottom Metrics Section */}
-      <View style={styles.metricsContainer}>
-        {/* Rating Column */}
-        <View style={styles.metricCol}>
-          <View style={styles.metricIconBoxRating}>
-            <Star size={14} color="#F59E0B" fill="#F59E0B" />
+  const StationCard = ({ station }: { station: StationSuggestion }) => {
+    return (
+      <TouchableOpacity
+        style={styles.stationCard}
+        activeOpacity={0.95}
+        onPress={() =>
+          navigation.navigate("station-profile", { stationId: station.id })
+        }
+      >
+        {/* Top Section: Icon | Info | Actions */}
+        <View style={styles.cardHeader}>
+          {/* Left Icon Box */}
+          <View style={styles.iconBox}>
+            <MapPin size={28} color="#7C3AED" strokeWidth={2.5} />
           </View>
-          <View>
-            <Text style={styles.metricValue}>{station.rating || "New"}</Text>
-            <Text style={styles.metricLabel}>{station.reviews || 0} reviews</Text>
+
+          {/* Middle Info */}
+          <View style={styles.cardInfo}>
+            <View style={styles.cardTitleRow}>
+              <Text style={styles.cardTitle} numberOfLines={1}>{station.name}</Text>
+            </View>
+            
+            <View style={styles.badgeRow}>
+              {station.category && (
+                <View style={styles.categoryBadge}>
+                  <Text style={styles.categoryText}>{station.category}</Text>
+                </View>
+              )}
+              {station.openNow ? (
+                <View style={styles.openBadge}>
+                  <View style={styles.openDot} />
+                  <Text style={styles.openText}>Open Now</Text>
+                </View>
+              ) : (
+                <View style={[styles.openBadge, styles.closedBadges]}>
+                  <View style={[styles.openDot, { backgroundColor: "#EF4444" }]} />
+                  <Text style={[styles.openText, { color: "#EF4444" }]}>
+                    Closed
+                  </Text>
+                </View>
+              )}
+            </View>
+          </View>
+
+          {/* Right Actions */}
+          <View style={styles.cardActions}>
+            <TouchableOpacity 
+              style={styles.actionBtnNav}
+              onPress={(e) => {
+                e.stopPropagation();
+                if (station.location?.geo?.coordinates) {
+                  const [lng, lat] = station.location.geo.coordinates;
+                  navigation.navigate("navigation-screen", {
+                    destination: { latitude: lat, longitude: lng },
+                    destinationName: station.name
+                  });
+                }
+              }}
+            >
+              <Navigation size={20} color="#FFFFFF" fill="#FFFFFF" />
+            </TouchableOpacity>
           </View>
         </View>
 
-        <View style={styles.vertLine} />
-
-        {/* Distance Column */}
-        <View style={styles.metricCol}>
-          <View style={styles.metricIconBoxDistance}>
-            <MapPin size={14} color="#7C3AED" />
+        {/* Bottom Metrics Section */}
+        <View style={styles.metricsContainer}>
+          {/* Distance Column */}
+          <View style={styles.metricCol}>
+            <View style={styles.metricIconBoxDistance}>
+              <MapPin size={16} color="#7C3AED" />
+            </View>
+            <View>
+              <Text style={styles.metricValue}>{station.distance || "-"}</Text>
+              <Text style={styles.metricLabel}>Distance</Text>
+            </View>
           </View>
-          <View>
-            <Text style={styles.metricValue}>{station.distance || "-"}</Text>
-            <Text style={styles.metricLabel}>Distance</Text>
+
+          <View style={styles.vertLine} />
+
+          {/* Duration Column */}
+          <View style={styles.metricCol}>
+            <View style={styles.metricIconBoxDuration}>
+              <Clock size={16} color="#06B6D4" />
+            </View>
+            <View>
+              <Text style={styles.metricValue}>{station.time || "-"}</Text>
+              <Text style={styles.metricLabel}>Duration</Text>
+            </View>
+          </View>
+
+          <View style={styles.vertLine} />
+
+          {/* Rating Column */}
+          <View style={styles.metricCol}>
+            <View style={styles.metricIconBoxRating}>
+              <Star size={16} color="#F59E0B" fill="#F59E0B" />
+            </View>
+            <View>
+              <Text style={styles.metricValue}>{station.rating || "New"}</Text>
+              <Text style={styles.metricLabel}>{station.reviews || 0} reviews</Text>
+            </View>
           </View>
         </View>
+      </TouchableOpacity>
+    );
+  };
 
-        <View style={styles.vertLine} />
+  const rotate = rotateAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg'],
+  });
 
-        {/* Duration Column */}
-        <View style={styles.metricCol}>
-          <View style={styles.metricIconBoxDuration}>
-            <Clock size={14} color="#06B6D4" />
-          </View>
-          <View>
-            <Text style={styles.metricValue}>{station.time || "-"}</Text>
-            <Text style={styles.metricLabel}>Duration</Text>
-          </View>
-        </View>
-      </View>
-    </TouchableOpacity>
-  );
+  // Show skeleton loader instead of spinner
+  // if (!hasInitiallyLoaded || (isLoading && stations.length === 0)) {
+  //   return (
+  //     <View style={styles.initialLoadingContainer}>
+  //       <StatusBar barStyle="light-content" backgroundColor="#FFFFFF" />
+  //       <View style={styles.loadingCard}>
+  //         <Animated.View 
+  //           style={[
+  //             styles.loaderContainer,
+  //             { transform: [{ rotate }] }
+  //           ]}
+  //         >
+  //           <View style={styles.loaderCircle} />
+  //         </Animated.View>
+  //         <Text style={styles.loadingText}>Loading</Text>
+  //       </View>
+  //     </View>
+  //   );
+  // }
 
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
+
+      {/* No overlay - skeleton loaders show in place */}
 
       {/* Modern Gradient Header */}
       <LinearGradient
@@ -521,12 +1032,12 @@ export default function CustomerHomeScreen() {
             style={styles.locationSelector}
             onPress={() => navigation.navigate("location-select")}
           >
-            <View style={[styles.locationIconBg, { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
-              <MapPin size={20} color="#FFFFFF" />
+            <View style={styles.locationIconBg}>
+              <MapPin size={22} color="#FFFFFF" />
             </View>
             <View>
-              <Text style={[styles.locationLabel, { color: 'rgba(255,255,255,0.8)' }]}>{locationLabel}</Text>
-              <Text style={[styles.locationValue, { color: '#FFFFFF' }]} numberOfLines={1}>
+              <Text style={styles.locationLabel}>{locationLabel}</Text>
+              <Text style={styles.locationValue} numberOfLines={1}>
                 {locationName}
               </Text>
             </View>
@@ -536,25 +1047,24 @@ export default function CustomerHomeScreen() {
         <View style={styles.headerRight}>
 
           <TouchableOpacity
-            style={[styles.profileButton, { backgroundColor: 'rgba(255,255,255,0.2)' }]}
+            style={styles.profileButton}
             onPress={() => navigation.navigate("profile")}
           >
-            <User size={20} color="#FFFFFF" />
+            <User size={22} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
       </LinearGradient>
 
       {/* Search Bar - Fixed at top */}
-      <View style={[styles.searchContainer, { zIndex: 20 }]}>
-        <View style={styles.searchBar}>
-          <SearchIcon size={20} color="#94A3B8" />
-          <TouchableOpacity
-            style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}
-            onPress={() => navigation.navigate("search-screen")}
-          >
-            <Text style={{ color: "#94A3B8", fontSize: 14 }}>Search for store, products...</Text>
-          </TouchableOpacity>
-        </View>
+      <View style={styles.searchWrapper}>
+        <TouchableOpacity
+          style={styles.searchBar}
+          activeOpacity={0.95}
+          onPress={() => navigation.navigate("search-screen")}
+        >
+          <SearchIcon size={22} color="#7C3AED" />
+          <Text style={styles.searchPlaceholder}>Search for store, products...</Text>
+        </TouchableOpacity>
       </View>
 
       <ScrollView
@@ -565,6 +1075,52 @@ export default function CustomerHomeScreen() {
           [{ nativeEvent: { contentOffset: { y: scrollY } } }],
           { useNativeDriver: false }
         )}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={async () => {
+              setRefreshing(true);
+              // Refresh stores
+              if (coordinates) {
+                setIsStationLoading(true);
+                try {
+                  const nearby = await storeService.getNearestStores({
+                    lat: coordinates.lat,
+                    lng: coordinates.lng,
+                    radius: 10000,
+                    limit: 20
+                  });
+
+                  const mapped: StationSuggestion[] = nearby.map(s => ({
+                    id: s._id,
+                    name: s.name,
+                    location: s.location,
+                    distance: s._distanceText || "Nearby",
+                    time: s._durationText,
+                    rating: 4.5,
+                    reviews: 0,
+                    openNow: s.status === "active",
+                    address: s.location?.address || (s as any).address,
+                    category: s.category,
+                    description: s.description,
+                    verified: s.verified,
+                    status: s.status,
+                    categoryId: (s as any).categoryId || s.category
+                  }));
+                  setStations(mapped);
+                } catch (err) {
+                  console.error("Failed to refresh stations:", err);
+                } finally {
+                  setIsStationLoading(false);
+                }
+              }
+              setRefreshing(false);
+            }}
+            colors={["#7C3AED"]}
+            tintColor="#7C3AED"
+            progressBackgroundColor="#FFFFFF"
+          />
+        }
       >
         {/* Ad Banner - Always visible or potentially hidden when search is active? User said "not on other place". 
             Usually dashboard keeps its layout. If search is overlay, body stays. */}
@@ -573,26 +1129,142 @@ export default function CustomerHomeScreen() {
         {/* Nearby Stores Section */}
         <View style={styles.stationsGrid}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Nearby Stores</Text>
+            <View style={styles.sectionTitleContainer}>
+              <Text style={styles.sectionTitle}>Nearby Stores</Text>
+              {(() => {
+                const filteredStations = selectedCategories.length > 0
+                  ? stations.filter(station => {
+                      const stationCategoryId = (station as any).categoryId;
+                      return selectedCategories.some(catId => 
+                        stationCategoryId === catId || 
+                        station.category === categories.find(c => c._id === catId)?.name
+                      );
+                    })
+                  : stations;
+                return selectedCategories.length > 0 && filteredStations.length > 0 ? (
+                  <View style={styles.storeCountBadge}>
+                    <Text style={styles.storeCountText}>{filteredStations.length}</Text>
+                  </View>
+                ) : null;
+              })()}
+            </View>
             <TouchableOpacity style={styles.seeAllButton} onPress={() => navigation.navigate("map-location", { mode: 'view' })}>
               <Text style={styles.seeAllText}>View on Map</Text>
               <Map size={16} color="#7C3AED" />
             </TouchableOpacity>
           </View>
 
-          {isStationLoading ? (
-            <ActivityIndicator size="large" color="#7C3AED" style={{ marginTop: 20 }} />
-          ) : stations.length > 0 ? (
-            stations.map((station) => (
-              <StationCard key={station.id} station={station} />
-            ))
-          ) : (
-            <View style={styles.emptyState}>
-              <Text style={styles.emptyStateText}>
-                No stores found nearby.
-              </Text>
+          {/* Category Filter */}
+          {categories.length > 0 && (
+            <View style={styles.categoryFilterContainer}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.categoryFilterScroll}
+                bounces={false}
+              >
+                {/* All Option */}
+                <AnimatedAllFilterPill
+                  isSelected={selectedCategories.length === 0}
+                  onPress={() => setSelectedCategories([])}
+                />
+
+                {categories.map((category) => {
+                  const isSelected = selectedCategories.includes(category._id);
+                  return (
+                    <AnimatedCategoryFilterPill
+                      key={category._id}
+                      category={category}
+                      isSelected={isSelected}
+                      onPress={() => {
+                        if (isSelected) {
+                          setSelectedCategories(selectedCategories.filter(id => id !== category._id));
+                        } else {
+                          setSelectedCategories([...selectedCategories, category._id]);
+                        }
+                      }}
+                      getCategoryIcon={getCategoryIcon}
+                      ICON_MAP={ICON_MAP}
+                    />
+                  );
+                })}
+                {selectedCategories.length > 0 && (
+                  <TouchableOpacity
+                    style={styles.clearFilterButton}
+                    onPress={() => setSelectedCategories([])}
+                    activeOpacity={0.8}
+                  >
+                    <X size={16} color="#7C3AED" />
+                    <Text style={styles.clearFilterText}>Clear</Text>
+                    <View style={styles.filterBadge}>
+                      <Text style={styles.filterBadgeText}>{selectedCategories.length}</Text>
+                    </View>
+                  </TouchableOpacity>
+                )}
+              </ScrollView>
             </View>
           )}
+
+          {isStationLoading ? (
+            // Show skeleton loaders while loading
+            [1, 2, 3].map((i) => <SkeletonCard key={i} />)
+          ) : (() => {
+            // Filter stations based on selected categories
+            const filteredStations = selectedCategories.length > 0
+              ? stations.filter(station => {
+                  const stationCategoryId = (station as any).categoryId;
+                  return selectedCategories.some(catId => 
+                    stationCategoryId === catId || 
+                    station.category === categories.find(c => c._id === catId)?.name
+                  );
+                })
+              : stations;
+
+            if (filteredStations.length > 0) {
+              return filteredStations.map((station) => (
+                <StationCard key={station.id} station={station} />
+              ));
+            } else if (stations.length > 0) {
+              return (
+                <View style={styles.emptyState}>
+                  <View style={styles.emptyStateIconContainer}>
+                    <FilterX size={64} color="#7C3AED" strokeWidth={1.5} />
+                  </View>
+                  <Text style={styles.emptyStateTitle}>No matches found</Text>
+                  <Text style={styles.emptyStateText}>
+                    Try adjusting your category filters to see more stores.
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.emptyStateButton}
+                    onPress={() => setSelectedCategories([])}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={styles.emptyStateButtonText}>Clear Filters</Text>
+                  </TouchableOpacity>
+                </View>
+              );
+            } else {
+              return (
+                <View style={styles.emptyState}>
+                  <View style={styles.emptyStateIconContainer}>
+                    <Store size={64} color="#7C3AED" strokeWidth={1.5} />
+                  </View>
+                  <Text style={styles.emptyStateTitle}>No stores nearby</Text>
+                  <Text style={styles.emptyStateText}>
+                    We couldn't find any stores in your area. Try changing your location or check back later.
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.emptyStateButton}
+                    onPress={() => navigation.navigate("location-select")}
+                    activeOpacity={0.8}
+                  >
+                    <MapPin size={18} color="#FFFFFF" />
+                    <Text style={styles.emptyStateButtonText}>Change Location</Text>
+                  </TouchableOpacity>
+                </View>
+              );
+            }
+          })()}
         </View>
       </ScrollView>
 

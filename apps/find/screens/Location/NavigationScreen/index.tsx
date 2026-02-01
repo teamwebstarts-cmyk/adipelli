@@ -1,8 +1,8 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Dimensions, ActivityIndicator, Alert, StatusBar, Platform, Modal } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Dimensions, ActivityIndicator, Alert, StatusBar, Platform, Modal, SafeAreaView } from 'react-native';
 import MapView, { Marker, Polyline, PROVIDER_DEFAULT, PROVIDER_GOOGLE } from 'react-native-maps';
 import { useRoute, useNavigation } from '@react-navigation/native';
-import { Ionicons, FontAwesome5, MaterialCommunityIcons, MaterialIcons } from '@expo/vector-icons';
+import { Ionicons, FontAwesome5, MaterialCommunityIcons, MaterialIcons, Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Location from 'expo-location';
 
@@ -286,36 +286,77 @@ const NavigationScreen = () => {
 
     const renderTopBar = () => {
         if (!isNavigating) return (
-            <View style={styles.header}>
-                <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-                    <Ionicons name="arrow-back" size={24} color="#1E293B" />
-                </TouchableOpacity>
-                <View style={{ flex: 1 }}>
-                    <Text style={styles.headerTitle} numberOfLines={1}>To {destination?.name}</Text>
-                    <Text style={styles.headerSubtitle}>{distance} • {duration}</Text>
-                </View>
+            <View style={styles.headerWrapper}>
+                <LinearGradient
+                    colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.headerGradient}
+                >
+                    <SafeAreaView edges={['top']} style={styles.safeAreaContent}>
+                        <View style={styles.navBar}>
+                            <TouchableOpacity 
+                                style={styles.backButton} 
+                                onPress={() => navigation.goBack()}
+                                activeOpacity={0.7}
+                            >
+                                <View style={styles.backButtonCircle}>
+                                    <Feather name="arrow-left" size={20} color="#7C3AED" />
+                                </View>
+                            </TouchableOpacity>
+                            <View style={styles.headerTitleContainer}>
+                                <View style={styles.headerIconContainer}>
+                                    <MaterialCommunityIcons name="map-marker" size={20} color="#FFFFFF" />
+                                </View>
+                                <View style={styles.headerTextContainer}>
+                                    <Text style={styles.headerTitle} numberOfLines={1}>
+                                        {destination?.name || 'Destination'}
+                                    </Text>
+                                    <Text style={styles.headerSubtitle}>
+                                        {distance || '0.0 km'} • {duration || '0 min'}
+                                    </Text>
+                                </View>
+                            </View>
+                        </View>
+                    </SafeAreaView>
+                </LinearGradient>
             </View>
         );
 
-        // NAVIGATING MODE TOP BAR
+        // NAVIGATING MODE TOP BAR - Enhanced Design
         return (
-            <View style={styles.navTopContainer}>
-                {/* Primary Green Card -> App Theme Purple */}
-                <View style={styles.navPrimaryCard}>
-                    <View style={styles.navIconBox}>
-                        <MaterialCommunityIcons name="arrow-u-left-top" size={32} color="white" />
+            <SafeAreaView edges={['top']} style={styles.navTopContainer}>
+                <LinearGradient
+                    colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.navPrimaryCard}
+                >
+                    <View style={styles.navCardContent}>
+                        <View style={styles.navIconBox}>
+                            <MaterialCommunityIcons name="arrow-u-left-top" size={24} color="#FFFFFF" />
+                        </View>
+                        <View style={styles.navTextBox}>
+                            <Text style={styles.navInstruction}>Head northwest</Text>
+                            <Text style={styles.navDistanceText}>In 200 m</Text>
+                        </View>
                     </View>
-                    <View style={styles.navTextBox}>
-                        <Text style={styles.navInstruction}>Head northwest</Text>
-                    </View>
-                </View>
+                </LinearGradient>
 
                 {/* Secondary "Then" Card */}
-                <View style={styles.navThenCard}>
-                    <Text style={styles.navThenText}>Then</Text>
-                    <MaterialIcons name="turn-right" size={20} color="white" style={{ marginLeft: 8 }} />
-                </View>
-            </View>
+                <LinearGradient
+                    colors={["#7C3AED", "#6D28D9", "#5B21B6"]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.navThenCard}
+                >
+                    <View style={styles.navThenContent}>
+                        <Text style={styles.navThenText}>Then</Text>
+                        <MaterialIcons name="turn-right" size={16} color="#FFFFFF" style={{ marginLeft: 6 }} />
+                        <Text style={styles.navThenDistance}>Turn right in 500 m</Text>
+                    </View>
+                </LinearGradient>
+            </SafeAreaView>
         );
     };
 
@@ -328,34 +369,45 @@ const NavigationScreen = () => {
                 { key: 'walk', icon: 'walking', label: 'Walk', type: 'fa5' },
             ];
 
-            return (
+                    return (
                 <View style={styles.previewBottomCard}>
-                    {/* Header: Selected Mode (Simple) */}
+                    {/* Header: Selected Mode */}
                     <View style={styles.pbHeader}>
-                        <Text style={styles.pbTitle}>
-                            {selectedMode === 'car' ? 'Vehicle' : 'Walk'}
-                        </Text>
+                        <View>
+                            <Text style={styles.pbTitle}>Route Overview</Text>
+                            <Text style={styles.pbSubtitle}>Choose your travel mode</Text>
+                        </View>
                     </View>
 
-                    {/* Mode Selector */}
+                    {/* Mode Selector - Compact */}
                     <View style={styles.modeSelector}>
                         {modes.map((m: any) => {
                             const isSelected = selectedMode === m.key;
                             return (
                                 <TouchableOpacity
                                     key={m.key}
-                                    style={styles.modeItem}
+                                    style={[styles.modeItem, isSelected && styles.modeItemSelected]}
                                     onPress={() => setSelectedMode(m.key)}
+                                    activeOpacity={0.7}
                                 >
-                                    <View style={styles.modeIconContainer}>
-                                        {m.type === 'ion' && <Ionicons name={m.icon} size={24} color={isSelected ? '#7C3AED' : '#94A3B8'} />}
-                                        {m.type === 'mat' && <MaterialIcons name={m.icon} size={24} color={isSelected ? '#7C3AED' : '#94A3B8'} />}
-                                        {m.type === 'fa5' && <FontAwesome5 name={m.icon} size={20} color={isSelected ? '#7C3AED' : '#94A3B8'} />}
-                                    </View>
-                                    <Text style={[styles.modeTime, isSelected && styles.modeTimeSelected]}>
-                                        {routeInfo[m.key]?.duration || duration || '--'}
-                                    </Text>
-                                    {isSelected && <View style={styles.modeUnderline} />}
+                                    <LinearGradient
+                                        colors={isSelected ? ['#8B5CF6', '#7C3AED'] : ['#F1F5F9', '#FFFFFF']}
+                                        start={{ x: 0, y: 0 }}
+                                        end={{ x: 1, y: 1 }}
+                                        style={styles.modeCard}
+                                    >
+                                        <View style={styles.modeIconContainer}>
+                                            {m.type === 'ion' && <Ionicons name={m.icon} size={22} color={isSelected ? '#FFFFFF' : '#64748B'} />}
+                                            {m.type === 'mat' && <MaterialIcons name={m.icon} size={22} color={isSelected ? '#FFFFFF' : '#64748B'} />}
+                                            {m.type === 'fa5' && <FontAwesome5 name={m.icon} size={20} color={isSelected ? '#FFFFFF' : '#64748B'} />}
+                                        </View>
+                                        <Text style={[styles.modeLabel, isSelected && styles.modeLabelSelected]}>
+                                            {m.label}
+                                        </Text>
+                                        <Text style={[styles.modeTime, isSelected && styles.modeTimeSelected]}>
+                                            {routeInfo[m.key]?.duration || duration || '--'}
+                                        </Text>
+                                    </LinearGradient>
                                 </TouchableOpacity>
                             )
                         })}
@@ -363,16 +415,25 @@ const NavigationScreen = () => {
 
                     <View style={styles.divider} />
 
-                    {/* Summary Info */}
+                    {/* Summary Info - Compact */}
                     <View style={styles.summaryContainer}>
-                        <View style={styles.summaryRow}>
-                            <Text style={styles.summaryTime}>{duration}</Text>
-                            <Text style={styles.summaryDistance}>({distance})</Text>
+                        <View style={styles.summaryCard}>
+                            <View style={styles.summaryIconContainer}>
+                                <MaterialCommunityIcons name="clock-outline" size={20} color="#7C3AED" />
+                            </View>
+                            <View style={styles.summaryInfo}>
+                                <Text style={styles.summaryTime}>{duration}</Text>
+                                <Text style={styles.summaryTag}>Time</Text>
+                            </View>
+                            <View style={styles.summaryDivider} />
+                            <View style={styles.summaryInfo}>
+                                <Text style={styles.summaryDistance}>{distance}</Text>
+                                <Text style={styles.summaryTag}>Distance</Text>
+                            </View>
                         </View>
-                        <Text style={styles.summaryTag}>Fastest route</Text>
                     </View>
 
-                    {/* Action Buttons: Modern Floating Start Button or Preview */}
+                    {/* Action Button - Compact */}
                     <TouchableOpacity
                         style={[styles.startBtn, isPreviewOnly && styles.previewBtn]}
                         onPress={() => {
@@ -385,54 +446,74 @@ const NavigationScreen = () => {
                         activeOpacity={0.8}
                     >
                         <LinearGradient
-                            colors={isPreviewOnly ? ['#64748B', '#475569'] : ['#7C3AED', '#6D28D9']}
+                            colors={isPreviewOnly ? ['#64748B', '#475569'] : ['#8B5CF6', '#7C3AED', '#6D28D9']}
                             style={styles.btnGradient}
-                            start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+                            start={{ x: 0, y: 0 }} 
+                            end={{ x: 1, y: 0 }}
                         >
-                            <FontAwesome5
-                                name={isPreviewOnly ? "map" : "location-arrow"}
-                                size={20}
-                                color="white"
-                                style={{ marginRight: 12 }}
+                            <MaterialCommunityIcons
+                                name={isPreviewOnly ? "map-outline" : "navigation"}
+                                size={18}
+                                color="#FFFFFF"
+                                style={{ marginRight: 10 }}
                             />
                             <Text style={styles.startBtnText}>
                                 {isPreviewOnly ? "Preview Route" : "Start Navigation"}
                             </Text>
+                            <Feather name="arrow-right" size={18} color="#FFFFFF" style={{ marginLeft: 6 }} />
                         </LinearGradient>
                     </TouchableOpacity>
                 </View>
             );
         }
 
-        // NAVIGATING BOTTOM BAR (Dark)
-        // NAVIGATING BOTTOM BAR (Modern Light Theme)
+        // NAVIGATING BOTTOM BAR - Enhanced Design
         return (
             <View style={styles.navBottomBar}>
-                <View style={styles.navBottomRow}>
-                    {/* Stats Section (Left) */}
-                    <View style={styles.navStats}>
-                        <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
-                            <Text style={styles.navTime}>{duration?.split(' ')[0] + ' ' + (duration?.split(' ')[1] || '')}</Text>
-                            <Text style={styles.navEtaLabel}>ETA</Text>
+                <LinearGradient
+                    colors={['#FFFFFF', '#F8FAFC']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 0, y: 1 }}
+                    style={styles.navBottomGradient}
+                >
+                    <View style={styles.navBottomRow}>
+                        {/* Stats Section (Left) */}
+                        <View style={styles.navStats}>
+                            <View style={styles.navStatsCard}>
+                                <MaterialCommunityIcons name="clock-outline" size={18} color="#7C3AED" />
+                                <View style={styles.navStatsText}>
+                                    <Text style={styles.navTime}>{duration?.split(' ')[0] + ' ' + (duration?.split(' ')[1] || '')}</Text>
+                                    <Text style={styles.navEtaLabel}>ETA</Text>
+                                </View>
+                            </View>
+                            <Text style={styles.navDistance}>{distance} remaining</Text>
                         </View>
-                        <Text style={styles.navDistance}>{distance} • Arrival</Text>
-                    </View>
 
-                    {/* Exit Button (Right - Modern Pill) */}
-                    <TouchableOpacity style={styles.navExitBtn} onPress={handleStopNav} activeOpacity={0.8}>
-                        <View style={styles.exitBtnInner}>
-                            <Ionicons name="close" size={20} color="#EF4444" style={{ marginRight: 4 }} />
-                            <Text style={styles.exitBtnText}>Exit</Text>
-                        </View>
-                    </TouchableOpacity>
-                </View>
+                        {/* Exit Button (Right - Compact) */}
+                        <TouchableOpacity 
+                            style={styles.navExitBtn} 
+                            onPress={handleStopNav} 
+                            activeOpacity={0.8}
+                        >
+                            <LinearGradient
+                                colors={['#FEE2E2', '#FECACA']}
+                                start={{ x: 0, y: 0 }}
+                                end={{ x: 1, y: 1 }}
+                                style={styles.exitBtnGradient}
+                            >
+                                <Feather name="x" size={16} color="#EF4444" style={{ marginRight: 4 }} />
+                                <Text style={styles.exitBtnText}>Exit</Text>
+                            </LinearGradient>
+                        </TouchableOpacity>
+                    </View>
+                </LinearGradient>
             </View>
         );
     };
 
     return (
         <View style={styles.container}>
-            <StatusBar barStyle={isNavigating ? "light-content" : "dark-content"} backgroundColor={isNavigating ? "#0F5C3E" : "transparent"} translucent />
+            <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
 
             <MapView
                 ref={mapRef}
@@ -507,7 +588,7 @@ const NavigationScreen = () => {
                     <ActivityIndicator size="large" color="#7C3AED" />
                 </View>
             )}
-            {/* Arrival Modal */}
+            {/* Arrival Modal - Enhanced */}
             <Modal
                 animationType="slide"
                 transparent={true}
@@ -516,33 +597,58 @@ const NavigationScreen = () => {
             >
                 <View style={styles.arrivalOverlay}>
                     <View style={styles.arrivalCard}>
-                        <View style={styles.arrivalIconContainer}>
-                            <MaterialCommunityIcons name="flag-checkered" size={40} color="white" />
-                        </View>
-                        <Text style={styles.arrivalTitle}>You have arrived!</Text>
-                        <Text style={styles.arrivalSub}>You've reached your destination.</Text>
-
-                        <View style={styles.arrivalStatsRow}>
-                            <View style={styles.arrivalStat}>
-                                <Text style={styles.arrivalStatValue}>{duration}</Text>
-                                <Text style={styles.arrivalStatLabel}>Time</Text>
-                            </View>
-                            <View style={styles.verticalDivider} />
-                            <View style={styles.arrivalStat}>
-                                <Text style={styles.arrivalStatValue}>{distance}</Text>
-                                <Text style={styles.arrivalStatLabel}>Distance</Text>
-                            </View>
-                        </View>
-
-                        <TouchableOpacity
-                            style={styles.doneBtn}
-                            onPress={() => {
-                                setHasArrived(false);
-                                navigation.goBack();
-                            }}
+                        <LinearGradient
+                            colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+                            start={{ x: 0, y: 0 }}
+                            end={{ x: 1, y: 1 }}
+                            style={styles.arrivalHeader}
                         >
-                            <Text style={styles.doneBtnText}>Done</Text>
-                        </TouchableOpacity>
+                            <View style={styles.arrivalIconContainer}>
+                                <MaterialCommunityIcons name="flag-checkered" size={48} color="#FFFFFF" />
+                            </View>
+                        </LinearGradient>
+                        
+                        <View style={styles.arrivalContent}>
+                            <Text style={styles.arrivalTitle}>You have arrived!</Text>
+                            <Text style={styles.arrivalSub}>You've reached your destination.</Text>
+
+                            <View style={styles.arrivalStatsRow}>
+                                <View style={styles.arrivalStat}>
+                                    <View style={styles.arrivalStatIcon}>
+                                        <MaterialCommunityIcons name="clock-outline" size={24} color="#7C3AED" />
+                                    </View>
+                                    <Text style={styles.arrivalStatValue}>{duration}</Text>
+                                    <Text style={styles.arrivalStatLabel}>Time</Text>
+                                </View>
+                                <View style={styles.verticalDivider} />
+                                <View style={styles.arrivalStat}>
+                                    <View style={styles.arrivalStatIcon}>
+                                        <MaterialCommunityIcons name="map-marker-distance" size={24} color="#7C3AED" />
+                                    </View>
+                                    <Text style={styles.arrivalStatValue}>{distance}</Text>
+                                    <Text style={styles.arrivalStatLabel}>Distance</Text>
+                                </View>
+                            </View>
+
+                            <TouchableOpacity
+                                style={styles.doneBtn}
+                                onPress={() => {
+                                    setHasArrived(false);
+                                    navigation.goBack();
+                                }}
+                                activeOpacity={0.8}
+                            >
+                                <LinearGradient
+                                    colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+                                    start={{ x: 0, y: 0 }}
+                                    end={{ x: 1, y: 0 }}
+                                    style={styles.doneBtnGradient}
+                                >
+                                    <Text style={styles.doneBtnText}>Done</Text>
+                                    <Feather name="check" size={20} color="#FFFFFF" style={{ marginLeft: 8 }} />
+                                </LinearGradient>
+                            </TouchableOpacity>
+                        </View>
                     </View>
                 </View>
             </Modal>
@@ -556,87 +662,194 @@ const styles = StyleSheet.create({
         backgroundColor: '#F8FAFC',
     },
 
-    // Header
-    header: {
+    // Header - Gradient Design
+    headerWrapper: {
         position: 'absolute',
-        top: 50,
-        left: 16,
-        right: 16,
+        top: Platform.OS === 'ios' ? 0 : 0,
+        left: 0,
+        right: 0,
+        zIndex: 100,
+    },
+    headerGradient: {
+        paddingTop: Platform.OS === 'ios' ? 60 : 50,
+        paddingBottom: 24,
+        paddingHorizontal: 20,
+        borderBottomLeftRadius: 24,
+        borderBottomRightRadius: 24,
+        ...Platform.select({
+            ios: {
+                shadowColor: '#7C3AED',
+                shadowOffset: { width: 0, height: 8 },
+                shadowOpacity: 0.3,
+                shadowRadius: 16,
+            },
+            android: {
+                elevation: 12,
+            },
+        }),
+    },
+    navBar: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: 'white',
-        borderRadius: 12,
-        padding: 12,
-        shadowColor: '#000',
-        elevation: 4,
+        gap: 12,
     },
-    headerTitle: { fontSize: 16, fontWeight: '700', color: '#1E293B', marginBottom: 2 },
-    headerSubtitle: { fontSize: 13, color: '#64748B', fontWeight: '500' },
-    backButton: { marginRight: 12, padding: 4 },
+    backButton: {
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    backButtonCircle: {
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        backgroundColor: '#FFFFFF',
+        justifyContent: 'center',
+        alignItems: 'center',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 4,
+        elevation: 3,
+    },
+    headerTitleContainer: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+    },
+    headerIconContainer: {
+        width: 40,
+        height: 40,
+        borderRadius: 12,
+        backgroundColor: 'rgba(255,255,255,0.25)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.3)',
+    },
+    headerTextContainer: {
+        flex: 1,
+    },
+    headerTitle: {
+        fontSize: 18,
+        fontWeight: '800',
+        color: '#FFFFFF',
+        letterSpacing: -0.3,
+        marginBottom: 2,
+    },
+    headerSubtitle: {
+        fontSize: 12,
+        fontWeight: '500',
+        color: 'rgba(255,255,255,0.9)',
+    },
 
-    // Nav Top Cards
+    // Nav Top Cards - Compact
     navTopContainer: {
         position: 'absolute',
-        top: 40,
+        top: 0,
         left: 16,
         right: 16,
+        zIndex: 100,
     },
     navPrimaryCard: {
-        backgroundColor: '#7C3AED', // App Theme Purple
-        borderRadius: 12,
-        padding: 16,
+        borderRadius: 16,
+        padding: 0,
+        minHeight: 80,
+        shadowColor: '#7C3AED',
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.4,
+        shadowRadius: 16,
+        elevation: 10,
+        overflow: 'hidden',
+    },
+    navCardContent: {
         flexDirection: 'row',
         alignItems: 'center',
-        minHeight: 80,
-        shadowColor: '#000',
-        elevation: 6,
+        padding: 16,
     },
-    navIconBox: { marginRight: 16 },
+    navIconBox: {
+        width: 44,
+        height: 44,
+        borderRadius: 12,
+        backgroundColor: 'rgba(255,255,255,0.2)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginRight: 12,
+    },
     navTextBox: { flex: 1 },
-    navInstruction: { fontSize: 24, fontWeight: 'bold', color: 'white' },
+    navInstruction: {
+        fontSize: 18,
+        fontWeight: '800',
+        color: '#FFFFFF',
+        marginBottom: 2,
+    },
+    navDistanceText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: 'rgba(255,255,255,0.9)',
+    },
 
     navThenCard: {
-        backgroundColor: '#5B21B6', // Darker Purple
-        borderBottomLeftRadius: 12,
-        borderBottomRightRadius: 12,
-        marginHorizontal: 12,
-        marginTop: -4,
-        padding: 12,
-        paddingTop: 16,
+        borderBottomLeftRadius: 14,
+        borderBottomRightRadius: 14,
+        marginHorizontal: 10,
+        marginTop: -3,
+        padding: 0,
+        zIndex: -1,
+        overflow: 'hidden',
+    },
+    navThenContent: {
         flexDirection: 'row',
         alignItems: 'center',
-        zIndex: -1,
+        padding: 10,
+        paddingTop: 12,
     },
-    navThenText: { color: 'white', fontWeight: '600', fontSize: 14 },
+    navThenText: {
+        color: '#FFFFFF',
+        fontWeight: '700',
+        fontSize: 12,
+    },
+    navThenDistance: {
+        color: 'rgba(255,255,255,0.9)',
+        fontWeight: '500',
+        fontSize: 11,
+        marginLeft: 'auto',
+    },
 
     // Bottom Preview
     // Bottom Preview (Redesigned)
-    // Bottom Preview (Redesigned - Light Theme)
+    // Bottom Preview - Compact Design
     previewBottomCard: {
         position: 'absolute',
         bottom: 0,
         left: 0,
         right: 0,
-        backgroundColor: 'white',
+        backgroundColor: '#FFFFFF',
         borderTopLeftRadius: 24,
         borderTopRightRadius: 24,
         padding: 20,
-        paddingBottom: 40,
-        elevation: 10,
-        shadowColor: '#000',
-        shadowOpacity: 0.1,
-        shadowRadius: 10,
+        paddingBottom: Platform.OS === 'ios' ? 34 : 24,
+        elevation: 16,
+        shadowColor: '#7C3AED',
+        shadowOffset: { width: 0, height: -6 },
+        shadowOpacity: 0.15,
+        shadowRadius: 16,
     },
     pbHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: 20,
+        alignItems: 'flex-start',
+        marginBottom: 16,
     },
     pbTitle: {
-        fontSize: 22,
-        fontWeight: 'bold',
-        color: '#1E293B',
+        fontSize: 20,
+        fontWeight: '900',
+        color: '#0F172A',
+        marginBottom: 2,
+    },
+    pbSubtitle: {
+        fontSize: 12,
+        fontWeight: '500',
+        color: '#64748B',
     },
     pbHeaderActions: {
         flexDirection: 'row',
@@ -649,131 +862,209 @@ const styles = StyleSheet.create({
         alignItems: 'center', justifyContent: 'center',
     },
 
-    // Mode Selector
+    // Mode Selector - Compact
     modeSelector: {
         flexDirection: 'row',
-        justifyContent: 'space-between',
-        paddingHorizontal: 8,
+        gap: 10,
         marginBottom: 16,
     },
     modeItem: {
-        alignItems: 'center',
         flex: 1,
     },
+    modeItemSelected: {
+        transform: [{ scale: 1.01 }],
+    },
+    modeCard: {
+        borderRadius: 14,
+        padding: 14,
+        alignItems: 'center',
+        borderWidth: 2,
+        borderColor: 'transparent',
+        shadowColor: '#7C3AED',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.1,
+        shadowRadius: 6,
+        elevation: 3,
+    },
     modeIconContainer: {
-        height: 32,
+        height: 36,
         justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: 6,
+    },
+    modeLabel: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#64748B',
         marginBottom: 4,
     },
+    modeLabelSelected: {
+        color: '#FFFFFF',
+    },
     modeTime: {
-        fontSize: 12,
+        fontSize: 14,
         color: '#94A3B8',
-        fontWeight: '500',
+        fontWeight: '600',
     },
     modeTimeSelected: {
-        color: '#7C3AED', // Primary Purple
-        fontWeight: '700',
-    },
-    modeUnderline: {
-        position: 'absolute',
-        bottom: -16,
-        height: 3,
-        width: '60%',
-        backgroundColor: '#7C3AED',
-        borderTopLeftRadius: 3,
-        borderTopRightRadius: 3,
+        color: '#FFFFFF',
+        fontWeight: '800',
     },
     divider: {
         height: 1,
         backgroundColor: '#E2E8F0',
         marginHorizontal: -20,
-        marginBottom: 20,
+        marginBottom: 16,
         marginTop: 4,
     },
 
-    // Summary
+    // Summary - Compact
     summaryContainer: {
-        marginBottom: 24,
+        marginBottom: 16,
     },
-    summaryRow: {
+    summaryCard: {
         flexDirection: 'row',
-        alignItems: 'baseline',
-        marginBottom: 4,
+        alignItems: 'center',
+        backgroundColor: '#F8FAFC',
+        borderRadius: 14,
+        padding: 12,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+    },
+    summaryIconContainer: {
+        width: 40,
+        height: 40,
+        borderRadius: 10,
+        backgroundColor: '#F3E8FF',
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginRight: 12,
+    },
+    summaryInfo: {
+        flex: 1,
     },
     summaryTime: {
-        fontSize: 28,
-        fontWeight: 'bold',
-        color: '#16A34A', // Green
-        marginRight: 10,
+        fontSize: 20,
+        fontWeight: '900',
+        color: '#7C3AED',
+        marginBottom: 2,
     },
     summaryDistance: {
         fontSize: 18,
-        color: '#64748B',
+        fontWeight: '800',
+        color: '#7C3AED',
+        marginBottom: 2,
     },
     summaryTag: {
-        fontSize: 14,
+        fontSize: 11,
+        fontWeight: '600',
         color: '#64748B',
+        textTransform: 'uppercase',
+        letterSpacing: 0.5,
+    },
+    summaryDivider: {
+        width: 1,
+        height: 36,
+        backgroundColor: '#E2E8F0',
+        marginHorizontal: 12,
     },
 
-    // Actions
+    // Actions - Compact
     startBtn: {
-        height: 56,
-        borderRadius: 28,
+        height: 50,
+        borderRadius: 16,
         overflow: 'hidden',
-        marginTop: 10,
-        elevation: 8,
+        marginTop: 8,
+        elevation: 6,
         shadowColor: '#7C3AED',
-        shadowOffset: { width: 0, height: 4 },
+        shadowOffset: { width: 0, height: 3 },
         shadowOpacity: 0.3,
-        shadowRadius: 8,
+        shadowRadius: 6,
     },
     previewBtn: {
         shadowColor: '#64748B',
     },
     btnGradient: { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
-    startBtnText: { color: 'white', fontWeight: 'bold', fontSize: 18, letterSpacing: 0.5 },
+    startBtnText: { color: 'white', fontWeight: '800', fontSize: 16, letterSpacing: 0.3 },
 
     // Nav Bottom Bar
-    // Nav Bottom Bar (Light Theme)
+    // Nav Bottom Bar - Enhanced
     navBottomBar: {
         position: 'absolute',
         bottom: 0,
         left: 0,
         right: 0,
-        backgroundColor: 'white',
-        padding: 16,
-        paddingBottom: 30,
-        borderTopLeftRadius: 16,
-        borderTopRightRadius: 16,
-        shadowColor: '#000',
-        shadowOpacity: 0.1,
-        shadowRadius: 10,
-        elevation: 10,
+        borderTopLeftRadius: 24,
+        borderTopRightRadius: 24,
+        overflow: 'hidden',
+        shadowColor: '#7C3AED',
+        shadowOffset: { width: 0, height: -8 },
+        shadowOpacity: 0.15,
+        shadowRadius: 20,
+        elevation: 16,
     },
-    navBottomRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    navExitBtn: {
-        height: 44,
-        paddingHorizontal: 20,
-        borderRadius: 22,
-        backgroundColor: '#FEE2E2', // Light Red
-        justifyContent: 'center',
-        alignItems: 'center',
-        borderWidth: 1,
-        borderColor: '#FECaca',
+    navBottomGradient: {
+        padding: 20,
+        paddingBottom: Platform.OS === 'ios' ? 30 : 24,
     },
-    exitBtnInner: {
+    navBottomRow: {
         flexDirection: 'row',
         alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    navStats: {
+        flex: 1,
+        marginRight: 12,
+    },
+    navStatsCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#F3E8FF',
+        borderRadius: 10,
+        padding: 10,
+        marginBottom: 6,
+    },
+    navStatsText: {
+        marginLeft: 10,
+    },
+    navTime: {
+        fontSize: 20,
+        color: '#7C3AED',
+        fontWeight: '900',
+        marginRight: 4,
+    },
+    navEtaLabel: {
+        fontSize: 11,
+        color: '#64748B',
+        fontWeight: '600',
+        textTransform: 'uppercase',
+        letterSpacing: 0.5,
+    },
+    navDistance: {
+        fontSize: 12,
+        color: '#64748B',
+        fontWeight: '600',
+    },
+    navExitBtn: {
+        borderRadius: 12,
+        overflow: 'hidden',
+        shadowColor: '#EF4444',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.2,
+        shadowRadius: 6,
+        elevation: 3,
+    },
+    exitBtnGradient: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 16,
+        paddingVertical: 10,
     },
     exitBtnText: {
         color: '#EF4444',
-        fontWeight: '700',
-        fontSize: 15,
+        fontWeight: '800',
+        fontSize: 14,
     },
-    navStats: { alignItems: 'flex-start', flex: 1 },
-    navTime: { fontSize: 26, color: '#16A34A', fontWeight: '800', marginRight: 6 },
-    navEtaLabel: { fontSize: 13, color: '#64748B', fontWeight: '600' },
-    navDistance: { fontSize: 15, color: '#64748B', marginTop: 2, fontWeight: '500' },
     navOptionsBtn: { display: 'none' },
 
     // Controls - Right
@@ -816,53 +1107,123 @@ const styles = StyleSheet.create({
 
     loadingOverlay: { ...StyleSheet.absoluteFillObject, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.7)' },
 
-    // Arrival Modal
+    // Arrival Modal - Enhanced
     arrivalOverlay: {
         flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.5)',
+        backgroundColor: 'rgba(0,0,0,0.6)',
         justifyContent: 'flex-end',
     },
     arrivalCard: {
-        backgroundColor: 'white',
-        borderTopLeftRadius: 24,
-        borderTopRightRadius: 24,
-        padding: 24,
-        paddingBottom: 40,
+        backgroundColor: '#FFFFFF',
+        borderTopLeftRadius: 32,
+        borderTopRightRadius: 32,
+        overflow: 'hidden',
+        shadowColor: '#7C3AED',
+        shadowOffset: { width: 0, height: -8 },
+        shadowOpacity: 0.3,
+        shadowRadius: 20,
+        elevation: 20,
+    },
+    arrivalHeader: {
+        paddingTop: 40,
+        paddingBottom: 20,
         alignItems: 'center',
+        paddingHorizontal: 24,
     },
     arrivalIconContainer: {
-        width: 80, height: 80,
-        borderRadius: 40,
-        backgroundColor: '#16A34A', // Success Green
-        justifyContent: 'center', alignItems: 'center',
-        marginBottom: 16,
-        marginTop: -64,
-        borderWidth: 6,
-        borderColor: 'white',
+        width: 96,
+        height: 96,
+        borderRadius: 48,
+        backgroundColor: 'rgba(255,255,255,0.25)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        borderWidth: 4,
+        borderColor: '#FFFFFF',
+        marginTop: -48,
     },
-    arrivalTitle: { fontSize: 24, fontWeight: 'bold', color: '#1E293B', marginBottom: 8 },
-    arrivalSub: { fontSize: 16, color: '#64748B', marginBottom: 24, textAlign: 'center' },
+    arrivalContent: {
+        padding: 24,
+        paddingTop: 32,
+        alignItems: 'center',
+    },
+    arrivalTitle: {
+        fontSize: 28,
+        fontWeight: '900',
+        color: '#0F172A',
+        marginBottom: 8,
+    },
+    arrivalSub: {
+        fontSize: 16,
+        color: '#64748B',
+        marginBottom: 32,
+        textAlign: 'center',
+        fontWeight: '500',
+    },
     arrivalStatsRow: {
         flexDirection: 'row',
         width: '100%',
-        justifyContent: 'space-evenly',
+        justifyContent: 'space-around',
         marginBottom: 32,
         backgroundColor: '#F8FAFC',
-        padding: 16,
-        borderRadius: 12,
+        padding: 20,
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
     },
-    arrivalStat: { alignItems: 'center' },
-    arrivalStatValue: { fontSize: 20, fontWeight: 'bold', color: '#1E293B' },
-    arrivalStatLabel: { fontSize: 12, color: '#94A3B8', marginTop: 4 },
-    verticalDivider: { width: 1, backgroundColor: '#E2E8F0' },
+    arrivalStat: {
+        alignItems: 'center',
+        flex: 1,
+    },
+    arrivalStatIcon: {
+        width: 48,
+        height: 48,
+        borderRadius: 12,
+        backgroundColor: '#F3E8FF',
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: 12,
+    },
+    arrivalStatValue: {
+        fontSize: 22,
+        fontWeight: '900',
+        color: '#0F172A',
+        marginBottom: 4,
+    },
+    arrivalStatLabel: {
+        fontSize: 12,
+        color: '#64748B',
+        fontWeight: '600',
+        textTransform: 'uppercase',
+        letterSpacing: 0.5,
+    },
+    verticalDivider: {
+        width: 1,
+        backgroundColor: '#E2E8F0',
+        marginHorizontal: 16,
+    },
     doneBtn: {
         width: '100%',
         height: 56,
-        backgroundColor: '#7C3AED',
-        borderRadius: 28,
-        justifyContent: 'center', alignItems: 'center',
+        borderRadius: 16,
+        overflow: 'hidden',
+        shadowColor: '#7C3AED',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.3,
+        shadowRadius: 8,
+        elevation: 8,
     },
-    doneBtnText: { color: 'white', fontWeight: 'bold', fontSize: 18 },
+    doneBtnGradient: {
+        flex: 1,
+        flexDirection: 'row',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    doneBtnText: {
+        color: '#FFFFFF',
+        fontWeight: '900',
+        fontSize: 18,
+        letterSpacing: 0.5,
+    },
 });
 
 export default NavigationScreen;

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -11,27 +11,58 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import {
   ArrowLeft,
-  Bell,
-  User,
-  Settings,
   Shield,
   Gift,
   HelpCircle,
   Star,
   ChevronRight,
   LogOut,
-  Camera,
-  Crown,
   Heart // For Favorites
 } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import { styles } from "./styles";
 import { session } from '../../services/sessionManager';
 import CustomAlert from '../../components/CustomAlert';
+import { IUser } from '@adipeli/shared-types/src/user';
+
+// Helper function to generate initials from name or email
+const getInitials = (name?: string, email?: string): string => {
+  if (name) {
+    const nameParts = name.trim().split(' ');
+    if (nameParts.length >= 2) {
+      // First letter of first name + first letter of last name
+      return (nameParts[0][0] + nameParts[nameParts.length - 1][0]).toUpperCase();
+    } else if (nameParts.length === 1) {
+      // First two letters of single name
+      return nameParts[0].substring(0, 2).toUpperCase();
+    }
+  }
+  
+  if (email) {
+    // Use first two letters of email (before @)
+    const emailPart = email.split('@')[0];
+    return emailPart.substring(0, 2).toUpperCase();
+  }
+  
+  return 'U'; // Default fallback
+};
+
+// Helper function to get avatar color based on initials
+const getAvatarColor = (initials: string): string => {
+  const colors = [
+    '#8B5CF6', '#7C3AED', '#6D28D9', '#5B21B6',
+    '#EC4899', '#F43F5E', '#EF4444', '#F59E0B',
+    '#10B981', '#06B6D4', '#3B82F6', '#6366F1'
+  ];
+  const index = initials.charCodeAt(0) % colors.length;
+  return colors[index];
+};
 
 const ProfileScreen = () => {
 
   const navigation = useNavigation<any>();
+  const [user, setUser] = useState<IUser | null>(null);
+  const [loading, setLoading] = useState(true);
 
   const [alertConfig, setAlertConfig] = useState<{
     visible: boolean;
@@ -45,6 +76,21 @@ const ProfileScreen = () => {
     message: '',
     type: 'info',
   });
+
+  useEffect(() => {
+    const fetchUserData = async () => {
+      try {
+        const userData = await session.getUser();
+        setUser(userData);
+      } catch (error) {
+        console.warn("Failed to fetch user data", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchUserData();
+  }, []);
 
   const performLogout = async () => {
     try {
@@ -101,10 +147,12 @@ const ProfileScreen = () => {
           <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
             <ArrowLeft size={22} color="#fff" />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Profile</Text>
+          <View style={styles.headerTitleContainer}>
+            <Text style={styles.headerTitle}>Profile</Text>
+          </View>
           <View style={styles.headerRight}>
-
-
+            {/* Spacer to balance layout */}
+            <View style={{ width: 44 }} />
           </View>
         </View>
       </LinearGradient>
@@ -121,22 +169,39 @@ const ProfileScreen = () => {
           <View style={styles.decorCircle2} />
 
           <View style={styles.avatarContainer}>
-            <Image
-              source={{ uri: 'https://i.pravatar.cc/150?img=32' }}
-              style={styles.avatar}
-            />
-            <TouchableOpacity style={styles.editBtn}>
-              <Camera size={14} color="#fff" />
-            </TouchableOpacity>
+            {(() => {
+              if (!user) {
+                // Show default avatar while loading or if no user
+                return (
+                  <View style={[styles.avatar, styles.avatarInitials, { backgroundColor: '#8B5CF6' }]}>
+                    <Text style={styles.avatarInitialsText}>U</Text>
+                  </View>
+                );
+              }
+              
+              const initials = getInitials(user.name, user.email);
+              const avatarColor = getAvatarColor(initials);
+              const hasImage = false; // You can add profile image URL to user object later
+              
+              return hasImage ? (
+                <Image
+                  source={{ uri: 'https://i.pravatar.cc/150?img=32' }}
+                  style={styles.avatar}
+                />
+              ) : (
+                <View style={[styles.avatar, styles.avatarInitials, { backgroundColor: avatarColor }]}>
+                  <Text style={styles.avatarInitialsText}>{initials}</Text>
+                </View>
+              );
+            })()}
           </View>
 
-          <Text style={styles.userName}>Radhika Sharma</Text>
-          <Text style={styles.userPhone}>+91 98765 43210</Text>
-
-          <View style={styles.memberBadge}>
-            <Crown size={14} color="#7C3AED" fill="#7C3AED" />
-            <Text style={styles.memberText}>Gold Member</Text>
-          </View>
+          <Text style={styles.userName}>
+            {user?.name || user?.email?.split('@')[0] || 'User'}
+          </Text>
+          <Text style={styles.userPhone}>
+            {user?.phone || user?.email || 'No contact info'}
+          </Text>
         </View>
 
         {/* Promo Banner */}
@@ -188,7 +253,7 @@ const ProfileScreen = () => {
                         <Text style={styles.menuBadgeText}>{item.badge}</Text>
                       </View>
                     )}
-                    <ChevronRight size={18} color="#CBD5E1" />
+                    <ChevronRight size={20} color="#94A3B8" />
                   </View>
                 </TouchableOpacity>
               );

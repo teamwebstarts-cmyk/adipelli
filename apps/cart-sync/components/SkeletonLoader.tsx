@@ -112,8 +112,8 @@ export const DashboardSkeleton: React.FC = () => {
             <Skeleton width={isSmallScreen ? 80 : 100} height={isSmallScreen ? 12 : 13} borderRadius={4} style={{ marginTop: 4, backgroundColor: 'rgba(255,255,255,0.2)' }} />
           </View>
           <View style={skeletonStyles.headerRight}>
-            <Skeleton width={isSmallScreen ? 36 : 40} height={isSmallScreen ? 36 : 40} borderRadius={20} style={{ backgroundColor: 'rgba(255,255,255,0.25)' }} />
-            <Skeleton width={isSmallScreen ? 36 : 40} height={isSmallScreen ? 36 : 40} borderRadius={20} style={{ marginLeft: isSmallScreen ? 8 : 12, backgroundColor: 'rgba(255,255,255,0.25)' }} />
+            <Skeleton width={50} height={50} borderRadius={16} style={{ backgroundColor: 'rgba(255,255,255,0.25)' }} />
+            <Skeleton width={50} height={50} borderRadius={16} style={{ marginLeft: isSmallScreen ? 8 : 12, backgroundColor: 'rgba(255,255,255,0.25)' }} />
           </View>
         </View>
       </View>
@@ -208,7 +208,7 @@ export const InventorySkeleton: React.FC = () => {
             <Skeleton width={isSmallScreen ? 100 : 120} height={isSmallScreen ? 12 : 13} borderRadius={4} style={{ marginTop: 4, backgroundColor: 'rgba(255,255,255,0.2)' }} />
           </View>
           <View style={skeletonStyles.headerRight}>
-            <Skeleton width={isSmallScreen ? 36 : 40} height={isSmallScreen ? 36 : 40} borderRadius={20} style={{ backgroundColor: 'rgba(255,255,255,0.25)' }} />
+            <Skeleton width={50} height={50} borderRadius={16} style={{ backgroundColor: 'rgba(255,255,255,0.25)' }} />
           </View>
         </View>
       </View>
@@ -294,7 +294,7 @@ export const CartSkeleton: React.FC = () => {
             <Skeleton width={isSmallScreen ? 140 : 180} height={isSmallScreen ? 12 : 13} borderRadius={4} style={{ marginTop: 4, backgroundColor: 'rgba(255,255,255,0.2)' }} />
           </View>
           <View style={skeletonStyles.headerRight}>
-            <Skeleton width={isSmallScreen ? 36 : 40} height={isSmallScreen ? 36 : 40} borderRadius={20} style={{ backgroundColor: 'rgba(255,255,255,0.25)' }} />
+            <Skeleton width={50} height={50} borderRadius={16} style={{ backgroundColor: 'rgba(255,255,255,0.25)' }} />
           </View>
         </View>
       </View>
@@ -382,7 +382,7 @@ export const PurchaseHistorySkeleton: React.FC = () => {
             <Skeleton width={isSmallScreen ? 120 : 140} height={isSmallScreen ? 12 : 13} borderRadius={4} style={{ marginTop: 4, backgroundColor: 'rgba(255,255,255,0.2)' }} />
           </View>
           <View style={skeletonStyles.headerRight}>
-            <Skeleton width={isSmallScreen ? 36 : 40} height={isSmallScreen ? 36 : 40} borderRadius={20} style={{ backgroundColor: 'rgba(255,255,255,0.25)' }} />
+            <Skeleton width={50} height={50} borderRadius={16} style={{ backgroundColor: 'rgba(255,255,255,0.25)' }} />
           </View>
         </View>
       </View>
@@ -463,7 +463,7 @@ export const SettingsSkeleton: React.FC = () => {
         </View>
         <View style={skeletonStyles.headerContent}>
           {/* Back Button */}
-          <Skeleton width={isSmallScreen ? 36 : 40} height={isSmallScreen ? 36 : 40} borderRadius={12} style={{ backgroundColor: 'rgba(255,255,255,0.25)' }} />
+          <Skeleton width={50} height={50} borderRadius={16} style={{ backgroundColor: 'rgba(255,255,255,0.25)' }} />
           
           {/* Center Title and Subtitle */}
           <View style={skeletonStyles.headerCenter}>
@@ -473,7 +473,7 @@ export const SettingsSkeleton: React.FC = () => {
           
           {/* Placeholder for right side */}
           <View style={skeletonStyles.placeholder}>
-            <Skeleton width={isSmallScreen ? 36 : 40} height={isSmallScreen ? 36 : 40} borderRadius={12} style={{ backgroundColor: 'rgba(255,255,255,0.25)' }} />
+            <Skeleton width={50} height={50} borderRadius={16} style={{ backgroundColor: 'rgba(255,255,255,0.25)' }} />
           </View>
         </View>
       </View>
@@ -605,7 +605,7 @@ export const StoreSetupSkeleton: React.FC = () => {
           <View style={[skeletonStyles.headerCircle, { top: -50, right: -30 }]} />
         </View>
         <View style={skeletonStyles.headerContent}>
-          <Skeleton width={40} height={40} borderRadius={12} style={{ backgroundColor: 'rgba(255,255,255,0.25)' }} />
+          <Skeleton width={50} height={50} borderRadius={16} style={{ backgroundColor: 'rgba(255,255,255,0.25)' }} />
           <View style={{ marginLeft: 14, flex: 1 }}>
             <Skeleton width={140} height={24} borderRadius={6} style={{ backgroundColor: 'rgba(255,255,255,0.3)' }} />
             <Skeleton width={200} height={14} borderRadius={4} style={{ marginTop: 6, backgroundColor: 'rgba(255,255,255,0.2)' }} />
@@ -815,7 +815,7 @@ const skeletonStyles = StyleSheet.create({
     marginHorizontal: 12,
   },
   placeholder: {
-    width: isSmallScreen ? 36 : 40,
+    width: 50,
   },
   
   // Stats Section

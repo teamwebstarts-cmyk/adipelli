@@ -12,6 +12,7 @@ import {
   ActivityIndicator,
   RefreshControl,
   Alert,
+  Dimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
@@ -642,6 +643,9 @@ export default function PurchaseHistory() {
   );
 }
 
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const isSmallScreen = SCREEN_WIDTH < 375;
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -650,16 +654,16 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingTop: 50,
-    paddingBottom: 14,
-    paddingHorizontal: 16,
+    paddingBottom: 20,
+    paddingHorizontal: isSmallScreen ? 14 : 18,
     backgroundColor: '#7C3AED',
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
     shadowColor: '#7C3AED',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
-    elevation: 6,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.25,
+    shadowRadius: 16,
+    elevation: 8,
     position: 'relative',
     overflow: 'hidden',
   },
@@ -686,36 +690,41 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   backButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    width: 50,
+    height: 50,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.25)',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.3)',
   },
   headerLeft: {
     flex: 1,
   },
   headerTitle: {
-    fontSize: 22,
+    fontSize: isSmallScreen ? 22 : 26,
     fontWeight: '800',
     color: '#FFFFFF',
-    marginBottom: 3,
-    letterSpacing: -0.5,
+    marginBottom: 4,
+    letterSpacing: -0.6,
   },
   headerSubtitle: {
-    fontSize: 12,
-    color: 'rgba(255, 255, 255, 0.90)',
-    fontWeight: '500',
+    fontSize: isSmallScreen ? 12 : 13,
+    color: 'rgba(255, 255, 255, 0.92)',
+    fontWeight: '600',
+    opacity: 0.95,
   },
   quickActionButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    width: 50,
+    height: 50,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.25)',
     justifyContent: 'center',
     alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.3)',
   },
   content: {
     flex: 1,

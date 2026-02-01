@@ -21,10 +21,14 @@ export const styles = StyleSheet.create({
     shadowRadius: 4,
   },
   backButton: {
-    width: 40,
-    height: 40,
+    width: 50,
+    height: 50,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.25)',
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.3)',
   },
   headerTitle: {
     fontSize: 20,

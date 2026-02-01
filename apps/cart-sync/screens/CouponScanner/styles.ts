@@ -1,6 +1,7 @@
 import { StyleSheet, Dimensions } from 'react-native';
 
 const { width, height } = Dimensions.get('window');
+const isSmallScreen = width < 375;
 
 export const styles = StyleSheet.create({
   container: {
@@ -8,36 +9,70 @@ export const styles = StyleSheet.create({
     backgroundColor: '#000000',
   },
   header: {
+    backgroundColor: '#7C3AED',
+    paddingTop: 50,
+    paddingBottom: isSmallScreen ? 16 : 20,
+    paddingHorizontal: isSmallScreen ? 14 : 18,
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
+    shadowColor: '#7C3AED',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.25,
+    shadowRadius: 16,
+    elevation: 8,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  headerPattern: {
+    position: 'absolute',
+    width: '100%',
+    height: '100%',
+    top: 0,
+    left: 0,
+  },
+  headerCircle: {
+    position: 'absolute',
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  headerContent: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    backgroundColor: '#7C3AED',
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
+    position: 'relative',
+    zIndex: 2,
   },
   backButton: {
     width: 50,
     height: 50,
     borderRadius: 16,
     backgroundColor: 'rgba(255, 255, 255, 0.25)',
-    alignItems: 'center',
     justifyContent: 'center',
+    alignItems: 'center',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.3)',
   },
+  headerCenter: {
+    flex: 1,
+    alignItems: 'center',
+    marginHorizontal: 12,
+  },
   headerTitle: {
-    fontSize: 20,
-    fontWeight: '700',
+    fontSize: isSmallScreen ? 22 : 26,
+    fontWeight: '900',
     color: '#FFFFFF',
-    letterSpacing: 0.3,
+    marginBottom: 4,
+    letterSpacing: -0.6,
+  },
+  headerSubtitle: {
+    fontSize: isSmallScreen ? 12 : 13,
+    color: 'rgba(255, 255, 255, 0.92)',
+    fontWeight: '500',
   },
   placeholder: {
-    width: 40,
+    width: isSmallScreen ? 36 : 40,
   },
   cameraContainer: {
     flex: 1,

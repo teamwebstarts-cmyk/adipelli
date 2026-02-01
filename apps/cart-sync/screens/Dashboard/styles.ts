@@ -73,7 +73,7 @@ export const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: isSmallScreen ? 22 : 26,
-    fontWeight: '800',
+    fontWeight: '900',
     color: '#FFFFFF',
     marginBottom: 4,
     letterSpacing: -0.6,

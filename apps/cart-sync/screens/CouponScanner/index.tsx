@@ -10,11 +10,15 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
+  Dimensions,
 } from 'react-native';
 import { ChevronLeft, Camera as CameraIcon, CheckCircle, XCircle } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import { styles } from './styles';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const isSmallScreen = SCREEN_WIDTH < 375;
 
 interface RedemptionData {
   _id: string;
@@ -177,13 +181,28 @@ const CouponScannerScreen = () => {
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
 
-      {/* Header */}
+      {/* Header - Consistent with Settings/Inventory/Dashboard */}
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-          <ChevronLeft size={28} color="#FFFFFF" strokeWidth={2.5} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Scan Coupon</Text>
-        <View style={styles.placeholder} />
+        {/* Decorative Pattern Circles */}
+        <View style={styles.headerPattern}>
+          <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+          <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+          <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
+        </View>
+        <View style={styles.headerContent}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => navigation.goBack()}
+            activeOpacity={0.7}
+          >
+            <ChevronLeft size={isSmallScreen ? 20 : 24} color="#FFFFFF" strokeWidth={2.5} />
+          </TouchableOpacity>
+          <View style={styles.headerCenter}>
+            <Text style={styles.headerTitle}>Scan Coupon</Text>
+            <Text style={styles.headerSubtitle}>Redeem customer coupons</Text>
+          </View>
+          <View style={styles.placeholder} />
+        </View>
       </View>
 
       {/* Camera View */}

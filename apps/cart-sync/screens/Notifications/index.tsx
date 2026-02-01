@@ -10,6 +10,8 @@ import {
   StatusBar,
   RefreshControl,
   ActivityIndicator,
+  Modal,
+  Pressable,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import {
@@ -21,6 +23,9 @@ import {
   Bell,
   Sparkles,
   Zap,
+  CheckCircle,
+  Clock,
+  ArrowRight,
 } from "lucide-react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { styles } from "./styles";
@@ -50,6 +55,10 @@ const NotificationsScreen = () => {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [selectedNotification, setSelectedNotification] = useState<NotificationItem | null>(null);
+  const [modalVisible, setModalVisible] = useState(false);
+  const modalScale = useRef(new Animated.Value(0)).current;
+  const modalOpacity = useRef(new Animated.Value(0)).current;
   const hasLoadedDataRef = useRef(false);
 
   // Format time ago
@@ -263,6 +272,7 @@ const NotificationsScreen = () => {
   const NotificationCard = ({ item, index }: { item: NotificationItem; index: number }) => {
     const [panX] = useState(new Animated.Value(0));
     const [scaleAnim] = useState(new Animated.Value(0));
+    const [pressAnim] = useState(new Animated.Value(1));
     const IconComponent = getIcon(item.icon);
 
     React.useEffect(() => {
@@ -290,10 +300,44 @@ const NotificationsScreen = () => {
       ]).start(() => dismissNotification(item.id, item.notification));
     };
 
+    const handlePressIn = () => {
+      Animated.spring(pressAnim, {
+        toValue: 0.96,
+        tension: 300,
+        friction: 20,
+        useNativeDriver: true,
+      }).start();
+    };
+
+    const handlePressOut = () => {
+      Animated.spring(pressAnim, {
+        toValue: 1,
+        tension: 300,
+        friction: 20,
+        useNativeDriver: true,
+      }).start();
+    };
+
     const handlePress = () => {
       if (!item.read) {
         handleMarkAsRead(item.id, item.notification);
       }
+      // Show detail modal
+      setSelectedNotification(item);
+      setModalVisible(true);
+      Animated.parallel([
+        Animated.spring(modalScale, {
+          toValue: 1,
+          tension: 50,
+          friction: 7,
+          useNativeDriver: true,
+        }),
+        Animated.timing(modalOpacity, {
+          toValue: 1,
+          duration: 200,
+          useNativeDriver: true,
+        }),
+      ]).start();
     };
 
     // Get gradient colors based on notification type
@@ -312,14 +356,19 @@ const NotificationsScreen = () => {
 
     return (
       <TouchableOpacity
-        activeOpacity={0.7}
+        activeOpacity={1}
         onPress={handlePress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
         style={{ opacity: item.read ? 0.75 : 1 }}
       >
         <Animated.View
           style={[
             {
-              transform: [{ translateX: panX }, { scale: scaleAnim }],
+              transform: [
+                { translateX: panX },
+                { scale: Animated.multiply(scaleAnim, pressAnim) },
+              ],
               opacity: scaleAnim,
             },
           ]}
@@ -382,6 +431,150 @@ const NotificationsScreen = () => {
   };
 
   const unreadCount = notifications.filter((n) => !n.read).length;
+
+  const closeModal = () => {
+    Animated.parallel([
+      Animated.spring(modalScale, {
+        toValue: 0,
+        tension: 50,
+        friction: 7,
+        useNativeDriver: true,
+      }),
+      Animated.timing(modalOpacity, {
+        toValue: 0,
+        duration: 150,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      setModalVisible(false);
+      setSelectedNotification(null);
+    });
+  };
+
+  const NotificationDetailModal = () => {
+    if (!selectedNotification) return null;
+
+    const IconComponent = getIcon(selectedNotification.icon);
+    const getGradientColors = (): [string, string, string] => {
+      if (selectedNotification.icon === "alert") {
+        return selectedNotification.color === "#EF4444" 
+          ? ["#FEF2F2", "#FEE2E2", "#FECACA"] as [string, string, string]
+          : ["#FFFBEB", "#FEF3C7", "#FDE68A"] as [string, string, string];
+      } else if (selectedNotification.icon === "package") {
+        return ["#F5F3FF", "#EDE9FE", "#DDD6FE"] as [string, string, string];
+      } else if (selectedNotification.icon === "trending") {
+        return ["#F0FDF4", "#DCFCE7", "#BBF7D0"] as [string, string, string];
+      }
+      return ["#F5F3FF", "#EDE9FE", "#DDD6FE"] as [string, string, string];
+    };
+
+    return (
+      <Modal
+        visible={modalVisible}
+        transparent
+        animationType="none"
+        onRequestClose={closeModal}
+      >
+        <Pressable style={styles.modalOverlay} onPress={closeModal}>
+          <Animated.View
+            style={[
+              styles.modalContainer,
+              {
+                opacity: modalOpacity,
+                transform: [{ scale: modalScale }],
+              },
+            ]}
+          >
+            <Pressable onPress={(e) => e.stopPropagation()}>
+              <LinearGradient
+                colors={getGradientColors()}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.modalContent}
+              >
+                {/* Close Button */}
+                <TouchableOpacity
+                  style={styles.modalCloseButton}
+                  onPress={closeModal}
+                  activeOpacity={0.7}
+                >
+                  <LinearGradient
+                    colors={['rgba(255, 255, 255, 0.9)', 'rgba(255, 255, 255, 0.7)']}
+                    style={styles.modalCloseButtonBg}
+                  >
+                    <X size={20} color="#6B7280" strokeWidth={2.5} />
+                  </LinearGradient>
+                </TouchableOpacity>
+
+                {/* Icon Section */}
+                <View style={styles.modalIconSection}>
+                  <LinearGradient
+                    colors={[selectedNotification.bgColor, selectedNotification.bgColor]}
+                    style={[styles.modalIconContainer, { borderColor: `${selectedNotification.color}30` }]}
+                  >
+                    <IconComponent size={40} color={selectedNotification.color} strokeWidth={2.5} />
+                  </LinearGradient>
+                  {!selectedNotification.read && (
+                    <View style={[styles.modalUnreadBadge, { backgroundColor: selectedNotification.color }]}>
+                      <Text style={styles.modalUnreadBadgeText}>New</Text>
+                    </View>
+                  )}
+                </View>
+
+                {/* Content Section */}
+                <View style={styles.modalContentSection}>
+                  <Text style={styles.modalTitle}>{selectedNotification.title}</Text>
+                  <Text style={styles.modalMessage}>{selectedNotification.message}</Text>
+
+                  {/* Time Section */}
+                  <View style={styles.modalTimeSection}>
+                    <View style={[styles.modalTimeIcon, { backgroundColor: `${selectedNotification.color}15` }]}>
+                      <Clock size={16} color={selectedNotification.color} strokeWidth={2.5} />
+                    </View>
+                    <Text style={[styles.modalTime, { color: selectedNotification.accentColor }]}>
+                      {selectedNotification.time}
+                    </Text>
+                  </View>
+
+                  {/* Status Badge */}
+                  {selectedNotification.read && (
+                    <View style={styles.modalStatusBadge}>
+                      <CheckCircle size={14} color="#10B981" strokeWidth={2.5} />
+                      <Text style={styles.modalStatusText}>Read</Text>
+                    </View>
+                  )}
+                </View>
+
+                {/* Action Buttons */}
+                <View style={styles.modalActions}>
+                  <TouchableOpacity
+                    style={[styles.modalActionButton, styles.modalActionSecondary]}
+                    onPress={closeModal}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.modalActionSecondaryText}>Close</Text>
+                  </TouchableOpacity>
+                  {!selectedNotification.read && (
+                    <TouchableOpacity
+                      style={[styles.modalActionButton, { backgroundColor: selectedNotification.color }]}
+                      onPress={() => {
+                        handleMarkAsRead(selectedNotification.id, selectedNotification.notification);
+                        closeModal();
+                      }}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={styles.modalActionPrimaryText}>Mark as Read</Text>
+                      <ArrowRight size={16} color="#FFFFFF" strokeWidth={2.5} />
+                    </TouchableOpacity>
+                  )}
+                </View>
+              </LinearGradient>
+            </Pressable>
+          </Animated.View>
+        </Pressable>
+      </Modal>
+    );
+  };
 
   return (
     <View style={styles.container}>
@@ -471,6 +664,9 @@ const NotificationsScreen = () => {
           )}
         </ScrollView>
       )}
+
+      {/* Notification Detail Modal */}
+      <NotificationDetailModal />
     </View>
   );
 };

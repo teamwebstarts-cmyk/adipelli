@@ -76,7 +76,7 @@ export const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: isSmallScreen ? 22 : 26,
-    fontWeight: '800',
+    fontWeight: '900',
     color: '#FFFFFF',
     marginBottom: 4,
     letterSpacing: -0.6,
@@ -1092,10 +1092,10 @@ export const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.1)',
   },
   backButton: {
-    width: 50,
-    height: 50,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
+    width: isSmallScreen ? 38 : 42,
+    height: isSmallScreen ? 38 : 42,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,

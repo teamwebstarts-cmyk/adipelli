@@ -69,9 +69,9 @@ export const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 24,
-    fontWeight: '800',
+    fontWeight: '900',
     color: '#FFF',
-    letterSpacing: -0.5,
+    letterSpacing: -0.6,
     flex: 1,
     textAlign: 'center',
   },

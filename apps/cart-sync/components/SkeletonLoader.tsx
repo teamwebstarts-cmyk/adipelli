@@ -213,60 +213,66 @@ export const InventorySkeleton: React.FC = () => {
         </View>
       </View>
 
-      {/* Search Bar Skeleton - Matches actual search bar */}
+      {/* Search Section Skeleton - Matches actual search section structure */}
       <View style={skeletonStyles.searchSection}>
-        <SkeletonCard style={skeletonStyles.searchBar}>
+        {/* Search Container */}
+        <SkeletonCard style={skeletonStyles.searchContainer}>
           <Skeleton width={isSmallScreen ? 18 : 20} height={isSmallScreen ? 18 : 20} borderRadius={6} />
           <Skeleton width="70%" height={isSmallScreen ? 14 : 15} borderRadius={4} style={{ marginLeft: isSmallScreen ? 8 : 12 }} />
         </SkeletonCard>
-        <View style={skeletonStyles.filterButtons}>
-          <Skeleton width={isSmallScreen ? 44 : 44} height={isSmallScreen ? 44 : 44} borderRadius={14} />
-          <Skeleton width={isSmallScreen ? 44 : 44} height={isSmallScreen ? 44 : 44} borderRadius={14} style={{ marginLeft: 12 }} />
+
+        {/* Action Row - Filter Button + View Toggle */}
+        <View style={skeletonStyles.actionRow}>
+          <SkeletonCard style={skeletonStyles.filterButton}>
+            <Skeleton width={isSmallScreen ? 18 : 20} height={isSmallScreen ? 18 : 20} borderRadius={6} />
+            <Skeleton width={isSmallScreen ? 50 : 60} height={isSmallScreen ? 12 : 13} borderRadius={4} style={{ marginLeft: isSmallScreen ? 5 : 8 }} />
+          </SkeletonCard>
+
+          <SkeletonCard style={skeletonStyles.viewToggle}>
+            <Skeleton width={isSmallScreen ? 18 : 20} height={isSmallScreen ? 18 : 20} borderRadius={8} />
+            <Skeleton width={isSmallScreen ? 18 : 20} height={isSmallScreen ? 18 : 20} borderRadius={8} style={{ marginLeft: 2 }} />
+          </SkeletonCard>
         </View>
       </View>
 
-      {/* Stats Row Skeleton */}
-      <View style={skeletonStyles.statsRow}>
-        {[1, 2, 3].map((index) => (
-          <SkeletonCard key={index} style={skeletonStyles.miniStatCard}>
-            <Skeleton width={isSmallScreen ? 28 : 28} height={isSmallScreen ? 28 : 28} borderRadius={8} />
-            <Skeleton width={isSmallScreen ? 30 : 30} height={isSmallScreen ? 20 : 20} borderRadius={4} style={{ marginTop: 8 }} />
-            <Skeleton width={isSmallScreen ? 50 : 50} height={isSmallScreen ? 12 : 12} borderRadius={4} style={{ marginTop: 4 }} />
-          </SkeletonCard>
-        ))}
-      </View>
-
-      {/* Category Pills Skeleton */}
-      <View style={skeletonStyles.categorySection}>
-        <View style={skeletonStyles.categoryRow}>
-          {[1, 2, 3, 4, 5].map((index) => (
-            <Skeleton
-              key={index}
-              width={isSmallScreen ? 70 : 85}
-              height={36}
-              borderRadius={18}
-              style={{ marginRight: 10 }}
-            />
+      {/* Product List Skeleton - Matches actual product grid/list view */}
+      <ScrollView 
+        style={skeletonStyles.productList} 
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={skeletonStyles.productListContent}
+      >
+        {/* Grid View Skeleton - Default view */}
+        <View style={skeletonStyles.gridContainer}>
+          {[1, 2, 3, 4, 5, 6].map((index) => (
+            <SkeletonCard key={index} style={skeletonStyles.gridCard}>
+              {/* Product Image Placeholder */}
+              <View style={skeletonStyles.cardImageContainer}>
+                <Skeleton width="100%" height={isSmallScreen ? 90 : 110} borderRadius={isSmallScreen ? 12 : 14} />
+                {/* Status Badge */}
+                <View style={{ position: 'absolute', top: isSmallScreen ? 8 : 10, right: isSmallScreen ? 8 : 10 }}>
+                  <Skeleton width={60} height={20} borderRadius={10} />
+                </View>
+              </View>
+              
+              {/* Product Info */}
+              <View style={skeletonStyles.cardContent}>
+                <Skeleton width="90%" height={isSmallScreen ? 12 : 13} borderRadius={4} style={{ marginBottom: 4 }} />
+                <Skeleton width="70%" height={isSmallScreen ? 10 : 11} borderRadius={4} style={{ marginBottom: 6 }} />
+                <Skeleton width="40%" height={isSmallScreen ? 9 : 10} borderRadius={4} />
+              </View>
+              
+              {/* Quick Controls */}
+              <View style={skeletonStyles.quickControls}>
+                <Skeleton width={isSmallScreen ? 30 : 32} height={isSmallScreen ? 32 : 36} borderRadius={isSmallScreen ? 8 : 10} />
+                <Skeleton width={1} height={isSmallScreen ? 20 : 24} borderRadius={0.5} style={{ marginHorizontal: 4 }} />
+                <Skeleton width={isSmallScreen ? 30 : 32} height={isSmallScreen ? 32 : 36} borderRadius={isSmallScreen ? 8 : 10} />
+                <Skeleton width={1} height={isSmallScreen ? 20 : 24} borderRadius={0.5} style={{ marginHorizontal: 4 }} />
+                <Skeleton width={isSmallScreen ? 30 : 32} height={isSmallScreen ? 32 : 36} borderRadius={isSmallScreen ? 8 : 10} />
+              </View>
+            </SkeletonCard>
           ))}
         </View>
-      </View>
-
-      {/* Product List Skeleton - Matches actual product cards */}
-      <View style={skeletonStyles.productList}>
-        {[1, 2, 3, 4, 5, 6].map((index) => (
-          <SkeletonCard key={index} style={skeletonStyles.inventoryProductCard}>
-            <View style={skeletonStyles.productCardContent}>
-              <Skeleton width={isSmallScreen ? 50 : 56} height={isSmallScreen ? 50 : 56} borderRadius={isSmallScreen ? 12 : 14} />
-              <View style={{ flex: 1, marginLeft: 14 }}>
-                <Skeleton width="80%" height={isSmallScreen ? 14 : 16} borderRadius={4} />
-                <Skeleton width="50%" height={isSmallScreen ? 11 : 12} borderRadius={4} style={{ marginTop: 6 }} />
-                <Skeleton width="30%" height={isSmallScreen ? 10 : 12} borderRadius={4} style={{ marginTop: 4 }} />
-              </View>
-              <Skeleton width={isSmallScreen ? 50 : 60} height={isSmallScreen ? 32 : 36} borderRadius={10} />
-            </View>
-          </SkeletonCard>
-        ))}
-      </View>
+      </ScrollView>
     </View>
   );
 };
@@ -327,26 +333,30 @@ export const CartSkeleton: React.FC = () => {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={skeletonStyles.scrollContentContainer}
       >
-        {/* Catalog Section Skeleton */}
+        {/* Catalog Section Skeleton - Matches actual section structure */}
         <View style={skeletonStyles.section}>
+          {/* Section Header - "Available Products" with count */}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: isSmallScreen ? 10 : 12 }}>
             <Skeleton width={isSmallScreen ? 140 : 160} height={isSmallScreen ? 15 : 17} borderRadius={4} />
             <Skeleton width={isSmallScreen ? 60 : 80} height={isSmallScreen ? 13 : 14} borderRadius={4} />
           </View>
 
-          {/* Product Grid Skeleton - Matches actual product cards */}
+          {/* Product Grid Skeleton - Matches actual product grid cards */}
           <View style={skeletonStyles.productGrid}>
             {[1, 2, 3, 4, 5, 6].map((index) => (
               <SkeletonCard key={index} style={skeletonStyles.cartProductCard}>
                 {/* Product Image Placeholder */}
                 <View style={skeletonStyles.productImagePlaceholder}>
                   <Skeleton width={isSmallScreen ? 52 : 60} height={isSmallScreen ? 52 : 60} borderRadius={isSmallScreen ? 14 : 16} />
+                  {/* In Cart Badge placeholder */}
+                  <View style={{ position: 'absolute', top: isSmallScreen ? 6 : 8, right: isSmallScreen ? 6 : 8 }}>
+                    <Skeleton width={isSmallScreen ? 18 : 20} height={isSmallScreen ? 18 : 20} borderRadius={isSmallScreen ? 9 : 10} />
+                  </View>
                 </View>
                 
                 {/* Product Info */}
                 <View style={skeletonStyles.productInfo}>
                   <Skeleton width="90%" height={isSmallScreen ? 12 : 13} borderRadius={4} />
-                  <Skeleton width="70%" height={isSmallScreen ? 12 : 13} borderRadius={4} style={{ marginTop: 4 }} />
                   <View style={skeletonStyles.productMetaRow}>
                     <Skeleton width={isSmallScreen ? 50 : 60} height={isSmallScreen ? 9 : 10} borderRadius={4} />
                     <Skeleton width={isSmallScreen ? 30 : 40} height={isSmallScreen ? 8 : 9} borderRadius={4} style={{ marginLeft: 4 }} />
@@ -478,49 +488,123 @@ export const SettingsSkeleton: React.FC = () => {
         </View>
       </View>
 
-      {/* Profile Section Skeleton */}
-      <View style={skeletonStyles.profileSection}>
-        <SkeletonCard style={skeletonStyles.profileCard}>
-          <Skeleton width={80} height={80} borderRadius={40} />
-          <View style={{ marginTop: 16, alignItems: 'center' }}>
-            <Skeleton width={140} height={20} borderRadius={4} />
-            <Skeleton width={180} height={14} borderRadius={4} style={{ marginTop: 8 }} />
-          </View>
-        </SkeletonCard>
-      </View>
-
-      {/* Settings Groups Skeleton */}
-      <View style={skeletonStyles.settingsGroup}>
-        <Skeleton width={100} height={14} borderRadius={4} style={{ marginBottom: 12, marginLeft: 4 }} />
-        {[1, 2, 3].map((index) => (
-          <SkeletonCard key={index} style={skeletonStyles.settingsItem}>
-            <View style={skeletonStyles.settingsItemContent}>
-              <Skeleton width={40} height={40} borderRadius={12} />
-              <View style={{ flex: 1, marginLeft: 14 }}>
-                <Skeleton width={100} height={16} borderRadius={4} />
-                <Skeleton width={160} height={12} borderRadius={4} style={{ marginTop: 4 }} />
+      {/* ScrollView Content - Matches actual ScrollView structure */}
+      <ScrollView 
+        style={skeletonStyles.scrollView}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={skeletonStyles.scrollContent}
+      >
+        {/* Profile Section Skeleton - Matches actual profile card (horizontal layout) */}
+        <View style={skeletonStyles.section}>
+          <Skeleton width={isSmallScreen ? 60 : 70} height={14} borderRadius={4} style={{ marginBottom: 12, marginLeft: 4 }} />
+          <SkeletonCard style={skeletonStyles.profileCard}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', width: '100%' }}>
+              {/* Avatar */}
+              <View style={skeletonStyles.avatarContainer}>
+                <Skeleton width={isSmallScreen ? 56 : 64} height={isSmallScreen ? 56 : 64} borderRadius={isSmallScreen ? 28 : 32} />
+                {/* Badge placeholder */}
+                <View style={{ position: 'absolute', bottom: 0, right: 0 }}>
+                  <Skeleton width={isSmallScreen ? 16 : 18} height={isSmallScreen ? 16 : 18} borderRadius={isSmallScreen ? 8 : 9} />
+                </View>
               </View>
-              <Skeleton width={24} height={24} borderRadius={6} />
+              
+              {/* Profile Info */}
+              <View style={{ flex: 1, marginLeft: 14 }}>
+                <Skeleton width={isSmallScreen ? 120 : 140} height={isSmallScreen ? 16 : 18} borderRadius={4} />
+                <Skeleton width={isSmallScreen ? 160 : 180} height={isSmallScreen ? 12 : 14} borderRadius={4} style={{ marginTop: 4 }} />
+              </View>
+              
+              {/* Chevron */}
+              <Skeleton width={isSmallScreen ? 18 : 20} height={isSmallScreen ? 18 : 20} borderRadius={4} />
             </View>
           </SkeletonCard>
-        ))}
-      </View>
+        </View>
 
-      <View style={skeletonStyles.settingsGroup}>
-        <Skeleton width={80} height={14} borderRadius={4} style={{ marginBottom: 12, marginLeft: 4 }} />
-        {[1, 2].map((index) => (
-          <SkeletonCard key={index} style={skeletonStyles.settingsItem}>
-            <View style={skeletonStyles.settingsItemContent}>
-              <Skeleton width={40} height={40} borderRadius={12} />
-              <View style={{ flex: 1, marginLeft: 14 }}>
-                <Skeleton width={120} height={16} borderRadius={4} />
-                <Skeleton width={140} height={12} borderRadius={4} style={{ marginTop: 4 }} />
+        {/* Store Setup Section Skeleton */}
+        <View style={skeletonStyles.settingsGroup}>
+          <Skeleton width={isSmallScreen ? 90 : 100} height={14} borderRadius={4} style={{ marginBottom: 12, marginLeft: 4 }} />
+          {[1, 2].map((index) => (
+            <SkeletonCard key={index} style={skeletonStyles.settingsItem}>
+              <View style={skeletonStyles.settingsItemContent}>
+                <Skeleton width={isSmallScreen ? 40 : 44} height={isSmallScreen ? 40 : 44} borderRadius={isSmallScreen ? 12 : 14} />
+                <View style={{ flex: 1, marginLeft: 14 }}>
+                  <Skeleton width={isSmallScreen ? 100 : 120} height={isSmallScreen ? 16 : 17} borderRadius={4} />
+                  <Skeleton width={isSmallScreen ? 180 : 200} height={isSmallScreen ? 12 : 13} borderRadius={4} style={{ marginTop: 4 }} />
+                </View>
+                <Skeleton width={isSmallScreen ? 18 : 20} height={isSmallScreen ? 18 : 20} borderRadius={4} />
               </View>
-              <Skeleton width={24} height={24} borderRadius={6} />
+            </SkeletonCard>
+          ))}
+        </View>
+
+        {/* App Preferences Section Skeleton */}
+        <View style={skeletonStyles.settingsGroup}>
+          <Skeleton width={isSmallScreen ? 120 : 140} height={14} borderRadius={4} style={{ marginBottom: 12, marginLeft: 4 }} />
+          {/* Regular Settings Item */}
+          <SkeletonCard style={skeletonStyles.settingsItem}>
+            <View style={skeletonStyles.settingsItemContent}>
+              <Skeleton width={isSmallScreen ? 40 : 44} height={isSmallScreen ? 40 : 44} borderRadius={isSmallScreen ? 12 : 14} />
+              <View style={{ flex: 1, marginLeft: 14 }}>
+                <Skeleton width={isSmallScreen ? 100 : 120} height={isSmallScreen ? 16 : 17} borderRadius={4} />
+                <Skeleton width={isSmallScreen ? 160 : 180} height={isSmallScreen ? 12 : 13} borderRadius={4} style={{ marginTop: 4 }} />
+              </View>
+              <Skeleton width={isSmallScreen ? 18 : 20} height={isSmallScreen ? 18 : 20} borderRadius={4} />
             </View>
           </SkeletonCard>
-        ))}
-      </View>
+          {/* Toggle Item */}
+          <SkeletonCard style={skeletonStyles.settingsItem}>
+            <View style={skeletonStyles.settingsItemContent}>
+              <Skeleton width={isSmallScreen ? 40 : 44} height={isSmallScreen ? 40 : 44} borderRadius={isSmallScreen ? 12 : 14} />
+              <View style={{ flex: 1, marginLeft: 14 }}>
+                <Skeleton width={isSmallScreen ? 130 : 150} height={isSmallScreen ? 16 : 17} borderRadius={4} />
+                <Skeleton width={isSmallScreen ? 180 : 200} height={isSmallScreen ? 12 : 13} borderRadius={4} style={{ marginTop: 4 }} />
+              </View>
+              <Skeleton width={isSmallScreen ? 44 : 48} height={isSmallScreen ? 24 : 26} borderRadius={isSmallScreen ? 12 : 13} />
+            </View>
+          </SkeletonCard>
+        </View>
+
+        {/* Support Section Skeleton */}
+        <View style={skeletonStyles.settingsGroup}>
+          <Skeleton width={isSmallScreen ? 70 : 80} height={14} borderRadius={4} style={{ marginBottom: 12, marginLeft: 4 }} />
+          {[1, 2, 3, 4, 5].map((index) => (
+            <SkeletonCard key={index} style={skeletonStyles.settingsItem}>
+              <View style={skeletonStyles.settingsItemContent}>
+                <Skeleton width={isSmallScreen ? 40 : 44} height={isSmallScreen ? 40 : 44} borderRadius={isSmallScreen ? 12 : 14} />
+                <View style={{ flex: 1, marginLeft: 14 }}>
+                  <Skeleton width={isSmallScreen ? 100 : 120} height={isSmallScreen ? 16 : 17} borderRadius={4} />
+                  {index <= 3 && (
+                    <Skeleton width={isSmallScreen ? 140 : 160} height={isSmallScreen ? 12 : 13} borderRadius={4} style={{ marginTop: 4 }} />
+                  )}
+                </View>
+                <Skeleton width={isSmallScreen ? 18 : 20} height={isSmallScreen ? 18 : 20} borderRadius={4} />
+              </View>
+            </SkeletonCard>
+          ))}
+        </View>
+
+        {/* Account Actions Section Skeleton */}
+        <View style={skeletonStyles.accountActionsSection}>
+          <SkeletonCard style={skeletonStyles.logoutButton}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Skeleton width={isSmallScreen ? 18 : 20} height={isSmallScreen ? 18 : 20} borderRadius={4} />
+              <Skeleton width={isSmallScreen ? 60 : 80} height={isSmallScreen ? 16 : 18} borderRadius={4} style={{ marginLeft: 12 }} />
+            </View>
+          </SkeletonCard>
+          <SkeletonCard style={skeletonStyles.deleteAccountButton}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Skeleton width={isSmallScreen ? 18 : 20} height={isSmallScreen ? 18 : 20} borderRadius={4} />
+              <Skeleton width={isSmallScreen ? 100 : 120} height={isSmallScreen ? 16 : 18} borderRadius={4} style={{ marginLeft: 12 }} />
+            </View>
+          </SkeletonCard>
+        </View>
+
+        {/* Version Text Skeleton */}
+        <Skeleton width={isSmallScreen ? 140 : 160} height={12} borderRadius={4} style={{ alignSelf: 'center', marginTop: 16, marginBottom: 8 }} />
+        
+        {/* Bottom Spacer */}
+        <View style={skeletonStyles.bottomSpacer} />
+      </ScrollView>
     </View>
   );
 };
@@ -820,9 +904,9 @@ const skeletonStyles = StyleSheet.create({
   
   // Stats Section
   statsSection: {
-    paddingHorizontal: isSmallScreen ? 14 : 18,
-    marginTop: -16,
-    marginBottom: 8,
+    paddingHorizontal: isSmallScreen ? 12 : 16,
+    marginTop: isSmallScreen ? 4 : 6,
+    marginBottom: isSmallScreen ? 6 : 8,
   },
   statsGrid: {
     flexDirection: 'row',
@@ -954,7 +1038,12 @@ const skeletonStyles = StyleSheet.create({
   
   // Product List
   productList: {
+    flex: 1,
+    marginTop: isSmallScreen ? 12 : 16,
+  },
+  productListContent: {
     paddingHorizontal: isSmallScreen ? 14 : 18,
+    paddingBottom: isSmallScreen ? 90 : 110,
   },
   inventoryProductCard: {
     marginBottom: 12,
@@ -964,6 +1053,51 @@ const skeletonStyles = StyleSheet.create({
   productCardContent: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  // Grid Container and Cards (for Inventory)
+  gridContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: isSmallScreen ? 10 : 12,
+    paddingHorizontal: isSmallScreen ? 14 : 18,
+  },
+  gridCard: {
+    width: isSmallScreen ? '47.5%' : '48%',
+    backgroundColor: '#FFFFFF',
+    borderRadius: isSmallScreen ? 14 : 18,
+    marginBottom: isSmallScreen ? 10 : 12,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 4,
+    borderWidth: 1.5,
+    borderColor: '#F3F4F6',
+  },
+  cardImageContainer: {
+    backgroundColor: '#FAFAFA',
+    paddingVertical: isSmallScreen ? 14 : 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+    height: isSmallScreen ? 90 : 110,
+    width: '100%',
+  },
+  cardContent: {
+    padding: isSmallScreen ? 10 : 12,
+    paddingTop: isSmallScreen ? 12 : 14,
+  },
+  quickControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: isSmallScreen ? 8 : 10,
+    paddingHorizontal: isSmallScreen ? 8 : 10,
+    borderTopWidth: 1,
+    borderTopColor: '#F3F4F6',
+    gap: isSmallScreen ? 4 : 6,
   },
   
   // Cart Header
@@ -1170,16 +1304,32 @@ const skeletonStyles = StyleSheet.create({
     overflow: 'hidden',
   },
   
-  // Profile Section
-  profileSection: {
+  // ScrollView for Settings
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingBottom: isSmallScreen ? 90 : 110,
+  },
+  
+  // Section (used for Profile and other sections)
+  section: {
+    marginTop: isSmallScreen ? 18 : 24,
     paddingHorizontal: isSmallScreen ? 14 : 18,
-    marginTop: -30,
+    marginBottom: 20,
+  },
+  // Profile Section (kept for backward compatibility, but using section now)
+  profileSection: {
+    marginTop: isSmallScreen ? 18 : 24,
+    paddingHorizontal: isSmallScreen ? 14 : 18,
     marginBottom: 20,
   },
   profileCard: {
-    alignItems: 'center',
-    padding: 24,
+    padding: isSmallScreen ? 14 : 16,
     borderRadius: 20,
+  },
+  avatarContainer: {
+    position: 'relative',
   },
   
   // Settings Group
@@ -1189,12 +1339,37 @@ const skeletonStyles = StyleSheet.create({
   },
   settingsItem: {
     marginBottom: 10,
-    padding: 12,
+    padding: isSmallScreen ? 12 : 14,
     borderRadius: 14,
   },
   settingsItemContent: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  
+  // Account Actions Section
+  accountActionsSection: {
+    paddingHorizontal: isSmallScreen ? 14 : 18,
+    marginTop: 8,
+    marginBottom: 20,
+    gap: isSmallScreen ? 10 : 12,
+  },
+  logoutButton: {
+    padding: isSmallScreen ? 14 : 16,
+    borderRadius: 14,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#FEE2E2',
+  },
+  deleteAccountButton: {
+    padding: isSmallScreen ? 14 : 16,
+    borderRadius: 14,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#FEE2E2',
+  },
+  bottomSpacer: {
+    height: isSmallScreen ? 20 : 24,
   },
   
   // Inline Skeleton

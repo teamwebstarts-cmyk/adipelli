@@ -1,19 +1,59 @@
-import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { apiWithAuth } from './utils';
 
-// Configure how notifications are handled when the app is in the foreground
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: true,
-    shouldShowBanner: true,
-    shouldShowList: true,
-  }),
-});
+// Try to import expo-notifications, but handle gracefully if it fails (e.g., in Expo Go SDK 53+)
+let Notifications: any = null;
+let isNotificationsAvailable = false;
+
+// Check if we're in Expo Go (where push notifications are not available in SDK 53+)
+// executionEnvironment can be 'storeClient' (Expo Go), 'standalone' (production build), or 'bare' (bare React Native)
+const isExpoGo = Constants.executionEnvironment === 'storeClient' || 
+                 (Constants.appOwnership === 'expo' && !Constants.isDevice);
+
+// Initialize notifications only if NOT in Expo Go
+if (isExpoGo) {
+  // In Expo Go, push notifications are not available in SDK 53+
+  // Don't even try to load the module to avoid errors
+  isNotificationsAvailable = false;
+} else {
+  // Only try to load the module if we're NOT in Expo Go
+  try {
+    // Try to import expo-notifications
+    Notifications = require('expo-notifications');
+    isNotificationsAvailable = true;
+    
+    // Configure how notifications are handled when the app is in the foreground
+    try {
+      Notifications.setNotificationHandler({
+        handleNotification: async () => ({
+          shouldShowAlert: true,
+          shouldPlaySound: true,
+          shouldSetBadge: true,
+          shouldShowBanner: true,
+          shouldShowList: true,
+        }),
+      });
+    } catch (error: any) {
+      // If setNotificationHandler fails, mark as unavailable
+      console.warn('[PushNotifications] Could not set notification handler:', error);
+      isNotificationsAvailable = false;
+      Notifications = null;
+    }
+  } catch (error: any) {
+    // If import fails, mark as unavailable
+    const errorMessage = error?.message || String(error);
+    if (errorMessage.includes('removed from Expo Go') || errorMessage.includes('development build')) {
+      // Silently handle - this is expected in Expo Go
+      isNotificationsAvailable = false;
+    } else {
+      console.warn('[PushNotifications] expo-notifications is not available:', error);
+      isNotificationsAvailable = false;
+    }
+    Notifications = null;
+  }
+}
 
 export class PushNotificationService {
   private expoPushToken: string | null = null;
@@ -22,6 +62,11 @@ export class PushNotificationService {
    * Request notification permissions from the user
    */
   async requestPermissions(): Promise<boolean> {
+    if (!isNotificationsAvailable || !Notifications) {
+      console.warn('[PushNotifications] Notifications are not available');
+      return false;
+    }
+
     try {
       if (!Device.isDevice) {
         console.warn('[PushNotifications] Push notifications only work on physical devices');
@@ -52,6 +97,11 @@ export class PushNotificationService {
    * Get the Expo push token for this device
    */
   async getExpoPushToken(): Promise<string | null> {
+    if (!isNotificationsAvailable || !Notifications) {
+      console.warn('[PushNotifications] Notifications are not available');
+      return null;
+    }
+
     try {
       if (!Device.isDevice) {
         console.warn('[PushNotifications] Push notifications only work on physical devices');
@@ -131,36 +181,50 @@ export class PushNotificationService {
    * Set up notification listeners
    */
   setupNotificationListeners(
-    onNotificationReceived?: (notification: Notifications.Notification) => void,
-    onNotificationTapped?: (response: Notifications.NotificationResponse) => void
+    onNotificationReceived?: (notification: any) => void,
+    onNotificationTapped?: (response: any) => void
   ) {
-    // Listener for when a notification is received while app is in foreground
-    const receivedSubscription = Notifications.addNotificationReceivedListener((notification) => {
-      console.log('[PushNotifications] Notification received:', notification);
-      if (onNotificationReceived) {
-        onNotificationReceived(notification);
-      }
-    });
+    if (!isNotificationsAvailable || !Notifications) {
+      console.warn('[PushNotifications] Notifications are not available');
+      return () => {}; // Return empty cleanup function
+    }
 
-    // Listener for when user taps on a notification
-    const responseSubscription = Notifications.addNotificationResponseReceivedListener((response) => {
-      console.log('[PushNotifications] Notification tapped:', response);
-      if (onNotificationTapped) {
-        onNotificationTapped(response);
-      }
-    });
+    try {
+      // Listener for when a notification is received while app is in foreground
+      const receivedSubscription = Notifications.addNotificationReceivedListener((notification: any) => {
+        console.log('[PushNotifications] Notification received:', notification);
+        if (onNotificationReceived) {
+          onNotificationReceived(notification);
+        }
+      });
 
-    // Return cleanup function
-    return () => {
-      receivedSubscription.remove();
-      responseSubscription.remove();
-    };
+      // Listener for when user taps on a notification
+      const responseSubscription = Notifications.addNotificationResponseReceivedListener((response: any) => {
+        console.log('[PushNotifications] Notification tapped:', response);
+        if (onNotificationTapped) {
+          onNotificationTapped(response);
+        }
+      });
+
+      // Return cleanup function
+      return () => {
+        receivedSubscription.remove();
+        responseSubscription.remove();
+      };
+    } catch (error) {
+      console.error('[PushNotifications] Error setting up listeners:', error);
+      return () => {}; // Return empty cleanup function
+    }
   }
 
   /**
    * Get the current badge count
    */
   async getBadgeCount(): Promise<number> {
+    if (!isNotificationsAvailable || !Notifications) {
+      return 0;
+    }
+
     try {
       return await Notifications.getBadgeCountAsync();
     } catch (error) {
@@ -173,6 +237,10 @@ export class PushNotificationService {
    * Set the badge count
    */
   async setBadgeCount(count: number): Promise<void> {
+    if (!isNotificationsAvailable || !Notifications) {
+      return;
+    }
+
     try {
       await Notifications.setBadgeCountAsync(count);
     } catch (error) {
@@ -184,6 +252,10 @@ export class PushNotificationService {
    * Clear all notifications
    */
   async clearAllNotifications(): Promise<void> {
+    if (!isNotificationsAvailable || !Notifications) {
+      return;
+    }
+
     try {
       await Notifications.dismissAllNotificationsAsync();
       await this.setBadgeCount(0);
@@ -201,6 +273,11 @@ export class PushNotificationService {
     data?: Record<string, any>,
     seconds: number = 1
   ): Promise<string | null> {
+    if (!isNotificationsAvailable || !Notifications) {
+      console.warn('[PushNotifications] Notifications are not available');
+      return null;
+    }
+
     try {
       const notificationId = await Notifications.scheduleNotificationAsync({
         content: {

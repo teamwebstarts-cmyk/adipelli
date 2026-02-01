@@ -1441,8 +1441,9 @@ const InventoryManagement = () => {
                     fetchAllProducts();
                   }
                 }}
+                activeOpacity={0.7}
               >
-                <Zap color="#FFFFFF" size={SCREEN_WIDTH < 375 ? 20 : 22} strokeWidth={2.5} />
+                <Zap color="#FFFFFF" size={isSmallScreen ? 18 : 20} strokeWidth={2.5} />
               </TouchableOpacity>
             </View>
           </View>

@@ -22,6 +22,7 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
+import { Header } from "../../components/Header";
 
 const { width } = Dimensions.get("window");
 import {
@@ -281,38 +282,23 @@ const StationProfile: React.FC = () => {
 
   const renderHeader = () => (
     <>
-      {/* 1. PURPLE GRADIENT TOP */}
-      <LinearGradient
-        colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.headerGradient}
-      >
-        <View style={styles.navBar}>
+      <Header 
+        title={stationData?.name || "Store Details"} 
+        icon={Store}
+        rightElement={
           <TouchableOpacity 
-            style={styles.navButton} 
-            onPress={() => navigation.goBack()}
-            activeOpacity={0.7}
-          >
-            <View style={styles.navButtonCircle}>
-              <Ionicons name="arrow-back" size={20} color="#7C3AED" />
-            </View>
-          </TouchableOpacity>
-          <TouchableOpacity 
-            style={styles.navButton} 
+            style={styles.headerLikeButton} 
             onPress={handleLike}
             activeOpacity={0.7}
           >
-            <View style={styles.navButtonCircle}>
-              <Ionicons 
-                name={isLiked ? "heart" : "heart-outline"} 
-                size={20} 
-                color={isLiked ? "#EF4444" : "#7C3AED"} 
-              />
-            </View>
+            <Ionicons 
+              name={isLiked ? "heart" : "heart-outline"} 
+              size={22} 
+              color={isLiked ? "#EF4444" : "#FFFFFF"} 
+            />
           </TouchableOpacity>
-        </View>
-      </LinearGradient>
+        }
+      />
 
       {/* 2. HEADER CARD */}
       <View style={styles.headerContainer}>
@@ -715,8 +701,6 @@ const StationProfile: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
-
       <FlatList
         key={viewMode}
         data={filteredItems}

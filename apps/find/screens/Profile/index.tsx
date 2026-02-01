@@ -17,9 +17,10 @@ import {
   Star,
   ChevronRight,
   LogOut,
-  Heart // For Favorites
+  Heart, // For Favorites
+  Bell // For Notifications
 } from 'lucide-react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { styles } from "./styles";
 import { session } from '../../services/sessionManager';
 import CustomAlert from '../../components/CustomAlert';
@@ -63,6 +64,7 @@ const ProfileScreen = () => {
   const navigation = useNavigation<any>();
   const [user, setUser] = useState<IUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [availableCouponsCount, setAvailableCouponsCount] = useState<number | null>(null);
 
   const [alertConfig, setAlertConfig] = useState<{
     visible: boolean;
@@ -77,6 +79,26 @@ const ProfileScreen = () => {
     type: 'info',
   });
 
+  const fetchAvailableCoupons = async () => {
+    try {
+      // Only fetch if user is a customer
+      const userData = await session.getUser();
+      if (userData?.role === 'customer') {
+        const { couponService } = await import('../../services/coupon');
+        const available = await couponService.getAvailable();
+        setAvailableCouponsCount(Array.isArray(available) ? available.length : 0);
+      } else {
+        setAvailableCouponsCount(0);
+      }
+    } catch (error: any) {
+      // Silently handle errors (403 for non-customers, network errors, etc.)
+      if (error?.response?.status !== 403) {
+        console.warn("Failed to fetch available coupons count", error?.message);
+      }
+      setAvailableCouponsCount(0);
+    }
+  };
+
   useEffect(() => {
     const fetchUserData = async () => {
       try {
@@ -90,7 +112,15 @@ const ProfileScreen = () => {
     };
 
     fetchUserData();
+    fetchAvailableCoupons();
   }, []);
+
+  // Refresh coupon count when screen comes into focus
+  useFocusEffect(
+    React.useCallback(() => {
+      fetchAvailableCoupons();
+    }, [])
+  );
 
   const performLogout = async () => {
     try {
@@ -115,22 +145,31 @@ const ProfileScreen = () => {
     });
   };
 
+  const getRewardsBadge = () => {
+    if (availableCouponsCount === null) return null; // Still loading
+    if (availableCouponsCount === 0) return null; // No available coupons
+    return `${availableCouponsCount} New`;
+  };
+
   const menuItems = [
     { icon: Heart, label: 'My Favorites', badge: null, route: 'favorites' },
-    { icon: Shield, label: 'Privacy & Security', badge: null, route: null },
-    { icon: Gift, label: 'Rewards & Offers', badge: '2 New', route: null },
-    { icon: HelpCircle, label: 'Help Center', badge: null, route: null },
-    { icon: Star, label: 'Rate Us', badge: null, route: null },
+    { icon: Gift, label: 'Rewards & Offers', badge: getRewardsBadge(), route: 'rewards' },
     { icon: Bell, label: 'Notifications', hasToggle: true, route: null },
     { icon: Shield, label: 'Privacy & Security', badge: null, route: null },
-    { icon: Gift, label: 'Rewards & Offers', badge: '2 New', route: 'Rewards' },
     { icon: HelpCircle, label: 'Help Center', badge: null, route: null },
     { icon: Star, label: 'Rate Us', badge: null, route: null },
   ];
 
   const handleMenuItemPress = (item: typeof menuItems[0]) => {
     if (item.route) {
-      navigation.navigate(item.route);
+      // Navigate to tab if it's a tab route, otherwise use stack navigation
+      if (item.route === 'rewards' || item.route === 'home' || item.route === 'alerts') {
+        // Navigate to AppTabs and then to the specific tab screen
+        navigation.navigate('AppTabs', { screen: item.route });
+      } else {
+        // For stack screens like 'favorites', navigate directly
+        navigation.navigate(item.route);
+      }
     }
   };
 
@@ -239,7 +278,7 @@ const ProfileScreen = () => {
                     index === menuItems.length - 1 && styles.menuItemLast
                   ]}
                   activeOpacity={0.7}
-                  onPress={() => item.route && navigation.navigate(item.route)}
+                  onPress={() => handleMenuItemPress(item)}
                 >
                   <View style={styles.menuLeft}>
                     <View style={styles.menuIconBg}>

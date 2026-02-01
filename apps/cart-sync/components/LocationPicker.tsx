@@ -8,9 +8,11 @@ import {
   ActivityIndicator,
   Alert,
   Platform,
+  StatusBar,
 } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, PROVIDER_DEFAULT, Region } from 'react-native-maps';
-import { MapPin, X, Navigation } from 'lucide-react-native';
+import { MapPin, X, Navigation, ArrowLeft } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { getCurrentLocation, reverseGeocode } from '../utils/locationHelper';
 
 interface LocationPickerProps {
@@ -173,12 +175,26 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
   return (
     <Modal visible={visible} animationType="slide" transparent={false}>
       <View style={styles.container}>
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>Select Location</Text>
-          <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-            <X size={24} color="#6B7280" />
-          </TouchableOpacity>
-        </View>
+        <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
+        <LinearGradient
+          colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
+          style={styles.headerBg}
+        >
+          <View style={styles.header}>
+            <TouchableOpacity style={styles.backBtn} onPress={onClose}>
+              <ArrowLeft size={22} color="#fff" />
+            </TouchableOpacity>
+            <View style={styles.headerTitleContainer}>
+              <View style={styles.headerTitleRow}>
+                <MapPin size={20} color="#fff" style={styles.headerIcon} />
+                <Text style={styles.headerTitle}>Select Location</Text>
+              </View>
+            </View>
+            <View style={styles.headerRight}>
+              <View style={{ width: 44 }} />
+            </View>
+          </View>
+        </LinearGradient>
 
         <View style={styles.mapContainer}>
           <MapView
@@ -269,21 +285,61 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#fff',
   },
+  headerBg: {
+    paddingTop: Platform.OS === "android" ? 50 : 60,
+    paddingBottom: 32,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
+    zIndex: 1,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    elevation: 8,
+  },
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    justifyContent: 'space-between',
+    paddingHorizontal: 24,
+  },
+  backBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.25)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.3)',
+    zIndex: 10,
+  },
+  headerTitleContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  headerIcon: {
+    marginRight: 2,
   },
   headerTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#111827',
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#fff',
+    letterSpacing: -0.5,
+    textAlign: 'center',
   },
-  closeButton: {
-    padding: 4,
+  headerRight: {
+    flexDirection: 'row',
+    gap: 12,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    minWidth: 44,
   },
   mapContainer: {
     flex: 1,

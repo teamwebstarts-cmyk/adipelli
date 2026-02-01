@@ -930,14 +930,36 @@ export default function CustomerHomeScreen() {
           <View style={styles.cardActions}>
             <TouchableOpacity 
               style={styles.actionBtnNav}
-              onPress={(e) => {
+              onPress={async (e) => {
                 e.stopPropagation();
                 if (station.location?.geo?.coordinates) {
                   const [lng, lat] = station.location.geo.coordinates;
-                  navigation.navigate("navigation-screen", {
-                    destination: { latitude: lat, longitude: lng },
-                    destinationName: station.name
-                  });
+                  // Get current user location for origin
+                  const userLoc = locationService.getCurrentLocation();
+                  
+                  if (userLoc) {
+                    navigation.navigate("navigation-screen", {
+                      origin: { lat: userLoc.lat, lng: userLoc.lng, isCurrentLocation: true },
+                      destination: { lat: lat, lng: lng, name: station.name }
+                    });
+                  } else {
+                    // Fallback: try to get current location from GPS
+                    try {
+                      const { status } = await Location.requestForegroundPermissionsAsync();
+                      if (status === 'granted') {
+                        const location = await Location.getCurrentPositionAsync({});
+                        navigation.navigate("navigation-screen", {
+                          origin: { lat: location.coords.latitude, lng: location.coords.longitude, isCurrentLocation: true },
+                          destination: { lat: lat, lng: lng, name: station.name }
+                        });
+                      } else {
+                        Alert.alert("Location Permission", "Please enable location permissions to get directions");
+                      }
+                    } catch (error) {
+                      console.error("Failed to get current location:", error);
+                      Alert.alert("Error", "Unable to get your current location");
+                    }
+                  }
                 }
               }}
             >
@@ -1045,10 +1067,9 @@ export default function CustomerHomeScreen() {
         </View>
 
         <View style={styles.headerRight}>
-
           <TouchableOpacity
             style={styles.profileButton}
-            onPress={() => navigation.navigate("profile")}
+            onPress={() => (navigation as any).navigate("profile")}
           >
             <User size={22} color="#FFFFFF" />
           </TouchableOpacity>

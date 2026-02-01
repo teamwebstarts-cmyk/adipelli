@@ -122,7 +122,18 @@ export const ProductStationCard = ({
                             <Text style={styles.detailsButtonText}>Details</Text>
                         </TouchableOpacity>
 
-                        <TouchableOpacity style={styles.directionButton}>
+                        <TouchableOpacity 
+                            style={styles.directionButton}
+                            onPress={async (e) => {
+                                e.stopPropagation();
+                                // Try to navigate to station profile first to get coordinates
+                                // Since we don't have coordinates in the station prop
+                                // The station profile screen has a directions button that works correctly
+                                navigation.navigate("station-profile", {
+                                    stationId: station.stationId,
+                                });
+                            }}
+                        >
                             <Navigation color="#FFFFFF" size={18} strokeWidth={2.5} />
                         </TouchableOpacity>
                     </View>

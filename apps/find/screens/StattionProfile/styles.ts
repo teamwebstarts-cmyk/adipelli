@@ -60,13 +60,23 @@ export const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 3,
   },
+  headerLikeButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.25)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.3)',
+  },
 
   // Header Card (Overlaps the gradient)
   headerContainer: {
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
     marginHorizontal: 20,
-    marginTop: -30,
+    marginTop: 16, // Add margin from top to prevent overlap with header
     marginBottom: 24,
     padding: 20,
     shadowColor: "#000",

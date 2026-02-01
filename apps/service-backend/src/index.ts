@@ -55,17 +55,8 @@ const getAllowedOrigins = (): string[] | boolean => {
     console.log("DEFAULT_CLIENT_URL", DEFAULT_CLIENT_URL);
     return [DEFAULT_CLIENT_URL];
   }
-  // In development, allow all origins
-  // return true;
-  return [
-    "http://localhost:5173",
-    "http://localhost:5174",
-    "http://34.57.24.81:5173",
-    "http://34.57.24.81:8000",
-    "http://34.57.24.81:5174",
-    "http://127.0.0.1:5173",
-    "http://127.0.0.1:5174",
-  ];
+  // In development, allow all origins (needed for React Native apps)
+  return true;
 };
 
 app.use(cors({
@@ -141,9 +132,11 @@ app.use(errorHandler);
 
 
 // Start the server
-const PORT = config("PORT") || 8000;
-app.listen(PORT, () => {
-  logger.info(`Server running on http://localhost:${PORT}`);
+const PORT = parseInt(config("PORT") || "8000", 10);
+// HOST is optional - use process.env directly to avoid throwing error if not set
+const HOST = process.env.HOST || (isProduction ? "0.0.0.0" : "0.0.0.0"); // Listen on all interfaces
+app.listen(PORT, HOST, () => {
+  logger.info(`Server running on http://${HOST === "0.0.0.0" ? "localhost" : HOST}:${PORT}`);
   if (!isProduction) {
     // Only log local network IP in development
     const os = require('os');
@@ -162,6 +155,7 @@ app.listen(PORT, () => {
       }
     }
     logger.info(`Backend is accessible at http://${localIP}:${PORT}/api/v1/`);
+    logger.info(`Backend is also accessible at http://localhost:${PORT}/api/v1/`);
   } else {
     logger.info(`Backend API available at /api/v1/`);
   }

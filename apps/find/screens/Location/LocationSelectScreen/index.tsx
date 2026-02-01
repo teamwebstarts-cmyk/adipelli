@@ -19,6 +19,8 @@ import { Address, LocationSuggestion } from "../../../services/location";
 import { locationService } from "../../../services";
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Location from 'expo-location';
+import { Header } from '../../../components/Header';
+import { MapPin } from 'lucide-react-native';
 
 export default function LocationSelectScreen() {
     const navigation = useNavigation<any>();
@@ -233,36 +235,7 @@ export default function LocationSelectScreen() {
 
     return (
         <View style={styles.container}>
-            <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
-
-            {/* Header */}
-            <LinearGradient
-                colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.headerGradient}
-            >
-                <View style={styles.navBar}>
-                    <TouchableOpacity 
-                        onPress={() => navigation.goBack()} 
-                        style={styles.backButton}
-                        activeOpacity={0.7}
-                    >
-                        <View style={styles.backButtonCircle}>
-                            <Feather name="arrow-left" size={20} color="#7C3AED" />
-                        </View>
-                    </TouchableOpacity>
-                    <View style={styles.headerTitleContainer}>
-                        <View style={styles.headerIconContainer}>
-                            <MaterialCommunityIcons name="map-marker" size={22} color="#FFFFFF" />
-                        </View>
-                        <View style={styles.headerTextContainer}>
-                            <Text style={styles.headerTitle}>Select Location</Text>
-                            <Text style={styles.headerSubtitle}>Choose your location</Text>
-                        </View>
-                    </View>
-                </View>
-            </LinearGradient>
+            <Header title="Select Location" icon={MapPin} />
 
             {/* Search */}
             <View style={styles.searchContainer}>

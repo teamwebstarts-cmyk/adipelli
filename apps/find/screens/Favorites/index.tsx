@@ -1,12 +1,11 @@
-import React, { useEffect, useState } from "react";
-import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, StatusBar } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import React, { useEffect, useState, useRef } from "react";
+import { View, Text, FlatList, TouchableOpacity, Animated, Easing } from "react-native";
 import { useNavigation } from "@react-navigation/native";
-import { Ionicons } from "@expo/vector-icons";
-import { MapPin, Star, Clock, Navigation } from "lucide-react-native";
+import { MapPin, Star, Clock, Navigation, Heart } from "lucide-react-native";
 import * as Location from "expo-location";
 import { styles } from "./styles";
 import { favoriteService } from "../../services";
+import { Header } from "../../components/Header";
 
 const FavoritesScreen: React.FC = () => {
     const navigation = useNavigation();
@@ -60,6 +59,240 @@ const FavoritesScreen: React.FC = () => {
         }
     };
 
+    // Professional Skeleton Loader Component - Matches exact StationCard layout
+    const SkeletonCard = () => {
+        const shimmerAnim = useRef(new Animated.Value(0)).current;
+
+        useEffect(() => {
+            Animated.loop(
+                Animated.timing(shimmerAnim, {
+                    toValue: 1,
+                    duration: 1500,
+                    easing: Easing.linear,
+                    useNativeDriver: true,
+                })
+            ).start();
+        }, []);
+
+        // Smooth shimmer effect with gradient-like animation
+        const shimmerTranslateX = shimmerAnim.interpolate({
+            inputRange: [0, 1],
+            outputRange: [-200, 200],
+        });
+
+        const shimmerOpacity = shimmerAnim.interpolate({
+            inputRange: [0, 0.3, 0.5, 0.7, 1],
+            outputRange: [0.3, 0.6, 0.9, 0.6, 0.3],
+        });
+
+        return (
+            <View style={styles.stationCard}>
+                {/* Top Section: Icon | Info | Actions */}
+                <View style={styles.cardHeader}>
+                    {/* Left Icon Box */}
+                    <View style={[styles.iconBox, styles.skeletonBox]}>
+                        <Animated.View
+                            style={[
+                                styles.shimmerOverlay,
+                                {
+                                    transform: [{ translateX: shimmerTranslateX }],
+                                    opacity: shimmerOpacity,
+                                },
+                            ]}
+                        />
+                    </View>
+                    
+                    {/* Middle Info */}
+                    <View style={styles.cardInfo}>
+                        {/* Title Row */}
+                        <View style={styles.skeletonLineContainer}>
+                            <View style={[styles.skeletonLine, styles.skeletonTitle]} />
+                            <Animated.View
+                                style={[
+                                    styles.shimmerOverlay,
+                                    {
+                                        transform: [{ translateX: shimmerTranslateX }],
+                                        opacity: shimmerOpacity,
+                                    },
+                                ]}
+                            />
+                        </View>
+                        
+                        {/* Badge Row */}
+                        <View style={styles.skeletonLineContainer}>
+                            <View style={[styles.skeletonBadge, styles.skeletonOpenBadge]} />
+                            <Animated.View
+                                style={[
+                                    styles.shimmerOverlay,
+                                    {
+                                        transform: [{ translateX: shimmerTranslateX }],
+                                        opacity: shimmerOpacity,
+                                    },
+                                ]}
+                            />
+                        </View>
+                    </View>
+
+                    {/* Right Actions */}
+                    <View style={styles.cardActions}>
+                        <View style={[styles.likeButton, styles.skeletonButton]}>
+                            <Animated.View
+                                style={[
+                                    styles.shimmerOverlay,
+                                    {
+                                        transform: [{ translateX: shimmerTranslateX }],
+                                        opacity: shimmerOpacity,
+                                    },
+                                ]}
+                            />
+                        </View>
+                        <View style={[styles.actionBtnNav, styles.skeletonButton]}>
+                            <Animated.View
+                                style={[
+                                    styles.shimmerOverlay,
+                                    {
+                                        transform: [{ translateX: shimmerTranslateX }],
+                                        opacity: shimmerOpacity,
+                                    },
+                                ]}
+                            />
+                        </View>
+                    </View>
+                </View>
+
+                {/* Bottom Metrics Section */}
+                <View style={styles.metricsContainer}>
+                    {/* Rating Column */}
+                    <View style={styles.metricCol}>
+                        <View style={[styles.metricIconBoxRating, styles.skeletonMetricIcon]}>
+                            <Animated.View
+                                style={[
+                                    styles.shimmerOverlay,
+                                    {
+                                        transform: [{ translateX: shimmerTranslateX }],
+                                        opacity: shimmerOpacity,
+                                    },
+                                ]}
+                            />
+                        </View>
+                        <View>
+                            <View style={styles.skeletonLineContainer}>
+                                <View style={[styles.skeletonLine, styles.skeletonMetricValue]} />
+                                <Animated.View
+                                    style={[
+                                        styles.shimmerOverlay,
+                                        {
+                                            transform: [{ translateX: shimmerTranslateX }],
+                                            opacity: shimmerOpacity,
+                                        },
+                                    ]}
+                                />
+                            </View>
+                            <View style={styles.skeletonLineContainer}>
+                                <View style={[styles.skeletonLine, styles.skeletonMetricLabel]} />
+                                <Animated.View
+                                    style={[
+                                        styles.shimmerOverlay,
+                                        {
+                                            transform: [{ translateX: shimmerTranslateX }],
+                                            opacity: shimmerOpacity,
+                                        },
+                                    ]}
+                                />
+                            </View>
+                        </View>
+                    </View>
+
+                    <View style={styles.vertLine} />
+
+                    {/* Distance Column */}
+                    <View style={styles.metricCol}>
+                        <View style={[styles.metricIconBoxDistance, styles.skeletonMetricIcon]}>
+                            <Animated.View
+                                style={[
+                                    styles.shimmerOverlay,
+                                    {
+                                        transform: [{ translateX: shimmerTranslateX }],
+                                        opacity: shimmerOpacity,
+                                    },
+                                ]}
+                            />
+                        </View>
+                        <View>
+                            <View style={styles.skeletonLineContainer}>
+                                <View style={[styles.skeletonLine, styles.skeletonMetricValue]} />
+                                <Animated.View
+                                    style={[
+                                        styles.shimmerOverlay,
+                                        {
+                                            transform: [{ translateX: shimmerTranslateX }],
+                                            opacity: shimmerOpacity,
+                                        },
+                                    ]}
+                                />
+                            </View>
+                            <View style={styles.skeletonLineContainer}>
+                                <View style={[styles.skeletonLine, styles.skeletonMetricLabel]} />
+                                <Animated.View
+                                    style={[
+                                        styles.shimmerOverlay,
+                                        {
+                                            transform: [{ translateX: shimmerTranslateX }],
+                                            opacity: shimmerOpacity,
+                                        },
+                                    ]}
+                                />
+                            </View>
+                        </View>
+                    </View>
+
+                    <View style={styles.vertLine} />
+
+                    {/* Duration Column */}
+                    <View style={styles.metricCol}>
+                        <View style={[styles.metricIconBoxDuration, styles.skeletonMetricIcon]}>
+                            <Animated.View
+                                style={[
+                                    styles.shimmerOverlay,
+                                    {
+                                        transform: [{ translateX: shimmerTranslateX }],
+                                        opacity: shimmerOpacity,
+                                    },
+                                ]}
+                            />
+                        </View>
+                        <View>
+                            <View style={styles.skeletonLineContainer}>
+                                <View style={[styles.skeletonLine, styles.skeletonMetricValue]} />
+                                <Animated.View
+                                    style={[
+                                        styles.shimmerOverlay,
+                                        {
+                                            transform: [{ translateX: shimmerTranslateX }],
+                                            opacity: shimmerOpacity,
+                                        },
+                                    ]}
+                                />
+                            </View>
+                            <View style={styles.skeletonLineContainer}>
+                                <View style={[styles.skeletonLine, styles.skeletonMetricLabel]} />
+                                <Animated.View
+                                    style={[
+                                        styles.shimmerOverlay,
+                                        {
+                                            transform: [{ translateX: shimmerTranslateX }],
+                                            opacity: shimmerOpacity,
+                                        },
+                                    ]}
+                                />
+                            </View>
+                        </View>
+                    </View>
+                </View>
+            </View>
+        );
+    };
+
     const renderItem = ({ item }: { item: any }) => {
         const station = item.station;
         if (!station) return null;
@@ -86,7 +319,7 @@ const FavoritesScreen: React.FC = () => {
 
                     <View style={styles.cardActions}>
                         <TouchableOpacity style={styles.likeButton} onPress={() => handleUnlike(station._id)}>
-                            <Ionicons name="heart" size={20} color="#EF4444" />
+                            <Heart size={20} color="#EF4444" fill="#EF4444" />
                         </TouchableOpacity>
                         <TouchableOpacity style={styles.actionBtnNav}>
                             <Navigation size={18} color="#FFFFFF" fill="#FFFFFF" />
@@ -134,23 +367,15 @@ const FavoritesScreen: React.FC = () => {
 
     return (
         <View style={styles.container}>
-            <StatusBar barStyle="light-content" />
-            <LinearGradient
-                colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-                style={styles.headerGradient}
-            >
-                <View style={styles.headerRow}>
-                    <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-                        <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
-                    </TouchableOpacity>
-                    <Text style={styles.headerTitle}>My Favorites</Text>
-                </View>
-            </LinearGradient>
+            <Header title="My Favorites" icon={Heart} />
 
             {loading ? (
-                <View style={styles.loadingContainer}>
-                    <ActivityIndicator size="large" color="#7C3AED" />
-                </View>
+                <FlatList
+                    data={[1, 2, 3]}
+                    renderItem={() => <SkeletonCard />}
+                    keyExtractor={(item) => item.toString()}
+                    contentContainerStyle={styles.contentContainer}
+                />
             ) : (
                 <FlatList
                     data={favorites}
@@ -159,7 +384,7 @@ const FavoritesScreen: React.FC = () => {
                     contentContainerStyle={styles.contentContainer}
                     ListEmptyComponent={
                         <View style={styles.emptyState}>
-                            <Ionicons name="heart-outline" size={64} color="#CBD5E1" />
+                            <Heart size={64} color="#CBD5E1" />
                             <Text style={styles.emptyStateText}>No favorite stations yet.</Text>
                         </View>
                     }

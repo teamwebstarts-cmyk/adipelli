@@ -1,4 +1,5 @@
 import express, { Request, Response } from 'express';
+import mongoose from 'mongoose';
 import { authTokenizer, accessTokenizer } from '../../auth/src/tokenizers';
 import { json } from '../../middleware/src/middlewareFactory';
 import { Exception } from "../../utils/src/exception";
@@ -14,6 +15,15 @@ import Authenticator from '../../middleware/src/authenticator';
 
 const router = express.Router();
 
+// Helper to convert string to ObjectId safely
+function toObjectId(id: string): mongoose.Types.ObjectId | string {
+  try {
+    return new mongoose.Types.ObjectId(id);
+  } catch (e) {
+    return id;
+  }
+}
+
 // Helper function to persist session to MongoDB
 async function persistSession(req: Request, sessionId: string, userId: string) {
   try {
@@ -25,17 +35,28 @@ async function persistSession(req: Request, sessionId: string, userId: string) {
       ? deviceIdHeader 
       : Array.isArray(deviceIdHeader) ? deviceIdHeader[0] : undefined;
 
+    // Get device info from custom headers
+    const getHeader = (name: string): string | undefined => {
+      const value = req.headers[name];
+      return typeof value === 'string' ? value : Array.isArray(value) ? value[0] : undefined;
+    };
+
+    // Convert userId to ObjectId for proper storage
+    const objectIdUserId = toObjectId(userId);
+
     // Create or update session in MongoDB
     await Session.findOneAndUpdate(
       { jwtId: sessionId },
       {
-        userId,
-        deviceId,
+        userId: objectIdUserId,
+        deviceId: deviceId || getHeader('x-device-name'),
         jwtId: sessionId,
         lastSeenAt: new Date(),
       },
       { upsert: true, new: true }
     );
+    
+    logger.info(`[Session] Persisted session to MongoDB for user ${userId}`);
   } catch (error) {
     logger.warn('Failed to persist session to MongoDB', error);
   }
@@ -87,7 +108,16 @@ const login = async (req: Request) => {
     // Also check MongoDB for persisted sessions
     let mongoSessions: any[] = [];
     if (SessionModel) {
-      mongoSessions = await SessionModel.find({ userId }).lean();
+      // Query by ObjectId (primary) and string (fallback for legacy data)
+      const objectIdUserId = toObjectId(userId);
+      mongoSessions = await SessionModel.find({ 
+        $or: [
+          { userId: objectIdUserId },
+          { userId: userId }
+        ]
+      }).lean();
+      
+      logger.info(`[Login] Found ${mongoSessions.length} MongoDB sessions for user ${userId}`);
     }
     
     const hasExistingSessions = activeSessions.length > 0 || mongoSessions.length > 0;
@@ -119,15 +149,23 @@ const login = async (req: Request) => {
     }
     
     // If force is true, clear all existing sessions first
-    if (force && hasExistingSessions) {
+    if (force) {
       try {
         // Remove all existing sessions from in-memory store
         await removeAllUserSessions(userId);
-        // Also remove from MongoDB
+        
+        // Also remove from MongoDB - ALWAYS do this on force login
         if (SessionModel) {
-          await SessionModel.deleteMany({ userId });
+          const objectIdUserId = toObjectId(userId);
+          const deleteResult = await SessionModel.deleteMany({ 
+            $or: [
+              { userId: objectIdUserId },
+              { userId: userId }
+            ]
+          });
+          logger.info(`[Login] Force login: Deleted ${deleteResult.deletedCount} MongoDB sessions for user ${userId}`);
         }
-        logger.info(`[Login] Force login: Cleared existing sessions for user ${userId}`);
+        logger.info(`[Login] Force login: Cleared all existing sessions for user ${userId}`);
       } catch (clearError) {
         // Log but don't fail login if session clearing fails
         logger.warn(`[Login] Error clearing existing sessions for user ${userId}:`, clearError);
@@ -227,8 +265,24 @@ const logout = async (req: Request) => {
       // Also remove all from MongoDB
       const Session = (req as any).models.session;
       if (Session) {
-        const mongoResult = await Session.deleteMany({ userId });
-        logger.info(`[Logout] Removed ${mongoResult.deletedCount} sessions from MongoDB for user ${userId}`);
+        const objectIdUserId = toObjectId(userId);
+        
+        // First check how many sessions exist
+        const existingCount = await Session.countDocuments({ 
+          $or: [
+            { userId: objectIdUserId },
+            { userId: userId }
+          ]
+        });
+        logger.info(`[Logout] Found ${existingCount} MongoDB sessions for user ${userId}`);
+        
+        const mongoResult = await Session.deleteMany({ 
+          $or: [
+            { userId: objectIdUserId },
+            { userId: userId }
+          ]
+        });
+        logger.info(`[Logout] Deleted ${mongoResult.deletedCount} sessions from MongoDB for user ${userId}`);
       }
     } catch (error) {
       logger.error('[Logout] Error removing all user sessions:', error);

@@ -30,6 +30,10 @@ class CouponService {
     async redeem(uniqueCode: string, data: { orderAmount: number }): Promise<ICouponRedemption> {
         return apiWithAuth.post(`${this.mountPath}/redeem`, { uniqueCode, ...data });
     }
+
+    async getMyRedemptions(): Promise<any[]> {
+        return apiWithAuth.get(`${this.mountPath}/my-redemptions`);
+    }
 }
 
 export const couponService = new CouponService("/coupons");

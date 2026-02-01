@@ -216,6 +216,7 @@ import {
   Trash2,
   X,
   QrCode,
+  Receipt,
 } from 'lucide-react-native';
 import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { styles } from './styles';
@@ -777,6 +778,12 @@ const SettingsScreen = () => {
             title="Coupon Scanner"
             subtitle="Scan customer coupon QR codes to redeem"
             onPress={() => navigation.navigate('CouponScanner')}
+          />
+          <SettingsItem
+            IconComponent={Receipt}
+            title="Coupon Redemptions"
+            subtitle="View all coupons redeemed at your store"
+            onPress={() => navigation.navigate('CouponRedemptions')}
           />
         </SettingsSection>
 

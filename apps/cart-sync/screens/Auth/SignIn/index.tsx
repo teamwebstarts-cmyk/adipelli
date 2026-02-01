@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   View,
   Text,
@@ -12,6 +12,7 @@ import {
   Dimensions,
   Image,
   ActivityIndicator,
+  BackHandler,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -86,6 +87,19 @@ const SignIn = () => {
   const navigation = useNavigation<NavProp>();
   const feedback = useFeedback();
 
+  // Prevent back navigation to authenticated screens after logout
+  // This is critical for security - users should not be able to go back to the app after logging out
+  useEffect(() => {
+    const backHandler = BackHandler.addEventListener('hardwareBackPress', () => {
+      // Exit the app when back is pressed on sign-in screen
+      // This prevents users from navigating back to authenticated screens after logout
+      BackHandler.exitApp();
+      return true; // Prevent default back behavior
+    });
+
+    return () => backHandler.remove();
+  }, []);
+
   // Helper function to complete login after authentication
   const completeLogin = async (authToken: string, user: any, forceLogin: boolean = false) => {
     try {
@@ -138,18 +152,42 @@ const SignIn = () => {
 
   // Handle force login (continue here)
   const handleForceLogin = async () => {
-    if (!pendingAuthToken || !pendingUser) {
-      feedback.error("Login session expired. Please try again.");
-      setShowSessionConflict(false);
-      return;
-    }
-
     setIsForceLoginLoading(true);
     try {
-      // Start session with force=true to invalidate other sessions
-      await session.start(pendingAuthToken, true);
+      // Re-authenticate to get a fresh authToken (in case the previous one expired)
+      let authToken = pendingAuthToken;
+      let user = pendingUser;
       
-      const hasLoggedInKey = `user_${pendingUser._id}_has_logged_in`;
+      // If we don't have pending credentials, try to re-authenticate
+      if (!authToken || !user) {
+        if (!email || !password) {
+          feedback.error("Login session expired. Please enter your credentials again.");
+          setShowSessionConflict(false);
+          setIsForceLoginLoading(false);
+          return;
+        }
+        
+        // Re-authenticate to get fresh tokens
+        try {
+          const authResponse = await authService.authenticate(AuthType.local, {
+            username: email,
+            password: password,
+          });
+          authToken = authResponse.authToken;
+          user = authResponse.user;
+        } catch (authErr: any) {
+          console.error('[SignIn] Re-authentication failed:', authErr);
+          feedback.error("Authentication failed. Please try again.");
+          setShowSessionConflict(false);
+          setIsForceLoginLoading(false);
+          return;
+        }
+      }
+
+      // Start session with force=true to invalidate other sessions
+      await session.start(authToken, true);
+      
+      const hasLoggedInKey = `user_${user._id}_has_logged_in`;
       const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));
 
       if (isFirstLogin) {
@@ -162,7 +200,7 @@ const SignIn = () => {
       setPendingUser(null);
       setSessionConflictInfo(null);
       
-      feedback.success(`Welcome! Signed in as ${pendingUser.name || email}`);
+      feedback.success(`Welcome! Signed in as ${user.name || email}`);
 
       setTimeout(() => {
         try {
@@ -176,6 +214,35 @@ const SignIn = () => {
       }, 200);
     } catch (err: any) {
       console.error('[SignIn] Force login error:', err);
+      
+      // If the authToken expired, re-authenticate and try again
+      if (err?.response?.status === 401 || err?.message?.includes('expired')) {
+        try {
+          const authResponse = await authService.authenticate(AuthType.local, {
+            username: email,
+            password: password,
+          });
+          await session.start(authResponse.authToken, true);
+          
+          setShowSessionConflict(false);
+          setPendingAuthToken(null);
+          setPendingUser(null);
+          setSessionConflictInfo(null);
+          
+          feedback.success(`Welcome! Signed in as ${authResponse.user?.name || email}`);
+          
+          setTimeout(() => {
+            navigation.reset({
+              index: 0,
+              routes: [{ name: "AppTabs", params: { screen: "home" } }],
+            });
+          }, 200);
+          return;
+        } catch (retryErr) {
+          console.error('[SignIn] Retry also failed:', retryErr);
+        }
+      }
+      
       feedback.error("Failed to login. Please try again.");
     } finally {
       setIsForceLoginLoading(false);

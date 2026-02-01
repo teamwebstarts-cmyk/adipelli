@@ -824,11 +824,43 @@ const getRedemptionHistory = async (req: Request) => {
   return redemptions;
 };
 
+// Get redemptions made by owner (store owner's redemption history)
+const getOwnerRedemptions = async (req: Request) => {
+  const CouponRedemption = (req as any).models.couponRedemption;
+  const user = (req as any).user;
+
+  // Only owners/store managers can access their redemptions
+  if (user.role !== UserRole.OWNER && user.role !== UserRole.STORE_MANAGER) {
+    throw new Exception("Access denied", Exception.Type.AuthFailed);
+  }
+
+  const redemptions = await CouponRedemption.find({ 
+    ownerId: user._id,
+    status: 'redeemed'
+  })
+    .populate('userId', 'name email phone')
+    .populate({
+      path: 'couponId',
+      select: 'name description type value minPurchaseAmount maxDiscountAmount products',
+      populate: {
+        path: 'products',
+        select: 'name price'
+      }
+    })
+    .populate('storeId', 'name address')
+    .sort({ redeemedAt: -1 })
+    .lean();
+
+  // Filter out any with deleted coupons
+  return redemptions.filter((r: any) => r.couponId !== null);
+};
+
 // Routes
 router.post("/", json(add));
 router.get("/", json(find));
 router.get("/available", json(getAvailableCoupons)); // Get available coupons for customer
 router.get("/my-coupons", json(getScratchedCoupons)); // Get customer's scratched/redeemed coupons
+router.get("/my-redemptions", json(getOwnerRedemptions)); // Get owner's redemption history
 router.get("/scan", json(getByUniqueCode)); // Get redemption by unique code (for owner scanning)
 router.get("/code/:code", json(getByCode)); // Get coupon by code (legacy)
 router.get("/:id", json(get));

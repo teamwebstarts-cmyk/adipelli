@@ -10,24 +10,37 @@ import { handleApiError } from "../utils/apiErrorHandler";
 
 // Get device information for API headers
 const getDeviceInfo = () => {
-  const deviceName = Device.deviceName || Device.modelName || 'Unknown Device';
-  const deviceModel = Device.modelName || '';
+  const brand = Device.brand || '';
+  const modelName = Device.modelName || '';
   const osName = Device.osName || Platform.OS;
   const osVersion = Device.osVersion || '';
-  const brand = Device.brand || '';
   
-  // Create a readable device description
-  let deviceDescription = deviceName;
-  if (brand && !deviceName.toLowerCase().includes(brand.toLowerCase())) {
-    deviceDescription = `${brand} ${deviceName}`;
-  }
-  if (osName) {
-    deviceDescription += ` (${osName}${osVersion ? ' ' + osVersion : ''})`;
+  // Create a clean, readable device description
+  // Prioritize brand + model for a clean name like "Motorola Edge 50 Fusion"
+  let deviceDescription = '';
+  
+  if (brand && modelName) {
+    // Check if model already contains brand name
+    if (modelName.toLowerCase().includes(brand.toLowerCase())) {
+      deviceDescription = modelName;
+    } else {
+      deviceDescription = `${brand} ${modelName}`;
+    }
+  } else if (modelName) {
+    deviceDescription = modelName;
+  } else if (brand) {
+    deviceDescription = `${brand} Device`;
+  } else if (Platform.OS === 'ios') {
+    deviceDescription = 'iPhone';
+  } else if (Platform.OS === 'android') {
+    deviceDescription = 'Android Device';
+  } else {
+    deviceDescription = 'Mobile Device';
   }
   
   return {
     deviceName: deviceDescription,
-    deviceModel,
+    deviceModel: modelName,
     platform: Platform.OS,
     osName,
     osVersion,

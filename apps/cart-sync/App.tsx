@@ -13,6 +13,7 @@ import ForgetPassword from "./screens/Auth/ForgotPassword";
 import EmailVerification from "./screens/Auth/EmailVerification";
 import ResetPassword from "./screens/Auth/ResetPassword";
 import CouponScannerScreen from "./screens/CouponScanner";
+import CouponRedemptionsScreen from "./screens/CouponRedemptions";
 import { SessionProvider, useSession } from "./contexts/SessionContext";
 import { FeedbackProvider } from "./components/FeedbackSystem";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -171,15 +172,33 @@ function AppContent() {
           }}
           initialRouteName={initialRouteName}
         >
-          {/* Always define all screens */}
-          <Stack.Screen name="Onboarding" component={Onboarding} />
-          <Stack.Screen name="sign-in" component={SignIn} />
-          <Stack.Screen name="sign-up" component={SignUp} />
+          {/* Auth screens - disable gestures to prevent back navigation after logout */}
+          <Stack.Screen 
+            name="Onboarding" 
+            component={Onboarding} 
+            options={{ gestureEnabled: false }}
+          />
+          <Stack.Screen 
+            name="sign-in" 
+            component={SignIn} 
+            options={{ gestureEnabled: false }}
+          />
+          <Stack.Screen 
+            name="sign-up" 
+            component={SignUp} 
+            options={{ gestureEnabled: false }}
+          />
           <Stack.Screen name="email-verification" component={EmailVerification} />
           <Stack.Screen name="forget-password" component={ForgetPassword} />
           <Stack.Screen name="reset-password" component={ResetPassword} />
-          <Stack.Screen name="AppTabs" component={AppTabs} />
+          {/* App screens - disable gesture on AppTabs to prevent swipe back to auth screens */}
+          <Stack.Screen 
+            name="AppTabs" 
+            component={AppTabs} 
+            options={{ gestureEnabled: false }}
+          />
           <Stack.Screen name="CouponScanner" component={CouponScannerScreen} />
+          <Stack.Screen name="CouponRedemptions" component={CouponRedemptionsScreen} />
         </Stack.Navigator>
       </FeedbackProvider>
     </NavigationContainer>

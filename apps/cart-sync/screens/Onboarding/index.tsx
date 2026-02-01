@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
   StyleSheet,
   StatusBar,
   SafeAreaView,
+  BackHandler,
 } from "react-native";
 
 const { width, height } = Dimensions.get("window");
@@ -182,6 +183,30 @@ const OnboardingScreen = () => {
   const scrollViewRef = useRef<any>(null);
   const fadeAnim = useRef(new Animated.Value(1)).current;
   const navigation = useNavigation<NavProp>();
+
+  // Prevent back navigation to authenticated screens after logout
+  // This is critical for security - users should not be able to go back to the app after logging out
+  useEffect(() => {
+    const backHandler = BackHandler.addEventListener('hardwareBackPress', () => {
+      // If on first slide, exit the app
+      // Otherwise, go to previous slide
+      if (currentIndex === 0) {
+        BackHandler.exitApp();
+        return true;
+      } else {
+        // Go to previous slide
+        const prevIndex = currentIndex - 1;
+        setCurrentIndex(prevIndex);
+        scrollViewRef.current?.scrollTo({
+          x: prevIndex * width,
+          animated: true,
+        });
+        return true;
+      }
+    });
+
+    return () => backHandler.remove();
+  }, [currentIndex]);
 
   const slides = [
     {

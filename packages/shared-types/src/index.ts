@@ -3,3 +3,6 @@ export type User = {
   id: string;
   name: string;
 };
+
+// Export all shared types
+export * from './deletedStore';

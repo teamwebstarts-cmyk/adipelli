@@ -80,6 +80,14 @@ const SignUp = () => {
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
   const [isResending, setIsResending] = useState(false);
   const [countdown, setCountdown] = useState(0);
+  
+  // Password strength states
+  const [passwordValidation, setPasswordValidation] = useState({
+    minLength: false,
+    hasSpecialChar: false,
+    hasCapital: false,
+    hasNumber: false,
+  });
   const otpRefs = [
     useRef<TextInput>(null),
     useRef<TextInput>(null),
@@ -99,6 +107,16 @@ const SignUp = () => {
       return () => clearTimeout(timer);
     }
   }, [countdown]);
+
+  // Validate password in real-time
+  useEffect(() => {
+    setPasswordValidation({
+      minLength: password.length >= 8,
+      hasSpecialChar: /[!@#$%^&*]/.test(password),
+      hasCapital: /[A-Z]/.test(password),
+      hasNumber: /[0-9]/.test(password),
+    });
+  }, [password]);
 
   // Handle sending verification code
   const handleSendCode = async () => {
@@ -239,6 +257,18 @@ const SignUp = () => {
         // Check if email is verified
         if (!emailVerified) {
           feedback.error("Please verify your email before creating an account");
+          return;
+        }
+
+        // Check password strength
+        const isPasswordValid = 
+          passwordValidation.minLength &&
+          passwordValidation.hasSpecialChar &&
+          passwordValidation.hasCapital &&
+          passwordValidation.hasNumber;
+        
+        if (!isPasswordValid) {
+          feedback.error("Please ensure your password meets all requirements");
           return;
         }
 
@@ -616,6 +646,72 @@ const SignUp = () => {
                     />
                   </TouchableOpacity>
                 </View>
+
+                {/* Password Strength Indicator */}
+                {password.length > 0 && (
+                  <View style={styles.passwordRequirements}>
+                    <View style={styles.requirementRow}>
+                      <Ionicons
+                        name={passwordValidation.minLength ? "checkmark-circle" : "close-circle"}
+                        size={16}
+                        color={passwordValidation.minLength ? "#10B981" : "#94a3b8"}
+                      />
+                      <Text
+                        style={[
+                          styles.requirementText,
+                          passwordValidation.minLength && styles.requirementMet,
+                        ]}
+                      >
+                        At least 8 characters
+                      </Text>
+                    </View>
+                    <View style={styles.requirementRow}>
+                      <Ionicons
+                        name={passwordValidation.hasSpecialChar ? "checkmark-circle" : "close-circle"}
+                        size={16}
+                        color={passwordValidation.hasSpecialChar ? "#10B981" : "#94a3b8"}
+                      />
+                      <Text
+                        style={[
+                          styles.requirementText,
+                          passwordValidation.hasSpecialChar && styles.requirementMet,
+                        ]}
+                      >
+                        One special character (!@#$%^&*)
+                      </Text>
+                    </View>
+                    <View style={styles.requirementRow}>
+                      <Ionicons
+                        name={passwordValidation.hasCapital ? "checkmark-circle" : "close-circle"}
+                        size={16}
+                        color={passwordValidation.hasCapital ? "#10B981" : "#94a3b8"}
+                      />
+                      <Text
+                        style={[
+                          styles.requirementText,
+                          passwordValidation.hasCapital && styles.requirementMet,
+                        ]}
+                      >
+                        One capital letter
+                      </Text>
+                    </View>
+                    <View style={styles.requirementRow}>
+                      <Ionicons
+                        name={passwordValidation.hasNumber ? "checkmark-circle" : "close-circle"}
+                        size={16}
+                        color={passwordValidation.hasNumber ? "#10B981" : "#94a3b8"}
+                      />
+                      <Text
+                        style={[
+                          styles.requirementText,
+                          passwordValidation.hasNumber && styles.requirementMet,
+                        ]}
+                      >
+                        One number
+                      </Text>
+                    </View>
+                  </View>
+                )}
     
                 <TouchableOpacity
                   style={[styles.primaryButton, (isLoading || !emailVerified) && styles.buttonDisabled]}

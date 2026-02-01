@@ -41,6 +41,18 @@ CouponSchema.index({ status: 1, startDate: 1, endDate: 1 });
 CouponSchema.index({ createdBy: 1 });
 CouponSchema.index({ products: 1 });
 
+// Drop old indexes that are no longer needed
+CouponSchema.post('init', async function() {
+  try {
+    // Try to drop the old 'code' index if it exists
+    await this.collection.dropIndex('code_1').catch(() => {
+      // Ignore error if index doesn't exist
+    });
+  } catch (err) {
+    // Silently ignore errors
+  }
+});
+
 // ---- Exported Model Factory ----
 export const coupon = (connection: Connection): Model<_Coupon> =>
   connection.model<_Coupon>("Coupon", CouponSchema);

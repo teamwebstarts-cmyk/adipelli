@@ -6,7 +6,8 @@ import {
     Box,
     Layers,
     PlusCircle,
-    Ticket
+    Ticket,
+    Trash2
 } from 'lucide-react';
 
 export interface SidebarItem {
@@ -23,6 +24,7 @@ export const sidebarConfig: SidebarItem[] = [
     { title: 'STORE MANAGEMENT', isHeader: true },
     { title: 'Store List', to: '/store/list', icon: Store },
     { title: 'Approval Requests', to: '/store/approvals', icon: CheckCircle },
+    { title: 'Deleted Stores', to: '/store/deleted', icon: Trash2 },
 
     { title: 'CATEGORY MANAGEMENT', isHeader: true },
     { title: 'Add Category', to: '/category/add', icon: Layers },

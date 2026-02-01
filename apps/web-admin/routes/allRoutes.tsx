@@ -9,6 +9,7 @@ export interface IRoute {
 const Dashboard = lazy(() => import('../screens/Dashboard/Dashboard'));
 const StoreList = lazy(() => import('../screens/store/StoreList'));
 const StoreApprovals = lazy(() => import('../screens/store/StoreApprovals.tsx'));
+const DeletedStores = lazy(() => import('../screens/store/DeletedStores.tsx'));
 
 const CategoryList = lazy(() => import('../screens/category/CategoryList.tsx'));
 const AddCategory = lazy(() => import('../screens/category/AddCategory.tsx'));
@@ -36,6 +37,7 @@ export const privateRoutes: IRoute[] = [
     // Store
     { path: 'store/list', element: <StoreList /> },
     { path: 'store/approvals', element: <StoreApprovals /> },
+    { path: 'store/deleted', element: <DeletedStores /> },
 
     // Category
     { path: 'category/list', element: <CategoryList /> },

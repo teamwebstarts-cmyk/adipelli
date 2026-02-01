@@ -62,7 +62,7 @@ const add = async (req: Request) => {
     // Populate for response
     await savedCart.populate('ownerId', 'name email phone');
     await savedCart.populate('storeId', 'name ownerId verified');
-    await savedCart.populate('items.productId', 'name productId price brand category description barcode variants');
+    await savedCart.populate('items.productId', 'name productId price brand category description barcode variants images');
 
     return savedCart;
   } catch (err: any) {
@@ -98,7 +98,7 @@ const add = async (req: Request) => {
           const savedCart = await existingCart.save();
           await savedCart.populate('ownerId', 'name email phone');
           await savedCart.populate('storeId', 'name ownerId verified');
-          await savedCart.populate('items.productId', 'name productId price brand category description barcode variants');
+          await savedCart.populate('items.productId', 'name productId price brand category description barcode variants images');
           return savedCart;
         }
       } catch (retryErr: any) {
@@ -124,7 +124,7 @@ const find = async (req: Request) => {
   const carts = await Cart.find(filter)
     .populate('ownerId', 'name email phone')
     .populate('storeId', 'name ownerId verified')
-    .populate('items.productId', 'name productId price brand');
+    .populate('items.productId', 'name productId price brand category description barcode variants images');
   return carts;
 };
 
@@ -134,7 +134,7 @@ const get = async (req: Request) => {
   const cart = await Cart.findById(id)
     .populate('ownerId', 'name email phone')
     .populate('storeId', 'name ownerId verified')
-    .populate('items.productId', 'name productId price brand category description barcode variants');
+    .populate('items.productId', 'name productId price brand category description barcode variants images');
 
   if (!cart) {
     throw new Exception("Cart not found", Exception.Type.NotFound);
@@ -151,7 +151,7 @@ const getByStoreAndOwner = async (req: Request) => {
   const cart = await Cart.findOne({ storeId, ownerId })
     .populate('ownerId', 'name email phone')
     .populate('storeId', 'name ownerId verified')
-    .populate('items.productId', 'name productId price brand category description barcode variants');
+    .populate('items.productId', 'name productId price brand category description barcode variants images');
 
   if (!cart) {
     // Return empty cart structure if not found (similar to inventory)
@@ -236,7 +236,7 @@ const addItem = async (req: Request) => {
   // Populate for response
   await cart.populate('ownerId', 'name email phone');
   await cart.populate('storeId', 'name ownerId verified');
-  await cart.populate('items.productId', 'name productId price brand category description barcode variants');
+  await cart.populate('items.productId', 'name productId price brand category description barcode variants images');
   
   return cart;
 };
@@ -281,7 +281,7 @@ const updateItem = async (req: Request) => {
   // Populate for response
   await cart.populate('ownerId', 'name email phone');
   await cart.populate('storeId', 'name ownerId verified');
-  await cart.populate('items.productId', 'name productId price brand category description barcode variants');
+  await cart.populate('items.productId', 'name productId price brand category description barcode variants images');
   
   return cart;
 };
@@ -312,7 +312,7 @@ const removeItem = async (req: Request) => {
   // Populate for response
   await cart.populate('ownerId', 'name email phone');
   await cart.populate('storeId', 'name ownerId verified');
-  await cart.populate('items.productId', 'name productId price brand category description barcode variants');
+  await cart.populate('items.productId', 'name productId price brand category description barcode variants images');
   
   return cart;
 };
@@ -332,7 +332,7 @@ const clearItems = async (req: Request) => {
   // Populate for response
   await cart.populate('ownerId', 'name email phone');
   await cart.populate('storeId', 'name ownerId verified');
-  await cart.populate('items.productId', 'name productId price brand category description barcode variants');
+  await cart.populate('items.productId', 'name productId price brand category description barcode variants images');
 
   return cart;
 };

@@ -1,6 +1,7 @@
 import { apiWithAuth } from "./utils";
 import { memoizeFind, memoizeGet } from "./cache";
 import { type IStore, StoreStatus } from "@adipeli/shared-types/src/store";
+import { type IDeletedStorePopulated } from "@adipeli/shared-types/src/deletedStore";
 
 class StoreService {
     private readonly mountPath: string;
@@ -77,6 +78,33 @@ class StoreService {
     async updateVerification(id: string, verified: boolean): Promise<IStore> {
         this.clearCache();
         return apiWithAuth.put(`${this.mountPath}/${id}/verification`, { verified });
+    }
+
+    /**
+     * Get deleted stores history
+     */
+    async getDeletedStores(query: {
+        storeName?: string;
+        ownerId?: string;
+        startDate?: string;
+        endDate?: string;
+        limit?: number;
+        skip?: number;
+    } = {}): Promise<{
+        deletedStores: IDeletedStorePopulated[];
+        total: number;
+        limit: number;
+        skip: number;
+    }> {
+        const params = new URLSearchParams();
+        if (query.storeName) params.append('storeName', query.storeName);
+        if (query.ownerId) params.append('ownerId', query.ownerId);
+        if (query.startDate) params.append('startDate', query.startDate);
+        if (query.endDate) params.append('endDate', query.endDate);
+        if (query.limit) params.append('limit', query.limit.toString());
+        if (query.skip) params.append('skip', query.skip.toString());
+        
+        return apiWithAuth.get(`${this.mountPath}/deleted?${params.toString()}`);
     }
 }
 

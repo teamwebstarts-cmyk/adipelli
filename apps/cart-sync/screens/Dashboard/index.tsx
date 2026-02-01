@@ -1536,9 +1536,6 @@ export default function SellerDashboard() {
                                 source={{ uri: creativeUrl }}
                                 style={styles.adBannerImage}
                                 resizeMode="cover"
-                                onError={(error) => {
-                                  console.error('[Dashboard] Error loading ad image:', error);
-                                }}
                               />
                             </View>
                           ) : (

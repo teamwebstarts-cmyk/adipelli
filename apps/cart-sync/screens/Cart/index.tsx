@@ -2099,9 +2099,17 @@ const SelfCartSystem = () => {
                         <View key={item.id} style={styles.cartItemNew}>
                           {/* Main Content Row */}
                           <View style={styles.cartItemContent}>
-                            {/* Product Icon */}
+                            {/* Product Image */}
                             <View style={styles.cartItemIconContainer}>
-                              <Package color="#8B5CF6" size={isSmallScreen ? 20 : 22} strokeWidth={2.5} />
+                              {item.images && Array.isArray(item.images) && item.images.length > 0 && item.images[0] ? (
+                                <Image
+                                  source={{ uri: item.images[0] }}
+                                  style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 10 : 12 }}
+                                  resizeMode="cover"
+                                />
+                              ) : (
+                                <Package color="#8B5CF6" size={isSmallScreen ? 20 : 22} strokeWidth={2.5} />
+                              )}
                             </View>
                             
                             {/* Product Info Section */}
@@ -2656,7 +2664,15 @@ const SelfCartSystem = () => {
               <View style={styles.shoppingItemHeader}>
                 <View style={styles.shoppingItemLeft}>
                   <View style={styles.shoppingItemIcon}>
-                    <Package color="#7C3AED" size={isSmallScreen ? 18 : 20} />
+                    {item.images && Array.isArray(item.images) && item.images.length > 0 && item.images[0] ? (
+                      <Image
+                        source={{ uri: item.images[0] }}
+                        style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 8 : 10 }}
+                        resizeMode="cover"
+                      />
+                    ) : (
+                      <Package color="#7C3AED" size={isSmallScreen ? 18 : 20} />
+                    )}
                   </View>
                   <View style={styles.shoppingItemInfo}>
                     <Text style={styles.shoppingItemName}>{formatProductName(item)}</Text>

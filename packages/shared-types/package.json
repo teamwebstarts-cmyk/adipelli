@@ -72,6 +72,10 @@
     "./src/couponRedemption": {
       "types": "./dist/couponRedemption.d.ts",
       "default": "./dist/couponRedemption.js"
+    },
+    "./src/deletedStore": {
+      "types": "./dist/deletedStore.d.ts",
+      "default": "./dist/deletedStore.js"
     }
   },
   "scripts": {

@@ -291,7 +291,7 @@ const CouponScannerScreen = () => {
                     </View>
                   )}
 
-                  {/* <View style={styles.inputSection}>
+                  <View style={styles.inputSection}>
                     <Text style={styles.inputLabel}>Order Amount (₹) *</Text>
                     <TextInput
                       style={styles.input}
@@ -301,9 +301,9 @@ const CouponScannerScreen = () => {
                       keyboardType="decimal-pad"
                       placeholderTextColor="#9CA3AF"
                     />
-                  </View> */}
+                  </View>
 
-                  {/* {orderAmount && parseFloat(orderAmount) > 0 && (
+                  {orderAmount && parseFloat(orderAmount) > 0 && (
                     <View style={styles.discountPreview}>
                       <Text style={styles.discountPreviewLabel}>
                         Discount to be applied:
@@ -312,7 +312,7 @@ const CouponScannerScreen = () => {
                         ₹{calculateDiscount().toFixed(2)}
                       </Text>
                     </View>
-                  )} */}
+                  )}
 
                   <View style={styles.modalActions}>
                     <TouchableOpacity

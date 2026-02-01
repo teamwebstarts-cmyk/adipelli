@@ -185,7 +185,7 @@ const add = async (req: Request) => {
   } catch (err: any) {
     console.error(err);
     if (err.code === 11000) {
-      throw new Exception("Coupon code already exists", Exception.Type.InvalidParam);
+      throw new Exception("A coupon with these details already exists", Exception.Type.InvalidParam);
     }
     throw new Exception(`Coupon creation failed: ${err.message}`, Exception.Type.InternalError);
   }

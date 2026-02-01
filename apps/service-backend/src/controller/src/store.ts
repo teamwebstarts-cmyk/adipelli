@@ -272,9 +272,81 @@ const updateVerification = async (req: Request) => {
 const remove = async (req: Request) => {
   const { id } = req.params;
   const Store = (req as any).models.store;
-  const store = await Store.findByIdAndDelete(id);
+  const DeletedStore = (req as any).models.deletedStore;
+  const Inventory = (req as any).models.inventory;
+  const Purchase = (req as any).models.purchase;
+  const Cart = (req as any).models.cart;
+  const Event = (req as any).models.event;
+  const CouponRedemption = (req as any).models.couponRedemption;
+  const user = (req as any).user; // Get current admin user
+
+  // Find the store first to get its details
+  const store = await Store.findById(id).lean();
   if (!store) throw new Exception("Store not found", Exception.Type.NotFound);
-  return store;
+
+  // Count related records for metadata
+  const inventoryCount = await Inventory.countDocuments({ storeId: id });
+  const purchaseCount = await Purchase.countDocuments({ storeId: id });
+  const cartCount = await Cart.countDocuments({ storeId: id });
+  const eventCount = await Event.countDocuments({ storeId: id });
+  const couponRedemptionCount = await CouponRedemption.countDocuments({ storeId: id });
+
+  // Create deletion record
+  const deletionRecord = new DeletedStore({
+    storeId: store._id,
+    storeName: store.name,
+    ownerId: store.ownerId,
+    category: store.category,
+    location: {
+      address: store.location?.address,
+      zip: store.location?.zip,
+    },
+    deletedAt: new Date(),
+    deletedBy: user?._id || user?.id, // Admin who performed the deletion
+    metadata: {
+      totalInventoryItems: inventoryCount,
+      totalPurchases: purchaseCount,
+      totalCarts: cartCount,
+      totalEvents: eventCount,
+      totalCouponRedemptions: couponRedemptionCount,
+      verified: store.verified,
+      status: store.status,
+    },
+  });
+
+  try {
+    // Save deletion record first
+    await deletionRecord.save();
+
+    // Cascade delete: Remove all related records
+    await Promise.all([
+      Inventory.deleteMany({ storeId: id }),
+      Purchase.deleteMany({ storeId: id }),
+      Cart.deleteMany({ storeId: id }),
+      Event.deleteMany({ storeId: id }),
+      CouponRedemption.deleteMany({ storeId: id }),
+    ]);
+
+    // Finally, delete the store
+    await Store.findByIdAndDelete(id);
+
+    return {
+      success: true,
+      deletedStore: store,
+      deletionRecord: deletionRecord,
+      cascadeDeleted: {
+        inventoryRecords: inventoryCount,
+        purchaseRecords: purchaseCount,
+        cartRecords: cartCount,
+        eventRecords: eventCount,
+        couponRedemptionRecords: couponRedemptionCount,
+      },
+    };
+  } catch (error) {
+    // If cascade deletion fails, we still have the deletion record
+    console.error("Error during store deletion cascade:", error);
+    throw new Exception("Failed to delete store and related records", Exception.Type.InternalError);
+  }
 };
 
 const addStoreManager = async (req: Request) => {
@@ -480,9 +552,49 @@ const getUniqueCategories = async (req: Request) => {
   return { categories: validCategories };
 };
 
+// Get deleted stores history
+const getDeletedStores = async (req: Request) => {
+  const DeletedStore = (req as any).models.deletedStore;
+  const { storeName, ownerId, startDate, endDate, limit = 50, skip = 0 } = req.query;
+  
+  const filter: any = {};
+  
+  if (storeName) {
+    filter.storeName = { $regex: new RegExp(storeName as string, 'i') };
+  }
+  
+  if (ownerId) {
+    filter.ownerId = ownerId;
+  }
+  
+  if (startDate || endDate) {
+    filter.deletedAt = {};
+    if (startDate) filter.deletedAt.$gte = new Date(startDate as string);
+    if (endDate) filter.deletedAt.$lte = new Date(endDate as string);
+  }
+  
+  const deletedStores = await DeletedStore.find(filter)
+    .populate('ownerId', 'name email phone')
+    .populate('deletedBy', 'name email')
+    .sort({ deletedAt: -1 })
+    .limit(Number(limit))
+    .skip(Number(skip))
+    .lean();
+  
+  const total = await DeletedStore.countDocuments(filter);
+  
+  return {
+    deletedStores,
+    total,
+    limit: Number(limit),
+    skip: Number(skip),
+  };
+};
+
 router.post("/nearby-stores", json(getNearestStores));
 router.get("/locations", json(getUniqueLocations));
 router.get("/categories", json(getUniqueCategories));
+router.get("/deleted", json(getDeletedStores));
 router.post("/", json(add));
 router.get("/", json(find));
 router.get("/:id", json(get));

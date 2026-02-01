@@ -326,4 +326,24 @@ export const styles = StyleSheet.create({
     textAlign: "center",
     marginBottom: 24,
   },
+  passwordRequirements: {
+    marginTop: -8,
+    marginBottom: 16,
+    paddingHorizontal: 4,
+  },
+  requirementRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 8,
+  },
+  requirementText: {
+    fontSize: 12,
+    color: "#64748b",
+    marginLeft: 8,
+    fontWeight: "500",
+  },
+  requirementMet: {
+    color: "#10B981",
+    fontWeight: "600",
+  },
 });

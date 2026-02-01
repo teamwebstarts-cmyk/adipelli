@@ -67,6 +67,10 @@ const UserSchema = new Schema(
       label: { type: String },
       timestamp: { type: Date, default: Date.now }
     }],
+    pushToken: { type: String, index: true, sparse: true },
+    pushTokenPlatform: { type: String, enum: ["ios", "android", "web"], sparse: true },
+    pushTokenDeviceId: { type: String, sparse: true },
+    pushTokenUpdatedAt: { type: Date },
   },
   {
     timestamps: { createdAt: "createdAt", updatedAt: "updatedAt" },

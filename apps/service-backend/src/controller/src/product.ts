@@ -4,6 +4,7 @@ import { json } from "../../middleware/src/middlewareFactory";
 import { IProduct } from "@adipeli/shared-types/src/product";
 import { UserRole } from "@adipeli/shared-types/src/user";
 import { bucket, bucketName } from "../../config/storage";
+import { sendProductPendingApprovalNotification, sendProductApprovedNotification } from "./helper/pushNotification";
 
 const router = express.Router();
 
@@ -130,6 +131,26 @@ const add = async (req: Request) => {
     // Save the product to the database
     const productInstance = new Product(newProduct);
     const savedProduct = await productInstance.save();
+
+    // Send pending approval notification if product requires approval
+    if (!isVerified && createdBy) {
+      const User = (req as any).models.user;
+      const Notification = (req as any).models.notification;
+      try {
+        const creator = await User.findById(createdBy);
+        if (creator) {
+          await sendProductPendingApprovalNotification(
+            Notification,
+            creator._id.toString(),
+            creator.pushToken,
+            savedProduct.name
+          );
+        }
+      } catch (notifErr) {
+        console.error('[Product Add] Error sending pending approval notification:', notifErr);
+        // Don't throw - notification failure shouldn't block product creation
+      }
+    }
 
     return await signProductImages(savedProduct);
   } catch (err: any) {
@@ -329,6 +350,27 @@ const verify = async (req: Request) => {
   product.meta.updatedAt = new Date();
 
   const updatedProduct = await product.save();
+
+  // Send approval notification to product creator
+  if (product.meta?.createdBy) {
+    const User = (req as any).models.user;
+    const Notification = (req as any).models.notification;
+    try {
+      const creator = await User.findById(product.meta.createdBy);
+      if (creator) {
+        await sendProductApprovedNotification(
+          Notification,
+          creator._id.toString(),
+          creator.pushToken,
+          product.name
+        );
+      }
+    } catch (notifErr) {
+      console.error('[Product Verify] Error sending approval notification:', notifErr);
+      // Don't throw - notification failure shouldn't block product approval
+    }
+  }
+
   return await signProductImages(updatedProduct);
 };
 

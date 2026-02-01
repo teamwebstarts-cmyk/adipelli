@@ -100,6 +100,26 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.35)',
   },
+  notificationBadge: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#EF4444',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 5,
+    borderWidth: 2,
+    borderColor: '#7C3AED',
+  },
+  notificationBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: -0.3,
+  },
   notificationDot: {
     position: 'absolute',
     top: 8,
@@ -124,9 +144,7 @@ export const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 4,
   },
-  scrollContent: {
-    paddingBottom: 20,
-  },
+ 
   section: {
     marginBottom: isSmallScreen ? 10 : 12,
     marginTop: isSmallScreen ? 10 : 12,
@@ -932,19 +950,7 @@ export const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#10B981',
   },
-  viewAllButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-    backgroundColor: '#F3E8FF',
-    borderWidth: 1,
-    borderColor: '#E9D5FF',
-    marginLeft: 'auto',
-    flexShrink: 0,
-  },
+  
   viewAllButtonText: {
     fontSize: 12,
     fontWeight: '700',

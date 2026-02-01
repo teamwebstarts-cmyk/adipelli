@@ -2,8 +2,58 @@ import express, { Request, Response } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
 import { ICart, CartItemStatus } from "@adipeli/shared-types/src/cart";
+import { bucket, bucketName } from "../../config/storage";
 
 const router = express.Router();
+
+// Helper to sign a single URL
+const signDocumentUrl = async (url: string | undefined): Promise<string | undefined> => {
+  if (!url) return undefined;
+
+  // Check if it's a GCS URL
+  if (typeof url !== 'string' || !url.includes('storage.googleapis.com')) return url;
+
+  try {
+    // Extract filename from URL
+    const parts = url.split(`${bucketName}/`);
+    if (parts.length < 2) return url;
+
+    const filename = parts[1];
+
+    // Generate Signed URL
+    const [signedUrl] = await bucket.file(filename).getSignedUrl({
+      version: 'v4',
+      action: 'read',
+      expires: Date.now() + 60 * 60 * 1000, // 1 hour
+    });
+
+    return signedUrl;
+  } catch (error) {
+    console.error("Error signing URL:", error);
+    return url; // Fallback to original
+  }
+};
+
+// Helper to sign all images in populated cart items
+const signCartProductImages = async (cart: any) => {
+  if (!cart) return cart;
+
+  // Handle Mongoose document -> Object conversion if needed
+  const cartObj = cart.toObject ? cart.toObject() : { ...cart };
+
+  if (cartObj.items && Array.isArray(cartObj.items)) {
+    for (const item of cartObj.items) {
+      // productId is the populated product data
+      if (item.productId && item.productId.images && Array.isArray(item.productId.images)) {
+        item.productId.images = await Promise.all(
+          item.productId.images.map((img: string) => signDocumentUrl(img))
+        );
+      }
+    }
+  }
+
+  return cartObj;
+};
 
 const add = async (req: Request) => {
   const { ownerId, storeId, name, items, metadata } = req.body;
@@ -64,7 +114,8 @@ const add = async (req: Request) => {
     await savedCart.populate('storeId', 'name ownerId verified');
     await savedCart.populate('items.productId', 'name productId price brand category description barcode variants images');
 
-    return savedCart;
+    // Sign product images before returning
+    return await signCartProductImages(savedCart);
   } catch (err: any) {
     console.error(err);
     // Handle duplicate key error (shouldn't happen with findOne, but just in case)
@@ -99,7 +150,8 @@ const add = async (req: Request) => {
           await savedCart.populate('ownerId', 'name email phone');
           await savedCart.populate('storeId', 'name ownerId verified');
           await savedCart.populate('items.productId', 'name productId price brand category description barcode variants images');
-          return savedCart;
+          // Sign product images before returning
+          return await signCartProductImages(savedCart);
         }
       } catch (retryErr: any) {
         console.error('[Cart Add] Retry failed:', retryErr);
@@ -125,7 +177,12 @@ const find = async (req: Request) => {
     .populate('ownerId', 'name email phone')
     .populate('storeId', 'name ownerId verified')
     .populate('items.productId', 'name productId price brand category description barcode variants images');
-  return carts;
+  
+  // Sign product images for all carts
+  const signedCarts = await Promise.all(
+    carts.map((cart: any) => signCartProductImages(cart))
+  );
+  return signedCarts;
 };
 
 const get = async (req: Request) => {
@@ -140,7 +197,8 @@ const get = async (req: Request) => {
     throw new Exception("Cart not found", Exception.Type.NotFound);
   }
 
-  return cart;
+  // Sign product images before returning
+  return await signCartProductImages(cart);
 };
 
 // Get cart by storeId and ownerId (convenience method - similar to inventory getByStore)
@@ -164,7 +222,8 @@ const getByStoreAndOwner = async (req: Request) => {
     };
   }
 
-  return cart;
+  // Sign product images before returning
+  return await signCartProductImages(cart);
 };
 
 const update = async (req: Request) => {
@@ -238,7 +297,8 @@ const addItem = async (req: Request) => {
   await cart.populate('storeId', 'name ownerId verified');
   await cart.populate('items.productId', 'name productId price brand category description barcode variants images');
   
-  return cart;
+  // Sign product images before returning
+  return await signCartProductImages(cart);
 };
 
 const updateItem = async (req: Request) => {
@@ -283,7 +343,8 @@ const updateItem = async (req: Request) => {
   await cart.populate('storeId', 'name ownerId verified');
   await cart.populate('items.productId', 'name productId price brand category description barcode variants images');
   
-  return cart;
+  // Sign product images before returning
+  return await signCartProductImages(cart);
 };
 
 const removeItem = async (req: Request) => {
@@ -314,7 +375,8 @@ const removeItem = async (req: Request) => {
   await cart.populate('storeId', 'name ownerId verified');
   await cart.populate('items.productId', 'name productId price brand category description barcode variants images');
   
-  return cart;
+  // Sign product images before returning
+  return await signCartProductImages(cart);
 };
 
 const clearItems = async (req: Request) => {
@@ -334,7 +396,8 @@ const clearItems = async (req: Request) => {
   await cart.populate('storeId', 'name ownerId verified');
   await cart.populate('items.productId', 'name productId price brand category description barcode variants images');
 
-  return cart;
+  // Sign product images before returning
+  return await signCartProductImages(cart);
 };
 
 const remove = async (req: Request) => {

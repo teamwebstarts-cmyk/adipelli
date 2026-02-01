@@ -71,10 +71,14 @@ export function errorHandler(err: any, req: Request, res: Response, next: NextFu
 
   // --- HANDLE SESSION CONFLICT FIRST ---
   if (err instanceof Exception && err.type === Exception.Type.SessionConflict) {
+    // Extract session conflict data from the exception
+    const conflictData = err.data && err.data.length > 0 ? err.data[0] : {};
     return res.status(409).json({
       code: 'SESSION_CONFLICT',
       message: err.message,
-      // ...any other info you want to send
+      existingSession: conflictData.existingSession || null,
+      userId: conflictData.userId || null,
+      description: conflictData.message || 'You are already logged in on another device.',
     });
   }
 

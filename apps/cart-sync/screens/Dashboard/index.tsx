@@ -42,7 +42,7 @@ import { RootStackParamList } from "../../types/navigation";
 
 type NavProp = NativeStackNavigationProp<any>;
 
-import { inventoryService, storeService, cartService, productService, adCampaignService } from '../../services';
+import { inventoryService, storeService, cartService, productService, adCampaignService, notificationService } from '../../services';
 import { IInventory, InventoryStatus } from '@adipeli/shared-types/src/inventory';
 import { IStore } from '@adipeli/shared-types/src/store';
 import { ICart, CartItemStatus } from '@adipeli/shared-types/src/cart';
@@ -545,6 +545,7 @@ export default function SellerDashboard() {
   const [isAddingProduct, setIsAddingProduct] = useState(false);
   const [activeAdCampaigns, setActiveAdCampaigns] = useState<IAdCampaign[]>([]);
   const [isLoadingAdCampaigns, setIsLoadingAdCampaigns] = useState(false);
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
 
   // Extract region from store location (from zip code or address)
   const extractRegionFromStore = useCallback((store: IStore | null): string | undefined => {
@@ -687,6 +688,18 @@ export default function SellerDashboard() {
       }
 
       console.log('[Dashboard] Fetching data for storeId:', currentStore._id);
+
+      // Fetch unread notification count
+      if (user?._id) {
+        try {
+          const { count } = await notificationService.getUnreadCount(user._id, 'inapp');
+          setUnreadNotificationCount(count || 0);
+          console.log('[Dashboard] Unread notifications:', count);
+        } catch (notifErr) {
+          console.log('[Dashboard] Error fetching notification count:', notifErr);
+          setUnreadNotificationCount(0);
+        }
+      }
 
       // Fetch inventory data - get single inventory for store
       try {
@@ -1282,8 +1295,12 @@ export default function SellerDashboard() {
               onPress={() => navigation.navigate("AppTabs", { screen: "alerts" })}
             >
               <Bell size={18} color="#FFFFFF" strokeWidth={2} />
-              {(stats.outOfStock > 0 || stats.lowStock > 0) && (
-                <View style={styles.notificationDot} />
+              {unreadNotificationCount > 0 && (
+                <View style={styles.notificationBadge}>
+                  <Text style={styles.notificationBadgeText}>
+                    {unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}
+                  </Text>
+                </View>
               )}
             </TouchableOpacity>
             <TouchableOpacity style={styles.profileBtn} onPress={() => navigation.navigate("AppTabs", { screen: "profile" })}>

@@ -250,6 +250,10 @@ class Session {
                 // Clear cache when session ends
                 this.clearSessionCache();
                 logger.info('[Session] Session removed from storage');
+                
+                // Trigger invalidation callbacks to notify listeners (e.g., SessionContext)
+                // This ensures navigation to sign-in page happens
+                this.triggerInvalidation();
             }
             return authInfo?.user?.orgId?.loginURL ?? '#/home/login';
         } finally {

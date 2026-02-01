@@ -20,6 +20,7 @@ export * from "./utils";
 export { session } from "./sessionManager";
 export { apiBaseUrl } from "./config";
 export { makeSseApi } from "./sse";
+export { pushNotificationService } from "./pushNotification";
 
 // Define mount paths
 const userMountPath = "users";

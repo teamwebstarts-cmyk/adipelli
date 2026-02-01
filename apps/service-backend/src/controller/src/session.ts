@@ -6,6 +6,7 @@ import {
   addSession, 
   removeSession, 
   removeAllUserSessions,
+  getSessions,
 } from '../../auth/src/sessionManager';
 import { AccessProfile, AccessPayload } from '../../auth/src/session';
 import logger from '../../utils/src/logger';
@@ -75,27 +76,67 @@ const login = async (req: Request) => {
       role: userRole
     };
       
-    // Automatically clear any existing sessions before creating a new one
-    // This prevents session conflicts and allows seamless login
     const userId = user._id.toString();
-    try {
-      // Remove all existing sessions from in-memory store
-      await removeAllUserSessions(userId);
-      // Also remove from MongoDB
-      const Session = (req as any).models.session;
-      if (Session) {
-        await Session.deleteMany({ userId });
-      }
-      logger.info(`[Login] Cleared existing sessions for user ${userId}`);
-    } catch (clearError) {
-      // Log but don't fail login if session clearing fails
-      logger.warn(`[Login] Error clearing existing sessions for user ${userId}:`, clearError);
+    const SessionModel = (req as any).models.session;
+    
+    // Check for existing sessions
+    const existingSessions = await getSessions(userId);
+    const now = new Date();
+    const activeSessions = existingSessions.filter(s => s.expireAt > now);
+    
+    // Also check MongoDB for persisted sessions
+    let mongoSessions: any[] = [];
+    if (SessionModel) {
+      mongoSessions = await SessionModel.find({ userId }).lean();
     }
     
-    // Add a session for the user - always use force=true to ensure no conflicts
+    const hasExistingSessions = activeSessions.length > 0 || mongoSessions.length > 0;
+    
+    // If there are existing sessions and force is not true, return session conflict
+    if (hasExistingSessions && !force) {
+      // Get device info for the existing session
+      const existingSessionInfo = activeSessions[0] || null;
+      const mongoSessionInfo = mongoSessions[0] || null;
+      
+      logger.info(`[Login] Session conflict detected for user ${userId}. Active sessions: ${activeSessions.length}, MongoDB sessions: ${mongoSessions.length}`);
+      
+      throw new Exception(
+        'Another session is already active',
+        Exception.Type.SessionConflict,
+        {
+          userId,
+          existingSession: existingSessionInfo ? {
+            device: existingSessionInfo.device,
+            createdAt: existingSessionInfo.createdAt,
+            expireAt: existingSessionInfo.expireAt
+          } : mongoSessionInfo ? {
+            deviceId: mongoSessionInfo.deviceId,
+            lastSeenAt: mongoSessionInfo.lastSeenAt
+          } : null,
+          message: 'You are already logged in on another device. Choose an option to continue.'
+        }
+      );
+    }
+    
+    // If force is true, clear all existing sessions first
+    if (force && hasExistingSessions) {
+      try {
+        // Remove all existing sessions from in-memory store
+        await removeAllUserSessions(userId);
+        // Also remove from MongoDB
+        if (SessionModel) {
+          await SessionModel.deleteMany({ userId });
+        }
+        logger.info(`[Login] Force login: Cleared existing sessions for user ${userId}`);
+      } catch (clearError) {
+        // Log but don't fail login if session clearing fails
+        logger.warn(`[Login] Error clearing existing sessions for user ${userId}:`, clearError);
+      }
+    }
+    
     // Safely convert MongoDB document to plain JavaScript object
     const plainUser = user && typeof user.toObject === 'function' ? user.toObject() : user;
-    const session = await addSession(req, userId, accessProfile, plainUser, true);
+    const session = await addSession(req, userId, accessProfile, plainUser, force);
     
     // Persist session to MongoDB for management and analytics
     await persistSession(req, session.sessionId, user._id.toString());

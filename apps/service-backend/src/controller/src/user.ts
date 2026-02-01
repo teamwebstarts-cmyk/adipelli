@@ -473,6 +473,55 @@ const removeRecentLocation = async (req: Request) => {
   return user.recentLocations || [];
 };
 
+const updatePushToken = async (req: Request) => {
+  const { id } = req.params;
+  const { pushToken, platform, deviceId } = req.body;
+  const User = (req as any).models.user;
+
+  if (!pushToken) {
+    throw new Exception("Push token is required", Exception.Type.InvalidParam);
+  }
+
+  const user = await User.findById(id);
+  if (!user) {
+    throw new Exception("User not found", Exception.Type.NotFound);
+  }
+
+  // Update push token
+  user.pushToken = pushToken;
+  user.pushTokenPlatform = platform || null;
+  user.pushTokenDeviceId = deviceId || null;
+  user.pushTokenUpdatedAt = new Date();
+
+  await user.save();
+
+  return {
+    message: "Push token updated successfully",
+    pushToken: user.pushToken,
+    platform: user.pushTokenPlatform,
+  };
+};
+
+const deletePushToken = async (req: Request) => {
+  const { id } = req.params;
+  const User = (req as any).models.user;
+
+  const user = await User.findById(id);
+  if (!user) {
+    throw new Exception("User not found", Exception.Type.NotFound);
+  }
+
+  // Clear push token
+  user.pushToken = undefined;
+  user.pushTokenPlatform = undefined;
+  user.pushTokenDeviceId = undefined;
+  user.pushTokenUpdatedAt = undefined;
+
+  await user.save();
+
+  return { message: "Push token removed successfully" };
+};
+
 router.post("/", json(add));
 // router.post("/bulk", json(bulkAdd)); 
 router.get("/", json(find));
@@ -486,5 +535,9 @@ router.delete("/:id", json(remove));
 router.post("/:id/recent-locations", json(addRecentLocation));
 router.get("/:id/recent-locations", json(getRecentLocations));
 router.delete("/:id/recent-locations/:locationId", json(removeRecentLocation));
+
+// Push Token Routes
+router.put("/:id/push-token", json(updatePushToken));
+router.delete("/:id/push-token", json(deletePushToken));
 
 export { router, add, resetPassword };

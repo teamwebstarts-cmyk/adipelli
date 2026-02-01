@@ -71,6 +71,26 @@ const NotificationsScreen = () => {
     const title = notification.title?.toLowerCase() || "";
     const body = notification.body?.toLowerCase() || "";
 
+    // Product approval notifications
+    if (title.includes("approved") || body.includes("approved") || body.includes("product has been approved")) {
+      return {
+        icon: "package",
+        color: "#10B981",
+        bgColor: "#D1FAE5",
+        accentColor: "#34D399",
+      };
+    }
+
+    // Product pending approval notifications
+    if (title.includes("pending approval") || title.includes("under review") || body.includes("pending approval") || body.includes("under review")) {
+      return {
+        icon: "package",
+        color: "#F59E0B",
+        bgColor: "#FEF3C7",
+        accentColor: "#FBBF24",
+      };
+    }
+
     // Low stock alerts
     if (title.includes("low stock") || title.includes("critical stock") || body.includes("low stock")) {
       return {

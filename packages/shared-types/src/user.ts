@@ -43,6 +43,10 @@ export interface IUser<_Id = string> {
   createdAt?: Date;
   updatedAt?: Date;
   recentLocations?: IRecentLocation[];
+  pushToken?: string;
+  pushTokenPlatform?: "ios" | "android" | "web";
+  pushTokenDeviceId?: string;
+  pushTokenUpdatedAt?: Date;
 }
 
 export interface IRecentLocation {

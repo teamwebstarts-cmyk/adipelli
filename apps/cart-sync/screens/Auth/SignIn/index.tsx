@@ -24,6 +24,7 @@ import { AuthType, UserRole } from "@adipeli/shared-types/src/user";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFeedback } from "../../../components/FeedbackSystem";
 import { authenticateWithGoogle } from "../../../utils/googleAuth";
+import SessionConflictDialog, { SessionConflictInfo } from "../../../components/SessionConflictDialog";
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -73,9 +74,122 @@ const SignIn = () => {
   const [passwordFocused, setPasswordFocused] = useState(false);
   const [nameFocused, setNameFocused] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  
+  // Session conflict state
+  const [showSessionConflict, setShowSessionConflict] = useState(false);
+  const [sessionConflictInfo, setSessionConflictInfo] = useState<SessionConflictInfo | null>(null);
+  const [pendingAuthToken, setPendingAuthToken] = useState<string | null>(null);
+  const [pendingUser, setPendingUser] = useState<any>(null);
+  const [isForceLoginLoading, setIsForceLoginLoading] = useState(false);
+  
   const otpRefs = [useRef(null), useRef(null), useRef(null), useRef(null)];
   const navigation = useNavigation<NavProp>();
   const feedback = useFeedback();
+
+  // Helper function to complete login after authentication
+  const completeLogin = async (authToken: string, user: any, forceLogin: boolean = false) => {
+    try {
+      // Start session with force flag
+      await session.start(authToken, forceLogin);
+      
+      const hasLoggedInKey = `user_${user._id}_has_logged_in`;
+      const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));
+
+      if (isFirstLogin) {
+        await AsyncStorage.setItem(hasLoggedInKey, 'true');
+      }
+
+      // Show success notification
+      feedback.success(`Welcome! Signed in as ${user.name || email}`);
+
+      // Navigate to home
+      setTimeout(() => {
+        try {
+          navigation.reset({
+            index: 0,
+            routes: [{ name: "AppTabs", params: { screen: "home" } }],
+          });
+        } catch (navError) {
+          console.log('[SignIn] Navigation error handled silently:', navError);
+        }
+      }, 200);
+    } catch (sessionErr: any) {
+      
+      
+      // Check if this is a session conflict during session.start
+      if (sessionErr.response?.status === 409 && sessionErr.response?.data?.code === 'SESSION_CONFLICT') {
+        const conflictData = sessionErr.response.data;
+        console.log('[SignIn] Session conflict detected:', conflictData);
+        
+        // Store the auth token and user for later use
+        setPendingAuthToken(authToken);
+        setPendingUser(user);
+        setSessionConflictInfo({
+          existingSession: conflictData.existingSession,
+          userId: conflictData.userId,
+          description: conflictData.description,
+        });
+        setShowSessionConflict(true);
+      } else {
+        throw sessionErr;
+      }
+    }
+  };
+
+  // Handle force login (continue here)
+  const handleForceLogin = async () => {
+    if (!pendingAuthToken || !pendingUser) {
+      feedback.error("Login session expired. Please try again.");
+      setShowSessionConflict(false);
+      return;
+    }
+
+    setIsForceLoginLoading(true);
+    try {
+      // Start session with force=true to invalidate other sessions
+      await session.start(pendingAuthToken, true);
+      
+      const hasLoggedInKey = `user_${pendingUser._id}_has_logged_in`;
+      const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));
+
+      if (isFirstLogin) {
+        await AsyncStorage.setItem(hasLoggedInKey, 'true');
+      }
+
+      // Close dialog and navigate
+      setShowSessionConflict(false);
+      setPendingAuthToken(null);
+      setPendingUser(null);
+      setSessionConflictInfo(null);
+      
+      feedback.success(`Welcome! Signed in as ${pendingUser.name || email}`);
+
+      setTimeout(() => {
+        try {
+          navigation.reset({
+            index: 0,
+            routes: [{ name: "AppTabs", params: { screen: "home" } }],
+          });
+        } catch (navError) {
+          console.log('[SignIn] Navigation error handled silently:', navError);
+        }
+      }, 200);
+    } catch (err: any) {
+      console.error('[SignIn] Force login error:', err);
+      feedback.error("Failed to login. Please try again.");
+    } finally {
+      setIsForceLoginLoading(false);
+    }
+  };
+
+  // Handle stay logged in (cancel login on this device)
+  const handleStayLoggedIn = () => {
+    setShowSessionConflict(false);
+    setPendingAuthToken(null);
+    setPendingUser(null);
+    setSessionConflictInfo(null);
+    feedback.info("Login cancelled. Your other session remains active.");
+  };
 
   const handleSubmit = async () => {
     try {
@@ -86,7 +200,7 @@ const SignIn = () => {
 
       setIsLoading(true);
 
-      // Clear any existing session before signing in to avoid conflicts
+      // Clear any existing local session before signing in
       try {
         await session.end();
       } catch (sessionError: any) {
@@ -104,81 +218,47 @@ const SignIn = () => {
       // Step 1: Authenticate with authType 'local'
       const authResponse = await authService.authenticate(AuthType.local, inputParams);
 
-      console.log("This is the auth response", authResponse)
+      console.log("This is the auth response", authResponse);
       const authToken = authResponse.authToken;
-      console.log("This is the client side authToken", authToken)
       const user = authResponse.user;
-      console.log("This is the user", user)
 
       if (!authToken) {
         throw new Error('Failed to get authToken');
       }
 
-      // Use force=true to avoid session conflicts - automatically invalidate any existing sessions
-      await session.start(authToken, true);
-      console.log("This is the user object", user);
-      const hasLoggedInKey = `user_${user._id}_has_logged_in`;
-      const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));
-
-      if (isFirstLogin) {
-        await AsyncStorage.setItem(hasLoggedInKey, 'true');
-      }
-
-      // Show success notification
-      feedback.success(`Welcome! Signed in as ${user.name || email}`);
-
-      // Navigate immediately with reset to prevent flash
-      // Small delay ensures session state is fully updated
-      setTimeout(() => {
-        try {
-          navigation.reset({
-            index: 0,
-            routes: [{ name: "AppTabs", params: { screen: "home" } }],
-          });
-        } catch (navError) {
-          // Silently handle navigation errors - don't show on UI
-          // This can happen if user is already logged in and tries to log in again
-          console.log('[SignIn] Navigation error handled silently:', navError);
-        }
-      }, 200);
+      // Step 2: Try to start session WITHOUT force first
+      // This will check for existing sessions
+      await completeLogin(authToken, user, false);
+      
     } catch (err: any) {
       console.error('Login error:', err);
 
-      // Check if this is a session conflict error
-      if (err.response && err.response.status === 409 && err.response.data.code === 'SESSION_CONFLICT') {
-        console.log('Session conflict detected - retrying with force=true');
-        // Retry with force=true if we haven't already
+      // Check if this is a session conflict error from session.start
+      if (err.response?.status === 409 && err.response?.data?.code === 'SESSION_CONFLICT') {
+        // Session conflict already handled in completeLogin
+        // This is a fallback in case it wasn't caught there
+        const conflictData = err.response.data;
+        console.log('[SignIn] Session conflict in main handler:', conflictData);
+        
+        // We need to re-authenticate to get a fresh token
         try {
           const authResponse = await authService.authenticate(AuthType.local, {
             username: email,
             password: password,
           });
-          if (authResponse.authToken) {
-            await session.start(authResponse.authToken, true);
-            feedback.success(`Welcome! Signed in as ${authResponse.user?.name || email}`);
-            setTimeout(() => {
-              try {
-                navigation.reset({
-                  index: 0,
-                  routes: [{ name: "AppTabs", params: { screen: "home" } }],
-                });
-              } catch (navError) {
-                // Silently handle navigation errors - don't show on UI
-                // This can happen if user is already logged in and tries to log in again
-                console.log('[SignIn] Navigation error handled silently:', navError);
-              }
-            }, 200);
-            return;
-          }
-        } catch (retryError: any) {
-          feedback.error("Session conflict. Please try again.");
-          return;
+          
+          setPendingAuthToken(authResponse.authToken);
+          setPendingUser(authResponse.user);
+          setSessionConflictInfo({
+            existingSession: conflictData.existingSession,
+            userId: conflictData.userId,
+            description: conflictData.description,
+          });
+          setShowSessionConflict(true);
+        } catch (authErr) {
+          feedback.error("Authentication failed. Please try again.");
         }
-      }
-
-      // Also check for the custom error when user chose to stay logged in elsewhere
-      if (err.name === 'SESSION_CONFLICT_USER_CHOICE') {
-        return; // Don't show the credentials error message
+        return;
       }
 
       // Check for authentication errors (401, 403, or specific error messages)
@@ -209,6 +289,9 @@ const SignIn = () => {
       setIsLoading(false);
     }
   };
+  // Store pending Google auth data for session conflict handling
+  const [pendingGoogleEmail, setPendingGoogleEmail] = useState<string | null>(null);
+
   const handleGoogleSignIn = async () => {
     try {
       setIsLoading(true);
@@ -234,30 +317,12 @@ const SignIn = () => {
         throw new Error("Authentication failed");
       }
 
-      // Use force=true to avoid session conflicts
-      await session.start(authToken, true);
+      // Store Google email for display in case of conflict
+      setPendingGoogleEmail(googleUser.email || user.email);
 
-      const hasLoggedInKey = `user_${user._id}_has_logged_in`;
-      const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));
+      // Try to start session WITHOUT force first to check for conflicts
+      await completeLogin(authToken, user, false);
 
-      if (isFirstLogin) {
-        await AsyncStorage.setItem(hasLoggedInKey, "true");
-      }
-
-      feedback.success(`Welcome! Signed in as ${user.name || googleUser.email}`);
-
-      setTimeout(() => {
-        try {
-          navigation.reset({
-            index: 0,
-            routes: [{ name: "AppTabs", params: { screen: "home" } }],
-          });
-        } catch (navError) {
-          // Silently handle navigation errors - don't show on UI
-          // This can happen if user is already logged in and tries to log in again
-          console.log("[SignIn] Navigation error handled silently:", navError);
-        }
-      }, 200);
     } catch (err: any) {
       const errorMessage =
         err?.response?.data?.message || err?.message || "Google sign in failed";
@@ -272,6 +337,22 @@ const SignIn = () => {
       if (errorMessage.includes("dismissed")) {
         console.warn('Google sign-in dismissed:', errorMessage);
         feedback.error("Sign-in dismissed. Please try again or check your network.");
+        return;
+      }
+
+      // Check if this is a session conflict error
+      if (err.response?.status === 409 && err.response?.data?.code === 'SESSION_CONFLICT') {
+        const conflictData = err.response.data;
+        console.log('[SignIn] Google auth session conflict:', conflictData);
+        
+        // For Google auth, we can't easily re-authenticate without user interaction
+        // So show the conflict dialog with what we have
+        setSessionConflictInfo({
+          existingSession: conflictData.existingSession,
+          userId: conflictData.userId,
+          description: conflictData.description,
+        });
+        setShowSessionConflict(true);
         return;
       }
 
@@ -444,6 +525,15 @@ const SignIn = () => {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* Session Conflict Dialog */}
+      <SessionConflictDialog
+        visible={showSessionConflict}
+        sessionInfo={sessionConflictInfo}
+        onContinueHere={handleForceLogin}
+        onStayLoggedIn={handleStayLoggedIn}
+        isLoading={isForceLoginLoading}
+      />
     </View>
   );
 };

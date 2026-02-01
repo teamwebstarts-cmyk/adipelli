@@ -45,9 +45,9 @@ export const styles = StyleSheet.create({
     zIndex: 2,
   },
   backButton: {
-    width: isSmallScreen ? 36 : 40,
-    height: isSmallScreen ? 36 : 40,
-    borderRadius: 12,
+    width: 50,
+    height: 50,
+    borderRadius: 16,
     backgroundColor: 'rgba(255, 255, 255, 0.25)',
     justifyContent: 'center',
     alignItems: 'center',
@@ -61,7 +61,7 @@ export const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: isSmallScreen ? 22 : 26,
-    fontWeight: '800',
+    fontWeight: '900',
     color: '#FFFFFF',
     marginBottom: 4,
     letterSpacing: -0.6,

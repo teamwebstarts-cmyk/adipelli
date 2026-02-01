@@ -20,6 +20,7 @@ export * from "./utils";
 export { session } from "./sessionManager";
 export { apiBaseUrl } from "./config";
 export { makeSseApi } from "./sse";
+// Lazy export for pushNotificationService to avoid loading expo-notifications in Expo Go
 export { pushNotificationService } from "./pushNotification";
 
 // Define mount paths

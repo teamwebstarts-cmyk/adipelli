@@ -310,9 +310,9 @@ const allNewProductsStyles = StyleSheet.create({
     gap: isSmallScreen ? 10 : 14,
   },
   backButton: {
-    width: isSmallScreen ? 36 : 40,
-    height: isSmallScreen ? 36 : 40,
-    borderRadius: 12,
+    width: 50,
+    height: 50,
+    borderRadius: 16,
     backgroundColor: 'rgba(255, 255, 255, 0.25)',
     justifyContent: 'center',
     alignItems: 'center',

@@ -257,9 +257,10 @@ const styles = StyleSheet.create({
    color: '#333',
  },
  headerTitle: {
-   fontSize: 18,
-   fontWeight: '600',
-   color: '#333',
+   fontSize: 26,
+   fontWeight: '900',
+   color: '#FFFFFF',
+   letterSpacing: -0.6,
  },
  placeholder: {
    width: 40,

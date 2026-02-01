@@ -1,7 +1,6 @@
 import React, { useEffect, useRef } from 'react';
-import { View, StyleSheet, Animated, Dimensions, ViewStyle, DimensionValue } from 'react-native';
+import { View, StyleSheet, Animated, Dimensions, ViewStyle, DimensionValue, Easing, StatusBar, ScrollView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const isSmallScreen = SCREEN_WIDTH < 375;
@@ -26,42 +25,55 @@ export const Skeleton: React.FC<SkeletonProps> = ({
   const shimmerAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    const shimmer = Animated.loop(
-      Animated.sequence([
-        Animated.timing(shimmerAnim, {
-          toValue: 1,
-          duration: 1000,
-          useNativeDriver: true,
-        }),
-        Animated.timing(shimmerAnim, {
-          toValue: 0,
-          duration: 1000,
-          useNativeDriver: true,
-        }),
-      ])
-    );
-    shimmer.start();
-    return () => shimmer.stop();
+    Animated.loop(
+      Animated.timing(shimmerAnim, {
+        toValue: 1,
+        duration: 1500,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      })
+    ).start();
   }, [shimmerAnim]);
 
-  const opacity = shimmerAnim.interpolate({
+  // Smooth shimmer effect with gradient-like animation
+  const shimmerTranslateX = shimmerAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [0.3, 0.7],
+    outputRange: [-200, 200],
+  });
+
+  const shimmerOpacity = shimmerAnim.interpolate({
+    inputRange: [0, 0.3, 0.5, 0.7, 1],
+    outputRange: [0.3, 0.6, 0.9, 0.6, 0.3],
   });
 
   return (
-    <Animated.View
+    <View
       style={[
         {
           width,
           height,
           borderRadius,
           backgroundColor: '#E5E7EB',
-          opacity,
+          overflow: 'hidden',
         },
         style,
       ]}
-    />
+    >
+      <Animated.View
+        style={[
+          {
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: '#FFFFFF',
+            transform: [{ translateX: shimmerTranslateX }],
+            opacity: shimmerOpacity,
+          },
+        ]}
+      />
+    </View>
   );
 };
 
@@ -86,21 +98,22 @@ export const SkeletonCard: React.FC<SkeletonCardProps> = ({ style, children }) =
 
 export const DashboardSkeleton: React.FC = () => {
   return (
-    <SafeAreaView style={skeletonStyles.container} edges={['top', 'bottom']}>
-      {/* Header Skeleton */}
+    <View style={skeletonStyles.container}>
+      {/* Header Skeleton - Matches actual header with pattern */}
       <View style={skeletonStyles.dashboardHeader}>
         <View style={skeletonStyles.headerPattern}>
           <View style={[skeletonStyles.headerCircle, { top: -50, right: -30 }]} />
           <View style={[skeletonStyles.headerCircle, { top: 100, left: -40 }]} />
+          <View style={[skeletonStyles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
         </View>
         <View style={skeletonStyles.headerContent}>
           <View style={skeletonStyles.headerLeft}>
-            <Skeleton width={140} height={28} borderRadius={6} style={{ backgroundColor: 'rgba(255,255,255,0.3)' }} />
-            <Skeleton width={100} height={16} borderRadius={4} style={{ marginTop: 8, backgroundColor: 'rgba(255,255,255,0.2)' }} />
+            <Skeleton width={isSmallScreen ? 120 : 140} height={isSmallScreen ? 22 : 26} borderRadius={6} style={{ backgroundColor: 'rgba(255,255,255,0.3)' }} />
+            <Skeleton width={isSmallScreen ? 80 : 100} height={isSmallScreen ? 12 : 13} borderRadius={4} style={{ marginTop: 4, backgroundColor: 'rgba(255,255,255,0.2)' }} />
           </View>
           <View style={skeletonStyles.headerRight}>
-            <Skeleton width={40} height={40} borderRadius={12} style={{ backgroundColor: 'rgba(255,255,255,0.25)' }} />
-            <Skeleton width={40} height={40} borderRadius={12} style={{ marginLeft: 12, backgroundColor: 'rgba(255,255,255,0.25)' }} />
+            <Skeleton width={isSmallScreen ? 36 : 40} height={isSmallScreen ? 36 : 40} borderRadius={20} style={{ backgroundColor: 'rgba(255,255,255,0.25)' }} />
+            <Skeleton width={isSmallScreen ? 36 : 40} height={isSmallScreen ? 36 : 40} borderRadius={20} style={{ marginLeft: isSmallScreen ? 8 : 12, backgroundColor: 'rgba(255,255,255,0.25)' }} />
           </View>
         </View>
       </View>
@@ -171,7 +184,7 @@ export const DashboardSkeleton: React.FC = () => {
           </SkeletonCard>
         ))}
       </View>
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -181,27 +194,34 @@ export const DashboardSkeleton: React.FC = () => {
 
 export const InventorySkeleton: React.FC = () => {
   return (
-    <SafeAreaView style={skeletonStyles.container} edges={['top', 'bottom']}>
-      {/* Header Skeleton */}
+    <View style={skeletonStyles.container}>
+      {/* Header Skeleton - Matches actual header with pattern */}
       <View style={skeletonStyles.inventoryHeader}>
         <View style={skeletonStyles.headerPattern}>
           <View style={[skeletonStyles.headerCircle, { top: -50, right: -30 }]} />
+          <View style={[skeletonStyles.headerCircle, { top: 100, left: -40 }]} />
+          <View style={[skeletonStyles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
         </View>
         <View style={skeletonStyles.headerContent}>
-          <Skeleton width={160} height={28} borderRadius={6} style={{ backgroundColor: 'rgba(255,255,255,0.3)' }} />
-          <Skeleton width={120} height={16} borderRadius={4} style={{ marginTop: 8, backgroundColor: 'rgba(255,255,255,0.2)' }} />
+          <View style={skeletonStyles.headerLeft}>
+            <Skeleton width={isSmallScreen ? 140 : 160} height={isSmallScreen ? 22 : 26} borderRadius={6} style={{ backgroundColor: 'rgba(255,255,255,0.3)' }} />
+            <Skeleton width={isSmallScreen ? 100 : 120} height={isSmallScreen ? 12 : 13} borderRadius={4} style={{ marginTop: 4, backgroundColor: 'rgba(255,255,255,0.2)' }} />
+          </View>
+          <View style={skeletonStyles.headerRight}>
+            <Skeleton width={isSmallScreen ? 36 : 40} height={isSmallScreen ? 36 : 40} borderRadius={20} style={{ backgroundColor: 'rgba(255,255,255,0.25)' }} />
+          </View>
         </View>
       </View>
 
-      {/* Search Bar Skeleton */}
+      {/* Search Bar Skeleton - Matches actual search bar */}
       <View style={skeletonStyles.searchSection}>
         <SkeletonCard style={skeletonStyles.searchBar}>
-          <Skeleton width={24} height={24} borderRadius={6} />
-          <Skeleton width="70%" height={18} borderRadius={4} style={{ marginLeft: 12 }} />
+          <Skeleton width={isSmallScreen ? 18 : 20} height={isSmallScreen ? 18 : 20} borderRadius={6} />
+          <Skeleton width="70%" height={isSmallScreen ? 14 : 15} borderRadius={4} style={{ marginLeft: isSmallScreen ? 8 : 12 }} />
         </SkeletonCard>
         <View style={skeletonStyles.filterButtons}>
-          <Skeleton width={44} height={44} borderRadius={14} />
-          <Skeleton width={44} height={44} borderRadius={14} style={{ marginLeft: 12 }} />
+          <Skeleton width={isSmallScreen ? 44 : 44} height={isSmallScreen ? 44 : 44} borderRadius={14} />
+          <Skeleton width={isSmallScreen ? 44 : 44} height={isSmallScreen ? 44 : 44} borderRadius={14} style={{ marginLeft: 12 }} />
         </View>
       </View>
 
@@ -209,9 +229,9 @@ export const InventorySkeleton: React.FC = () => {
       <View style={skeletonStyles.statsRow}>
         {[1, 2, 3].map((index) => (
           <SkeletonCard key={index} style={skeletonStyles.miniStatCard}>
-            <Skeleton width={28} height={28} borderRadius={8} />
-            <Skeleton width={30} height={20} borderRadius={4} style={{ marginTop: 8 }} />
-            <Skeleton width={50} height={12} borderRadius={4} style={{ marginTop: 4 }} />
+            <Skeleton width={isSmallScreen ? 28 : 28} height={isSmallScreen ? 28 : 28} borderRadius={8} />
+            <Skeleton width={isSmallScreen ? 30 : 30} height={isSmallScreen ? 20 : 20} borderRadius={4} style={{ marginTop: 8 }} />
+            <Skeleton width={isSmallScreen ? 50 : 50} height={isSmallScreen ? 12 : 12} borderRadius={4} style={{ marginTop: 4 }} />
           </SkeletonCard>
         ))}
       </View>
@@ -231,23 +251,23 @@ export const InventorySkeleton: React.FC = () => {
         </View>
       </View>
 
-      {/* Product List Skeleton */}
+      {/* Product List Skeleton - Matches actual product cards */}
       <View style={skeletonStyles.productList}>
         {[1, 2, 3, 4, 5, 6].map((index) => (
           <SkeletonCard key={index} style={skeletonStyles.inventoryProductCard}>
             <View style={skeletonStyles.productCardContent}>
-              <Skeleton width={56} height={56} borderRadius={14} />
+              <Skeleton width={isSmallScreen ? 50 : 56} height={isSmallScreen ? 50 : 56} borderRadius={isSmallScreen ? 12 : 14} />
               <View style={{ flex: 1, marginLeft: 14 }}>
-                <Skeleton width="80%" height={16} borderRadius={4} />
-                <Skeleton width="50%" height={12} borderRadius={4} style={{ marginTop: 6 }} />
-                <Skeleton width="30%" height={12} borderRadius={4} style={{ marginTop: 4 }} />
+                <Skeleton width="80%" height={isSmallScreen ? 14 : 16} borderRadius={4} />
+                <Skeleton width="50%" height={isSmallScreen ? 11 : 12} borderRadius={4} style={{ marginTop: 6 }} />
+                <Skeleton width="30%" height={isSmallScreen ? 10 : 12} borderRadius={4} style={{ marginTop: 4 }} />
               </View>
-              <Skeleton width={60} height={36} borderRadius={10} />
+              <Skeleton width={isSmallScreen ? 50 : 60} height={isSmallScreen ? 32 : 36} borderRadius={10} />
             </View>
           </SkeletonCard>
         ))}
       </View>
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -257,72 +277,88 @@ export const InventorySkeleton: React.FC = () => {
 
 export const CartSkeleton: React.FC = () => {
   return (
-    <SafeAreaView style={skeletonStyles.container} edges={['top', 'bottom']}>
-      {/* Header Skeleton */}
+    <View style={skeletonStyles.container}>
+      {/* StatusBar - Matches actual screen */}
+      <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+      
+      {/* Header Skeleton - Matches actual header with pattern */}
       <View style={skeletonStyles.cartHeader}>
         <View style={skeletonStyles.headerPattern}>
           <View style={[skeletonStyles.headerCircle, { top: -50, right: -30 }]} />
+          <View style={[skeletonStyles.headerCircle, { top: 100, left: -40 }]} />
+          <View style={[skeletonStyles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
         </View>
         <View style={skeletonStyles.headerContent}>
-          <Skeleton width={120} height={28} borderRadius={6} style={{ backgroundColor: 'rgba(255,255,255,0.3)' }} />
-          <Skeleton width={80} height={16} borderRadius={4} style={{ marginTop: 8, backgroundColor: 'rgba(255,255,255,0.2)' }} />
-        </View>
-      </View>
-
-      {/* Search Bar Skeleton */}
-      <View style={skeletonStyles.searchSection}>
-        <SkeletonCard style={skeletonStyles.searchBar}>
-          <Skeleton width={24} height={24} borderRadius={6} />
-          <Skeleton width="70%" height={18} borderRadius={4} style={{ marginLeft: 12 }} />
-        </SkeletonCard>
-        <View style={skeletonStyles.filterButtons}>
-          <Skeleton width={44} height={44} borderRadius={14} />
-          <Skeleton width={44} height={44} borderRadius={14} style={{ marginLeft: 12 }} />
-        </View>
-      </View>
-
-      {/* Category Pills Skeleton */}
-      <View style={skeletonStyles.categorySection}>
-        <View style={skeletonStyles.categoryRow}>
-          {[1, 2, 3, 4].map((index) => (
-            <Skeleton
-              key={index}
-              width={isSmallScreen ? 70 : 85}
-              height={36}
-              borderRadius={18}
-              style={{ marginRight: 10 }}
-            />
-          ))}
-        </View>
-      </View>
-
-      {/* Product Grid Skeleton */}
-      <View style={skeletonStyles.productGrid}>
-        {[1, 2, 3, 4, 5, 6].map((index) => (
-          <SkeletonCard key={index} style={skeletonStyles.cartProductCard}>
-            <Skeleton width="100%" height={isSmallScreen ? 100 : 120} borderRadius={16} />
-            <View style={{ marginTop: 12 }}>
-              <Skeleton width="90%" height={14} borderRadius={4} />
-              <Skeleton width="60%" height={12} borderRadius={4} style={{ marginTop: 6 }} />
-              <Skeleton width="40%" height={10} borderRadius={4} style={{ marginTop: 4 }} />
-            </View>
-          </SkeletonCard>
-        ))}
-      </View>
-
-      {/* Cart Summary Skeleton (floating) */}
-      <View style={skeletonStyles.cartSummary}>
-        <SkeletonCard style={skeletonStyles.cartSummaryCard}>
-          <View style={skeletonStyles.cartSummaryContent}>
-            <View>
-              <Skeleton width={80} height={14} borderRadius={4} />
-              <Skeleton width={60} height={20} borderRadius={4} style={{ marginTop: 4 }} />
-            </View>
-            <Skeleton width={140} height={48} borderRadius={14} />
+          <View style={skeletonStyles.headerLeft}>
+            <Skeleton width={isSmallScreen ? 100 : 120} height={isSmallScreen ? 22 : 26} borderRadius={6} style={{ backgroundColor: 'rgba(255,255,255,0.3)' }} />
+            <Skeleton width={isSmallScreen ? 140 : 180} height={isSmallScreen ? 12 : 13} borderRadius={4} style={{ marginTop: 4, backgroundColor: 'rgba(255,255,255,0.2)' }} />
           </View>
-        </SkeletonCard>
+          <View style={skeletonStyles.headerRight}>
+            <Skeleton width={isSmallScreen ? 36 : 40} height={isSmallScreen ? 36 : 40} borderRadius={20} style={{ backgroundColor: 'rgba(255,255,255,0.25)' }} />
+          </View>
+        </View>
       </View>
-    </SafeAreaView>
+
+      {/* Search Section Skeleton - Matches actual search bar structure */}
+      <View style={skeletonStyles.searchSection}>
+        {/* Search Container */}
+        <SkeletonCard style={skeletonStyles.searchContainer}>
+          <Skeleton width={isSmallScreen ? 18 : 20} height={isSmallScreen ? 18 : 20} borderRadius={6} />
+          <Skeleton width="70%" height={isSmallScreen ? 14 : 15} borderRadius={4} style={{ marginLeft: isSmallScreen ? 8 : 12 }} />
+        </SkeletonCard>
+
+        {/* Action Row - Filter and View Toggle */}
+        <View style={skeletonStyles.actionRow}>
+          <SkeletonCard style={skeletonStyles.filterButton}>
+            <Skeleton width={isSmallScreen ? 18 : 20} height={isSmallScreen ? 18 : 20} borderRadius={6} />
+            <Skeleton width={isSmallScreen ? 50 : 60} height={isSmallScreen ? 12 : 13} borderRadius={4} style={{ marginLeft: isSmallScreen ? 5 : 8 }} />
+          </SkeletonCard>
+
+          <SkeletonCard style={skeletonStyles.viewToggle}>
+            <Skeleton width={isSmallScreen ? 18 : 20} height={isSmallScreen ? 18 : 20} borderRadius={8} />
+            <Skeleton width={isSmallScreen ? 18 : 20} height={isSmallScreen ? 18 : 20} borderRadius={8} style={{ marginLeft: 2 }} />
+          </SkeletonCard>
+        </View>
+      </View>
+
+      {/* ScrollView Content - Matches actual ScrollView structure */}
+      <ScrollView 
+        style={skeletonStyles.scrollContent} 
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={skeletonStyles.scrollContentContainer}
+      >
+        {/* Catalog Section Skeleton */}
+        <View style={skeletonStyles.section}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: isSmallScreen ? 10 : 12 }}>
+            <Skeleton width={isSmallScreen ? 140 : 160} height={isSmallScreen ? 15 : 17} borderRadius={4} />
+            <Skeleton width={isSmallScreen ? 60 : 80} height={isSmallScreen ? 13 : 14} borderRadius={4} />
+          </View>
+
+          {/* Product Grid Skeleton - Matches actual product cards */}
+          <View style={skeletonStyles.productGrid}>
+            {[1, 2, 3, 4, 5, 6].map((index) => (
+              <SkeletonCard key={index} style={skeletonStyles.cartProductCard}>
+                {/* Product Image Placeholder */}
+                <View style={skeletonStyles.productImagePlaceholder}>
+                  <Skeleton width={isSmallScreen ? 52 : 60} height={isSmallScreen ? 52 : 60} borderRadius={isSmallScreen ? 14 : 16} />
+                </View>
+                
+                {/* Product Info */}
+                <View style={skeletonStyles.productInfo}>
+                  <Skeleton width="90%" height={isSmallScreen ? 12 : 13} borderRadius={4} />
+                  <Skeleton width="70%" height={isSmallScreen ? 12 : 13} borderRadius={4} style={{ marginTop: 4 }} />
+                  <View style={skeletonStyles.productMetaRow}>
+                    <Skeleton width={isSmallScreen ? 50 : 60} height={isSmallScreen ? 9 : 10} borderRadius={4} />
+                    <Skeleton width={isSmallScreen ? 30 : 40} height={isSmallScreen ? 8 : 9} borderRadius={4} style={{ marginLeft: 4 }} />
+                  </View>
+                  <Skeleton width={isSmallScreen ? 40 : 50} height={isSmallScreen ? 9 : 10} borderRadius={4} style={{ marginTop: 4 }} />
+                </View>
+              </SkeletonCard>
+            ))}
+          </View>
+        </View>
+      </ScrollView>
+    </View>
   );
 };
 
@@ -332,15 +368,22 @@ export const CartSkeleton: React.FC = () => {
 
 export const PurchaseHistorySkeleton: React.FC = () => {
   return (
-    <SafeAreaView style={skeletonStyles.container} edges={['top', 'bottom']}>
-      {/* Header Skeleton */}
+    <View style={skeletonStyles.container}>
+      {/* Header Skeleton - Matches actual header with pattern */}
       <View style={skeletonStyles.purchaseHeader}>
         <View style={skeletonStyles.headerPattern}>
           <View style={[skeletonStyles.headerCircle, { top: -50, right: -30 }]} />
+          <View style={[skeletonStyles.headerCircle, { top: 100, left: -40 }]} />
+          <View style={[skeletonStyles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
         </View>
         <View style={skeletonStyles.headerContent}>
-          <Skeleton width={180} height={28} borderRadius={6} style={{ backgroundColor: 'rgba(255,255,255,0.3)' }} />
-          <Skeleton width={100} height={16} borderRadius={4} style={{ marginTop: 8, backgroundColor: 'rgba(255,255,255,0.2)' }} />
+          <View style={skeletonStyles.headerLeft}>
+            <Skeleton width={isSmallScreen ? 160 : 180} height={isSmallScreen ? 22 : 26} borderRadius={6} style={{ backgroundColor: 'rgba(255,255,255,0.3)' }} />
+            <Skeleton width={isSmallScreen ? 120 : 140} height={isSmallScreen ? 12 : 13} borderRadius={4} style={{ marginTop: 4, backgroundColor: 'rgba(255,255,255,0.2)' }} />
+          </View>
+          <View style={skeletonStyles.headerRight}>
+            <Skeleton width={isSmallScreen ? 36 : 40} height={isSmallScreen ? 36 : 40} borderRadius={20} style={{ backgroundColor: 'rgba(255,255,255,0.25)' }} />
+          </View>
         </View>
       </View>
 
@@ -400,7 +443,7 @@ export const PurchaseHistorySkeleton: React.FC = () => {
           </SkeletonCard>
         ))}
       </View>
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -410,14 +453,28 @@ export const PurchaseHistorySkeleton: React.FC = () => {
 
 export const SettingsSkeleton: React.FC = () => {
   return (
-    <SafeAreaView style={skeletonStyles.container} edges={['top', 'bottom']}>
-      {/* Header Skeleton */}
+    <View style={skeletonStyles.container}>
+      {/* Header Skeleton - Matches actual header with pattern (back button, center title, placeholder) */}
       <View style={skeletonStyles.settingsHeader}>
         <View style={skeletonStyles.headerPattern}>
           <View style={[skeletonStyles.headerCircle, { top: -50, right: -30 }]} />
+          <View style={[skeletonStyles.headerCircle, { top: 100, left: -40 }]} />
+          <View style={[skeletonStyles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
         </View>
         <View style={skeletonStyles.headerContent}>
-          <Skeleton width={120} height={28} borderRadius={6} style={{ backgroundColor: 'rgba(255,255,255,0.3)' }} />
+          {/* Back Button */}
+          <Skeleton width={isSmallScreen ? 36 : 40} height={isSmallScreen ? 36 : 40} borderRadius={12} style={{ backgroundColor: 'rgba(255,255,255,0.25)' }} />
+          
+          {/* Center Title and Subtitle */}
+          <View style={skeletonStyles.headerCenter}>
+            <Skeleton width={isSmallScreen ? 100 : 120} height={isSmallScreen ? 22 : 26} borderRadius={6} style={{ backgroundColor: 'rgba(255,255,255,0.3)', marginBottom: 4 }} />
+            <Skeleton width={isSmallScreen ? 180 : 220} height={isSmallScreen ? 12 : 13} borderRadius={4} style={{ backgroundColor: 'rgba(255,255,255,0.2)' }} />
+          </View>
+          
+          {/* Placeholder for right side */}
+          <View style={skeletonStyles.placeholder}>
+            <Skeleton width={isSmallScreen ? 36 : 40} height={isSmallScreen ? 36 : 40} borderRadius={12} style={{ backgroundColor: 'rgba(255,255,255,0.25)' }} />
+          </View>
         </View>
       </View>
 
@@ -464,7 +521,7 @@ export const SettingsSkeleton: React.FC = () => {
           </SkeletonCard>
         ))}
       </View>
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -474,7 +531,7 @@ export const SettingsSkeleton: React.FC = () => {
 
 export const AppSkeleton: React.FC = () => {
   return (
-    <SafeAreaView style={skeletonStyles.container} edges={['top', 'bottom']}>
+    <View style={skeletonStyles.container}>
       <View style={skeletonStyles.appSkeletonContainer}>
         {/* Logo Placeholder */}
         <View style={skeletonStyles.appLogoContainer}>
@@ -497,7 +554,7 @@ export const AppSkeleton: React.FC = () => {
         {/* Loading Text */}
         <Skeleton width={140} height={14} borderRadius={4} style={{ marginTop: 16 }} />
       </View>
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -541,7 +598,7 @@ const AppLoadingDot: React.FC<{ delay: number }> = ({ delay }) => {
 
 export const StoreSetupSkeleton: React.FC = () => {
   return (
-    <SafeAreaView style={skeletonStyles.container} edges={['top', 'bottom']}>
+    <View style={skeletonStyles.container}>
       {/* Header Skeleton */}
       <View style={skeletonStyles.storeSetupHeader}>
         <View style={skeletonStyles.headerPattern}>
@@ -603,7 +660,7 @@ export const StoreSetupSkeleton: React.FC = () => {
       <View style={skeletonStyles.bottomButton}>
         <Skeleton width="100%" height={56} borderRadius={16} />
       </View>
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -716,9 +773,9 @@ const skeletonStyles = StyleSheet.create({
   // Dashboard Header
   dashboardHeader: {
     backgroundColor: '#7C3AED',
-    paddingTop: 20,
-    paddingBottom: 24,
-    paddingHorizontal: isSmallScreen ? 16 : 20,
+    paddingTop: 50,
+    paddingBottom: 20,
+    paddingHorizontal: isSmallScreen ? 14 : 18,
     borderBottomLeftRadius: 28,
     borderBottomRightRadius: 28,
     position: 'relative',
@@ -751,6 +808,14 @@ const skeletonStyles = StyleSheet.create({
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  headerCenter: {
+    flex: 1,
+    alignItems: 'center',
+    marginHorizontal: 12,
+  },
+  placeholder: {
+    width: isSmallScreen ? 36 : 40,
   },
   
   // Stats Section
@@ -823,9 +888,9 @@ const skeletonStyles = StyleSheet.create({
   // Inventory Header
   inventoryHeader: {
     backgroundColor: '#7C3AED',
-    paddingTop: 20,
-    paddingBottom: 24,
-    paddingHorizontal: isSmallScreen ? 16 : 20,
+    paddingTop: 50,
+    paddingBottom: 20,
+    paddingHorizontal: isSmallScreen ? 14 : 18,
     borderBottomLeftRadius: 28,
     borderBottomRightRadius: 28,
     position: 'relative',
@@ -834,11 +899,23 @@ const skeletonStyles = StyleSheet.create({
   
   // Search Section
   searchSection: {
+    paddingHorizontal: isSmallScreen ? 14 : 18,
+    marginTop: isSmallScreen ? 14 : 18,
+  },
+  searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: isSmallScreen ? 14 : 18,
-    marginTop: 16,
-    marginBottom: 12,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: isSmallScreen ? 12 : 16,
+    paddingVertical: isSmallScreen ? 12 : 14,
+    borderRadius: isSmallScreen ? 12 : 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 3,
+    borderWidth: 1.5,
+    borderColor: '#F3F4F6',
   },
   searchBar: {
     flex: 1,
@@ -892,13 +969,22 @@ const skeletonStyles = StyleSheet.create({
   // Cart Header
   cartHeader: {
     backgroundColor: '#7C3AED',
-    paddingTop: 20,
-    paddingBottom: 24,
-    paddingHorizontal: isSmallScreen ? 16 : 20,
+    paddingTop: 50,
+    paddingBottom: 20,
+    paddingHorizontal: isSmallScreen ? 14 : 18,
     borderBottomLeftRadius: 28,
     borderBottomRightRadius: 28,
     position: 'relative',
     overflow: 'hidden',
+  },
+  
+  // ScrollView Styles
+  scrollContent: {
+    flex: 1,
+  },
+  scrollContentContainer: {
+    paddingBottom: isSmallScreen ? 90 : 110,
+    paddingTop: isSmallScreen ? 8 : 12,
   },
   
   // Product Grid
@@ -906,13 +992,76 @@ const skeletonStyles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    paddingHorizontal: isSmallScreen ? 14 : 18,
   },
   cartProductCard: {
-    width: '48%',
-    marginBottom: 12,
-    padding: 12,
-    borderRadius: 18,
+    width: isSmallScreen ? '47.5%' : '48%',
+    marginBottom: isSmallScreen ? 10 : 12,
+    padding: isSmallScreen ? 10 : 12,
+    borderRadius: isSmallScreen ? 14 : 16,
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 4,
+    borderWidth: 1.5,
+    borderColor: '#E5E7EB',
+  },
+  productImagePlaceholder: {
+    backgroundColor: '#F9FAFB',
+    paddingVertical: isSmallScreen ? 10 : 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: isSmallScreen ? 80 : 95,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+    marginBottom: isSmallScreen ? 8 : 10,
+  },
+  productInfo: {
+    paddingHorizontal: isSmallScreen ? 10 : 12,
+    paddingTop: isSmallScreen ? 8 : 10,
+    paddingBottom: isSmallScreen ? 10 : 12,
+  },
+  productMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    marginTop: isSmallScreen ? 3 : 4,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: isSmallScreen ? 10 : 14,
+    gap: isSmallScreen ? 8 : 12,
+  },
+  filterButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: isSmallScreen ? 12 : 16,
+    paddingVertical: isSmallScreen ? 10 : 12,
+    borderRadius: isSmallScreen ? 10 : 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+    borderWidth: 1.5,
+    borderColor: '#F3F4F6',
+  },
+  viewToggle: {
+    flexDirection: 'row',
+    backgroundColor: '#FFFFFF',
+    borderRadius: isSmallScreen ? 10 : 12,
+    padding: isSmallScreen ? 2 : 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+    borderWidth: 1.5,
+    borderColor: '#F3F4F6',
   },
   
   // Cart Summary
@@ -942,11 +1091,11 @@ const skeletonStyles = StyleSheet.create({
   // Purchase History Header
   purchaseHeader: {
     backgroundColor: '#7C3AED',
-    paddingTop: 20,
-    paddingBottom: 24,
-    paddingHorizontal: isSmallScreen ? 16 : 20,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
+    paddingTop: 50,
+    paddingBottom: 14,
+    paddingHorizontal: isSmallScreen ? 14 : 16,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
     position: 'relative',
     overflow: 'hidden',
   },
@@ -1012,9 +1161,9 @@ const skeletonStyles = StyleSheet.create({
   // Settings Header
   settingsHeader: {
     backgroundColor: '#7C3AED',
-    paddingTop: 20,
-    paddingBottom: 24,
-    paddingHorizontal: isSmallScreen ? 16 : 20,
+    paddingTop: 50,
+    paddingBottom: 20,
+    paddingHorizontal: isSmallScreen ? 14 : 18,
     borderBottomLeftRadius: 28,
     borderBottomRightRadius: 28,
     position: 'relative',

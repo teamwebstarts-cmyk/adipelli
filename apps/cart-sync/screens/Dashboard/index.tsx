@@ -1269,6 +1269,11 @@ export default function SellerDashboard() {
     );
   }
 
+  // Show skeleton as full page replacement when loading (like Cart/Inventory)
+  if (displayDataLoader) {
+    return <DashboardSkeleton />;
+  }
+
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
@@ -1310,11 +1315,7 @@ export default function SellerDashboard() {
         </View>
       </View>
 
-      {/* Show skeleton loader only on initial load */}
-      {displayDataLoader ? (
-        <DashboardSkeleton />
-      ) : (
-        <ScrollView 
+      <ScrollView 
           style={styles.scrollView}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
@@ -1699,8 +1700,7 @@ export default function SellerDashboard() {
         </View>
 
         <View style={{ height: 40 }} />
-        </ScrollView>
-      )}
+      </ScrollView>
 
       {/* View All Products Modal */}
       <Modal

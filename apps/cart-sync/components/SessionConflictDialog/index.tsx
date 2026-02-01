@@ -20,6 +20,10 @@ export interface SessionConflictInfo {
       ip?: string;
       userAgent?: string;
       deviceId?: string;
+      deviceName?: string;
+      devicePlatform?: string;
+      deviceModel?: string;
+      deviceOS?: string;
     };
     deviceId?: string;
     createdAt?: string;
@@ -76,18 +80,39 @@ const SessionConflictDialog: React.FC<SessionConflictDialogProps> = ({
     }
 
     const session = sessionInfo.existingSession;
-    const deviceId = session.device?.deviceId || session.deviceId;
-    const userAgent = session.device?.userAgent;
+    const device = session.device;
+    const deviceId = device?.deviceId || session.deviceId;
     
-    // Try to parse the user agent for a friendly device name
-    let deviceName = 'Unknown Device';
-    if (userAgent) {
+    // Use the deviceName from custom headers, or fallback to parsing userAgent
+    let deviceName = device?.deviceName || '';
+    
+    if (!deviceName && device?.devicePlatform) {
+      // Fallback: use platform info
+      const platform = device.devicePlatform;
+      if (platform === 'ios') deviceName = 'iPhone/iPad';
+      else if (platform === 'android') deviceName = 'Android Device';
+      else if (platform === 'web') deviceName = 'Web Browser';
+      else deviceName = platform;
+      
+      if (device.deviceOS) {
+        deviceName += ` (${device.deviceOS})`;
+      }
+    }
+    
+    if (!deviceName && device?.userAgent) {
+      // Fallback: try to parse the user agent
+      const userAgent = device.userAgent;
       if (userAgent.includes('iPhone')) deviceName = 'iPhone';
       else if (userAgent.includes('iPad')) deviceName = 'iPad';
       else if (userAgent.includes('Android')) deviceName = 'Android Device';
       else if (userAgent.includes('Windows')) deviceName = 'Windows PC';
       else if (userAgent.includes('Mac')) deviceName = 'Mac';
       else if (userAgent.includes('Linux')) deviceName = 'Linux Device';
+    }
+    
+    // Final fallback
+    if (!deviceName) {
+      deviceName = 'Another Device';
     }
 
     // Format the last seen time

@@ -8,6 +8,10 @@ export type ClientDevice = {
   ip: string;
   userAgent: string;
   deviceId?: string;
+  deviceName?: string;
+  devicePlatform?: string;
+  deviceModel?: string;
+  deviceOS?: string;
 };
 
 export type Session = {

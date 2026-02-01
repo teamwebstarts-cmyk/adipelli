@@ -1,10 +1,39 @@
 import axios, { AxiosInstance, AxiosError, AxiosResponse } from "axios";
+import { Platform } from "react-native";
+import * as Device from 'expo-device';
 import { session } from "./sessionManager";
 import { apiBaseUrl } from "./config";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AUTHINFO_KEY } from "./sessionManager";
 import { logger } from "../utils/logger";
 import { handleApiError } from "../utils/apiErrorHandler";
+
+// Get device information for API headers
+const getDeviceInfo = () => {
+  const deviceName = Device.deviceName || Device.modelName || 'Unknown Device';
+  const deviceModel = Device.modelName || '';
+  const osName = Device.osName || Platform.OS;
+  const osVersion = Device.osVersion || '';
+  const brand = Device.brand || '';
+  
+  // Create a readable device description
+  let deviceDescription = deviceName;
+  if (brand && !deviceName.toLowerCase().includes(brand.toLowerCase())) {
+    deviceDescription = `${brand} ${deviceName}`;
+  }
+  if (osName) {
+    deviceDescription += ` (${osName}${osVersion ? ' ' + osVersion : ''})`;
+  }
+  
+  return {
+    deviceName: deviceDescription,
+    deviceModel,
+    platform: Platform.OS,
+    osName,
+    osVersion,
+    brand,
+  };
+};
 
 // This function is deprecated - use getUserFriendlyErrorMessage and feedback.error() instead
 // Keeping for backward compatibility but it no longer shows toast
@@ -33,9 +62,18 @@ export function makeApi(
   const { baseUrl = apiBaseUrl, contentType = "application/json" } = options;
   logger.debug("[makeApi] Creating API instance", { withAuth, baseUrl });
 
+  // Get device info for headers
+  const deviceInfo = getDeviceInfo();
+
   const api = axios.create({
     baseURL: baseUrl,
-    headers: { "Content-Type": contentType },
+    headers: { 
+      "Content-Type": contentType,
+      "X-Device-Name": deviceInfo.deviceName,
+      "X-Device-Platform": deviceInfo.platform,
+      "X-Device-Model": deviceInfo.deviceModel,
+      "X-Device-OS": `${deviceInfo.osName} ${deviceInfo.osVersion}`.trim(),
+    },
     withCredentials: withAuth, // Only use credentials for authenticated requests
     timeout: 30000, // 30 seconds timeout
   });

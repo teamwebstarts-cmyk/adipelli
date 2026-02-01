@@ -434,6 +434,7 @@ const updateQuantity = async (req: Request) => {
   const { id, productId } = req.params;
   const { quantity, operation } = req.body;
   const Inventory = (req as any).models.inventory;
+  const Product = (req as any).models.product;
 
   if (!productId) {
     throw new Exception("Product ID is required", Exception.Type.InvalidParam);
@@ -443,6 +444,7 @@ const updateQuantity = async (req: Request) => {
     throw new Exception("Valid quantity is required", Exception.Type.InvalidParam);
   }
 
+  // Get the current state to calculate new quantity
   const inventory = await Inventory.findById(id);
   if (!inventory) {
     throw new Exception("Inventory not found", Exception.Type.NotFound);
@@ -454,20 +456,34 @@ const updateQuantity = async (req: Request) => {
   );
 
   if (productIndex === -1) {
-    throw new Exception("Product not found in inventory", Exception.Type.NotFound);
+    // Product might have been removed by a concurrent request - this is not an error
+    // Just return the current inventory state
+    console.log('[updateQuantity] Product already removed from inventory, returning current state');
+    await inventory.populate('products.productId', 'name productId price category brand description barcode variants images');
+    await inventory.populate('storeId', 'name ownerId verified location metadata rating');
+    const signedInventory = await signInventoryProductImages(inventory);
+    return { ...signedInventory, productAlreadyRemoved: true };
   }
 
   // Store previous status for notification check
   const previousStatus = inventory.products[productIndex].status;
+  const currentQuantityInDb = inventory.products[productIndex].quantity;
+  const thresholdLow = inventory.products[productIndex].thresholdLow;
+  const originalProductId = inventory.products[productIndex].productId;
   
-  // Get product info before any modifications (for notification)
-  // We need to populate temporarily to get product name
-  await inventory.populate('products.productId', 'name productId price category brand description barcode variants images');
-  const productDoc = inventory.products[productIndex].productId as any;
-  const productName = productDoc?.name || 'Unknown Product';
+  // Get product name from Product collection (more reliable than populate during race conditions)
+  let productName = 'Unknown Product';
+  try {
+    const productRecord = await Product.findById(productId).lean();
+    if (productRecord) {
+      productName = productRecord.name || 'Unknown Product';
+    }
+  } catch (err) {
+    console.log('[updateQuantity] Could not fetch product name:', err);
+  }
 
   // Handle different operations: 'set', 'add', 'subtract'
-  let newQuantity = inventory.products[productIndex].quantity;
+  let newQuantity = currentQuantityInDb;
 
   if (operation === "add") {
     newQuantity += quantity;
@@ -482,61 +498,118 @@ const updateQuantity = async (req: Request) => {
     newQuantity = quantity;
   }
 
-  // If quantity becomes 0 or less, remove the product from inventory
+  // If quantity becomes 0 or less, remove the product from inventory using atomic $pull
   if (newQuantity <= 0) {
-    // Remove the product from the products array
-    inventory.products.splice(productIndex, 1);
-    inventory.lastUpdatedAt = new Date();
-    await inventory.save();
+    try {
+      // Use atomic $pull to remove the product - this is safe for concurrent operations
+      const updateResult = await Inventory.findByIdAndUpdate(
+        id,
+        {
+          $pull: { products: { productId: originalProductId } },
+          $set: { lastUpdatedAt: new Date() }
+        },
+        { new: true }
+      );
 
-    // Populate for response
-    await inventory.populate('products.productId', 'name productId price category brand description barcode variants images');
-    await inventory.populate('storeId', 'name ownerId verified location metadata rating');
+      if (!updateResult) {
+        throw new Exception("Inventory not found during update", Exception.Type.NotFound);
+      }
 
-    // Send out of stock notification
-    await sendStockAlertIfNeeded(
-      previousStatus,
-      InventoryStatus.OUT_OF_STOCK,
-      inventory.storeId,
-      productName,
-      0,
-      0,
-      req
-    );
+      // Populate for response
+      await updateResult.populate('products.productId', 'name productId price category brand description barcode variants images');
+      await updateResult.populate('storeId', 'name ownerId verified location metadata rating');
 
-    // Sign product images before returning
-    const signedInventory = await signInventoryProductImages(inventory);
-    return { ...signedInventory, productRemoved: true, removedProductName: productName };
+      // Send out of stock notification (don't await to avoid blocking)
+      sendStockAlertIfNeeded(
+        previousStatus,
+        InventoryStatus.OUT_OF_STOCK,
+        updateResult.storeId,
+        productName,
+        0,
+        0,
+        req
+      ).catch(err => console.error('[updateQuantity] Error sending stock alert:', err));
+
+      // Sign product images before returning
+      const signedInventory = await signInventoryProductImages(updateResult);
+      return { ...signedInventory, productRemoved: true, removedProductName: productName };
+    } catch (err: any) {
+      console.error('[updateQuantity] Error during product removal:', err);
+      // If the product was already removed by another request, just return current state
+      const currentInventory = await Inventory.findById(id)
+        .populate('products.productId', 'name productId price category brand description barcode variants images')
+        .populate('storeId', 'name ownerId verified location metadata rating');
+      if (currentInventory) {
+        const signedInventory = await signInventoryProductImages(currentInventory);
+        return { ...signedInventory, productAlreadyRemoved: true };
+      }
+      throw err;
+    }
   }
 
-  const newStatus = calculateStatus(
-    newQuantity,
-    inventory.products[productIndex].thresholdLow
-  );
+  // Update quantity using atomic operation
+  const newStatus = calculateStatus(newQuantity, thresholdLow);
 
-  inventory.products[productIndex].quantity = newQuantity;
-  inventory.products[productIndex].status = newStatus;
-  inventory.lastUpdatedAt = new Date();
+  try {
+    const updateResult = await Inventory.findOneAndUpdate(
+      { 
+        _id: id, 
+        'products.productId': originalProductId 
+      },
+      {
+        $set: {
+          'products.$.quantity': newQuantity,
+          'products.$.status': newStatus,
+          lastUpdatedAt: new Date()
+        }
+      },
+      { new: true }
+    );
 
-  await inventory.save();
+    if (!updateResult) {
+      // Product might have been removed by a concurrent request
+      console.log('[updateQuantity] Product was removed during update, fetching current state');
+      const currentInventory = await Inventory.findById(id)
+        .populate('products.productId', 'name productId price category brand description barcode variants images')
+        .populate('storeId', 'name ownerId verified location metadata rating');
+      if (currentInventory) {
+        const signedInventory = await signInventoryProductImages(currentInventory);
+        return { ...signedInventory, productAlreadyRemoved: true };
+      }
+      throw new Exception("Inventory not found", Exception.Type.NotFound);
+    }
 
-  // Populate for response
-  await inventory.populate('products.productId', 'name productId price category brand description barcode variants images');
-  await inventory.populate('storeId', 'name ownerId verified location metadata rating');
+    // Populate for response
+    await updateResult.populate('products.productId', 'name productId price category brand description barcode variants images');
+    await updateResult.populate('storeId', 'name ownerId verified location metadata rating');
 
-  // Send stock alert if status changed
-  await sendStockAlertIfNeeded(
-    previousStatus,
-    newStatus,
-    inventory.storeId,
-    productName,
-    newQuantity,
-    inventory.products[productIndex].thresholdLow,
-    req
-  );
+    // Send stock alert if status changed (don't await to avoid blocking)
+    if (previousStatus !== newStatus) {
+      sendStockAlertIfNeeded(
+        previousStatus,
+        newStatus,
+        updateResult.storeId,
+        productName,
+        newQuantity,
+        thresholdLow,
+        req
+      ).catch(err => console.error('[updateQuantity] Error sending stock alert:', err));
+    }
 
-  // Sign product images before returning
-  return await signInventoryProductImages(inventory);
+    // Sign product images before returning
+    return await signInventoryProductImages(updateResult);
+  } catch (err: any) {
+    console.error('[updateQuantity] Error updating quantity:', err);
+    // If error during update, return current state instead of throwing
+    const currentInventory = await Inventory.findById(id)
+      .populate('products.productId', 'name productId price category brand description barcode variants images')
+      .populate('storeId', 'name ownerId verified location metadata rating');
+    if (currentInventory) {
+      const signedInventory = await signInventoryProductImages(currentInventory);
+      return signedInventory;
+    }
+    throw err;
+  }
 };
 
 // Update status for a specific product

@@ -1148,56 +1148,67 @@ const InventoryManagement = () => {
 
     const newQuantity = currentQuantity + adjustment;
 
-    // If quantity would become 0 or less, remove the product from inventory
+    // If quantity would become 0 or less, ask for confirmation before removing
     if (newQuantity <= 0) {
-      // Remove product from UI immediately (optimistic update)
-      const updatedInventoryItems = inventoryItems.map(inv => {
-        if (inv._id === inventoryId && inv.products) {
-          const updatedProducts = (inv as any).products.filter((invProduct: any) => {
-            const prodId = typeof invProduct.productId === 'string' 
-              ? invProduct.productId 
-              : invProduct.productId?._id || invProduct.productId;
-            return String(prodId) !== String(productId);
-          });
-          
-          return {
-            ...inv,
-            products: updatedProducts
-          };
-        }
-        return inv;
-      });
+      Alert.alert(
+        'Remove from Inventory',
+        `"${productName}" will be removed from inventory as stock becomes zero. Do you want to continue?`,
+        [
+          {
+            text: 'Cancel',
+            style: 'cancel',
+          },
+          {
+            text: 'Remove',
+            style: 'destructive',
+            onPress: () => {
+              // Remove product from UI immediately (optimistic update)
+              const updatedInventoryItems = inventoryItems.map(inv => {
+                if (inv._id === inventoryId && inv.products) {
+                  const updatedProducts = (inv as any).products.filter((invProduct: any) => {
+                    const prodId = typeof invProduct.productId === 'string' 
+                      ? invProduct.productId 
+                      : invProduct.productId?._id || invProduct.productId;
+                    return String(prodId) !== String(productId);
+                  });
+                  
+                  return {
+                    ...inv,
+                    products: updatedProducts
+                  };
+                }
+                return inv;
+              });
 
-      // Update UI immediately
-      setInventoryItems(updatedInventoryItems);
+              // Update UI immediately
+              setInventoryItems(updatedInventoryItems);
 
-      // If we're on the detail screen for this product, go back to list
-      if (selectedProduct && selectedProduct.inventoryId === inventoryId && 
-          (selectedProduct.productInventoryId === productId || selectedProduct.productId === productId)) {
-        setSelectedProduct(null);
-        setCurrentScreen('list');
-      }
+              // If we're on the detail screen for this product, go back to list
+              if (selectedProduct && selectedProduct.inventoryId === inventoryId && 
+                  (selectedProduct.productInventoryId === productId || selectedProduct.productId === productId)) {
+                setSelectedProduct(null);
+                setCurrentScreen('list');
+              }
 
-      // Call API in background
-      try {
-        const operation = 'subtract';
-        inventoryService.updateQuantity(inventoryId, productId, Math.abs(adjustment), operation)
-          .then(() => {
-            console.log('[QuickStockUpdate] Product removed from inventory (out of stock)');
-          })
-          .catch((err: any) => {
-            // Revert optimistic update on error
-            setInventoryItems(previousInventoryItems);
-            const errorMessage = getUserFriendlyErrorMessage(err);
-            if (err?.response?.status !== 401 && err?.response?.status !== 403) {
-              feedback.error(errorMessage || 'Failed to remove product');
-            }
-            fetchInventory(false).catch(() => {});
-          });
-      } catch (err: any) {
-        setInventoryItems(previousInventoryItems);
-        console.error('[QuickStockUpdate] Error removing product:', err);
-      }
+              // Call API in background
+              const operation = 'subtract';
+              inventoryService.updateQuantity(inventoryId, productId, Math.abs(adjustment), operation)
+                .then(() => {
+                  console.log('[QuickStockUpdate] Product removed from inventory (out of stock)');
+                })
+                .catch((err: any) => {
+                  // Revert optimistic update on error
+                  setInventoryItems(previousInventoryItems);
+                  const errorMessage = getUserFriendlyErrorMessage(err);
+                  if (err?.response?.status !== 401 && err?.response?.status !== 403) {
+                    feedback.error(errorMessage || 'Failed to remove product');
+                  }
+                  fetchInventory(false).catch(() => {});
+                });
+            },
+          },
+        ]
+      );
       return;
     }
 

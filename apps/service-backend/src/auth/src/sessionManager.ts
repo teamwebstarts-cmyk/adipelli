@@ -80,14 +80,19 @@ const sessionStore = new InMemorySessionStore();
 
 // Internal helpers
 function extractDeviceInfo(req: Request): ClientDevice {
-  const deviceIdHeader = req.headers['device-id'];
-  const deviceId = typeof deviceIdHeader === 'string' 
-    ? deviceIdHeader 
-    : Array.isArray(deviceIdHeader) ? deviceIdHeader[0] : undefined;
+  const getHeader = (name: string): string | undefined => {
+    const value = req.headers[name];
+    return typeof value === 'string' ? value : Array.isArray(value) ? value[0] : undefined;
+  };
+
   return {
-    ip: req.ip as any ,
+    ip: req.ip as any,
     userAgent: req.headers['user-agent'] || '',
-    deviceId
+    deviceId: getHeader('device-id'),
+    deviceName: getHeader('x-device-name'),
+    devicePlatform: getHeader('x-device-platform'),
+    deviceModel: getHeader('x-device-model'),
+    deviceOS: getHeader('x-device-os'),
   };
 }
 

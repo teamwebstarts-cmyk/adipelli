@@ -8,6 +8,8 @@ import {
   Modal,
   TextInput,
   ScrollView,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { ChevronLeft, Camera as CameraIcon, CheckCircle, XCircle } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -46,6 +48,8 @@ const CouponScannerScreen = () => {
   const [showRedeemModal, setShowRedeemModal] = useState(false);
   const [orderAmount, setOrderAmount] = useState('');
   const [redeeming, setRedeeming] = useState(false);
+  const [showManualEntryModal, setShowManualEntryModal] = useState(false);
+  const [manualCode, setManualCode] = useState('');
 
   const requestCameraPermission = async () => {
     if (!permission?.granted) {
@@ -136,22 +140,18 @@ const CouponScannerScreen = () => {
   };
 
   const handleManualEntry = () => {
-    Alert.prompt(
-      'Enter Coupon Code',
-      'Enter the coupon code manually',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'OK',
-          onPress: (code: string | undefined) => {
-            if (code) {
-              handleBarCodeScanned({ type: 'manual', data: code });
-            }
-          },
-        },
-      ],
-      'plain-text'
-    );
+    setManualCode('');
+    setShowManualEntryModal(true);
+  };
+
+  const handleManualSubmit = () => {
+    if (manualCode.trim()) {
+      setShowManualEntryModal(false);
+      handleBarCodeScanned({ type: 'manual', data: manualCode.trim().toUpperCase() });
+      setManualCode('');
+    } else {
+      Alert.alert('Error', 'Please enter a coupon code');
+    }
   };
 
   if (permission === null) {
@@ -342,6 +342,65 @@ const CouponScannerScreen = () => {
             </ScrollView>
           </View>
         </View>
+      </Modal>
+
+      {/* Manual Entry Modal */}
+      <Modal
+        visible={showManualEntryModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowManualEntryModal(false)}
+      >
+        <KeyboardAvoidingView 
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalOverlayCentered}
+        >
+          <TouchableOpacity 
+            style={styles.modalOverlayCentered} 
+            activeOpacity={1} 
+            onPress={() => {
+              setShowManualEntryModal(false);
+              setManualCode('');
+            }}
+          >
+            <TouchableOpacity activeOpacity={1} onPress={() => {}}>
+              <View style={styles.manualEntryModal}>
+                <Text style={styles.manualEntryTitle}>Enter Coupon Code</Text>
+                <Text style={styles.manualEntrySubtitle}>
+                  Enter the 8-character code shown on the customer's screen
+                </Text>
+                <TextInput
+                  style={styles.manualEntryInput}
+                  value={manualCode}
+                  onChangeText={setManualCode}
+                  placeholder="e.g. K3U051F0"
+                  placeholderTextColor="#9CA3AF"
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  maxLength={8}
+                  autoFocus
+                />
+                <View style={styles.manualEntryActions}>
+                  <TouchableOpacity
+                    style={styles.manualEntryCancelButton}
+                    onPress={() => {
+                      setShowManualEntryModal(false);
+                      setManualCode('');
+                    }}
+                  >
+                    <Text style={styles.manualEntryCancelText}>Cancel</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.manualEntrySubmitButton}
+                    onPress={handleManualSubmit}
+                  >
+                    <Text style={styles.manualEntrySubmitText}>Submit</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </TouchableOpacity>
+          </TouchableOpacity>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );

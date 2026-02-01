@@ -45,7 +45,7 @@ import { inventoryService, productService, uploadService } from '../../services'
 import { IInventory, InventoryStatus } from '@adipeli/shared-types/src/inventory';
 import { IProduct } from '@adipeli/shared-types/src/product';
 import { useAuth } from '../../hooks/useAuth';
-import { InlineSkeleton, InventorySkeleton } from '../../components/SkeletonLoader';
+import { InlineSkeleton, InventorySkeleton, Skeleton } from '../../components/SkeletonLoader';
 import { useSmoothLoader } from '../../hooks/useSmoothLoader';
 import { pickImage, validateFileSize } from '../../utils/imagePickerHelper';
 import { Image } from 'react-native';
@@ -163,6 +163,66 @@ const ProductStockInput = React.memo(({
 
 ProductStockInput.displayName = 'ProductStockInput';
 
+// Product Card Skeleton Component for Grid View
+const ProductCardSkeleton = () => (
+  <View style={styles.gridCard}>
+    <View style={styles.cardImageContainer}>
+      <Skeleton width="100%" height={isSmallScreen ? 120 : 140} borderRadius={isSmallScreen ? 12 : 14} />
+      <View style={[styles.statusBadge, { position: 'absolute', top: 8, right: 8, backgroundColor: 'transparent' }]}>
+        <Skeleton width={60} height={20} borderRadius={10} />
+      </View>
+    </View>
+    <View style={styles.cardContent}>
+      <Skeleton width="90%" height={isSmallScreen ? 14 : 16} borderRadius={4} style={{ marginBottom: 6 }} />
+      <Skeleton width="70%" height={isSmallScreen ? 11 : 12} borderRadius={4} style={{ marginBottom: 8 }} />
+      <Skeleton width="40%" height={isSmallScreen ? 10 : 12} borderRadius={4} />
+    </View>
+    <View style={styles.quickControls}>
+      <View style={[styles.quickControlButton, { backgroundColor: 'transparent' }]}>
+        <Skeleton width={16} height={16} borderRadius={8} />
+      </View>
+      <View style={styles.quickControlDivider} />
+      <View style={[styles.quickControlButton, { backgroundColor: 'transparent' }]}>
+        <Skeleton width={16} height={16} borderRadius={8} />
+      </View>
+      <View style={styles.quickControlDivider} />
+      <View style={[styles.quickControlButton, { backgroundColor: 'transparent' }]}>
+        <Skeleton width={16} height={16} borderRadius={8} />
+      </View>
+    </View>
+  </View>
+);
+
+// Product Card Skeleton Component for List View
+const ProductListCardSkeleton = () => (
+  <View style={styles.listCard}>
+    <View style={styles.listCardMain}>
+      <Skeleton width={isSmallScreen ? 50 : 56} height={isSmallScreen ? 50 : 56} borderRadius={isSmallScreen ? 12 : 14} />
+      <View style={styles.listCardContent}>
+        <Skeleton width="80%" height={isSmallScreen ? 14 : 15} borderRadius={4} style={{ marginBottom: 6 }} />
+        <Skeleton width="60%" height={isSmallScreen ? 11 : 12} borderRadius={4} />
+      </View>
+      <View style={styles.listCardRight}>
+        <Skeleton width={70} height={24} borderRadius={12} style={{ marginBottom: 8 }} />
+        <Skeleton width={50} height={11} borderRadius={4} />
+      </View>
+    </View>
+    <View style={styles.listQuickControls}>
+      <View style={[styles.listQuickButton, { backgroundColor: 'transparent' }]}>
+        <Skeleton width={18} height={18} borderRadius={9} />
+        <Skeleton width={20} height={12} borderRadius={4} style={{ marginTop: 4 }} />
+      </View>
+      <View style={[styles.listQuickButton, { backgroundColor: 'transparent' }]}>
+        <Skeleton width={18} height={18} borderRadius={9} />
+        <Skeleton width={20} height={12} borderRadius={4} style={{ marginTop: 4 }} />
+      </View>
+      <View style={[styles.listQuickButton, styles.listQuickButtonPrimary, { backgroundColor: 'transparent' }]}>
+        <Skeleton width={16} height={16} borderRadius={8} />
+      </View>
+    </View>
+  </View>
+);
+
 const InventoryManagement = () => {
   const navigation = useNavigation<NavigationProp<any>>();
   const { user, store, isLoading: authLoading } = useAuth();
@@ -239,19 +299,33 @@ const InventoryManagement = () => {
       // Map each product in the inventory to a UI product
       return populatedProducts.map((invProduct: any, index: number) => {
         // invProduct is the inventory product with productId, quantity, thresholdLow, status
-        // The productId is populated with the actual product data
-        const product = invProduct.productId || {};
+        // The productId can be either a populated object (with product data) or a string ID
         // Extract productId as string - handle both populated objects and string IDs
         let productId: string;
+        let product: any = {};
+        
         if (typeof invProduct.productId === 'string') {
+          // productId is a string, so we don't have product data
+          // Set product to empty object to avoid accessing properties on a string
           productId = invProduct.productId;
-        } else if (invProduct.productId?._id) {
-          productId = String(invProduct.productId._id);
+          product = {};
+        } else if (invProduct.productId && typeof invProduct.productId === 'object') {
+          // productId is a populated object with product data
+          product = invProduct.productId;
+          productId = String(invProduct.productId._id || invProduct.productId);
         } else {
-          productId = String(invProduct.productId);
+          // Fallback case
+          productId = String(invProduct.productId || '');
+          product = {};
         }
         
         console.log('[InventoryToProducts] Extracted productId:', productId, 'from', typeof invProduct.productId === 'object' ? 'populated object' : 'string');
+        
+        // Check if product data is incomplete (when productId is a string, data hasn't loaded yet)
+        const isDataIncomplete = typeof invProduct.productId === 'string' || 
+                                 !product.name || 
+                                 product.name === 'Unknown Product' ||
+                                 (!product.brand && !product.name);
         
         return {
           id: `${inv._id}-${index}`,
@@ -260,7 +334,7 @@ const InventoryManagement = () => {
           name: product.name || 'Unknown Product',
           description: product.description || '',
           category: product.category || 'Uncategorized',
-          brand: product.brand || 'Unknown',
+          brand: product.brand || '', // Use empty string instead of 'Unknown' to prevent "Unknown Unknown"
           sizeOrVariant: product.sizeOrVariant || '',
           price: product.price?.toString() || '0.00',
           stock: invProduct.quantity?.toString() || '0',
@@ -271,7 +345,8 @@ const InventoryManagement = () => {
           variants: product.variants || 'Standard',
           storeId: inv.storeId,
           productId: productId,
-          thresholdLow: invProduct.thresholdLow || 0
+          thresholdLow: invProduct.thresholdLow || 0,
+          isDataIncomplete // Flag to indicate if product data is still loading
         };
       });
     });
@@ -555,9 +630,10 @@ const InventoryManagement = () => {
               status: newQuantity > thresholdLow ? InventoryStatus.IN_STOCK : InventoryStatus.LOW_STOCK,
             };
           } else {
-            // Add new product
+            // Add new product - preserve full product object for optimistic update
+            // This prevents "Unknown Product" from showing while data loads
             updatedProducts.push({
-              productId: product!._id as any,
+              productId: product as any, // Use full product object instead of just ID
               quantity,
               thresholdLow,
               status: quantity > thresholdLow ? InventoryStatus.IN_STOCK : InventoryStatus.LOW_STOCK,
@@ -576,7 +652,7 @@ const InventoryManagement = () => {
           _id: `temp-${Date.now()}` as any,
           storeId: store._id as any,
           products: productsToAddData.map(({ productId, quantity, product }) => ({
-            productId: product!._id as any,
+            productId: product as any, // Use full product object instead of just ID for optimistic update
             quantity,
             thresholdLow,
             status: quantity > thresholdLow ? InventoryStatus.IN_STOCK : InventoryStatus.LOW_STOCK,
@@ -1050,9 +1126,10 @@ const InventoryManagement = () => {
     // Save previous state for potential revert
     const previousInventoryItems = [...inventoryItems];
 
-    // Find the current quantity of the product
+    // Find the current quantity of the product and preserve original product data
     let currentQuantity = 0;
     let productName = 'Product';
+    let originalProductData: any = null; // Preserve the full product object
     inventoryItems.forEach(inv => {
       if (inv._id === inventoryId && inv.products) {
         (inv as any).products.forEach((invProduct: any) => {
@@ -1062,6 +1139,8 @@ const InventoryManagement = () => {
           if (String(prodId) === String(productId)) {
             currentQuantity = invProduct.quantity || 0;
             productName = invProduct.productId?.name || 'Product';
+            // Preserve the full productId structure (whether it's an object or string)
+            originalProductData = invProduct.productId;
           }
         });
       }
@@ -1123,6 +1202,7 @@ const InventoryManagement = () => {
     }
 
     // Find the product and calculate new stock optimistically
+    // IMPORTANT: Preserve the full productId structure to prevent "Unknown Unknown" display
     const updatedInventoryItems = inventoryItems.map(inv => {
       if (inv._id === inventoryId && inv.products) {
         const updatedProducts = (inv as any).products.map((invProduct: any) => {
@@ -1135,6 +1215,9 @@ const InventoryManagement = () => {
             const newQty = Math.max(0, currentQty + adjustment);
             return {
               ...invProduct,
+              // Preserve the original productId structure (populated object or string)
+              // This ensures product name/brand data is available during optimistic update
+              productId: originalProductData !== null ? originalProductData : invProduct.productId,
               quantity: newQty,
               status: newQty === 0 ? InventoryStatus.OUT_OF_STOCK 
                      : newQty <= (invProduct.thresholdLow || 5) ? InventoryStatus.LOW_STOCK 
@@ -1463,6 +1546,9 @@ const InventoryManagement = () => {
         ) : viewMode === 'grid' ? (
           <View style={styles.gridContainer}>
             {filteredProducts.map(product => (
+              product.isDataIncomplete ? (
+                <ProductCardSkeleton key={product.id} />
+              ) : (
               <View key={product.id} style={styles.gridCard}>
                 <TouchableOpacity 
                   activeOpacity={0.7}
@@ -1542,11 +1628,15 @@ const InventoryManagement = () => {
                   </TouchableOpacity>
                 </View>
               </View>
+              )
             ))}
           </View>
         ) : (
           <View style={styles.listContainer}>
             {filteredProducts.map(product => (
+              product.isDataIncomplete ? (
+                <ProductListCardSkeleton key={product.id} />
+              ) : (
               <View key={product.id} style={styles.listCard}>
                 <TouchableOpacity 
                   activeOpacity={0.7}
@@ -1628,6 +1718,7 @@ const InventoryManagement = () => {
                   </TouchableOpacity>
                 </View>
               </View>
+              )
             ))}
           </View>
         )}

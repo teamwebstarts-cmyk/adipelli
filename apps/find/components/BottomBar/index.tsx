@@ -1,154 +1,296 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
   TouchableOpacity,
-  StyleSheet,
-  Platform,
-  Image,
   Animated,
+  Dimensions,
+  Platform,
+  AppState,
+  AppStateStatus,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { BlurView } from 'expo-blur';
+import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { styles } from "./styles";
+import { session } from '../../services/sessionManager';
 
-const BottomNavigation = ({ state, descriptors, navigation }) => {
-  const [scaleAnims] = useState({
-    home: new Animated.Value(1),
-    alerts: new Animated.Value(1),
-    profile: new Animated.Value(1),
-  });
+const { width } = Dimensions.get('window');
 
-  const tabs = [
-    { id: 'home', icon: 'home-outline', activeIcon: 'home', label: 'Home' },
-    { id: 'alerts', icon: 'heart-outline', activeIcon: 'heart', label: 'Scan' },
-    { id: 'profile', icon: 'person-outline', activeIcon: 'person', label: 'Profile' },
+const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
+  const [activeTab, setActiveTab] = useState(state.routes[state.index].name);
+  const [rewardsBadgeCount, setRewardsBadgeCount] = useState<number | null>(null);
+  const lastAppStateRef = useRef<AppStateStatus>(AppState.currentState);
+  const isLoadingRewardsCountRef = useRef(false);
+  const lastRewardsCountRef = useRef<number | null>(null);
+  const loadRewardsCountTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const scaleAnims = useRef<{ [key: string]: Animated.Value }>(
+    ['home', 'rewards', 'alerts'].reduce((acc, id) => {
+      acc[id] = new Animated.Value(1);
+      return acc;
+    }, {} as { [key: string]: Animated.Value })
+  ).current;
+
+  const userRef = useRef<any>(null);
+
+  // Update ref when user changes
+  useEffect(() => {
+    const updateUser = async () => {
+      try {
+        const user = await session.getUser();
+        userRef.current = user;
+      } catch (error) {
+        userRef.current = null;
+      }
+    };
+    updateUser();
+  }, []);
+
+  // Load rewards count
+  const loadRewardsCount = useCallback(async () => {
+    if (isLoadingRewardsCountRef.current) {
+      return;
+    }
+
+    const user = userRef.current;
+    if (!user || user.role !== 'customer') {
+      if (lastRewardsCountRef.current !== 0) {
+        lastRewardsCountRef.current = 0;
+        setRewardsBadgeCount(0);
+      }
+      return;
+    }
+
+    try {
+      isLoadingRewardsCountRef.current = true;
+      const { couponService } = await import('../../services/coupon');
+      const available = await couponService.getAvailable();
+      const count = Array.isArray(available) ? available.length : 0;
+
+      if (lastRewardsCountRef.current !== count) {
+        lastRewardsCountRef.current = count;
+        setRewardsBadgeCount(count);
+      }
+    } catch (error: any) {
+      // Silently handle errors (403 for non-customers, network errors, etc.)
+      if (error?.response?.status !== 403) {
+        console.warn("Failed to fetch rewards count", error?.message);
+      }
+      if (lastRewardsCountRef.current !== 0) {
+        lastRewardsCountRef.current = 0;
+        setRewardsBadgeCount(0);
+      }
+    } finally {
+      isLoadingRewardsCountRef.current = false;
+    }
+  }, []);
+
+  // Update activeTab when route changes
+  useEffect(() => {
+    setActiveTab(state.routes[state.index].name);
+  }, [state.index]);
+
+  // Load rewards count on mount and when user changes
+  useEffect(() => {
+    if (loadRewardsCountTimeoutRef.current) {
+      clearTimeout(loadRewardsCountTimeoutRef.current);
+    }
+
+    const user = userRef.current;
+    if (user && !isLoadingRewardsCountRef.current) {
+      loadRewardsCountTimeoutRef.current = setTimeout(() => {
+        loadRewardsCount();
+      }, 300);
+    } else if (!user) {
+      // If no user, set count to 0
+      setRewardsBadgeCount(0);
+    }
+
+    return () => {
+      if (loadRewardsCountTimeoutRef.current) {
+        clearTimeout(loadRewardsCountTimeoutRef.current);
+      }
+    };
+  }, [loadRewardsCount]);
+
+  // Also load when component mounts
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      loadRewardsCount();
+    }, 500);
+    return () => clearTimeout(timer);
+  }, []);
+
+  // Listen for app state changes to refresh rewards count
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextAppState: AppStateStatus) => {
+      const user = userRef.current;
+      if (nextAppState === 'active' && lastAppStateRef.current !== 'active' && user && !isLoadingRewardsCountRef.current) {
+        if (loadRewardsCountTimeoutRef.current) {
+          clearTimeout(loadRewardsCountTimeoutRef.current);
+        }
+        loadRewardsCountTimeoutRef.current = setTimeout(() => {
+          loadRewardsCount();
+        }, 500);
+      }
+      lastAppStateRef.current = nextAppState;
+    });
+
+    return () => {
+      subscription.remove();
+      if (loadRewardsCountTimeoutRef.current) {
+        clearTimeout(loadRewardsCountTimeoutRef.current);
+      }
+    };
+  }, [loadRewardsCount]);
+
+  // Navigation items - Rewards in the middle (focused)
+  const navItems = [
+    { id: 'home', icon: 'home', iconOutline: 'home-outline', label: 'Home' },
+    { id: 'rewards', icon: 'gift', iconOutline: 'gift-outline', label: 'Rewards', badge: rewardsBadgeCount !== null && rewardsBadgeCount > 0 ? rewardsBadgeCount : undefined },
+    { id: 'alerts', icon: 'notifications', iconOutline: 'notifications-outline', label: 'Alerts' },
   ];
 
-  const handleTabPress = (tabId, routeName) => {
-    // Animate button press
-    Animated.sequence([
-      Animated.timing(scaleAnims[tabId], {
-        toValue: 0.85,
-        duration: 100,
-        useNativeDriver: true,
-      }),
-      Animated.timing(scaleAnims[tabId], {
-        toValue: 1,
-        duration: 200,
-        useNativeDriver: true,
-      }),
-    ]).start();
-
+  const handleTabPress = (tabId: string) => {
     // Navigate to the screen
     const event = navigation.emit({
       type: 'tabPress',
-      target: routeName,
+      target: state.routes.find((r: any) => r.name === tabId)?.key,
       canPreventDefault: true,
     });
 
     if (!event.defaultPrevented) {
-      navigation.navigate(routeName);
+      (navigation as any).navigate(tabId);
     }
+
+    setActiveTab(tabId);
+    
+    // Animate all tabs
+    Object.keys(scaleAnims).forEach((key: string) => {
+      Animated.sequence([
+        Animated.timing(scaleAnims[key], {
+          toValue: key === tabId ? 0.85 : 1,
+          duration: 100,
+          useNativeDriver: true,
+        }),
+        Animated.spring(scaleAnims[key], {
+          toValue: 1,
+          friction: 3,
+          tension: 100,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    });
   };
 
-  // Get current active route name
-  const activeRouteName = state.routes[state.index].name;
-
   return (
-    <View style={styles.wrapper}>
-      <View style={styles.container}>
-        {/* Glassmorphic Background */}
-        <View style={styles.backgroundShape}>
-          <View style={styles.gradientOverlay} />
-        </View>
-        
-        {/* Navigation Items */}
-        <View style={styles.navContent}>
-          {tabs.map((tab, index) => {
-            const isActive = activeRouteName === tab.id;
-            const isCenterButton = tab.id === 'alerts';
-
-            if (isCenterButton) {
-              return (
-                <View key={tab.id} style={styles.centerButtonWrapper}>
-                  <TouchableOpacity
-                    style={styles.scanButton}
-                    onPress={() => handleTabPress(tab.id, tab.id)}
-                    activeOpacity={0.9}
-                  >
-                    {/* Animated glow rings */}
-                    <View style={[styles.glowRing, styles.glowRingOuter]} />
-                    <View style={[styles.glowRing, styles.glowRingMiddle]} />
-                    
-                    {/* Main button with gradient */}
-                    <Animated.View style={[
-                      styles.scanButtonOuter,
-                      { transform: [{ scale: scaleAnims[tab.id] }] }
-                    ]}>
-                      <View style={styles.scanButtonGradient}>
-                        <View style={styles.scanButtonInner}>
-                          <Image
-                            source={{ uri: 'https://res.cloudinary.com/djmoafb0i/image/upload/v1763801943/adipelli-logo-removebg-preview_fipxm8.png' }}
-                            style={styles.logoImage}
-                            resizeMode="contain"
-                          />
-                          {/* Sparkle effect overlay */}
-                          {isActive && (
-                            <View style={styles.sparkleOverlay}>
-                              <View style={[styles.sparkle, styles.sparkle1]} />
-                              <View style={[styles.sparkle, styles.sparkle2]} />
-                            </View>
-                          )}
-                        </View>
-                      </View>
-                    </Animated.View>
-                    
-                    {/* Active indicator */}
-                    {isActive && (
-                      <View style={styles.centerActiveIndicator}>
-                        <View style={styles.centerActiveDot} />
-                      </View>
-                    )}
-                  </TouchableOpacity>
-                </View>
-              );
-            }
-
-            return (
-              <TouchableOpacity
-                key={tab.id}
-                style={styles.tabButton}
-                onPress={() => handleTabPress(tab.id, tab.id)}
-                activeOpacity={0.7}
-              >
-                <Animated.View style={[
-                  styles.tabContent,
-                  { transform: [{ scale: scaleAnims[tab.id] }] }
-                ]}>
-                  {/* Icon with modern container */}
-                  <View style={styles.iconContainer}>
-                    {/* Background effect - only visible when active */}
-                    {isActive && <View style={styles.iconGlow} />}
-                    
-                    <Ionicons
-                      name={isActive ? tab.activeIcon : tab.icon}
-                      size={26}
-                      color={isActive ? '#7C3AED' : '#6B7280'}
-                    />
-                    
-                    {/* Animated indicator dot - only visible when active */}
-                    {isActive && (
-                      <View style={styles.activeIndicatorDot} />
-                    )}
-                  </View>
-                </Animated.View>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+    <>
+      <View style={styles.bottomNavWrapper}>
+        {/* Glassmorphism Background */}
+        {Platform.OS === 'ios' ? (
+          <BlurView intensity={80} tint="light" style={styles.bottomNavContainer}>
+            <View style={styles.navOverlay} />
+            {renderNavItems()}
+          </BlurView>
+        ) : (
+          <View style={[styles.bottomNavContainer, styles.androidNav]}>
+            <View style={styles.navOverlay} />
+            {renderNavItems()}
+          </View>
+        )}
       </View>
-    </View>
+    </>
   );
+
+  function renderNavItems() {
+    return (
+      <View style={styles.navContainer}>
+        {navItems.map((item, index) => {
+          const isActive = activeTab === item.id;
+          const isMiddle = index === 1; // Rewards is in the middle (index 1 of 3 items)
+
+          return (
+            <TouchableOpacity
+              key={item.id}
+              style={[styles.navItem, isMiddle && styles.navItemMiddle]}
+              onPress={() => handleTabPress(item.id)}
+              activeOpacity={0.7}
+            >
+              <Animated.View
+                style={[
+                  styles.iconContainer,
+                  { transform: [{ scale: scaleAnims[item.id] }] },
+                ]}
+              >
+                {isMiddle ? (
+                  // Special Floating Button for Rewards (Middle Item)
+                  <View style={styles.floatingButtonWrapper}>
+                    <LinearGradient
+                      colors={isActive ? ['#7C3AED', '#6D28D9'] : ['#8B5CF6', '#7C3AED']}
+                      style={styles.floatingButton}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                    >
+                      <Ionicons
+                        name={(isActive ? item.icon : item.iconOutline) as any}
+                        size={28}
+                        color="#FFFFFF"
+                      />
+                      {item.badge && item.badge > 0 && (
+                        <LinearGradient
+                          colors={['#EF4444', '#DC2626']}
+                          style={styles.floatingBadge}
+                        >
+                          <Text style={styles.badgeText}>{item.badge}</Text>
+                        </LinearGradient>
+                      )}
+                    </LinearGradient>
+                    <View style={styles.floatingShadow} />
+                  </View>
+                ) : (
+                  // Regular Navigation Items
+                  <View style={styles.regularIconWrapper}>
+                    {isActive && (
+                      <View style={styles.activeBackground}>
+                        <LinearGradient
+                          colors={['rgba(124, 58, 237, 0.15)', 'rgba(109, 40, 217, 0.15)']}
+                          style={styles.activeBackgroundGradient}
+                          start={{ x: 0, y: 0 }}
+                          end={{ x: 1, y: 1 }}
+                        />
+                      </View>
+                    )}
+                    
+                    <View style={styles.iconWrapper}>
+                      <Ionicons
+                        name={(isActive ? item.icon : item.iconOutline) as any}
+                        size={24}
+                        color={isActive ? '#7C3AED' : '#9CA3AF'}
+                      />
+                      {item.badge && !isMiddle && (
+                        <LinearGradient
+                          colors={['#EF4444', '#DC2626']}
+                          style={styles.badge}
+                        >
+                          <Text style={styles.badgeText}>{item.badge}</Text>
+                        </LinearGradient>
+                      )}
+                    </View>
+                  </View>
+                )}
+
+                {/* Active Indicator Dot */}
+                {isActive && !isMiddle && (
+                  <View style={styles.activeDot} />
+                )}
+              </Animated.View>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+    );
+  }
 };
 
-export default BottomNavigation;
+export default BottomBar;

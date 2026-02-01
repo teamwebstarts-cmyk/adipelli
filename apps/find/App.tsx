@@ -20,6 +20,7 @@ import LocationSelectScreen from "./screens/Location/LocationSelectScreen";
 import MapLocationScreen from "./screens/Location/MapLocationScreen";
 import NavigationScreen from "./screens/Location/NavigationScreen";
 import RewardsScreen from "./screens/Rewards";
+import ProfileScreen from "./screens/Profile";
 
 const Stack = createNativeStackNavigator();
 
@@ -78,6 +79,7 @@ export default function App() {
         {/* Detail Screens (Pushed on top of Tabs) */}
         <Stack.Screen name="station-profile" component={StattionProfile} />
         <Stack.Screen name="ProductDetails" component={ProductDetailsScreen as any} />
+        <Stack.Screen name="product-details" component={ProductDetailsScreen as any} />
         <Stack.Screen name="favorites" component={FavoritesScreen} />
         <Stack.Screen name="product-availability" component={ProductAvailabilityScreen} />
         <Stack.Screen name="location-select" component={LocationSelectScreen} />
@@ -88,6 +90,8 @@ export default function App() {
         />
 
         <Stack.Screen name="Rewards" component={RewardsScreen} />
+        <Stack.Screen name="rewards" component={RewardsScreen} />
+        <Stack.Screen name="profile" component={ProfileScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );

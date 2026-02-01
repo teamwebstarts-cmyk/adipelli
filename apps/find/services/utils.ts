@@ -1,4 +1,5 @@
 import axios, { AxiosInstance, AxiosError, AxiosResponse } from "axios";
+import { Platform } from "react-native";
 import { sessionService } from ".";
 import { makeSseApi } from "./sse";
 
@@ -109,7 +110,39 @@ class Session {
 
 export const session = new Session();
 
-export const apiBaseUrl = "http://192.168.1.7:8000/api/v1";
+// API Base URL Configuration
+// For Android Emulator: use http://10.0.2.2:8000/api/v1 (10.0.2.2 is the special IP to access host machine)
+// For iOS Simulator: use http://localhost:8000/api/v1
+// For Physical Device: use your computer's local IP (e.g., http://10.153.219.172:8000/api/v1)
+// You can also set this via environment variable: EXPO_PUBLIC_API_BASE_URL
+const getApiBaseUrl = (): string => {
+  // Check for environment variable first
+  if (typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_API_BASE_URL) {
+    return process.env.EXPO_PUBLIC_API_BASE_URL;
+  }
+  
+  // Default based on platform
+  if (__DEV__) {
+    // Development mode
+    if (Platform.OS === 'android') {
+      // For Android: Use local IP address (works for both emulator and physical devices)
+      // Android emulator can also use 10.0.2.2, but local IP is more reliable
+      // Update this IP if your computer's IP changes
+      return "http://10.153.219.172:8000/api/v1";
+    } else if (Platform.OS === 'ios') {
+      // iOS simulator can use localhost
+      return "http://localhost:8000/api/v1";
+    } else {
+      // Web can use localhost
+      return "http://localhost:8000/api/v1";
+    }
+  }
+  
+  // Production: update with your production URL
+  return "http://10.153.219.172:8000/api/v1";
+};
+
+export const apiBaseUrl = getApiBaseUrl();
 
 export function showErrorToast(
   errorCode: "403" | "500",
@@ -197,22 +230,61 @@ export function makeApi(
             console.warn("[API Response] Network Error - Check your internet connection");
             lastNetworkErrorLog = now;
           }
-        } else {
-          console.error("[API Response] Error intercepted:", error?.response?.status, error?.response?.data);
-        }
-
-        if (error.response) {
+        } else if (error.response) {
           const status = error.response.status;
           const data: any = error.response.data;
           const errorMessage = data?.message || "Unexpected error";
+          const url = error.config?.url || '';
+
+          // Check if this is an expected 403 error (e.g., role-based access control)
+          const isExpected403 = status === 403 && (
+            errorMessage.includes('Only customers') ||
+            errorMessage.includes('Only owners') ||
+            errorMessage.includes('permission') ||
+            errorMessage.includes('access denied')
+          );
 
           if (status === 401) {
             console.warn("[API Response] Session expired. Navigate to login.");
+            // Clear the session when 401 is received
+            // Use dynamic import to avoid circular dependencies
+            try {
+              const { session } = await import('./sessionManager');
+              // Clear session cache and trigger invalidation
+              session.clearSessionCache();
+              // Try to clear session storage directly to avoid making another API call
+              const AsyncStorage = (await import('@react-native-async-storage/async-storage')).default;
+              await AsyncStorage.removeItem(AUTHINFO_KEY);
+              // Also clear from sessionStorage if on web
+              if (typeof sessionStorage !== 'undefined') {
+                sessionStorage.removeItem(AUTHINFO_KEY);
+              }
+              // Trigger invalidation callbacks
+              session.triggerInvalidation();
+              console.log("[API Response] Session cleared due to 401 error");
+            } catch (clearError) {
+              console.error("[API Response] Failed to clear session on 401", clearError);
+            }
           } else if (status === 403) {
-            showErrorToast("403", "subscription", errorMessage);
+            // Only log/show toast for unexpected 403 errors
+            if (!isExpected403) {
+              console.error("[API Response] Error intercepted:", status, error?.response?.data);
+              showErrorToast("403", "subscription", errorMessage);
+            } else {
+              // Silently handle expected 403 errors (role-based access control)
+              // Components will handle these gracefully
+              console.log(`[API Response] Access denied (expected): ${errorMessage}`);
+            }
           } else if (status >= 500) {
+            console.error("[API Response] Error intercepted:", status, error?.response?.data);
             showErrorToast("500", "generic", errorMessage);
+          } else {
+            // Log other errors
+            console.error("[API Response] Error intercepted:", status, error?.response?.data);
           }
+        } else {
+          // Log other types of errors
+          console.error("[API Response] Error intercepted:", error?.message);
         }
 
         return Promise.reject(error);

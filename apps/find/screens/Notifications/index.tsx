@@ -7,7 +7,6 @@ import {
   Animated,
   StyleSheet,
   Dimensions,
-  StatusBar,
   Platform,
 } from 'react-native';
 import {
@@ -19,12 +18,11 @@ import {
   Bell,
   Sparkles,
   Zap,
-  ArrowLeft,
-  Info,
-  User
+  Info
 } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
+import { Header } from '../../components/Header';
 
 const { width } = Dimensions.get('window');
 
@@ -147,30 +145,10 @@ const NotificationsScreen = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
-
-      {/* Dashboard Gradient Header */}
-      <LinearGradient
-        colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
-        style={styles.headerBg}
-      >
-        <View style={styles.header}>
-          <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-            <ArrowLeft size={22} color="#fff" />
-          </TouchableOpacity>
-          <View style={styles.headerTitleContainer}>
-            <Text style={styles.headerTitle}>Notifications</Text>
-            {unreadCount > 0 && (
-              <View style={styles.headerBadge}>
-                <Text style={styles.headerBadgeText}>{unreadCount}</Text>
-              </View>
-            )}
-          </View>
-          <TouchableOpacity style={styles.headerIconBtn} onPress={() => navigation.navigate("profile" as never)}>
-            <User size={22} color="#fff" />
-          </TouchableOpacity>
-        </View>
-      </LinearGradient>
+      <Header 
+        title="Notifications" 
+        icon={Bell}
+      />
 
       <ScrollView
         style={styles.scrollView}
@@ -251,57 +229,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F8FAFC', // Dashboard bg
-  },
-  headerBg: {
-    paddingTop: Platform.OS === "android" ? 40 : 50,
-    paddingBottom: 30,
-    borderBottomLeftRadius: 32,
-    borderBottomRightRadius: 32,
-    zIndex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 24,
-  },
-  headerTitleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#fff',
-    letterSpacing: -0.5,
-  },
-  headerBadge: {
-    backgroundColor: '#EF4444',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 12,
-  },
-  headerBadgeText: {
-    color: '#fff',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerIconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   scrollView: {
     flex: 1,

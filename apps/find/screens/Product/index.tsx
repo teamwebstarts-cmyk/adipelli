@@ -15,6 +15,7 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import { Feather, MaterialCommunityIcons, Ionicons } from "@expo/vector-icons";
 import { Package, Store, MapPin, Clock, Box } from "lucide-react-native";
+import { Header } from "../../components/Header";
 import { styles } from "./styles";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { productService, searchService } from "../../services";
@@ -74,7 +75,28 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
     if (!chosen) chosen = availability[0];
 
     const quantity = Number(chosen.quantity ?? 0);
-    const inStock = quantity > 0;
+    const thresholdLow = Number(chosen.thresholdLow ?? 5); // Default threshold is 5
+    
+    // Check status field first, then derive from quantity and threshold
+    let rawStatus = (chosen.status ?? "").toString().toUpperCase();
+    let status: "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK";
+    
+    if (rawStatus) {
+      // Status field exists, use it
+      status = rawStatus.includes("OUT") ? "OUT_OF_STOCK" : rawStatus.includes("LOW") ? "LOW_STOCK" : "IN_STOCK";
+    } else {
+      // Derive status from quantity and threshold
+      if (quantity === 0) {
+        status = "OUT_OF_STOCK";
+      } else if (quantity <= thresholdLow) {
+        status = "LOW_STOCK";
+      } else {
+        status = "IN_STOCK";
+      }
+    }
+    
+    // In stock if status is IN_STOCK or LOW_STOCK
+    const inStock = status === "IN_STOCK" || status === "LOW_STOCK";
 
     return {
       ...prod,
@@ -82,6 +104,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
       storeName: chosen.stationName ?? prod.storeName ?? null,
       inStock,
       stockCount: quantity,
+      stockStatus: status, // Add status for consistency
       price: prod.price, // Price from Product Model
       currency: prod.currency ?? "INR",
       distance: chosen.distance ?? null,
@@ -295,37 +318,21 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
     ? (typeof product.images[0] === "string" ? product.images[0] : product.images[0]?.url || null)
     : null;
 
-  const isInStock = !!product.inStock;
+  const stockStatus = product.stockStatus || (product.inStock ? "IN_STOCK" : "OUT_OF_STOCK");
+  const isInStock = stockStatus === "IN_STOCK" || stockStatus === "LOW_STOCK";
+  const isLowStock = stockStatus === "LOW_STOCK";
+  const isOutOfStock = stockStatus === "OUT_OF_STOCK";
   const stockCount = Number(product.stockCount ?? 0);
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+      <Header title={product.name || "Product Details"} icon={Package} />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        {/* 1. PURPLE GRADIENT & NAV */}
-        <LinearGradient
-          colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.headerGradient}
-        >
-          <View style={styles.navBar}>
-            <TouchableOpacity 
-              style={styles.navButton} 
-              onPress={() => navigation.goBack()}
-              activeOpacity={0.7}
-            >
-              <View style={styles.navButtonCircle}>
-                <Feather name="arrow-left" size={20} color="#7C3AED" />
-              </View>
-            </TouchableOpacity>
-          </View>
-        </LinearGradient>
 
         {/* 2. OVERLAPPING HEADER CARD */}
         <View style={styles.headerContainer}>
@@ -346,10 +353,12 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
                 </View>
               </View>
             )}
-            {isInStock && (
-              <View style={styles.stockBadgeAbsolute}>
-                <View style={styles.stockDotGreen} />
-                <Text style={styles.stockBadgeTextAbsolute}>In Stock</Text>
+            {isInStock && !isOutOfStock && (
+              <View style={[styles.stockBadgeAbsolute, isLowStock && styles.stockBadgeAbsoluteLow]}>
+                <View style={isLowStock ? styles.stockDotYellow : styles.stockDotGreen} />
+                <Text style={[styles.stockBadgeTextAbsolute, isLowStock && styles.stockBadgeTextAbsoluteLow]}>
+                  {isLowStock ? "Low Stock" : "In Stock"}
+                </Text>
               </View>
             )}
           </View>
@@ -371,18 +380,26 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
 
           {/* Stock Status & Price */}
           <View style={styles.stockRow}>
-            {isInStock ? (
+            {isOutOfStock ? (
+              <View style={[styles.stockTag, styles.stockTagOut]}>
+                <View style={styles.stockDotRed} />
+                <Text style={[styles.stockTagText, styles.stockTagOutText]}>Out of Stock</Text>
+              </View>
+            ) : isLowStock ? (
+              <View style={[styles.stockTag, styles.stockTagLow]}>
+                <View style={styles.stockDotYellow} />
+                <Text style={[styles.stockTagText, styles.stockTagLowText]}>Low Stock</Text>
+                {stockCount > 0 && (
+                  <Text style={styles.stockCountLow}>({stockCount} available)</Text>
+                )}
+              </View>
+            ) : (
               <View style={styles.stockTag}>
                 <View style={styles.stockDotGreen} />
                 <Text style={styles.stockTagText}>In Stock</Text>
                 {stockCount > 0 && (
                   <Text style={styles.stockCount}>({stockCount} available)</Text>
                 )}
-              </View>
-            ) : (
-              <View style={[styles.stockTag, styles.stockTagOut]}>
-                <View style={styles.stockDotRed} />
-                <Text style={[styles.stockTagText, styles.stockTagOutText]}>Out of Stock</Text>
               </View>
             )}
             {product.price && (
@@ -396,52 +413,20 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
         {/* 3. MAIN CONTENT BODY */}
         <View style={styles.mainContent}>
 
-          {/* Store Card (Enhanced) */}
-          <View style={styles.section}>
-            <View style={styles.sectionHeaderContainer}>
-              <View style={styles.sectionIconContainer}>
-                <Store size={16} color="#7C3AED" />
+          {/* Store Info (Simplified) */}
+          {product.storeName && (
+            <View style={styles.section}>
+              <View style={styles.storeInfoSimple}>
+                <Store size={18} color="#7C3AED" />
+                <Text style={styles.storeInfoText}>
+                  Available at <Text style={styles.storeNameBold}>{product.storeName}</Text>
+                </Text>
               </View>
-              <Text style={styles.sectionHeader}>Availability</Text>
             </View>
-            <TouchableOpacity
-              style={styles.storeCard}
-              onPress={() => {
-                if (product.stationId) {
-                  (navigation as any).navigate('station-profile', { stationId: product.stationId });
-                }
-              }}
-              activeOpacity={0.7}
-            >
-              <View style={styles.storeIconBox}>
-                <Store size={20} color="#7C3AED" />
-              </View>
-              <View style={styles.storeInfoColumn}>
-                <Text style={styles.storeNameLabel}>{product.inStock ? "Available at" : "Unavailable at"}</Text>
-                <Text style={styles.storeNameValue}>{product.storeName || "Unknown Store"}</Text>
-                <View style={styles.storeMeta}>
-                  <View style={styles.storeMetaItem}>
-                    <Box size={12} color="#7C3AED" />
-                    <Text style={styles.storeMetaText}>{stockCount} units</Text>
-                  </View>
-                  <View style={styles.storeMetaItem}>
-                    <MapPin size={12} color="#06B6D4" />
-                    <Text style={styles.storeMetaText}>{product.distance ?? "?"}</Text>
-                  </View>
-                  <View style={styles.storeMetaItem}>
-                    <Clock size={12} color="#F59E0B" />
-                    <Text style={styles.storeMetaText}>{product.time ?? "?"}</Text>
-                  </View>
-                </View>
-              </View>
-              <View style={styles.chevronContainer}>
-                <Feather name="chevron-right" size={20} color="#7C3AED" />
-              </View>
-            </TouchableOpacity>
-          </View>
+          )}
 
-          {/* Description */}
-          <View style={styles.section}>
+          {/* Description - COMMENTED OUT */}
+          {/* <View style={styles.section}>
             <View style={styles.sectionHeaderContainer}>
               <View style={styles.sectionIconContainer}>
                 <Feather name="file-text" size={16} color="#7C3AED" />
@@ -451,10 +436,10 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
             <View style={styles.descriptionCard}>
               <Text style={styles.descriptionText}>{product.description}</Text>
             </View>
-          </View>
+          </View> */}
 
-          {/* Specifications (Horizontal Scroll) */}
-          <View style={styles.section}>
+          {/* Specifications - COMMENTED OUT */}
+          {/* <View style={styles.section}>
             <View style={styles.sectionHeaderContainer}>
               <View style={styles.sectionIconContainer}>
                 <Feather name="settings" size={16} color="#7C3AED" />
@@ -472,10 +457,23 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
                 </View>
               ))}
             </ScrollView>
+          </View> */}
+
+          {/* Description */}
+          <View style={styles.section}>
+            <View style={styles.sectionHeaderContainer}>
+              <View style={styles.sectionIconContainer}>
+                <Feather name="file-text" size={16} color="#7C3AED" />
+              </View>
+              <Text style={styles.sectionHeader}>Description</Text>
+            </View>
+            <View style={styles.descriptionCard}>
+              <Text style={styles.descriptionText}>{product.description}</Text>
+            </View>
           </View>
 
-          {/* Key Features (List) */}
-          <View style={styles.section}>
+          {/* Key Features - COMMENTED OUT */}
+          {/* <View style={styles.section}>
             <View style={styles.sectionHeaderContainer}>
               <View style={styles.sectionIconContainer}>
                 <Feather name="check-circle" size={16} color="#7C3AED" />
@@ -492,7 +490,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
                 </View>
               ))}
             </View>
-          </View>
+          </View> */}
 
           <View style={{ height: 60 }} />
         </View>

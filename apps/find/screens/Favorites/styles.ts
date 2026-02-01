@@ -179,4 +179,65 @@ export const styles = StyleSheet.create({
         height: 24,
         backgroundColor: "#E2E8F0",
     },
+
+    // Professional Skeleton Loader Styles - Matching exact StationCard layout
+    skeletonBox: {
+        backgroundColor: '#F1F5F9',
+        overflow: 'hidden',
+    },
+    skeletonLine: {
+        backgroundColor: '#F1F5F9',
+        borderRadius: 4,
+    },
+    skeletonLineContainer: {
+        position: 'relative',
+        overflow: 'hidden',
+        marginBottom: 6,
+    },
+    skeletonTitle: {
+        width: '75%',
+        height: 18,
+        borderRadius: 4,
+    },
+    skeletonBadge: {
+        backgroundColor: '#F1F5F9',
+        borderRadius: 10,
+        overflow: 'hidden',
+        width: 75,
+        height: 24,
+    },
+    skeletonOpenBadge: {
+        width: 75,
+        height: 24,
+    },
+    skeletonButton: {
+        backgroundColor: '#F1F5F9',
+        borderRadius: 12,
+        overflow: 'hidden',
+    },
+    skeletonMetricIcon: {
+        backgroundColor: '#F1F5F9',
+        overflow: 'hidden',
+    },
+    skeletonMetricValue: {
+        width: 50,
+        height: 16,
+        marginBottom: 2,
+        borderRadius: 4,
+    },
+    skeletonMetricLabel: {
+        width: 55,
+        height: 11,
+        borderRadius: 4,
+    },
+    shimmerOverlay: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        backgroundColor: '#FFFFFF',
+        opacity: 0.6,
+        width: '50%',
+    },
 });

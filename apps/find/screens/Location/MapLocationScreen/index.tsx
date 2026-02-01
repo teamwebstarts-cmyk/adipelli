@@ -23,10 +23,12 @@ import {
     Feather
 } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRoute } from '@react-navigation/native';
-import { storeService } from '../../../services';
+import { useRoute, useNavigation } from '@react-navigation/native';
+import { storeService, locationService } from '../../../services';
 import { LinearGradient } from 'expo-linear-gradient';
-import * as Location from 'expo-location';
+import { Header } from '../../../components/Header';
+import { MapPin } from 'lucide-react-native';
+import { DeviceEventEmitter } from 'react-native';
 
 const { width, height } = Dimensions.get('window');
 
@@ -214,13 +216,14 @@ const StoreMarker = memo(({ store, onPress, isSelected }: { store: StoreData, on
     );
 });
 
-const MapLocationScreen = ({ navigation }: MapLocationScreenProps) => {
+const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
+    const navigation = useNavigation();
     const route: any = useRoute();
     const mapRef = useRef<MapView>(null);
     const rotateAnim = useRef(new Animated.Value(0)).current;
     const rotateAnimationRef = useRef<Animated.CompositeAnimation | null>(null);
-    const [mode, setMode] = useState<'stores' | 'picker'>('stores');
-    const { latitude, longitude, name } = route.params || {};
+    const { latitude, longitude, name, mode: routeMode } = route.params || {};
+    const [mode, setMode] = useState<'stores' | 'picker'>(routeMode === 'new' || routeMode === 'picker' ? 'picker' : 'stores');
 
     const [centerAddress, setCenterAddress] = useState('');
 
@@ -457,6 +460,54 @@ const MapLocationScreen = ({ navigation }: MapLocationScreenProps) => {
         fetchStores();
     };
 
+    // Handle location confirmation
+    const handleConfirmLocation = async () => {
+        if (!region) return;
+        
+        try {
+            // Get address from centerAddress or reverse geocode
+            let addressText = centerAddress;
+            if (!addressText) {
+                try {
+                    const reverse = await Location.reverseGeocodeAsync({
+                        latitude: region.latitude,
+                        longitude: region.longitude,
+                    });
+                    if (reverse.length > 0) {
+                        const r = reverse[0];
+                        const parts = [r.street, r.district || r.city].filter(Boolean);
+                        addressText = parts.join(', ') || r.name || 'Selected Location';
+                    }
+                } catch (e) {
+                    addressText = 'Selected Location';
+                }
+            }
+
+            // Create address object
+            const newAddr = {
+                id: `map_${Date.now()}`,
+                lat: region.latitude,
+                lng: region.longitude,
+                address: addressText || `Location at ${region.latitude.toFixed(6)}, ${region.longitude.toFixed(6)}`,
+                label: addressText || 'Selected Location',
+                type: 'Other' as const,
+            };
+
+            // Save location
+            locationService.setCurrentLocation(newAddr);
+            locationService.addRecentLocation(newAddr);
+
+            // Emit event to update other screens
+            DeviceEventEmitter.emit('location_updated');
+
+            // Navigate back
+            navigation.goBack();
+        } catch (error) {
+            console.error('Error confirming location:', error);
+            Alert.alert('Error', 'Failed to save location. Please try again.');
+        }
+    };
+
     // Pull to refresh handler - refreshes stores on demand
     const onRefresh = async () => {
         setRefreshing(true);
@@ -486,7 +537,7 @@ const MapLocationScreen = ({ navigation }: MapLocationScreenProps) => {
         outputRange: ['0deg', '360deg'],
     });
 
-    const onRegionChangeComplete = (newRegion: Region) => {
+    const onRegionChangeComplete = async (newRegion: Region) => {
         setRegion(newRegion);
         if (mode === 'picker') {
             setIsMoving(false);
@@ -522,62 +573,12 @@ const MapLocationScreen = ({ navigation }: MapLocationScreenProps) => {
 
     return (
         <View style={styles.container}>
-            <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
-
-            {/* PROPER HEADER WITH GRADIENT */}
-            <LinearGradient
-                colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.headerGradient}
-            >
-                <SafeAreaView edges={['top']}>
-                    <View style={styles.navBar}>
-                        {/* Back Button */}
-                        <TouchableOpacity
-                            onPress={() => navigation?.goBack()}
-                            style={styles.backButton}
-                            activeOpacity={0.7}
-                        >
-                            <View style={styles.backButtonCircle}>
-                                <Feather name="arrow-left" size={20} color="#7C3AED" />
-                            </View>
-                        </TouchableOpacity>
-
-                        {/* Title Section */}
-                        <View style={styles.headerTitleContainer}>
-                            <View style={styles.headerIconContainer}>
-                                <MaterialCommunityIcons name="map-marker" size={22} color="#FFFFFF" />
-                            </View>
-                            <View style={styles.headerTextContainer}>
-                                <Text style={styles.headerTitle}>
-                                    {mode === 'picker' ? 'Select Location' : 'Stations Nearby'}
-                                </Text>
-                                <Text style={styles.headerSubtitle}>
-                                    {mode === 'picker' ? 'Choose your location' : `${stores.length} stores found`}
-                                </Text>
-                            </View>
-                        </View>
-
-                        {/* Action Buttons */}
-                        <View style={styles.headerActions}>
-                            {/* Refresh Button */}
-                            <TouchableOpacity
-                                style={styles.headerActionButton}
-                                onPress={onRefresh}
-                                disabled={refreshing || loading}
-                                activeOpacity={0.7}
-                            >
-                                <Animated.View style={{ transform: [{ rotate: rotateInterpolate }] }}>
-                                    <Feather 
-                                        name="refresh-cw" 
-                                        size={18} 
-                                        color={refreshing || loading ? "rgba(255,255,255,0.5)" : "#FFFFFF"} 
-                                    />
-                                </Animated.View>
-                            </TouchableOpacity>
-
-                            {/* Locate Me Button */}
+            <Header 
+                title={mode === 'picker' ? 'Select Location' : 'Stations Nearby'} 
+                icon={MapPin}
+                rightElement={
+                    mode === 'picker' ? undefined : (
+                        <View style={{ flexDirection: 'row', gap: 8 }}>
                             <TouchableOpacity
                                 style={styles.headerActionButton}
                                 onPress={async () => {
@@ -596,23 +597,10 @@ const MapLocationScreen = ({ navigation }: MapLocationScreenProps) => {
                             >
                                 <Feather name="navigation" size={18} color="#FFFFFF" />
                             </TouchableOpacity>
-
-                            {/* Mode Toggle Button */}
-                            <TouchableOpacity
-                                style={styles.modeToggleButton}
-                                onPress={handleModeToggle}
-                                activeOpacity={0.7}
-                            >
-                                <MaterialCommunityIcons 
-                                    name={mode === 'picker' ? 'map-marker-check' : 'store'} 
-                                    size={18} 
-                                    color="#FFFFFF" 
-                                />
-                            </TouchableOpacity>
                         </View>
-                    </View>
-                </SafeAreaView>
-            </LinearGradient>
+                    )
+                }
+            />
 
             {/* MAP VIEW */}
             <MapView
@@ -640,8 +628,8 @@ const MapLocationScreen = ({ navigation }: MapLocationScreenProps) => {
                 ))}
             </MapView>
 
-            {/* SEARCH AREA BUTTON */}
-            {(showSearchAreaBtn || (mode === 'stores' && loading)) && (
+            {/* SEARCH AREA BUTTON - Only show in stores mode */}
+            {mode === 'stores' && (showSearchAreaBtn || loading) && (
                 <View style={styles.searchButtonWrapper} pointerEvents="box-none">
                     <TouchableOpacity
                         style={styles.searchButton}
@@ -678,19 +666,21 @@ const MapLocationScreen = ({ navigation }: MapLocationScreenProps) => {
                 </View>
             )}
 
-            {/* BOTTOM ACTION BAR */}
-            <View style={[styles.bottomContainer, mode !== 'picker' && styles.bottomContainerHidden]}>
-                <TouchableOpacity
-                    style={styles.confirmButton}
-                    activeOpacity={0.9}
-                    onPress={() => console.log('Confirmed Location:', region)}
-                >
-                    <Text style={styles.confirmButtonText}>Confirm Location</Text>
-                    <View style={styles.checkIconCircle}>
-                        <Feather name="check" size={16} color="#FFFFFF" />
-                    </View>
-                </TouchableOpacity>
-            </View>
+            {/* BOTTOM ACTION BAR - Only show in picker mode */}
+            {mode === 'picker' && (
+                <View style={styles.bottomContainer}>
+                    <TouchableOpacity
+                        style={styles.confirmButton}
+                        activeOpacity={0.9}
+                        onPress={handleConfirmLocation}
+                    >
+                        <Text style={styles.confirmButtonText}>Confirm Location</Text>
+                        <View style={styles.checkIconCircle}>
+                            <Feather name="check" size={16} color="#FFFFFF" />
+                        </View>
+                    </TouchableOpacity>
+                </View>
+            )}
 
             {/* STORE DETAILS BOTTOM SHEET */}
             <Modal
@@ -785,7 +775,7 @@ const MapLocationScreen = ({ navigation }: MapLocationScreenProps) => {
                                             style={styles.actionButton}
                                             onPress={() => {
                                                 setShowStoreModal(false);
-                                                navigation?.navigate('station-profile', { stationId: selectedStore.id });
+                                                (navigation as any)?.navigate('station-profile', { stationId: selectedStore.id });
                                             }}
                                         >
                                             <LinearGradient

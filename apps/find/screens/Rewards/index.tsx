@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -10,19 +10,25 @@ import {
   Modal,
   Dimensions,
   Alert,
+  Platform,
+  Animated,
 } from 'react-native';
 import {
-  ChevronLeft,
+  ArrowLeft,
   Gift,
   Ticket,
   Clock,
   CheckCircle,
+  Sparkles,
+  Star,
 } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import { styles } from './styles';
 import QRCode from 'react-native-qrcode-svg';
 import type { ICoupon } from '@adipeli/shared-types/src/coupon';
 import type { ICouponRedemption } from '@adipeli/shared-types/src/couponRedemption';
+import { Header } from '../../components/Header';
 
 const { width } = Dimensions.get('window');
 
@@ -37,6 +43,8 @@ const RewardsScreen = () => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedTab, setSelectedTab] = useState<'available' | 'my'>('available');
+  const [isCustomerOnly, setIsCustomerOnly] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [qrModal, setQrModal] = useState<{ visible: boolean; redemption: PopulatedRedemption | null }>({
     visible: false,
     redemption: null,
@@ -46,20 +54,75 @@ const RewardsScreen = () => {
     fetchCoupons();
   }, []);
 
+  // Auto-switch to "My Coupons" tab if user is not a customer
+  useEffect(() => {
+    if (isCustomerOnly && selectedTab === 'available') {
+      setSelectedTab('my');
+    }
+  }, [isCustomerOnly, selectedTab]);
+
   const fetchCoupons = async () => {
     try {
       setLoading(true);
+      setIsCustomerOnly(false);
+      setErrorMessage(null);
       const { couponService } = await import('../../services/coupon');
-      const available = await couponService.getAvailable();
-      const my = await couponService.getMyCoupons();
-      setAvailableCoupons(available as ICoupon[]);
-      // Filter out redemptions where couponId is null (deleted coupons)
-      const validRedemptions = (my as any[]).filter(
-        (redemption) => redemption.couponId !== null
-      ) as PopulatedRedemption[];
-      setMyCoupons(validRedemptions);
+      
+      // Try to fetch available coupons
+      try {
+        const available = await couponService.getAvailable();
+        setAvailableCoupons(available as ICoupon[]);
+      } catch (availableError: any) {
+        // Handle 403 error gracefully - this means user is not a customer
+        if (availableError?.response?.status === 403) {
+          const errorMsg = availableError?.response?.data?.message || 'Only customers can view available coupons';
+          setIsCustomerOnly(true);
+          setAvailableCoupons([]);
+          setErrorMessage(errorMsg);
+          // Show alert to user
+          Alert.alert('Access Restricted', errorMsg);
+        } else {
+          // For other errors, just set empty array
+          setAvailableCoupons([]);
+          const errorMsg = availableError?.response?.data?.message || availableError?.message || 'Failed to fetch available coupons';
+          setErrorMessage(errorMsg);
+          console.warn('Failed to fetch available coupons:', errorMsg);
+        }
+      }
+      
+      // Try to fetch my coupons (this might work for owners too)
+      try {
+        const my = await couponService.getMyCoupons();
+        // Filter out redemptions where couponId is null (deleted coupons)
+        const validRedemptions = (my as any[]).filter(
+          (redemption) => redemption.couponId !== null
+        ) as PopulatedRedemption[];
+        setMyCoupons(validRedemptions);
+      } catch (myCouponsError: any) {
+        // Handle errors for my coupons gracefully
+        if (myCouponsError?.response?.status === 403) {
+          const errorMsg = myCouponsError?.response?.data?.message || 'Only customers can view their coupons';
+          setMyCoupons([]);
+          // Only show alert if we haven't already shown one for available coupons
+          if (!errorMessage) {
+            setErrorMessage(errorMsg);
+            Alert.alert('Access Restricted', errorMsg);
+          }
+        } else {
+          setMyCoupons([]);
+          const errorMsg = myCouponsError?.response?.data?.message || myCouponsError?.message || 'Failed to fetch my coupons';
+          if (!errorMessage) {
+            setErrorMessage(errorMsg);
+          }
+          console.warn('Failed to fetch my coupons:', errorMsg);
+        }
+      }
     } catch (error) {
-      console.error('Failed to fetch coupons:', error);
+      // Fallback error handling
+      console.warn('Failed to fetch coupons:', error);
+      setAvailableCoupons([]);
+      setMyCoupons([]);
+      setErrorMessage('An unexpected error occurred while fetching coupons');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -91,38 +154,115 @@ const RewardsScreen = () => {
     }
   };
 
-  const ScratchCard = ({ coupon }: { coupon: ICoupon }) => (
-    <TouchableOpacity
-      style={styles.scratchCard}
-      onPress={() => handleScratch(coupon._id)}
-      activeOpacity={0.9}
-    >
-      <View style={styles.cardGradient}>
-        {coupon.image ? (
-          <Image source={{ uri: coupon.image }} style={styles.cardImage} />
-        ) : (
-          <View style={styles.cardImagePlaceholder}>
-            <Gift size={48} color="#9D6CFF" />
-          </View>
-        )}
-        
-        <View style={styles.scratchOverlay}>
-          <Gift size={32} color="#FFFFFF" />
-          <Text style={styles.scratchText}>Tap to Reveal</Text>
-          <Text style={styles.scratchSubtext}>Scratch & Win!</Text>
-        </View>
+  const ScratchCard = ({ coupon }: { coupon: ICoupon }) => {
+    const scaleAnim = useRef(new Animated.Value(1)).current;
+    const pulseAnim = useRef(new Animated.Value(1)).current;
+    const shimmerAnim = useRef(new Animated.Value(0)).current;
 
-        <View style={styles.cardContent}>
-          <Text style={styles.cardTitle}>{coupon.name}</Text>
-          {coupon.description && (
-            <Text style={styles.cardDescription} numberOfLines={2}>
-              {coupon.description}
-            </Text>
-          )}
-        </View>
-      </View>
-    </TouchableOpacity>
-  );
+    // Subtle pulse animation
+    useEffect(() => {
+      const pulse = Animated.loop(
+        Animated.sequence([
+          Animated.timing(pulseAnim, {
+            toValue: 1.02,
+            duration: 1500,
+            useNativeDriver: true,
+          }),
+          Animated.timing(pulseAnim, {
+            toValue: 1,
+            duration: 1500,
+            useNativeDriver: true,
+          }),
+        ])
+      );
+      pulse.start();
+
+      // Shimmer effect
+      const shimmer = Animated.loop(
+        Animated.timing(shimmerAnim, {
+          toValue: 1,
+          duration: 2000,
+          useNativeDriver: true,
+        })
+      );
+      shimmer.start();
+
+      return () => {
+        pulse.stop();
+        shimmer.stop();
+      };
+    }, []);
+
+    const handlePress = () => {
+      Animated.sequence([
+        Animated.timing(scaleAnim, {
+          toValue: 0.96,
+          duration: 100,
+          useNativeDriver: true,
+        }),
+        Animated.spring(scaleAnim, {
+          toValue: 1,
+          friction: 4,
+          tension: 100,
+          useNativeDriver: true,
+        }),
+      ]).start();
+
+      handleScratch(coupon._id);
+    };
+
+    const shimmerTranslateX = shimmerAnim.interpolate({
+      inputRange: [0, 1],
+      outputRange: [-200, 200],
+    });
+
+    return (
+      <Animated.View
+        style={[
+          styles.scratchCard,
+          {
+            transform: [{ scale: Animated.multiply(scaleAnim, pulseAnim) }],
+          },
+        ]}
+      >
+        <TouchableOpacity
+          style={styles.scratchCardTouchable}
+          onPress={handlePress}
+          activeOpacity={0.95}
+        >
+          <LinearGradient
+            colors={['#7C3AED', '#8B5CF6', '#7C3AED']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.scratchCardGradient}
+          >
+            {/* Shimmer Effect */}
+            <Animated.View
+              style={[
+                styles.shimmerOverlay,
+                {
+                  transform: [{ translateX: shimmerTranslateX }],
+                },
+              ]}
+            />
+
+            {/* Subtle Pattern */}
+            <View style={styles.scratchPattern}>
+              <View style={styles.patternCircle1} />
+              <View style={styles.patternCircle2} />
+            </View>
+
+            {/* Clean Content - No Text */}
+            <View style={styles.scratchOverlay}>
+              <View style={styles.scratchIconContainer}>
+                <Gift size={44} color="#FFFFFF" fill="rgba(255, 255, 255, 0.2)" />
+              </View>
+            </View>
+          </LinearGradient>
+        </TouchableOpacity>
+      </Animated.View>
+    );
+  };
 
   const CouponCard = ({ redemption }: { redemption: PopulatedRedemption }) => {
     const coupon = redemption.couponId;
@@ -134,72 +274,131 @@ const RewardsScreen = () => {
     }
 
     return (
-      <TouchableOpacity
-        style={[styles.couponCard, isRedeemed && styles.couponCardRedeemed]}
-        onPress={() => !isRedeemed && setQrModal({ visible: true, redemption })}
-        activeOpacity={0.8}
-      >
-        <View style={styles.couponHeader}>
-          <View style={styles.couponBadge}>
-            <Text style={styles.couponBadgeText}>{formatDiscount(coupon)}</Text>
-          </View>
-          {isRedeemed && (
-            <View style={styles.redeemedBadge}>
-              <CheckCircle size={16} color="#10B981" />
-              <Text style={styles.redeemedText}>Redeemed</Text>
-            </View>
-          )}
-        </View>
-
-        <Text style={styles.couponTitle}>{coupon.name}</Text>
-        {coupon.description && (
-          <Text style={styles.couponDescription} numberOfLines={2}>
-            {coupon.description}
-          </Text>
-        )}
-
-        <View style={styles.couponFooter}>
-          <View style={styles.couponCode}>
-            <Ticket size={16} color="#7C3AED" />
-            <Text style={styles.couponCodeText}>{redemption.uniqueCode}</Text>
-          </View>
-          {coupon.endDate && (
-            <View style={styles.couponExpiry}>
-              <Clock size={14} color="#9CA3AF" />
-              <Text style={styles.couponExpiryText}>
-                {new Date(coupon.endDate).toLocaleDateString()}
-              </Text>
-            </View>
-          )}
-        </View>
-
-        {!isRedeemed && (
-          <TouchableOpacity
-            style={styles.showQrButton}
-            onPress={() => setQrModal({ visible: true, redemption })}
+      <View style={styles.couponWrapper}>
+        {/* Perforated Edge Effect */}
+        <View style={styles.couponPerforation} />
+        
+        <TouchableOpacity
+          style={[styles.couponCard, isRedeemed && styles.couponCardRedeemed]}
+          onPress={() => !isRedeemed && setQrModal({ visible: true, redemption })}
+          activeOpacity={0.9}
+        >
+          <LinearGradient
+            colors={isRedeemed 
+              ? ['#F9FAFB', '#F3F4F6'] 
+              : ['#F3E8FF', '#E9D5FF', '#DDD6FE']
+            }
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.couponGradient}
           >
-            <Text style={styles.showQrButtonText}>Show QR Code</Text>
-          </TouchableOpacity>
-        )}
-      </TouchableOpacity>
+            {/* Left Discount Section */}
+            <View style={styles.couponDiscountSection}>
+              <LinearGradient
+                colors={isRedeemed 
+                  ? ['#9CA3AF', '#6B7280'] 
+                  : ['#7C3AED', '#6D28D9']
+                }
+                start={{ x: 0, y: 0 }}
+                end={{ x: 0, y: 1 }}
+                style={styles.couponDiscountBadge}
+              >
+                <Text style={styles.couponDiscountValue}>
+                  {coupon.type === 'percentage' 
+                    ? `${coupon.value}%` 
+                    : coupon.type === 'fixed'
+                    ? `₹${coupon.value}`
+                    : 'FREE'
+                  }
+                </Text>
+                <Text style={styles.couponDiscountLabel}>OFF</Text>
+              </LinearGradient>
+            </View>
+
+            {/* Right Content Section */}
+            <View style={styles.couponContentSection}>
+              {/* Header */}
+              <View style={styles.couponCardHeader}>
+                <View style={styles.couponHeaderLeft}>
+                  <View style={styles.couponStoreBadge}>
+                    <Star size={12} color="#7C3AED" fill="#7C3AED" />
+                    <Text style={styles.couponStoreText}>SPECIAL OFFER</Text>
+                  </View>
+                  {isRedeemed && (
+                    <View style={styles.redeemedBadge}>
+                      <CheckCircle size={14} color="#10B981" />
+                      <Text style={styles.redeemedText}>Used</Text>
+                    </View>
+                  )}
+                </View>
+              </View>
+
+              {/* Title */}
+              <Text style={styles.couponTitle} numberOfLines={1}>
+                {coupon.name}
+              </Text>
+
+              {/* Description */}
+              {coupon.description && (
+                <Text style={styles.couponDescription} numberOfLines={2}>
+                  {coupon.description}
+                </Text>
+              )}
+
+              {/* Conditions */}
+              {coupon.minPurchaseAmount && (
+                <View style={styles.couponCondition}>
+                  <Text style={styles.couponConditionText}>
+                    Min. purchase: ₹{coupon.minPurchaseAmount}
+                  </Text>
+                </View>
+              )}
+
+              {/* Footer with Code and Expiry */}
+              <View style={styles.couponCardFooter}>
+                <View style={styles.couponCodeContainer}>
+                  <Ticket size={16} color="#7C3AED" />
+                  <Text style={styles.couponCodeText}>{redemption.uniqueCode}</Text>
+                </View>
+                {coupon.endDate && (
+                  <View style={styles.couponExpiryContainer}>
+                    <Clock size={12} color="#9CA3AF" />
+                    <Text style={styles.couponExpiryText}>
+                      Exp: {new Date(coupon.endDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                    </Text>
+                  </View>
+                )}
+              </View>
+
+              {/* Use Button */}
+              {!isRedeemed && (
+                <TouchableOpacity
+                  style={styles.couponUseButton}
+                  onPress={() => setQrModal({ visible: true, redemption })}
+                >
+                  <LinearGradient
+                    colors={['#7C3AED', '#6D28D9']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={styles.couponUseButtonGradient}
+                  >
+                    <Text style={styles.couponUseButtonText}>USE COUPON</Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+              )}
+            </View>
+          </LinearGradient>
+        </TouchableOpacity>
+
+        {/* Perforated Edge Effect */}
+        <View style={styles.couponPerforation} />
+      </View>
     );
   };
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
-
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => navigation.goBack()}
-        >
-          <ChevronLeft size={28} color="#FFFFFF" strokeWidth={2.5} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Rewards</Text>
-        <View style={styles.placeholder} />
-      </View>
+      <Header title="Rewards & Offers" icon={Sparkles} />
 
       {/* Tabs */}
       <View style={styles.tabContainer}>
@@ -228,43 +427,89 @@ const RewardsScreen = () => {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={() => {
-            setRefreshing(true);
-            fetchCoupons();
-          }} />
+          <RefreshControl 
+            refreshing={refreshing} 
+            onRefresh={() => {
+              setRefreshing(true);
+              fetchCoupons();
+            }}
+            colors={["#7C3AED"]}
+            tintColor="#7C3AED"
+            progressBackgroundColor="#FFFFFF"
+          />
         }
       >
         {selectedTab === 'available' ? (
           availableCoupons.length === 0 ? (
             <View style={styles.emptyState}>
-              <Gift size={64} color="#D1D5DB" />
-              <Text style={styles.emptyTitle}>No Rewards Available</Text>
+              <View style={styles.emptyIconBg}>
+                <Gift size={48} color="#7C3AED" />
+              </View>
+              <Text style={styles.emptyTitle}>
+                {isCustomerOnly ? 'Rewards for Customers Only' : 'No Rewards Available'}
+              </Text>
               <Text style={styles.emptySubtitle}>
-                Check back later for exciting offers!
+                {errorMessage && isCustomerOnly 
+                  ? errorMessage
+                  : isCustomerOnly 
+                    ? 'This feature is available for customer accounts only.'
+                    : 'Check back later for exciting offers!'}
               </Text>
             </View>
           ) : (
-            <View style={styles.cardsGrid}>
-              {availableCoupons.map((coupon) => (
-                <ScratchCard key={coupon._id} coupon={coupon} />
-              ))}
-            </View>
+            <>
+              <View style={styles.sectionHeader}>
+                <View>
+                  <Text style={styles.sectionTitle}>Available Rewards</Text>
+                  <Text style={styles.sectionSubtitle}>
+                    {availableCoupons.length} {availableCoupons.length === 1 ? 'reward' : 'rewards'} waiting for you
+                  </Text>
+                </View>
+                <View style={styles.sectionIconBg}>
+                  <Sparkles size={20} color="#7C3AED" />
+                </View>
+              </View>
+              <View style={styles.cardsGrid}>
+                {availableCoupons.map((coupon) => (
+                  <ScratchCard key={coupon._id} coupon={coupon} />
+                ))}
+              </View>
+            </>
           )
         ) : (
           myCoupons.length === 0 ? (
             <View style={styles.emptyState}>
-              <Ticket size={64} color="#D1D5DB" />
-              <Text style={styles.emptyTitle}>No Coupons Yet</Text>
+              <View style={styles.emptyIconBg}>
+                <Ticket size={48} color="#7C3AED" />
+              </View>
+              <Text style={styles.emptyTitle}>
+                {errorMessage && isCustomerOnly ? 'Access Restricted' : 'No Coupons Yet'}
+              </Text>
               <Text style={styles.emptySubtitle}>
-                Scratch available rewards to add them here!
+                {errorMessage && isCustomerOnly 
+                  ? errorMessage
+                  : 'Scratch available rewards to add them here!'}
               </Text>
             </View>
           ) : (
-            <View style={styles.couponsList}>
-              {myCoupons.map((redemption) => (
-                <CouponCard key={redemption._id} redemption={redemption} />
-              ))}
-            </View>
+            <>
+              <View style={styles.sectionHeader}>
+                <View>
+                  <Text style={styles.sectionTitle}>My Coupons</Text>
+                  <Text style={styles.sectionSubtitle}>
+                    {myCoupons.length} {myCoupons.length === 1 ? 'coupon' : 'coupons'} ready to use
+                  </Text>
+                </View>
+                <View style={styles.sectionIconBg}>
+                  <Ticket size={20} color="#7C3AED" />
+                </View>
+              </View>
+              <View style={styles.couponsList}>
+                {myCoupons.map((redemption) => (
+                  <CouponCard key={redemption._id} redemption={redemption} />
+                ))}
+              </View>
+            </>
           )
         )}
       </ScrollView>
@@ -278,40 +523,95 @@ const RewardsScreen = () => {
       >
         <View style={styles.modalOverlay}>
           <View style={styles.qrModal}>
-            <Text style={styles.qrModalTitle}>Show this QR to Store Owner</Text>
-            {qrModal.redemption && qrModal.redemption.couponId && (
-              <>
-                <Text style={styles.qrModalCouponName}>{qrModal.redemption.couponId.name}</Text>
-                <View style={styles.qrCodeContainer}>
-                  <QRCode
-                    value={qrModal.redemption.uniqueCode}
-                    size={200}
-                    backgroundColor="white"
-                    color="black"
-                  />
-                </View>
-                <View style={styles.qrCodeInfo}>
-                  <Text style={styles.qrCodeLabel}>Coupon Code</Text>
-                  <Text style={styles.qrCodeValue}>
-                    {qrModal.redemption.uniqueCode || 'Generating...'}
-                  </Text>
-                </View>
-                <Text style={styles.qrModalDiscount}>
-                  {formatDiscount(qrModal.redemption.couponId)}
-                </Text>
-                {qrModal.redemption.couponId.minPurchaseAmount && (
-                  <Text style={styles.qrModalCondition}>
-                    Min. purchase: ₹{qrModal.redemption.couponId.minPurchaseAmount}
-                  </Text>
-                )}
-              </>
-            )}
-            <TouchableOpacity
-              style={styles.qrModalCloseButton}
-              onPress={() => setQrModal({ visible: false, redemption: null })}
+            <LinearGradient
+              colors={['#F3E8FF', '#E9D5FF']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.qrModalGradient}
             >
-              <Text style={styles.qrModalCloseText}>Close</Text>
-            </TouchableOpacity>
+              {/* Header */}
+              <View style={styles.qrModalHeader}>
+                <View style={styles.qrModalHeaderIcon}>
+                  <Ticket size={24} color="#7C3AED" />
+                </View>
+                <Text style={styles.qrModalTitle}>Show QR Code to Store</Text>
+                <Text style={styles.qrModalSubtitle}>Scan to redeem your discount</Text>
+              </View>
+
+              {qrModal.redemption && qrModal.redemption.couponId && (
+                <>
+                  {/* Discount Badge */}
+                  <View style={styles.qrModalDiscountContainer}>
+                    <LinearGradient
+                      colors={['#7C3AED', '#6D28D9']}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 0, y: 1 }}
+                      style={styles.qrModalDiscountBadge}
+                    >
+                      <Text style={styles.qrModalDiscountValue}>
+                        {qrModal.redemption.couponId.type === 'percentage' 
+                          ? `${qrModal.redemption.couponId.value}%` 
+                          : qrModal.redemption.couponId.type === 'fixed'
+                          ? `₹${qrModal.redemption.couponId.value}`
+                          : 'FREE'
+                        }
+                      </Text>
+                      <Text style={styles.qrModalDiscountLabel}>OFF</Text>
+                    </LinearGradient>
+                  </View>
+
+                  {/* Coupon Name */}
+                  <Text style={styles.qrModalCouponName}>{qrModal.redemption.couponId.name}</Text>
+                  
+                  {/* QR Code */}
+                  <View style={styles.qrCodeContainer}>
+                    <View style={styles.qrCodeBorder}>
+                      <QRCode
+                        value={qrModal.redemption.uniqueCode}
+                        size={220}
+                        backgroundColor="white"
+                        color="#1F2937"
+                      />
+                    </View>
+                  </View>
+
+                  {/* Code Info */}
+                  <View style={styles.qrCodeInfo}>
+                    <Text style={styles.qrCodeLabel}>COUPON CODE</Text>
+                    <View style={styles.qrCodeValueContainer}>
+                      <Ticket size={18} color="#7C3AED" />
+                      <Text style={styles.qrCodeValue}>
+                        {qrModal.redemption.uniqueCode || 'Generating...'}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Conditions */}
+                  {qrModal.redemption.couponId.minPurchaseAmount && (
+                    <View style={styles.qrModalConditions}>
+                      <Text style={styles.qrModalConditionText}>
+                        Minimum purchase: ₹{qrModal.redemption.couponId.minPurchaseAmount}
+                      </Text>
+                    </View>
+                  )}
+                </>
+              )}
+
+              {/* Close Button */}
+              <TouchableOpacity
+                style={styles.qrModalCloseButton}
+                onPress={() => setQrModal({ visible: false, redemption: null })}
+              >
+                <LinearGradient
+                  colors={['#7C3AED', '#6D28D9']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.qrModalCloseButtonGradient}
+                >
+                  <Text style={styles.qrModalCloseText}>CLOSE</Text>
+                </LinearGradient>
+              </TouchableOpacity>
+            </LinearGradient>
           </View>
         </View>
       </Modal>

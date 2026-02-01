@@ -62,7 +62,7 @@ export const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 18,
     marginHorizontal: 20,
-    marginTop: -24, // Overlap effect
+    marginTop: 16, // Add margin from top to prevent overlap with header
     padding: 16,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 4 },
@@ -134,6 +134,12 @@ export const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 3,
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+  },
+  stockBadgeAbsoluteLow: {
+    backgroundColor: '#FEF3C7',
+    borderColor: '#FDE68A',
   },
   stockDotGreen: {
     width: 6,
@@ -148,15 +154,18 @@ export const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
+  stockBadgeTextAbsoluteLow: {
+    color: '#D97706',
+  },
 
   // --- MAIN CONTENT START ---
   // --- MAIN CONTENT START ---
   mainContent: {
     flex: 1,
-    // marginTop removed as we use headerContainer
     backgroundColor: 'transparent',
     paddingHorizontal: 20,
     paddingBottom: 40,
+    marginTop: 8, // Add margin to prevent overlap with header
   },
 
   // --- HEAD (Title/Price) ---
@@ -253,12 +262,30 @@ export const styles = StyleSheet.create({
     borderRadius: 3,
     backgroundColor: '#B91C1C',
   },
+  stockDotYellow: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#F59E0B',
+  },
   stockTagOut: {
     backgroundColor: '#FEE2E2',
     borderColor: '#FECACA',
   },
   stockTagOutText: {
     color: '#B91C1C',
+  },
+  stockTagLow: {
+    backgroundColor: '#FEF3C7',
+    borderColor: '#FDE68A',
+  },
+  stockTagLowText: {
+    color: '#D97706',
+  },
+  stockCountLow: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#D97706',
   },
   priceContainer: {
     backgroundColor: '#F3E8FF',
@@ -361,6 +388,31 @@ export const styles = StyleSheet.create({
   // --- SECTIONS ---
   section: {
     marginBottom: 22,
+  },
+  storeInfoSimple: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    padding: 16,
+    borderRadius: 16,
+    gap: 12,
+    shadowColor: "#7C3AED",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 3,
+    borderWidth: 1,
+    borderColor: '#E9D5FF',
+  },
+  storeInfoText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#64748B',
+    flex: 1,
+  },
+  storeNameBold: {
+    fontWeight: '800',
+    color: '#1E293B',
   },
   sectionHeaderContainer: {
     flexDirection: 'row',

@@ -24,6 +24,7 @@ import {
 } from "lucide-react-native";
 import { styles } from "./styles";
 import { searchService, locationService } from "../../services";
+import { Header } from "../../components/Header";
 
 export default function ProductAvailabilityScreen() {
     const navigation = useNavigation<any>();
@@ -247,36 +248,7 @@ export default function ProductAvailabilityScreen() {
 
     return (
         <View style={styles.container}>
-            <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
-
-            {/* Header */}
-            <LinearGradient
-                colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.headerGradient}
-            >
-                <View style={styles.navBar}>
-                    <TouchableOpacity 
-                        style={styles.backButton} 
-                        onPress={() => navigation.goBack()}
-                        activeOpacity={0.7}
-                    >
-                        <View style={styles.backButtonCircle}>
-                            <Feather name="arrow-left" size={20} color="#7C3AED" />
-                        </View>
-                    </TouchableOpacity>
-                    <View style={styles.headerTitleContainer}>
-                        <View style={styles.headerIconContainer}>
-                            <Package size={20} color="#FFFFFF" />
-                        </View>
-                        <View style={styles.headerTextContainer}>
-                            <Text style={styles.headerTitle} numberOfLines={1}>Product Availability</Text>
-                            <Text style={styles.headerSubtitle} numberOfLines={1}>{productName}</Text>
-                        </View>
-                    </View>
-                </View>
-            </LinearGradient>
+            <Header title="Product Availability" icon={Package} />
 
             <Animated.View 
                 style={[

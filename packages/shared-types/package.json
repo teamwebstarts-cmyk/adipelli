@@ -76,6 +76,10 @@
     "./src/deletedStore": {
       "types": "./dist/deletedStore.d.ts",
       "default": "./dist/deletedStore.js"
+    },
+    "./src/review": {
+      "types": "./dist/review.d.ts",
+      "default": "./dist/review.js"
     }
   },
   "scripts": {

@@ -45,7 +45,8 @@ import {
   List
 } from "lucide-react-native";
 import { styles } from "./styles";
-import { storeService, inventoryService, favoriteService, locationService } from "../../services";
+import { storeService, inventoryService, favoriteService, locationService, reviewService } from "../../services";
+import { session } from "../../services/sessionManager";
 
 // --- HELPERS ---
 const formatDuration = (raw: string | undefined | null) => {
@@ -62,6 +63,13 @@ const StationProfile: React.FC = () => {
 
   // UI / data state
   const [reviewsVisible, setReviewsVisible] = useState(false);
+  const [writeReviewVisible, setWriteReviewVisible] = useState(false);
+  const [selectedRating, setSelectedRating] = useState<number>(0);
+  const [reviewText, setReviewText] = useState("");
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [existingReviewId, setExistingReviewId] = useState<string | null>(null);
+  const [loadingExistingReview, setLoadingExistingReview] = useState(false);
+  const [userProfile, setUserProfile] = useState<any | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -72,6 +80,9 @@ const StationProfile: React.FC = () => {
   const [stationData, setStationData] = useState<any | null>(null);
   const [items, setItems] = useState<any[]>([]);
   const [reviews, setReviews] = useState<any[]>([]);
+  const [loadingMoreReviews, setLoadingMoreReviews] = useState(false);
+  const [reviewsPage, setReviewsPage] = useState(1);
+  const [hasMoreReviews, setHasMoreReviews] = useState(true);
 
   const deduplicateItems = (itemList: any[]) => {
     const seenIds = new Set();
@@ -185,18 +196,22 @@ const StationProfile: React.FC = () => {
 
         setItems(deduplicateItems(combinedItems));
 
-        // Reviews
-        const nReviews = (() => {
-          const rawRev = Array.isArray(resp.reviews) ? resp.reviews : resp.ratings ?? [];
-          return (rawRev || []).map((r: any, idx: number) => ({
-            id: String(r._id ?? `${Date.now()}-${idx}`),
-            name: r.name ?? r.user?.name ?? "Anonymous",
-            rating: toNumber(r.rating ?? r.stars ?? 5),
-            comment: r.comment ?? r.text ?? "",
+        // Load reviews from review service
+        try {
+          const reviewResponse = await reviewService.getByStore(stationId, { page: 1, limit: 50 });
+          const formattedReviews = reviewResponse.reviews.map((r: any) => ({
+            id: String(r._id),
+            name: r.user?.name || r.user?.email?.split('@')[0] || "Anonymous",
+            rating: toNumber(r.rating),
+            comment: r.comment || "",
             date: r.createdAt
           }));
-        })();
-        setReviews(nReviews);
+          setReviews(formattedReviews);
+        } catch (e) {
+          console.log("Review fetch error", e);
+          // Fallback to empty array if reviews can't be loaded
+          setReviews([]);
+        }
 
         // Check Favorite Status
         try {
@@ -215,6 +230,19 @@ const StationProfile: React.FC = () => {
     load();
     return () => { mounted = false; };
   }, [stationId, navigation]);
+
+  // Fetch user profile
+  useEffect(() => {
+    const fetchUserProfile = async () => {
+      try {
+        const user = await session.getUser();
+        setUserProfile(user);
+      } catch (e) {
+        console.log('Failed to fetch user profile', e);
+      }
+    };
+    fetchUserProfile();
+  }, []);
 
   const dynamicCategories = [
     { id: "all", name: "All" },
@@ -278,6 +306,163 @@ const StationProfile: React.FC = () => {
       // Revert on failure
       setIsLiked(prev => !prev);
     }
+  };
+
+  const loadExistingReview = async () => {
+    if (!stationId) return;
+    
+    setLoadingExistingReview(true);
+    try {
+      const existingReview = await reviewService.getByUserAndStore(stationId);
+      if (existingReview) {
+        setExistingReviewId(String(existingReview._id));
+        setSelectedRating(existingReview.rating);
+        setReviewText(existingReview.comment || "");
+      } else {
+        setExistingReviewId(null);
+        setSelectedRating(0);
+        setReviewText("");
+      }
+    } catch (error) {
+      console.error("Failed to load existing review:", error);
+      setExistingReviewId(null);
+      setSelectedRating(0);
+      setReviewText("");
+    } finally {
+      setLoadingExistingReview(false);
+    }
+  };
+
+  const handleOpenWriteReview = async () => {
+    setWriteReviewVisible(true);
+    await loadExistingReview();
+  };
+
+  const handleSubmitReview = async () => {
+    if (!selectedRating || selectedRating === 0) {
+      Alert.alert("Rating Required", "Please select a rating before submitting your review.");
+      return;
+    }
+
+    if (!stationId) {
+      Alert.alert("Error", "Store ID is missing.");
+      return;
+    }
+
+    setSubmittingReview(true);
+    try {
+      if (existingReviewId) {
+        // Update existing review
+        await reviewService.update(existingReviewId, selectedRating, reviewText);
+        Alert.alert("Success", "Your review has been updated!", [
+          {
+            text: "OK",
+            onPress: async () => {
+              setWriteReviewVisible(false);
+              // Refresh reviews and store data
+              await loadReviews();
+              await loadStoreData();
+            }
+          }
+        ]);
+      } else {
+        // Create new review
+        await reviewService.create(stationId, selectedRating, reviewText);
+        Alert.alert("Success", "Your review has been submitted!", [
+          {
+            text: "OK",
+            onPress: async () => {
+              setWriteReviewVisible(false);
+              setSelectedRating(0);
+              setReviewText("");
+              setExistingReviewId(null);
+              // Refresh reviews and store data
+              await loadReviews();
+              await loadStoreData();
+            }
+          }
+        ]);
+      }
+    } catch (error: any) {
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to submit review. Please try again.";
+      Alert.alert("Error", errorMessage);
+      console.error("Submit review error:", error);
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
+
+  const loadReviews = async () => {
+    if (!stationId) return;
+    
+    try {
+      const response = await reviewService.getByStore(stationId, { page: 1, limit: 50 });
+      const formattedReviews = response.reviews.map((r: any) => ({
+        id: String(r._id),
+        name: r.user?.name || r.user?.email?.split('@')[0] || "Anonymous",
+        rating: r.rating,
+        comment: r.comment || "",
+        date: r.createdAt
+      }));
+      setReviews(formattedReviews);
+    } catch (error) {
+      console.error("Failed to load reviews:", error);
+    }
+  };
+
+  const loadStoreData = async () => {
+    if (!stationId) return;
+    
+    try {
+      let lat: number | undefined = passedLat;
+      let lng: number | undefined = passedLng;
+
+      if (lat === undefined || lng === undefined) {
+        const storedLocation = locationService.getCurrentLocation();
+        if (storedLocation) {
+          lat = storedLocation.lat;
+          lng = storedLocation.lng;
+        }
+      }
+
+      const resp: any = await storeService.get(stationId, lat, lng);
+      if (resp) {
+        const rating = resp.rating?.avg ?? 0;
+        const reviewsCount = resp.rating?.count ?? 0;
+        setStationData((prev: any) => ({
+          ...prev,
+          rating,
+          reviewsCount
+        }));
+      }
+    } catch (error) {
+      console.error("Failed to refresh store data:", error);
+    }
+  };
+
+  const getInitials = (name?: string, email?: string): string => {
+    if (name) {
+      const nameParts = name.trim().split(' ');
+      if (nameParts.length >= 2) {
+        return (nameParts[0][0] + nameParts[nameParts.length - 1][0]).toUpperCase();
+      } else if (nameParts.length === 1) {
+        return nameParts[0].substring(0, 2).toUpperCase();
+      }
+    }
+    if (email) {
+      const emailPart = email.split('@')[0];
+      return emailPart.substring(0, 2).toUpperCase();
+    }
+    return 'U';
+  };
+
+  const getAvatarColor = (initials: string): string => {
+    const colors = [
+      '#7C3AED', '#EF4444', '#10B981', '#F59E0B', '#3B82F6',
+      '#8B5CF6', '#EC4899', '#14B8A6', '#F97316', '#6366F1'
+    ];
+    const index = initials.charCodeAt(0) % colors.length;
+    return colors[index];
   };
 
   const renderHeader = () => (
@@ -353,7 +538,11 @@ const StationProfile: React.FC = () => {
               <Text style={styles.metricLabel}>Duration</Text>
             </View>
           </View>
-          <View style={styles.metricCard}>
+          <TouchableOpacity 
+            style={styles.metricCard}
+            onPress={() => setReviewsVisible(true)}
+            activeOpacity={0.7}
+          >
             <View style={[styles.metricIconContainer, styles.metricIconContainerYellow]}>
               <LucideStar size={16} color="#FBBF24" fill="#FBBF24" strokeWidth={2.5} />
             </View>
@@ -361,7 +550,7 @@ const StationProfile: React.FC = () => {
               <Text style={styles.metricValue}>{stationData?.rating?.toFixed(1) || "New"}</Text>
               <Text style={styles.metricLabel}>Rating</Text>
             </View>
-          </View>
+          </TouchableOpacity>
         </View>
 
         {/* Action Buttons */}
@@ -723,34 +912,299 @@ const StationProfile: React.FC = () => {
       />
 
       {/* Reviews Modal */}
-      <Modal visible={reviewsVisible} animationType="slide" transparent>
+      <Modal visible={reviewsVisible} animationType="slide" transparent onRequestClose={() => setReviewsVisible(false)}>
         <View style={styles.modalContainer}>
-          <TouchableOpacity style={{ flex: 1 }} onPress={() => setReviewsVisible(false)} />
+          <TouchableOpacity style={{ flex: 1 }} onPress={() => setReviewsVisible(false)} activeOpacity={1} />
           <View style={styles.modalContent}>
+            {/* Handle Bar */}
+            <View style={styles.modalHandle} />
+            
+            {/* Header */}
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Reviews</Text>
-              <TouchableOpacity onPress={() => setReviewsVisible(false)}><Ionicons name="close" size={24} color="#1E293B" /></TouchableOpacity>
+              <View style={styles.modalTitleContainer}>
+                <Text style={styles.modalTitle}>Review summary</Text>
+                <Ionicons name="information-circle-outline" size={18} color="#64748B" />
+              </View>
+              <TouchableOpacity 
+                onPress={() => setReviewsVisible(false)}
+                style={styles.modalCloseButton}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="close" size={24} color="#1E293B" />
+              </TouchableOpacity>
             </View>
+
+            {/* Review Summary Section */}
+            <View style={styles.reviewSummaryContainer}>
+              {/* Star Distribution */}
+              <View style={styles.starDistributionContainer}>
+                {[5, 4, 3, 2, 1].map((star) => {
+                  const count = reviews.filter(r => Math.round(r.rating) === star).length;
+                  const total = reviews.length || 1;
+                  const percentage = (count / total) * 100;
+                  
+                  return (
+                    <View key={star} style={styles.starDistributionRow}>
+                      <Text style={styles.starDistributionNumber}>{star}</Text>
+                      <View style={styles.starDistributionBarContainer}>
+                        <View style={[styles.starDistributionBar, { width: `${percentage}%` }]} />
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+
+              {/* Average Rating */}
+              <View style={styles.averageRatingContainer}>
+                <Text style={styles.averageRatingValue}>
+                  {stationData?.rating?.toFixed(1) || "0.0"}
+                </Text>
+                <View style={styles.averageRatingStars}>
+                  {[1, 2, 3, 4, 5].map((star) => {
+                    const rating = stationData?.rating || 0;
+                    const filled = star <= Math.floor(rating);
+                    const decimal = rating % 1;
+                    const halfFilled = !filled && star === Math.ceil(rating) && decimal >= 0.25 && decimal < 0.75;
+                    
+                    return (
+                      <View key={star} style={styles.starWrapper}>
+                        {filled ? (
+                          <LucideStar size={20} color="#FBBF24" fill="#FBBF24" strokeWidth={2} />
+                        ) : halfFilled ? (
+                          <View style={styles.halfStarContainer}>
+                            <View style={styles.halfStarFilled}>
+                              <LucideStar size={20} color="#FBBF24" fill="#FBBF24" strokeWidth={2} />
+                            </View>
+                            <View style={styles.halfStarEmpty}>
+                              <LucideStar size={20} color="#E2E8F0" fill="none" strokeWidth={2} />
+                            </View>
+                          </View>
+                        ) : (
+                          <LucideStar size={20} color="#E2E8F0" fill="none" strokeWidth={2} />
+                        )}
+                      </View>
+                    );
+                  })}
+                </View>
+                <Text style={styles.reviewCountText}>
+                  {reviews.length || stationData?.reviewsCount || 0} reviews
+                </Text>
+              </View>
+            </View>
+
+            {/* Reviews List */}
             <FlatList
               data={reviews}
               renderItem={({ item }) => (
                 <View style={styles.reviewCard}>
                   <View style={styles.reviewerRow}>
                     <View style={styles.reviewerAvatar}>
-                      <Text style={{ fontSize: 16, fontWeight: '700', color: '#64748B' }}>{item.name.charAt(0)}</Text>
+                      <Text style={styles.reviewerAvatarText}>
+                        {item.name.charAt(0).toUpperCase()}
+                      </Text>
                     </View>
-                    <View>
-                      <Text style={{ fontWeight: '600', color: '#1E293B' }}>{item.name}</Text>
-                      <View style={{ flexDirection: 'row', gap: 2 }}>
-                        {[1, 2, 3, 4, 5].map(s => <Ionicons key={s} name={s <= Math.round(item.rating) ? "star" : "star-outline"} size={12} color="#F59E0B" />)}
+                    <View style={styles.reviewerInfo}>
+                      <Text style={styles.reviewerName}>{item.name}</Text>
+                      <View style={styles.reviewerStars}>
+                        {[1, 2, 3, 4, 5].map((s) => (
+                          <LucideStar
+                            key={s}
+                            size={14}
+                            color={s <= item.rating ? "#FBBF24" : "#E2E8F0"}
+                            fill={s <= item.rating ? "#FBBF24" : "none"}
+                            strokeWidth={2}
+                          />
+                        ))}
                       </View>
                     </View>
                   </View>
-                  <Text style={styles.reviewText}>{item.comment}</Text>
+                  {item.comment ? (
+                    <Text style={styles.reviewText}>{item.comment}</Text>
+                  ) : (
+                    <Text style={styles.reviewTextEmpty}>No review text provided</Text>
+                  )}
                 </View>
               )}
               keyExtractor={item => item.id}
+              contentContainerStyle={styles.reviewsListContent}
+              showsVerticalScrollIndicator={false}
+              onEndReached={() => {
+                if (hasMoreReviews && !loadingMoreReviews) {
+                  // For now, we'll use all reviews. In the future, this can be extended for pagination
+                  setHasMoreReviews(false);
+                }
+              }}
+              onEndReachedThreshold={0.5}
+              ListFooterComponent={
+                loadingMoreReviews ? (
+                  <View style={styles.loadingMoreContainer}>
+                    <ActivityIndicator size="small" color="#7C3AED" />
+                  </View>
+                ) : null
+              }
+              ListEmptyComponent={
+                <View style={styles.emptyReviewsContainer}>
+                  <LucideStar size={48} color="#CBD5E1" />
+                  <Text style={styles.emptyReviewsText}>No reviews yet</Text>
+                  <Text style={styles.emptyReviewsSubtext}>Be the first to review this store!</Text>
+                </View>
+              }
             />
+
+            {/* Write Review Button */}
+            <TouchableOpacity 
+              style={styles.writeReviewButton}
+              onPress={handleOpenWriteReview}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="create-outline" size={18} color="#7C3AED" />
+              <Text style={styles.writeReviewButtonText}>Write a review</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Write Review Modal */}
+      <Modal 
+        visible={writeReviewVisible} 
+        animationType="slide" 
+        transparent 
+        onRequestClose={() => {
+          setWriteReviewVisible(false);
+          setSelectedRating(0);
+          setReviewText("");
+          setExistingReviewId(null);
+        }}
+      >
+        <View style={styles.writeReviewModalContainer}>
+          <TouchableOpacity 
+            style={{ flex: 1 }} 
+            onPress={() => {
+              setWriteReviewVisible(false);
+              setSelectedRating(0);
+              setReviewText("");
+              setExistingReviewId(null);
+            }} 
+            activeOpacity={1} 
+          />
+          <View style={styles.writeReviewModalContent}>
+            {/* Handle Bar */}
+            <View style={styles.modalHandle} />
+            
+            <ScrollView 
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.writeReviewScrollContent}
+            >
+              {/* Store Name */}
+              <Text style={styles.writeReviewStoreName}>
+                {stationData?.name || "Store"}
+              </Text>
+
+              {/* Loading Indicator */}
+              {loadingExistingReview && (
+                <View style={styles.writeReviewLoadingContainer}>
+                  <ActivityIndicator size="small" color="#7C3AED" />
+                  <Text style={styles.writeReviewLoadingText}>Loading your review...</Text>
+                </View>
+              )}
+
+            {/* User Profile Section */}
+            <View style={styles.writeReviewUserSection}>
+              <View style={styles.writeReviewUserInfo}>
+                <View style={[
+                  styles.writeReviewAvatar,
+                  { backgroundColor: getAvatarColor(getInitials(userProfile?.name, userProfile?.email)) + '20' }
+                ]}>
+                  <Text style={[
+                    styles.writeReviewAvatarText,
+                    { color: getAvatarColor(getInitials(userProfile?.name, userProfile?.email)) }
+                  ]}>
+                    {getInitials(userProfile?.name, userProfile?.email)}
+                  </Text>
+                </View>
+                <View style={styles.writeReviewUserDetails}>
+                  <Text style={styles.writeReviewUserName}>
+                    {userProfile?.name || userProfile?.email?.split('@')[0] || "User"}
+                  </Text>
+                  <View style={styles.writeReviewPublicInfo}>
+                    <Ionicons name="information-circle-outline" size={14} color="#64748B" />
+                    <Text style={styles.writeReviewPublicText}>Posting publicly</Text>
+                  </View>
+                </View>
+              </View>
+            </View>
+
+            {/* Star Rating Section */}
+            <View style={styles.writeReviewRatingSection}>
+              <View style={styles.writeReviewStarsContainer}>
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <TouchableOpacity
+                    key={star}
+                    onPress={() => !loadingExistingReview && setSelectedRating(star)}
+                    activeOpacity={0.7}
+                    style={styles.writeReviewStarButton}
+                    disabled={loadingExistingReview}
+                  >
+                    <LucideStar
+                      size={32}
+                      color={star <= selectedRating ? "#FBBF24" : "#CBD5E1"}
+                      fill={star <= selectedRating ? "#FBBF24" : "none"}
+                      strokeWidth={2}
+                    />
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+
+            {/* Review Text Input */}
+            <View style={styles.writeReviewInputContainer}>
+              <TextInput
+                style={styles.writeReviewInput}
+                placeholder="Share details of your own experience at this place"
+                placeholderTextColor="#94A3B8"
+                value={reviewText}
+                onChangeText={setReviewText}
+                multiline
+                numberOfLines={8}
+                textAlignVertical="top"
+                editable={!loadingExistingReview}
+              />
+            </View>
+
+            </ScrollView>
+
+            {/* Action Buttons */}
+            <View style={styles.writeReviewActions}>
+              <TouchableOpacity
+                style={styles.writeReviewCancelButton}
+                onPress={() => {
+                  setWriteReviewVisible(false);
+                  setSelectedRating(0);
+                  setReviewText("");
+                  setExistingReviewId(null);
+                }}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.writeReviewCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.writeReviewPostButton,
+                  ((!selectedRating || selectedRating === 0) || loadingExistingReview) && styles.writeReviewPostButtonDisabled
+                ]}
+                onPress={handleSubmitReview}
+                disabled={!selectedRating || selectedRating === 0 || submittingReview || loadingExistingReview}
+                activeOpacity={0.8}
+              >
+                {submittingReview ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.writeReviewPostText}>
+                    {existingReviewId ? "Update" : "Post"}
+                  </Text>
+                )}
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </Modal>

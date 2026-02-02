@@ -21,6 +21,7 @@ import { router as favoriteRouter } from "./favorite"; // Import favorite router
 import { router as locationRouter } from "./location";
 import { router as uploadRouter } from "./upload"; // Import upload router
 import { router as couponRouter } from "./coupon"; // Import coupon router
+import { router as reviewRouter, publicRoutes as reviewPublicRoutes } from "./review"; // Import review router
 import { setting } from "../../utils/src/setting";
 import { yesno } from "../../utils/src/misc";
 import { apiLimiter, authLimiter, passwordResetLimiter } from "../../middleware/src/rateLimiter";
@@ -55,6 +56,9 @@ router.get("/users/test-email-route", (req, res) => {
 
 // Self-registration route - must be before router.use("/users") with userRouter
 router.post("/users", json(registerUser));
+
+// Public review routes (anyone can view reviews and stats)
+router.use("/reviews", reviewPublicRoutes);
 
 // Apply authentication middleware to all protected routes
 if (!yesno(setting("authentication.disable"))) {
@@ -101,6 +105,9 @@ router.use("/favorites", favoriteRouter);
 
 // Protected coupon management routes
 router.use("/coupons", couponRouter);
+
+// Protected review management routes
+router.use("/reviews", reviewRouter);
 
 router.use("/location", locationRouter);
 

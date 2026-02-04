@@ -10,4 +10,11 @@ export default defineConfig({
       '@adipeli/shared-types': path.resolve(__dirname, '../../packages/shared-types'),
     },
   },
+  server: {
+    host: true, 
+    port: 5173,
+    allowedHosts: [
+      'admin.adipelli.com'
+    ]
+  }
 })

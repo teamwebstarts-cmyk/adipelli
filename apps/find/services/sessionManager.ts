@@ -6,47 +6,47 @@ const AUTHINFO_KEY = 'authInfo';
 
 // Storage abstraction for React Native compatibility
 const storage = {
-  getItem: (key: string): string | null => {
-    try {
-      if (Platform.OS === 'web' && typeof window !== 'undefined' && window.sessionStorage) {
-        return window.sessionStorage.getItem(key);
-      }
-      // For React Native, use in-memory storage
-      return (storage as any)._memoryStorage?.[key] || null;
-    } catch (error) {
-      logger.warn("[Storage] Error reading from storage", { error });
-      return null;
-    }
-  },
-  setItem: (key: string, value: string): void => {
-    try {
-      if (Platform.OS === 'web' && typeof window !== 'undefined' && window.sessionStorage) {
-        window.sessionStorage.setItem(key, value);
-      } else {
-        // For React Native, use in-memory storage
-        if (!(storage as any)._memoryStorage) {
-          (storage as any)._memoryStorage = {};
+    getItem: (key: string): string | null => {
+        try {
+            if (Platform.OS === 'web' && typeof window !== 'undefined' && window.sessionStorage) {
+                return window.sessionStorage.getItem(key);
+            }
+            // For React Native, use in-memory storage
+            return (storage as any)._memoryStorage?.[key] || null;
+        } catch (error) {
+            logger.warn("[Storage] Error reading from storage", { error });
+            return null;
         }
-        (storage as any)._memoryStorage[key] = value;
-      }
-    } catch (error) {
-      logger.warn("[Storage] Error writing to storage", { error });
-    }
-  },
-  removeItem: (key: string): void => {
-    try {
-      if (Platform.OS === 'web' && typeof window !== 'undefined' && window.sessionStorage) {
-        window.sessionStorage.removeItem(key);
-      } else {
-        // For React Native, remove from in-memory storage
-        if ((storage as any)._memoryStorage) {
-          delete (storage as any)._memoryStorage[key];
+    },
+    setItem: (key: string, value: string): void => {
+        try {
+            if (Platform.OS === 'web' && typeof window !== 'undefined' && window.sessionStorage) {
+                window.sessionStorage.setItem(key, value);
+            } else {
+                // For React Native, use in-memory storage
+                if (!(storage as any)._memoryStorage) {
+                    (storage as any)._memoryStorage = {};
+                }
+                (storage as any)._memoryStorage[key] = value;
+            }
+        } catch (error) {
+            logger.warn("[Storage] Error writing to storage", { error });
         }
-      }
-    } catch (error) {
-      logger.warn("[Storage] Error removing from storage", { error });
+    },
+    removeItem: (key: string): void => {
+        try {
+            if (Platform.OS === 'web' && typeof window !== 'undefined' && window.sessionStorage) {
+                window.sessionStorage.removeItem(key);
+            } else {
+                // For React Native, remove from in-memory storage
+                if ((storage as any)._memoryStorage) {
+                    delete (storage as any)._memoryStorage[key];
+                }
+            }
+        } catch (error) {
+            logger.warn("[Storage] Error removing from storage", { error });
+        }
     }
-  }
 };
 
 // Session invalidation callback type
@@ -117,7 +117,7 @@ class Session {
         try {
             const token = await this.getToken();
             const user = await this.getUser();
-            
+
             // If no token or user locally, no active session
             if (!token || !user) {
                 logger.debug('[Session] No token or user found locally');
@@ -139,10 +139,10 @@ class Session {
             try {
                 // Import userService dynamically to avoid circular dependencies
                 const { userService } = await import('./index');
-                
+
                 // Try to fetch current user by ID - this validates the session
                 const currentUser = await userService.get(user._id);
-                
+
                 if (currentUser && currentUser._id) {
                     logger.info('[Session] Session validated successfully with server');
                     this.lastSessionCheck = { result: true, timestamp: Date.now() };
@@ -161,7 +161,7 @@ class Session {
                     this.lastSessionCheck = { result: false, timestamp: Date.now() };
                     return false;
                 }
-                
+
                 // For other errors (network, etc.), assume session might still be valid
                 // but log the error
                 logger.warn('[Session] Error validating session with server', { message: apiError?.message });
@@ -210,13 +210,13 @@ class Session {
             logger.info('[Session] Session started successfully', { hasToken: !!token, hasUser: !!user });
             return { token, user };
         } catch (error) {
-            logger.error('[Session] Failed to start session', { error });
+            // Removed log.error here. It is handled below or rethrown.
+            const status = (error as any)?.response?.status;
+            const code = (error as any)?.response?.data?.code;
 
             // If we received a session conflict (409) from the server and
             // this attempt was not forced, automatically retry once with
             // `force=true` to provide a smoother restart/login experience.
-            const status = (error as any)?.response?.status;
-            const code = (error as any)?.response?.data?.code;
             if (!force && status === 409 && code === 'SESSION_CONFLICT') {
                 logger.warn('[Session] Session conflict detected, retrying with force=true');
                 try {
@@ -232,6 +232,7 @@ class Session {
                 }
             }
 
+            logger.error('[Session] Failed to start session', { error });
             throw error;
         }
     }
@@ -261,9 +262,9 @@ class Session {
                         logger.debug('[Session] Session already expired/invalid, skipping server removal');
                     } else {
                         // Only log non-401 errors, but don't propagate them
-                        logger.warn('[Session] Error removing session (non-critical)', { 
-                            status: error?.response?.status, 
-                            message: error?.message 
+                        logger.warn('[Session] Error removing session (non-critical)', {
+                            status: error?.response?.status,
+                            message: error?.message
                         });
                     }
                 }
@@ -281,4 +282,3 @@ class Session {
 
 export const session = new Session();
 export { AUTHINFO_KEY };
-

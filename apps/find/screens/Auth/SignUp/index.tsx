@@ -18,9 +18,10 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
-import { userService } from "../../../services";
+import { userService, authService, session } from "../../../services";
 import { styles } from "../styles";
-import { UserRole } from "@adipeli/shared-types/src/user";
+import { UserRole, AuthType } from "@adipeli/shared-types/src/user";
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -149,9 +150,36 @@ const SignUp = () => {
 
       showFeedback('success', `Account Created! Welcome ${name}!`);
 
-      setTimeout(() => {
-        navigation.navigate("sign-in" as any);
-      }, 1000);
+      // Auto-login after registration
+      try {
+        const authResponse = await authService.authenticate(AuthType.local, {
+          username: email,
+          password: password
+        });
+
+        if (authResponse.authToken) {
+          await session.start(authResponse.authToken);
+
+          // Mark as logged in for the first time
+          const hasLoggedInKey = `user_${authResponse.user._id}_has_logged_in`;
+          await AsyncStorage.setItem(hasLoggedInKey, 'true');
+
+          // Redirect directly to Age Verification for new users
+          setTimeout(() => {
+            navigation.reset({
+              index: 0,
+              routes: [{ name: "AgeVerification" }],
+            });
+          }, 1000);
+          return;
+        }
+      } catch (loginError) {
+        console.error("Auto-login failed", loginError);
+        // Fallback to sign-in if auto-login fails
+        setTimeout(() => {
+          navigation.navigate("sign-in" as any);
+        }, 1000);
+      }
 
     } catch (err: any) {
       const errorMsg = err?.response?.data?.message || err?.message || "Unable to create account";

@@ -41,10 +41,15 @@ export default function App() {
         // Check if user has active session
         const hasActiveSession = await session.hasActiveSession(false);
         setIsLoggedIn(hasActiveSession);
-        
-        // If logged in, set initial route to AppTabs
+
+        // If logged in, check onboarding status
         if (hasActiveSession) {
-          setInitialRoute("AppTabs");
+          const user = await session.getUser();
+          if (user?.onboardingCompleted) {
+            setInitialRoute("AppTabs");
+          } else {
+            setInitialRoute("AgeVerification");
+          }
         }
       } catch (e) {
         console.error("Failed to load auth/onboarding status", e);
@@ -72,6 +77,10 @@ export default function App() {
         <Stack.Screen name="sign-in" component={SignIn} />
         <Stack.Screen name="sign-up" component={SignUp} />
         <Stack.Screen name="forgot-password" component={ForgotScreen} />
+
+        {/* Onboarding Flow */}
+        <Stack.Screen name="AgeVerification" component={require("./screens/Onboarding/AgeVerification").default} />
+        <Stack.Screen name="InterestSelection" component={require("./screens/Onboarding/InterestSelection").default} />
 
         {/* Main Tab Navigator */}
         <Stack.Screen name="AppTabs" component={AppTabs} />

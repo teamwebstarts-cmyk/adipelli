@@ -5,13 +5,13 @@ export type AppTabParamList = {
   alerts: undefined;
   profile: undefined;
   'store-setup': undefined;
-  'purchase-history': undefined; 
-  "station-profile": {          
+  'purchase-history': undefined;
+  "station-profile": {
     stationId?: string;
     userLat?: number;
     userLng?: number;
   } | undefined;
-  
+
   "product-details": {
     productId: string;
     stationId?: string;
@@ -24,6 +24,8 @@ export type RootStackParamList = {
   "email-verification": { email: string };
   "forget-password": undefined;
   "reset-password": { email: string };
+  "AgeVerification": undefined;
+  "InterestSelection": undefined;
   AppTabs: {
     screen?: keyof AppTabParamList;
     params?: object;

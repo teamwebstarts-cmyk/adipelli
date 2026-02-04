@@ -122,7 +122,7 @@ const SignIn = () => {
       // Reset and start animations immediately
       successOpacity.setValue(1); // Show immediately
       successScale.setValue(1);
-      
+
       // Start animations
       Animated.sequence([
         // Checkmark animation with delay
@@ -210,10 +210,17 @@ const SignIn = () => {
 
       // Navigate after showing success screen - keep success visible during navigation
       setTimeout(() => {
-        navigation.reset({
-          index: 0,
-          routes: [{ name: "AppTabs", params: { screen: "home" } }],
-        });
+        if (user.onboardingCompleted) {
+          navigation.reset({
+            index: 0,
+            routes: [{ name: "AppTabs", params: { screen: "home" } }],
+          });
+        } else {
+          navigation.reset({
+            index: 0,
+            routes: [{ name: "AgeVerification" }],
+          });
+        }
         // Hide success screen only after navigation completes
         setTimeout(() => {
           setShowSuccessScreen(false);
@@ -247,7 +254,11 @@ const SignIn = () => {
               setShowSuccessScreen(true);
 
               setTimeout(() => {
-                navigation.reset({ index: 0, routes: [{ name: 'AppTabs', params: { screen: 'home' } }] });
+                const targetRoute = user?.onboardingCompleted
+                  ? { name: 'AppTabs', params: { screen: 'home' } }
+                  : { name: 'AgeVerification' };
+
+                navigation.reset({ index: 0, routes: [targetRoute] as any });
                 setTimeout(() => {
                   setShowSuccessScreen(false);
                 }, 500);
@@ -458,7 +469,7 @@ const SignIn = () => {
         visible={showSuccessScreen}
         transparent={true}
         animationType="none"
-        onRequestClose={() => {}}
+        onRequestClose={() => { }}
         statusBarTranslucent={true}
         hardwareAccelerated={true}
       >

@@ -1,4 +1,4 @@
-import { apiBaseUrl, session } from './utils'; // Import session correctly
+import { apiBaseUrl, session } from './utils';
 
 export function makeSseApi(withAuth = true) {
     return async function* api(
@@ -14,20 +14,19 @@ export function makeSseApi(withAuth = true) {
             const results: any[] = [];
             for (const line of chunk.split('\n')) {
                 if (!line.trim()) continue;
-  
+
                 try {
                     const parsed = JSON.parse(line);
                     if (parsed.data) {
                         results.push(parsed.data);
                     } else {
-                        // Only log if line contains actual content to avoid spam
-                        if (line.length > 2) {
-                            console.warn("SSE: Skipping line without data property");
+                        // Only log in dev to avoid noise
+                        if (__DEV__ && line.length > 2) {
+                            // console.warn("SSE: Skipping line without data property");
                         }
                     }
-                } catch (e:any) {
-                    // Only log parsing errors for non-empty lines to avoid spam
-                    if (line.trim().length > 0) {
+                } catch (e: any) {
+                    if (__DEV__ && line.trim().length > 0) {
                         console.warn("SSE: Failed to parse JSON line:", e.message);
                     }
                 }
@@ -36,6 +35,11 @@ export function makeSseApi(withAuth = true) {
         }
 
         if (method === 'GET') {
+            // Using EventSource for basic GET streams
+            // Note: Native EventSource header support is limited.
+            // If auth is required, we rely on cookies or if headers passed, use custom implementation if needed.
+            // But here we use standard EventSource. Polyfills might be needed for headers.
+            // For now, assuming basic usage or query param auth if headers fail.
             const eventSource = new EventSource(url, { withCredentials: withAuth });
 
             try {
@@ -76,7 +80,20 @@ export function makeSseApi(withAuth = true) {
         if (method === 'POST' || method === 'PATCH') {
             const headers: Record<string, string> = { 'Content-Type': 'application/json' };
             if (withAuth) {
-                const token = session.token;
+                const token = await session.token; // Access token property if it's a getter, or method?
+                // Step 132 made it a GETTER in utils.ts implementation: `get token() { ... }`
+                // Wait, await session.token? The getter is synchronous in Step 132!
+                // `get token() { ... return ... }`
+                // But in sessionManager (old), `getToken()` was async.
+                // The TYPE of session imported from utils?
+                // If it's the class from Step 132, token is a getter property (sync).
+                // `const token = session.token;` without await.
+                // But TypeScript might infer differently if interfaces clash.
+                // Safest to handle both?
+                // Or check if session.token is a Promise?
+                // The user code in Step 132: `get token() { return ...; }`. Sync.
+                // So `await session.token` maps to `await (string | null)`. `await "abc"` is valid (resolves to "abc").
+
                 if (!token) {
                     throw new Error('Your login session is no longer active; please log in again.');
                 }
@@ -102,10 +119,9 @@ export function makeSseApi(withAuth = true) {
                 if (done) break;
 
                 const chunk = decoder.decode(value, { stream: true });
-                // Removed console.debug to prevent continuous logging loop
-                
+
                 for (const data of processChunk(chunk)) {
-                    yield data; // Corrected usage of yield inside the generator function
+                    yield data;
                 }
             }
             return;

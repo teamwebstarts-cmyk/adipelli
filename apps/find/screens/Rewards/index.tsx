@@ -25,7 +25,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import { styles } from './styles';
-import QRCode from 'react-native-qrcode-svg';
+import Barcode from 'react-native-barcode-svg';
 import type { ICoupon } from '@adipeli/shared-types/src/coupon';
 import type { ICouponRedemption } from '@adipeli/shared-types/src/couponRedemption';
 import { Header } from '../../components/Header';
@@ -534,7 +534,7 @@ const RewardsScreen = () => {
                 <View style={styles.qrModalHeaderIcon}>
                   <Ticket size={24} color="#7C3AED" />
                 </View>
-                <Text style={styles.qrModalTitle}>Show QR Code to Store</Text>
+                <Text style={styles.qrModalTitle}>Show Barcode to Store</Text>
                 <Text style={styles.qrModalSubtitle}>Scan to redeem your discount</Text>
               </View>
 
@@ -563,14 +563,17 @@ const RewardsScreen = () => {
                   {/* Coupon Name */}
                   <Text style={styles.qrModalCouponName}>{qrModal.redemption.couponId.name}</Text>
                   
-                  {/* QR Code */}
+                  {/* Barcode */}
                   <View style={styles.qrCodeContainer}>
                     <View style={styles.qrCodeBorder}>
-                      <QRCode
+                      <Barcode
                         value={qrModal.redemption.uniqueCode}
-                        size={220}
-                        backgroundColor="white"
-                        color="#1F2937"
+                        format="CODE128"
+                        height={110}
+                        lineColor="#1F2937"
+                        backgroundColor="#FFFFFF"
+                        singleBarWidth={2}
+                        maxWidth={260}
                       />
                     </View>
                   </View>

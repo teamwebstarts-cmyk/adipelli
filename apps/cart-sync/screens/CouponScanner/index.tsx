@@ -211,7 +211,7 @@ const CouponScannerScreen = () => {
           style={styles.camera}
           onBarcodeScanned={scanned ? undefined : handleBarCodeScanned}
           barcodeScannerSettings={{
-            barcodeTypes: ['qr'],
+            barcodeTypes: ['code128'],
           }}
         />
 
@@ -225,7 +225,7 @@ const CouponScannerScreen = () => {
 
         <View style={styles.instructionContainer}>
           <Text style={styles.instructionText}>
-            Align QR code within the frame
+            Align barcode within the frame
           </Text>
         </View>
       </View>

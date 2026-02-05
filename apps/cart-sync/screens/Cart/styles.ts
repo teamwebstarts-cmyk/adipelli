@@ -375,6 +375,7 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
     borderBottomWidth: 1,
     borderBottomColor: '#F3F4F6',
+    overflow: 'hidden',
   },
   productImageContainer: {
     width: isSmallScreen ? 52 : 60,
@@ -390,6 +391,7 @@ export const styles = StyleSheet.create({
     elevation: 2,
     borderWidth: 1,
     borderColor: '#E5E7EB',
+    overflow: 'hidden',
   },
   productEmoji: {
     fontSize: isSmallScreen ? 28 : 32,
@@ -2054,6 +2056,7 @@ export const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 2,
+    overflow: 'hidden',
   },
   cartItemInfo: {
     flex: 1,

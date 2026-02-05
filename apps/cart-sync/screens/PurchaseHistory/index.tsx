@@ -13,6 +13,7 @@ import {
   RefreshControl,
   Alert,
   Dimensions,
+  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
@@ -584,10 +585,20 @@ export default function PurchaseHistory() {
                   Products ({selectedPurchase.items?.length || 0})
                 </Text>
                 <ScrollView style={styles.productsList} showsVerticalScrollIndicator={false}>
-                  {selectedPurchase.items?.map((item: any, index: number) => (
+                  {selectedPurchase.items?.map((item: any, index: number) => {
+                    const imageUrl = item.snapshot?.images && Array.isArray(item.snapshot.images) && item.snapshot.images.length > 0 ? item.snapshot.images[0] : null;
+                    return (
                     <View key={index} style={styles.productItem}>
                       <View style={styles.productIconContainer}>
-                        <Ionicons name="cube-outline" size={20} color="#7C3AED" />
+                        {imageUrl ? (
+                          <Image
+                            source={{ uri: imageUrl }}
+                            style={styles.productImage}
+                            resizeMode="contain"
+                          />
+                        ) : (
+                          <Ionicons name="cube-outline" size={20} color="#7C3AED" />
+                        )}
                       </View>
                       <View style={styles.productDetails}>
                         <Text style={styles.productName}>
@@ -605,7 +616,7 @@ export default function PurchaseHistory() {
                         </Text>
                       </View> */}
                     </View>
-                  ))}
+                  );})}
                 </ScrollView>
 
                 {/* Totals Summary */}
@@ -1111,6 +1122,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 10,
+    overflow: 'hidden',
+  },
+  productImage: {
+    width: '100%',
+    height: '100%',
   },
   productDetails: {
     flex: 1,

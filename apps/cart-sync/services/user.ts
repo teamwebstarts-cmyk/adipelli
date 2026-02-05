@@ -21,6 +21,10 @@ export class User {
     return await apiWithAuth.get(`${this.mountPath}/${id}`) as IUser;
   }
 
+  async update(id: string, data: Partial<Pick<IUser, 'name' | 'phone' | 'email' | 'profile' | 'preferences'> & { inventoryTourViewed?: boolean }>): Promise<IUser> {
+    return await apiWithAuth.put(`${this.mountPath}/${id}`, data, { timeout: 60000 }) as IUser;
+  }
+
   async deleteAccount(id: string): Promise<{ message: string; deleted: any }> {
     return await apiWithAuth.delete(`${this.mountPath}/${id}`) as { message: string; deleted: any };
   }

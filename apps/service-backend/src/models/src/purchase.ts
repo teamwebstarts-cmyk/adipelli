@@ -8,6 +8,7 @@ const SnapshotSchema = new Schema({
   name: { type: String },
   price: { type: Number },
   sku: { type: String },
+  images: [{ type: String }],
 });
 
 const PurchaseItemSchema = new Schema({

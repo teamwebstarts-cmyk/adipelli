@@ -71,6 +71,7 @@ const UserSchema = new Schema(
     pushTokenPlatform: { type: String, enum: ["ios", "android", "web"], sparse: true },
     pushTokenDeviceId: { type: String, sparse: true },
     pushTokenUpdatedAt: { type: Date },
+    inventoryTourViewed: { type: Boolean, default: false },
   },
   {
     timestamps: { createdAt: "createdAt", updatedAt: "updatedAt" },

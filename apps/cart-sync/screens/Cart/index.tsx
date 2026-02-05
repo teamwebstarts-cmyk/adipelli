@@ -48,7 +48,7 @@ const ProductCardGrid = memo(({ item, isInCart, onAddToCart }: { item: any; isIn
             <Image
               source={{ uri: item.images[0] }}
               style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 14 : 16 }}
-              resizeMode="cover"
+              resizeMode="contain"
             />
           ) : (
             <Text style={styles.productEmoji}>{item.emoji || '📦'}</Text>
@@ -102,7 +102,7 @@ const ProductCardList = memo(({ item, isInCart, onAddToCart }: { item: any; isIn
         <Image
           source={{ uri: item.images[0] }}
           style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 10 : 12 }}
-          resizeMode="cover"
+          resizeMode="contain"
         />
       ) : (
         <Text style={{ fontSize: isSmallScreen ? 36 : 40 }}>📦</Text>
@@ -1635,6 +1635,7 @@ const SelfCartSystem = () => {
           name: item.name,
           price: item.price,
           sku: item.sku || '',
+          images: item.images && Array.isArray(item.images) ? item.images : undefined,
         },
         qty: item.takenQuantity,
         unitPrice: item.price,
@@ -2105,7 +2106,7 @@ const SelfCartSystem = () => {
                                 <Image
                                   source={{ uri: item.images[0] }}
                                   style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 10 : 12 }}
-                                  resizeMode="cover"
+                                  resizeMode="contain"
                                 />
                               ) : (
                                 <Package color="#8B5CF6" size={isSmallScreen ? 20 : 22} strokeWidth={2.5} />
@@ -2209,9 +2210,17 @@ const SelfCartSystem = () => {
                       <View key={item.id} style={styles.cartItemNew}>
                         {/* Main Content Row */}
                         <View style={styles.cartItemContent}>
-                          {/* Product Icon */}
+                          {/* Product Image */}
                           <View style={styles.cartItemIconContainer}>
-                            <Package color="#8B5CF6" size={isSmallScreen ? 20 : 22} strokeWidth={2.5} />
+                            {item.images && Array.isArray(item.images) && item.images.length > 0 && item.images[0] ? (
+                              <Image
+                                source={{ uri: item.images[0] }}
+                                style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 10 : 12 }}
+                                resizeMode="contain"
+                              />
+                            ) : (
+                              <Package color="#8B5CF6" size={isSmallScreen ? 20 : 22} strokeWidth={2.5} />
+                            )}
                           </View>
                           
                           {/* Product Info Section */}
@@ -2668,7 +2677,7 @@ const SelfCartSystem = () => {
                       <Image
                         source={{ uri: item.images[0] }}
                         style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 8 : 10 }}
-                        resizeMode="cover"
+                        resizeMode="contain"
                       />
                     ) : (
                       <Package color="#7C3AED" size={isSmallScreen ? 18 : 20} />
@@ -2860,7 +2869,7 @@ const SelfCartSystem = () => {
                         <Image
                           source={{ uri: item.images[0] }}
                           style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 10 : 12 }}
-                          resizeMode="cover"
+                          resizeMode="contain"
                         />
                       ) : (
                         <Text style={styles.checkoutItemEmoji}>📦</Text>
@@ -2896,7 +2905,7 @@ const SelfCartSystem = () => {
                         <Image
                           source={{ uri: item.images[0] }}
                           style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 10 : 12 }}
-                          resizeMode="cover"
+                          resizeMode="contain"
                         />
                       ) : (
                         <Text style={styles.checkoutItemEmoji}>📦</Text>
@@ -2932,7 +2941,7 @@ const SelfCartSystem = () => {
                         <Image
                           source={{ uri: item.images[0] }}
                           style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 10 : 12 }}
-                          resizeMode="cover"
+                          resizeMode="contain"
                         />
                       ) : (
                         <Text style={styles.checkoutItemEmoji}>📦</Text>

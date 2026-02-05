@@ -226,7 +226,7 @@ const get = async (req: Request) => {
 
 const update = async (req: Request) => {
   const { id } = req.params;
-  const { name, phone, email, profile, preferences } = req.body;
+  const { name, phone, email, profile, preferences, inventoryTourViewed } = req.body;
   const User = (req as any).models.user;
 
   const user = await User.findById(id);
@@ -240,6 +240,7 @@ const update = async (req: Request) => {
   if (email !== undefined) user.email = email.toLowerCase();
   if (profile !== undefined) user.profile = { ...user.profile, ...profile };
   if (preferences !== undefined) user.preferences = preferences;
+  if (inventoryTourViewed !== undefined) user.inventoryTourViewed = inventoryTourViewed === true;
 
   const updatedUser = await user.save();
   return updatedUser;

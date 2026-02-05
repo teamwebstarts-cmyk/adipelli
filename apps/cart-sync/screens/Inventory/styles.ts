@@ -230,6 +230,7 @@ export const styles = StyleSheet.create({
     position: 'relative',
     height: isSmallScreen ? 90 : 110,
     width: '100%',
+    overflow: 'hidden',
   },
   productEmoji: {
     fontSize: isSmallScreen ? 34 : 40,
@@ -369,6 +370,7 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: isSmallScreen ? 12 : 14,
+    overflow: 'hidden',
   },
   listEmoji: {
     fontSize: isSmallScreen ? 26 : 30,

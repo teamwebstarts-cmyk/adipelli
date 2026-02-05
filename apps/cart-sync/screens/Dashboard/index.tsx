@@ -85,7 +85,7 @@ const ProductCard = ({
         <Image
           source={{ uri: product.images[0] }}
           style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 16 : 18 }}
-          resizeMode="cover"
+          resizeMode="contain"
         />
       </View>
     ) : (
@@ -1447,7 +1447,7 @@ export default function SellerDashboard() {
                       <Image
                         source={{ uri: product.images[0] }}
                         style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 16 : 18 }}
-                        resizeMode="cover"
+                        resizeMode="contain"
                       />
                     </View>
                   ) : (
@@ -1553,7 +1553,7 @@ export default function SellerDashboard() {
                               <Image
                                 source={{ uri: creativeUrl }}
                                 style={styles.adBannerImage}
-                                resizeMode="cover"
+                                resizeMode="contain"
                               />
                             </View>
                           ) : (

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { session } from '../services/utils';
 import { IUser, UserRole } from '@adipeli/shared-types/src/user';
-import { storeService } from '../services';
+import { storeService, userService } from '../services';
 import { IStore } from '@adipeli/shared-types/src/store';
 
 export interface AuthInfo {
@@ -35,7 +35,17 @@ export function useAuth(): AuthInfo {
         return;
       }
 
-      setUser(currentUser);
+      // Fetch full user from API so we have latest fields (e.g. inventoryTourViewed)
+      let userToUse: IUser | null = currentUser;
+      try {
+        const fullUser = await userService.get(currentUser._id);
+        userToUse = fullUser || currentUser;
+        setUser(userToUse);
+      } catch {
+        setUser(currentUser);
+      }
+
+      const userId = String((userToUse || currentUser)._id);
 
       // Get store for this user
       try {
@@ -43,7 +53,7 @@ export function useAuth(): AuthInfo {
         
         if (currentUser.role === UserRole.OWNER) {
           // Owner: find store by ownerId
-          const stores = await storeService.find({ ownerId: currentUser._id });
+          const stores = await storeService.find({ ownerId: userId });
           if (stores && stores.length > 0) {
             store = stores[0];
           }
@@ -52,7 +62,7 @@ export function useAuth(): AuthInfo {
           const allStores = await storeService.find();
           store = allStores.find((s: IStore) => 
             s.storeManagers && s.storeManagers.some((managerId: any) => 
-              managerId.toString() === currentUser._id.toString()
+              managerId.toString() === userId
             )
           ) || null;
         }

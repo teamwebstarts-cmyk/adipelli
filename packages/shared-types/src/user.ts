@@ -47,6 +47,8 @@ export interface IUser<_Id = string> {
   pushTokenPlatform?: "ios" | "android" | "web";
   pushTokenDeviceId?: string;
   pushTokenUpdatedAt?: Date;
+  /** True after the user has seen the inventory tour guide at least once */
+  inventoryTourViewed?: boolean;
 }
 
 export interface IRecentLocation {

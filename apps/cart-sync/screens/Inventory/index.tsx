@@ -38,7 +38,8 @@ import {
   Layers,
   AlertCircle,
   Eye,
-  Info
+  Info,
+  HelpCircle
 } from 'lucide-react-native';
 import {styles} from "./styles"
 import { inventoryService, productService, uploadService } from '../../services';
@@ -50,8 +51,11 @@ import { useSmoothLoader } from '../../hooks/useSmoothLoader';
 import { pickImage, validateFileSize } from '../../utils/imagePickerHelper';
 import { Image } from 'react-native';
 import { useFeedback } from '../../components/FeedbackSystem';
-import { useNavigation, NavigationProp } from '@react-navigation/native';
+import { useNavigation, NavigationProp, useFocusEffect } from '@react-navigation/native';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
+import { TourGuide, TourStep } from '../../components/TourGuide';
+import { userService } from '../../services';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const isSmallScreen = SCREEN_WIDTH < 375;
@@ -123,7 +127,7 @@ const ProductStockInput = React.memo(({
             <Image
               source={{ uri: product.images[0] }}
               style={{ width: '100%', height: '100%', borderRadius: 12 }}
-              resizeMode="cover"
+              resizeMode="contain"
             />
           ) : (
             <Text style={styles.productEmoji}>📦</Text>
@@ -225,7 +229,7 @@ const ProductListCardSkeleton = () => (
 
 const InventoryManagement = () => {
   const navigation = useNavigation<NavigationProp<any>>();
-  const { user, store, isLoading: authLoading } = useAuth();
+  const { user, store, isLoading: authLoading, refreshAuthInfo } = useAuth();
   const [currentScreen, setCurrentScreen] = useState('list');
   const [viewMode, setViewMode] = useState('list');
   const [searchQuery, setSearchQuery] = useState('');
@@ -266,7 +270,15 @@ const InventoryManagement = () => {
   const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   
-    // Stable handler for search input to prevent re-renders
+  // Tour guide state and refs
+  const [showTourGuide, setShowTourGuide] = useState(false);
+  const headerQuickAddRef = useRef<View | null>(null);
+  const searchBarRef = useRef<View | null>(null);
+  const filterButtonRef = useRef<View | null>(null);
+  const viewToggleRef = useRef<View | null>(null);
+  const productListRef = useRef<View | null>(null);
+  
+  // Stable handler for search input to prevent re-renders
   const handleSearchChange = useCallback((text: string) => {
     setSearchQuery(text);
   }, []);
@@ -533,6 +545,113 @@ const InventoryManagement = () => {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store?._id, authLoading]); // Fetch when store is available
+
+  // Tour guide logic - check if tour should be shown when screen is focused
+  useFocusEffect(
+    useCallback(() => {
+      const checkAndShowTour = async () => {
+        // Only show tour on list screen, not on form or detail screens
+        if (currentScreen !== 'list') {
+          return;
+        }
+
+        if (!user?._id || authLoading || isInitialLoading) {
+          return; // Wait for auth and initial load to complete
+        }
+
+        // Don't show tour if modals are open
+        if (filterVisible || quickAddVisible || autoPopulateVisible || categoryProductsVisible) {
+          return;
+        }
+
+        // Show tour automatically only once (server flag or local fallback if API failed)
+        const serverSeen = (user as { inventoryTourViewed?: boolean }).inventoryTourViewed === true;
+        let localSeen = false;
+        try {
+          const tourKey = `inventory_tour_completed_${user._id}`;
+          localSeen = (await AsyncStorage.getItem(tourKey)) === 'true';
+        } catch {
+          // ignore
+        }
+        const hasSeenTour = serverSeen || localSeen;
+        if (!hasSeenTour) {
+          setTimeout(() => {
+            if (currentScreen === 'list' && !filterVisible && !quickAddVisible && !autoPopulateVisible && !categoryProductsVisible) {
+              setShowTourGuide(true);
+            }
+          }, 1500);
+        }
+      };
+
+      checkAndShowTour();
+    }, [user?._id, (user as { inventoryTourViewed?: boolean } | null)?.inventoryTourViewed, authLoading, isInitialLoading, currentScreen, filterVisible, quickAddVisible, autoPopulateVisible, categoryProductsVisible])
+  );
+
+  // Handle tour guide completion – persist on server; fallback to local if API fails (e.g. timeout)
+  const handleTourComplete = useCallback(async () => {
+    setShowTourGuide(false);
+    const userId = user?._id;
+    if (!userId) return;
+
+    const tourKey = `inventory_tour_completed_${userId}`;
+    try {
+      await userService.update(String(userId), { inventoryTourViewed: true });
+      await refreshAuthInfo();
+    } catch (error) {
+      console.error('[Inventory] Error saving tour completion:', error);
+      // Fallback: mark as completed locally so user won't see tour again on this device
+      try {
+        await AsyncStorage.setItem(tourKey, 'true');
+      } catch (e) {
+        console.warn('[Inventory] Could not save tour completion locally', e);
+      }
+      await refreshAuthInfo();
+    }
+  }, [user?._id, refreshAuthInfo]);
+
+  // Tour guide steps configuration
+  const tourSteps: TourStep[] = [
+    {
+      id: 'quick-add',
+      title: 'Quick Add Products',
+      description: 'Use the lightning bolt button to quickly add multiple products to your inventory from your product catalog.',
+      targetRef: headerQuickAddRef as React.RefObject<View | null>,
+      position: 'bottom',
+      offset: { x: 0, y: 10 },
+    },
+    {
+      id: 'search',
+      title: 'Search Products',
+      description: 'Search for products by name, brand, or SKU. The search updates as you type to help you find items quickly.',
+      targetRef: searchBarRef as React.RefObject<View | null>,
+      position: 'bottom',
+      offset: { x: 0, y: 10 },
+    },
+    {
+      id: 'filters',
+      title: 'Filter Your Inventory',
+      description: 'Filter products by category or stock status (In Stock, Low Stock, Out of Stock) to focus on what matters.',
+      targetRef: filterButtonRef as React.RefObject<View | null>,
+      position: 'bottom',
+      offset: { x: 0, y: 10 },
+    },
+    {
+      id: 'view-toggle',
+      title: 'Switch Views',
+      description: 'Toggle between grid and list views. Grid view shows product images, while list view provides more details.',
+      targetRef: viewToggleRef as React.RefObject<View | null>,
+      position: 'bottom',
+      offset: { x: 0, y: 10 },
+    },
+    {
+      id: 'products',
+      title: 'Manage Your Products',
+      description: 'View all your inventory items here. Tap any product to see details, adjust stock levels, or make changes. Use quick actions (+/-) to update quantities directly.',
+      targetRef: productListRef as React.RefObject<View | null>,
+      position: 'top',
+      offset: { x: 0, y: -10 },
+    },
+  ];
 
   // Memoize category product counts to prevent recalculation - optimized version
   const categoryProductCounts = useMemo(() => {
@@ -1431,20 +1550,30 @@ const InventoryManagement = () => {
               </Text>
             </View>
             <View style={styles.headerRight}>
-              <TouchableOpacity 
+              <TouchableOpacity
                 style={styles.headerButton}
-                onPress={() => {
-                  // Open modal first
-                  setAutoPopulateVisible(true);
-                  // Then refresh products if needed (don't block modal opening)
-                  if (!isLoadingProducts && !fetchingProductsRef.current && allProducts.length === 0) {
-                    fetchAllProducts();
-                  }
-                }}
+                onPress={() => setShowTourGuide(true)}
                 activeOpacity={0.7}
+                accessibilityLabel="Show tour guide again"
               >
-                <Zap color="#FFFFFF" size={isSmallScreen ? 18 : 20} strokeWidth={2.5} />
+                <HelpCircle color="#FFFFFF" size={isSmallScreen ? 18 : 20} strokeWidth={2.5} />
               </TouchableOpacity>
+              <View ref={headerQuickAddRef} collapsable={false}>
+                <TouchableOpacity 
+                  style={styles.headerButton}
+                  onPress={() => {
+                    // Open modal first
+                    setAutoPopulateVisible(true);
+                    // Then refresh products if needed (don't block modal opening)
+                    if (!isLoadingProducts && !fetchingProductsRef.current && allProducts.length === 0) {
+                      fetchAllProducts();
+                    }
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <Zap color="#FFFFFF" size={isSmallScreen ? 18 : 20} strokeWidth={2.5} />
+                </TouchableOpacity>
+              </View>
             </View>
           </View>
         </View>
@@ -1452,7 +1581,7 @@ const InventoryManagement = () => {
 
 
       <View style={styles.searchSection}>
-        <View style={styles.searchContainer}>
+        <View ref={searchBarRef} collapsable={false} style={styles.searchContainer}>
           <Search color="#9CA3AF" size={20} />
           <TextInput
             style={styles.searchInput}
@@ -1468,20 +1597,22 @@ const InventoryManagement = () => {
         </View>
 
         <View style={styles.actionRow}>
-          <TouchableOpacity 
-            style={styles.filterButton}
-            onPress={() => setFilterVisible(true)}
-          >
-            <Filter color="#6C2BD9" size={20} />
-            <Text style={styles.filterButtonText}>Filters</Text>
-            {(selectedCategory !== 'All' || selectedStatus !== 'All') && (
-              <View style={styles.filterBadge}>
-                <Text style={styles.filterBadgeText}>•</Text>
-              </View>
-            )}
-          </TouchableOpacity>
+          <View ref={filterButtonRef} collapsable={false}>
+            <TouchableOpacity 
+              style={styles.filterButton}
+              onPress={() => setFilterVisible(true)}
+            >
+              <Filter color="#6C2BD9" size={20} />
+              <Text style={styles.filterButtonText}>Filters</Text>
+              {(selectedCategory !== 'All' || selectedStatus !== 'All') && (
+                <View style={styles.filterBadge}>
+                  <Text style={styles.filterBadgeText}>•</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+          </View>
 
-          <View style={styles.viewToggle}>
+          <View ref={viewToggleRef} collapsable={false} style={styles.viewToggle}>
             <TouchableOpacity 
               style={[styles.viewButton, viewMode === 'grid' && styles.viewButtonActive]}
               onPress={() => setViewMode('grid')}
@@ -1498,23 +1629,24 @@ const InventoryManagement = () => {
         </View>
       </View>
 
-      <ScrollView 
-        ref={scrollViewRef}
-        style={styles.productList}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.productListContent}
-        keyboardShouldPersistTaps="handled"
-        onScroll={handleScroll}
-        scrollEventThrottle={16}
-        refreshControl={
-          <RefreshControl 
-            refreshing={isRefreshing} 
-            onRefresh={onRefresh} 
-            colors={['#7C3AED']}
-            tintColor="#7C3AED"
-          />
-        }
-      >
+      <View ref={productListRef} collapsable={false} style={{ flex: 1 }}>
+        <ScrollView 
+          ref={scrollViewRef}
+          style={styles.productList}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.productListContent}
+          keyboardShouldPersistTaps="handled"
+          onScroll={handleScroll}
+          scrollEventThrottle={16}
+          refreshControl={
+            <RefreshControl 
+              refreshing={isRefreshing} 
+              onRefresh={onRefresh} 
+              colors={['#7C3AED']}
+              tintColor="#7C3AED"
+            />
+          }
+        >
         {filteredProducts.length === 0 && !isLoading && hasFetchedInventoryRef.current && !isRefreshing ? (
           <View style={styles.emptyState}>
             <View style={styles.emptyStateIcon}>
@@ -1574,7 +1706,7 @@ const InventoryManagement = () => {
                       <Image
                         source={{ uri: product.images[0] }}
                         style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 12 : 14, position: 'absolute', top: 0, left: 0 }}
-                        resizeMode="cover"
+                        resizeMode="contain"
                       />
                     ) : (
                       <Text style={styles.productEmoji}>{product.image || '📦'}</Text>
@@ -1663,7 +1795,7 @@ const InventoryManagement = () => {
                       <Image
                         source={{ uri: product.images[0] }}
                         style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 10 : 12 }}
-                        resizeMode="cover"
+                        resizeMode="contain"
                       />
                     ) : (
                       <Text style={styles.listEmoji}>{product.image}</Text>
@@ -1735,6 +1867,7 @@ const InventoryManagement = () => {
           </View>
         )}
       </ScrollView>
+      </View>
 
       <TouchableOpacity 
         style={styles.fab}
@@ -2316,6 +2449,16 @@ const InventoryManagement = () => {
           </View>
         </View>
       </Modal>
+
+      {/* Tour Guide - only show on list screen */}
+      {currentScreen === 'list' && (
+        <TourGuide
+          steps={tourSteps}
+          visible={showTourGuide && !filterVisible && !quickAddVisible && !autoPopulateVisible && !categoryProductsVisible}
+          onComplete={handleTourComplete}
+          onSkip={handleTourComplete}
+        />
+      )}
       </View>
     </View>
     );
@@ -2362,7 +2505,7 @@ const InventoryManagement = () => {
               <Image
                 source={{ uri: uploadedImageUrl }}
                 style={styles.uploadedImage}
-                resizeMode="cover"
+                resizeMode="contain"
               />
               <TouchableOpacity
                 style={styles.removeImageButton}
@@ -2820,7 +2963,7 @@ const InventoryManagement = () => {
               <Image
                 source={{ uri: selectedProduct.images[0] }}
                 style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 16 : 18 }}
-                resizeMode="cover"
+                resizeMode="contain"
               />
             ) : (
               <Text style={styles.detailEmoji}>{selectedProduct.image}</Text>

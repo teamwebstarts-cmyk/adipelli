@@ -1711,6 +1711,19 @@ const InventoryManagement = () => {
                     ) : (
                       <Text style={styles.productEmoji}>{product.image || '📦'}</Text>
                     )}
+                    {/* Delete Button */}
+                    <TouchableOpacity
+                      style={styles.deleteButton}
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        if (product.inventoryId && (product.productInventoryId || product.productId)) {
+                          handleDeleteProduct(product.inventoryId, product.productInventoryId || product.productId);
+                        }
+                      }}
+                      disabled={isLoading || !product.inventoryId || !(product.productInventoryId || product.productId)}
+                    >
+                      <X color="#FFFFFF" size={isSmallScreen ? 14 : 16} strokeWidth={2.5} />
+                    </TouchableOpacity>
                     <View style={[styles.statusBadge, 
                       product.status === 'In Stock' && styles.statusInStock,
                       product.status === 'Low Stock' && styles.statusLowStock,
@@ -1859,6 +1872,17 @@ const InventoryManagement = () => {
                     }}
                   >
                     <Edit2 color="#FFFFFF" size={16} />
+                  </TouchableOpacity>
+                  <TouchableOpacity 
+                    style={[styles.listQuickButton, styles.listQuickButtonDelete]}
+                    onPress={() => {
+                      if (product.inventoryId && (product.productInventoryId || product.productId)) {
+                        handleDeleteProduct(product.inventoryId, product.productInventoryId || product.productId);
+                      }
+                    }}
+                    disabled={isLoading || !product.inventoryId || !(product.productInventoryId || product.productId)}
+                  >
+                    <X color="#FFFFFF" size={16} strokeWidth={2.5} />
                   </TouchableOpacity>
                 </View>
               </View>

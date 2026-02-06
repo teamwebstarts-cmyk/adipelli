@@ -285,6 +285,23 @@ export const styles = StyleSheet.create({
     color: '#111827',
     letterSpacing: -0.1,
   },
+  deleteButton: {
+    position: 'absolute',
+    top: isSmallScreen ? 8 : 10,
+    left: isSmallScreen ? 8 : 10,
+    width: isSmallScreen ? 28 : 32,
+    height: isSmallScreen ? 28 : 32,
+    borderRadius: isSmallScreen ? 14 : 16,
+    backgroundColor: 'rgba(239, 68, 68, 0.9)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 3,
+    elevation: 3,
+    zIndex: 10,
+  },
   cardContent: {
     paddingHorizontal: isSmallScreen ? 10 : 14,
     paddingTop: isSmallScreen ? 8 : 10,
@@ -430,6 +447,10 @@ export const styles = StyleSheet.create({
   },
   listQuickButtonPrimary: {
     backgroundColor: '#7C3AED',
+    flex: 0.6,
+  },
+  listQuickButtonDelete: {
+    backgroundColor: '#EF4444',
     flex: 0.6,
   },
   listQuickText: {
@@ -1078,20 +1099,6 @@ export const styles = StyleSheet.create({
     elevation: 8,
     position: 'relative',
     overflow: 'hidden',
-  },
-  headerPattern: {
-    position: 'absolute',
-    width: '100%',
-    height: '100%',
-    top: 0,
-    left: 0,
-  },
-  headerCircle: {
-    position: 'absolute',
-    width: 150,
-    height: 150,
-    borderRadius: 75,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
   },
   backButton: {
     width: isSmallScreen ? 38 : 42,

@@ -13,7 +13,7 @@ export const Input: React.FC<InputProps> = ({ label, error, fullWidth, icon, sty
         <div className={`${styles.wrapper} ${fullWidth ? styles.fullWidth : ''}`}>
             {label && (
                 <label className={styles.label}>
-                    {label}
+                    {label} {props.required && <span style={{ color: 'red', marginLeft: '2px' }}>*</span>}
                 </label>
             )}
             <div className={styles.inputWrapper}>

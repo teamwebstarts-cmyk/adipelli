@@ -26,17 +26,20 @@ const router = express.Router();
 
 // Add category
 const add = async (req: Request) => {
-  const { name, icon, bgGradient } = req.body;
+  const { name, type, icon, bgGradient } = req.body;
   const Category = (req as any).models.category;
 
   if (!name) {
     throw new Exception("Category name is required", Exception.Type.InvalidParam);
   }
-  const existing = await Category.findOne({ name });
-  if (existing) {
-    throw new Exception("Category with this name already exists", Exception.Type.InvalidParam);
+  if (!type || !["store", "products"].includes(type)) {
+    throw new Exception("Category type is required and must be 'store' or 'products'", Exception.Type.InvalidParam);
   }
-  const instance = new Category({ name, icon, bgGradient });
+  const existing = await Category.findOne({ name, type });
+  if (existing) {
+    throw new Exception("Category with this name and type already exists", Exception.Type.InvalidParam);
+  }
+  const instance = new Category({ name, type, icon, bgGradient });
   const saved = await instance.save();
   return saved;
 };
@@ -44,11 +47,14 @@ const add = async (req: Request) => {
 // Find/list categories
 const find = async (req: Request) => {
   const Category = (req as any).models.category;
-  const { q } = req.query;
+  const { q, type } = req.query;
 
   const filter: any = {};
   if (q) {
     filter.$text = { $search: q as string };
+  }
+  if (type && (type === "store" || type === "products")) {
+    filter.type = type;
   }
   const categories = await Category.find(filter).sort({ name: 1 });
   return categories;
@@ -69,7 +75,7 @@ const get = async (req: Request) => {
 // Update
 const update = async (req: Request) => {
   const { id } = req.params;
-  const { name, icon, bgGradient } = req.body;
+  const { name, type, icon, bgGradient } = req.body;
   const Category = (req as any).models.category;
 
   const category = await Category.findById(id);
@@ -78,6 +84,12 @@ const update = async (req: Request) => {
   }
 
   if (name !== undefined) category.name = name;
+  if (type !== undefined) {
+    if (!["store", "products"].includes(type)) {
+      throw new Exception("Category type must be 'store' or 'products'", Exception.Type.InvalidParam);
+    }
+    category.type = type;
+  }
   if (icon !== undefined) category.icon = icon;
   if (bgGradient !== undefined) category.bgGradient = bgGradient;
 

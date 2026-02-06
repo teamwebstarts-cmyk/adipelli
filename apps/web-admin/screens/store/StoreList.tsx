@@ -45,7 +45,7 @@ const StoreList: React.FC = () => {
       setLoading(true);
       const [storesData, categoriesData] = await Promise.all([
         storeService.find(),
-        categoryService.find()
+        categoryService.find({ type: 'store' })
       ]);
       setStores(storesData);
       setCategories(categoriesData);

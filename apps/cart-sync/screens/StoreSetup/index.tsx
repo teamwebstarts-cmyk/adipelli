@@ -232,7 +232,7 @@ const StoreSetupWizard = () => {
     const fetchCategories = async () => {
       setIsLoadingCategories(true);
       try {
-        const fetchedCategories = await categoryService.find();
+        const fetchedCategories = await categoryService.find({ type: "store" });
         // Extract category names from the fetched categories
         const categoryNames = fetchedCategories
           .map((cat) => cat.name)

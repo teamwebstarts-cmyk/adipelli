@@ -9,7 +9,7 @@ const AddCategory: React.FC = () => {
     const [key, setKey] = React.useState(0);
     const [loading, setLoading] = React.useState(false);
 
-    const handleCreate = async (values: { name: string; icon: string; bgGradient: string }) => {
+    const handleCreate = async (values: { name: string; type: 'store' | 'products'; icon: string; bgGradient: string }) => {
         try {
             setLoading(true);
             console.log('Creating Category:', values);

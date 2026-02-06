@@ -38,7 +38,7 @@ const StoreApprovals: React.FC = () => {
             setLoading(true);
             const [storesData, categoriesData] = await Promise.all([
                 storeService.find({ verified: false }),
-                categoryService.find()
+                categoryService.find({ type: 'store' })
             ]);
 
             if (storesData.length === 0) {

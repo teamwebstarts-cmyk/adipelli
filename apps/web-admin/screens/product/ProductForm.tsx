@@ -58,7 +58,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
     useEffect(() => {
         const fetchCategories = async () => {
             try {
-                const data = await categoryService.find();
+                const data = await categoryService.find({ type: 'products' });
                 setCategories(data.map((c: any) => ({
                     value: c.name, // Use Name as value, not ID
                     label: c.name.replace(/_/g, ' ')

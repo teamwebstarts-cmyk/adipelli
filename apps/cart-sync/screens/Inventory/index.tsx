@@ -42,7 +42,7 @@ import {
   HelpCircle
 } from 'lucide-react-native';
 import {styles} from "./styles"
-import { inventoryService, productService, uploadService } from '../../services';
+import { inventoryService, productService, uploadService, categoryService } from '../../services';
 import { IInventory, InventoryStatus } from '@adipeli/shared-types/src/inventory';
 import { IProduct } from '@adipeli/shared-types/src/product';
 import { useAuth } from '../../hooks/useAuth';
@@ -262,6 +262,8 @@ const InventoryManagement = () => {
   // Store products from backend
   const [allProducts, setAllProducts] = useState<IProduct[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
+  const [productCategories, setProductCategories] = useState<string[]>([]);
+  const [isLoadingProductCategories, setIsLoadingProductCategories] = useState(false);
   const [selectedCategoryForView, setSelectedCategoryForView] = useState<string>('');
   const [categoryProducts, setCategoryProducts] = useState<IProduct[]>([]);
   const [productStockInputs, setProductStockInputs] = useState<{ [key: string]: string }>({});
@@ -546,6 +548,29 @@ const InventoryManagement = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store?._id, authLoading]); // Fetch when store is available
 
+  // Fetch product-type categories for Quick Add and product form
+  useEffect(() => {
+    if (authLoading) return;
+
+    const fetchProductCategories = async () => {
+      setIsLoadingProductCategories(true);
+      try {
+        const fetched = await categoryService.find({ type: "products" });
+        const names = (fetched || [])
+          .map((c: { name?: string }) => c.name)
+          .filter((name): name is string => Boolean(name));
+        setProductCategories(names.sort());
+      } catch (err: any) {
+        console.error("[Inventory] Error fetching product categories:", err);
+        setProductCategories([]);
+      } finally {
+        setIsLoadingProductCategories(false);
+      }
+    };
+
+    fetchProductCategories();
+  }, [authLoading]);
+
   // Tour guide logic - check if tour should be shown when screen is focused
   useFocusEffect(
     useCallback(() => {
@@ -653,20 +678,23 @@ const InventoryManagement = () => {
     },
   ];
 
+  // Categories for Quick Add: use product-type categories from API; fallback to product-derived
+  const quickAddCategories = useMemo(() => {
+    if (productCategories.length > 0) return productCategories;
+    return categories;
+  }, [productCategories, categories]);
+
   // Memoize category product counts to prevent recalculation - optimized version
   const categoryProductCounts = useMemo(() => {
-    if (allProducts.length === 0 || categories.length === 0) {
-      return {};
-    }
+    if (allProducts.length === 0) return {};
     const counts: { [key: string]: number } = {};
-    // Single pass through products instead of filtering for each category
     allProducts.forEach(product => {
       if (product.category) {
         counts[product.category] = (counts[product.category] || 0) + 1;
       }
     });
     return counts;
-  }, [categories, allProducts]);
+  }, [allProducts]);
 
   // View products by category - optimized to prevent freezing
   const handleViewCategoryProducts = useCallback((category: string) => {
@@ -2094,8 +2122,8 @@ const InventoryManagement = () => {
           <View style={styles.modalHeaderText}>
             <Text style={styles.modalTitle}>Quick Add</Text>
             <Text style={styles.modalSubtitle}>
-              {categories.length > 0 
-                ? `${categories.length} categor${categories.length > 1 ? 'ies' : 'y'} • ${allProducts.length} product${allProducts.length !== 1 ? 's' : ''}`
+              {quickAddCategories.length > 0 
+                ? `${quickAddCategories.length} categor${quickAddCategories.length > 1 ? 'ies' : 'y'} • ${allProducts.length} product${allProducts.length !== 1 ? 's' : ''}`
                 : 'Select a category to add products'
               }
             </Text>
@@ -2113,12 +2141,12 @@ const InventoryManagement = () => {
       </View>
 
       <View style={{ flex: 1, paddingHorizontal: 10 }}>
-        {isLoadingProducts ? (
+        {(isLoadingProducts || isLoadingProductCategories) ? (
           <View style={[styles.loadingContainer, { minHeight: 200, paddingVertical: 40 }]}>
             <ActivityIndicator size="large" color="#7C3AED" />
             <Text style={styles.loadingText}>Loading categories...</Text>
           </View>
-        ) : categories.length === 0 ? (
+        ) : quickAddCategories.length === 0 ? (
           <View style={[styles.emptyState, { minHeight: 200, paddingVertical: 40 }]}>
             <Package color="#9CA3AF" size={64} strokeWidth={1.5} />
             <Text style={styles.emptyStateTitle}>No Products Available</Text>
@@ -2152,7 +2180,7 @@ const InventoryManagement = () => {
             contentContainerStyle={{ paddingTop: 20, paddingBottom: 20 }}
             showsVerticalScrollIndicator={true}
           >
-            {categories.map((category, index) => {
+            {quickAddCategories.map((category, index) => {
               const categoryProductCount = categoryProductCounts[category] || 0;
               return (
                 <View key={`category-${category}-${index}`} style={styles.categoryCard}>
@@ -2599,11 +2627,38 @@ const InventoryManagement = () => {
           </View>
 
           <View style={styles.formRow}>
-            <View style={styles.formHalf}>
+            <View style={[styles.formHalf, { flex: 1 }]}>
               <Text style={styles.inputLabel}>Category *</Text>
+              {productCategories.length > 0 ? (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={{ marginBottom: 8 }}
+                  contentContainerStyle={{ flexDirection: "row", gap: 8, paddingRight: 16 }}
+                >
+                  {productCategories.map((cat) => {
+                    const isSelected = formData.category === cat;
+                    return (
+                      <TouchableOpacity
+                        key={cat}
+                        style={[
+                          styles.chip,
+                          isSelected && styles.chipActive,
+                        ]}
+                        onPress={() => updateField("category", cat)}
+                        activeOpacity={0.7}
+                      >
+                        <Text style={[styles.chipText, isSelected && styles.chipTextActive]}>
+                          {cat.replace(/_/g, " ")}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+              ) : null}
               <TextInput
                 style={styles.formInput}
-                placeholder="e.g., Electronics"
+                placeholder="e.g., Electronics (or select above)"
                 value={formData.category}
                 onChangeText={(text) => updateField("category", text)}
                 placeholderTextColor="#9CA3AF"

@@ -11,11 +11,20 @@ const router = express.Router();
 
 const add = async (req: Request) => {
   const { userDetails } = req.body;
+  
+  if (!userDetails) {
+    throw new Exception("userDetails is required", Exception.Type.InvalidParam);
+  }
+  
   const { role, email, phone, name, profile, auth, emailVerified } = userDetails;
 
   const password = auth?.password;
   const googleId = auth?.googleId; // Not part of IUser but still used for creating Google users
   const User = (req as any).models.user;
+  
+  if (!User) {
+    throw new Exception("User model is not available", Exception.Type.InternalError);
+  }
 
   // ---- Validations ----
   if (!role || !Object.values(UserRole).includes(role)) {
@@ -30,7 +39,8 @@ const add = async (req: Request) => {
   }
 
   // For local authentication with email, require email verification
-  if (email && password && !emailVerified) {
+  // Exception: Admin users can sign up without email verification
+  if (email && password && !emailVerified && role !== UserRole.ADMIN) {
     throw new Exception(
       "Email must be verified before registration. Please verify your email first.",
       Exception.Type.InvalidParam
@@ -45,7 +55,7 @@ const add = async (req: Request) => {
     name,
     emailVerified: email && password ? (emailVerified === true) : (googleId ? true : false), // Google users are pre-verified
     profile: profile || {},
-    preferences: new Map(),
+    preferences: profile?.preferences || new Map(),
   };
 
   try {

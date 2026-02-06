@@ -27,7 +27,7 @@ const CreateCampaign = lazy(() => import('../screens/campaign/CreateCampaign.tsx
 const CouponList = lazy(() => import('../screens/coupon/CouponList.tsx'));
 const CreateCoupon = lazy(() => import('../screens/coupon/CreateCoupon.tsx'));
 
-// Dummy Login/Register for public routes
+// Login for public routes
 const Login = lazy(() => import('../screens/LogIn/Login'));
 
 // Private Routes

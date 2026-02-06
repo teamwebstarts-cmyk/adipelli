@@ -114,7 +114,9 @@ const Login: React.FC = () => {
                 </form>
 
                 <div className={styles.footer}>
-                    <p>© {new Date().getFullYear()} Adipelli Admin. All rights reserved.</p>
+                    <p className={styles.copyright}>
+                        © {new Date().getFullYear()} Adipelli Admin. All rights reserved.
+                    </p>
                 </div>
             </div>
         </div>

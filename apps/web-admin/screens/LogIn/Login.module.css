@@ -227,12 +227,31 @@
 
 .footer {
     text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
 }
 
 .footer p {
     color: #9CA3AF;
-    font-size: 0.8rem;
+    font-size: 0.875rem;
     margin: 0;
+}
+
+.signupLink {
+    color: #6366F1;
+    text-decoration: none;
+    font-weight: 500;
+    transition: color 0.2s;
+}
+
+.signupLink:hover {
+    color: #4F46E5;
+    text-decoration: underline;
+}
+
+.copyright {
+    font-size: 0.8rem !important;
 }
 
 /* Mobile Responsive Adjustments */

@@ -263,7 +263,7 @@ export default function CustomerHomeScreen() {
   // --- 3. Fetch Nearby Stations (Static, ignores search query) ---
   const fetchingStationsRef = useRef(false);
   const lastCoordinatesRef = useRef<string | null>(null);
-  const fetchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const fetchTimeoutRef = useRef<any | null>(null);
 
   useEffect(() => {
     if (!coordinates) return;

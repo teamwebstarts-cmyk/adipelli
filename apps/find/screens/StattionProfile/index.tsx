@@ -47,12 +47,7 @@ import {
 import { styles } from "./styles";
 import { storeService, inventoryService, favoriteService, locationService, reviewService } from "../../services";
 import { session } from "../../services/sessionManager";
-
-// --- HELPERS ---
-const formatDuration = (raw: string | undefined | null) => {
-  if (!raw || raw === "N/A") return "N/A";
-  return raw.replace(/\s*hours?/gi, "h").replace(/\s*mins?/gi, "min").trim();
-};
+import { formatDuration } from "../../utils/formatters";
 
 const StationProfile: React.FC = () => {
   const navigation = useNavigation();
@@ -310,7 +305,7 @@ const StationProfile: React.FC = () => {
 
   const loadExistingReview = async () => {
     if (!stationId) return;
-    
+
     setLoadingExistingReview(true);
     try {
       const existingReview = await reviewService.getByUserAndStore(stationId);
@@ -394,7 +389,7 @@ const StationProfile: React.FC = () => {
 
   const loadReviews = async () => {
     if (!stationId) return;
-    
+
     try {
       const response = await reviewService.getByStore(stationId, { page: 1, limit: 50 });
       const formattedReviews = response.reviews.map((r: any) => ({
@@ -412,7 +407,7 @@ const StationProfile: React.FC = () => {
 
   const loadStoreData = async () => {
     if (!stationId) return;
-    
+
     try {
       let lat: number | undefined = passedLat;
       let lng: number | undefined = passedLng;
@@ -467,19 +462,19 @@ const StationProfile: React.FC = () => {
 
   const renderHeader = () => (
     <>
-      <Header 
-        title={stationData?.name || "Store Details"} 
+      <Header
+        title={stationData?.name || "Store Details"}
         icon={Store}
         rightElement={
-          <TouchableOpacity 
-            style={styles.headerLikeButton} 
+          <TouchableOpacity
+            style={styles.headerLikeButton}
             onPress={handleLike}
             activeOpacity={0.7}
           >
-            <Ionicons 
-              name={isLiked ? "heart" : "heart-outline"} 
-              size={22} 
-              color={isLiked ? "#EF4444" : "#FFFFFF"} 
+            <Ionicons
+              name={isLiked ? "heart" : "heart-outline"}
+              size={22}
+              color={isLiked ? "#EF4444" : "#FFFFFF"}
             />
           </TouchableOpacity>
         }
@@ -538,7 +533,7 @@ const StationProfile: React.FC = () => {
               <Text style={styles.metricLabel}>Duration</Text>
             </View>
           </View>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.metricCard}
             onPress={() => setReviewsVisible(true)}
             activeOpacity={0.7}
@@ -555,8 +550,8 @@ const StationProfile: React.FC = () => {
 
         {/* Action Buttons */}
         <View style={styles.actionRow}>
-          <TouchableOpacity 
-            style={styles.actionBtn} 
+          <TouchableOpacity
+            style={styles.actionBtn}
             onPress={openGoogleMaps}
             activeOpacity={0.7}
           >
@@ -565,8 +560,8 @@ const StationProfile: React.FC = () => {
             </View>
             <Text style={styles.actionBtnText}>Get Directions</Text>
           </TouchableOpacity>
-          <TouchableOpacity 
-            style={styles.actionBtnSecondary} 
+          <TouchableOpacity
+            style={styles.actionBtnSecondary}
             onPress={handleShare}
             activeOpacity={0.7}
           >
@@ -615,9 +610,9 @@ const StationProfile: React.FC = () => {
           </View>
         </View>
 
-        <ScrollView 
-          horizontal 
-          showsHorizontalScrollIndicator={false} 
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.tabScroll}
         >
           {dynamicCategories?.map((cat, index) => (
@@ -652,7 +647,7 @@ const StationProfile: React.FC = () => {
   const renderProduct = ({ item }: { item: any }) => {
     const statusColor = getStockColor(item.status);
     const statusBgColor = item.status === "OUT_OF_STOCK" ? "#FEE2E2" : item.status === "LOW_STOCK" ? "#FEF3C7" : "#DCFCE7";
-    
+
     return (
       <TouchableOpacity
         style={styles.productCard}
@@ -693,7 +688,7 @@ const StationProfile: React.FC = () => {
   const renderProductList = ({ item }: { item: any }) => {
     const statusColor = getStockColor(item.status);
     const statusBgColor = item.status === "OUT_OF_STOCK" ? "#FEE2E2" : item.status === "LOW_STOCK" ? "#FEF3C7" : "#DCFCE7";
-    
+
     return (
       <TouchableOpacity
         style={styles.productListCard}
@@ -780,7 +775,7 @@ const StationProfile: React.FC = () => {
     return (
       <View style={styles.container}>
         <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
-        
+
         {/* Header Skeleton */}
         <LinearGradient
           colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
@@ -918,14 +913,14 @@ const StationProfile: React.FC = () => {
           <View style={styles.modalContent}>
             {/* Handle Bar */}
             <View style={styles.modalHandle} />
-            
+
             {/* Header */}
             <View style={styles.modalHeader}>
               <View style={styles.modalTitleContainer}>
                 <Text style={styles.modalTitle}>Review summary</Text>
                 <Ionicons name="information-circle-outline" size={18} color="#64748B" />
               </View>
-              <TouchableOpacity 
+              <TouchableOpacity
                 onPress={() => setReviewsVisible(false)}
                 style={styles.modalCloseButton}
                 activeOpacity={0.7}
@@ -942,7 +937,7 @@ const StationProfile: React.FC = () => {
                   const count = reviews.filter(r => Math.round(r.rating) === star).length;
                   const total = reviews.length || 1;
                   const percentage = (count / total) * 100;
-                  
+
                   return (
                     <View key={star} style={styles.starDistributionRow}>
                       <Text style={styles.starDistributionNumber}>{star}</Text>
@@ -965,7 +960,7 @@ const StationProfile: React.FC = () => {
                     const filled = star <= Math.floor(rating);
                     const decimal = rating % 1;
                     const halfFilled = !filled && star === Math.ceil(rating) && decimal >= 0.25 && decimal < 0.75;
-                    
+
                     return (
                       <View key={star} style={styles.starWrapper}>
                         {filled ? (
@@ -1052,7 +1047,7 @@ const StationProfile: React.FC = () => {
             />
 
             {/* Write Review Button */}
-            <TouchableOpacity 
+            <TouchableOpacity
               style={styles.writeReviewButton}
               onPress={handleOpenWriteReview}
               activeOpacity={0.8}
@@ -1065,10 +1060,10 @@ const StationProfile: React.FC = () => {
       </Modal>
 
       {/* Write Review Modal */}
-      <Modal 
-        visible={writeReviewVisible} 
-        animationType="slide" 
-        transparent 
+      <Modal
+        visible={writeReviewVisible}
+        animationType="slide"
+        transparent
         onRequestClose={() => {
           setWriteReviewVisible(false);
           setSelectedRating(0);
@@ -1077,21 +1072,21 @@ const StationProfile: React.FC = () => {
         }}
       >
         <View style={styles.writeReviewModalContainer}>
-          <TouchableOpacity 
-            style={{ flex: 1 }} 
+          <TouchableOpacity
+            style={{ flex: 1 }}
             onPress={() => {
               setWriteReviewVisible(false);
               setSelectedRating(0);
               setReviewText("");
               setExistingReviewId(null);
-            }} 
-            activeOpacity={1} 
+            }}
+            activeOpacity={1}
           />
           <View style={styles.writeReviewModalContent}>
             {/* Handle Bar */}
             <View style={styles.modalHandle} />
-            
-            <ScrollView 
+
+            <ScrollView
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.writeReviewScrollContent}
             >
@@ -1108,68 +1103,68 @@ const StationProfile: React.FC = () => {
                 </View>
               )}
 
-            {/* User Profile Section */}
-            <View style={styles.writeReviewUserSection}>
-              <View style={styles.writeReviewUserInfo}>
-                <View style={[
-                  styles.writeReviewAvatar,
-                  { backgroundColor: getAvatarColor(getInitials(userProfile?.name, userProfile?.email)) + '20' }
-                ]}>
-                  <Text style={[
-                    styles.writeReviewAvatarText,
-                    { color: getAvatarColor(getInitials(userProfile?.name, userProfile?.email)) }
+              {/* User Profile Section */}
+              <View style={styles.writeReviewUserSection}>
+                <View style={styles.writeReviewUserInfo}>
+                  <View style={[
+                    styles.writeReviewAvatar,
+                    { backgroundColor: getAvatarColor(getInitials(userProfile?.name, userProfile?.email)) + '20' }
                   ]}>
-                    {getInitials(userProfile?.name, userProfile?.email)}
-                  </Text>
-                </View>
-                <View style={styles.writeReviewUserDetails}>
-                  <Text style={styles.writeReviewUserName}>
-                    {userProfile?.name || userProfile?.email?.split('@')[0] || "User"}
-                  </Text>
-                  <View style={styles.writeReviewPublicInfo}>
-                    <Ionicons name="information-circle-outline" size={14} color="#64748B" />
-                    <Text style={styles.writeReviewPublicText}>Posting publicly</Text>
+                    <Text style={[
+                      styles.writeReviewAvatarText,
+                      { color: getAvatarColor(getInitials(userProfile?.name, userProfile?.email)) }
+                    ]}>
+                      {getInitials(userProfile?.name, userProfile?.email)}
+                    </Text>
+                  </View>
+                  <View style={styles.writeReviewUserDetails}>
+                    <Text style={styles.writeReviewUserName}>
+                      {userProfile?.name || userProfile?.email?.split('@')[0] || "User"}
+                    </Text>
+                    <View style={styles.writeReviewPublicInfo}>
+                      <Ionicons name="information-circle-outline" size={14} color="#64748B" />
+                      <Text style={styles.writeReviewPublicText}>Posting publicly</Text>
+                    </View>
                   </View>
                 </View>
               </View>
-            </View>
 
-            {/* Star Rating Section */}
-            <View style={styles.writeReviewRatingSection}>
-              <View style={styles.writeReviewStarsContainer}>
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <TouchableOpacity
-                    key={star}
-                    onPress={() => !loadingExistingReview && setSelectedRating(star)}
-                    activeOpacity={0.7}
-                    style={styles.writeReviewStarButton}
-                    disabled={loadingExistingReview}
-                  >
-                    <LucideStar
-                      size={32}
-                      color={star <= selectedRating ? "#FBBF24" : "#CBD5E1"}
-                      fill={star <= selectedRating ? "#FBBF24" : "none"}
-                      strokeWidth={2}
-                    />
-                  </TouchableOpacity>
-                ))}
+              {/* Star Rating Section */}
+              <View style={styles.writeReviewRatingSection}>
+                <View style={styles.writeReviewStarsContainer}>
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <TouchableOpacity
+                      key={star}
+                      onPress={() => !loadingExistingReview && setSelectedRating(star)}
+                      activeOpacity={0.7}
+                      style={styles.writeReviewStarButton}
+                      disabled={loadingExistingReview}
+                    >
+                      <LucideStar
+                        size={32}
+                        color={star <= selectedRating ? "#FBBF24" : "#CBD5E1"}
+                        fill={star <= selectedRating ? "#FBBF24" : "none"}
+                        strokeWidth={2}
+                      />
+                    </TouchableOpacity>
+                  ))}
+                </View>
               </View>
-            </View>
 
-            {/* Review Text Input */}
-            <View style={styles.writeReviewInputContainer}>
-              <TextInput
-                style={styles.writeReviewInput}
-                placeholder="Share details of your own experience at this place"
-                placeholderTextColor="#94A3B8"
-                value={reviewText}
-                onChangeText={setReviewText}
-                multiline
-                numberOfLines={8}
-                textAlignVertical="top"
-                editable={!loadingExistingReview}
-              />
-            </View>
+              {/* Review Text Input */}
+              <View style={styles.writeReviewInputContainer}>
+                <TextInput
+                  style={styles.writeReviewInput}
+                  placeholder="Share details of your own experience at this place"
+                  placeholderTextColor="#94A3B8"
+                  value={reviewText}
+                  onChangeText={setReviewText}
+                  multiline
+                  numberOfLines={8}
+                  textAlignVertical="top"
+                  editable={!loadingExistingReview}
+                />
+              </View>
 
             </ScrollView>
 

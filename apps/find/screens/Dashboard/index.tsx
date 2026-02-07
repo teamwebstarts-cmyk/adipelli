@@ -54,6 +54,7 @@ import * as Location from "expo-location";
 import { styles } from "./styles";
 import { LocationModal } from "./LocationModal";
 import { categoryService, searchService, storeService, locationService } from "../../services";
+import { formatDuration } from "../../utils/formatters";
 import { ICategory } from "@adipeli/shared-types/src/category";
 import { StationSuggestion } from "../../services/search";
 import { ProductStationCard } from "./ProductStationCard";
@@ -103,7 +104,7 @@ export default function CustomerHomeScreen() {
   useEffect(() => {
     const fetchBanners = async () => {
       try {
-        const campaigns = await import("../../services").then(m => m.adCampaignService.getActive({ audience: "customer" }));
+        const campaigns = await import("../../services").then(m => (m as any).adCampaignService.getActive({ audience: "customer" }));
         if (campaigns && campaigns.length > 0) {
           // Map campaigns to banner format
           const mapped = campaigns.map((c: any) => ({
@@ -305,7 +306,7 @@ export default function CustomerHomeScreen() {
             name: s.name,
             location: s.location,
             distance: s._distanceText || "Nearby",
-            time: s._durationText,
+            time: formatDuration(s._durationText),
             rating: 4.5,
             reviews: 0,
             openNow: s.status === "active",
@@ -1129,7 +1130,7 @@ export default function CustomerHomeScreen() {
                     name: s.name,
                     location: s.location,
                     distance: s._distanceText || "Nearby",
-                    time: s._durationText,
+                    time: formatDuration(s._durationText),
                     rating: 4.5,
                     reviews: 0,
                     openNow: s.status === "active",

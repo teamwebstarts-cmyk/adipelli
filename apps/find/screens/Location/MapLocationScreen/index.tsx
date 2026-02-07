@@ -25,6 +25,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { storeService, locationService } from '../../../services';
+import { formatDuration } from '../../../utils/formatters';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Header } from '../../../components/Header';
 import { MapPin } from 'lucide-react-native';
@@ -40,6 +41,7 @@ interface StoreData {
     longitude: number;
     address?: string;
     distance?: string;
+    time?: string;
     rating?: { avg?: number; count?: number };
     category?: string;
 }
@@ -158,21 +160,21 @@ const StoreMarker = memo(({ store, onPress, isSelected }: { store: StoreData, on
                     >
                         {/* Store Name - Large and Bold */}
                         <View style={styles.storeNameContainer}>
-                            <MaterialCommunityIcons 
-                                name="store" 
-                                size={14} 
-                                color={isSelected ? "#FFFFFF" : "#7C3AED"} 
+                            <MaterialCommunityIcons
+                                name="store"
+                                size={14}
+                                color={isSelected ? "#FFFFFF" : "#7C3AED"}
                                 style={styles.storeNameIcon}
                             />
-                            <Text 
-                                style={[styles.markerLabelText, isSelected && styles.markerLabelTextSelected]} 
+                            <Text
+                                style={[styles.markerLabelText, isSelected && styles.markerLabelTextSelected]}
                                 numberOfLines={2}
                                 ellipsizeMode="tail"
                             >
                                 {store.name}
                             </Text>
                         </View>
-                        
+
                         {/* Additional Info Row */}
                         <View style={styles.labelInfoRow}>
                             {store.distance && (
@@ -295,7 +297,7 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
 
             const location = await Location.getLastKnownPositionAsync({}) ||
                 await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-            
+
             if (location) {
                 setUserLocation({
                     lat: location.coords.latitude,
@@ -316,7 +318,7 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
             Math.sin(dLng / 2) * Math.sin(dLng / 2);
         const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
         const distance = R * c;
-        
+
         if (distance < 1) {
             return `${Math.round(distance * 1000)}m`;
         }
@@ -348,110 +350,101 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
         setLoading(true);
         setShowSearchAreaBtn(false);
         try {
-            console.log(`[Map] Fetching all stores (db scan)`);
-            // getNearestStores has a 50km limit and depends on Google Maps (causes 500 if radius too big)
-            // find({}) returns ALL stores from DB directly.
-            const results = await storeService.find({ status: 'active' });
-            console.log(`[Map] API returned ${results?.length || 0} stores`);
+            console.log(`[Map] Fetching stores...`);
 
-            if (results.length > 0) {
-                console.log(`[Map] Sample store location:`, {
-                    name: results[0].name,
-                    location: results[0].location,
-                    geo: results[0].location?.geo,
-                    geoType: typeof results[0].location?.geo,
-                    geoIsArray: Array.isArray(results[0].location?.geo),
-                    geoCoordinates: results[0].location?.geo?.coordinates,
-                });
-            }
+            // Use getNearestStores to get consistent distance/time from backend
+            let centerLat = region.latitude;
+            let centerLng = region.longitude;
+
+            // If user location is available and we are near it, maybe we want to use that? 
+            // NOTE: The user wants "Consistent Distance/Time". 
+            // The Home screen uses "getNearestStores" relative to the "Current Location" (or selected location).
+            // Here, we are dragging the map. 
+            // If we want distance FROM USER, we should probably pass userLocation to getNearestStores?
+            // BUT getNearestStores calculates distance from the `lat/lng` passed to it.
+            // If we pass map center, we get distance from map center.
+            // If we want distance from USER, we need to ask backend to calc from user loc, or use local calc.
+            // The Home screen lists stores "Nearby" (sorted by distance from user/selected loc).
+            // If the map is just a viewer, `distance` should probably be from the USER'S location, not the map center.
+            // However, `getNearestStores` computes distance relative to the query coordinates.
+
+            // Strategy:
+            // 1. Fetch stores near the MAP CENTER to see what's in the view.
+            // 2. For the Store Marker Display: Use calculateDistance (Air Distance) from USER LOCATION.
+            //    This ensures that even if I pan the map, the distance shown on the marker is "Distance from Me" (approx).
+            //    Using `_distanceText` from backend would give "Distance from Map Center", which is confusing (0km).
+
+
+
+            const results = await storeService.getNearestStores({
+                lat: centerLat,
+                lng: centerLng,
+                radius: 50000, // 50km
+                limit: 20
+            });
 
             const mappedStores: StoreData[] = results.map((s: any) => {
-                let lat = 0, lng = 0;
-                
-                // Try multiple ways to get coordinates
-                // GeoJSON format: { type: "Point", coordinates: [longitude, latitude] }
-                if (s.location?.geo?.coordinates && Array.isArray(s.location.geo.coordinates) && s.location.geo.coordinates.length >= 2) {
-                    // Standard GeoJSON: [longitude, latitude]
-                    lng = Number(s.location.geo.coordinates[0]);
-                    lat = Number(s.location.geo.coordinates[1]);
-                } else if (s.location?.geo && Array.isArray(s.location.geo) && s.location.geo.length >= 2) {
-                    // Sometimes geo is directly an array [lng, lat]
-                    lng = Number(s.location.geo[0]);
-                    lat = Number(s.location.geo[1]);
-                } else if (s.location?.coordinates && Array.isArray(s.location.coordinates) && s.location.coordinates.length >= 2) {
-                    // Try coordinates array
-                    const coord0 = Number(s.location.coordinates[0]);
-                    const coord1 = Number(s.location.coordinates[1]);
-                    // If first value is > 90 or < -90, it's likely longitude (GeoJSON format)
-                    if (Math.abs(coord0) > 90) {
-                        lng = coord0;
-                        lat = coord1;
-                    } else {
-                        lat = coord0;
-                        lng = coord1;
-                    }
-                }
+                const lat = s.location?.geo?.coordinates?.[1] || 0;
+                const lng = s.location?.geo?.coordinates?.[0] || 0;
 
-                // Calculate distance if user location is available
-                let distance: string | undefined;
+                // Calculate Air Distance from User for the Marker Label
+                let distance = "Nearby";
                 if (userLocation) {
                     distance = calculateDistance(userLocation.lat, userLocation.lng, lat, lng);
                 }
 
-                const storeData: StoreData = {
+                return {
                     id: s._id,
                     name: s.name,
                     latitude: lat,
                     longitude: lng,
                     address: s.location?.address,
-                    distance,
+                    distance: distance, // Use Air Distance for Marker
+                    time: undefined, // Don't show time on marker yet (inaccurate via air)
                     rating: s.rating,
                     category: s.category,
                 };
-
-                if (lat === 0 || lng === 0 || isNaN(lat) || isNaN(lng)) {
-                    console.warn(`[Map] Invalid coordinates for store ${s.name}: lat=${lat}, lng=${lng}`, {
-                        location: s.location,
-                        geo: s.location?.geo,
-                    });
-                }
-
-                return storeData;
-            }).filter(s => {
-                const isValid = s.latitude !== 0 && s.longitude !== 0 && !isNaN(s.latitude) && !isNaN(s.longitude);
-                if (!isValid) {
-                    console.warn(`[Map] Filtered out store ${s.name} due to invalid coordinates`);
-                }
-                return isValid;
             });
 
-            console.log(`[Map] Successfully mapped ${mappedStores.length} stores from ${results.length} results`);
-            if (mappedStores.length > 0) {
-                console.log(`[Map] First store: ${mappedStores[0].name} at (${mappedStores[0].latitude}, ${mappedStores[0].longitude})`);
-            } else {
-                console.error(`[Map] No valid stores found! All stores filtered out due to invalid coordinates.`);
-            }
-            
-            setStores(mappedStores);
+            // Filter invalid
+            const validStores = mappedStores.filter(s => s.latitude !== 0 && s.longitude !== 0);
 
-            // Auto-zoom to show stores if we found any (and user didn't manually search area nearby)
-            if (mappedStores.length > 0) {
-                const coords = mappedStores.map(s => ({ latitude: s.latitude, longitude: s.longitude }));
-                // Optional: only fit if initial load? For now, let's do it to show the user the icons.
-                if (!showSearchAreaBtn) { // Simple heuristic
-                    setTimeout(() => {
-                        mapRef.current?.fitToCoordinates(coords, {
-                            edgePadding: { top: 100, right: 50, bottom: 200, left: 50 },
-                            animated: true,
-                        });
-                    }, 500);
-                }
+            setStores(validStores);
+
+            // Auto-zoom if needed
+            if (validStores.length > 0 && !showSearchAreaBtn) {
+                const coords = validStores.map(s => ({ latitude: s.latitude, longitude: s.longitude }));
+                // Use a slight delay to allow map to render
+                setTimeout(() => {
+                    mapRef.current?.fitToCoordinates(coords, {
+                        edgePadding: { top: 100, right: 50, bottom: 200, left: 50 },
+                        animated: true,
+                    });
+                }, 500);
             }
 
         } catch (error) {
             console.error("Failed to fetch stores", error);
         } finally {
             setLoading(false);
+        }
+    };
+
+    const fetchStoreDetails = async (store: StoreData) => {
+        if (!userLocation) return;
+        try {
+            // Fetch precise driving distance/time from backend
+            const details = await storeService.get(store.id, userLocation.lat, userLocation.lng) as any;
+            if (details) {
+                // Update the selected store with precise details
+                setSelectedStore(prev => prev && prev.id === store.id ? {
+                    ...prev,
+                    distance: details._distanceText || details.distanceText || prev.distance,
+                    time: formatDuration(details._durationText || details.durationText)
+                } : prev);
+            }
+        } catch (e) {
+            console.warn("Failed to fetch precise store details", e);
         }
     };
 
@@ -463,7 +456,7 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
     // Handle location confirmation
     const handleConfirmLocation = async () => {
         if (!region) return;
-        
+
         try {
             // Get address from centerAddress or reverse geocode
             let addressText = centerAddress;
@@ -520,9 +513,9 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
             })
         );
         rotateAnimationRef.current.start();
-        
+
         await fetchStores();
-        
+
         setRefreshing(false);
         // Stop rotation animation
         if (rotateAnimationRef.current) {
@@ -573,8 +566,8 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
 
     return (
         <View style={styles.container}>
-            <Header 
-                title={mode === 'picker' ? 'Select Location' : 'Stations Nearby'} 
+            <Header
+                title={mode === 'picker' ? 'Select Location' : 'Stations Nearby'}
                 icon={MapPin}
                 rightElement={
                     mode === 'picker' ? undefined : (
@@ -622,6 +615,7 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
                         onPress={(s) => {
                             setSelectedStore(s);
                             setShowStoreModal(true);
+                            fetchStoreDetails(s);
                         }}
                         isSelected={selectedStore?.id === store.id}
                     />
@@ -702,7 +696,7 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
                         <Pressable onPress={(e) => e.stopPropagation()}>
                             {/* Handle */}
                             <View style={styles.bottomSheetHandle} />
-                            
+
                             {selectedStore && (
                                 <ScrollView
                                     style={styles.bottomSheetContent}
@@ -740,6 +734,18 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
                                                     <Text style={styles.detailValue}>
                                                         {selectedStore.rating.avg?.toFixed(1)} ({selectedStore.rating.count || 0} reviews)
                                                     </Text>
+                                                </View>
+                                            </View>
+                                        )}
+
+                                        {selectedStore.time && (
+                                            <View style={styles.detailRow}>
+                                                <View style={styles.detailIcon}>
+                                                    <Feather name="clock" size={20} color="#7C3AED" />
+                                                </View>
+                                                <View style={styles.detailContent}>
+                                                    <Text style={styles.detailLabel}>Duration</Text>
+                                                    <Text style={styles.detailValue}>{selectedStore.time}</Text>
                                                 </View>
                                             </View>
                                         )}
@@ -793,10 +799,10 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
                                             style={styles.directionsButton}
                                             onPress={async () => {
                                                 if (!selectedStore) return;
-                                                
+
                                                 const lat = selectedStore.latitude;
                                                 const lng = selectedStore.longitude;
-                                                
+
                                                 // Try multiple URL schemes for better compatibility
                                                 const urls = Platform.select({
                                                     ios: [
@@ -809,7 +815,7 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
                                                         `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`,
                                                     ],
                                                 }) || [];
-                                                
+
                                                 // Try each URL scheme until one works
                                                 let opened = false;
                                                 for (const url of urls) {
@@ -824,7 +830,7 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
                                                         console.warn('Failed to open URL:', url, err);
                                                     }
                                                 }
-                                                
+
                                                 if (!opened) {
                                                     // Fallback: Open in browser
                                                     const webUrl = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;

@@ -29,6 +29,9 @@ export const sendPushNotification = async (
       title: notification.title,
       body: notification.body,
       data: notification.data || {},
+      priority: 'high',
+      channelId: 'default',
+      badge: 0,
     };
 
     const response = await fetch('https://exp.host/--/api/v2/push/send', {
@@ -42,12 +45,17 @@ export const sendPushNotification = async (
     });
 
     const result = await response.json();
+    // Expo API returns { data: [{ status: 'ok', id: '...' }] } or { data: [{ status: 'error', message: '...', details: {...} }] }
+    const receipt = Array.isArray(result.data) ? result.data[0] : result.data;
+    const ok = receipt && receipt.status === 'ok';
 
-    if (result.data && result.data.status === 'ok') {
+    if (ok) {
       logger.info('[PushNotification] Push notification sent successfully to', pushToken);
       return true;
     } else {
-      logger.error('[PushNotification] Failed to send push notification:', result);
+      const errMsg = receipt?.message ?? 'Unknown error';
+      const errDetails = receipt?.details ? JSON.stringify(receipt.details) : '';
+      logger.error('[PushNotification] Expo push failed:', { errMsg, errDetails, receipt, result });
       return false;
     }
   } catch (error) {

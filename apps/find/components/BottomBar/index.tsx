@@ -21,10 +21,11 @@ const { width } = Dimensions.get('window');
 const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
   const [activeTab, setActiveTab] = useState(state.routes[state.index].name);
   const [rewardsBadgeCount, setRewardsBadgeCount] = useState<number | null>(null);
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const lastAppStateRef = useRef<AppStateStatus>(AppState.currentState);
   const isLoadingRewardsCountRef = useRef(false);
   const lastRewardsCountRef = useRef<number | null>(null);
-  const loadRewardsCountTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const loadRewardsCountTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scaleAnims = useRef<{ [key: string]: Animated.Value }>(
     ['home', 'rewards', 'alerts'].reduce((acc, id) => {
       acc[id] = new Animated.Value(1);
@@ -85,6 +86,36 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
       isLoadingRewardsCountRef.current = false;
     }
   }, []);
+
+  const loadUnreadNotificationCount = useCallback(async () => {
+    try {
+      const user = userRef.current;
+      if (!user?._id) {
+        setUnreadNotificationCount(0);
+        return;
+      }
+      const { notificationService } = await import('../../services');
+      const { count } = await notificationService.getUnreadCount(user._id, 'inapp');
+      setUnreadNotificationCount(count ?? 0);
+    } catch (_) {
+      setUnreadNotificationCount(0);
+    }
+  }, []);
+
+  useEffect(() => {
+    const t = setTimeout(loadUnreadNotificationCount, 400);
+    return () => clearTimeout(t);
+  }, [loadUnreadNotificationCount]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next: AppStateStatus) => {
+      if (next === 'active' && lastAppStateRef.current !== 'active') {
+        loadUnreadNotificationCount();
+      }
+      lastAppStateRef.current = next;
+    });
+    return () => sub.remove();
+  }, [loadUnreadNotificationCount]);
 
   // Update activeTab when route changes
   useEffect(() => {
@@ -149,7 +180,7 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
   const navItems = [
     { id: 'home', icon: 'home', iconOutline: 'home-outline', label: 'Home' },
     { id: 'rewards', icon: 'gift', iconOutline: 'gift-outline', label: 'Rewards', badge: rewardsBadgeCount !== null && rewardsBadgeCount > 0 ? rewardsBadgeCount : undefined },
-    { id: 'alerts', icon: 'notifications', iconOutline: 'notifications-outline', label: 'Alerts' },
+    { id: 'alerts', icon: 'notifications', iconOutline: 'notifications-outline', label: 'Alerts', badge: unreadNotificationCount > 0 ? (unreadNotificationCount > 99 ? 99 : unreadNotificationCount) : undefined },
   ];
 
   const handleTabPress = (tabId: string) => {

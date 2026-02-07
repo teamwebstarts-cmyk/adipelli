@@ -19,6 +19,7 @@ import { FeedbackProvider } from "./components/FeedbackSystem";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { AppSkeleton } from "./components/SkeletonLoader";
 import { useSmoothLoader } from "./hooks/useSmoothLoader";
+import { pushNotificationService } from "./services/pushNotification";
 
 // Suppress navigation-related error messages in LogBox
 // These errors are handled gracefully and don't need to be shown to users
@@ -91,6 +92,7 @@ function AppContent() {
   const [isNavigationReady, setIsNavigationReady] = useState(false);
   const [initialRouteDetermined, setInitialRouteDetermined] = useState(false);
   const hasInitializedRef = useRef(false);
+  const notificationListenersCleanupRef = useRef<(() => void) | null>(null);
 
   // Use smooth loader to prevent flickering
   const shouldShowLoader = (isCheckingSession && !hasInitializedRef.current) || 
@@ -108,6 +110,46 @@ function AppContent() {
       hasInitializedRef.current = true;
     }
   }, [isCheckingSession, isLoggedIn, initialRouteDetermined]);
+
+  // Set up push notification listeners when app mounts
+  useEffect(() => {
+    console.log('[App] Setting up push notification listeners');
+    
+    // Set up notification listeners
+    const cleanup = pushNotificationService.setupNotificationListeners(
+      // When notification is received (app in foreground)
+      (notification) => {
+        console.log('[App] Notification received:', notification.request.content.title);
+        // You can show a toast or update UI here if needed
+      },
+      // When user taps on notification (app in background or closed)
+      (response) => {
+        console.log('[App] Notification tapped:', response.notification.request.content.title);
+        const data = response.notification.request.content.data;
+        
+        // Navigate based on notification data if needed
+        if (data && typeof data.screen === 'string' && navigationRef.current?.isReady()) {
+          try {
+            const screenName = data.screen as string;
+            const params = data.params;
+            navigationRef.current.navigate(screenName, params);
+          } catch (error) {
+            console.error('[App] Error navigating from notification:', error);
+          }
+        }
+      }
+    );
+
+    notificationListenersCleanupRef.current = cleanup;
+
+    // Cleanup on unmount
+    return () => {
+      if (notificationListenersCleanupRef.current) {
+        notificationListenersCleanupRef.current();
+        notificationListenersCleanupRef.current = null;
+      }
+    };
+  }, []);
 
   // Navigate based on auth state changes (only after navigation is ready)
   useEffect(() => {

@@ -34,6 +34,7 @@ const storeMountPath = "stores"; // <-- newly added
 const locationMountPath = "location"; // <-- newly added
 const favoriteMountPath = "favorites"; // <-- newly added
 const reviewMountPath = "reviews"; // <-- newly added
+const notificationMountPath = "notifications";
 
 // Export APIs centrally
 
@@ -49,3 +50,4 @@ export const categoryService = new CategoryService(categoryMountPath); // <-- ne
 export const locationService = new LocationService(locationMountPath); // <-- newly added
 export const favoriteService = new FavoriteService(favoriteMountPath); // <-- newly added
 export const reviewService = new Review(reviewMountPath); // <-- newly added
+export const notificationService = new Notification(notificationMountPath);

@@ -57,6 +57,9 @@ const UserSchema = new Schema(
     gmailRefreshToken: { type: String, select: false },
     profile: { type: ProfileSchema },
     preferences: { type: Map, of: String },
+    age: { type: Number },
+    interests: [{ type: String }],
+    onboardingCompleted: { type: Boolean, default: false },
     history: [{ type: Schema.Types.ObjectId, ref: "History" }],
     recentLocations: [{
       id: { type: String, required: true },

@@ -95,17 +95,17 @@ const generateUniqueCode = (couponId: string, couponName: string, userId: string
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const timestamp = Date.now();
   const seed = `${couponId}-${couponName}-${userId}-${timestamp}`;
-  
+
   let code = '';
   let hash = 0;
-  
+
   // Generate hash from seed
   for (let i = 0; i < seed.length; i++) {
     const char = seed.charCodeAt(i);
     hash = ((hash << 5) - hash) + char;
     hash = hash & hash; // Convert to 32bit integer
   }
-  
+
   // Generate 8-character code
   let num = Math.abs(hash) + timestamp;
   for (let i = 0; i < 8; i++) {
@@ -116,7 +116,7 @@ const generateUniqueCode = (couponId: string, couponName: string, userId: string
       num = Math.abs(hash) + timestamp + i * 1000;
     }
   }
-  
+
   return code;
 };
 
@@ -178,9 +178,9 @@ const add = async (req: Request) => {
   try {
     const couponInstance = new Coupon(newCoupon);
     const savedCoupon = await couponInstance.save();
-    
+
     // No QR code generation at admin creation - QR codes are generated per-customer on scratch
-    
+
     return await signCouponImage(savedCoupon);
   } catch (err: any) {
     console.error(err);
@@ -260,7 +260,7 @@ const getByCode = async (req: Request) => {
   const { code } = req.params;
   const Coupon = (req as any).models.coupon;
 
-  const coupon = await Coupon.findOne({ code: code.toUpperCase() })
+  const coupon = await Coupon.findOne({ code: (code as string).toUpperCase() })
     .populate('products', 'name price category')
     .populate('createdBy', 'name email');
 
@@ -318,12 +318,12 @@ const getByUniqueCode = async (req: Request) => {
   }
 
   const coupon = redemption.couponId;
-  
+
   // Check if coupon still exists (might be deleted)
   if (!coupon) {
     throw new Exception("This coupon is no longer available", Exception.Type.NotFound);
   }
-  
+
   // Check if coupon is still active
   if (coupon.status !== "active") {
     throw new Exception("Coupon is no longer active", Exception.Type.InvalidParam);
@@ -422,7 +422,7 @@ const update = async (req: Request) => {
   }
 
   const updatedCoupon = await coupon.save();
-  
+
   // Regenerate QR code if coupon code changed
   if (codeChanged) {
     try {
@@ -434,7 +434,7 @@ const update = async (req: Request) => {
       // Don't fail the update if QR code generation fails
     }
   }
-  
+
   return await signCouponImage(updatedCoupon);
 };
 
@@ -625,9 +625,9 @@ const scratchCoupon = async (req: Request) => {
     // Check if old redemption is missing uniqueCode (backwards compatibility)
     if (!existingRedemption.uniqueCode) {
       // Generate and update with unique code
-      const uniqueCode = generateUniqueCode(id, coupon.name, user._id.toString());
+      const uniqueCode = generateUniqueCode(id as string, coupon.name, user._id.toString());
       existingRedemption.uniqueCode = uniqueCode;
-      
+
       // Try to generate QR code if missing (optional - not critical)
       if (!existingRedemption.qrCode) {
         try {
@@ -638,10 +638,10 @@ const scratchCoupon = async (req: Request) => {
           // Continue without QR code - the frontend will generate it from uniqueCode
         }
       }
-      
+
       await existingRedemption.save();
     }
-    
+
     // Return existing redemption if already scratched
     const populatedRedemption = await CouponRedemption.findById(existingRedemption._id)
       .populate({
@@ -653,7 +653,7 @@ const scratchCoupon = async (req: Request) => {
     if (populatedRedemption && (populatedRedemption as any).couponId) {
       (populatedRedemption as any).couponId = await signCouponImage((populatedRedemption as any).couponId);
     }
-    
+
     // Sign QR code URL if exists (optional)
     if (populatedRedemption && (populatedRedemption as any).qrCode) {
       try {
@@ -669,9 +669,9 @@ const scratchCoupon = async (req: Request) => {
   }
 
   // Generate unique code for this customer
-  const uniqueCode = generateUniqueCode(id, coupon.name, user._id.toString());
+  const uniqueCode = generateUniqueCode(id as string, coupon.name, user._id.toString());
   console.log(`Generated uniqueCode for coupon ${id} and user ${user._id}: ${uniqueCode}`);
-  
+
   // Generate QR code with unique code (optional - frontend can generate from uniqueCode)
   let qrCodeUrl: string | undefined;
   try {
@@ -710,7 +710,7 @@ const scratchCoupon = async (req: Request) => {
   if (populatedRedemption && (populatedRedemption as any).couponId) {
     (populatedRedemption as any).couponId = await signCouponImage((populatedRedemption as any).couponId);
   }
-  
+
   // Sign QR code URL
   if (populatedRedemption && (populatedRedemption as any).qrCode) {
     (populatedRedemption as any).qrCode = await signImageUrl((populatedRedemption as any).qrCode);
@@ -834,7 +834,7 @@ const getOwnerRedemptions = async (req: Request) => {
     throw new Exception("Access denied", Exception.Type.AuthFailed);
   }
 
-  const redemptions = await CouponRedemption.find({ 
+  const redemptions = await CouponRedemption.find({
     ownerId: user._id,
     status: 'redeemed'
   })

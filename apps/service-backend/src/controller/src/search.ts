@@ -286,7 +286,7 @@ export const getInventoryByProduct = async (req: Request) => {
   const Product = models.product;
   const Store = models.store;
 
-  const productIdParam = req.params.productId;
+  const productIdParam = req.params.productId as string;
   const lat = parseFloat((req.query.lat as string) || "");
   const lng = parseFloat((req.query.lng as string) || "");
 
@@ -497,7 +497,7 @@ export const deleteHistory = async (req: Request) => {
   const userId = (req as any).user?._id;
   if (!userId) throw new Exception("Authentication required", Exception.Type.AuthFailed);
 
-  const id = req.params.id;
+  const id = req.params.id as string;
   if (!id) throw new Exception("id required", Exception.Type.InvalidParam);
 
   await History.deleteOne({ _id: id, user: userId }).exec();

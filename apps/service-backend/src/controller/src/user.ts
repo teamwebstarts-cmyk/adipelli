@@ -250,6 +250,9 @@ const update = async (req: Request) => {
   if (email !== undefined) user.email = email.toLowerCase();
   if (profile !== undefined) user.profile = { ...user.profile, ...profile };
   if (preferences !== undefined) user.preferences = preferences;
+  if (req.body.age !== undefined) user.age = req.body.age;
+  if (req.body.interests !== undefined) user.interests = req.body.interests;
+  if (req.body.onboardingCompleted !== undefined) user.onboardingCompleted = req.body.onboardingCompleted;
   if (inventoryTourViewed !== undefined) user.inventoryTourViewed = inventoryTourViewed === true;
 
   const updatedUser = await user.save();
@@ -343,7 +346,7 @@ const remove = async (req: Request) => {
     // Delete all sessions for this user
     // First, clear in-memory session store to prevent session conflicts
     try {
-      await removeAllUserSessions(id);
+      await removeAllUserSessions(id as string);
       console.log(`[User Deletion] Cleared in-memory sessions for user ${id}`);
     } catch (sessionError) {
       console.error(`[User Deletion] Error clearing in-memory sessions:`, sessionError);

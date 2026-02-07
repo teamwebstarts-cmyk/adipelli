@@ -40,6 +40,9 @@ export interface IUser<_Id = string> {
     documents?: _Id[];
   };
   preferences?: Map<string, string>;
+  age?: number;
+  interests?: string[];
+  onboardingCompleted?: boolean;
   createdAt?: Date;
   updatedAt?: Date;
   recentLocations?: IRecentLocation[];

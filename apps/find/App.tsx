@@ -43,27 +43,13 @@ export default function App() {
         const hasActiveSession = await session.hasActiveSession(false);
         setIsLoggedIn(hasActiveSession);
 
+        // If logged in, check onboarding status
         if (hasActiveSession) {
-          setInitialRoute("AppTabs");
           const user = await session.getUser();
-          if (user?._id) {
-            const userId = user._id;
-            const registerPush = async () => {
-              try {
-                const token = await session.getToken();
-                if (!token) return;
-                const registered = await pushNotificationService.registerPushToken(userId);
-                if (registered) {
-                  console.log("[Find] Push notifications initialized");
-                }
-              } catch (err: any) {
-                if (err?.response?.status === 401 && !pushRetriedRef.current) {
-                  pushRetriedRef.current = true;
-                  setTimeout(registerPush, 2000);
-                }
-              }
-            };
-            setTimeout(registerPush, 800);
+          if (user?.onboardingCompleted) {
+            setInitialRoute("AppTabs");
+          } else {
+            setInitialRoute("AgeVerification");
           }
         }
       } catch (e) {
@@ -107,6 +93,10 @@ export default function App() {
         <Stack.Screen name="sign-in" component={SignIn} />
         <Stack.Screen name="sign-up" component={SignUp} />
         <Stack.Screen name="forgot-password" component={ForgotScreen} />
+
+        {/* Onboarding Flow */}
+        <Stack.Screen name="AgeVerification" component={require("./screens/Onboarding/AgeVerification").default} />
+        <Stack.Screen name="InterestSelection" component={require("./screens/Onboarding/InterestSelection").default} />
 
         {/* Main Tab Navigator */}
         <Stack.Screen name="AppTabs" component={AppTabs} />

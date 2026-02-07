@@ -516,11 +516,11 @@ const count = async (req: Request) => {
   return { count: totalCount };
 };
 
-// Get popular/trending products nearby (simulated by availability in nearby stores)
+// Get popular/trending products nearby (based on what users have in their carts in that area)
 const getPopularNearby = async (req: Request) => {
   const { lat, lng, radius = 50000, limit = 10 } = req.body;
   const Store = (req as any).models.store;
-  const Inventory = (req as any).models.inventory;
+  const Cart = (req as any).models.cart; // Changed from Inventory to Cart
   const Product = (req as any).models.product;
 
   if (typeof lat !== "number" || typeof lng !== "number") {
@@ -543,24 +543,21 @@ const getPopularNearby = async (req: Request) => {
 
   const storeIds = nearbyStores.map((s: any) => s._id);
 
-  // 2. Find Products in these Stores (Simulating "Demand" = Available Supply nearby)
-  // We aggregate to find the most "stocked" products or just distinct products available nearby
-  // For "Popular", we could count how many stores have it, but for now we just get distinct list
+  // 2. Find Products in Carts linked to these Stores (True "Popularity" based on user interest)
   const pipeline = [
-    { $match: { storeId: { $in: storeIds } } },
-    { $unwind: "$products" },
-    { $match: { "products.quantity": { $gt: 0 } } },
+    { $match: { storeId: { $in: storeIds } } }, // Filter carts for nearby stores
+    { $unwind: "$items" },
     {
       $group: {
-        _id: "$products.productId",
-        count: { $sum: 1 } // How many stores have this
+        _id: "$items.productId",
+        count: { $sum: "$items.qty" } // Count total quantity in carts
       }
     },
-    { $sort: { count: -1 } }, // Most widely available first
+    { $sort: { count: -1 } }, // Most popular first
     { $limit: Number(limit) }
   ];
 
-  const popularProductIds = await Inventory.aggregate(pipeline);
+  const popularProductIds = await Cart.aggregate(pipeline);
 
   if (popularProductIds.length === 0) return [];
 

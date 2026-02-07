@@ -1,6 +1,6 @@
 import { apiWithAuth } from './utils';
 import { memoizeFind, memoizeGet } from './cache';
-import {IAdCampaign} from "@adipeli/shared-types/src/adCampaign"
+import { IAdCampaign } from "@adipeli/shared-types/src/adCampaign"
 
 export class AdCampaign {
   private readonly mfind!: ReturnType<typeof memoizeFind<IAdCampaign[]>>;
@@ -14,6 +14,16 @@ export class AdCampaign {
 
   async find(queryParams?: { categoryId?: string } & { [key: string]: any }): Promise<IAdCampaign[]> {
     return await this.mfind(queryParams);
+  }
+
+  async getActive(queryParams?: { audience?: string, region?: string, category?: string, storeType?: string }): Promise<IAdCampaign[]> {
+    try {
+      const resp = await apiWithAuth.get(`${this.mountPath}/active`, { params: queryParams });
+      return (resp?.data ?? resp) as IAdCampaign[];
+    } catch (err) {
+      console.error("AdCampaignService.getActive error:", err);
+      return [];
+    }
   }
 
   async add(properties: { [key: string]: any }): Promise<IAdCampaign> {

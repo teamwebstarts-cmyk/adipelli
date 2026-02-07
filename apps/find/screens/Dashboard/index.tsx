@@ -66,26 +66,7 @@ if (
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 
-const AD_BANNERS = [
-  {
-    id: 1,
-    title: "Summer Sale",
-    description: "Up to 50% off",
-    subDescription: "On selected summer items",
-    color: "#F3E8FF", // Light Purple
-    textColor: "#5B21B6", // Dark Purple
-    accentColor: "#7C3AED", // Primary Purple
-  },
-  {
-    id: 2,
-    title: "New Arrivals",
-    description: "Latest gadgets",
-    subDescription: "Explore our tech collection",
-    color: "#FCE7F3", // Light Rose
-    textColor: "#9D174D", // Dark Rose
-    accentColor: "#EC4899", // Primary Rose
-  },
-];
+// AD_BANNERS removed, fetched dynamically
 
 // Map API icon strings to components
 const ICON_MAP: Record<string, any> = {
@@ -116,14 +97,42 @@ export default function CustomerHomeScreen() {
 
   // Dynamic Data State
   const [categories, setCategories] = useState<ICategory[]>([]);
-  // const [categories, setCategories] = useState<ICategory[]>([]);
-  // const [categories, setCategories] = useState<ICategory[]>([]);
+  const [adBanners, setAdBanners] = useState<any[]>([]);
+
+  // --- Fetch Ad Banners ---
+  useEffect(() => {
+    const fetchBanners = async () => {
+      try {
+        const campaigns = await import("../../services").then(m => m.adCampaignService.getActive({ audience: "customer" }));
+        if (campaigns && campaigns.length > 0) {
+          // Map campaigns to banner format
+          const mapped = campaigns.map((c: any) => ({
+            id: c._id,
+            title: c.bannerConfig?.title || c.name,
+            description: c.bannerConfig?.description || "",
+            subDescription: c.bannerConfig?.longDescription || "",
+            color: c.bannerConfig?.backgroundColor || "#F3E8FF",
+            textColor: c.bannerConfig?.titleColor || "#5B21B6",
+            accentColor: c.bannerConfig?.buttonColor || "#7C3AED",
+            config: c.bannerConfig
+          }));
+          setAdBanners(mapped);
+        } else {
+          setAdBanners([]);
+        }
+      } catch (e) {
+        console.warn("Failed to fetch ad banners", e);
+      }
+    };
+    fetchBanners();
+  }, []);
+
   const [stations, setStations] = useState<StationSuggestion[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isStationLoading, setIsStationLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [hasInitiallyLoaded, setHasInitiallyLoaded] = useState(false);
-  
+
   // Animation values for professional loader
   const rotateAnim = useRef(new Animated.Value(0)).current;
   // Removed unused state vars: showSearchResults, filteredProducts, selectedSearchType
@@ -144,7 +153,8 @@ export default function CustomerHomeScreen() {
   useEffect(() => {
     const fetchCategories = async () => {
       try {
-        const cats = await categoryService.find();
+        // Fetch STORE categories specifically
+        const cats = await categoryService.find({ type: 'store' });
         setCategories(cats || []);
       } catch (err) {
         console.error("Failed to fetch categories:", err);
@@ -264,7 +274,7 @@ export default function CustomerHomeScreen() {
 
     // Create a stable key from coordinates to prevent unnecessary re-fetches
     const coordKey = `${coordinates.lat.toFixed(6)}_${coordinates.lng.toFixed(6)}`;
-    
+
     // Skip if already fetching or same coordinates
     if (fetchingStationsRef.current || lastCoordinatesRef.current === coordKey) {
       return;
@@ -281,7 +291,7 @@ export default function CustomerHomeScreen() {
         fetchingStationsRef.current = true;
         lastCoordinatesRef.current = coordKey;
         setIsStationLoading(true);
-        
+
         try {
           const nearby = await storeService.getNearestStores({
             lat: coordinates.lat,
@@ -410,7 +420,7 @@ export default function CustomerHomeScreen() {
           snapToInterval={snapInterval}
           decelerationRate="fast"
         >
-          {AD_BANNERS.map((banner) => (
+          {adBanners.map((banner) => (
             <View
               key={banner.id}
               style={[styles.adBanner, { backgroundColor: banner.color }]}
@@ -423,11 +433,13 @@ export default function CustomerHomeScreen() {
                   <Text style={[styles.adDescription, { color: banner.textColor }]}>
                     {banner.description}
                   </Text>
-                  <Text
-                    style={[styles.adSubDescription, { color: banner.textColor }]}
-                  >
-                    {banner.subDescription}
-                  </Text>
+                  {banner.subDescription ? (
+                    <Text
+                      style={[styles.adSubDescription, { color: banner.textColor }]}
+                    >
+                      {banner.subDescription}
+                    </Text>
+                  ) : null}
                 </View>
 
                 <TouchableOpacity
@@ -450,23 +462,23 @@ export default function CustomerHomeScreen() {
             </View>
           ))}
         </ScrollView>
-        
+
         {/* Scroll Indicators */}
-        {AD_BANNERS.length > 1 && (
+        {adBanners.length > 1 && (
           <View style={styles.bannerIndicators}>
-            {AD_BANNERS.map((_, index) => (
-                <TouchableOpacity
-                  key={index}
-                  onPress={() => {
-                    const bannerWidth = width - 40;
-                    const bannerSpacing = 16;
-                    scrollViewRef.current?.scrollTo({
-                      x: index * (bannerWidth + bannerSpacing),
-                      animated: true,
-                    });
-                  }}
-                  activeOpacity={0.7}
-                >
+            {adBanners.map((_, index) => (
+              <TouchableOpacity
+                key={index}
+                onPress={() => {
+                  const bannerWidth = width - 40;
+                  const bannerSpacing = 16;
+                  scrollViewRef.current?.scrollTo({
+                    x: index * (bannerWidth + bannerSpacing),
+                    animated: true,
+                  });
+                }}
+                activeOpacity={0.7}
+              >
                 <View
                   style={[
                     styles.bannerDot,
@@ -687,7 +699,7 @@ export default function CustomerHomeScreen() {
               ]}
             />
           </View>
-          
+
           {/* Middle Info */}
           <View style={styles.cardInfo}>
             {/* Title Row */}
@@ -705,7 +717,7 @@ export default function CustomerHomeScreen() {
                 />
               </View>
             </View>
-            
+
             {/* Badge Row */}
             <View style={styles.badgeRow}>
               <View style={[styles.skeletonBadge, styles.skeletonCategoryBadge]}>
@@ -903,7 +915,7 @@ export default function CustomerHomeScreen() {
             <View style={styles.cardTitleRow}>
               <Text style={styles.cardTitle} numberOfLines={1}>{station.name}</Text>
             </View>
-            
+
             <View style={styles.badgeRow}>
               {station.category && (
                 <View style={styles.categoryBadge}>
@@ -928,7 +940,7 @@ export default function CustomerHomeScreen() {
 
           {/* Right Actions */}
           <View style={styles.cardActions}>
-            <TouchableOpacity 
+            <TouchableOpacity
               style={styles.actionBtnNav}
               onPress={async (e) => {
                 e.stopPropagation();
@@ -936,7 +948,7 @@ export default function CustomerHomeScreen() {
                   const [lng, lat] = station.location.geo.coordinates;
                   // Get current user location for origin
                   const userLoc = locationService.getCurrentLocation();
-                  
+
                   if (userLoc) {
                     navigation.navigate("navigation-screen", {
                       origin: { lat: userLoc.lat, lng: userLoc.lng, isCurrentLocation: true },
@@ -1148,19 +1160,20 @@ export default function CustomerHomeScreen() {
         <AdBanner />
 
         {/* Nearby Stores Section */}
-        <View style={styles.stationsGrid}>
+        {/* Nearby Stores Section */}
+        <View style={[styles.stationsGrid, adBanners.length === 0 && { marginTop: -24 }]}>
           <View style={styles.sectionHeader}>
             <View style={styles.sectionTitleContainer}>
               <Text style={styles.sectionTitle}>Nearby Stores</Text>
               {(() => {
                 const filteredStations = selectedCategories.length > 0
                   ? stations.filter(station => {
-                      const stationCategoryId = (station as any).categoryId;
-                      return selectedCategories.some(catId => 
-                        stationCategoryId === catId || 
-                        station.category === categories.find(c => c._id === catId)?.name
-                      );
-                    })
+                    const stationCategoryId = (station as any).categoryId;
+                    return selectedCategories.some(catId =>
+                      stationCategoryId === catId ||
+                      station.category === categories.find(c => c._id === catId)?.name
+                    );
+                  })
                   : stations;
                 return selectedCategories.length > 0 && filteredStations.length > 0 ? (
                   <View style={styles.storeCountBadge}>
@@ -1191,6 +1204,7 @@ export default function CustomerHomeScreen() {
                 />
 
                 {categories.map((category) => {
+                  if (!category._id) return null;
                   const isSelected = selectedCategories.includes(category._id);
                   return (
                     <AnimatedCategoryFilterPill
@@ -1198,6 +1212,7 @@ export default function CustomerHomeScreen() {
                       category={category}
                       isSelected={isSelected}
                       onPress={() => {
+                        if (!category._id) return;
                         if (isSelected) {
                           setSelectedCategories(selectedCategories.filter(id => id !== category._id));
                         } else {
@@ -1233,12 +1248,12 @@ export default function CustomerHomeScreen() {
             // Filter stations based on selected categories
             const filteredStations = selectedCategories.length > 0
               ? stations.filter(station => {
-                  const stationCategoryId = (station as any).categoryId;
-                  return selectedCategories.some(catId => 
-                    stationCategoryId === catId || 
-                    station.category === categories.find(c => c._id === catId)?.name
-                  );
-                })
+                const stationCategoryId = (station as any).categoryId;
+                return selectedCategories.some(catId =>
+                  stationCategoryId === catId ||
+                  station.category === categories.find(c => c._id === catId)?.name
+                );
+              })
               : stations;
 
             if (filteredStations.length > 0) {

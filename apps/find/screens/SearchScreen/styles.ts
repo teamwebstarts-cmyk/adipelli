@@ -385,4 +385,73 @@ export const styles = StyleSheet.create({
         color: "#7C3AED",
         fontWeight: "600",
     },
+    // Horizontal Lists
+    horizontalScrollContent: {
+        paddingLeft: 20,
+        paddingRight: 8,
+        paddingBottom: 10, // Reduced from 20
+    },
+    horizontalSection: {
+        marginTop: 6, // Reduced from 12
+    },
+    horizontalSectionHeader: {
+        paddingHorizontal: 20,
+        marginBottom: 8, // Reduced from 12
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+    },
+    // Circular Product Item
+    circularItem: {
+        alignItems: "center",
+        marginRight: 10, // Reduced from 12
+        width: 56, // Reduced from 70
+    },
+    circularImage: {
+        width: 48, // Reduced from 60
+        height: 48,
+        borderRadius: 24,
+        backgroundColor: "#F1F5F9",
+        marginBottom: 4,
+        borderWidth: 1,
+        borderColor: "#E2E8F0",
+    },
+    circularPlaceholder: {
+        width: 48, // Reduced from 60
+        height: 48,
+        borderRadius: 24,
+        backgroundColor: "#F1F5F9",
+        justifyContent: "center",
+        alignItems: "center",
+        marginBottom: 4,
+        borderWidth: 1,
+        borderColor: "#E2E8F0",
+    },
+    circularText: {
+        fontSize: 10, // Reduced from 11
+        fontWeight: "600",
+        color: "#1E293B",
+        textAlign: "center",
+    },
+    // Compact Store Card
+    compactCard: {
+        width: 140,
+        backgroundColor: "#FFFFFF",
+        borderRadius: 12,
+        marginRight: 8, // Reduced from 10
+        padding: 10,
+        borderWidth: 1,
+        borderColor: "#F1F5F9",
+    },
+    compactTitle: {
+        fontSize: 13,
+        fontWeight: "700",
+        color: "#1E293B",
+        marginBottom: 2,
+    },
+    compactSubtitle: {
+        fontSize: 11,
+        color: "#64748B",
+        fontWeight: "500",
+    },
 });

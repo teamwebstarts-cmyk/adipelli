@@ -31,7 +31,7 @@ import {
 import { DeviceEventEmitter } from "react-native";
 
 import { styles } from "./styles";
-import { searchService, locationService } from "../../services";
+import { searchService, locationService, storeService, productService } from "../../services";
 import { StationSuggestion, ProductSuggestion } from "../../services/search";
 
 // Enable animations
@@ -55,7 +55,9 @@ export default function SearchScreen() {
     const [products, setProducts] = useState<ProductSuggestion[]>([]);
 
     const [location, setLocation] = useState<{ lat: number, lng: number } | null>(null);
-    
+    const [popularStores, setPopularStores] = useState<any[]>([]);
+    const [popularProducts, setPopularProducts] = useState<any[]>([]);
+
     // Animation values
     const fadeAnim = useRef(new Animated.Value(0)).current;
     const slideAnim = useRef(new Animated.Value(20)).current;
@@ -112,7 +114,7 @@ export default function SearchScreen() {
 
         // Listen for navigation focus to update location
         const focusUnsubscribe = navigation.addListener('focus', updateLocation);
-        
+
         // Listen for location_updated event
         const eventSubscription = DeviceEventEmitter.addListener('location_updated', updateLocation);
 
@@ -163,7 +165,28 @@ export default function SearchScreen() {
         }, 300); // 300ms debounce
 
         return () => clearTimeout(timeoutId);
+        return () => clearTimeout(timeoutId);
     }, [query, location]);
+
+    // Popular Items Logic
+    useEffect(() => {
+        if (location?.lat && location?.lng) {
+            loadPopularItems(location.lat, location.lng);
+        }
+    }, [location]);
+
+    const loadPopularItems = async (lat: number, lng: number) => {
+        try {
+            const [stores, prods] = await Promise.all([
+                storeService.getPopularStores({ lat, lng, limit: 10 }),
+                productService.getPopularNearby({ lat, lng, limit: 10 })
+            ]);
+            setPopularStores(stores);
+            setPopularProducts(prods);
+        } catch (e) {
+            console.log("Error loading popular items", e);
+        }
+    };
 
     const handleSelectHistory = (item: any) => {
         // Resolve ID from various potential fields
@@ -249,7 +272,7 @@ export default function SearchScreen() {
                         <Clock size={16} color="#7C3AED" />
                         <Text style={styles.sectionTitle}>Recent Searches</Text>
                     </View>
-                    <TouchableOpacity 
+                    <TouchableOpacity
                         onPress={handleClearHistory}
                         style={styles.clearAllButton}
                     >
@@ -430,6 +453,67 @@ export default function SearchScreen() {
         );
     };
 
+    const renderPopularStores = () => {
+        if (popularStores.length === 0) return null;
+        return (
+            <View style={[styles.horizontalSection, { marginTop: 24 }]}>
+                <View style={styles.horizontalSectionHeader}>
+                    <View style={styles.sectionTitleContainer}>
+                        <Store size={16} color="#7C3AED" />
+                        <Text style={[styles.sectionTitle, { color: '#7C3AED' }]}>Popular Nearby</Text>
+                    </View>
+                </View>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalScrollContent}>
+                    {popularStores.map((s, i) => (
+                        <TouchableOpacity
+                            key={s._id || i}
+                            style={styles.compactCard}
+                            onPress={() => handleSelectStation({ ...s, id: s._id })}
+                            activeOpacity={0.7}
+                        >
+                            <Text style={styles.compactTitle} numberOfLines={1}>{s.name}</Text>
+                            <Text style={styles.compactSubtitle} numberOfLines={1}>{s.category || "Store"}</Text>
+                        </TouchableOpacity>
+                    ))}
+                </ScrollView>
+            </View>
+        );
+    };
+
+    const renderPopularProducts = () => {
+        if (popularProducts.length === 0) return null;
+        return (
+            <View style={styles.horizontalSection}>
+                <View style={styles.horizontalSectionHeader}>
+                    <View style={styles.sectionTitleContainer}>
+                        <Package size={16} color="#7C3AED" />
+                        <Text style={[styles.sectionTitle, { color: '#7C3AED' }]}>Trending Products</Text>
+                    </View>
+                </View>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalScrollContent}>
+                    {popularProducts.map((p, i) => (
+                        <TouchableOpacity
+                            key={p._id || i}
+                            style={styles.circularItem}
+                            onPress={() => handleSelectProduct({ ...p, id: p._id })}
+                            activeOpacity={0.7}
+                        >
+                            {p.images && p.images.length > 0 ? (
+                                <Image source={{ uri: p.images[0] }} style={styles.circularImage} />
+                            ) : (
+                                <View style={styles.circularPlaceholder}>
+                                    <Package size={20} color="#0EA5E9" />
+                                </View>
+                            )}
+
+                            <Text style={styles.circularText} numberOfLines={2}>{p.name}</Text>
+                        </TouchableOpacity>
+                    ))}
+                </ScrollView>
+            </View>
+        );
+    };
+
     const hasResults = products.length > 0 || stations.length > 0;
     const isTyping = query.length > 0;
 
@@ -481,7 +565,7 @@ export default function SearchScreen() {
                 </View>
             </LinearGradient>
 
-            <Animated.View 
+            <Animated.View
                 style={[
                     styles.contentWrapper,
                     {
@@ -503,7 +587,14 @@ export default function SearchScreen() {
                         </View>
                     )}
 
-                    {!loading && !isTyping && renderHistory()}
+
+                    {!loading && !isTyping && (
+                        <>
+                            {renderPopularStores()}
+                            {renderPopularProducts()}
+                            {renderHistory()}
+                        </>
+                    )}
 
                     {!loading && isTyping && (
                         <>

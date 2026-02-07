@@ -1,6 +1,6 @@
 import { apiWithAuth } from './utils';
 import { memoizeFind, memoizeGet } from './cache';
-import {IProduct} from "@adipeli/shared-types/src/product"
+import { IProduct } from "@adipeli/shared-types/src/product"
 
 export class Product {
   private readonly mfind!: ReturnType<typeof memoizeFind<IProduct[]>>;
@@ -19,7 +19,7 @@ export class Product {
   async add(properties: { [key: string]: any }): Promise<IProduct> {
     this.clearCache();
     return await apiWithAuth.post(this.mountPath, properties) as IProduct;
-  } 
+  }
 
   async get(entityId: string): Promise<IProduct | undefined> {
     return await this.mget(entityId);
@@ -33,6 +33,26 @@ export class Product {
   async modify(entityId: string, properties: { [key: string]: any }): Promise<IProduct> {
     this.clearCache();
     return await apiWithAuth.patch(`${this.mountPath}/${entityId}`, properties) as IProduct;
+  }
+
+  async getPopularNearby(opts: {
+    lat: number;
+    lng: number;
+    radius?: number;
+    limit?: number;
+  }): Promise<IProduct[]> {
+    try {
+      const resp = await apiWithAuth.post(`${this.mountPath}/nearby-popular`, {
+        lat: opts.lat,
+        lng: opts.lng,
+        radius: opts.radius ?? 15000,
+        limit: opts.limit ?? 10,
+      });
+      return (resp?.data ?? resp) as IProduct[];
+    } catch (err) {
+      console.error("ProductService.getPopularNearby error:", err);
+      return [];
+    }
   }
 
   private clearCache() {

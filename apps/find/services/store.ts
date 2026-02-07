@@ -73,6 +73,31 @@ export class Store {
         }
     }
 
+    async getPopularStores(opts: {
+        lat: number;
+        lng: number;
+        radius?: number;
+        limit?: number;
+    }): Promise<(IStore & { _distanceMeters?: number; _distanceText?: string; _durationSeconds?: number; _durationText?: string })[]> {
+        try {
+            const resp = await apiWithAuth.post(`${this.mountPath}/nearby-popular`, {
+                lat: opts.lat,
+                lng: opts.lng,
+                radius: opts.radius ?? 15000,
+                limit: opts.limit ?? 10,
+            });
+            const candidate = resp?.data ?? resp;
+
+            if (Array.isArray(candidate)) {
+                return candidate;
+            }
+            return [];
+        } catch (err) {
+            console.error("StoreService.getPopularStores error:", err);
+            return [];
+        }
+    }
+
     private clearCache() {
         const c1 = this.mfind.cache;
         c1 && typeof c1.clear === "function" && c1.clear();

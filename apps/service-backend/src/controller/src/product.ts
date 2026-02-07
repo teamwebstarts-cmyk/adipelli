@@ -2,6 +2,7 @@ import express, { Request, Response } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
 import { IProduct } from "@adipeli/shared-types/src/product";
+import { StoreStatus } from "@adipeli/shared-types/src/store";
 import { UserRole } from "@adipeli/shared-types/src/user";
 import { bucket, bucketName } from "../../config/storage";
 import { sendProductPendingApprovalNotification, sendProductApprovedNotification } from "./helper/pushNotification";
@@ -203,15 +204,15 @@ const find = async (req: Request) => {
 
   // Build query with pagination
   let query = Product.find(filter).sort({ 'meta.createdAt': -1 }); // Sort by newest first
-  
+
   // Apply pagination if provided
   const limitNum = limit ? parseInt(limit as string, 10) : undefined;
   const skipNum = skip ? parseInt(skip as string, 10) : undefined;
-  
+
   if (skipNum !== undefined && skipNum > 0) {
     query = query.skip(skipNum);
   }
-  
+
   if (limitNum !== undefined && limitNum > 0) {
     query = query.limit(limitNum);
   }
@@ -515,7 +516,67 @@ const count = async (req: Request) => {
   return { count: totalCount };
 };
 
+// Get popular/trending products nearby (based on what users have in their carts in that area)
+const getPopularNearby = async (req: Request) => {
+  const { lat, lng, radius = 50000, limit = 10 } = req.body;
+  const Store = (req as any).models.store;
+  const Cart = (req as any).models.cart; // Changed from Inventory to Cart
+  const Product = (req as any).models.product;
+
+  if (typeof lat !== "number" || typeof lng !== "number") {
+    throw new Exception("Latitude and longitude required", Exception.Type.InvalidParam);
+  }
+
+  // 1. Find Nearby Active Stores
+  const nearbyStores = await Store.find({
+    "location.geo": {
+      $nearSphere: {
+        $geometry: { type: "Point", coordinates: [lng, lat] },
+        $maxDistance: Number(radius)
+      }
+    },
+    status: StoreStatus.ACTIVE,
+    verified: true
+  }).select("_id").lean();
+
+  if (nearbyStores.length === 0) return [];
+
+  const storeIds = nearbyStores.map((s: any) => s._id);
+
+  // 2. Find Products in Carts linked to these Stores (True "Popularity" based on user interest)
+  const pipeline = [
+    { $match: { storeId: { $in: storeIds } } }, // Filter carts for nearby stores
+    { $unwind: "$items" },
+    {
+      $group: {
+        _id: "$items.productId",
+        count: { $sum: "$items.qty" } // Count total quantity in carts
+      }
+    },
+    { $sort: { count: -1 } }, // Most popular first
+    { $limit: Number(limit) }
+  ];
+
+  const popularProductIds = await Cart.aggregate(pipeline);
+
+  if (popularProductIds.length === 0) return [];
+
+  const ids = popularProductIds.map((p: any) => p._id);
+
+  // 3. Fetch Product Details
+  const products = await Product.find({ _id: { $in: ids } }).lean();
+
+  // Sort to match the aggregation order
+  const sortedProducts = ids.map((id: any) => products.find((p: any) => p._id.toString() === id.toString())).filter(Boolean);
+
+  // Sign images
+  const signedProducts = await Promise.all(sortedProducts.map(async (p: any) => await signProductImages(p)));
+
+  return signedProducts;
+};
+
 router.post("/", json(add));
+router.post("/nearby-popular", json(getPopularNearby));
 router.post("/bulk", json(bulkAdd));
 router.get("/", json(find));
 router.get("/count", json(count)); // Get products count

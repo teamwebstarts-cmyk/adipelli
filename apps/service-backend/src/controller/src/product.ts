@@ -2,6 +2,7 @@ import express, { Request, Response } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
 import { IProduct } from "@adipeli/shared-types/src/product";
+import { StoreStatus } from "@adipeli/shared-types/src/store";
 import { UserRole } from "@adipeli/shared-types/src/user";
 import { bucket, bucketName } from "../../config/storage";
 import { sendProductPendingApprovalNotification, sendProductApprovedNotification } from "./helper/pushNotification";
@@ -203,15 +204,15 @@ const find = async (req: Request) => {
 
   // Build query with pagination
   let query = Product.find(filter).sort({ 'meta.createdAt': -1 }); // Sort by newest first
-  
+
   // Apply pagination if provided
   const limitNum = limit ? parseInt(limit as string, 10) : undefined;
   const skipNum = skip ? parseInt(skip as string, 10) : undefined;
-  
+
   if (skipNum !== undefined && skipNum > 0) {
     query = query.skip(skipNum);
   }
-  
+
   if (limitNum !== undefined && limitNum > 0) {
     query = query.limit(limitNum);
   }
@@ -515,7 +516,70 @@ const count = async (req: Request) => {
   return { count: totalCount };
 };
 
+// Get popular/trending products nearby (simulated by availability in nearby stores)
+const getPopularNearby = async (req: Request) => {
+  const { lat, lng, radius = 50000, limit = 10 } = req.body;
+  const Store = (req as any).models.store;
+  const Inventory = (req as any).models.inventory;
+  const Product = (req as any).models.product;
+
+  if (typeof lat !== "number" || typeof lng !== "number") {
+    throw new Exception("Latitude and longitude required", Exception.Type.InvalidParam);
+  }
+
+  // 1. Find Nearby Active Stores
+  const nearbyStores = await Store.find({
+    "location.geo": {
+      $nearSphere: {
+        $geometry: { type: "Point", coordinates: [lng, lat] },
+        $maxDistance: Number(radius)
+      }
+    },
+    status: StoreStatus.ACTIVE,
+    verified: true
+  }).select("_id").lean();
+
+  if (nearbyStores.length === 0) return [];
+
+  const storeIds = nearbyStores.map((s: any) => s._id);
+
+  // 2. Find Products in these Stores (Simulating "Demand" = Available Supply nearby)
+  // We aggregate to find the most "stocked" products or just distinct products available nearby
+  // For "Popular", we could count how many stores have it, but for now we just get distinct list
+  const pipeline = [
+    { $match: { storeId: { $in: storeIds } } },
+    { $unwind: "$products" },
+    { $match: { "products.quantity": { $gt: 0 } } },
+    {
+      $group: {
+        _id: "$products.productId",
+        count: { $sum: 1 } // How many stores have this
+      }
+    },
+    { $sort: { count: -1 } }, // Most widely available first
+    { $limit: Number(limit) }
+  ];
+
+  const popularProductIds = await Inventory.aggregate(pipeline);
+
+  if (popularProductIds.length === 0) return [];
+
+  const ids = popularProductIds.map((p: any) => p._id);
+
+  // 3. Fetch Product Details
+  const products = await Product.find({ _id: { $in: ids } }).lean();
+
+  // Sort to match the aggregation order
+  const sortedProducts = ids.map((id: any) => products.find((p: any) => p._id.toString() === id.toString())).filter(Boolean);
+
+  // Sign images
+  const signedProducts = await Promise.all(sortedProducts.map(async (p: any) => await signProductImages(p)));
+
+  return signedProducts;
+};
+
 router.post("/", json(add));
+router.post("/nearby-popular", json(getPopularNearby));
 router.post("/bulk", json(bulkAdd));
 router.get("/", json(find));
 router.get("/count", json(count)); // Get products count

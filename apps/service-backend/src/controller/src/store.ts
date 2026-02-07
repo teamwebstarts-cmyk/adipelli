@@ -556,23 +556,23 @@ const getUniqueCategories = async (req: Request) => {
 const getDeletedStores = async (req: Request) => {
   const DeletedStore = (req as any).models.deletedStore;
   const { storeName, ownerId, startDate, endDate, limit = 50, skip = 0 } = req.query;
-  
+
   const filter: any = {};
-  
+
   if (storeName) {
     filter.storeName = { $regex: new RegExp(storeName as string, 'i') };
   }
-  
+
   if (ownerId) {
     filter.ownerId = ownerId;
   }
-  
+
   if (startDate || endDate) {
     filter.deletedAt = {};
     if (startDate) filter.deletedAt.$gte = new Date(startDate as string);
     if (endDate) filter.deletedAt.$lte = new Date(endDate as string);
   }
-  
+
   const deletedStores = await DeletedStore.find(filter)
     .populate('ownerId', 'name email phone')
     .populate('deletedBy', 'name email')
@@ -580,9 +580,9 @@ const getDeletedStores = async (req: Request) => {
     .limit(Number(limit))
     .skip(Number(skip))
     .lean();
-  
+
   const total = await DeletedStore.countDocuments(filter);
-  
+
   return {
     deletedStores,
     total,
@@ -591,7 +591,47 @@ const getDeletedStores = async (req: Request) => {
   };
 };
 
+// Get popular stores (Top rated nearby)
+const getPopularStores = async (req: Request) => {
+  const { lat, lng, radius = 15000, limit = 10 } = req.body; // Default 15km
+  const Store = (req as any).models.store;
+
+  if (typeof lat !== "number" || typeof lng !== "number") {
+    throw new Exception("Latitude and longitude required", Exception.Type.InvalidParam);
+  }
+
+  // Use Aggregation for "Top Rated WITHIN Radius"
+  const stores = await Store.aggregate([
+    {
+      $geoNear: {
+        near: { type: "Point", coordinates: [lng, lat] },
+        distanceField: "_distanceMeters",
+        maxDistance: Number(radius),
+        query: {
+          status: StoreStatus.ACTIVE,
+          verified: true,
+          "rating.avg": { $exists: true, $ne: null }
+        },
+        spherical: true
+      }
+    },
+    { $sort: { "rating.avg": -1 } }, // Then sort by rating
+    { $limit: Number(limit) }
+  ]);
+
+  // Enrich with basic formatting (Google Matrix skipped to save efficiency for popular list, haversine/geoNear is enough)
+  const enriched = stores.map((s: any) => {
+    const dist = s._distanceMeters;
+    s._distanceText = dist < 1000 ? `${Math.round(dist)} m` : `${(dist / 1000).toFixed(1)} km`;
+    s._durationText = `${Math.ceil(dist / 500)} min`; // Rough estimate
+    return s;
+  });
+
+  return enriched;
+};
+
 router.post("/nearby-stores", json(getNearestStores));
+router.post("/nearby-popular", json(getPopularStores));
 router.get("/locations", json(getUniqueLocations));
 router.get("/categories", json(getUniqueCategories));
 router.get("/deleted", json(getDeletedStores));

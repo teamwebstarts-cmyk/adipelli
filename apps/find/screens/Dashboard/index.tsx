@@ -319,7 +319,7 @@ export default function CustomerHomeScreen() {
             status: s.status,
             categoryId: (s as any).categoryId || s.category,
             categories: s.categories || [],
-            image: (Array.isArray(s.photos) && s.photos.length > 0 ? s.photos[0] : (s.imageUrl || s.image))
+            image: (Array.isArray((s as any).photos) && (s as any).photos.length > 0 ? (s as any).photos[0] : ((s as any).imageUrl || (s as any).image))
           }));
           setStations(mapped);
         } catch (err: any) {
@@ -1152,7 +1152,7 @@ export default function CustomerHomeScreen() {
                     status: s.status,
                     categoryId: (s as any).categoryId || s.category,
                     categories: s.categories || [],
-                    image: (Array.isArray(s.photos) && s.photos.length > 0 ? s.photos[0] : (s.imageUrl || s.image))
+                    image: (Array.isArray((s as any).photos) && (s as any).photos.length > 0 ? (s as any).photos[0] : ((s as any).imageUrl || (s as any).image))
                   }));
                   setStations(mapped);
                 } catch (err) {

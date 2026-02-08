@@ -18,19 +18,21 @@ class DashboardService {
     async getStats(): Promise<DashboardStats> {
         try {
             // Parallel fetch for efficiency
-            const [stores, products, categories] = await Promise.all([
+            const [stores, products, categories, pendingProdList, pendingStoreList] = await Promise.all([
                 storeService.find(),
                 productService.find(),
-                categoryService.find()
+                categoryService.find(),
+                productService.findPending(),
+                storeService.find({ verified: false })
             ]);
 
             // Calculate Store metrics
             const totalStores = stores.length;
-            const pendingStores = stores.filter(s => (s as any).status === 'PENDING').length;
+            const pendingStores = pendingStoreList.length;
 
             // Calculate Product metrics
             const totalProducts = products.length;
-            const pendingProducts = products.filter(p => (p as any).status === 'PENDING').length;
+            const pendingProducts = pendingProdList.length;
 
             // Calculate Category metrics
             const totalCategories = categories.length;

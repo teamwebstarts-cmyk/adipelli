@@ -107,13 +107,30 @@ const ProductList: React.FC = () => {
             header: 'Product',
             cell: (row) => (
                 <div className={styles.productCell}>
-                    {row.images?.[0] ? (
-                        <img src={row.images[0]} alt="" className={styles.productImage} loading="lazy" />
-                    ) : (
-                        <div className={styles.productImage} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f1f5f9', color: '#94a3b8' }}>
-                            <Package size={20} />
-                        </div>
-                    )}
+                    <div style={{ position: 'relative' }}>
+                        {row.images?.[0] ? (
+                            <img src={row.images[0]} alt="" className={styles.productImage} loading="lazy" />
+                        ) : (
+                            <div className={styles.productImage} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f1f5f9', color: '#94a3b8' }}>
+                                <Package size={20} />
+                            </div>
+                        )}
+                        {row.images && row.images.length > 1 && (
+                            <div style={{
+                                position: 'absolute',
+                                bottom: '0',
+                                right: '0',
+                                background: 'rgba(0,0,0,0.6)',
+                                color: 'white',
+                                fontSize: '10px',
+                                padding: '1px 4px',
+                                borderRadius: '4px 0 4px 0',
+                                fontWeight: 500
+                            }}>
+                                +{row.images.length - 1}
+                            </div>
+                        )}
+                    </div>
                     <div>
                         <div className={styles.productName} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '160px' }}>{row.name}</div>
                         <div className={styles.productId}>ID: {row._id}</div>

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { formatDate } from '../../utils/date';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { campaignService } from '../../services/campaign';
 import { categoryService } from '../../services/category';
@@ -8,7 +9,7 @@ import { AUDIENCE, type AdCampaignStatus } from '@adipeli/shared-types/src/adCam
 import toast from 'react-hot-toast';
 import styles from './CreateCampaign.module.css';
 import { session } from '../../services/sessionManager';
-import { uploadService } from '../../services/upload';
+
 
 // Shared Components
 import SectionHeader from '../../components/Header/SectionHeader';
@@ -113,22 +114,23 @@ const CreateCampaign: React.FC = () => {
     const loadCategories = async () => {
         try {
             // Load Product Categories
-            const response = await categoryService.find();
+            const pResponse = await categoryService.find({ type: 'product' });
+            // Handle array response
+            const pCategories = Array.isArray(pResponse) ? pResponse : (pResponse as any).data || [];
             
-            // Handle both array and paginated response { data: [...] }
-            const categories = Array.isArray(response) ? response : (response as any).data || (response as any).categories || [];
-            
-            if (Array.isArray(categories)) {
-                setAvailableCategories(categories.map((c: any) => ({ value: c.name, label: c.name.replace(/_/g, ' ') })));
+            if (Array.isArray(pCategories)) {
+                setAvailableCategories(pCategories.map((c: any) => ({ value: c.name, label: c.name.replace(/_/g, ' ') })));
             } else {
                 setAvailableCategories([]);
             }
 
             // Load Store Categories
-            const { categories: sCats } = await storeService.getStoreCategories();
+            const sResponse = await categoryService.find({ type: 'store' });
+            // Handle array response
+            const sCategories = Array.isArray(sResponse) ? sResponse : (sResponse as any).data || [];
 
-            if (Array.isArray(sCats)) {
-                setStoreCategories(sCats.map((c: any) => ({ value: c, label: c })));
+            if (Array.isArray(sCategories)) {
+                setStoreCategories(sCategories.map((c: any) => ({ value: c.name, label: c.name })));
             } else {
                 setStoreCategories([]);
             }
@@ -297,9 +299,7 @@ const CreateCampaign: React.FC = () => {
 
         if (step === 0) { // Details
             if (!form.name?.trim()) newErrors.name = 'Campaign Name is required';
-            if (form.conversionUrl && !/^https?:\/\/.+/.test(form.conversionUrl)) {
-                newErrors.conversionUrl = 'Must be a valid URL (starting with http:// or https://)';
-            }
+
             if (!form.startAt) newErrors.startAt = 'Start Date is required';
             if (!form.endAt) newErrors.endAt = 'End Date is required';
 
@@ -414,15 +414,7 @@ const CreateCampaign: React.FC = () => {
                                 />
                             </div>
                             <div className={styles.col}>
-                                <Input
-                                    label="Conversion URL"
-                                    name="conversionUrl"
-                                    value={form.conversionUrl || ''}
-                                    onChange={handleChange}
-                                    placeholder="https://"
-                                    fullWidth
-                                    error={errors.conversionUrl}
-                                />
+                                {/* Conversion URL removed */}
                             </div>
                         </div>
 
@@ -620,11 +612,9 @@ const CreateCampaign: React.FC = () => {
                             <strong>Name:</strong> <span>{form.name}</span>
                         </div>
                         <div className={styles.previewRow}>
-                            <strong>Duration:</strong> <span>{form.startAt ? new Date(form.startAt).toLocaleDateString() : '-'} to {form.endAt ? new Date(form.endAt).toLocaleDateString() : '-'}</span>
+                            <strong>Duration:</strong> <span>{formatDate(form.startAt)} to {formatDate(form.endAt)}</span>
                         </div>
-                        <div className={styles.previewRow}>
-                            <strong>Conversion URL:</strong> <span>{form.conversionUrl || 'N/A'}</span>
-                        </div>
+
 
                          <div className={styles.previewGroup}>
                             <strong>Audience:</strong>

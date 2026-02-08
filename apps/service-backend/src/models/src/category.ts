@@ -7,7 +7,7 @@ const CategorySchema: Schema<_Category> = new Schema<_Category>(
   {
     _id: { type: Schema.Types.ObjectId, auto: true },
     name: { type: String, required: true, index: true },
-    type: { type: String, required: true, enum: ["store", "products"], default: "store", index: true },
+    type: { type: String, required: true, enum: ["store", "products"], default: "products", index: true },
     icon: { type: String },
     bgGradient: { type: String, default: "" },
   },

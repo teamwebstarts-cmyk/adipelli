@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { formatDate } from '../../utils/date';
 import { Pagination } from '../../components/common/Pagination';
 import SectionHeader from '../../components/Header/SectionHeader';
 import { Card } from '../../components/common/Card';
@@ -75,7 +76,7 @@ const Activity: React.FC = () => {
         const d = new Date(row.date);
         return (
           <div className={styles.dateCell}>
-            <div>{d.toLocaleDateString()}</div>
+            <div>{formatDate(d)}</div>
             <div className={styles.timeText}>{d.toLocaleTimeString()}</div>
           </div>
         );

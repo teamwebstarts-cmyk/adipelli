@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Search, Eye } from 'lucide-react';
+import { formatDate } from '../../utils/date';
 import { campaignService } from '../../services/campaign';
 import type { IAdCampaign } from '@adipeli/shared-types/src/adCampaign';
 import SectionHeader from '../../components/Header/SectionHeader';
@@ -69,9 +70,13 @@ const CampaignList: React.FC = () => {
                 );
             }
         },
+
+// ... existing imports ...
+
+// ... inside columns definition ...
         {
             header: 'Start Date',
-            cell: (row) => row.startAt ? new Date(row.startAt).toLocaleDateString() : '-'
+            cell: (row) => formatDate(row.startAt)
         },
         {
             header: 'Actions',

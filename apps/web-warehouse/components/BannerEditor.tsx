@@ -29,6 +29,7 @@ const BannerEditor: React.FC<BannerEditorProps> = ({ config, onChange }) => {
                         onChange={(e) => handleChange('title', e.target.value)}
                         placeholder="e.g., Summer Sale"
                         fullWidth
+                        required
                     />
                 </div>
 

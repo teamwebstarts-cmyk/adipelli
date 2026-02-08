@@ -26,7 +26,7 @@ const router = express.Router();
 
 // Add category
 const add = async (req: Request) => {
-  const { name, icon, bgGradient } = req.body;
+  const { name, icon, bgGradient, type } = req.body;
   const Category = (req as any).models.category;
 
   if (!name) {
@@ -36,7 +36,8 @@ const add = async (req: Request) => {
   if (existing) {
     throw new Exception("Category with this name already exists", Exception.Type.InvalidParam);
   }
-  const instance = new Category({ name, icon, bgGradient });
+  // Default to 'product' if type not provided for backward compatibility
+  const instance = new Category({ name, icon, bgGradient, type: type || 'product' });
   const saved = await instance.save();
   return saved;
 };
@@ -44,12 +45,32 @@ const add = async (req: Request) => {
 // Find/list categories
 const find = async (req: Request) => {
   const Category = (req as any).models.category;
-  const { q } = req.query;
+  const { q, type } = req.query;
 
   const filter: any = {};
   if (q) {
     filter.$text = { $search: q as string };
   }
+  if (type) {
+    if (type === 'product' || type === 'products') {
+      // For backward compatibility: include docs where type is 'product', 'products' OR type is missing
+      filter.$or = [
+        { type: 'product' },
+        { type: 'products' },
+        { type: { $exists: false } },
+        { type: null }
+      ];
+    } else if (type === 'store' || type === 'stores') {
+      // Handle 'store' and 'stores' similarly
+      filter.$or = [
+        { type: 'store' },
+        { type: 'stores' }
+      ];
+    } else {
+      filter.type = type;
+    }
+  }
+
   const categories = await Category.find(filter).sort({ name: 1 });
   return categories;
 };
@@ -69,7 +90,7 @@ const get = async (req: Request) => {
 // Update
 const update = async (req: Request) => {
   const { id } = req.params;
-  const { name, icon, bgGradient } = req.body;
+  const { name, icon, bgGradient, type } = req.body;
   const Category = (req as any).models.category;
 
   const category = await Category.findById(id);
@@ -80,6 +101,7 @@ const update = async (req: Request) => {
   if (name !== undefined) category.name = name;
   if (icon !== undefined) category.icon = icon;
   if (bgGradient !== undefined) category.bgGradient = bgGradient;
+  if (type !== undefined) category.type = type;
 
   const updated = await category.save();
   return updated;

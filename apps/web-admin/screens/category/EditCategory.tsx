@@ -10,7 +10,7 @@ import toast from 'react-hot-toast';
 const EditCategory: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
-    const [initialValues, setInitialValues] = useState<{ name: string; icon: string; bgGradient: string } | null>(null);
+    const [initialValues, setInitialValues] = useState<{ name: string; icon: string; bgGradient: string; type: 'product' | 'store' } | null>(null);
     const [loading, setLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
 
@@ -24,7 +24,8 @@ const EditCategory: React.FC = () => {
                     setInitialValues({
                         name: data.name,
                         icon: data.icon,
-                        bgGradient: data.bgGradient || '#4F46E5'
+                        bgGradient: data.bgGradient || '#4F46E5',
+                        type: data.type || 'product'
                     });
                 }
             } catch (error) {
@@ -38,7 +39,7 @@ const EditCategory: React.FC = () => {
         fetchCategory();
     }, [id, navigate]);
 
-    const handleUpdate = async (values: { name: string; icon: string; bgGradient: string }) => {
+    const handleUpdate = async (values: { name: string; icon: string; bgGradient: string; type: 'product' | 'store' }) => {
         if (!id) return;
         try {
             setIsSaving(true);

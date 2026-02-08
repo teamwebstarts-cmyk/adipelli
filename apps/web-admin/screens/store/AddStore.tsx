@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import SectionHeader from '../../components/Header/SectionHeader';
 import { Camera, FileText } from 'lucide-react';
 import styles from './AddStore.module.css';
+import { categoryService } from '../../services/category';
 
 const AddStore: React.FC = () => {
     const [formData, setFormData] = useState({
@@ -15,7 +16,22 @@ const AddStore: React.FC = () => {
         documents: [] as string[],
     });
 
-    const categories = ["Grocery", "Electronics", "Fashion", "Home & Living", "Food & Beverage", "Others"];
+    const [categories, setCategories] = useState<{ value: string, label: string }[]>([]);
+
+    React.useEffect(() => {
+        const fetchCategories = async () => {
+            try {
+                const data = await categoryService.find({ type: 'store' });
+                setCategories(data.map((c: any) => ({
+                    value: c.name,
+                    label: c.name
+                })));
+            } catch (error) {
+                console.error("Failed to fetch store categories", error);
+            }
+        };
+        fetchCategories();
+    }, []);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -54,7 +70,7 @@ const AddStore: React.FC = () => {
                             onChange={handleChange}
                         >
                             <option value="">Select Category</option>
-                            {categories.map(c => <option key={c} value={c}>{c}</option>)}
+                            {categories.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
                         </select>
                     </div>
 

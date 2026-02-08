@@ -236,18 +236,26 @@ const update = async (req: Request) => {
 
 const updateStatus = async (req: Request) => {
   const { id } = req.params;
-  const { status } = req.body;
+  const { status, verified } = req.body; // Allow setting verified=true in same call
   const Store = (req as any).models.store;
+
   if (!status || !Object.values(StoreStatus).includes(status)) throw new Exception("Valid status required", Exception.Type.InvalidParam);
   const store = await Store.findById(id);
   if (!store) throw new Exception("Store not found", Exception.Type.NotFound);
-  store.status = status;
 
-  // If status is active, also set verified to true (similar to product approval behavior)
+  // CONSTRAINT: Store cannot be ACTIVE unless it is VERIFIED
   if (status === StoreStatus.ACTIVE) {
-    store.verified = true;
+    // If we are also passing verified=true, apply it first
+    if (verified === true) {
+      (store as any).verified = true;
+    }
+
+    if (!(store as any).verified) {
+      throw new Exception("Store must be verified before it can be active", Exception.Type.InvalidData);
+    }
   }
 
+  store.status = status;
   return await store.save();
 };
 
@@ -556,23 +564,23 @@ const getUniqueCategories = async (req: Request) => {
 const getDeletedStores = async (req: Request) => {
   const DeletedStore = (req as any).models.deletedStore;
   const { storeName, ownerId, startDate, endDate, limit = 50, skip = 0 } = req.query;
-  
+
   const filter: any = {};
-  
+
   if (storeName) {
     filter.storeName = { $regex: new RegExp(storeName as string, 'i') };
   }
-  
+
   if (ownerId) {
     filter.ownerId = ownerId;
   }
-  
+
   if (startDate || endDate) {
     filter.deletedAt = {};
     if (startDate) filter.deletedAt.$gte = new Date(startDate as string);
     if (endDate) filter.deletedAt.$lte = new Date(endDate as string);
   }
-  
+
   const deletedStores = await DeletedStore.find(filter)
     .populate('ownerId', 'name email phone')
     .populate('deletedBy', 'name email')
@@ -580,9 +588,9 @@ const getDeletedStores = async (req: Request) => {
     .limit(Number(limit))
     .skip(Number(skip))
     .lean();
-  
+
   const total = await DeletedStore.countDocuments(filter);
-  
+
   return {
     deletedStores,
     total,

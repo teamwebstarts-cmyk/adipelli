@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { formatDate } from '../../utils/date';
 import { Eye, CheckCircle, XCircle } from 'lucide-react';
 import { campaignService } from '../../services/campaign';
 import type { IAdCampaign } from '@adipeli/shared-types/src/adCampaign';
@@ -71,7 +72,7 @@ const CampaignApprovals: React.FC = () => {
             return (creator?.name || creator || 'Unknown');
         }},
         { header: 'Budget', accessorKey: 'budget', cell: (row) => `$${row.budget?.toLocaleString()}` },
-        { header: 'Start Date', cell: (row) => row.startAt ? new Date(row.startAt).toLocaleDateString() : '-' },
+        { header: 'Start Date', cell: (row) => formatDate(row.startAt) },
         {
             header: 'Actions',
             align: 'right',

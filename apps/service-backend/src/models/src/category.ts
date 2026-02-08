@@ -9,6 +9,7 @@ const CategorySchema: Schema<_Category> = new Schema<_Category>(
     name: { type: String, required: true, index: true, unique: true },
     icon: { type: String },
     bgGradient: { type: String, default: "" },
+    type: { type: String, enum: ['product', 'store'], default: 'product', index: true },
   },
   {
     timestamps: false,

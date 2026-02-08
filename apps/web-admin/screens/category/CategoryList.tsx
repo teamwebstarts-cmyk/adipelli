@@ -63,6 +63,24 @@ const CategoryList: React.FC = () => {
             }
         },
         {
+            header: 'Type',
+            accessorKey: 'type',
+            width: 100,
+            cell: (row) => (
+                <span style={{ 
+                    padding: '4px 8px', 
+                    borderRadius: '4px', 
+                    fontSize: '12px', 
+                    fontWeight: 500,
+                    background: (row.type === 'store' || row.type === 'stores') ? '#fee2e2' : '#e0f2fe',
+                    color: (row.type === 'store' || row.type === 'stores') ? '#991b1b' : '#075985',
+                    textTransform: 'capitalize'
+                }}>
+                    {row.type || 'product'}
+                </span>
+            )
+        },
+        {
             header: 'Name',
             accessorKey: 'name',
             cell: (row) => <span className={styles.categoryName}>{row.name.replace(/_/g, ' ')}</span>

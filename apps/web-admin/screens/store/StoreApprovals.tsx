@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useMemo } from "react";
+import { formatDate } from '../../utils/date';
 import { Pagination } from '../../components/common/Pagination';
 
 import SectionHeader from '../../components/Header/SectionHeader';
@@ -41,11 +42,7 @@ const StoreApprovals: React.FC = () => {
                 categoryService.find()
             ]);
 
-            if (storesData.length === 0) {
-                setStores(DUMMY_STORES);
-            } else {
-                setStores(storesData);
-            }
+            setStores(storesData);
             setCategories(categoriesData);
         } catch (error) {
             console.error("Failed to fetch data", error);
@@ -54,45 +51,6 @@ const StoreApprovals: React.FC = () => {
             setLoading(false);
         }
     };
-
-    const DUMMY_STORES: IStore[] = [
-        {
-            _id: 'dummy_1',
-            name: 'Fresh Mart (Demo)',
-            category: 'Grocery',
-            status: 'PENDING' as any,
-            ownerId: { name: 'John Doe', email: 'john@example.com', phone: '123-456-7890' } as any,
-            location: { address: '123 Green St, Springfield' },
-            description: 'A dedicated store for fresh organic vegetables and fruits.',
-            createdAt: new Date(),
-            verified: false,
-            rating: { avg: 4.5, count: 10 }
-        },
-        {
-            _id: 'dummy_2',
-            name: 'Tech World (Demo)',
-            category: 'Electronics',
-            status: 'PENDING' as any,
-            ownerId: { name: 'Alice Smith', email: 'alice@example.com', phone: '987-654-3210' } as any,
-            location: { address: '456 Tech Park, Silicon Valley' },
-            description: 'Your one-stop shop for latest gadgets and accessories.',
-            createdAt: new Date(Date.now() - 86400000),
-            verified: false,
-            rating: { avg: 4.8, count: 25 }
-        },
-        {
-            _id: 'dummy_3',
-            name: 'Urban Threads (Demo)',
-            category: 'Fashion',
-            status: 'PENDING' as any,
-            ownerId: { name: 'Emma Wilson', email: 'emma@example.com', phone: '555-019-2834' } as any,
-            location: { address: '789 Fashion Ave, New York' },
-            description: 'Trendy clothing and accessories for the modern urbanite.',
-            createdAt: new Date(Date.now() - 172800000),
-            verified: false,
-            rating: { avg: 4.2, count: 15 }
-        }
-    ];
 
 
 
@@ -119,7 +77,7 @@ const StoreApprovals: React.FC = () => {
 
     const handleApprove = async (id: string) => {
         try {
-            await storeService.updateStatus(id, StoreStatus.ACTIVE);
+            await storeService.updateStatus(id, StoreStatus.ACTIVE, true);
             setStores(prev => prev.filter(p => p._id !== id));
             if (selectedStore?._id === id) {
                 setSelectedStore(null);
@@ -259,7 +217,7 @@ const StoreApprovals: React.FC = () => {
                                     ? (selectedStore.ownerId as any).name || (selectedStore.ownerId as any).email
                                     : selectedStore.ownerId}
                                 </div>
-                                <div className={styles.textVal}>Registered: {selectedStore.createdAt ? new Date(selectedStore.createdAt).toLocaleDateString() : 'N/A'}</div>
+                                <div className={styles.textVal}>Registered: {formatDate(selectedStore.createdAt)}</div>
                             </div>
 
                             <div className={styles.fullWidth}>

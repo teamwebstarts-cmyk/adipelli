@@ -4,6 +4,7 @@ import { json } from "../../middleware/src/middlewareFactory";
 import { IProduct } from "@adipeli/shared-types/src/product";
 import { StoreStatus } from "@adipeli/shared-types/src/store";
 import { UserRole } from "@adipeli/shared-types/src/user";
+import { PurchaseStatus } from "@adipeli/shared-types/src/purchase";
 import { bucket, bucketName } from "../../config/storage";
 import { sendProductPendingApprovalNotification, sendProductApprovedNotification } from "./helper/pushNotification";
 
@@ -520,7 +521,6 @@ const count = async (req: Request) => {
 const getPopularNearby = async (req: Request) => {
   const { lat, lng, radius = 50000, limit = 10 } = req.body;
   const Store = (req as any).models.store;
-  const Cart = (req as any).models.cart; // Changed from Inventory to Cart
   const Product = (req as any).models.product;
 
   if (typeof lat !== "number" || typeof lng !== "number") {
@@ -543,21 +543,35 @@ const getPopularNearby = async (req: Request) => {
 
   const storeIds = nearbyStores.map((s: any) => s._id);
 
-  // 2. Find Products in Carts linked to these Stores (True "Popularity" based on user interest)
+  // 2. Find Products in Purchases linked to these Stores (True "Popularity" based on purchase history)
+  const Purchase = (req as any).models.purchase;
+
   const pipeline = [
-    { $match: { storeId: { $in: storeIds } } }, // Filter carts for nearby stores
+    {
+      $match: {
+        storeId: { $in: storeIds },
+        status: {
+          $in: [
+            PurchaseStatus.CONFIRMED,
+            PurchaseStatus.PROCESSING,
+            PurchaseStatus.FULFILLED,
+            PurchaseStatus.PARTIAL
+          ]
+        }
+      }
+    }, // Filter purchases for nearby stores and valid status
     { $unwind: "$items" },
     {
       $group: {
         _id: "$items.productId",
-        count: { $sum: "$items.qty" } // Count total quantity in carts
+        count: { $sum: "$items.qty" } // Count total quantity purchased
       }
     },
     { $sort: { count: -1 } }, // Most popular first
     { $limit: Number(limit) }
   ];
 
-  const popularProductIds = await Cart.aggregate(pipeline);
+  const popularProductIds = await Purchase.aggregate(pipeline);
 
   if (popularProductIds.length === 0) return [];
 

@@ -389,6 +389,7 @@ export default function SearchScreen() {
                     }
 
                     const finalImgUrl = resolveImageUrl(rawImg);
+                    const displayName = [p.brand, p.name, p.variant].filter(Boolean).join(" ");
 
                     return (
                         <TouchableOpacity
@@ -405,11 +406,8 @@ export default function SearchScreen() {
                                 </View>
                             )}
                             <View style={styles.rowContent}>
-                                <Text style={styles.rowTitle}>{p.name}</Text>
+                                <Text style={styles.rowTitle} numberOfLines={2}>{displayName}</Text>
                                 <View style={styles.rowMeta}>
-                                    {(p as any).brand ? (
-                                        <Text style={[styles.rowSubtitle, { marginRight: 8 }]}>{(p as any).brand}</Text>
-                                    ) : null}
                                     <View style={styles.badgeRow}>
                                         <View style={styles.categoryBadge}>
                                             <Text style={styles.categoryText}>{p.category || "Product"}</Text>

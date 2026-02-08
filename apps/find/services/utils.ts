@@ -131,7 +131,7 @@ const getApiBaseUrl = (): string => {
       return "http://10.240.8.19:8000/api/v1";
     } else if (Platform.OS === 'ios') {
       // iOS simulator can use localhost
-      return "http://192.168.1.4:8000/api/v1";
+      return "http://10.240.8.19:8000/api/v1";
     } else {
       // Web can use localhost
       return "http://localhost:8000/api/v1";

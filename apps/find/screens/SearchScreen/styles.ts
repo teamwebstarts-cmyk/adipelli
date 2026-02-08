@@ -230,10 +230,10 @@ export const styles = StyleSheet.create({
         gap: 4,
     },
     rowTitle: {
-        fontSize: 16,
+        fontSize: 17,
         fontWeight: "700",
         color: "#1E293B",
-        letterSpacing: -0.3,
+        lineHeight: 24,
     },
     rowSubtitle: {
         fontSize: 13,

@@ -929,11 +929,17 @@ export default function CustomerHomeScreen() {
             </View>
 
             <View style={styles.badgeRow}>
-              {station.category && (
+              {station.categories && station.categories.length > 0 ? (
+                station.categories.map((cat, index) => (
+                  <View key={index} style={styles.categoryBadge}>
+                    <Text style={styles.categoryText}>{cat}</Text>
+                  </View>
+                ))
+              ) : station.category ? (
                 <View style={styles.categoryBadge}>
                   <Text style={styles.categoryText}>{station.category}</Text>
                 </View>
-              )}
+              ) : null}
               {station.openNow ? (
                 <View style={styles.openBadge}>
                   <View style={styles.openDot} />

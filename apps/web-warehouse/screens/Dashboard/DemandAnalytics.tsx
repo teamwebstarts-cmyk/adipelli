@@ -124,7 +124,8 @@ const DemandAnalytics: React.FC = () => {
                         fontSize: '14px',
                         outline: 'none',
                         width: '200px',
-                        backgroundColor: 'white'
+                        backgroundColor: 'white',
+                        cursor: 'pointer'
                     }}
                 >
                     <option value="">All Cities</option>

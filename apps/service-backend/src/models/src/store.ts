@@ -1,5 +1,5 @@
 import { Connection, Model, Schema, Types } from "mongoose";
-import {IStore, StoreStatus} from '@adipeli/shared-types/src/store'
+import { IStore, StoreStatus } from '@adipeli/shared-types/src/store'
 
 // MongoDB-specific type
 type _Store = IStore<Types.ObjectId>;
@@ -12,6 +12,7 @@ const GeoSchema = new Schema({
 
 const LocationSchema = new Schema({
   address: { type: String },
+  city: { type: String },
   zip: { type: String },
   geo: { type: GeoSchema },
 });
@@ -42,7 +43,7 @@ const StoreSchema: Schema<_Store> = new Schema<_Store>(
       index: true,
     },
     rating: { type: RatingSchema },
-    metadata: { type: Map, of: String },  
+    metadata: { type: Map, of: String },
     inventory: {
       inventoryId: { type: Schema.Types.ObjectId, ref: "Inventory", index: true }
     },

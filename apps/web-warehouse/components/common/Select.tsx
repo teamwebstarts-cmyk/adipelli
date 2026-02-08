@@ -45,7 +45,7 @@ export const Select: React.FC<SelectProps> = ({ label, error, fullWidth, options
         >
             {label && (
                 <label className={styles.label}>
-                    {label}
+                    {label} {props.required && <span style={{ color: 'red', marginLeft: '2px' }}>*</span>}
                 </label>
             )}
             <div className={styles.selectWrapper}>

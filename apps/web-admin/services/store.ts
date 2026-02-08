@@ -103,8 +103,15 @@ class StoreService {
         if (query.endDate) params.append('endDate', query.endDate);
         if (query.limit) params.append('limit', query.limit.toString());
         if (query.skip) params.append('skip', query.skip.toString());
-        
+
         return apiWithAuth.get(`${this.mountPath}/deleted?${params.toString()}`);
+    }
+
+    /**
+     * Get store categories
+     */
+    async getStoreCategories(): Promise<{ categories: string[] }> {
+        return apiWithAuth.get(`${this.mountPath}/categories`);
     }
 }
 

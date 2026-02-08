@@ -400,6 +400,89 @@ const reject = async (req: Request) => {
   return adCampaign;
 };
 
+
+const estimateAudience = async (req: Request) => {
+  const { target } = req.body;
+
+  if (!target || !target.audience || !target.regions) {
+    return { owners: 0, customers: 0, total: 0 };
+  }
+
+  const { audience, regions } = target;
+  const User = (req as any).models.user;
+  const Store = (req as any).models.store;
+
+  // Helper to build location query parts
+  const buildQueryParts = (targetRegions: string[], fieldPrefix: string) => {
+    if (!Array.isArray(targetRegions) || targetRegions.length === 0) return null;
+
+    const parts = targetRegions.map((region: string) => {
+      const split = region.split(',').map(p => p.trim());
+      if (split.length >= 3) {
+        return {
+          [`${fieldPrefix}.city`]: { $regex: new RegExp(`^${split[0]}$`, 'i') },
+          [`${fieldPrefix}.state`]: { $regex: new RegExp(`^${split[split.length - 2]}$`, 'i') }
+        };
+      } else if (split.length === 2) {
+        return { [`${fieldPrefix}.state`]: { $regex: new RegExp(`^${split[0]}$`, 'i') } };
+      } else {
+        return {
+          $or: [
+            { [`${fieldPrefix}.city`]: { $regex: new RegExp(`^${split[0]}$`, 'i') } },
+            { [`${fieldPrefix}.state`]: { $regex: new RegExp(`^${split[0]}$`, 'i') } }
+          ]
+        };
+      }
+    });
+    return { $or: parts };
+  };
+
+  const results = { owners: 0, customers: 0, total: 0 };
+
+  if (Array.isArray(audience)) {
+    // 1. Calculate Owners Count (Source: Store Collection)
+    // Owners are located based on their Store location
+    if (audience.some((a: string) => a.toLowerCase().includes('owner'))) {
+      const storeLocationQuery = buildQueryParts(regions, 'location');
+      if (storeLocationQuery) {
+        // We count unique owners with stores in these locations
+        // distinct count needed? yes, one owner multiple stores in same city = 1 owner reached
+        const owners = await Store.distinct('ownerId', storeLocationQuery);
+        results.owners = owners.length;
+      }
+    }
+
+    // 2. Calculate Customers Count (Source: User Collection)
+    // Customers are located based on their Profile address OR Recent Locations
+    if (audience.some((a: string) => a.toLowerCase().includes('customer'))) {
+      const userLocationQuery = buildQueryParts(regions, 'profile.address');
+      const recentLocationQuery = buildQueryParts(regions, 'recentLocations');
+
+      if (userLocationQuery) {
+        // We want users who match EITHER profile address OR recent locations
+        // buildQueryParts returns { $or: [...] }
+        // We need to construct a robust query
+
+        const orConditions: any[] = [];
+        if (userLocationQuery.$or) orConditions.push(...userLocationQuery.$or);
+        if (recentLocationQuery && recentLocationQuery.$or) orConditions.push(...recentLocationQuery.$or);
+
+        if (orConditions.length > 0) {
+          const query = {
+            role: 'customer',
+            $or: orConditions
+          };
+          results.customers = await User.countDocuments(query);
+        }
+      }
+    }
+  }
+
+  results.total = results.owners + results.customers;
+  return results;
+};
+
+router.post("/estimate-audience", json(estimateAudience));
 router.post("/", json(add));
 router.get("/", json(find));
 router.get("/active", json(getActive));

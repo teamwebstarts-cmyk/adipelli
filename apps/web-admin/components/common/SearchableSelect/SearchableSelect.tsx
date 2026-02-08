@@ -17,6 +17,7 @@ interface SearchableSelectProps {
     showAllOption?: boolean;
     error?: string;
     allOptionLabel?: string;
+    required?: boolean;
 }
 
 export const SearchableSelect: React.FC<SearchableSelectProps> = ({
@@ -28,7 +29,8 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
     label,
     showAllOption = true,
     error,
-    allOptionLabel
+    allOptionLabel,
+    required
 }) => {
     const [isOpen, setIsOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState("");
@@ -53,7 +55,11 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
 
     return (
         <div className={`${styles.container} ${className || ''}`} ref={containerRef}>
-            {label && <label className={styles.label}>{label}</label>}
+            {label && (
+                <label className={styles.label}>
+                    {label} {required && <span style={{ color: 'red', marginLeft: '2px' }}>*</span>}
+                </label>
+            )}
 
             <div
                 className={`${styles.trigger} ${isOpen ? styles.open : ''}`}

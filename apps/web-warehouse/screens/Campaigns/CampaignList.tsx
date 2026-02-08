@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Edit, Trash2, Search, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
+import { Plus, Edit, Trash2, Search } from 'lucide-react';
 import { campaignService } from '../../services/campaign';
 import type { IAdCampaign } from '@adipeli/shared-types/src/adCampaign';
 import { AD_CAMPAIGN_STATUSES } from '@adipeli/shared-types/src/adCampaign';
@@ -130,12 +130,9 @@ const CampaignList: React.FC = () => {
     // Columns Configuration
     const columns: Column<IAdCampaign>[] = [
         {
-            header: (
-                <div style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }} onClick={() => handleSort('name')}>
-                    Campaign Name <SortIcon columnKey="name" />
-                </div>
-            ),
+            header: 'Campaign Name',
             accessorKey: 'name',
+            sortable: true,
             cell: (row) => (
                 <div style={{ fontWeight: 500, color: '#111827' }}>{row.name}</div>
             )
@@ -149,11 +146,9 @@ const CampaignList: React.FC = () => {
             )
         },
         {
-            header: (
-                <div style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }} onClick={() => handleSort('startAt')}>
-                    Start Date <SortIcon columnKey="startAt" />
-                </div>
-            ),
+            header: 'Start Date',
+            accessorKey: 'startAt',
+            sortable: true,
             cell: (row) => (
                 <div style={{ fontSize: '14px', color: '#374151' }}>
                     {row.startAt ? new Date(row.startAt).toLocaleDateString() : '-'}
@@ -161,11 +156,9 @@ const CampaignList: React.FC = () => {
             )
         },
         {
-            header: (
-                <div style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }} onClick={() => handleSort('endAt')}>
-                    End Date <SortIcon columnKey="endAt" />
-                </div>
-            ),
+            header: 'End Date',
+            accessorKey: 'endAt',
+            sortable: true,
             cell: (row) => (
                 <div style={{ fontSize: '14px', color: '#374151' }}>
                     {row.endAt ? new Date(row.endAt).toLocaleDateString() : '-'}
@@ -266,6 +259,9 @@ const CampaignList: React.FC = () => {
                         columns={columns}
                         isLoading={loading}
                         onRowClick={handleRowClick}
+                        sortColumn={sortConfig?.key}
+                        sortDirection={sortConfig?.direction}
+                        onSort={handleSort}
                     />
                 </div>
 

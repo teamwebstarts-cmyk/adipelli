@@ -1,7 +1,8 @@
 import React from "react";
-import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
+import { View, Text, TouchableOpacity, StyleSheet, Image } from "react-native";
 import { MapPin, Clock, Star, Info, Navigation } from "lucide-react-native";
 import { useNavigation } from "@react-navigation/native";
+import { serverBaseUrl, resolveImageUrl } from "../../services/utils";
 
 // Component to display product availability at a store
 export const ProductStationCard = ({
@@ -12,6 +13,12 @@ export const ProductStationCard = ({
     station: any;
 }) => {
     const navigation = useNavigation<any>();
+
+    // Resolve Image URL
+    const imageUrl = resolveImageUrl(product?.image);
+
+    // Check if image is a URL or emoji/text
+    const isUrl = imageUrl?.startsWith("http") || imageUrl?.startsWith("file");
 
     return (
         <TouchableOpacity
@@ -27,7 +34,11 @@ export const ProductStationCard = ({
             <View style={styles.productStationHeader}>
                 <View style={styles.productStationLeft}>
                     <View style={styles.productImageContainer}>
-                        <Text style={styles.productEmoji}>{product?.image ?? "🛍️"}</Text>
+                        {isUrl && imageUrl ? (
+                            <Image source={{ uri: imageUrl }} style={styles.productImage} />
+                        ) : (
+                            <Text style={styles.productEmoji}>{product?.image ?? "🛍️"}</Text>
+                        )}
                     </View>
 
                     <View style={styles.productStationInfo}>
@@ -74,7 +85,9 @@ export const ProductStationCard = ({
                             strokeWidth={2.5}
                             fill="#FBBF24"
                         />
-                        <Text style={styles.metricItemText}>{station.rating ?? "—"}</Text>
+                        <Text style={styles.metricItemText}>
+                            {typeof station.rating === 'number' ? station.rating.toFixed(1) : (station.rating ?? "—")}
+                        </Text>
                     </View>
                 </View>
 
@@ -122,7 +135,7 @@ export const ProductStationCard = ({
                             <Text style={styles.detailsButtonText}>Details</Text>
                         </TouchableOpacity>
 
-                        <TouchableOpacity 
+                        <TouchableOpacity
                             style={styles.directionButton}
                             onPress={async (e) => {
                                 e.stopPropagation();
@@ -181,6 +194,12 @@ const styles = StyleSheet.create({
         marginRight: 12,
         borderWidth: 1,
         borderColor: "#E2E8F0",
+        overflow: "hidden",
+    },
+    productImage: {
+        width: "100%",
+        height: "100%",
+        resizeMode: "contain",
     },
     productEmoji: {
         fontSize: 24,

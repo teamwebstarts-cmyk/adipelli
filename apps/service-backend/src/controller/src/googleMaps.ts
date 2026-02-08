@@ -211,5 +211,95 @@ export const googleMapsService = {
       console.error("Geocoding Error for Pincode:", pincode, err);
       return null;
     }
+  },
+
+  async getDirections(origin: string, destination: string, mode: string = 'driving') {
+    const key = getApiKey();
+    if (!key) {
+      throw new Exception("Google Maps API key missing.", Exception.Type.InternalError);
+    }
+
+    // Map legacy modes to Routes API modes
+    const modeMap: Record<string, string> = {
+      'driving': 'DRIVE',
+      'walking': 'WALK',
+      'bicycling': 'BICYCLE',
+      'transit': 'TRANSIT',
+      'two_wheeler': 'TWO_WHEELER'
+    };
+
+    const travelMode = modeMap[mode] || 'DRIVE';
+
+    try {
+      // Parse lat,lng strings
+      const [originLat, originLng] = origin.split(',').map(Number);
+      const [destLat, destLng] = destination.split(',').map(Number);
+
+      const requestBody = {
+        origin: {
+          location: { latLng: { latitude: originLat, longitude: originLng } }
+        },
+        destination: {
+          location: { latLng: { latitude: destLat, longitude: destLng } }
+        },
+        travelMode: travelMode,
+        computeAlternativeRoutes: false,
+        routeModifiers: {
+          avoidTolls: false,
+          avoidHighways: false,
+          avoidFerries: false
+        },
+        languageCode: "en-US",
+        units: "METRIC"
+      };
+
+      const url = `https://routes.googleapis.com/directions/v2:computeRoutes`;
+
+      const response = await axios.post(url, requestBody, {
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Goog-Api-Key': key,
+          'X-Goog-FieldMask': 'routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline'
+        }
+      });
+
+      const route = response.data.routes?.[0];
+      if (!route) {
+        console.warn("Routes API returned no routes.");
+        return null;
+      };
+
+      // Format output to match existing frontend expectations
+      const distanceMeters = route.distanceMeters || 0;
+      // Duration is returned like "123s"
+      const durationSeconds = parseInt(route.duration?.replace('s', '') || '0', 10);
+
+      // Helper to format text
+      const formatDistance = (meters: number) => {
+        if (meters >= 1000) return `${(meters / 1000).toFixed(1)} km`;
+        return `${meters} m`;
+      };
+
+      const formatDuration = (seconds: number) => {
+        const mins = Math.round(seconds / 60);
+        if (mins >= 60) {
+          const hrs = Math.floor(mins / 60);
+          const m = mins % 60;
+          return `${hrs} hr ${m} min`;
+        }
+        return `${mins} min`;
+      };
+
+      return {
+        points: route.polyline?.encodedPolyline || "",
+        distance: formatDistance(distanceMeters),
+        distanceValue: distanceMeters,
+        duration: formatDuration(durationSeconds),
+        durationValue: durationSeconds
+      };
+    } catch (error: any) {
+      console.error("Google Routes API Error:", error.response?.data || error.message);
+      return null;
+    }
   }
 };

@@ -205,13 +205,14 @@ export const styles = StyleSheet.create({
         backgroundColor: "#F3E8FF",
     },
     productImage: {
-        width: 52,
-        height: 52,
+        width: 64,
+        height: 64,
         borderRadius: 16,
         marginRight: 14,
-        backgroundColor: "#E0F2FE",
+        backgroundColor: "#FFFFFF",
         borderWidth: 1,
-        borderColor: "#BAE6FD",
+        borderColor: "#E2E8F0",
+        resizeMode: "contain",
     },
     productImagePlaceholder: {
         width: 52,
@@ -245,6 +246,11 @@ export const styles = StyleSheet.create({
         marginTop: 6,
         gap: 8,
         flexWrap: "wrap",
+    },
+    badgeRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
     },
     ratingBadge: {
         flexDirection: "row",
@@ -415,6 +421,7 @@ export const styles = StyleSheet.create({
         marginBottom: 4,
         borderWidth: 1,
         borderColor: "#E2E8F0",
+        resizeMode: "cover",
     },
     circularPlaceholder: {
         width: 48, // Reduced from 60

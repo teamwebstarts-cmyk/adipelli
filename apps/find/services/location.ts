@@ -184,6 +184,20 @@ export class LocationService {
     }
   }
 
+  async getDirections(origin: string, destination: string, mode: 'driving' | 'walking' | 'bicycling' | 'transit' = 'driving'): Promise<{ points: string, distance: string, duration: string } | null> {
+    try {
+      const { apiWithAuth } = require("./utils");
+      console.log(`[LocationService] Fetching directions for ${mode} from ${origin} to ${destination}`);
+      const resp = await apiWithAuth.get(`${this.mountPath}/directions`, {
+        params: { origin, destination, mode }
+      });
+      return resp as any;
+    } catch (err) {
+      console.error("LocationService.getDirections error:", err);
+      return null;
+    }
+  }
+
   private clearCache() {
     const c1 = this.mfind.cache;
     c1 && typeof c1.clear === "function" && c1.clear();

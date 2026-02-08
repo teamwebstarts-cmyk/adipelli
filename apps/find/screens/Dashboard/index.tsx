@@ -58,6 +58,8 @@ import { formatDuration } from "../../utils/formatters";
 import { ICategory } from "@adipeli/shared-types/src/category";
 import { StationSuggestion } from "../../services/search";
 import { ProductStationCard } from "./ProductStationCard";
+import { Image } from "react-native";
+import { resolveImageUrl } from "../../services/utils";
 
 // Enable LayoutAnimation on Android
 if (
@@ -307,15 +309,17 @@ export default function CustomerHomeScreen() {
             location: s.location,
             distance: s._distanceText || "Nearby",
             time: formatDuration(s._durationText),
-            rating: 4.5,
-            reviews: 0,
+            rating: typeof s.rating === 'object' && s.rating?.avg ? s.rating.avg : (typeof s.rating === 'number' ? s.rating : 0),
+            reviews: typeof s.rating === 'object' && s.rating?.count ? s.rating.count : 0,
             openNow: s.status === "active",
             address: s.location?.address || (s as any).address,
             category: s.category,
             description: s.description,
             verified: s.verified,
             status: s.status,
-            categoryId: (s as any).categoryId || s.category
+            categoryId: (s as any).categoryId || s.category,
+            categories: s.categories || [],
+            image: (Array.isArray(s.photos) && s.photos.length > 0 ? s.photos[0] : (s.imageUrl || s.image))
           }));
           setStations(mapped);
         } catch (err: any) {
@@ -907,8 +911,15 @@ export default function CustomerHomeScreen() {
         {/* Top Section: Icon | Info | Actions */}
         <View style={styles.cardHeader}>
           {/* Left Icon Box */}
-          <View style={styles.iconBox}>
-            <MapPin size={28} color="#7C3AED" strokeWidth={2.5} />
+          <View style={[styles.iconBox, station.image && { padding: 0, overflow: 'hidden' }]}>
+            {station.image ? (
+              <Image
+                source={{ uri: resolveImageUrl(station.image) }}
+                style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
+              />
+            ) : (
+              <MapPin size={28} color="#7C3AED" strokeWidth={2.5} />
+            )}
           </View>
 
           {/* Middle Info */}
@@ -1131,15 +1142,17 @@ export default function CustomerHomeScreen() {
                     location: s.location,
                     distance: s._distanceText || "Nearby",
                     time: formatDuration(s._durationText),
-                    rating: 4.5,
-                    reviews: 0,
+                    rating: typeof s.rating === 'object' && s.rating?.avg ? s.rating.avg : (typeof s.rating === 'number' ? s.rating : 0),
+                    reviews: typeof s.rating === 'object' && s.rating?.count ? s.rating.count : 0,
                     openNow: s.status === "active",
                     address: s.location?.address || (s as any).address,
                     category: s.category,
                     description: s.description,
                     verified: s.verified,
                     status: s.status,
-                    categoryId: (s as any).categoryId || s.category
+                    categoryId: (s as any).categoryId || s.category,
+                    categories: s.categories || [],
+                    image: (Array.isArray(s.photos) && s.photos.length > 0 ? s.photos[0] : (s.imageUrl || s.image))
                   }));
                   setStations(mapped);
                 } catch (err) {
@@ -1170,10 +1183,14 @@ export default function CustomerHomeScreen() {
                 const filteredStations = selectedCategories.length > 0
                   ? stations.filter(station => {
                     const stationCategoryId = (station as any).categoryId;
-                    return selectedCategories.some(catId =>
-                      stationCategoryId === catId ||
-                      station.category === categories.find(c => c._id === catId)?.name
-                    );
+                    return selectedCategories.some(catId => {
+                      const catName = categories.find(c => c._id === catId)?.name;
+                      return (
+                        stationCategoryId === catId ||
+                        station.category === catName ||
+                        (station.categories && catName && station.categories.includes(catName))
+                      );
+                    });
                   })
                   : stations;
                 return selectedCategories.length > 0 && filteredStations.length > 0 ? (
@@ -1250,10 +1267,14 @@ export default function CustomerHomeScreen() {
             const filteredStations = selectedCategories.length > 0
               ? stations.filter(station => {
                 const stationCategoryId = (station as any).categoryId;
-                return selectedCategories.some(catId =>
-                  stationCategoryId === catId ||
-                  station.category === categories.find(c => c._id === catId)?.name
-                );
+                return selectedCategories.some(catId => {
+                  const catName = categories.find(c => c._id === catId)?.name;
+                  return (
+                    stationCategoryId === catId ||
+                    station.category === catName ||
+                    (station.categories && catName && station.categories.includes(catName))
+                  );
+                });
               })
               : stations;
 

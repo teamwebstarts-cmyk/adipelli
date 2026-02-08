@@ -19,6 +19,7 @@ import { Header } from "../../components/Header";
 import { styles } from "./styles";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { productService, searchService } from "../../services";
+import { resolveImageUrl } from "../../services/utils";
 
 const { width } = Dimensions.get("window");
 
@@ -57,6 +58,31 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [activeSlide, setActiveSlide] = useState(0);
+  const IMAGE_WIDTH = width - 72; // width - (marginHorizontal: 20*2) - (padding: 16*2)
+
+  // --- RENDER HELPERS ---
+  const imageUrls = React.useMemo(() => {
+    if (!product) return [];
+    let urls: string[] = [];
+    if (product.images && product.images.length > 0) {
+      urls = product.images.map((img: any) => {
+        // Safe extraction
+        let raw = typeof img === "string" ? img : img?.url;
+        // If it's still an object (no url field), ignore it
+        if (typeof raw !== 'string') return null;
+        return resolveImageUrl(raw);
+      }).filter(Boolean);
+    } else if (product.image) {
+      let raw = typeof product.image === "string" ? product.image : product.image?.url;
+      if (typeof raw === 'string') {
+        const url = resolveImageUrl(raw);
+        if (url) urls.push(url);
+      }
+    }
+    return urls;
+  }, [product]);
+
   const fetchInventoryByProduct = async (id: string) => {
     try {
       const res = await searchService.getByProductId(id);
@@ -76,11 +102,11 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
 
     const quantity = Number(chosen.quantity ?? 0);
     const thresholdLow = Number(chosen.thresholdLow ?? 5); // Default threshold is 5
-    
+
     // Check status field first, then derive from quantity and threshold
     let rawStatus = (chosen.status ?? "").toString().toUpperCase();
     let status: "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK";
-    
+
     if (rawStatus) {
       // Status field exists, use it
       status = rawStatus.includes("OUT") ? "OUT_OF_STOCK" : rawStatus.includes("LOW") ? "LOW_STOCK" : "IN_STOCK";
@@ -94,7 +120,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
         status = "IN_STOCK";
       }
     }
-    
+
     // In stock if status is IN_STOCK or LOW_STOCK
     const inStock = status === "IN_STOCK" || status === "LOW_STOCK";
 
@@ -223,7 +249,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
     return (
       <View style={styles.container}>
         <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
-        
+
         {/* Header Skeleton */}
         <LinearGradient
           colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
@@ -314,10 +340,6 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
   }
 
   // --- RENDER ---
-  const firstImageUrl = product.images && product.images.length > 0
-    ? (typeof product.images[0] === "string" ? product.images[0] : product.images[0]?.url || null)
-    : null;
-
   const stockStatus = product.stockStatus || (product.inStock ? "IN_STOCK" : "OUT_OF_STOCK");
   const isInStock = stockStatus === "IN_STOCK" || stockStatus === "LOW_STOCK";
   const isLowStock = stockStatus === "LOW_STOCK";
@@ -337,14 +359,50 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
         {/* 2. OVERLAPPING HEADER CARD */}
         <View style={styles.headerContainer}>
           {/* Image */}
+          {/* Image Carousel */}
           <View style={styles.prodImageContainer}>
-            {firstImageUrl ? (
+            {imageUrls.length > 0 ? (
               <>
-                <Image source={{ uri: firstImageUrl }} style={styles.prodImage} />
+                <ScrollView
+                  horizontal
+                  pagingEnabled
+                  showsHorizontalScrollIndicator={false}
+                  onScroll={({ nativeEvent }) => {
+                    const slide = Math.ceil(nativeEvent.contentOffset.x / nativeEvent.layoutMeasurement.width);
+                    if (slide !== activeSlide) {
+                      setActiveSlide(slide);
+                    }
+                  }}
+                  scrollEventThrottle={16}
+                  style={{ width: '100%', height: '100%' }}
+                >
+                  {imageUrls.map((url, index) => (
+                    <View key={index} style={{ width: IMAGE_WIDTH, height: '100%', alignItems: 'center', justifyContent: 'center' }}>
+                      <Image source={{ uri: url }} style={{ width: '100%', height: '100%', resizeMode: 'contain' }} />
+                    </View>
+                  ))}
+                </ScrollView>
+
                 <LinearGradient
                   colors={['transparent', 'rgba(0,0,0,0.05)']}
                   style={styles.prodImageOverlay}
+                  pointerEvents="none"
                 />
+
+                {/* Pagination Dots */}
+                {imageUrls.length > 1 && (
+                  <View style={styles.paginationContainer}>
+                    {imageUrls.map((_, index) => (
+                      <View
+                        key={index}
+                        style={[
+                          styles.paginationDot,
+                          activeSlide === index && styles.paginationDotActive
+                        ]}
+                      />
+                    ))}
+                  </View>
+                )}
               </>
             ) : (
               <View style={styles.prodImagePlaceholder}>
@@ -353,6 +411,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
                 </View>
               </View>
             )}
+
             {isInStock && !isOutOfStock && (
               <View style={[styles.stockBadgeAbsolute, isLowStock && styles.stockBadgeAbsoluteLow]}>
                 <View style={isLowStock ? styles.stockDotYellow : styles.stockDotGreen} />
@@ -369,11 +428,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
               <Package size={10} color="#7C3AED" />
               <Text style={styles.categoryTagText}>{product.category || "General"}</Text>
             </View>
-            <View style={styles.ratingBadge}>
-              <Ionicons name="star" size={14} color="#F59E0B" />
-              <Text style={styles.ratingText}>{product.rating?.toFixed(1) || "4.5"}</Text>
-              <Text style={styles.ratingCount}>({product.reviews || 0})</Text>
-            </View>
+            {/* Rating removed as per request */}
           </View>
 
           <Text style={styles.title}>{product.name}</Text>

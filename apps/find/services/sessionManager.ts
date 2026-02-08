@@ -1,8 +1,14 @@
 import { Platform } from "react-native";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { logger } from "../utils/logger";
+import { User } from "./user";
+import { Session as SessionApi } from "./session";
 
 const AUTHINFO_KEY = 'authInfo';
+
+// Instantiate services locally to avoid circular dependency with index.ts
+const userService = new User("users");
+const sessionService = new SessionApi("session");
 
 // Storage abstraction for React Native compatibility
 const storage = {
@@ -137,9 +143,6 @@ class Session {
             // Validate session with server by making a lightweight API call
             // We'll use the user service to get current user, which validates the token
             try {
-                // Import userService dynamically to avoid circular dependencies
-                const { userService } = await import('./index');
-
                 // Try to fetch current user by ID - this validates the session
                 const currentUser = await userService.get(user._id);
 
@@ -201,8 +204,6 @@ class Session {
     async start(authToken: string, force: boolean = false) {
         logger.info(`[Session] Starting session`, { force });
         try {
-            // Dynamic import to avoid circular dependency
-            const { sessionService } = await import('./index');
             const { token, user } = await sessionService.add(authToken, force);
             await AsyncStorage.setItem(AUTHINFO_KEY, JSON.stringify({ token, user }));
             // Clear cache when session starts
@@ -220,7 +221,6 @@ class Session {
             if (!force && status === 409 && code === 'SESSION_CONFLICT') {
                 logger.warn('[Session] Session conflict detected, retrying with force=true');
                 try {
-                    const { sessionService } = await import('./index');
                     const { token, user } = await sessionService.add(authToken, true);
                     await AsyncStorage.setItem(AUTHINFO_KEY, JSON.stringify({ token, user }));
                     this.clearSessionCache();
@@ -251,8 +251,6 @@ class Session {
         try {
             if (authInfo) {
                 try {
-                    // Dynamic import to avoid circular dependency
-                    const { sessionService } = await import('./index');
                     await sessionService.remove();
                     logger.info('[Session] Session removed from server');
                 } catch (error: any) {

@@ -185,6 +185,13 @@ const SignIn = () => {
       user = authResponse.user;
       console.log("This is the user", user)
 
+      // Strict Role Check: Only Allow Customers
+      if (user.role !== UserRole.CUSTOMER) {
+        showFeedback('error', 'Access Denied: Only customers can log in to this application.');
+        setIsLoading(false);
+        return;
+      }
+
       if (!authToken) {
         throw new Error('Failed to get authToken');
       }

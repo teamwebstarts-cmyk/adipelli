@@ -170,7 +170,7 @@ export const getSuggestions = async (req: Request) => {
     });
 
     let products = await Product.find({ $and: andQuery })
-      .select("_id name category brand images")
+      .select("_id name category brand images sizeOrVariant")
       .limit(30)
       .lean();
 
@@ -178,7 +178,7 @@ export const getSuggestions = async (req: Request) => {
       products = await Product.find({
         $or: regexTerms.map(r => ({ name: { $regex: r } }))
       })
-        .select("_id name category brand images")
+        .select("_id name category brand images sizeOrVariant")
         .limit(20)
         .lean();
     }
@@ -266,6 +266,8 @@ export const getSuggestions = async (req: Request) => {
         id: p._id,
         name: p.name,
         category: p.category,
+        brand: p.brand,
+        variant: p.sizeOrVariant && p.sizeOrVariant.length > 0 ? p.sizeOrVariant[0] : null,
         image: p.images?.[0] || null
       }));
 

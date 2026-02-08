@@ -102,7 +102,7 @@ const Dashboard: React.FC = () => {
     },
     {
       title: 'Active Stores',
-      value: ((stats?.totalStores || 0) - (stats?.pendingStores || 0)).toLocaleString(),
+      value: (stats?.stores?.filter((s: any) => (s.status === 'active' || s.status === 'ACTIVE') && s.verified)?.length || 0).toLocaleString(),
       change: 'Approved',
       isPositive: true,
       icon: ShoppingBag,

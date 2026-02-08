@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { campaignService } from '../../services/campaign';
 import { categoryService } from '../../services/category';
-import { storeService } from '../../services/store';
+
 import type { IAdCampaign, IBannerConfig } from '@adipeli/shared-types/src/adCampaign';
 import { AUDIENCE, type AdCampaignStatus } from '@adipeli/shared-types/src/adCampaign';
 import toast from 'react-hot-toast';
@@ -140,24 +140,23 @@ const CampaignForm: React.FC = () => {
     const loadCategories = async () => {
         try {
             // Load Product Categories
-            const categories = await categoryService.getAll();
-            if (Array.isArray(categories)) {
-                setAvailableCategories(categories.map((c: any) => ({ value: c.name, label: c.name.replace(/_/g, ' ') })));
+            const productCats = await categoryService.find({ type: 'product' });
+            if (Array.isArray(productCats)) {
+                setAvailableCategories(productCats.map((c: any) => ({ value: c.name, label: c.name.replace(/_/g, ' ') })));
             } else {
                 setAvailableCategories([]);
             }
 
             // Load Store Categories
-            const { categories: sCats } = await storeService.getStoreCategories();
-            if (Array.isArray(sCats)) {
-                setStoreCategories(sCats.map((c: any) => ({ value: c, label: c })));
+            const storeCats = await categoryService.find({ type: 'store' });
+            if (Array.isArray(storeCats)) {
+                setStoreCategories(storeCats.map((c: any) => ({ value: c.name, label: c.name.replace(/_/g, ' ') })));
             } else {
                 setStoreCategories([]);
             }
 
         } catch (error) {
             console.error('Failed to load categories', error);
-            // setAvailableCategories([]); // Don't wipe both if one fails
         }
     };
 
@@ -326,9 +325,7 @@ const CampaignForm: React.FC = () => {
 
         if (step === 0) { // Details
             if (!form.name?.trim()) newErrors.name = 'Campaign Name is required';
-            if (form.conversionUrl && !/^https?:\/\/.+/.test(form.conversionUrl)) {
-                newErrors.conversionUrl = 'Must be a valid URL (starting with http:// or https://)';
-            }
+
             if (!form.startAt) newErrors.startAt = 'Start Date is required';
             if (!form.endAt) newErrors.endAt = 'End Date is required';
 
@@ -448,17 +445,7 @@ const CampaignForm: React.FC = () => {
                                     error={errors.name}
                                 />
                             </div>
-                            <div className={styles.col}>
-                                <Input
-                                    label="Conversion URL"
-                                    name="conversionUrl"
-                                    value={form.conversionUrl || ''}
-                                    onChange={handleChange}
-                                    placeholder="https://"
-                                    fullWidth
-                                    error={errors.conversionUrl}
-                                />
-                            </div>
+
                         </div>
 
                         <div className={styles.row}>
@@ -605,32 +592,29 @@ const CampaignForm: React.FC = () => {
                                 </div>
                                 
                                 {estimatedAudienceCount !== null && (
-                                    <div style={{ marginTop: '20px', padding: '15px', backgroundColor: '#eef2ff', borderRadius: '8px', border: '1px solid #c7d2fe' }}>
-                                        <h4 style={{ margin: 0, color: '#4f46e5', marginBottom: '8px' }}>
-                                            Estimated Audience
-                                        </h4>
-                                        <div style={{ display: 'flex', gap: '20px' }}>
-                                             {(form.target?.audience as any)?.some((a: string) => a.toLowerCase().includes('owner')) && (
-                                                 <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                                     <span style={{ fontWeight: 'bold', fontSize: '1.25rem', color: '#312e81' }}>
-                                                         {(estimatedAudienceCount as any).owners?.toLocaleString() || 0}
-                                                     </span>
-                                                     <span style={{ fontSize: '0.875rem', color: '#6366f1' }}>Owners</span>
-                                                 </div>
-                                             )}
-                                             
-                                             {(form.target?.audience as any)?.some((a: string) => a.toLowerCase().includes('customer')) && (
-                                                 <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                                     <span style={{ fontWeight: 'bold', fontSize: '1.25rem', color: '#312e81' }}>
-                                                         {(estimatedAudienceCount as any).customers?.toLocaleString() || 0}
-                                                     </span>
-                                                     <span style={{ fontSize: '0.875rem', color: '#6366f1' }}>Customers</span>
-                                                 </div>
-                                             )}
+                                    <div className={styles.row} style={{ marginTop: '20px', padding: '15px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                                        <div style={{ display: 'flex', width: '100%', justifyContent: 'space-around', alignItems: 'center' }}>
+                                            <div style={{ textAlign: 'center' }}>
+                                                <div style={{ fontSize: '24px', fontWeight: 'bold', color: '#4F46E5' }}>{(estimatedAudienceCount as any).total?.toLocaleString() || 0}</div>
+                                                <div style={{ fontSize: '12px', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Estimated Reach</div>
+                                            </div>
+                                            
+                                            {/* @ts-ignore */}
+                                            {((form.target?.audience as any)?.includes('owners') || (form.target?.audience as any)?.includes('both') || (form.target?.audience as any)?.some((a:string) => a.toLowerCase().includes('owner'))) && (
+                                                <div style={{ textAlign: 'center' }}>
+                                                    <div style={{ fontSize: '18px', fontWeight: '600', color: '#0f172a' }}>{(estimatedAudienceCount as any).owners?.toLocaleString() || 0}</div>
+                                                    <div style={{ fontSize: '12px', color: '#64748b' }}>Store Owners</div>
+                                                </div>
+                                            )}
+                                            
+                                            {/* @ts-ignore */}
+                                            {((form.target?.audience as any)?.includes('customers') || (form.target?.audience as any)?.includes('both') || (form.target?.audience as any)?.some((a:string) => a.toLowerCase().includes('customer'))) && (
+                                                <div style={{ textAlign: 'center' }}>
+                                                    <div style={{ fontSize: '18px', fontWeight: '600', color: '#0f172a' }}>{(estimatedAudienceCount as any).customers?.toLocaleString() || 0}</div>
+                                                    <div style={{ fontSize: '12px', color: '#64748b' }}>Customers</div>
+                                                </div>
+                                            )}
                                         </div>
-                                        <p style={{ margin: '10px 0 0', fontSize: '0.75rem', color: '#818cf8', fontStyle: 'italic' }}>
-                                            Based on selected location(s).
-                                        </p>
                                     </div>
                                 )}
                             </div>
@@ -674,9 +658,7 @@ const CampaignForm: React.FC = () => {
                         <div className={styles.previewRow}>
                             <strong>Duration:</strong> <span>{form.startAt ? new Date(form.startAt).toLocaleDateString() : '-'} to {form.endAt ? new Date(form.endAt).toLocaleDateString() : '-'}</span>
                         </div>
-                        <div className={styles.previewRow}>
-                            <strong>Conversion URL:</strong> <span>{form.conversionUrl || 'N/A'}</span>
-                        </div>
+
 
                          <div className={styles.previewGroup}>
                             <strong>Audience:</strong>

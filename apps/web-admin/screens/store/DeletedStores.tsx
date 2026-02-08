@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { formatDate } from '../../utils/date';
 import { Pagination } from '../../components/common/Pagination';
+
 import SectionHeader from '../../components/Header/SectionHeader';
 import { Card } from '../../components/common/Card';
 import { Table, type Column } from '../../components/common/Table';
@@ -42,16 +44,7 @@ const DeletedStores: React.FC = () => {
     }
   };
 
-  const formatDate = (dateString: Date | string) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  };
+
 
   const columns: Column<IDeletedStorePopulated>[] = [
     {

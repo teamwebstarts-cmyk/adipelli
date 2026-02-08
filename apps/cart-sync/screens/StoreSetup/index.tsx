@@ -11,6 +11,7 @@ import {
   Alert,
   Modal,
   StatusBar,
+  KeyboardAvoidingView,
 } from "react-native";
 // import { Camera, MapPin, Upload, CheckCircle, Clock, ChevronRight, Store, FileText } from 'lucide-react';
 import {
@@ -41,7 +42,8 @@ import { storeService, uploadService, userService, categoryService } from "../..
 import { useAuth } from "../../hooks/useAuth";
 import { useEffect } from "react";
 import { pickImage, pickMultipleImages, pickDocument, validateFileSize } from "../../utils/imagePickerHelper";
-import { getCurrentLocation, geocodeAddress, reverseGeocode, reverseGeocodeStructured } from "../../utils/locationHelper";
+import { getCurrentLocation, reverseGeocode, reverseGeocodeStructured } from "../../utils/locationHelper";
+import MapView, { Marker, PROVIDER_GOOGLE, PROVIDER_DEFAULT } from "react-native-maps";
 import { LocationPicker } from "../../components/LocationPicker";
 import { StoreSetupSkeleton } from "../../components/SkeletonLoader";
 import { useSmoothLoader } from "../../hooks/useSmoothLoader";
@@ -500,53 +502,37 @@ const StoreSetupWizard = () => {
   };
 
   const handleLocationSelect = async (latitude: number, longitude: number, address?: string) => {
-    updateField("latitude", latitude.toString());
-    updateField("longitude", longitude.toString());
-    
-    // Get structured address components from reverse geocoding
+    // Get structured address components from reverse geocoding so we can fill any selected location
     const addressData = await reverseGeocodeStructured(latitude, longitude);
-    if (addressData) {
-      // Populate address fields from location data
-      if (addressData.street || addressData.streetNumber) {
-        const addressLine1 = [addressData.streetNumber, addressData.street].filter(Boolean).join(' ');
-        updateField("addressLine1", addressLine1);
-      }
-      if (addressData.city) {
-        updateField("city", addressData.city);
-      }
-      if (addressData.region) {
-        updateField("state", addressData.region);
-      }
-      if (addressData.postalCode) {
-        updateField("zipCode", addressData.postalCode);
-      }
-    } else if (address) {
-      // Fallback to provided address string if structured geocoding fails
-      updateField("addressLine1", address);
+    const addressLine1FromData =
+      addressData?.street || addressData?.streetNumber
+        ? [addressData.streetNumber, addressData.street].filter(Boolean).join(' ')
+        : undefined;
+
+    const updated: FormData = {
+      ...formData,
+      latitude: latitude.toString(),
+      longitude: longitude.toString(),
+      ...(addressData
+        ? {
+            addressLine1: addressLine1FromData || formData.addressLine1,
+            city: addressData.city ?? formData.city,
+            state: addressData.region ?? formData.state,
+            zipCode: addressData.postalCode ?? formData.zipCode,
+          }
+        : address
+          ? { addressLine1: address }
+          : {}),
+    };
+
+    setFormData(updated);
+    try {
+      await AsyncStorage.setItem(STORE_SETUP_STORAGE_KEY, JSON.stringify(updated));
+    } catch (err) {
+      console.error('Error saving form data after location select:', err);
     }
-    
     setShowLocationPicker(false);
-    // Clear flag after closing picker
     isLocationPickerOpen.current = false;
-    
-    // Save updated state
-    setFormData((prev) => {
-      const updated = {
-        ...prev,
-        latitude: latitude.toString(),
-        longitude: longitude.toString(),
-        ...(addressData ? {
-          addressLine1: addressData.street || addressData.streetNumber 
-            ? [addressData.streetNumber, addressData.street].filter(Boolean).join(' ') 
-            : prev.addressLine1,
-          city: addressData.city || prev.city,
-          state: addressData.region || prev.state,
-          zipCode: addressData.postalCode || prev.zipCode,
-        } : address ? { addressLine1: address } : {}),
-      };
-      AsyncStorage.setItem(STORE_SETUP_STORAGE_KEY, JSON.stringify(updated)).catch(console.error);
-      return updated;
-    });
   };
 
   const handleUseCurrentLocation = async () => {
@@ -579,51 +565,6 @@ const StoreSetupWizard = () => {
           const address = await reverseGeocode(location.latitude, location.longitude);
           if (address) {
             updateField("addressLine1", address);
-          }
-        }
-      }
-    } catch (error) {
-      const errorMessage = handleError(error, 'StoreSetup');
-      feedback.error(errorMessage);
-    } finally {
-      setIsGettingLocation(false);
-    }
-  };
-
-  const handleGeocodeAddress = async () => {
-    if (!formData.addressLine1.trim()) {
-      Alert.alert("No Address", "Please enter an address first.");
-      return;
-    }
-
-    setIsGettingLocation(true);
-    try {
-      // Combine address fields for geocoding
-      const fullAddress = [
-        formData.addressLine1,
-        formData.addressLine2,
-        formData.city,
-        formData.state,
-        formData.zipCode
-      ].filter(Boolean).join(", ");
-      
-      const location = await geocodeAddress(fullAddress);
-      if (location && location.latitude && location.longitude) {
-        updateField("latitude", location.latitude.toString());
-        updateField("longitude", location.longitude.toString());
-        
-        // Get structured address components from reverse geocoding to populate missing fields
-        const addressData = await reverseGeocodeStructured(location.latitude, location.longitude);
-        if (addressData) {
-          // Only update fields that are empty or if we got better data
-          if (addressData.city && !formData.city) {
-            updateField("city", addressData.city);
-          }
-          if (addressData.region && !formData.state) {
-            updateField("state", addressData.region);
-          }
-          if (addressData.postalCode && !formData.zipCode) {
-            updateField("zipCode", addressData.postalCode);
           }
         }
       }
@@ -981,7 +922,7 @@ const StoreSetupWizard = () => {
         )}
         {!formData.state && (
           <Text style={styles.helperText}>
-            Tip: State will be auto-filled when you use "Use Current Location" or select a location on the map
+            Tip: State will be auto-filled when you use "Use Current Location" or set a location on the map
           </Text>
         )}
       </View>
@@ -991,15 +932,33 @@ const StoreSetupWizard = () => {
           style={styles.mapPlaceholder}
           onPress={handleOpenLocationPicker}
           disabled={isGettingLocation}
+          activeOpacity={1}
         >
-          {isGettingLocation ? (
-            <ActivityIndicator size="small" color="#7C3AED" />
-          ) : (
-            <>
-              <MapPin size={24} color="#7C3AED" style={styles.mapIcon} />
-              <Text style={styles.mapText}>Tap to set location on map</Text>
-            </>
-          )}
+          <MapView
+            style={styles.embeddedMap}
+            provider={Platform.OS === "android" ? PROVIDER_GOOGLE : PROVIDER_DEFAULT}
+            initialRegion={{
+              latitude: formData.latitude ? parseFloat(formData.latitude) : 28.6139,
+              longitude: formData.longitude ? parseFloat(formData.longitude) : 77.209,
+              latitudeDelta: 0.015,
+              longitudeDelta: 0.0121,
+            }}
+            scrollEnabled={false}
+            zoomEnabled={false}
+            pitchEnabled={false}
+            rotateEnabled={false}
+            pointerEvents="none"
+          >
+            {formData.latitude && formData.longitude && (
+              <Marker
+                coordinate={{
+                  latitude: parseFloat(formData.latitude),
+                  longitude: parseFloat(formData.longitude),
+                }}
+                pinColor="#7C3AED"
+              />
+            )}
+          </MapView>
         </TouchableOpacity>
         <View style={styles.locationButtons}>
           <TouchableOpacity
@@ -1012,11 +971,11 @@ const StoreSetupWizard = () => {
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.locationButton}
-            onPress={handleGeocodeAddress}
-            disabled={isGettingLocation || !formData.addressLine1.trim()}
+            onPress={handleOpenLocationPicker}
+            disabled={isGettingLocation}
           >
             <MapPin size={16} color="#7C3AED" />
-            <Text style={styles.locationButtonText}>Get from Address</Text>
+            <Text style={styles.locationButtonText}>Set location on map</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -1725,18 +1684,24 @@ const StoreSetupWizard = () => {
 
       <ProgressBar />
 
-      <ScrollView
-        style={styles.scrollView}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
+      <KeyboardAvoidingView
+        style={styles.keyboardAvoid}
+        behavior="padding"
+        keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
       >
-        {currentStep === 1 && Step1}
-        {currentStep === 2 && Step2}
-        {currentStep === 3 && <Step3 />}
-        {currentStep === 4 && <Step4 />}
-      </ScrollView>
+        <ScrollView
+          style={styles.scrollView}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.scrollViewContent}
+        >
+          {currentStep === 1 && Step1}
+          {currentStep === 2 && Step2}
+          {currentStep === 3 && <Step3 />}
+          {currentStep === 4 && <Step4 />}
+        </ScrollView>
 
-      <View style={styles.buttonContainer}>
+        <View style={styles.buttonContainer}>
         {currentStep > 1 && (
           <TouchableOpacity style={styles.backButton} onPress={prevStep}>
             <Text style={styles.backButtonText}>Back</Text>
@@ -1762,7 +1727,8 @@ const StoreSetupWizard = () => {
             </>
           )}
         </TouchableOpacity>
-      </View>
+        </View>
+      </KeyboardAvoidingView>
 
       <LocationPicker
         visible={showLocationPicker}

@@ -69,8 +69,6 @@ export const ProductForm: React.FC<ProductFormProps> = ({
         };
         fetchCategories();
     }, []);
-
-    // Cleanup previews
     useEffect(() => {
         return () => {
             productImages.forEach(img => {

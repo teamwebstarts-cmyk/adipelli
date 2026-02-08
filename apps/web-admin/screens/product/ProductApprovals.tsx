@@ -21,6 +21,7 @@ const ProductApprovals: React.FC = () => {
     const [selectedProduct, setSelectedProduct] = useState<IProduct | null>(null);
     const [pageSize, setPageSize] = useState(10);
     const [currentPage, setCurrentPage] = useState(1);
+    const [activeImageIndex, setActiveImageIndex] = useState(0);
 
     useEffect(() => {
         fetchPendingProducts();
@@ -152,7 +153,7 @@ const ProductApprovals: React.FC = () => {
                 <Table
                     data={paginated}
                     columns={columns}
-                    onRowClick={(product) => setSelectedProduct(product)}
+                    onRowClick={(product) => { setSelectedProduct(product); setActiveImageIndex(0); }}
                     isLoading={false}
                 />
                 <Pagination
@@ -174,13 +175,44 @@ const ProductApprovals: React.FC = () => {
                 {selectedProduct && (
                     <div className={styles.modalContainer}>
                         <div className={styles.modalHeader}>
-                            {selectedProduct.images?.[0] ? (
-                                <img src={selectedProduct.images[0]} alt="" className={styles.modalImage} />
-                            ) : (
-                                <div className={styles.modalImage} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f1f5f9', color: '#94a3b8', minWidth: '100px', height: '100px' }}>
-                                    <Package size={48} />
-                                </div>
-                            )}
+                            <div className={styles.imageGallery}>
+                                {selectedProduct.images && selectedProduct.images.length > 0 ? (
+                                    <>
+                                        <div className={styles.mainImageContainer}>
+                                            <img 
+                                                src={selectedProduct.images[activeImageIndex]} 
+                                                alt={selectedProduct.name} 
+                                                className={styles.modalImage} 
+                                            />
+                                        </div>
+                                        {selectedProduct.images.length > 1 && (
+                                            <div className={styles.thumbnailContainer} style={{ display: 'flex', gap: '8px', marginTop: '8px', overflowX: 'auto', paddingBottom: '4px' }}>
+                                                {selectedProduct.images.map((img, index) => (
+                                                    <img 
+                                                        key={index}
+                                                        src={img}
+                                                        alt=""
+                                                        onClick={() => setActiveImageIndex(index)}
+                                                        style={{ 
+                                                            width: '60px', 
+                                                            height: '60px', 
+                                                            objectFit: 'cover', 
+                                                            borderRadius: '4px', 
+                                                            cursor: 'pointer',
+                                                            border: activeImageIndex === index ? '2px solid var(--primary-accent)' : '1px solid #e5e7eb',
+                                                            opacity: activeImageIndex === index ? 1 : 0.7
+                                                        }}
+                                                    />
+                                                ))}
+                                            </div>
+                                        )}
+                                    </>
+                                ) : (
+                                    <div className={styles.modalImage} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f1f5f9', color: '#94a3b8', minWidth: '100px', height: '100px' }}>
+                                        <Package size={48} />
+                                    </div>
+                                )}
+                            </div>
                             <div>
                                 <h3 className={styles.modalTitle}>{selectedProduct.name}</h3>
                                 <Badge variant="warning">Pending Approval</Badge>

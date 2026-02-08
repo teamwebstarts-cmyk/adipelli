@@ -36,13 +36,8 @@
 .logoIcon {
     width: 64px;
     height: 64px;
-    background: linear-gradient(135deg, #6366F1 0%, #4F46E5 100%);
-    border-radius: 16px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    object-fit: contain;
     margin-bottom: 0.5rem;
-    box-shadow: 0 10px 20px -5px rgba(99, 102, 241, 0.4);
 }
 
 .title {

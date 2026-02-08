@@ -1,8 +1,12 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { AppState, AppStateStatus } from 'react-native';
 import { session } from '../services/utils';
+import { registerRefreshAuth } from '../utils/authRefreshRegistry';
 import { IUser, UserRole } from '@adipeli/shared-types/src/user';
 import { storeService, userService } from '../services';
 import { IStore } from '@adipeli/shared-types/src/store';
+
+const STORE_PENDING_POLL_INTERVAL_MS = 3000; // Poll every 3 seconds when store is pending approval
 
 export interface AuthInfo {
   user: IUser | null;
@@ -14,16 +18,21 @@ export interface AuthInfo {
 
 /**
  * Hook to get current authenticated user and their store
+ * When store is pending admin approval, polls every few seconds for real-time updates
  */
 export function useAuth(): AuthInfo {
   const [user, setUser] = useState<IUser | null>(null);
   const [store, setStore] = useState<IStore | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const lastAppStateRef = useRef<AppStateStatus>('active');
 
-  const loadAuthInfo = useCallback(async () => {
+  const loadAuthInfo = useCallback(async (showLoading = true) => {
     try {
-      setIsLoading(true);
+      if (showLoading) {
+        setIsLoading(true);
+      }
       setError(null);
 
       // Get current user from session
@@ -47,27 +56,30 @@ export function useAuth(): AuthInfo {
 
       const userId = String((userToUse || currentUser)._id);
 
+      // Invalidate store cache to ensure we get latest verification status
+      storeService.invalidateCache();
+
       // Get store for this user
       try {
-        let store: IStore | null = null;
+        let storeData: IStore | null = null;
         
         if (currentUser.role === UserRole.OWNER) {
           // Owner: find store by ownerId
           const stores = await storeService.find({ ownerId: userId });
           if (stores && stores.length > 0) {
-            store = stores[0];
+            storeData = stores[0];
           }
         } else if (currentUser.role === UserRole.STORE_MANAGER) {
           // Store Manager: find store where user is in storeManagers array
           const allStores = await storeService.find();
-          store = allStores.find((s: IStore) => 
+          storeData = allStores.find((s: IStore) => 
             s.storeManagers && s.storeManagers.some((managerId: any) => 
               managerId.toString() === userId
             )
           ) || null;
         }
         
-        setStore(store);
+        setStore(storeData);
       } catch (storeErr: any) {
         console.warn('[useAuth] Error fetching store:', storeErr);
         setStore(null);
@@ -83,11 +95,54 @@ export function useAuth(): AuthInfo {
     }
   }, []);
 
+  // Initial load
   useEffect(() => {
     loadAuthInfo();
   }, [loadAuthInfo]);
 
-  return { user, store, isLoading, error, refreshAuthInfo: loadAuthInfo };
+  // Register refresh callback so notification handlers can trigger auth refresh (e.g. store_approved)
+  useEffect(() => {
+    const unregister = registerRefreshAuth(() => loadAuthInfo(true));
+    return unregister;
+  }, [loadAuthInfo]);
+
+  // Poll for store verification status when store is pending admin approval
+  useEffect(() => {
+    if (!store || store.verified) {
+      if (pollIntervalRef.current) {
+        clearInterval(pollIntervalRef.current);
+        pollIntervalRef.current = null;
+      }
+      return;
+    }
+
+    // Store exists but not verified - poll for updates
+    const poll = () => loadAuthInfo(false);
+    pollIntervalRef.current = setInterval(poll, STORE_PENDING_POLL_INTERVAL_MS);
+
+    return () => {
+      if (pollIntervalRef.current) {
+        clearInterval(pollIntervalRef.current);
+        pollIntervalRef.current = null;
+      }
+    };
+  }, [store?._id, store?.verified, loadAuthInfo]);
+
+  // Pause polling when app is in background to save battery/network
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (nextState: AppStateStatus) => {
+      if (nextState === 'active' && lastAppStateRef.current !== 'active') {
+        // App came to foreground - refresh immediately and let poll resume
+        if (store && !store.verified) {
+          loadAuthInfo(false);
+        }
+      }
+      lastAppStateRef.current = nextState;
+    });
+    return () => sub.remove();
+  }, [store?.verified, loadAuthInfo]);
+
+  return { user, store, isLoading, error, refreshAuthInfo: () => loadAuthInfo(true) };
 }
 
 /**

@@ -465,9 +465,11 @@ const SignIn = () => {
             <StaticDecoration />
             <View style={styles.headerContent}>
               <View style={styles.logoCircle}>
-                <View style={styles.logoInner}>
-                  <Ionicons name="flash" size={40} color="#8B5CF6" />
-                </View>
+                <Image
+                  source={require("../../../assets/cart-sync.png")}
+                  style={styles.logoImage}
+                  resizeMode="contain"
+                />
               </View>
               <Text style={styles.headerTitle}>Welcome!</Text>
               <Text style={styles.headerSubtitle}>Sign in to continue</Text>

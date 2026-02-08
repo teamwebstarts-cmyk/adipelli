@@ -1,14 +1,15 @@
 import React, { useEffect, useState } from 'react';
+import { formatDate } from '../../utils/date';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { campaignService } from '../../services/campaign';
 import { categoryService } from '../../services/category';
-import { storeService } from '../../services/store';
+
 import type { IAdCampaign, IBannerConfig } from '@adipeli/shared-types/src/adCampaign';
 import { AUDIENCE, type AdCampaignStatus } from '@adipeli/shared-types/src/adCampaign';
 import toast from 'react-hot-toast';
 import styles from './CreateCampaign.module.css';
 import { session } from '../../services/sessionManager';
-import { uploadService } from '../../services/upload';
+
 
 // Shared Components
 import SectionHeader from '../../components/Header/SectionHeader';
@@ -72,6 +73,36 @@ const CreateCampaign: React.FC = () => {
     const [currentStep, setCurrentStep] = useState(0);
     const [errors, setErrors] = useState<Record<string, string>>({});
 
+    // Audience Estimate State
+    const [estimatedAudience, setEstimatedAudience] = useState<{ owners: number; customers: number; total: number } | null>(null);
+
+    useEffect(() => {
+        const regions = form.target?.regions || [];
+        const audience = form.target?.audience || [];
+
+        if (regions.length > 0 && audience.length > 0) {
+            const fetchEstimate = async () => {
+                try {
+                    const estimate = await campaignService.estimateAudience({
+                        regions,
+                        audience
+                    });
+                     // @ts-ignore
+                    setEstimatedAudience(estimate);
+                } catch (error) {
+                    console.error("Failed to estimate audience", error);
+                    setEstimatedAudience(null);
+                }
+            };
+            const debounceTimer = setTimeout(() => {
+                fetchEstimate();
+            }, 500);
+            return () => clearTimeout(debounceTimer);
+        } else {
+             setEstimatedAudience(null);
+        }
+    }, [form.target?.regions, form.target?.audience]);
+
     useEffect(() => {
         if (isEdit && id) {
             loadCampaign(id);
@@ -113,22 +144,23 @@ const CreateCampaign: React.FC = () => {
     const loadCategories = async () => {
         try {
             // Load Product Categories
-            const response = await categoryService.find();
+            const pResponse = await categoryService.find({ type: 'product' });
+            // Handle array response
+            const pCategories = Array.isArray(pResponse) ? pResponse : (pResponse as any).data || [];
             
-            // Handle both array and paginated response { data: [...] }
-            const categories = Array.isArray(response) ? response : (response as any).data || (response as any).categories || [];
-            
-            if (Array.isArray(categories)) {
-                setAvailableCategories(categories.map((c: any) => ({ value: c.name, label: c.name.replace(/_/g, ' ') })));
+            if (Array.isArray(pCategories)) {
+                setAvailableCategories(pCategories.map((c: any) => ({ value: c.name, label: c.name.replace(/_/g, ' ') })));
             } else {
                 setAvailableCategories([]);
             }
 
             // Load Store Categories
-            const { categories: sCats } = await storeService.getStoreCategories();
+            const sResponse = await categoryService.find({ type: 'store' });
+            // Handle array response
+            const sCategories = Array.isArray(sResponse) ? sResponse : (sResponse as any).data || [];
 
-            if (Array.isArray(sCats)) {
-                setStoreCategories(sCats.map((c: any) => ({ value: c, label: c })));
+            if (Array.isArray(sCategories)) {
+                setStoreCategories(sCategories.map((c: any) => ({ value: c.name, label: c.name })));
             } else {
                 setStoreCategories([]);
             }
@@ -297,9 +329,7 @@ const CreateCampaign: React.FC = () => {
 
         if (step === 0) { // Details
             if (!form.name?.trim()) newErrors.name = 'Campaign Name is required';
-            if (form.conversionUrl && !/^https?:\/\/.+/.test(form.conversionUrl)) {
-                newErrors.conversionUrl = 'Must be a valid URL (starting with http:// or https://)';
-            }
+
             if (!form.startAt) newErrors.startAt = 'Start Date is required';
             if (!form.endAt) newErrors.endAt = 'End Date is required';
 
@@ -414,15 +444,7 @@ const CreateCampaign: React.FC = () => {
                                 />
                             </div>
                             <div className={styles.col}>
-                                <Input
-                                    label="Conversion URL"
-                                    name="conversionUrl"
-                                    value={form.conversionUrl || ''}
-                                    onChange={handleChange}
-                                    placeholder="https://"
-                                    fullWidth
-                                    error={errors.conversionUrl}
-                                />
+                                {/* Conversion URL removed */}
                             </div>
                         </div>
 
@@ -582,6 +604,30 @@ const CreateCampaign: React.FC = () => {
                                 </div>
                             </div>
                         </div>
+                        {estimatedAudience && (
+                            <div className={styles.row} style={{ marginTop: '20px', padding: '15px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                                <div style={{ display: 'flex', width: '100%', justifyContent: 'space-around', alignItems: 'center' }}>
+                                    <div style={{ textAlign: 'center' }}>
+                                        <div style={{ fontSize: '24px', fontWeight: 'bold', color: '#4F46E5' }}>{estimatedAudience.total.toLocaleString()}</div>
+                                        <div style={{ fontSize: '12px', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Estimated Reach</div>
+                                    </div>
+                                    {/* @ts-ignore */}
+                                    {(form.target?.audience?.includes('owners') || form.target?.audience?.includes('both')) && (
+                                        <div style={{ textAlign: 'center' }}>
+                                            <div style={{ fontSize: '18px', fontWeight: '600', color: '#0f172a' }}>{estimatedAudience.owners.toLocaleString()}</div>
+                                            <div style={{ fontSize: '12px', color: '#64748b' }}>Store Owners</div>
+                                        </div>
+                                    )}
+                                    {/* @ts-ignore */}
+                                    {(form.target?.audience?.includes('customers') || form.target?.audience?.includes('both')) && (
+                                        <div style={{ textAlign: 'center' }}>
+                                            <div style={{ fontSize: '18px', fontWeight: '600', color: '#0f172a' }}>{estimatedAudience.customers.toLocaleString()}</div>
+                                            <div style={{ fontSize: '12px', color: '#64748b' }}>Customers</div>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        )}
                     </div>
                 );
              case 2: // Banner Design
@@ -620,11 +666,9 @@ const CreateCampaign: React.FC = () => {
                             <strong>Name:</strong> <span>{form.name}</span>
                         </div>
                         <div className={styles.previewRow}>
-                            <strong>Duration:</strong> <span>{form.startAt ? new Date(form.startAt).toLocaleDateString() : '-'} to {form.endAt ? new Date(form.endAt).toLocaleDateString() : '-'}</span>
+                            <strong>Duration:</strong> <span>{formatDate(form.startAt)} to {formatDate(form.endAt)}</span>
                         </div>
-                        <div className={styles.previewRow}>
-                            <strong>Conversion URL:</strong> <span>{form.conversionUrl || 'N/A'}</span>
-                        </div>
+
 
                          <div className={styles.previewGroup}>
                             <strong>Audience:</strong>

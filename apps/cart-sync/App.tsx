@@ -20,6 +20,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { AppSkeleton } from "./components/SkeletonLoader";
 import { useSmoothLoader } from "./hooks/useSmoothLoader";
 import { pushNotificationService } from "./services/pushNotification";
+import { triggerAuthRefresh } from "./utils/authRefreshRegistry";
 
 // Suppress navigation-related error messages in LogBox
 // These errors are handled gracefully and don't need to be shown to users
@@ -120,13 +121,20 @@ function AppContent() {
       // When notification is received (app in foreground)
       (notification) => {
         console.log('[App] Notification received:', notification.request.content.title);
-        // You can show a toast or update UI here if needed
+        const data = notification.request.content.data as Record<string, string> | undefined;
+        // Refresh auth/store when store is approved - updates UI in real-time
+        if (data?.type === 'store_approved') {
+          triggerAuthRefresh();
+        }
       },
       // When user taps on notification (app in background or closed)
       (response) => {
         console.log('[App] Notification tapped:', response.notification.request.content.title);
-        const data = response.notification.request.content.data;
-        
+        const data = response.notification.request.content.data as Record<string, string> | undefined;
+        // Refresh auth/store when store approval notification tapped
+        if (data?.type === 'store_approved') {
+          triggerAuthRefresh();
+        }
         // Navigate based on notification data if needed
         if (data && typeof data.screen === 'string' && navigationRef.current?.isReady()) {
           try {

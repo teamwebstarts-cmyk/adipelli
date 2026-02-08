@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { formatDate } from '../../utils/date';
 import { useNavigate } from 'react-router-dom';
 import { Search, Plus, Edit, Trash2, QrCode, Users } from 'lucide-react';
 import { couponService } from '../../services/coupon';
@@ -190,7 +191,7 @@ const CouponList: React.FC = () => {
         },
         {
             header: 'Valid Until',
-            cell: (row) => row.endDate ? new Date(row.endDate).toLocaleDateString() : 'No expiry'
+            cell: (row) => formatDate(row.endDate)
         },
         {
             header: 'Actions',
@@ -425,10 +426,10 @@ const CouponList: React.FC = () => {
                                                     </span>
                                                 </td>
                                                 <td style={{ padding: '12px 8px', fontSize: '13px', color: '#6b7280' }}>
-                                                    {r.scratchedAt ? new Date(r.scratchedAt).toLocaleDateString() : '-'}
+                                                    {formatDate(r.scratchedAt)}
                                                 </td>
                                                 <td style={{ padding: '12px 8px', fontSize: '13px', color: '#6b7280' }}>
-                                                    {r.redeemedAt ? new Date(r.redeemedAt).toLocaleDateString() : '-'}
+                                                    {formatDate(r.redeemedAt)}
                                                 </td>
                                                 <td style={{ padding: '12px 8px', fontSize: '13px' }}>
                                                     {r.storeId?.name || '-'}

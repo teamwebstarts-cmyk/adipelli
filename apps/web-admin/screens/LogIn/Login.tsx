@@ -5,8 +5,9 @@ import { authService, session } from '../../services';
 import { AuthType } from '@adipeli/shared-types/src/user';
 import { useSession } from '../../contexts/SessionContext';
 import toast from 'react-hot-toast';
-import { Mail, Lock, LayoutDashboard, ArrowRight } from 'lucide-react';
+import { Mail, Lock, ArrowRight } from 'lucide-react';
 import { Loader } from '../../components/Loader/Loader';
+import favicon from '../../assets/favicon.png';
 
 const Login: React.FC = () => {
     const navigate = useNavigate();
@@ -56,9 +57,7 @@ const Login: React.FC = () => {
         <div className={styles.container}>
             <div className={styles.card}>
                 <div className={styles.header}>
-                    <div className={styles.logoIcon}>
-                        <LayoutDashboard size={32} color="#ffffff" />
-                    </div>
+                    <img src={favicon} alt="Adipelli" className={styles.logoIcon} />
                     <h1 className={styles.title}>Admin Portal</h1>
                     <p className={styles.subtitle}>Welcome back! Please sign in to continue.</p>
                 </div>

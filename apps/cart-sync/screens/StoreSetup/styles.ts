@@ -144,6 +144,13 @@ export const styles = StyleSheet.create({
   scrollView: {
     flex: 1,
   },
+  keyboardAvoid: {
+    flex: 1,
+  },
+  scrollViewContent: {
+    flexGrow: 1,
+    paddingBottom: 120,
+  },
   stepContainer: {
     padding: 20,
   },
@@ -373,22 +380,15 @@ export const styles = StyleSheet.create({
   },
   mapPlaceholder: {
     height: 200,
-    backgroundColor: "#EDE9FE",
     borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
+    overflow: "hidden",
     borderWidth: 2,
     borderColor: "#7C3AED",
-    borderStyle: "dashed",
   },
-  mapIcon: {
-    marginBottom: 8,
-  },
-  mapText: {
-    marginTop: 8,
-    fontSize: 14,
-    color: "#7C3AED",
-    fontWeight: "500",
+  embeddedMap: {
+    width: "100%",
+    height: "100%",
+    borderRadius: 10,
   },
   locationButtons: {
     flexDirection: "row",

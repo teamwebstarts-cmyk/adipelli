@@ -2394,6 +2394,46 @@ const SelfCartSystem = () => {
                       ? 'You need to be logged in to use the cart feature.'
                       : 'Please set up a store to start using the cart feature.'}
                   </Text>
+                  {user && !store && (
+                    <TouchableOpacity
+                      style={styles.emptyStateButton}
+                      onPress={() => (navigation as any).navigate('store-setup')}
+                    >
+                      <Text style={styles.emptyStateButtonText}>Go to Store Setup</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              </View>
+            ) : user && store && !store.verified ? (
+              <View style={styles.container}>
+                <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+                <View style={styles.header}>
+                  <View style={styles.headerPattern}>
+                    <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+                    <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+                    <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
+                  </View>
+                  <View style={styles.headerContent}>
+                    <View style={styles.headerLeft}>
+                      <Text style={styles.headerTitle}>Self Cart</Text>
+                      <Text style={styles.headerSubtitle}>Store setup required</Text>
+                    </View>
+                  </View>
+                </View>
+                <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+                  <AlertCircle color="#F59E0B" size={64} />
+                  <Text style={[styles.emptyStateTitle, { marginTop: 16 }]}>
+                    Store needs to be setup first
+                  </Text>
+                  <Text style={styles.emptyStateSubtitle}>
+                    Go to Profile → Manage Store and complete your store setup to use the cart.
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.emptyStateButton}
+                    onPress={() => (navigation as any).navigate('store-setup')}
+                  >
+                    <Text style={styles.emptyStateButtonText}>Go to Store Setup</Text>
+                  </TouchableOpacity>
                 </View>
               </View>
             ) : (
@@ -2520,11 +2560,11 @@ const SelfCartSystem = () => {
         <View style={styles.section}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: isSmallScreen ? 10 : 12 }}>
             <Text style={styles.catalogTitle}>Available Products</Text>
-            {totalProductsCount !== null && (
+            {/* {totalProductsCount !== null && (
               <Text style={{ fontSize: isSmallScreen ? 13 : 14, color: '#6B7280', fontWeight: '500' }}>
                 {allProducts.length} / {totalProductsCount}
               </Text>
-            )}
+            )} */}
           </View>
           
           {/* Empty State */}

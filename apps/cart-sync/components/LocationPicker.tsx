@@ -9,11 +9,13 @@ import {
   Alert,
   Platform,
   StatusBar,
+  TextInput,
+  Keyboard,
 } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, PROVIDER_DEFAULT, Region } from 'react-native-maps';
-import { MapPin, X, Navigation, ArrowLeft } from 'lucide-react-native';
+import { MapPin, Search, Navigation, ArrowLeft } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { getCurrentLocation, reverseGeocode } from '../utils/locationHelper';
+import { getCurrentLocation, reverseGeocode, geocodeAddress } from '../utils/locationHelper';
 
 interface LocationPickerProps {
   visible: boolean;
@@ -40,6 +42,8 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
   );
   const [isLoading, setIsLoading] = useState(false);
   const [address, setAddress] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isSearching, setIsSearching] = useState(false);
   const mapRef = useRef<MapView | null>(null);
 
   // Default location (Delhi, India)
@@ -129,6 +133,35 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
     }
   };
 
+  const handleSearchAddress = async () => {
+    const query = searchQuery.trim();
+    if (!query) return;
+    Keyboard.dismiss();
+    setIsSearching(true);
+    try {
+      const location = await geocodeAddress(query);
+      if (location) {
+        const newRegion: Region = {
+          latitude: location.latitude,
+          longitude: location.longitude,
+          latitudeDelta: 0.015,
+          longitudeDelta: 0.0121,
+        };
+        setRegion(newRegion);
+        setSelectedLocation({ latitude: location.latitude, longitude: location.longitude });
+        if (mapRef.current) {
+          mapRef.current.animateToRegion(newRegion, 500);
+        }
+        const addr = await reverseGeocode(location.latitude, location.longitude);
+        setAddress(addr || '');
+      }
+    } catch (error) {
+      console.error('Error searching address:', error);
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
   const handleUseCurrentLocation = async () => {
     setIsLoading(true);
     try {
@@ -195,6 +228,32 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
             </View>
           </View>
         </LinearGradient>
+
+        <View style={styles.searchContainer}>
+          <View style={styles.searchInputRow}>
+            <Search size={20} color="#6B7280" style={styles.searchIcon} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search for an address or place..."
+              placeholderTextColor="#9CA3AF"
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              onSubmitEditing={handleSearchAddress}
+              returnKeyType="search"
+            />
+            <TouchableOpacity
+              style={styles.searchButton}
+              onPress={handleSearchAddress}
+              disabled={isSearching || !searchQuery.trim()}
+            >
+              {isSearching ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <Text style={styles.searchButtonText}>Search</Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
 
         <View style={styles.mapContainer}>
           <MapView
@@ -340,6 +399,43 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-end',
     minWidth: 44,
+  },
+  searchContainer: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: '#fff',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  searchInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F3F4F6',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    gap: 8,
+  },
+  searchIcon: {
+    marginRight: 4,
+  },
+  searchInput: {
+    flex: 1,
+    paddingVertical: 12,
+    fontSize: 15,
+    color: '#111827',
+  },
+  searchButton: {
+    backgroundColor: '#7C3AED',
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    minWidth: 70,
+    alignItems: 'center',
+  },
+  searchButtonText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
   },
   mapContainer: {
     flex: 1,

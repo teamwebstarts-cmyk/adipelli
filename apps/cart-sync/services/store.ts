@@ -54,6 +54,13 @@ export class Store {
     return await apiWithAuth.delete(`${this.mountPath}/${storeId}/store-managers/${managerId}`) as IStore;
   }
 
+  /**
+   * Clear store cache - use when refreshing to get latest data (e.g. after admin approval)
+   */
+  invalidateCache() {
+    this.clearCache();
+  }
+
   private clearCache() {
     const c1 = this.mfind.cache;
     c1 && typeof c1.clear === "function" && c1.clear();

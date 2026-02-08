@@ -118,13 +118,21 @@ export const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: '#F3F4F6',
   },
+  searchContainerFocused: {
+    borderColor: '#7C3AED',
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#7C3AED',
+    shadowOpacity: 0.15,
+  },
   searchInput: {
     flex: 1,
     marginLeft: isSmallScreen ? 8 : 12,
     fontSize: isSmallScreen ? 14 : 15,
     color: '#111827',
+    backgroundColor: '#FFFFFF',
     fontWeight: '500',
     letterSpacing: -0.2,
+    paddingVertical: 0,
   },
   
   actionRow: {
@@ -196,10 +204,12 @@ export const styles = StyleSheet.create({
   productList: {
     flex: 1,
     marginTop: isSmallScreen ? 12 : 16,
+    backgroundColor: '#F8F9FB',
   },
   productListContent: {
     paddingHorizontal: getResponsivePadding(),
     paddingBottom: isSmallScreen ? 90 : 110,
+    backgroundColor: '#F8F9FB',
   },
   
   gridContainer: {
@@ -1574,6 +1584,7 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: isSmallScreen ? 60 : 80,
     paddingHorizontal: getResponsivePadding(),
+    backgroundColor: '#F8F9FB',
   },
   emptyStateIcon: {
     width: isSmallScreen ? 100 : 120,
@@ -1628,6 +1639,24 @@ export const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 10,
     elevation: 5,
+  },
+  emptyStateButtonCartStyle: {
+    flex: 1,
+    flexDirection: 'row',
+    paddingVertical: isSmallScreen ? 12 : 14,
+    paddingHorizontal: isSmallScreen ? 16 : 20,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: isSmallScreen ? 6 : 8,
+    borderWidth: 4,
+    borderColor: '#FFFFFF',
+    shadowColor: '#7C3AED',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.45,
+    shadowRadius: 20,
+    elevation: 15,
+    overflow: 'hidden',
   },
   emptyStateButtonText: {
     fontSize: isSmallScreen ? 14 : 16,

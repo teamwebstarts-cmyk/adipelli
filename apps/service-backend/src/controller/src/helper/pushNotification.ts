@@ -252,3 +252,65 @@ export const sendProductApprovedNotification = async (
     },
   });
 };
+
+/**
+ * Send store approved notification - notifies store owner when admin approves their store
+ * @param NotificationModel - The Notification model from (req as any).models.notification
+ */
+export const sendStoreApprovedNotification = async (
+  NotificationModel: any,
+  userId: string,
+  pushToken: string | null | undefined,
+  storeName: string
+): Promise<void> => {
+  await sendNotificationToUser(NotificationModel, userId, pushToken, {
+    title: 'Store Approved',
+    body: `Your store "${storeName}" has been verified and approved. You can now start managing your inventory and sales.`,
+    data: {
+      type: 'store_approved',
+      storeName,
+    },
+  });
+};
+
+/**
+ * Send coupon revealed notification (customer scratched a coupon) - for Find app
+ */
+export const sendCouponRevealedNotification = async (
+  NotificationModel: any,
+  userId: string,
+  pushToken: string | null | undefined,
+  couponName: string
+): Promise<void> => {
+  await sendNotificationToUser(NotificationModel, userId, pushToken, {
+    title: 'Coupon Revealed',
+    body: `You revealed a coupon: ${couponName}. Use it at checkout!`,
+    data: {
+      type: 'coupon_revealed',
+      screen: 'rewards',
+      couponName,
+    },
+  });
+};
+
+/**
+ * Send coupon redeemed notification (owner scanned customer's coupon) - for Find app
+ */
+export const sendCouponRedeemedNotification = async (
+  NotificationModel: any,
+  userId: string,
+  pushToken: string | null | undefined,
+  couponName: string,
+  storeName?: string
+): Promise<void> => {
+  const where = storeName ? ` at ${storeName}` : '';
+  await sendNotificationToUser(NotificationModel, userId, pushToken, {
+    title: 'Coupon Redeemed',
+    body: `Your coupon "${couponName}" was redeemed successfully${where}.`,
+    data: {
+      type: 'coupon_redeemed',
+      screen: 'rewards',
+      couponName,
+    },
+  });
+};

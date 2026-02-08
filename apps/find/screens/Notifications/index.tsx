@@ -67,23 +67,17 @@ function getNotificationStyle(notification: INotification): { icon: string; colo
   const body = (notification.body ?? '').toLowerCase();
   const dataType = (notification.data as any)?.type ?? '';
 
-  if (title.includes('approved') || body.includes('approved') || dataType === 'product_approved') {
-    return { icon: 'package', color: '#10B981', bgColor: '#D1FAE5' };
+  // Rewards: coupon revealed (customer scratched a coupon)
+  if (title.includes('coupon revealed') || title.includes('revealed') || body.includes('revealed') || dataType === 'coupon_revealed') {
+    return { icon: 'package', color: '#7C3AED', bgColor: '#F3E8FF' };
   }
-  if (title.includes('pending') || title.includes('under review') || body.includes('pending') || dataType === 'product_pending') {
-    return { icon: 'package', color: '#F59E0B', bgColor: '#FEF3C7' };
-  }
-  if (title.includes('low stock') || body.includes('low stock') || dataType === 'low_stock') {
-    return { icon: 'alert', color: '#EF4444', bgColor: '#FEE2E2' };
-  }
-  if (title.includes('out of stock') || body.includes('out of stock') || dataType === 'out_of_stock') {
-    return { icon: 'alert', color: '#EF4444', bgColor: '#FEE2E2' };
-  }
-  if (title.includes('offer') || title.includes('promotion') || title.includes('sale') || body.includes('off')) {
+  // Rewards: coupon redeemed
+  if (title.includes('coupon redeemed') || title.includes('redeemed') || body.includes('redeemed') || dataType === 'coupon_redeemed') {
     return { icon: 'trending', color: '#10B981', bgColor: '#D1FAE5' };
   }
-  if (title.includes('reorder') || body.includes('reorder') || body.includes('restock')) {
-    return { icon: 'package', color: '#7C3AED', bgColor: '#F3E8FF' };
+  // New coupon / offers
+  if (title.includes('new coupon') || title.includes('offer') || title.includes('promotion') || title.includes('sale') || body.includes('off') || dataType === 'new_coupon') {
+    return { icon: 'trending', color: '#10B981', bgColor: '#D1FAE5' };
   }
   return { icon: 'bell', color: '#7C3AED', bgColor: '#F3E8FF' };
 }

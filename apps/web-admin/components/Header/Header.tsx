@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { User, LogOut, ChevronDown, Menu } from 'lucide-react';
 import styles from './Header.module.css';
 import { session } from '../../services/sessionManager';
+import favicon from '../../assets/favicon.png';
 
 interface HeaderProps {
     onMenuClick?: () => void;
@@ -40,6 +41,7 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
                     <Menu size={24} />
                 </button>
                 <div className={styles.logo}>
+                    <img src={favicon} alt="Adipelli" className={styles.logoIcon} />
                     Admin<span className={styles.logoAccent}>Panel</span>
                 </div>
             </div>

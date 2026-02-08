@@ -800,6 +800,28 @@ export default function SellerDashboard() {
 
   const hasLoadedDataRef = useRef(false);
   const lastStoreIdRef = useRef<string | null>(null);
+  const hasShownStoreSetupToastRef = useRef(false);
+
+  // Reset toast ref when user logs out so toast can show again after next login
+  useEffect(() => {
+    if (!user) hasShownStoreSetupToastRef.current = false;
+  }, [user]);
+
+  // Show "setup your store" toast only when store does not exist at all (not when pending approval)
+  useFocusEffect(
+    useCallback(() => {
+      if (authLoading || !user) return;
+      const storeNotCreated = !authStore;
+      if (storeNotCreated && !hasShownStoreSetupToastRef.current) {
+        hasShownStoreSetupToastRef.current = true;
+        feedback.showToast({
+          message: 'First setup your store. Go to Profile → Manage Store and setup your store to start.',
+          type: 'info',
+          duration: 7500,
+        });
+      }
+    }, [authLoading, user, authStore, feedback])
+  );
 
   useEffect(() => {
     // Fetch data when store is available (only on initial load or store change)
@@ -1504,12 +1526,10 @@ export default function SellerDashboard() {
           )}
         </View>
 
-        {/* Ad Campaign Banner - Dynamic or Static Fallback */}
-        {!isLoadingAdCampaigns && (
+        {/* Ad Campaign Banner - only when there is an active campaign */}
+        {!isLoadingAdCampaigns && activeAdCampaigns.length > 0 && (
           <View style={styles.section}>
-            {activeAdCampaigns.length > 0 ? (
-              // Dynamic Ad Campaign Banner
-              activeAdCampaigns.slice(0, 1).map((campaign) => {
+            {activeAdCampaigns.slice(0, 1).map((campaign) => {
                 // Get first creative (image) if available
                 const creativeUrl = campaign.creatives && campaign.creatives.length > 0 
                   ? campaign.creatives[0] 
@@ -1589,40 +1609,7 @@ export default function SellerDashboard() {
                     </View>
                   </TouchableOpacity>
                 );
-              })
-            ) : (
-              // Fallback static banner only when no active campaigns
-              <View style={styles.offerWrapper}>
-                <LinearGradient
-                  colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.offerCard}
-                >
-                  {/* Pattern Circles */}
-                  <View style={[styles.patternCircle, { top: -30, right: -30, width: 120, height: 120 }]} />
-                  <View style={[styles.patternCircle, { bottom: -20, left: -20, width: 80, height: 80 }]} />
-                  <View style={[styles.patternCircle, { top: 40, right: 30, width: 60, height: 60 }]} />
-                  
-                  <View style={styles.offerContent}>
-                    <View style={styles.offerBadge}>
-                      <Feather name="zap" size={10} color="#FBBF24" />
-                      <Text style={styles.offerBadgeText}>SPECIAL OFFER</Text>
-                    </View>
-                    <Text style={styles.offerTitle}>Bulk Order Discount</Text>
-                    <Text style={styles.offerDescription}>
-                      Special bulk order discounts available. Contact for details.
-                    </Text>
-                    <View style={styles.offerFooter}>
-                      <TouchableOpacity style={styles.learnMoreButton}>
-                        <Text style={styles.learnMoreText}>Learn More</Text>
-                        <Feather name="arrow-right" size={13} color="#8B5CF6" />
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                </LinearGradient>
-              </View>
-            )}
+            })}
           </View>
         )}
 

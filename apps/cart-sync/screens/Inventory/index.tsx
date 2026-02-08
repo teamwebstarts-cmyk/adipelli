@@ -56,6 +56,7 @@ import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 import { TourGuide, TourStep } from '../../components/TourGuide';
 import { userService } from '../../services';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { LinearGradient } from 'expo-linear-gradient';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const isSmallScreen = SCREEN_WIDTH < 375;
@@ -233,6 +234,7 @@ const InventoryManagement = () => {
   const [currentScreen, setCurrentScreen] = useState('list');
   const [viewMode, setViewMode] = useState('list');
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
   const [filterVisible, setFilterVisible] = useState(false);
   const [quickAddVisible, setQuickAddVisible] = useState(false);
   const [autoPopulateVisible, setAutoPopulateVisible] = useState(false);
@@ -1505,6 +1507,21 @@ const InventoryManagement = () => {
                   ? 'You need to be logged in to manage inventory.'
                   : 'Please set up a store to start managing your inventory.'}
               </Text>
+              {user && !store && (
+                <TouchableOpacity
+                  style={[styles.emptyStateButtonCartStyle, { marginTop: 24 }]}
+                  onPress={() => navigation.navigate('store-setup')}
+                  activeOpacity={0.85}
+                >
+                  <LinearGradient
+                    colors={['#7C3AED', '#6D28D9']}
+                    style={StyleSheet.absoluteFillObject}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                  />
+                  <Text style={styles.emptyStateButtonText}>Go to Store Setup</Text>
+                </TouchableOpacity>
+              )}
             </View>
           </View>
         </View>
@@ -1548,9 +1565,16 @@ const InventoryManagement = () => {
               Your store setup is pending admin approval. Once your store is verified and approved by the admin, you'll be able to use the cart feature.
             </Text>
             <TouchableOpacity
-              style={[styles.emptyStateButton, { marginTop: 24 }]}
+              style={[styles.emptyStateButtonCartStyle, { marginTop: 24 }]}
               onPress={() => navigation.navigate('store-setup')}
+              activeOpacity={0.85}
             >
+              <LinearGradient
+                colors={['#7C3AED', '#6D28D9']}
+                style={StyleSheet.absoluteFillObject}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+              />
               <Text style={styles.emptyStateButtonText}>Go to Store Setup</Text>
             </TouchableOpacity>
           </View>
@@ -1609,18 +1633,21 @@ const InventoryManagement = () => {
 
 
       <View style={styles.searchSection}>
-        <View ref={searchBarRef} collapsable={false} style={styles.searchContainer}>
-          <Search color="#9CA3AF" size={20} />
+        <View ref={searchBarRef} collapsable={false} style={[styles.searchContainer, searchFocused && styles.searchContainerFocused]}>
+          <Search color="#6B7280" size={20} />
           <TextInput
             style={styles.searchInput}
             placeholder="Search products or SKU..."
-            placeholderTextColor="#9CA3AF"
+            placeholderTextColor="#6B7280"
             value={searchQuery}
             onChangeText={handleSearchChange }
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => setSearchFocused(false)}
             blurOnSubmit={false}
             autoCorrect={false}
             autoCapitalize="none"
             returnKeyType="search"
+            underlineColorAndroid="transparent"
           />
         </View>
 

@@ -4,6 +4,7 @@ import { json } from "../../middleware/src/middlewareFactory";
 import { ICoupon, COUPON_STATUSES, COUPON_TYPES } from "@adipeli/shared-types/src/coupon";
 import { UserRole } from "@adipeli/shared-types/src/user";
 import QRCode from "qrcode";
+import { sendCouponRevealedNotification, sendCouponRedeemedNotification } from "./helper/pushNotification";
 
 const router = express.Router();
 import { bucket, bucketName, uploadToGCS } from "../../config/storage";
@@ -716,6 +717,22 @@ const scratchCoupon = async (req: Request) => {
     (populatedRedemption as any).qrCode = await signImageUrl((populatedRedemption as any).qrCode);
   }
 
+  try {
+    const Notification = (req as any).models.notification;
+    const User = (req as any).models.user;
+    const customer = await User.findById(user._id).select("pushToken").lean();
+    if (Notification && customer) {
+      await sendCouponRevealedNotification(
+        Notification,
+        user._id.toString(),
+        (customer as any).pushToken,
+        coupon.name
+      );
+    }
+  } catch (notifErr: any) {
+    console.warn("[Coupon] Failed to send coupon revealed notification:", notifErr?.message);
+  }
+
   return populatedRedemption;
 };
 
@@ -792,6 +809,25 @@ const redeemCoupon = async (req: Request) => {
   redemption.orderAmount = orderAmount;
   redemption.discountApplied = discountApplied;
   await redemption.save();
+
+  try {
+    const Notification = (req as any).models.notification;
+    const User = (req as any).models.user;
+    const customerId = (redemption.userId as any)?.toString?.() ?? redemption.userId;
+    const customer = await User.findById(customerId).select("pushToken").lean();
+    const storeName = ownerStore?.name;
+    if (Notification && customerId) {
+      await sendCouponRedeemedNotification(
+        Notification,
+        customerId,
+        (customer as any)?.pushToken,
+        coupon.name,
+        storeName
+      );
+    }
+  } catch (notifErr: any) {
+    console.warn("[Coupon] Failed to send coupon redeemed notification:", notifErr?.message);
+  }
 
   // Return populated redemption
   const populatedRedemption = await CouponRedemption.findById(redemption._id)

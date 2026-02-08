@@ -22,7 +22,7 @@ import { IPurchase, PurchaseStatus } from '@adipeli/shared-types/src/purchase';
 import { useAuth } from '../../hooks/useAuth';
 import { InlineSkeleton, PurchaseHistorySkeleton } from '../../components/SkeletonLoader';
 import { useSmoothLoader } from '../../hooks/useSmoothLoader';
-import { Package } from 'lucide-react-native';
+import { Package, AlertCircle } from 'lucide-react-native';
 import { useFeedback } from '../../components/FeedbackSystem';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 
@@ -273,6 +273,41 @@ export default function PurchaseHistory() {
     return <PurchaseHistorySkeleton />;
   }
 
+  // Store not setup: show empty state with CTA to setup store
+  if (user && (!store || !store.verified)) {
+    return (
+      <View style={styles.container}>
+        <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+        <View style={styles.header}>
+          <View style={styles.headerPattern}>
+            <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+            <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+            <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
+          </View>
+          <View style={styles.headerContent}>
+            <View style={styles.headerLeft}>
+              <Text style={styles.headerTitle}>Purchase History</Text>
+              <Text style={styles.headerSubtitle}>Store setup required</Text>
+            </View>
+          </View>
+        </View>
+        <View style={[styles.emptyContainer, { flex: 1, justifyContent: 'center', padding: 24 }]}>
+          <AlertCircle color="#F59E0B" size={64} />
+          <Text style={[styles.emptyTitle, { marginTop: 16 }]}>Store needs to be setup first</Text>
+          <Text style={styles.emptySubtitle}>
+            Go to Profile → Manage Store and complete your store setup to view purchase history.
+          </Text>
+          <TouchableOpacity
+            style={styles.emptyButton}
+            onPress={() => (navigation as any).navigate('store-setup')}
+          >
+            <Text style={styles.emptyButtonText}>Go to Store Setup</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
@@ -369,14 +404,14 @@ export default function PurchaseHistory() {
               ⏱ Pending
             </Text>
           </TouchableOpacity>
-          <TouchableOpacity
+          {/* <TouchableOpacity
             style={[styles.filterTab, selectedFilter === 'partial' && styles.filterTabActive]}
             onPress={() => setSelectedFilter('partial')}
           >
             <Text style={[styles.filterTabText, selectedFilter === 'partial' && styles.filterTabTextActive]}>
               📦 Partial
             </Text>
-          </TouchableOpacity>
+          </TouchableOpacity> */}
         </ScrollView>
 
         {/* Purchase List */}
@@ -404,10 +439,10 @@ export default function PurchaseHistory() {
                 ? 'You have no partial purchases'
                 : 'Start adding purchases to see them here'}
             </Text>
-            <TouchableOpacity style={styles.emptyButton}>
+            {/* <TouchableOpacity style={styles.emptyButton}>
               <Ionicons name="add-circle" size={20} color="#fff" />
               <Text style={styles.emptyButtonText}>Add Purchase</Text>
-            </TouchableOpacity>
+            </TouchableOpacity> */}
           </View>
             ) : (
               filteredPurchases.map((item, index) => {

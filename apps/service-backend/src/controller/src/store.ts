@@ -7,6 +7,7 @@ import Crypt from "../../utils/src/crypt";
 const crypt = new Crypt();
 import { googleMapsService, LatLng } from "./googleMaps";
 import { bucket, bucketName } from "../../config/storage";
+import { sendStoreApprovedNotification } from "./helper/pushNotification";
 
 const router = express.Router();
 
@@ -238,9 +239,12 @@ const updateStatus = async (req: Request) => {
   const { id } = req.params;
   const { status } = req.body;
   const Store = (req as any).models.store;
+  const User = (req as any).models.user;
+  const Notification = (req as any).models.notification;
   if (!status || !Object.values(StoreStatus).includes(status)) throw new Exception("Valid status required", Exception.Type.InvalidParam);
   const store = await Store.findById(id);
   if (!store) throw new Exception("Store not found", Exception.Type.NotFound);
+  const wasVerified = store.verified;
   store.status = status;
 
   // If status is active, also set verified to true (similar to product approval behavior)
@@ -248,13 +252,34 @@ const updateStatus = async (req: Request) => {
     store.verified = true;
   }
 
-  return await store.save();
+  const savedStore = await store.save();
+
+  // Send push notification when store becomes verified via status update
+  if (status === StoreStatus.ACTIVE && !wasVerified && store.ownerId) {
+    try {
+      const owner = await User.findById(store.ownerId).select("pushToken").lean();
+      if (owner) {
+        await sendStoreApprovedNotification(
+          Notification,
+          owner._id.toString(),
+          owner.pushToken,
+          store.name || "Your store"
+        );
+      }
+    } catch (notifErr) {
+      console.error("[Store Status] Error sending approval notification:", notifErr);
+    }
+  }
+
+  return savedStore;
 };
 
 const updateVerification = async (req: Request) => {
   const { id } = req.params;
   const { verified } = req.body;
   const Store = (req as any).models.store;
+  const User = (req as any).models.user;
+  const Notification = (req as any).models.notification;
   const user = (req as any).user;
 
   // Check if user is admin - only admins can verify stores
@@ -266,7 +291,27 @@ const updateVerification = async (req: Request) => {
   const store = await Store.findById(id);
   if (!store) throw new Exception("Store not found", Exception.Type.NotFound);
   store.verified = verified;
-  return await store.save();
+  const savedStore = await store.save();
+
+  // Send push notification to store owner when approved
+  if (verified && store.ownerId) {
+    try {
+      const owner = await User.findById(store.ownerId).select("pushToken").lean();
+      if (owner) {
+        await sendStoreApprovedNotification(
+          Notification,
+          owner._id.toString(),
+          owner.pushToken,
+          store.name || "Your store"
+        );
+      }
+    } catch (notifErr) {
+      console.error("[Store Verify] Error sending approval notification:", notifErr);
+      // Don't throw - notification failure shouldn't block store approval
+    }
+  }
+
+  return savedStore;
 };
 
 const remove = async (req: Request) => {

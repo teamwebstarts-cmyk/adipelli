@@ -54,6 +54,9 @@ class CampaignService {
         this.clearCache();
         return apiWithAuth.delete(`${this.mountPath}/${id}`);
     }
+    async estimateAudience(target: any): Promise<{ owners: number; customers: number; total: number }> {
+        return apiWithAuth.post(`${this.mountPath}/estimate-audience`, { target });
+    }
 }
 
 export const campaignService = new CampaignService("/ad-campaigns");

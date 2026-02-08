@@ -3,7 +3,7 @@ import { formatDate } from '../../utils/date';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { campaignService } from '../../services/campaign';
 import { categoryService } from '../../services/category';
-import { storeService } from '../../services/store';
+
 import type { IAdCampaign, IBannerConfig } from '@adipeli/shared-types/src/adCampaign';
 import { AUDIENCE, type AdCampaignStatus } from '@adipeli/shared-types/src/adCampaign';
 import toast from 'react-hot-toast';
@@ -72,6 +72,36 @@ const CreateCampaign: React.FC = () => {
     // Wizard State
     const [currentStep, setCurrentStep] = useState(0);
     const [errors, setErrors] = useState<Record<string, string>>({});
+
+    // Audience Estimate State
+    const [estimatedAudience, setEstimatedAudience] = useState<{ owners: number; customers: number; total: number } | null>(null);
+
+    useEffect(() => {
+        const regions = form.target?.regions || [];
+        const audience = form.target?.audience || [];
+
+        if (regions.length > 0 && audience.length > 0) {
+            const fetchEstimate = async () => {
+                try {
+                    const estimate = await campaignService.estimateAudience({
+                        regions,
+                        audience
+                    });
+                     // @ts-ignore
+                    setEstimatedAudience(estimate);
+                } catch (error) {
+                    console.error("Failed to estimate audience", error);
+                    setEstimatedAudience(null);
+                }
+            };
+            const debounceTimer = setTimeout(() => {
+                fetchEstimate();
+            }, 500);
+            return () => clearTimeout(debounceTimer);
+        } else {
+             setEstimatedAudience(null);
+        }
+    }, [form.target?.regions, form.target?.audience]);
 
     useEffect(() => {
         if (isEdit && id) {
@@ -574,6 +604,30 @@ const CreateCampaign: React.FC = () => {
                                 </div>
                             </div>
                         </div>
+                        {estimatedAudience && (
+                            <div className={styles.row} style={{ marginTop: '20px', padding: '15px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                                <div style={{ display: 'flex', width: '100%', justifyContent: 'space-around', alignItems: 'center' }}>
+                                    <div style={{ textAlign: 'center' }}>
+                                        <div style={{ fontSize: '24px', fontWeight: 'bold', color: '#4F46E5' }}>{estimatedAudience.total.toLocaleString()}</div>
+                                        <div style={{ fontSize: '12px', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Estimated Reach</div>
+                                    </div>
+                                    {/* @ts-ignore */}
+                                    {(form.target?.audience?.includes('owners') || form.target?.audience?.includes('both')) && (
+                                        <div style={{ textAlign: 'center' }}>
+                                            <div style={{ fontSize: '18px', fontWeight: '600', color: '#0f172a' }}>{estimatedAudience.owners.toLocaleString()}</div>
+                                            <div style={{ fontSize: '12px', color: '#64748b' }}>Store Owners</div>
+                                        </div>
+                                    )}
+                                    {/* @ts-ignore */}
+                                    {(form.target?.audience?.includes('customers') || form.target?.audience?.includes('both')) && (
+                                        <div style={{ textAlign: 'center' }}>
+                                            <div style={{ fontSize: '18px', fontWeight: '600', color: '#0f172a' }}>{estimatedAudience.customers.toLocaleString()}</div>
+                                            <div style={{ fontSize: '12px', color: '#64748b' }}>Customers</div>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        )}
                     </div>
                 );
              case 2: // Banner Design

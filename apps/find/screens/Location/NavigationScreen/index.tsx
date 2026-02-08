@@ -5,6 +5,7 @@ import { useRoute, useNavigation } from '@react-navigation/native';
 import { Ionicons, FontAwesome5, MaterialCommunityIcons, MaterialIcons, Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Location from 'expo-location';
+import { locationService } from '../../../services';
 import { Header } from '../../../components/Header';
 import { Navigation } from 'lucide-react-native';
 
@@ -60,7 +61,7 @@ const NavigationScreen = () => {
     const [showRecenter, setShowRecenter] = useState(false);
 
     const [selectedMode, setSelectedMode] = useState<'car' | 'bike' | 'transit' | 'walk'>('car');
-    const [routeInfo, setRouteInfo] = useState<{ [key: string]: { duration: string, distance: string } }>({});
+    const [routeInfo, setRouteInfo] = useState<{ [key: string]: { duration: string, distance: string, coords?: any[] } }>({});
 
     // Tracking & Arrival
     const [currentLocation, setCurrentLocation] = useState<any>(null);
@@ -71,7 +72,7 @@ const NavigationScreen = () => {
     useEffect(() => {
         if (origin && destination) {
             checkIfPreviewOnly();
-            fetchRoute();
+            fetchAllRoutes();
         } else {
             Alert.alert("Error", "Invalid navigation parameters");
             navigation.goBack();
@@ -108,67 +109,79 @@ const NavigationScreen = () => {
         }
     };
 
-    const fetchRoute = async (mode = selectedMode) => {
-        setLoading(true);
+    const fetchRouteData = async (mode: 'car' | 'walk' | 'bike' | 'transit', isSelected: boolean) => {
         try {
-            // Map modes to OSRM profiles
-            let profile = 'driving';
-            if (mode === 'walk') profile = 'walking';
-            if (mode === 'bike') profile = 'driving'; // Use driving for bike but maybe we can adjust later. 
-            // Note: OSRM 'cycling' is often for bicycles (paths), not motorbikes. 'driving' is better for motorbikes.
+            // Google Mode Mapping
+            let googleMode: 'driving' | 'walking' | 'bicycling' | 'transit' = 'driving';
+            if (mode === 'walk') googleMode = 'walking';
+            if (mode === 'bike') googleMode = 'bicycling';
+            if (mode === 'transit') googleMode = 'transit';
 
-            const url = `http://router.project-osrm.org/route/v1/${profile}/${origin.lng},${origin.lat};${destination.lng},${destination.lat}?overview=full&geometries=polyline`;
+            const originStr = `${origin.lat},${origin.lng}`;
+            const destStr = `${destination.lat},${destination.lng}`;
 
-            const response = await fetch(url);
-            const data = await response.json();
+            const data = await locationService.getDirections(originStr, destStr, googleMode);
 
-            if (data.routes && data.routes.length > 0) {
-                const routeData = data.routes[0];
-                const points = decodePolyline(routeData.geometry);
-                setRouteCoords(points);
+            if (data && data.points) {
+                const points = decodePolyline(data.points);
 
-                const distKm = (routeData.distance / 1000).toFixed(1);
-                let durMin = Math.round(routeData.duration / 60);
+                const distStr = data.distance;
+                const durStr = data.duration;
 
-                // Adjust duration for Bike (heuristic: slightly faster than car in traffic, or just same as driving for now)
-                // For Walk, OSRM walking is fine.
-
-                let durationStr = "";
-                if (durMin > 60) {
-                    const hr = Math.floor(durMin / 60);
-                    const min = durMin % 60;
-                    durationStr = `${hr} hr ${min} min`;
-                } else {
-                    durationStr = `${durMin} min`;
-                }
-
-                setDistance(`${distKm} km`);
-                setDuration(durationStr);
-
-                // Update cache for this mode
+                // Update cache
                 setRouteInfo(prev => ({
                     ...prev,
-                    [mode]: { duration: durationStr, distance: `${distKm} km` }
+                    [mode]: { duration: durStr, distance: distStr, coords: points }
                 }));
 
-                setTimeout(() => {
-                    fitToRoute(points);
-                }, 500);
+                // If this is the currently selected mode, update main display state
+                if (isSelected) {
+                    setRouteCoords(points);
+                    setDistance(distStr);
+                    setDuration(durStr);
+                    setTimeout(() => {
+                        fitToRoute(points);
+                    }, 500);
+                }
             } else {
-                Alert.alert("Route Fetch Failed", "Could not find a route.");
+                if (isSelected) {
+                    console.log("Navigation Error: Could not fetch route. Check API key/permissions.");
+                    setLoading(false);
+                }
             }
         } catch (error) {
-            console.error("OSRM Fetch Error:", error);
-            Alert.alert("Error", "Unable to fetch route.");
-        } finally {
-            setLoading(false);
+            console.error(`Error fetching ${mode} route:`, error);
         }
     };
 
-    // Effect to refetch when mode changes
+    const fetchAllRoutes = async () => {
+        setLoading(true);
+        // Fetch both primary modes in parallel
+        await Promise.all([
+            fetchRouteData('car', selectedMode === 'car'),
+            fetchRouteData('walk', selectedMode === 'walk')
+        ]);
+        setLoading(false);
+    };
+
+    // Initial load
     useEffect(() => {
         if (origin && destination) {
-            fetchRoute(selectedMode);
+            fetchAllRoutes();
+        }
+    }, [origin, destination]);
+
+    // Handle mode switch without re-fetching if cached
+    useEffect(() => {
+        const info = routeInfo[selectedMode];
+        if (info) {
+            setRouteCoords(info.coords as any);
+            setDistance(info.distance);
+            setDuration(info.duration);
+            fitToRoute(info.coords as any);
+        } else if (origin && destination && !loading) {
+            // Fallback if not cached yet (rare if fetchAll works)
+            fetchRouteData(selectedMode, true);
         }
     }, [selectedMode]);
 
@@ -288,8 +301,8 @@ const NavigationScreen = () => {
 
     const renderTopBar = () => {
         if (!isNavigating) return (
-            <Header 
-                title={destination?.name || 'Navigation'} 
+            <Header
+                title={destination?.name || 'Navigation'}
                 icon={Navigation}
             />
         );
@@ -312,7 +325,7 @@ const NavigationScreen = () => {
                                 <Text style={styles.navInstruction}>Head northwest</Text>
                                 <Text style={styles.navDistanceText}>In 200 m</Text>
                             </View>
-                            <TouchableOpacity 
+                            <TouchableOpacity
                                 style={styles.navCloseBtn}
                                 onPress={handleStopNav}
                                 activeOpacity={0.7}
@@ -349,7 +362,7 @@ const NavigationScreen = () => {
                 { key: 'walk', icon: 'walking', label: 'Walk', type: 'fa5' },
             ];
 
-                    return (
+            return (
                 <View style={styles.previewBottomCard}>
                     {/* Header: Selected Mode */}
                     <View style={styles.pbHeader}>
@@ -385,7 +398,7 @@ const NavigationScreen = () => {
                                             {m.label}
                                         </Text>
                                         <Text style={[styles.modeTime, isSelected && styles.modeTimeSelected]}>
-                                            {routeInfo[m.key]?.duration || duration || '--'}
+                                            {routeInfo[m.key]?.duration || (isSelected ? duration : '--')}
                                         </Text>
                                     </LinearGradient>
                                 </TouchableOpacity>
@@ -428,7 +441,7 @@ const NavigationScreen = () => {
                         <LinearGradient
                             colors={isPreviewOnly ? ['#64748B', '#475569'] : ['#8B5CF6', '#7C3AED', '#6D28D9']}
                             style={styles.btnGradient}
-                            start={{ x: 0, y: 0 }} 
+                            start={{ x: 0, y: 0 }}
                             end={{ x: 1, y: 0 }}
                         >
                             <MaterialCommunityIcons
@@ -500,6 +513,7 @@ const NavigationScreen = () => {
                 showsUserLocation={true}
                 showsMyLocationButton={false}
                 onPanDrag={onRegionChange}
+            // Optimization: removing liteMode as we need interactivity, but could consider for static preview
             >
                 {/* User Puck - Dynamic or Origin */}
                 <Marker
@@ -510,13 +524,18 @@ const NavigationScreen = () => {
                     title="You"
                     anchor={{ x: 0.5, y: 0.5 }}
                     flat // Flat against map
+                    tracksViewChanges={false} // Optimization: Prevent unnecessary redraws
                 >
                     <View style={styles.puckOuter}>
                         <View style={styles.puckInner} />
                     </View>
                 </Marker>
 
-                {destination && <Marker coordinate={{ latitude: destination.lat, longitude: destination.lng }} title={destination.name || "Destination"}>
+                {destination && <Marker
+                    coordinate={{ latitude: destination.lat, longitude: destination.lng }}
+                    title={destination.name || "Destination"}
+                    tracksViewChanges={false} // Optimization: Prevent unnecessary redraws
+                >
                     <Ionicons name="location" size={36} color="#EF4444" />
                 </Marker>}
 
@@ -555,7 +574,8 @@ const NavigationScreen = () => {
             {/* BOTTOM BAR */}
             {renderBottomBar()}
 
-            {loading && (
+            {/* Loading Indicator - Non-blocking (e.g. over map or integrated) */}
+            {loading && routeCoords.length === 0 && (
                 <View style={styles.loadingOverlay}>
                     <ActivityIndicator size="large" color="#7C3AED" />
                 </View>
@@ -579,7 +599,7 @@ const NavigationScreen = () => {
                                 <MaterialCommunityIcons name="flag-checkered" size={48} color="#FFFFFF" />
                             </View>
                         </LinearGradient>
-                        
+
                         <View style={styles.arrivalContent}>
                             <Text style={styles.arrivalTitle}>You have arrived!</Text>
                             <Text style={styles.arrivalSub}>You've reached your destination.</Text>
@@ -676,7 +696,7 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: 'rgba(255,255,255,0.3)',
     },
-    navTextBox: { 
+    navTextBox: {
         flex: 1,
     },
     navInstruction: {
@@ -907,17 +927,17 @@ const styles = StyleSheet.create({
     previewBtn: {
         shadowColor: '#64748B',
     },
-    btnGradient: { 
-        flex: 1, 
-        flexDirection: 'row', 
-        justifyContent: 'center', 
+    btnGradient: {
+        flex: 1,
+        flexDirection: 'row',
+        justifyContent: 'center',
         alignItems: 'center',
         paddingVertical: 4,
     },
-    startBtnText: { 
-        color: 'white', 
-        fontWeight: '900', 
-        fontSize: 17, 
+    startBtnText: {
+        color: 'white',
+        fontWeight: '900',
+        fontSize: 17,
         letterSpacing: 0.5,
     },
 
@@ -1038,7 +1058,7 @@ const styles = StyleSheet.create({
     // Recenter - IMPROVED STYLE
     recenterBtn: {
         position: 'absolute',
-        bottom: 150, 
+        bottom: 150,
         left: 16,
         backgroundColor: '#7C3AED',
         paddingVertical: 12,
@@ -1053,9 +1073,9 @@ const styles = StyleSheet.create({
         borderWidth: 2,
         borderColor: '#FFFFFF',
     },
-    recenterText: { 
-        color: 'white', 
-        fontWeight: '800', 
+    recenterText: {
+        color: 'white',
+        fontWeight: '800',
         fontSize: 15,
         letterSpacing: 0.3,
     },

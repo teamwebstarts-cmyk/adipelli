@@ -39,7 +39,8 @@ const add = async (req: Request) => {
   if (existing) {
     throw new Exception("Category with this name and type already exists", Exception.Type.InvalidParam);
   }
-  const instance = new Category({ name, type, icon, bgGradient });
+  // Default to 'product' if type not provided for backward compatibility
+  const instance = new Category({ name, icon, bgGradient, type: type || 'product' });
   const saved = await instance.save();
   return saved;
 };
@@ -56,6 +57,26 @@ const find = async (req: Request) => {
   if (type && (type === "store" || type === "products")) {
     filter.type = type;
   }
+  if (type) {
+    if (type === 'product' || type === 'products') {
+      // For backward compatibility: include docs where type is 'product', 'products' OR type is missing
+      filter.$or = [
+        { type: 'product' },
+        { type: 'products' },
+        { type: { $exists: false } },
+        { type: null }
+      ];
+    } else if (type === 'store' || type === 'stores') {
+      // Handle 'store' and 'stores' similarly
+      filter.$or = [
+        { type: 'store' },
+        { type: 'stores' }
+      ];
+    } else {
+      filter.type = type;
+    }
+  }
+
   const categories = await Category.find(filter).sort({ name: 1 });
   return categories;
 };
@@ -75,7 +96,7 @@ const get = async (req: Request) => {
 // Update
 const update = async (req: Request) => {
   const { id } = req.params;
-  const { name, type, icon, bgGradient } = req.body;
+  const { name, icon, bgGradient, type } = req.body;
   const Category = (req as any).models.category;
 
   const category = await Category.findById(id);
@@ -92,6 +113,7 @@ const update = async (req: Request) => {
   }
   if (icon !== undefined) category.icon = icon;
   if (bgGradient !== undefined) category.bgGradient = bgGradient;
+  if (type !== undefined) category.type = type;
 
   const updated = await category.save();
   return updated;

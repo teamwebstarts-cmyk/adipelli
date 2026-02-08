@@ -6,9 +6,10 @@ import { IconPicker } from '../../components/common/IconPicker';
 import { ColorPicker } from '../../components/common/ColorPicker';
 import * as LucideIcons from 'lucide-react';
 import { Check } from 'lucide-react';
-type CategoryType = 'store' | 'products';
 import styles from './CategoryForm.module.css';
 import toast from 'react-hot-toast';
+
+type CategoryType = 'store' | 'products';
 
 interface CategoryFormProps {
     initialValues?: {
@@ -23,21 +24,20 @@ interface CategoryFormProps {
 }
 
 export const CategoryForm: React.FC<CategoryFormProps> = ({
-    initialValues = { name: '', type: 'store', icon: '', bgGradient: '#4F46E5' },
+    initialValues = { name: '', type: 'products', icon: '', bgGradient: '#4F46E5' },
     onSubmit,
     submitLabel = 'Save Category',
     isModal = false
 }) => {
     const [name, setName] = useState(initialValues.name);
-    const [type, setType] = useState<CategoryType>(initialValues.type);
+    const [type, setType] = useState<CategoryType>(initialValues.type || 'products');
     const [icon, setIcon] = useState(initialValues.icon);
     const [gradient, setGradient] = useState(initialValues.bgGradient);
 
     // Only update state if initialValues changes drastically or on mount
-    // Simple deep check or just ID check would be better, but for now allow external reset
     useEffect(() => {
         if (initialValues.name !== name && !name) setName(initialValues.name);
-        if (initialValues.type !== type) setType(initialValues.type);
+        if (initialValues.type !== type) setType(initialValues.type || 'products');
         if (initialValues.icon !== icon && !icon) setIcon(initialValues.icon);
         if (initialValues.bgGradient !== gradient && !gradient) setGradient(initialValues.bgGradient);
         // eslint-disable-next-line react-hooks/exhaustive-deps

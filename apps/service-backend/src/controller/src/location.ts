@@ -34,4 +34,22 @@ const placeDetails = async (req: Request) => {
 router.get("/autocomplete", json(autocomplete));
 router.get("/place-details", json(placeDetails));
 
+const directions = async (req: Request) => {
+    const { origin, destination, mode } = req.query;
+
+    if (!origin || !destination) {
+        throw new Exception("Origin and destination are required", Exception.Type.InvalidParam);
+    }
+
+    const result = await googleMapsService.getDirections(
+        String(origin),
+        String(destination),
+        String(mode || 'driving')
+    );
+
+    return result;
+};
+
+router.get("/directions", json(directions));
+
 export { router };

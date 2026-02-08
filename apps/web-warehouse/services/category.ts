@@ -8,9 +8,12 @@ class CategoryService {
         this.baseUrl = baseUrl;
     }
 
-    async getAll(): Promise<ICategory[]> {
-        const response = await apiWithAuth.get(this.baseUrl);
-        return response as any; // Interceptor already returns data
+    async getAll(params?: any): Promise<ICategory[]> {
+        return await apiWithAuth.get(this.baseUrl, { params });
+    }
+
+    async find(params?: any): Promise<ICategory[]> {
+        return await this.getAll(params);
     }
 }
 

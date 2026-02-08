@@ -32,6 +32,7 @@ import { DeviceEventEmitter } from "react-native";
 
 import { styles } from "./styles";
 import { searchService, locationService, storeService, productService } from "../../services";
+import { resolveImageUrl } from "../../services/utils";
 import { StationSuggestion, ProductSuggestion } from "../../services/search";
 
 // Enable animations
@@ -369,7 +370,7 @@ export default function SearchScreen() {
                 <View style={styles.sectionHeader}>
                     <View style={styles.sectionTitleContainer}>
                         <Package size={16} color="#0EA5E9" />
-                        <Text style={[styles.sectionTitle, { color: '#0EA5E9' }]}>Dishes & Products</Text>
+                        <Text style={[styles.sectionTitle, { color: '#0EA5E9' }]}>Products</Text>
                     </View>
                     {products.length > 5 && (
                         <Text style={styles.sectionAction}>
@@ -377,30 +378,50 @@ export default function SearchScreen() {
                         </Text>
                     )}
                 </View>
-                {products.map((p, i) => (
-                    <TouchableOpacity
-                        key={p.id || i}
-                        style={styles.resultCard}
-                        onPress={() => handleSelectProduct(p)}
-                        activeOpacity={0.7}
-                    >
-                        {p.image ? (
-                            <Image source={{ uri: p.image }} style={styles.productImage} />
-                        ) : (
-                            <View style={styles.productImagePlaceholder}>
-                                <Package size={22} color="#0EA5E9" strokeWidth={2} />
+                {products.map((p, i) => {
+                    // Normalize image logic
+                    let rawImg = p.image || (p as any).images?.[0];
+                    if (rawImg && typeof rawImg === 'object' && rawImg.url) {
+                        rawImg = rawImg.url;
+                    } else if (rawImg && typeof rawImg === 'object') {
+                        // final fallback if it's an object but no .url (unlikely but safe)
+                        rawImg = null;
+                    }
+
+                    const finalImgUrl = resolveImageUrl(rawImg);
+
+                    return (
+                        <TouchableOpacity
+                            key={p.id || i}
+                            style={styles.resultCard}
+                            onPress={() => handleSelectProduct(p)}
+                            activeOpacity={0.7}
+                        >
+                            {finalImgUrl ? (
+                                <Image source={{ uri: finalImgUrl }} style={styles.productImage} />
+                            ) : (
+                                <View style={styles.productImagePlaceholder}>
+                                    <Package size={22} color="#0EA5E9" strokeWidth={2} />
+                                </View>
+                            )}
+                            <View style={styles.rowContent}>
+                                <Text style={styles.rowTitle}>{p.name}</Text>
+                                <View style={styles.rowMeta}>
+                                    {(p as any).brand ? (
+                                        <Text style={[styles.rowSubtitle, { marginRight: 8 }]}>{(p as any).brand}</Text>
+                                    ) : null}
+                                    <View style={styles.badgeRow}>
+                                        <View style={styles.categoryBadge}>
+                                            <Text style={styles.categoryText}>{p.category || "Product"}</Text>
+                                        </View>
+                                    </View>
+                                </View>
                             </View>
-                        )}
-                        <View style={styles.rowContent}>
-                            <Text style={styles.rowTitle}>{p.name}</Text>
-                            <View style={styles.categoryBadge}>
-                                <Text style={styles.categoryText}>{p.category || "Product"}</Text>
-                            </View>
-                        </View>
-                        <ArrowUpLeft size={18} color="#CBD5E1" />
-                    </TouchableOpacity>
-                ))}
-            </View>
+                            <ArrowUpLeft size={18} color="#CBD5E1" />
+                        </TouchableOpacity>
+                    );
+                })}
+            </View >
         );
     };
 
@@ -412,43 +433,61 @@ export default function SearchScreen() {
                 <View style={styles.sectionHeader}>
                     <View style={styles.sectionTitleContainer}>
                         <Store size={16} color="#7C3AED" />
-                        <Text style={[styles.sectionTitle, { color: '#7C3AED' }]}>Restaurants & Stores</Text>
+                        <Text style={[styles.sectionTitle, { color: '#7C3AED' }]}>Stores</Text>
                     </View>
                 </View>
-                {stations.map((s, i) => (
-                    <TouchableOpacity
-                        key={s.id || i}
-                        style={styles.resultCard}
-                        onPress={() => handleSelectStation(s)}
-                        activeOpacity={0.7}
-                    >
-                        <View style={styles.storeIconBox}>
-                            <Store size={22} color="#7C3AED" strokeWidth={2} />
-                        </View>
-                        <View style={styles.rowContent}>
-                            <Text style={styles.rowTitle}>{s.name}</Text>
-                            <View style={styles.rowMeta}>
-                                {/* Safe check for rating to avoid rendering number 0 outside Text */}
-                                {!!s.rating && (
-                                    <View style={styles.ratingBadge}>
-                                        <Star size={12} color="#F59E0B" fill="#F59E0B" />
-                                        <Text style={styles.ratingText}>{s.rating}</Text>
-                                    </View>
+                {stations.map((s, i) => {
+                    // Normalize image logic
+                    let rawImg = (s as any).image || (s as any).imageUrl || (s as any).photos?.[0];
+                    if (rawImg && typeof rawImg === 'object' && rawImg.url) {
+                        rawImg = rawImg.url;
+                    } else if (rawImg && typeof rawImg === 'object') {
+                        rawImg = null;
+                    }
+                    const finalImgUrl = resolveImageUrl(rawImg);
+
+                    return (
+                        <TouchableOpacity
+                            key={s.id || i}
+                            style={styles.resultCard}
+                            onPress={() => handleSelectStation(s)}
+                            activeOpacity={0.7}
+                        >
+                            <View style={[styles.storeIconBox, finalImgUrl && { padding: 0, overflow: 'hidden' }]}>
+                                {finalImgUrl ? (
+                                    <Image
+                                        source={{ uri: finalImgUrl }}
+                                        style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
+                                    />
+                                ) : (
+                                    <Store size={22} color="#7C3AED" strokeWidth={2} />
                                 )}
-                                {s.distance && (
-                                    <View style={styles.distanceBadge}>
-                                        <MapPin size={12} color="#64748B" />
-                                        <Text style={styles.distanceText}>{s.distance}</Text>
-                                    </View>
-                                )}
-                                <Text style={styles.rowSubtitle} numberOfLines={1}>
-                                    {s.address || s.location || "Nearby"}
-                                </Text>
                             </View>
-                        </View>
-                        <ArrowUpLeft size={18} color="#CBD5E1" />
-                    </TouchableOpacity>
-                ))}
+                            <View style={styles.rowContent}>
+                                <Text style={styles.rowTitle}>{s.name}</Text>
+                                <View style={styles.rowMeta}>
+                                    {/* Safe check for rating to avoid rendering number 0 outside Text */}
+                                    {!!s.rating && (
+                                        <View style={styles.ratingBadge}>
+                                            <Star size={12} color="#F59E0B" fill="#F59E0B" />
+                                            <Text style={styles.ratingText}>{s.rating}</Text>
+                                        </View>
+                                    )}
+                                    {s.distance && (
+                                        <View style={styles.distanceBadge}>
+                                            <MapPin size={12} color="#64748B" />
+                                            <Text style={styles.distanceText}>{s.distance}</Text>
+                                        </View>
+                                    )}
+                                    <Text style={styles.rowSubtitle} numberOfLines={1}>
+                                        {s.address || s.location || "Nearby"}
+                                    </Text>
+                                </View>
+                            </View>
+                            <ArrowUpLeft size={18} color="#CBD5E1" />
+                        </TouchableOpacity>
+                    );
+                })}
             </View>
         );
     };
@@ -491,26 +530,37 @@ export default function SearchScreen() {
                     </View>
                 </View>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalScrollContent}>
-                    {popularProducts.map((p, i) => (
-                        <TouchableOpacity
-                            key={p._id || i}
-                            style={styles.circularItem}
-                            onPress={() => handleSelectProduct({ ...p, id: p._id })}
-                            activeOpacity={0.7}
-                        >
-                            {p.images && p.images.length > 0 ? (
-                                <Image source={{ uri: p.images[0] }} style={styles.circularImage} />
-                            ) : (
-                                <View style={styles.circularPlaceholder}>
-                                    <Package size={20} color="#0EA5E9" />
-                                </View>
-                            )}
+                    {popularProducts.map((p, i) => {
+                        // Normalize image logic
+                        let rawImg = p.image || (p.images && p.images.length > 0 ? p.images[0] : null);
+                        if (rawImg && typeof rawImg === 'object' && rawImg.url) {
+                            rawImg = rawImg.url;
+                        } else if (rawImg && typeof rawImg === 'object') {
+                            rawImg = null;
+                        }
+                        const finalImgUrl = resolveImageUrl(rawImg);
 
-                            <Text style={styles.circularText} numberOfLines={2}>{p.name}</Text>
-                        </TouchableOpacity>
-                    ))}
+                        return (
+                            <TouchableOpacity
+                                key={p._id || i}
+                                style={styles.circularItem}
+                                onPress={() => handleSelectProduct({ ...p, id: p._id })}
+                                activeOpacity={0.7}
+                            >
+                                {finalImgUrl ? (
+                                    <Image source={{ uri: finalImgUrl }} style={styles.circularImage} />
+                                ) : (
+                                    <View style={styles.circularPlaceholder}>
+                                        <Package size={20} color="#0EA5E9" />
+                                    </View>
+                                )}
+
+                                <Text style={styles.circularText} numberOfLines={2}>{p.name}</Text>
+                            </TouchableOpacity>
+                        );
+                    })}
                 </ScrollView>
-            </View>
+            </View >
         );
     };
 

@@ -67,9 +67,9 @@ class StoreService {
     /**
      * Update store status
      */
-    async updateStatus(id: string, status: StoreStatus): Promise<IStore> {
+    async updateStatus(id: string, status: StoreStatus, verified?: boolean): Promise<IStore> {
         this.clearCache();
-        return apiWithAuth.put(`${this.mountPath}/${id}/status`, { status });
+        return apiWithAuth.put(`${this.mountPath}/${id}/status`, { status, verified });
     }
 
     /**

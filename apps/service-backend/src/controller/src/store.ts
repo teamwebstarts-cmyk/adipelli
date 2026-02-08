@@ -237,7 +237,7 @@ const update = async (req: Request) => {
 
 const updateStatus = async (req: Request) => {
   const { id } = req.params;
-  const { status } = req.body;
+  const { status, verified } = req.body; // Allow setting verified=true in same call
   const Store = (req as any).models.store;
   const User = (req as any).models.user;
   const Notification = (req as any).models.notification;
@@ -247,9 +247,16 @@ const updateStatus = async (req: Request) => {
   const wasVerified = store.verified;
   store.status = status;
 
-  // If status is active, also set verified to true (similar to product approval behavior)
+  // CONSTRAINT: Store cannot be ACTIVE unless it is VERIFIED
   if (status === StoreStatus.ACTIVE) {
-    store.verified = true;
+    // If we are also passing verified=true, apply it first
+    if (verified === true) {
+      (store as any).verified = true;
+    }
+
+    if (!(store as any).verified) {
+      throw new Exception("Store must be verified before it can be active", Exception.Type.InvalidData);
+    }
   }
 
   const savedStore = await store.save();

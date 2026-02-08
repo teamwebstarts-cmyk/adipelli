@@ -98,6 +98,23 @@ export const styles = StyleSheet.create({
     right: 0,
     height: 60,
   },
+  paginationContainer: {
+    flexDirection: 'row',
+    position: 'absolute',
+    bottom: 16,
+    alignSelf: 'center',
+    gap: 8,
+  },
+  paginationDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: 'rgba(0, 0, 0, 0.2)',
+  },
+  paginationDotActive: {
+    backgroundColor: '#7C3AED',
+    width: 24,
+  },
   prodImagePlaceholder: {
     width: '100%',
     height: '100%',

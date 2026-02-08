@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { campaignService } from '../../services/campaign';
 import { categoryService } from '../../services/category';
-import { storeService } from '../../services/store';
+
 import type { IAdCampaign, IBannerConfig } from '@adipeli/shared-types/src/adCampaign';
 import { AUDIENCE, type AdCampaignStatus } from '@adipeli/shared-types/src/adCampaign';
 import toast from 'react-hot-toast';
@@ -140,24 +140,23 @@ const CampaignForm: React.FC = () => {
     const loadCategories = async () => {
         try {
             // Load Product Categories
-            const categories = await categoryService.getAll();
-            if (Array.isArray(categories)) {
-                setAvailableCategories(categories.map((c: any) => ({ value: c.name, label: c.name.replace(/_/g, ' ') })));
+            const productCats = await categoryService.find({ type: 'product' });
+            if (Array.isArray(productCats)) {
+                setAvailableCategories(productCats.map((c: any) => ({ value: c.name, label: c.name.replace(/_/g, ' ') })));
             } else {
                 setAvailableCategories([]);
             }
 
             // Load Store Categories
-            const { categories: sCats } = await storeService.getStoreCategories();
-            if (Array.isArray(sCats)) {
-                setStoreCategories(sCats.map((c: any) => ({ value: c, label: c })));
+            const storeCats = await categoryService.find({ type: 'store' });
+            if (Array.isArray(storeCats)) {
+                setStoreCategories(storeCats.map((c: any) => ({ value: c.name, label: c.name.replace(/_/g, ' ') })));
             } else {
                 setStoreCategories([]);
             }
 
         } catch (error) {
             console.error('Failed to load categories', error);
-            // setAvailableCategories([]); // Don't wipe both if one fails
         }
     };
 
@@ -326,9 +325,7 @@ const CampaignForm: React.FC = () => {
 
         if (step === 0) { // Details
             if (!form.name?.trim()) newErrors.name = 'Campaign Name is required';
-            if (form.conversionUrl && !/^https?:\/\/.+/.test(form.conversionUrl)) {
-                newErrors.conversionUrl = 'Must be a valid URL (starting with http:// or https://)';
-            }
+
             if (!form.startAt) newErrors.startAt = 'Start Date is required';
             if (!form.endAt) newErrors.endAt = 'End Date is required';
 
@@ -448,17 +445,7 @@ const CampaignForm: React.FC = () => {
                                     error={errors.name}
                                 />
                             </div>
-                            <div className={styles.col}>
-                                <Input
-                                    label="Conversion URL"
-                                    name="conversionUrl"
-                                    value={form.conversionUrl || ''}
-                                    onChange={handleChange}
-                                    placeholder="https://"
-                                    fullWidth
-                                    error={errors.conversionUrl}
-                                />
-                            </div>
+
                         </div>
 
                         <div className={styles.row}>
@@ -674,9 +661,7 @@ const CampaignForm: React.FC = () => {
                         <div className={styles.previewRow}>
                             <strong>Duration:</strong> <span>{form.startAt ? new Date(form.startAt).toLocaleDateString() : '-'} to {form.endAt ? new Date(form.endAt).toLocaleDateString() : '-'}</span>
                         </div>
-                        <div className={styles.previewRow}>
-                            <strong>Conversion URL:</strong> <span>{form.conversionUrl || 'N/A'}</span>
-                        </div>
+
 
                          <div className={styles.previewGroup}>
                             <strong>Audience:</strong>

@@ -13,7 +13,8 @@ export class Product {
   }
 
   async find(queryParams?: { categoryId?: string } & { [key: string]: any }): Promise<IProduct[]> {
-    return await this.mfind(queryParams);
+    const res = await this.mfind(queryParams);
+    return res;
   }
 
   async add(properties: { [key: string]: any }): Promise<IProduct> {

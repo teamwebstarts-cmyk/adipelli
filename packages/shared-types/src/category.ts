@@ -6,4 +6,5 @@ export interface ICategory<_Id = string> {
   type: CategoryType;
   icon: string;
   bgGradient: string;
+
 }

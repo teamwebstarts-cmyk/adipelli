@@ -38,13 +38,13 @@ const getInitials = (name?: string, email?: string): string => {
       return nameParts[0].substring(0, 2).toUpperCase();
     }
   }
-  
+
   if (email) {
     // Use first two letters of email (before @)
     const emailPart = email.split('@')[0];
     return emailPart.substring(0, 2).toUpperCase();
   }
-  
+
   return 'U'; // Default fallback
 };
 
@@ -217,11 +217,11 @@ const ProfileScreen = () => {
                   </View>
                 );
               }
-              
+
               const initials = getInitials(user.name, user.email);
               const avatarColor = getAvatarColor(initials);
               const hasImage = false; // You can add profile image URL to user object later
-              
+
               return hasImage ? (
                 <Image
                   source={{ uri: 'https://i.pravatar.cc/150?img=32' }}
@@ -244,25 +244,6 @@ const ProfileScreen = () => {
         </View>
 
         {/* Promo Banner */}
-        <TouchableOpacity style={styles.promoBanner} activeOpacity={0.9}>
-          <LinearGradient
-            colors={['#FEF3C7', '#FDE68A']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={styles.promoGradient}
-          >
-            <View style={styles.promoContent}>
-              <View style={styles.promoIconBg}>
-                <Gift size={24} color="#D97706" />
-              </View>
-              <View style={styles.promoText}>
-                <Text style={styles.promoTitle}>Invite Friends & Earn</Text>
-                <Text style={styles.promoSubtitle}>Get ₹50 for each referral</Text>
-              </View>
-              <ChevronRight size={20} color="#D97706" />
-            </View>
-          </LinearGradient>
-        </TouchableOpacity>
 
         {/* Menu Items */}
         <View style={styles.section}>

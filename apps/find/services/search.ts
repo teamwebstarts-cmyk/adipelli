@@ -24,6 +24,8 @@ export type ProductSuggestion = {
   name: string;
   category?: string;
   image?: string | null;
+  brand?: string;
+  variant?: string;
 };
 
 export type StationSuggestion = {
@@ -41,6 +43,8 @@ export type StationSuggestion = {
   description?: string;
   verified?: boolean;
   status?: string;
+  categories?: string[];
+  image?: string;
 };
 
 export type SuggestResponse = {

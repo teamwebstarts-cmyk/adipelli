@@ -21,10 +21,15 @@ import { ICategory } from "@adipeli/shared-types/src/category";
 
 const { width } = Dimensions.get('window');
 
+// Define local interface with image
+interface CategoryWithImage extends ICategory {
+    image?: string;
+}
+
 export default function InterestSelectionScreen() {
     const navigation = useNavigation<any>();
     const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
-    const [categories, setCategories] = useState<ICategory[]>([]);
+    const [categories, setCategories] = useState<CategoryWithImage[]>([]);
     const [loading, setLoading] = useState(false);
     const [fetching, setFetching] = useState(true);
 
@@ -35,7 +40,7 @@ export default function InterestSelectionScreen() {
     const fetchCategories = async () => {
         try {
             const data = await categoryService.find();
-            setCategories(data);
+            setCategories(data as unknown as CategoryWithImage[]);
         } catch (error) {
             console.error("Failed to fetch categories", error);
             // Fallback or retry? for now just log
@@ -125,51 +130,112 @@ export default function InterestSelectionScreen() {
                             <Text style={{ marginTop: 10, color: '#64748B' }}>Loading topics...</Text>
                         </View>
                     ) : (
-                        <View style={styles.grid}>
-                            {categories.map((category) => (
-                                <TouchableOpacity
-                                    key={category._id}
-                                    style={[
-                                        styles.card,
-                                        selectedInterests.includes(category.name) && styles.selectedCard
-                                    ]}
-                                    onPress={() => toggleInterest(category.name)}
-                                    activeOpacity={0.7}
-                                >
-                                    <View style={[
-                                        styles.iconContainer,
-                                        selectedInterests.includes(category.name) && styles.selectedIconContainer
-                                    ]}>
-                                        {category.image ? (
-                                            <Image
-                                                source={{ uri: category.image }}
+                        <View style={styles.contentContainer}>
+                            {/* Store Categories Section */}
+                            {categories.some(c => c.type === 'store') && (
+                                <View style={styles.section}>
+                                    <Text style={styles.sectionTitle}>Store Interests</Text>
+                                    <View style={styles.grid}>
+                                        {categories.filter(c => c.type === 'store').map((category) => (
+                                            <TouchableOpacity
+                                                key={category._id}
                                                 style={[
-                                                    styles.categoryImage,
-                                                    selectedInterests.includes(category.name) && { tintColor: '#FFFFFF' }
+                                                    styles.card,
+                                                    selectedInterests.includes(category.name) && styles.selectedCard
                                                 ]}
-                                            />
-                                        ) : (
-                                            <Ionicons
-                                                name="pricetag" // Default icon if no image
-                                                size={24}
-                                                color={selectedInterests.includes(category.name) ? '#FFF' : '#8B5CF6'}
-                                            />
-                                        )}
-                                    </View>
-                                    <Text style={[
-                                        styles.cardText,
-                                        selectedInterests.includes(category.name) && styles.selectedCardText
-                                    ]} numberOfLines={1}>
-                                        {category.name}
-                                    </Text>
+                                                onPress={() => toggleInterest(category.name)}
+                                                activeOpacity={0.7}
+                                            >
+                                                <View style={[
+                                                    styles.iconContainer,
+                                                    selectedInterests.includes(category.name) && styles.selectedIconContainer
+                                                ]}>
+                                                    {category.image ? (
+                                                        <Image
+                                                            source={{ uri: category.image }}
+                                                            style={[
+                                                                styles.categoryImage,
+                                                                selectedInterests.includes(category.name) && { tintColor: '#FFFFFF' }
+                                                            ]}
+                                                        />
+                                                    ) : (
+                                                        <Ionicons
+                                                            name="pricetag" // Default icon if no image
+                                                            size={24}
+                                                            color={selectedInterests.includes(category.name) ? '#FFF' : '#8B5CF6'}
+                                                        />
+                                                    )}
+                                                </View>
+                                                <Text style={[
+                                                    styles.cardText,
+                                                    selectedInterests.includes(category.name) && styles.selectedCardText
+                                                ]} numberOfLines={1}>
+                                                    {category.name}
+                                                </Text>
 
-                                    {selectedInterests.includes(category.name) && (
-                                        <View style={styles.checkBadge}>
-                                            <Ionicons name="checkmark" size={12} color="#FFF" />
-                                        </View>
-                                    )}
-                                </TouchableOpacity>
-                            ))}
+                                                {selectedInterests.includes(category.name) && (
+                                                    <View style={styles.checkBadge}>
+                                                        <Ionicons name="checkmark" size={12} color="#FFF" />
+                                                    </View>
+                                                )}
+                                            </TouchableOpacity>
+                                        ))}
+                                    </View>
+                                </View>
+                            )}
+
+                            {/* Product Categories Section */}
+                            {categories.some(c => c.type !== 'store') && (
+                                <View style={styles.section}>
+                                    <Text style={styles.sectionTitle}>Product Interests</Text>
+                                    <View style={styles.grid}>
+                                        {categories.filter(c => c.type !== 'store').map((category) => (
+                                            <TouchableOpacity
+                                                key={category._id}
+                                                style={[
+                                                    styles.card,
+                                                    selectedInterests.includes(category.name) && styles.selectedCard
+                                                ]}
+                                                onPress={() => toggleInterest(category.name)}
+                                                activeOpacity={0.7}
+                                            >
+                                                <View style={[
+                                                    styles.iconContainer,
+                                                    selectedInterests.includes(category.name) && styles.selectedIconContainer
+                                                ]}>
+                                                    {category.image ? (
+                                                        <Image
+                                                            source={{ uri: category.image }}
+                                                            style={[
+                                                                styles.categoryImage,
+                                                                selectedInterests.includes(category.name) && { tintColor: '#FFFFFF' }
+                                                            ]}
+                                                        />
+                                                    ) : (
+                                                        <Ionicons
+                                                            name="pricetag" // Default icon if no image
+                                                            size={24}
+                                                            color={selectedInterests.includes(category.name) ? '#FFF' : '#8B5CF6'}
+                                                        />
+                                                    )}
+                                                </View>
+                                                <Text style={[
+                                                    styles.cardText,
+                                                    selectedInterests.includes(category.name) && styles.selectedCardText
+                                                ]} numberOfLines={1}>
+                                                    {category.name}
+                                                </Text>
+
+                                                {selectedInterests.includes(category.name) && (
+                                                    <View style={styles.checkBadge}>
+                                                        <Ionicons name="checkmark" size={12} color="#FFF" />
+                                                    </View>
+                                                )}
+                                            </TouchableOpacity>
+                                        ))}
+                                    </View>
+                                </View>
+                            )}
                         </View>
                     )}
                 </ScrollView>
@@ -258,6 +324,19 @@ const styles = StyleSheet.create({
     scrollContent: {
         padding: 20,
         paddingBottom: 100, // Space for footer
+    },
+    contentContainer: {
+        flex: 1,
+    },
+    section: {
+        marginBottom: 24,
+    },
+    sectionTitle: {
+        fontSize: 18,
+        fontWeight: '700',
+        color: '#1E293B',
+        marginBottom: 16,
+        marginLeft: 4,
     },
     grid: {
         flexDirection: 'row',

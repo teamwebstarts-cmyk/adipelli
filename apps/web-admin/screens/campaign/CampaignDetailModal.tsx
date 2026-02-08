@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import BannerPreview from '../../components/BannerPreview/BannerPreview';
+import { formatDate } from '../../utils/date';
 import { X, ExternalLink, CheckCircle, XCircle } from 'lucide-react';
 import type { IAdCampaign } from '@adipeli/shared-types/src/adCampaign';
 import { campaignService } from '../../services/campaign';
@@ -43,12 +45,7 @@ const CampaignDetailModal: React.FC<CampaignDetailModalProps> = ({ campaign, isO
         }
     };
 
-    const formatDate = (dateString?: Date | string) => {
-        if (!dateString) return 'N/A';
-        return new Date(dateString).toLocaleDateString('en-US', {
-            year: 'numeric', month: 'short', day: 'numeric'
-        });
-    };
+
 
     const formatCurrency = (amount?: number) => {
         return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(amount || 0);
@@ -142,9 +139,18 @@ const CampaignDetailModal: React.FC<CampaignDetailModalProps> = ({ campaign, isO
                             </a>
                         ) : 'N/A'}
                     </div>
+                    {campaign.bannerConfig && (
+                        <div style={{ marginBottom: '16px' }}>
+                             <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '4px' }}>Banner Details</div>
+                             <div style={{ border: '1px solid #e5e7eb', borderRadius: '8px', overflow: 'hidden', width: '100%' }}>
+                                <BannerPreview config={campaign.bannerConfig} />
+                             </div>
+                        </div>
+                    )}
+
                     {campaign.creatives?.[0] && (
                         <div>
-                            <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '4px' }}>Campaign Image</div>
+                            <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '4px' }}>Uploaded Creative</div>
                             <img src={campaign.creatives[0]} alt="Creative" style={{ maxWidth: '100%', maxHeight: '300px', borderRadius: '8px', border: '1px solid #e5e7eb' }} />
                         </div>
                     )}

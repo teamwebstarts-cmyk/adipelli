@@ -20,8 +20,13 @@ export class CampaignService {
         return await apiWithAuth.put(`${this.mountPath}/${id}`, data);
     }
 
+
     async delete(id: string): Promise<void> {
         return await apiWithAuth.delete(`${this.mountPath}/${id}`);
+    }
+
+    async getEstimatedAudience(target: { audience: string[], regions: string[] }): Promise<{ owners: number, customers: number, total: number }> {
+        return await apiWithAuth.post(`${this.mountPath}/estimate-audience`, { target });
     }
 }
 

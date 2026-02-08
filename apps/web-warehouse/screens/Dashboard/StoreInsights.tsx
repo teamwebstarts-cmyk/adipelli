@@ -26,6 +26,7 @@ const StoreInsights: React.FC = () => {
         setLoading(true);
         try {
             const data = await storeService.getStores();
+            console.log("Store Insights Data from API:", data);
             setStores(Array.isArray(data) ? data : []);
         } catch (error) {
             console.error("Failed to load stores", error);
@@ -46,7 +47,7 @@ const StoreInsights: React.FC = () => {
     // Client-side filtering
     const filteredStores = useMemo(() => {
         return stores.filter(store => {
-            const city = (store.location as any)?.city?.toLowerCase() || '';
+            const city = (store.location?.city || store.location?.address)?.toLowerCase() || '';
             const matchesSearch = store.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
                 city.includes(searchTerm.toLowerCase()) ||
                 store.location?.zip?.includes(searchTerm);
@@ -121,7 +122,7 @@ const StoreInsights: React.FC = () => {
                         
                         {paginatedStores.length > 0 ? (
                             paginatedStores.map((store) => {
-                                const city = (store.location as any)?.city || 'Unknown City';
+                                const city = store.location?.city || store.location?.address || 'Unknown City';
                                 return (
                                     <div 
                                         key={store._id} 

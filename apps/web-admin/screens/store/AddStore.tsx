@@ -9,6 +9,7 @@ const AddStore: React.FC = () => {
         category: '',
         description: '',
         address: '',
+        city: '',
         zip: '',
         photos: [] as string[],
         documents: [] as string[],
@@ -55,6 +56,17 @@ const AddStore: React.FC = () => {
                             <option value="">Select Category</option>
                             {categories.map(c => <option key={c} value={c}>{c}</option>)}
                         </select>
+                    </div>
+
+                    <div>
+                        <label className={styles.label}>City</label>
+                        <input
+                            name="city"
+                            className={styles.input}
+                            placeholder="e.g. Hyderabad"
+                            value={formData.city}
+                            onChange={handleChange}
+                        />
                     </div>
 
                     <div>

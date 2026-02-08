@@ -16,6 +16,7 @@ export interface IStore<_Id = string> {
   description?: string;
   location?: {
     address?: string;
+    city?: string;
     zip?: string;
     geo?: {
       type?: string;

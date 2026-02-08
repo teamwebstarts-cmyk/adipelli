@@ -28,8 +28,8 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
     placeholder = "Select...",
     className,
     label,
-    showAllOption = true,
-    allOptionLabel = "Categories", // Fixed default
+    showAllOption = false,
+    allOptionLabel = "All", // specific default
     disabled = false,
     error
 }) => {

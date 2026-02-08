@@ -120,13 +120,6 @@ const CampaignList: React.FC = () => {
         setIsDetailModalOpen(true);
     };
 
-    const SortIcon = ({ columnKey }: { columnKey: string }) => {
-        if (sortConfig?.key !== columnKey) return <ArrowUpDown size={14} style={{ marginLeft: 6, opacity: 0.3 }} />;
-        return sortConfig.direction === 'asc'
-            ? <ArrowUp size={14} style={{ marginLeft: 6, color: '#4f46e5' }} />
-            : <ArrowDown size={14} style={{ marginLeft: 6, color: '#4f46e5' }} />;
-    };
-
     // Columns Configuration
     const columns: Column<IAdCampaign>[] = [
         {

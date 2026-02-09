@@ -362,7 +362,8 @@ const InventoryManagement = () => {
           storeId: inv.storeId,
           productId: productId,
           thresholdLow: invProduct.thresholdLow || 0,
-          isDataIncomplete // Flag to indicate if product data is still loading
+          isDataIncomplete, // Flag to indicate if product data is still loading
+          tag: product.tag || 'old' // "new" = admin/user added (not editable), "old" = editable
         };
       });
     });
@@ -3045,10 +3046,12 @@ const InventoryManagement = () => {
           <Text style={styles.detailHeaderTitle}>Product Details</Text>
           <View style={styles.detailHeaderActions}>
             <TouchableOpacity 
-              style={styles.headerActionButton}
-              onPress={() => handleEditProduct(selectedProduct)}
+              style={[styles.headerActionButton, selectedProduct.tag === 'new' && styles.headerActionButtonDisabled]}
+              onPress={() => selectedProduct.tag !== 'new' && handleEditProduct(selectedProduct)}
+              disabled={selectedProduct.tag === 'new'}
+              accessibilityLabel={selectedProduct.tag === 'new' ? 'Edit disabled for admin/user product' : 'Edit product'}
             >
-              <Edit2 color="#FFFFFF" size={20} />
+              <Edit2 color={selectedProduct.tag === 'new' ? '#999999' : '#FFFFFF'} size={20} />
             </TouchableOpacity>
             <TouchableOpacity 
               style={styles.headerActionButton}

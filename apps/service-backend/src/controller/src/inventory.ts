@@ -249,7 +249,7 @@ const add = async (req: Request) => {
     );
 
     // Populate product and store for the response like you had
-    await savedInventory.populate('products.productId', 'name productId price category brand description barcode variants images');
+    await savedInventory.populate('products.productId', 'name productId price category brand description barcode variants images tag');
     await savedInventory.populate('storeId', 'name ownerId verified location metadata rating');
 
     // Sign product images before returning
@@ -281,7 +281,7 @@ const add = async (req: Request) => {
           existingInventory.lastUpdatedAt = new Date();
           const savedInventory = await existingInventory.save();
 
-          await savedInventory.populate('products.productId', 'name productId price category brand description barcode variants images');
+          await savedInventory.populate('products.productId', 'name productId price category brand description barcode variants images tag');
           await savedInventory.populate('storeId', 'name ownerId verified location metadata rating');
 
           // Sign product images before returning
@@ -329,7 +329,7 @@ const find = async (req: Request) => {
 
   const inventories = await Inventory.find(filter)
     .populate('storeId', 'name ownerId verified location metadata rating')
-    .populate('products.productId', 'name productId price category brand description barcode variants images');
+    .populate('products.productId', 'name productId price category brand description barcode variants images tag');
   
   // Sign product images for all inventories
   const signedInventories = await Promise.all(
@@ -345,7 +345,7 @@ const get = async (req: Request) => {
   const Inventory = (req as any).models.inventory;
   const inventory = await Inventory.findById(id)
     .populate('storeId', 'name ownerId verified location metadata rating')
-    .populate('products.productId', 'name productId price category brand description barcode variants images');
+    .populate('products.productId', 'name productId price category brand description barcode variants images tag');
 
   if (!inventory) {
     throw new Exception("Inventory not found", Exception.Type.NotFound);
@@ -361,7 +361,7 @@ const getByStore = async (req: Request) => {
   const Inventory = (req as any).models.inventory;
   const inventory = await Inventory.findOne({ storeId })
     .populate('storeId', 'name ownerId verified location metadata rating')
-    .populate('products.productId', 'name productId price category brand description barcode variants images');
+    .populate('products.productId', 'name productId price category brand description barcode variants images tag');
 
   if (!inventory) {
     // Return empty inventory structure if not found
@@ -422,7 +422,7 @@ const update = async (req: Request) => {
   const updatedInventory = await inventory.save();
   
   // Populate for response
-  await updatedInventory.populate('products.productId', 'name productId price category brand description barcode variants images');
+  await updatedInventory.populate('products.productId', 'name productId price category brand description barcode variants images tag');
   await updatedInventory.populate('storeId', 'name ownerId verified location metadata rating');
 
   // Sign product images before returning
@@ -459,7 +459,7 @@ const updateQuantity = async (req: Request) => {
     // Product might have been removed by a concurrent request - this is not an error
     // Just return the current inventory state
     console.log('[updateQuantity] Product already removed from inventory, returning current state');
-    await inventory.populate('products.productId', 'name productId price category brand description barcode variants images');
+    await inventory.populate('products.productId', 'name productId price category brand description barcode variants images tag');
     await inventory.populate('storeId', 'name ownerId verified location metadata rating');
     const signedInventory = await signInventoryProductImages(inventory);
     return { ...signedInventory, productAlreadyRemoved: true };
@@ -516,7 +516,7 @@ const updateQuantity = async (req: Request) => {
       }
 
       // Populate for response
-      await updateResult.populate('products.productId', 'name productId price category brand description barcode variants images');
+      await updateResult.populate('products.productId', 'name productId price category brand description barcode variants images tag');
       await updateResult.populate('storeId', 'name ownerId verified location metadata rating');
 
       // Send out of stock notification (don't await to avoid blocking)
@@ -537,7 +537,7 @@ const updateQuantity = async (req: Request) => {
       console.error('[updateQuantity] Error during product removal:', err);
       // If the product was already removed by another request, just return current state
       const currentInventory = await Inventory.findById(id)
-        .populate('products.productId', 'name productId price category brand description barcode variants images')
+        .populate('products.productId', 'name productId price category brand description barcode variants images tag')
         .populate('storeId', 'name ownerId verified location metadata rating');
       if (currentInventory) {
         const signedInventory = await signInventoryProductImages(currentInventory);
@@ -570,7 +570,7 @@ const updateQuantity = async (req: Request) => {
       // Product might have been removed by a concurrent request
       console.log('[updateQuantity] Product was removed during update, fetching current state');
       const currentInventory = await Inventory.findById(id)
-        .populate('products.productId', 'name productId price category brand description barcode variants images')
+        .populate('products.productId', 'name productId price category brand description barcode variants images tag')
         .populate('storeId', 'name ownerId verified location metadata rating');
       if (currentInventory) {
         const signedInventory = await signInventoryProductImages(currentInventory);
@@ -580,7 +580,7 @@ const updateQuantity = async (req: Request) => {
     }
 
     // Populate for response
-    await updateResult.populate('products.productId', 'name productId price category brand description barcode variants images');
+    await updateResult.populate('products.productId', 'name productId price category brand description barcode variants images tag');
     await updateResult.populate('storeId', 'name ownerId verified location metadata rating');
 
     // Send stock alert if status changed (don't await to avoid blocking)
@@ -602,7 +602,7 @@ const updateQuantity = async (req: Request) => {
     console.error('[updateQuantity] Error updating quantity:', err);
     // If error during update, return current state instead of throwing
     const currentInventory = await Inventory.findById(id)
-      .populate('products.productId', 'name productId price category brand description barcode variants images')
+      .populate('products.productId', 'name productId price category brand description barcode variants images tag')
       .populate('storeId', 'name ownerId verified location metadata rating');
     if (currentInventory) {
       const signedInventory = await signInventoryProductImages(currentInventory);
@@ -645,7 +645,7 @@ const updateStatus = async (req: Request) => {
   await inventory.save();
 
   // Populate for response
-  await inventory.populate('products.productId', 'name productId price category brand description barcode variants images');
+  await inventory.populate('products.productId', 'name productId price category brand description barcode variants images tag');
   await inventory.populate('storeId', 'name ownerId verified location metadata rating');
 
   // Sign product images before returning

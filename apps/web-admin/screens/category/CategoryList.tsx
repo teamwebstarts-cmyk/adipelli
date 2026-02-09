@@ -72,8 +72,8 @@ const CategoryList: React.FC = () => {
                     borderRadius: '4px', 
                     fontSize: '12px', 
                     fontWeight: 500,
-                    background: (row.type === 'store' || row.type === 'stores') ? '#fee2e2' : '#e0f2fe',
-                    color: (row.type === 'store' || row.type === 'stores') ? '#991b1b' : '#075985',
+                    background: row.type === 'store' ? '#fee2e2' : '#e0f2fe',
+                    color: row.type === 'store' ? '#991b1b' : '#075985',
                     textTransform: 'capitalize'
                 }}>
                     {row.type || 'product'}

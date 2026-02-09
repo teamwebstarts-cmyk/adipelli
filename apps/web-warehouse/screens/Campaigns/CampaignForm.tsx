@@ -592,32 +592,29 @@ const CampaignForm: React.FC = () => {
                                 </div>
                                 
                                 {estimatedAudienceCount !== null && (
-                                    <div style={{ marginTop: '20px', padding: '15px', backgroundColor: '#eef2ff', borderRadius: '8px', border: '1px solid #c7d2fe' }}>
-                                        <h4 style={{ margin: 0, color: '#4f46e5', marginBottom: '8px' }}>
-                                            Estimated Audience
-                                        </h4>
-                                        <div style={{ display: 'flex', gap: '20px' }}>
-                                             {(form.target?.audience as any)?.some((a: string) => a.toLowerCase().includes('owner')) && (
-                                                 <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                                     <span style={{ fontWeight: 'bold', fontSize: '1.25rem', color: '#312e81' }}>
-                                                         {(estimatedAudienceCount as any).owners?.toLocaleString() || 0}
-                                                     </span>
-                                                     <span style={{ fontSize: '0.875rem', color: '#6366f1' }}>Owners</span>
-                                                 </div>
-                                             )}
-                                             
-                                             {(form.target?.audience as any)?.some((a: string) => a.toLowerCase().includes('customer')) && (
-                                                 <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                                     <span style={{ fontWeight: 'bold', fontSize: '1.25rem', color: '#312e81' }}>
-                                                         {(estimatedAudienceCount as any).customers?.toLocaleString() || 0}
-                                                     </span>
-                                                     <span style={{ fontSize: '0.875rem', color: '#6366f1' }}>Customers</span>
-                                                 </div>
-                                             )}
+                                    <div className={styles.row} style={{ marginTop: '20px', padding: '15px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                                        <div style={{ display: 'flex', width: '100%', justifyContent: 'space-around', alignItems: 'center' }}>
+                                            <div style={{ textAlign: 'center' }}>
+                                                <div style={{ fontSize: '24px', fontWeight: 'bold', color: '#4F46E5' }}>{(estimatedAudienceCount as any).total?.toLocaleString() || 0}</div>
+                                                <div style={{ fontSize: '12px', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Estimated Reach</div>
+                                            </div>
+                                            
+                                            {/* @ts-ignore */}
+                                            {((form.target?.audience as any)?.includes('owners') || (form.target?.audience as any)?.includes('both') || (form.target?.audience as any)?.some((a:string) => a.toLowerCase().includes('owner'))) && (
+                                                <div style={{ textAlign: 'center' }}>
+                                                    <div style={{ fontSize: '18px', fontWeight: '600', color: '#0f172a' }}>{(estimatedAudienceCount as any).owners?.toLocaleString() || 0}</div>
+                                                    <div style={{ fontSize: '12px', color: '#64748b' }}>Store Owners</div>
+                                                </div>
+                                            )}
+                                            
+                                            {/* @ts-ignore */}
+                                            {((form.target?.audience as any)?.includes('customers') || (form.target?.audience as any)?.includes('both') || (form.target?.audience as any)?.some((a:string) => a.toLowerCase().includes('customer'))) && (
+                                                <div style={{ textAlign: 'center' }}>
+                                                    <div style={{ fontSize: '18px', fontWeight: '600', color: '#0f172a' }}>{(estimatedAudienceCount as any).customers?.toLocaleString() || 0}</div>
+                                                    <div style={{ fontSize: '12px', color: '#64748b' }}>Customers</div>
+                                                </div>
+                                            )}
                                         </div>
-                                        <p style={{ margin: '10px 0 0', fontSize: '0.75rem', color: '#818cf8', fontStyle: 'italic' }}>
-                                            Based on selected location(s).
-                                        </p>
                                     </div>
                                 )}
                             </div>

@@ -1,0 +1,18 @@
+START DEBUG
+Connecting to database...
+
+--- INSPECTING STORES IN INDORE ---
+Found 2 stores matching 'indore'
+- Store: General Store Indore, City: 'undefined', State: 'undefined', Address: 'Scheme 78, Vijay Nagar, Indore, Madhya Pradesh', Zip: '452015'
+- Store: Ritik's New store, City: 'undefined', State: 'undefined', Address: 'Agra - Mumbai Highway, Indore, Madhya Pradesh', Zip: '452016'
+
+--- TESTING CONTROLLER LOGIC ---
+City Regex: /^Indore$/i
+State Regex: /^Madhya Pradesh$/i
+Query: {"location.city":{"$regex":{}},"location.state":{"$regex":{}}}
+Matched Stores with strict query: 0
+MISMATCH DETECTED!
+First store actual values:
+{
+  "zip": "452015"
+}

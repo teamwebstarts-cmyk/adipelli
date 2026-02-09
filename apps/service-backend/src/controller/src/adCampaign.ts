@@ -409,6 +409,9 @@ const estimateAudience = async (req: Request) => {
   }
 
   const { audience, regions } = target;
+
+  console.log("DEBUG: estimateAudience target:", JSON.stringify(target));
+
   const User = (req as any).models.user;
   const Store = (req as any).models.store;
 
@@ -418,18 +421,48 @@ const estimateAudience = async (req: Request) => {
 
     const parts = targetRegions.map((region: string) => {
       const split = region.split(',').map(p => p.trim());
+
+      // Strategy:
+      // 1. Strict match on City/State fields (if they exist)
+      // 2. Loose match on 'address' field (if data is unstructured)
+
+      let strictQuery = {};
+      let looseQuery = {};
+
       if (split.length >= 3) {
-        return {
-          [`${fieldPrefix}.city`]: { $regex: new RegExp(`^${split[0]}$`, 'i') },
-          [`${fieldPrefix}.state`]: { $regex: new RegExp(`^${split[split.length - 2]}$`, 'i') }
+        // City, State, Country
+        const cityInfo = split[0];
+        const stateInfo = split[split.length - 2];
+
+        strictQuery = {
+          [`${fieldPrefix}.city`]: { $regex: new RegExp(`^${cityInfo}$`, 'i') },
+          [`${fieldPrefix}.state`]: { $regex: new RegExp(`^${stateInfo}$`, 'i') }
         };
+
+        // Loose match: check if City is in the address string
+        looseQuery = {
+          [`${fieldPrefix}.address`]: { $regex: new RegExp(cityInfo, 'i') }
+        };
+
+        return { $or: [strictQuery, looseQuery] };
+
       } else if (split.length === 2) {
-        return { [`${fieldPrefix}.state`]: { $regex: new RegExp(`^${split[0]}$`, 'i') } };
+        // State, Country
+        const stateInfo = split[0];
+
+        strictQuery = { [`${fieldPrefix}.state`]: { $regex: new RegExp(`^${stateInfo}$`, 'i') } };
+        looseQuery = { [`${fieldPrefix}.address`]: { $regex: new RegExp(stateInfo, 'i') } };
+
+        return { $or: [strictQuery, looseQuery] };
+
       } else {
+        // Single part: Country or City or State
+        const info = split[0];
         return {
           $or: [
-            { [`${fieldPrefix}.city`]: { $regex: new RegExp(`^${split[0]}$`, 'i') } },
-            { [`${fieldPrefix}.state`]: { $regex: new RegExp(`^${split[0]}$`, 'i') } }
+            { [`${fieldPrefix}.city`]: { $regex: new RegExp(`^${info}$`, 'i') } },
+            { [`${fieldPrefix}.state`]: { $regex: new RegExp(`^${info}$`, 'i') } },
+            { [`${fieldPrefix}.address`]: { $regex: new RegExp(info, 'i') } }
           ]
         };
       }
@@ -445,9 +478,10 @@ const estimateAudience = async (req: Request) => {
     if (audience.some((a: string) => a.toLowerCase().includes('owner'))) {
       const storeLocationQuery = buildQueryParts(regions, 'location');
       if (storeLocationQuery) {
+        console.log("DEBUG: Store Query:", JSON.stringify(storeLocationQuery));
         // We count unique owners with stores in these locations
-        // distinct count needed? yes, one owner multiple stores in same city = 1 owner reached
         const owners = await Store.distinct('ownerId', storeLocationQuery);
+        console.log("DEBUG: Owners found:", owners.length);
         results.owners = owners.length;
       }
     }
@@ -458,11 +492,9 @@ const estimateAudience = async (req: Request) => {
       const userLocationQuery = buildQueryParts(regions, 'profile.address');
       const recentLocationQuery = buildQueryParts(regions, 'recentLocations');
 
-      if (userLocationQuery) {
-        // We want users who match EITHER profile address OR recent locations
-        // buildQueryParts returns { $or: [...] }
-        // We need to construct a robust query
+      console.log("DEBUG: User Location Query:", JSON.stringify(userLocationQuery));
 
+      if (userLocationQuery) {
         const orConditions: any[] = [];
         if (userLocationQuery.$or) orConditions.push(...userLocationQuery.$or);
         if (recentLocationQuery && recentLocationQuery.$or) orConditions.push(...recentLocationQuery.$or);
@@ -472,7 +504,9 @@ const estimateAudience = async (req: Request) => {
             role: 'customer',
             $or: orConditions
           };
+          console.log("DEBUG: Customer Query:", JSON.stringify(query));
           results.customers = await User.countDocuments(query);
+          console.log("DEBUG: Customers found:", results.customers);
         }
       }
     }

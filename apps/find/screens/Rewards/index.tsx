@@ -67,58 +67,56 @@ const RewardsScreen = () => {
       setIsCustomerOnly(false);
       setErrorMessage(null);
       const { couponService } = await import('../../services/coupon');
-      
-      // Try to fetch available coupons
-      try {
-        const available = await couponService.getAvailable();
-        setAvailableCoupons(available as ICoupon[]);
-      } catch (availableError: any) {
-        // Handle 403 error gracefully - this means user is not a customer
-        if (availableError?.response?.status === 403) {
-          const errorMsg = availableError?.response?.data?.message || 'Only customers can view available coupons';
+
+      // Fetch both available and my coupons in parallel
+      const [availableResult, myCouponsResult] = await Promise.allSettled([
+        couponService.getAvailable(),
+        couponService.getMyCoupons()
+      ]);
+
+      // Handle Available Coupons Result
+      if (availableResult.status === 'fulfilled') {
+        setAvailableCoupons(availableResult.value);
+      } else {
+        const error = availableResult.reason;
+        if (error?.response?.status === 403) {
+          const errorMsg = error?.response?.data?.message || 'Only customers can view available coupons';
           setIsCustomerOnly(true);
           setAvailableCoupons([]);
           setErrorMessage(errorMsg);
-          // Show alert to user
           Alert.alert('Access Restricted', errorMsg);
         } else {
-          // For other errors, just set empty array
           setAvailableCoupons([]);
-          const errorMsg = availableError?.response?.data?.message || availableError?.message || 'Failed to fetch available coupons';
+          const errorMsg = error?.response?.data?.message || error?.message || 'Failed to fetch available coupons';
           setErrorMessage(errorMsg);
           console.warn('Failed to fetch available coupons:', errorMsg);
         }
       }
-      
-      // Try to fetch my coupons (this might work for owners too)
-      try {
-        const my = await couponService.getMyCoupons();
-        // Filter out redemptions where couponId is null (deleted coupons)
-        const validRedemptions = (my as any[]).filter(
+
+      // Handle My Coupons Result
+      if (myCouponsResult.status === 'fulfilled') {
+        const validRedemptions = (myCouponsResult.value as any[]).filter(
           (redemption) => redemption.couponId !== null
         ) as PopulatedRedemption[];
         setMyCoupons(validRedemptions);
-      } catch (myCouponsError: any) {
-        // Handle errors for my coupons gracefully
-        if (myCouponsError?.response?.status === 403) {
-          const errorMsg = myCouponsError?.response?.data?.message || 'Only customers can view their coupons';
+      } else {
+        const error = myCouponsResult.reason;
+        if (error?.response?.status === 403) {
+          const errorMsg = error?.response?.data?.message || 'Only customers can view their coupons';
           setMyCoupons([]);
-          // Only show alert if we haven't already shown one for available coupons
-          if (!errorMessage) {
+          if (!errorMessage) { // Only show if not already shown
             setErrorMessage(errorMsg);
             Alert.alert('Access Restricted', errorMsg);
           }
         } else {
           setMyCoupons([]);
-          const errorMsg = myCouponsError?.response?.data?.message || myCouponsError?.message || 'Failed to fetch my coupons';
-          if (!errorMessage) {
-            setErrorMessage(errorMsg);
-          }
+          const errorMsg = error?.response?.data?.message || error?.message || 'Failed to fetch my coupons';
+          if (!errorMessage) setErrorMessage(errorMsg);
           console.warn('Failed to fetch my coupons:', errorMsg);
         }
       }
+
     } catch (error) {
-      // Fallback error handling
       console.warn('Failed to fetch coupons:', error);
       setAvailableCoupons([]);
       setMyCoupons([]);
@@ -132,15 +130,46 @@ const RewardsScreen = () => {
   const handleScratch = async (couponId: string) => {
     try {
       const { couponService } = await import('../../services/coupon');
+
+      // Optimistic update: Find the coupon in available list
+      const scratchedCoupon = availableCoupons.find(c => c._id === couponId);
+
+      if (scratchedCoupon) {
+        // Create a temporary redemption object for immediate display
+        const tempRedemption: PopulatedRedemption = {
+          _id: `temp-${Date.now()}`,
+          couponId: scratchedCoupon,
+          userId: 'current-user', // value doesn't matter for display
+          uniqueCode: 'Loading...', // logic to show loading or just wait
+          status: 'active',
+          redeemedAt: null,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+
+        // Remove from available and add to my coupons immediately
+        setAvailableCoupons(prev => prev.filter(c => c._id !== couponId));
+        setMyCoupons(prev => [tempRedemption, ...prev]);
+
+        // Select the "My Coupons" tab immediately
+        setSelectedTab('my');
+      }
+
+      // Perform actual API call
       const result = await couponService.scratch(couponId);
       console.log('Scratch result:', JSON.stringify(result, null, 2));
-      // Refresh to show scratched coupon in "My Coupons"
-      await fetchCoupons();
-      // Switch to "My Coupons" tab to show the newly scratched coupon
-      setSelectedTab('my');
+
+      // Update with actual result
+      setMyCoupons(prev => prev.map(r => r._id.startsWith('temp-') && r.couponId?._id === couponId ? (result as unknown as PopulatedRedemption) : r));
+
+      // Background refresh to ensure consistency
+      fetchCoupons();
+
     } catch (error: any) {
       console.error('Failed to scratch coupon:', error);
       Alert.alert('Error', error.message || 'Failed to scratch coupon');
+      // Revert state on error if needed, or simply re-fetch
+      fetchCoupons();
     }
   };
 
@@ -277,15 +306,15 @@ const RewardsScreen = () => {
       <View style={styles.couponWrapper}>
         {/* Perforated Edge Effect */}
         <View style={styles.couponPerforation} />
-        
+
         <TouchableOpacity
           style={[styles.couponCard, isRedeemed && styles.couponCardRedeemed]}
           onPress={() => !isRedeemed && setQrModal({ visible: true, redemption })}
           activeOpacity={0.9}
         >
           <LinearGradient
-            colors={isRedeemed 
-              ? ['#F9FAFB', '#F3F4F6'] 
+            colors={isRedeemed
+              ? ['#F9FAFB', '#F3F4F6']
               : ['#F3E8FF', '#E9D5FF', '#DDD6FE']
             }
             start={{ x: 0, y: 0 }}
@@ -295,8 +324,8 @@ const RewardsScreen = () => {
             {/* Left Discount Section */}
             <View style={styles.couponDiscountSection}>
               <LinearGradient
-                colors={isRedeemed 
-                  ? ['#9CA3AF', '#6B7280'] 
+                colors={isRedeemed
+                  ? ['#9CA3AF', '#6B7280']
                   : ['#7C3AED', '#6D28D9']
                 }
                 start={{ x: 0, y: 0 }}
@@ -304,11 +333,11 @@ const RewardsScreen = () => {
                 style={styles.couponDiscountBadge}
               >
                 <Text style={styles.couponDiscountValue}>
-                  {coupon.type === 'percentage' 
-                    ? `${coupon.value}%` 
+                  {coupon.type === 'percentage'
+                    ? `${coupon.value}%`
                     : coupon.type === 'fixed'
-                    ? `₹${coupon.value}`
-                    : 'FREE'
+                      ? `₹${coupon.value}`
+                      : 'FREE'
                   }
                 </Text>
                 <Text style={styles.couponDiscountLabel}>OFF</Text>
@@ -372,10 +401,7 @@ const RewardsScreen = () => {
 
               {/* Use Button */}
               {!isRedeemed && (
-                <TouchableOpacity
-                  style={styles.couponUseButton}
-                  onPress={() => setQrModal({ visible: true, redemption })}
-                >
+                <View style={styles.couponUseButton}>
                   <LinearGradient
                     colors={['#7C3AED', '#6D28D9']}
                     start={{ x: 0, y: 0 }}
@@ -384,7 +410,7 @@ const RewardsScreen = () => {
                   >
                     <Text style={styles.couponUseButtonText}>USE COUPON</Text>
                   </LinearGradient>
-                </TouchableOpacity>
+                </View>
               )}
             </View>
           </LinearGradient>
@@ -425,10 +451,11 @@ const RewardsScreen = () => {
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl 
-            refreshing={refreshing} 
+          <RefreshControl
+            refreshing={refreshing}
             onRefresh={() => {
               setRefreshing(true);
               fetchCoupons();
@@ -449,9 +476,9 @@ const RewardsScreen = () => {
                 {isCustomerOnly ? 'Rewards for Customers Only' : 'No Rewards Available'}
               </Text>
               <Text style={styles.emptySubtitle}>
-                {errorMessage && isCustomerOnly 
+                {errorMessage && isCustomerOnly
                   ? errorMessage
-                  : isCustomerOnly 
+                  : isCustomerOnly
                     ? 'This feature is available for customer accounts only.'
                     : 'Check back later for exciting offers!'}
               </Text>
@@ -486,7 +513,7 @@ const RewardsScreen = () => {
                 {errorMessage && isCustomerOnly ? 'Access Restricted' : 'No Coupons Yet'}
               </Text>
               <Text style={styles.emptySubtitle}>
-                {errorMessage && isCustomerOnly 
+                {errorMessage && isCustomerOnly
                   ? errorMessage
                   : 'Scratch available rewards to add them here!'}
               </Text>
@@ -549,11 +576,11 @@ const RewardsScreen = () => {
                       style={styles.qrModalDiscountBadge}
                     >
                       <Text style={styles.qrModalDiscountValue}>
-                        {qrModal.redemption.couponId.type === 'percentage' 
-                          ? `${qrModal.redemption.couponId.value}%` 
+                        {qrModal.redemption.couponId.type === 'percentage'
+                          ? `${qrModal.redemption.couponId.value}%`
                           : qrModal.redemption.couponId.type === 'fixed'
-                          ? `₹${qrModal.redemption.couponId.value}`
-                          : 'FREE'
+                            ? `₹${qrModal.redemption.couponId.value}`
+                            : 'FREE'
                         }
                       </Text>
                       <Text style={styles.qrModalDiscountLabel}>OFF</Text>
@@ -562,7 +589,7 @@ const RewardsScreen = () => {
 
                   {/* Coupon Name */}
                   <Text style={styles.qrModalCouponName}>{qrModal.redemption.couponId.name}</Text>
-                  
+
                   {/* Barcode */}
                   <View style={styles.qrCodeContainer}>
                     <View style={styles.qrCodeBorder}>

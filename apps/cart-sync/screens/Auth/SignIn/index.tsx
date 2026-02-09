@@ -26,6 +26,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFeedback } from "../../../components/FeedbackSystem";
 import { authenticateWithGoogle } from "../../../utils/googleAuth";
 import SessionConflictDialog, { SessionConflictInfo } from "../../../components/SessionConflictDialog";
+import { useSession } from "../../../contexts/SessionContext";
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -86,6 +87,7 @@ const SignIn = () => {
   const otpRefs = [useRef(null), useRef(null), useRef(null), useRef(null)];
   const navigation = useNavigation<NavProp>();
   const feedback = useFeedback();
+  const { refreshSession } = useSession();
 
   // Prevent back navigation to authenticated screens after logout
   // This is critical for security - users should not be able to go back to the app after logging out
@@ -106,6 +108,15 @@ const SignIn = () => {
       // Start session with force flag
       await session.start(authToken, forceLogin);
       
+      // Refresh SessionContext to update isLoggedIn state
+      // This ensures App.tsx knows user is logged in before navigation
+      try {
+        await refreshSession();
+      } catch (refreshError) {
+        console.warn('[SignIn] Error refreshing session context:', refreshError);
+        // Continue anyway - session is started, context will catch up
+      }
+      
       const hasLoggedInKey = `user_${user._id}_has_logged_in`;
       const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));
 
@@ -116,7 +127,7 @@ const SignIn = () => {
       // Show success notification
       feedback.success(`Welcome! Signed in as ${user.name || email}`);
 
-      // Navigate to home
+      // Wait a bit longer to ensure SessionContext is updated and user data is ready
       setTimeout(() => {
         try {
           navigation.reset({
@@ -126,7 +137,7 @@ const SignIn = () => {
         } catch (navError) {
           console.log('[SignIn] Navigation error handled silently:', navError);
         }
-      }, 200);
+      }, 500);
     } catch (sessionErr: any) {
       
       
@@ -187,6 +198,13 @@ const SignIn = () => {
       // Start session with force=true to invalidate other sessions
       await session.start(authToken, true);
       
+      // Refresh SessionContext to update isLoggedIn state
+      try {
+        await refreshSession();
+      } catch (refreshError) {
+        console.warn('[SignIn] Error refreshing session context:', refreshError);
+      }
+      
       const hasLoggedInKey = `user_${user._id}_has_logged_in`;
       const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));
 
@@ -211,7 +229,7 @@ const SignIn = () => {
         } catch (navError) {
           console.log('[SignIn] Navigation error handled silently:', navError);
         }
-      }, 200);
+      }, 500);
     } catch (err: any) {
       console.error('[SignIn] Force login error:', err);
       
@@ -223,6 +241,13 @@ const SignIn = () => {
             password: password,
           });
           await session.start(authResponse.authToken, true);
+          
+          // Refresh SessionContext to update isLoggedIn state
+          try {
+            await refreshSession();
+          } catch (refreshError) {
+            console.warn('[SignIn] Error refreshing session context:', refreshError);
+          }
           
           setShowSessionConflict(false);
           setPendingAuthToken(null);
@@ -236,7 +261,7 @@ const SignIn = () => {
               index: 0,
               routes: [{ name: "AppTabs", params: { screen: "home" } }],
             });
-          }, 200);
+          }, 500);
           return;
         } catch (retryErr) {
           console.error('[SignIn] Retry also failed:', retryErr);

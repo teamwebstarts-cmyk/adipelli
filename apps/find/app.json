@@ -23,6 +23,7 @@
       ]
     ],
     "extra": {
+      "googleMapsApiKey": "AIzaSyALAzGyO5yhPn9ycIpZ7mibWfao4Br22oo",
       "eas": {
         "projectId": "073e8edd-0c86-43df-a1c7-e1ada671ec5c"
       }
@@ -44,7 +45,10 @@
       ],
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.nativeAppPoc"
+      "package": "com.anonymous.nativeAppPoc",
+      "config": {
+        "googleMapsApiKey": "AIzaSyALAzGyO5yhPn9ycIpZ7mibWfao4Br22oo"
+      }
     },
     "web": {
       "favicon": "./assets/favicon.png"

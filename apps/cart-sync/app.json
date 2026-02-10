@@ -60,7 +60,7 @@
         "NSLocationWhenInUseUsageDescription": "This app needs access to your location to set your store location on the map.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "This app needs access to your location to set your store location on the map."
       },
-      "bundleIdentifier": "com.anonymous.nativeAppPoc",
+      "bundleIdentifier": "com.anonymous.cartSync",
       "config": {
         "googleMapsApiKey": "AIzaSyALAzGyO5yhPn9ycIpZ7mibWfao4Br22oo"
       }
@@ -83,7 +83,7 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.nativeAppPoc"
+      "package": "com.anonymous.cartSync"
     },
     "web": {
       "favicon": "./assets/favicon.png"

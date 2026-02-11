@@ -4,9 +4,10 @@ import SectionHeader from '../../components/Header/SectionHeader';
 import { Card } from '../../components/common/Card';
 import { Table, type Column } from '../../components/common/Table';
 import { Button } from '../../components/common/Button';
+import { Modal } from '../../components/common/Modal';
 import { Input } from '../../components/common/Input';
 import { Loader } from '../../components/Loader/Loader';
-import { Search, Edit2 } from 'lucide-react';
+import { Search, Edit2, Trash2 } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import { categoryService } from '../../services/category';
 import { type ICategory } from '@adipeli/shared-types/src/category';
@@ -20,6 +21,7 @@ const CategoryList: React.FC = () => {
     const [search, setSearch] = useState('');
     const [pageSize, setPageSize] = useState(10);
     const [currentPage, setCurrentPage] = useState(1);
+    const [showDeleteConfirm, setShowDeleteConfirm] = useState<string | null>(null);
 
     useEffect(() => {
         fetchCategories();
@@ -34,6 +36,18 @@ const CategoryList: React.FC = () => {
             console.error("Failed to fetch categories", error);
         } finally {
             setLoading(false);
+        }
+    };
+
+    const handleDelete = async () => {
+        if (!showDeleteConfirm) return;
+        try {
+            await categoryService.remove(showDeleteConfirm);
+            // Remove from local state immediately
+            setCategories(prev => prev.filter(c => (c._id || (c as any).id) !== showDeleteConfirm));
+            setShowDeleteConfirm(null);
+        } catch (error) {
+            console.error("Failed to delete category", error);
         }
     };
 
@@ -100,11 +114,20 @@ const CategoryList: React.FC = () => {
             header: 'Actions',
             width: 100,
             cell: (row) => (
-                <Button size="sm" variant="ghost" icon={<Edit2 size={16} />} onClick={(e) => {
-                    e.stopPropagation();
-                    const categoryId = row._id || (row as any).id;
-                    navigate(`/category/edit/${categoryId}`);
-                }}>Edit</Button>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                    <Button size="sm" variant="ghost" icon={<Edit2 size={16} />} onClick={(e) => {
+                        e.stopPropagation();
+                        const categoryId = row._id || (row as any).id;
+                        navigate(`/category/edit/${categoryId}`);
+                    }}>Edit</Button>
+                    <Button variant="outline" size="sm" style={{ color: '#ef4444', borderColor: '#fee2e2' }} onClick={(e) => {
+                        e.stopPropagation();
+                        const categoryId = row._id || (row as any).id;
+                        setShowDeleteConfirm(categoryId);
+                    }}>
+                        <Trash2 size={14} />
+                    </Button>
+                </div>
             )
         }
     ];
@@ -148,6 +171,23 @@ const CategoryList: React.FC = () => {
                     onPageChange={setCurrentPage}
                 />
             </Card>
+
+            <Modal
+                isOpen={!!showDeleteConfirm}
+                onClose={() => setShowDeleteConfirm(null)}
+                title="Delete Category"
+                size="sm"
+            >
+                <div>
+                    <p style={{ fontSize: '14px', color: '#4b5563', marginBottom: '20px' }}>
+                        Are you sure you want to delete this category? This action cannot be undone.
+                    </p>
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                        <Button variant="ghost" onClick={() => setShowDeleteConfirm(null)}>Cancel</Button>
+                        <Button variant="primary" style={{ background: '#ef4444', borderColor: '#ef4444' }} onClick={handleDelete}>Delete</Button>
+                    </div>
+                </div>
+            </Modal>
         </div>
     );
 };

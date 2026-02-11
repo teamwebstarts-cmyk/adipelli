@@ -71,7 +71,13 @@ const ProductList: React.FC = () => {
 
     const filteredProducts = useMemo(() => {
         return products.filter(p => {
-            const matchesSearch = p.name.toLowerCase().includes(searchTerm.toLowerCase());
+            const term = searchTerm.toLowerCase();
+            const matchesSearch = 
+                p.name.toLowerCase().includes(term) ||
+                (p.sku && p.sku.toLowerCase().includes(term)) ||
+                (p.skuOrUPC && p.skuOrUPC.toLowerCase().includes(term)) ||
+                (p.barcode && p.barcode.toLowerCase().includes(term));
+            
             const matchesCategory = filterCategory === 'ALL' || p.category === filterCategory;
             return matchesSearch && matchesCategory;
         });
@@ -143,6 +149,16 @@ const ProductList: React.FC = () => {
             header: 'Category', 
             accessorKey: 'category',
             cell: (row) => <span>{(row.category || '').replace(/_/g, ' ')}</span>
+        },
+        {
+            header: 'SKU / UPC',
+            cell: (row) => (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '12px' }}>
+                    {row.sku && <div><span style={{ color: '#64748b' }}>SKU:</span> {row.sku}</div>}
+                    {(row as any).upc && <div><span style={{ color: '#64748b' }}>UPC:</span> {(row as any).upc}</div>}
+                    {!row.sku && !(row as any).upc && <span style={{ color: '#94a3b8' }}>-</span>}
+                </div>
+            )
         },
         { 
             header: 'New Tag', 

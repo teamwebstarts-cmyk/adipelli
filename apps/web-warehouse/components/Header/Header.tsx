@@ -56,8 +56,11 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
                 <button className={styles.menuBtn} onClick={onMenuClick}>
                     <Menu size={24} />
                 </button>
-                <div className={styles.logo}>
-                    {logoText.prefix}<span className={styles.logoAccent}>{logoText.accent}</span>
+                <div className={styles.logoRow}>
+                    <img src="/favicon.png" alt="Adipelli" className={styles.logoIcon} />
+                    <div className={styles.logo}>
+                        {logoText.prefix}<span className={styles.logoAccent}>{logoText.accent}</span>
+                    </div>
                 </div>
             </div>
 

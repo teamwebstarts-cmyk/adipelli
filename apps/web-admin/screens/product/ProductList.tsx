@@ -75,6 +75,7 @@ const ProductList: React.FC = () => {
             const matchesSearch = 
                 p.name.toLowerCase().includes(term) ||
                 (p.sku && p.sku.toLowerCase().includes(term)) ||
+                ((p as any).upc && (p as any).upc.toLowerCase().includes(term)) ||
                 (p.skuOrUPC && p.skuOrUPC.toLowerCase().includes(term)) ||
                 (p.barcode && p.barcode.toLowerCase().includes(term));
             

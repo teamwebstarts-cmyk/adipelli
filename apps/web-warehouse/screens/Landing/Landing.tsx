@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Warehouse, Factory, LayoutDashboard, ArrowRight } from 'lucide-react';
+import { Warehouse, Factory, ArrowRight } from 'lucide-react';
 import styles from './Landing.module.css';
 import { UserRole } from '@adipeli/shared-types/src/user';
 
@@ -29,7 +29,7 @@ const Landing: React.FC = () => {
                     <div className={styles.contentContainer}>
                         <div className={styles.header}>
                             <div className={styles.logoRow}>
-                                <LayoutDashboard size={40} className={styles.logoIcon} />
+                                <img src="/favicon.png" alt="Adipelli" className={styles.logoIcon} />
                                 <span className={styles.brandName}>Adipelli</span>
                             </div>
                             <h1 className={styles.title}>Select Your Portal</h1>

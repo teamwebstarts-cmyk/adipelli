@@ -5,7 +5,7 @@ import { authService, session } from '../../services';
 import { AuthType } from '@adipeli/shared-types/src/user';
 import { useSession } from '../../contexts/SessionContext';
 import toast from 'react-hot-toast';
-import { Mail, Lock, LayoutDashboard, ArrowRight, Chrome, Eye, EyeOff } from 'lucide-react';
+import { Mail, Lock, ArrowRight, Chrome, Eye, EyeOff } from 'lucide-react';
 import { Loader } from '../../components/Loader/Loader';
 
 const Login: React.FC = () => {
@@ -87,7 +87,7 @@ const Login: React.FC = () => {
                     <div className={styles.formContainer}>
                         <div className={styles.header}>
                             <div className={styles.logoRow}>
-                                <LayoutDashboard size={32} className={styles.logoIcon} />
+                                <img src="/favicon.png" alt="Adipelli" className={styles.logoIcon} />
                                 <span className={styles.brandName}>Adipelli</span>
                             </div>
                             <h1 className={styles.title}>{getRoleTitle()}</h1>

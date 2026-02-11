@@ -34,7 +34,7 @@ const forgotPassword = async (req: Request) => {
   const otp = await otpManager.generateOTP(normalizedEmail);
 
   // Send OTP email
-  const subject = 'Password Reset OTP - Skillr';
+  const subject = 'Password Reset OTP - Adipelli';
   const emailText = `Your password reset OTP is: ${otp}
 
 This OTP will expire in 5 minutes.
@@ -42,7 +42,7 @@ This OTP will expire in 5 minutes.
 If you didn't request this password reset, please ignore this email.
 
 Best regards,
-Skillr Team`;
+Adipelli Team`;
 
   await sendEmail(normalizedEmail, subject, emailText);
 

@@ -468,6 +468,8 @@ const SelfCartSystem = () => {
       const matchesSearch = searchQuery === '' || 
         item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         (item.sku && item.sku.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        ((item as any).upc && (item as any).upc.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        ((item as any).skuOrUPC && (item as any).skuOrUPC.toLowerCase().includes(searchQuery.toLowerCase())) ||
         (item.category && item.category.toLowerCase().includes(searchQuery.toLowerCase()));
       const matchesCategory = selectedCategory === 'All' || item.category === selectedCategory;
       const matchesStatus = selectedStatus === 'All' || 
@@ -867,6 +869,8 @@ const SelfCartSystem = () => {
         const matchesSearch = 
           item.name.toLowerCase().includes(lowerSearchQuery) ||
           (item.sku && item.sku.toLowerCase().includes(lowerSearchQuery)) ||
+          ((item as any).upc && (item as any).upc.toLowerCase().includes(lowerSearchQuery)) ||
+          ((item as any).skuOrUPC && (item as any).skuOrUPC.toLowerCase().includes(lowerSearchQuery)) ||
           (item.category && item.category.toLowerCase().includes(lowerSearchQuery));
         if (!matchesSearch) return false;
       }
@@ -2481,7 +2485,7 @@ const SelfCartSystem = () => {
           <Search color="#9CA3AF" size={isSmallScreen ? 18 : 20} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search products or SKU..."
+            placeholder="Search products, SKU or UPC..."
             placeholderTextColor="#9CA3AF"
             value={searchInputValue}
             onChangeText={handleSearchChange}

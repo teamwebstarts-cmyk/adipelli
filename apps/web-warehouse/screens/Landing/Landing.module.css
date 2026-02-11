@@ -190,7 +190,9 @@
 }
 
 .logoIcon {
-    color: #4F46E5;
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
 }
 
 .brandName {

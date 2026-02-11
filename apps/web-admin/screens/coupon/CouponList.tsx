@@ -76,7 +76,7 @@ const CouponList: React.FC = () => {
         if (coupon.type === 'percentage') {
             return `${coupon.value}% OFF`;
         } else if (coupon.type === 'fixed') {
-            return `₹${coupon.value} OFF`;
+            return `$${coupon.value} OFF`;
         } else {
             return 'FREE SHIPPING';
         }
@@ -435,7 +435,7 @@ const CouponList: React.FC = () => {
                                                     {r.storeId?.name || '-'}
                                                 </td>
                                                 <td style={{ padding: '12px 8px', fontSize: '14px', fontWeight: 500, textAlign: 'right' }}>
-                                                    {r.discountApplied ? `₹${r.discountApplied}` : '-'}
+                                                    {r.discountApplied ? `$${r.discountApplied}` : '-'}
                                                 </td>
                                             </tr>
                                         ))}

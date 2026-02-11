@@ -35,6 +35,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
     const [category, setCategory] = useState(initialValues.category || '');
     const [brand, setBrand] = useState(initialValues.brand || '');
     const [sku, setSku] = useState((initialValues as any).sku || '');
+    const [upc, setUpc] = useState((initialValues as any).upc || '');
 
     // UI State
     const [categories, setCategories] = useState<{ value: string, label: string }[]>([]);
@@ -155,6 +156,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                 category,
                 brand,
                 sku,
+                upc,
                 images: finalImageUrls,
             };
 
@@ -248,6 +250,13 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                                 }
                             }}
                             error={errors.sku}
+                            fullWidth
+                        />
+                        <Input
+                            label="UPC"
+                            placeholder="e.g. 123456789012"
+                            value={upc}
+                            onChange={(e) => setUpc(e.target.value)}
                             fullWidth
                         />
                     </div>

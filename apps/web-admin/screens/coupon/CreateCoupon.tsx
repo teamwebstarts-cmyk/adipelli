@@ -314,7 +314,7 @@ const CreateCoupon: React.FC = () => {
                                 <div className={styles.col}>
                                     <Input
                                         type="number"
-                                        label={`Discount Value ${form.type === 'percentage' ? '(%)' : '(₹)'} *`}
+                                        label={`Discount Value ${form.type === 'percentage' ? '(%)' : '($)'} *`}
                                         name="value"
                                         value={form.value || ''}
                                         onChange={handleChange}
@@ -331,7 +331,7 @@ const CreateCoupon: React.FC = () => {
                                 <div className={styles.col}>
                                     <Input
                                         type="number"
-                                        label="Minimum Purchase Amount (₹)"
+                                        label="Minimum Purchase Amount ($)"
                                         name="minPurchaseAmount"
                                         value={form.minPurchaseAmount || ''}
                                         onChange={handleChange}
@@ -343,7 +343,7 @@ const CreateCoupon: React.FC = () => {
                                 <div className={styles.col}>
                                     <Input
                                         type="number"
-                                        label="Maximum Discount Amount (₹)"
+                                        label="Maximum Discount Amount ($)"
                                         name="maxDiscountAmount"
                                         value={form.maxDiscountAmount || ''}
                                         onChange={handleChange}

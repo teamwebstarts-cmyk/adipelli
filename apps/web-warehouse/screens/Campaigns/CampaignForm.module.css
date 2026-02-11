@@ -249,7 +249,8 @@
     margin-top: 8px;
     max-width: 100%;
     border-radius: 8px;
-    overflow: hidden;
+    width: 100%;
+    /* overflow: hidden; - Removed to prevent cutting off banner shadows or large content */
     border: 1px solid #e2e8f0;
 }
 

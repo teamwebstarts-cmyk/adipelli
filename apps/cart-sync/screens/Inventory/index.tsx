@@ -650,7 +650,7 @@ const InventoryManagement = () => {
     {
       id: 'search',
       title: 'Search Products',
-      description: 'Search for products by name, brand, or SKU. The search updates as you type to help you find items quickly.',
+      description: 'Search for products by name, brand, SKU, or UPC. The search updates as you type to help you find items quickly.',
       targetRef: searchBarRef as React.RefObject<View | null>,
       position: 'bottom',
       offset: { x: 0, y: 10 },
@@ -938,6 +938,9 @@ const InventoryManagement = () => {
   const filteredProducts = useMemo(() => {
     return products.filter(product => {
       const matchesSearch = product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                           (product.sku && product.sku.toLowerCase().includes(searchQuery.toLowerCase())) ||
+                           ((product as any).upc && (product as any).upc.toLowerCase().includes(searchQuery.toLowerCase())) ||
+                           ((product as any).skuOrUPC && (product as any).skuOrUPC.toLowerCase().includes(searchQuery.toLowerCase())) ||
                            (product.barcode && product.barcode.toLowerCase().includes(searchQuery.toLowerCase()));
       const matchesCategory = selectedCategory === 'All' || product.category === selectedCategory;
       const matchesStatus = selectedStatus === 'All' || product.status === selectedStatus;
@@ -1638,7 +1641,7 @@ const InventoryManagement = () => {
           <Search color="#6B7280" size={20} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search products or SKU..."
+            placeholder="Search products, SKU or UPC..."
             placeholderTextColor="#6B7280"
             value={searchQuery}
             onChangeText={handleSearchChange }

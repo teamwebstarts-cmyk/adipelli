@@ -21,6 +21,18 @@
     gap: 16px;
 }
 
+.logoRow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.logoIcon {
+    width: 32px;
+    height: 32px;
+    object-fit: contain;
+}
+
 .menuBtn {
     background: none;
     border: none;
@@ -146,7 +158,7 @@
         display: block;
     }
 
-    .logo {
+    .logoRow {
         display: none;
     }
 

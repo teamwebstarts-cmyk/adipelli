@@ -55,7 +55,9 @@ So swapping HTML order in TSX is sufficient. */
 }
 
 .logoIcon {
-    color: #4F46E5;
+    width: 32px;
+    height: 32px;
+    object-fit: contain;
 }
 
 .brandName {

@@ -6,13 +6,22 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
+
+    "newArchEnabled": false,
+
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
     },
+
     "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow Find to access your location."
+        }
+      ],
       [
         "expo-notifications",
         {
@@ -22,34 +31,40 @@
         }
       ]
     ],
-    "extra": {
-      "googleMapsApiKey": "AIzaSyALAzGyO5yhPn9ycIpZ7mibWfao4Br22oo",
-      "eas": {
-        "projectId": "073e8edd-0c86-43df-a1c7-e1ada671ec5c"
-      }
-    },
+
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.anonymous.nativeAppPoc"
     },
+
     "android": {
+      "package": "com.anonymous.nativeAppPoc",
+
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
+
       "permissions": [
         "ACCESS_FINE_LOCATION",
         "ACCESS_COARSE_LOCATION",
-        "android.permission.POST_NOTIFICATIONS",
-        "android.permission.VIBRATE"
+        "POST_NOTIFICATIONS",
+        "VIBRATE"
       ],
-      "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.nativeAppPoc",
+
       "config": {
-        "googleMapsApiKey": "AIzaSyALAzGyO5yhPn9ycIpZ7mibWfao4Br22oo"
+        "googleMaps": {
+          "apiKey": "AIzaSyALAzGyO5yhPn9ycIpZ7mibWfao4Br22oo"
+        }
       }
     },
+
+    "extra": {
+      "eas": {
+        "projectId": "073e8edd-0c86-43df-a1c7-e1ada671ec5c"
+      }
+    },
+
     "web": {
       "favicon": "./assets/favicon.png"
     }

@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/cart-sync.png",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
+    "newArchEnabled": false,
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
@@ -83,7 +83,10 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.cartSync"
+      "package": "com.anonymous.cartSync",
+      "config": {
+        "googleMapsApiKey": "AIzaSyALAzGyO5yhPn9ycIpZ7mibWfao4Br22oo"
+      }
     },
     "web": {
       "favicon": "./assets/favicon.png"

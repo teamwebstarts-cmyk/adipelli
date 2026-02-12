@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Find",
-    "slug": "nativeAppPoc",
+    "slug": "find",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -34,11 +34,11 @@
 
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.anonymous.nativeAppPoc"
+      "bundleIdentifier": "com.anonymous.find"
     },
 
     "android": {
-      "package": "com.anonymous.nativeAppPoc",
+      "package": "com.anonymous.find",
 
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",

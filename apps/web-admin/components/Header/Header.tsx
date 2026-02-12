@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { User, LogOut, ChevronDown, Menu } from 'lucide-react';
+import { User, LogOut, ChevronDown, Menu, UserPlus } from 'lucide-react';
 import styles from './Header.module.css';
 import { session } from '../../services/sessionManager';
 import favicon from '../../assets/favicon.png';
+import AddMemberModal from '../../screens/settings/AddMemberModal';
 
 interface HeaderProps {
     onMenuClick?: () => void;
@@ -12,6 +13,7 @@ interface HeaderProps {
 const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
     const navigate = useNavigate();
     const [isProfileOpen, setIsProfileOpen] = useState(false);
+    const [isAddMemberOpen, setIsAddMemberOpen] = useState(false);
     const dropdownRef = useRef<HTMLDivElement>(null);
     const user = session.getUser();
 
@@ -67,6 +69,17 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
                             <div className={styles.dropdownEmail}>{user?.email || (user?.role || 'Administrator')}</div>
                         </div>
                         <div className={styles.dropdownDivider} />
+                        <button
+                            className={styles.dropdownItem}
+                            onClick={() => {
+                                setIsProfileOpen(false);
+                                setIsAddMemberOpen(true);
+                            }}
+                        >
+                            <UserPlus size={16} />
+                            <span>Add Members+</span>
+                        </button>
+                        <div className={styles.dropdownDivider} />
                         <button className={styles.dropdownItem} onClick={handleLogout}>
                             <LogOut size={16} />
                             <span>Logout</span>
@@ -74,6 +87,10 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
                     </div>
                 )}
             </div>
+            <AddMemberModal
+                isOpen={isAddMemberOpen}
+                onClose={() => setIsAddMemberOpen(false)}
+            />
         </header>
     );
 };

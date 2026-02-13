@@ -1,4 +1,4 @@
-import { LayoutDashboard, Megaphone, BarChart3, Store } from 'lucide-react';
+import { LayoutDashboard, Megaphone, BarChart3, Store, Users } from 'lucide-react';
 import { UserRole } from '@adipeli/shared-types/src/user';
 
 export interface SidebarItem {
@@ -24,7 +24,6 @@ export const sidebarConfig: SidebarItem[] = [
         to: '/dashboard/stores',
         icon: Store
     },
-
     {
         title: 'Campaigns',
         to: '/campaigns',
@@ -34,5 +33,14 @@ export const sidebarConfig: SidebarItem[] = [
         title: 'Ad Analytics',
         to: '/analytics/ads',
         icon: BarChart3
+    },
+    {
+        title: 'Settings',
+        isHeader: true
+    },
+    {
+        title: 'User Management',
+        to: '/user/management',
+        icon: Users
     },
 ];

@@ -1,0 +1,143 @@
+.wrapper {
+    padding: 28px;
+    background: var(--bg-page, #f9fafb);
+    min-height: 100vh;
+    font-family: var(--font-sans, system-ui, sans-serif);
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+.searchContainer {
+    flex: 1;
+    min-width: 300px;
+}
+
+.searchWrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.searchIcon {
+    position: absolute;
+    left: 12px;
+    color: #9ca3af;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.searchInput {
+    padding-left: 40px;
+    width: 100%;
+    max-width: 400px;
+}
+
+.stats {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    background: #f3f4f6;
+    border-radius: 8px;
+}
+
+.statLabel {
+    font-size: 14px;
+    color: #6b7280;
+    font-weight: 500;
+}
+
+.statValue {
+    font-size: 16px;
+    color: #111827;
+    font-weight: 600;
+}
+
+.loaderContainer {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 300px;
+}
+
+.emptyState {
+    text-align: center;
+    padding: 60px 20px;
+    color: #6b7280;
+}
+
+.emptyState p {
+    font-size: 16px;
+    margin: 0 0 8px 0;
+}
+
+.emptySubtext {
+    font-size: 14px;
+    color: #9ca3af;
+}
+
+.nameCell {
+    font-weight: 500;
+    color: #111827;
+}
+
+.emailCell {
+    color: #374151;
+}
+
+.passwordCell {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.passwordValue {
+    font-family: 'Courier New', monospace;
+    font-size: 14px;
+    color: #111827;
+    background: #f9fafb;
+    padding: 4px 8px;
+    border-radius: 4px;
+    min-width: 100px;
+    display: inline-block;
+}
+
+.noPassword {
+    color: #9ca3af;
+    font-style: italic;
+}
+
+.passwordActions {
+    display: flex;
+    gap: 4px;
+}
+
+.iconButton {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 4px;
+    color: #6b7280;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+}
+
+.iconButton:hover {
+    background: #f3f4f6;
+    color: #111827;
+}
+
+.dateCell {
+    color: #6b7280;
+    font-size: 14px;
+}

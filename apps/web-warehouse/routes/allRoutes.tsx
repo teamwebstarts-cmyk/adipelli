@@ -23,6 +23,7 @@ const AllRequestedItems = lazy(() => import('../screens/Dashboard/AllRequestedIt
 const AllCategories = lazy(() => import('../screens/Dashboard/AllCategories'));
 const StoreInsights = lazy(() => import('../screens/Dashboard/StoreInsights'));
 const StoreDetails = lazy(() => import('../screens/Dashboard/StoreDetails'));
+const UserManagement = lazy(() => import('../screens/userManagement/UserManagement'));
 
 // Placeholder components for demo
 // Placeholder components for demo
@@ -82,7 +83,11 @@ export const privateRoutes: IRoute[] = [
         element: <div style={{ padding: 24 }}><AnalyticsDashboard /></div>,
         roles: [UserRole.WAREHOUSE, UserRole.MANUFACTURER]
     },
-
+    {
+        path: 'user/management',
+        element: <UserManagement />,
+        roles: [UserRole.WAREHOUSE, UserRole.MANUFACTURER]
+    },
 ];
 
 // Public Routes

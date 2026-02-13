@@ -1,8 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { User, LogOut, ChevronDown, Menu } from 'lucide-react';
+import { User, LogOut, ChevronDown, Menu, Mail, Lock, UserPlus } from 'lucide-react';
 import styles from './Header.module.css';
 import { session } from '../../services/sessionManager';
+import AddMemberModal from '../../screens/settings/AddMemberModal';
+import UpdateEmailModal from '../../screens/settings/UpdateEmailModal';
+import UpdatePasswordModal from '../../screens/settings/UpdatePasswordModal';
 
 interface HeaderProps {
     onMenuClick?: () => void;
@@ -11,6 +14,9 @@ interface HeaderProps {
 const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
     const navigate = useNavigate();
     const [isProfileOpen, setIsProfileOpen] = useState(false);
+    const [showAddMember, setShowAddMember] = useState(false);
+    const [showUpdateEmail, setShowUpdateEmail] = useState(false);
+    const [showUpdatePassword, setShowUpdatePassword] = useState(false);
     const dropdownRef = useRef<HTMLDivElement>(null);
     const user = session.getUser();
 
@@ -85,6 +91,19 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
                             <div className={styles.dropdownEmail}>{user?.email || (user?.role || 'User')}</div>
                         </div>
                         <div className={styles.dropdownDivider} />
+                        <button className={styles.dropdownItem} onClick={() => { setIsProfileOpen(false); setShowAddMember(true); }}>
+                            <UserPlus size={16} />
+                            <span>Add Users+</span>
+                        </button>
+                        <button className={styles.dropdownItem} onClick={() => { setIsProfileOpen(false); setShowUpdateEmail(true); }}>
+                            <Mail size={16} />
+                            <span>Change Email</span>
+                        </button>
+                        <button className={styles.dropdownItem} onClick={() => { setIsProfileOpen(false); setShowUpdatePassword(true); }}>
+                            <Lock size={16} />
+                            <span>Change Password</span>
+                        </button>
+                        <div className={styles.dropdownDivider} />
                         <button className={styles.dropdownItem} onClick={handleLogout}>
                             <LogOut size={16} />
                             <span>Logout</span>
@@ -92,6 +111,10 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
                     </div>
                 )}
             </div>
+
+            <AddMemberModal isOpen={showAddMember} onClose={() => setShowAddMember(false)} onSuccess={() => {}} />
+            <UpdateEmailModal isOpen={showUpdateEmail} onClose={() => setShowUpdateEmail(false)} onSuccess={() => {}} />
+            <UpdatePasswordModal isOpen={showUpdatePassword} onClose={() => setShowUpdatePassword(false)} onSuccess={() => {}} />
         </header>
     );
 };

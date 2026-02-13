@@ -75,6 +75,8 @@ const UserSchema = new Schema(
     pushTokenDeviceId: { type: String, sparse: true },
     pushTokenUpdatedAt: { type: Date },
     inventoryTourViewed: { type: Boolean, default: false },
+    createdBy: { type: Schema.Types.ObjectId, ref: "User", index: true },
+    tempPassword: { type: String, select: false }, // Temporary plain password for admin-created users
   },
   {
     timestamps: { createdAt: "createdAt", updatedAt: "updatedAt" },

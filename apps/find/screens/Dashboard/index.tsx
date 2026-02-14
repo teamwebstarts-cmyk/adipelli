@@ -1220,7 +1220,7 @@ export default function CustomerHomeScreen() {
                 ) : null;
               })()}
             </View>
-            <TouchableOpacity style={styles.seeAllButton} onPress={() => navigation.navigate("map-location", { mode: 'view' })}>
+            <TouchableOpacity style={styles.seeAllButton} onPress={() => navigation.navigate("map-location", { mode: 'stores' })}>
               <Text style={styles.seeAllText}>View on Map</Text>
               <Map size={16} color="#7C3AED" />
             </TouchableOpacity>

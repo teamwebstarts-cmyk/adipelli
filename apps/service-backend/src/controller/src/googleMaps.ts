@@ -92,6 +92,15 @@ export const googleMapsService = {
       console.warn("Google Maps API Key missing");
       return [];
     }
+    
+    // Google Places API maximum radius is 50,000 meters (50km)
+    const MAX_RADIUS = 50000;
+    const validatedRadius = Math.min(Math.max(radiusMeters, 0), MAX_RADIUS);
+    
+    if (radiusMeters > MAX_RADIUS) {
+      console.warn(`Radius ${radiusMeters}m exceeds Google Places API maximum of ${MAX_RADIUS}m. Capping to ${MAX_RADIUS}m.`);
+    }
+    
     const url = `https://places.googleapis.com/v1/places:searchNearby`;
 
     const requestBody = {
@@ -103,7 +112,7 @@ export const googleMapsService = {
             latitude: lat,
             longitude: lng
           },
-          radius: radiusMeters
+          radius: validatedRadius
         }
       }
     };

@@ -15,6 +15,7 @@ import {
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 import { session } from '../../services/sessionManager';
 import { apiWithAuth as api } from '../../services';
 
@@ -23,7 +24,11 @@ const CONTAINER_HEIGHT = 400;
 
 // Theme Colors
 const PURPLE_PRIMARY = '#7C3AED';
-const PURPLE_LIGHT_TINT = 'rgba(124, 58, 237, 0.08)';
+const PURPLE_SECONDARY = '#8B5CF6';
+const PURPLE_LIGHT_TINT = 'rgba(124, 58, 237, 0.18)';
+const PURPLE_MEDIUM_TINT = 'rgba(124, 58, 237, 0.25)';
+const PURPLE_ULTRA_LIGHT = 'rgba(124, 58, 237, 0.05)';
+const BACKGROUND_GRADIENT = ['#FAFAFA', '#FFFFFF', '#F8F9FF'];
 
 export default function AgeVerificationScreen() {
     const navigation = useNavigation<any>();
@@ -121,26 +126,54 @@ export default function AgeVerificationScreen() {
 
     if (blocked) {
         return (
-            <SafeAreaView style={styles.container}>
-                <View style={[styles.content, { justifyContent: 'center', alignItems: 'center' }]}>
-                    <MaterialIcons name="error-outline" size={80} color="#FF6B6B" />
-                    <Text style={[styles.title, { marginTop: 20, color: '#FF6B6B' }]}>Access Denied</Text>
-                    <Text style={[styles.subtitle, { textAlign: 'center', marginTop: 10, paddingHorizontal: 20 }]}>
-                        You must be 18 years or older to use this platform.
-                    </Text>
+            <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+                <View style={styles.header}>
                     <TouchableOpacity
-                        style={[styles.button, { marginTop: 40, backgroundColor: '#F5F5F5', position: 'relative', bottom: 0 }]}
+                        onPress={() => {
+                            setBlocked(false);
+                            if (navigation.canGoBack()) {
+                                navigation.goBack();
+                            }
+                        }}
+                        style={styles.iconButton}
+                        activeOpacity={0.7}
+                    >
+                        <View style={styles.backButtonContainer}>
+                            <MaterialIcons name="chevron-left" size={28} color="#1A1A1A" />
+                        </View>
+                    </TouchableOpacity>
+                </View>
+                
+                <View style={styles.blockedContent}>
+                    <View style={styles.errorIconContainer}>
+                        <View style={styles.errorIconCircle}>
+                            <MaterialIcons name="block" size={48} color="#FF6B6B" />
+                        </View>
+                    </View>
+                    
+                    <Text style={styles.blockedTitle}>Age Requirement</Text>
+                    
+                    <View style={styles.blockedMessageContainer}>
+                        <MaterialIcons name="info-outline" size={20} color="#666666" style={styles.infoIcon} />
+                        <Text style={styles.blockedSubtitle}>
+                            You must be 18 years or older to use this platform. We're committed to responsible access and ensuring a safe environment for all users.
+                        </Text>
+                    </View>
+                    
+                    <TouchableOpacity
+                        style={styles.blockedButton}
                         onPress={() => {
                             setBlocked(false);
                             if (navigation.canGoBack()) {
                                 navigation.goBack();
                             } else {
                                 console.warn("Cannot go back: History empty.");
-                                // Unblock to allow re-selection instead of dead end
                             }
                         }}
+                        activeOpacity={0.8}
                     >
-                        <Text style={[styles.buttonText, { color: '#333' }]}>Go Back</Text>
+                        <MaterialIcons name="arrow-back" size={20} color="#FFFFFF" style={{ marginRight: 8 }} />
+                        <Text style={styles.blockedButtonText}>Go Back</Text>
                     </TouchableOpacity>
                 </View>
             </SafeAreaView>
@@ -158,7 +191,7 @@ export default function AgeVerificationScreen() {
 
         const scale = scrollY.interpolate({
             inputRange,
-            outputRange: [0.6, 0.7, 1.2, 0.7, 0.6],
+            outputRange: [0.75, 0.85, 1.15, 0.85, 0.75],
             extrapolate: 'clamp',
         });
 
@@ -178,7 +211,7 @@ export default function AgeVerificationScreen() {
         return (
             <Animated.View style={[
                 styles.itemContainer,
-                { height: ITEM_HEIGHT, width, transform: [{ scale }], opacity }
+                { height: ITEM_HEIGHT, transform: [{ scale }], opacity }
             ]}>
                 <Animated.Text style={[styles.ageText, { color }]}>
                     {item}
@@ -189,59 +222,94 @@ export default function AgeVerificationScreen() {
 
     return (
         <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-            <View style={styles.header}>
-                <TouchableOpacity
-                    onPress={() => {
-                        if (navigation.canGoBack()) {
-                            navigation.goBack();
-                        }
-                    }}
-                    style={[styles.iconButton, { opacity: navigation.canGoBack() ? 1 : 0 }]}
-                    disabled={!navigation.canGoBack()}
-                >
-                    <MaterialIcons name="chevron-left" size={32} color="#1A1A1A" />
-                </TouchableOpacity>
-            </View>
-
-            <View style={styles.content}>
-                <Text style={styles.title}>Please tell us your{'\n'}current age</Text>
-
-                <View style={[styles.pickerContainer, { width }]}>
-                    {/* Highlight Box */}
-                    <View style={[styles.highlightOverlay, { width: width * 0.9 }]} pointerEvents="none" />
-
-                    <Animated.FlatList
-                        ref={flatListRef}
-                        data={ages}
-                        renderItem={renderItem}
-                        keyExtractor={(item) => item.toString()}
-                        showsVerticalScrollIndicator={false}
-                        snapToInterval={ITEM_HEIGHT}
-                        snapToAlignment="start"
-                        decelerationRate="fast"
-                        onScroll={handleScroll}
-                        onMomentumScrollEnd={handleMomentumScrollEnd}
-                        initialScrollIndex={initialIndex}
-                        getItemLayout={(_, index) => (
-                            { length: ITEM_HEIGHT, offset: ITEM_HEIGHT * index, index }
-                        )}
-                        onScrollToIndexFailed={scrollToIndexFailed}
-                        contentContainerStyle={{
-                            paddingVertical: (CONTAINER_HEIGHT - ITEM_HEIGHT) / 2
+                <View style={styles.header}>
+                    <TouchableOpacity
+                        onPress={() => {
+                            if (navigation.canGoBack()) {
+                                navigation.goBack();
+                            }
                         }}
-                        initialNumToRender={20}
-                        maxToRenderPerBatch={10}
-                        windowSize={10}
-                    />
-                </View>
-
-                <View style={styles.footer}>
-                    <TouchableOpacity activeOpacity={0.8} style={styles.button} onPress={handleContinue}>
-                        <Text style={styles.buttonText}>Continue →</Text>
+                        style={[styles.iconButton, { opacity: navigation.canGoBack() ? 1 : 0 }]}
+                        disabled={!navigation.canGoBack()}
+                        activeOpacity={0.7}
+                    >
+                        <View style={styles.backButtonContainer}>
+                            <MaterialIcons name="chevron-left" size={28} color="#1A1A1A" />
+                        </View>
                     </TouchableOpacity>
                 </View>
-            </View>
-        </SafeAreaView>
+
+                <View style={styles.content}>
+                    <View style={styles.titleContainer}>
+                        <View style={styles.iconWrapper}>
+                            <MaterialIcons name="cake" size={32} color={PURPLE_PRIMARY} />
+                        </View>
+                        <Text style={styles.title}>Please tell us your{'\n'}current age</Text>
+                        <Text style={styles.subtitle}>
+                            This helps us provide you with the best experience
+                        </Text>
+                    </View>
+
+                    <View style={styles.pickerWrapper}>
+                        <View style={styles.pickerContainer}>
+                            {/* Top Fade Gradient */}
+                            <LinearGradient
+                                colors={['rgba(255, 255, 255, 1)', 'rgba(255, 255, 255, 0)']}
+                                style={styles.fadeGradientTop}
+                                pointerEvents="none"
+                            />
+
+                            <Animated.FlatList
+                                ref={flatListRef}
+                                data={ages}
+                                renderItem={renderItem}
+                                keyExtractor={(item) => item.toString()}
+                                showsVerticalScrollIndicator={false}
+                                snapToInterval={ITEM_HEIGHT}
+                                snapToAlignment="start"
+                                decelerationRate="fast"
+                                onScroll={handleScroll}
+                                onMomentumScrollEnd={handleMomentumScrollEnd}
+                                initialScrollIndex={initialIndex}
+                                getItemLayout={(_, index) => (
+                                    { length: ITEM_HEIGHT, offset: ITEM_HEIGHT * index, index }
+                                )}
+                                onScrollToIndexFailed={scrollToIndexFailed}
+                                contentContainerStyle={styles.flatListContent}
+                                style={styles.flatList}
+                                initialNumToRender={20}
+                                maxToRenderPerBatch={10}
+                                windowSize={10}
+                            />
+
+                            {/* Bottom Fade Gradient */}
+                            <LinearGradient
+                                colors={['rgba(255, 255, 255, 0)', 'rgba(255, 255, 255, 1)']}
+                                style={styles.fadeGradientBottom}
+                                pointerEvents="none"
+                            />
+                        </View>
+                    </View>
+
+                    <View style={styles.footer}>
+                        <TouchableOpacity 
+                            activeOpacity={0.85} 
+                            style={styles.button} 
+                            onPress={handleContinue}
+                        >
+                            <LinearGradient
+                                colors={[PURPLE_PRIMARY, PURPLE_SECONDARY]}
+                                start={{ x: 0, y: 0 }}
+                                end={{ x: 1, y: 0 }}
+                                style={styles.buttonGradient}
+                            >
+                                <Text style={styles.buttonText}>Continue</Text>
+                                <MaterialIcons name="arrow-forward" size={22} color="#FFFFFF" style={{ marginLeft: 8 }} />
+                            </LinearGradient>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            </SafeAreaView>
     );
 }
 
@@ -252,75 +320,142 @@ const styles = StyleSheet.create({
     },
     header: {
         flexDirection: 'row',
-        justifyContent: 'space-between',
+        justifyContent: 'flex-start',
         alignItems: 'center',
         paddingHorizontal: 20,
-        paddingTop: 10,
+        paddingTop: 8,
         zIndex: 10,
-        height: 50,
+        height: 56,
     },
     iconButton: {
-        padding: 5,
+        padding: 8,
+    },
+    backButtonContainer: {
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        backgroundColor: 'rgba(255, 255, 255, 0.9)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 4,
+        elevation: 3,
     },
     content: {
         flex: 1,
+        width: '100%',
         alignItems: 'center',
-        paddingHorizontal: 20,
-        paddingTop: 10,
+        paddingHorizontal: 24,
+        paddingTop: 20,
+        paddingBottom: 120, // Space for footer button
+    },
+    titleContainer: {
+        alignItems: 'center',
+        marginBottom: 40,
+        width: '100%',
+    },
+    iconWrapper: {
+        width: 64,
+        height: 64,
+        borderRadius: 32,
+        backgroundColor: PURPLE_ULTRA_LIGHT,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: 20,
     },
     title: {
-        fontSize: 30,
+        fontSize: 32,
         fontWeight: '800',
         color: '#1A1A1A',
         textAlign: 'center',
-        marginBottom: 40,
-        lineHeight: 38,
-        letterSpacing: 0.5,
+        marginBottom: 12,
+        lineHeight: 40,
+        letterSpacing: -0.5,
+    },
+    subtitle: {
+        fontSize: 15,
+        color: '#666666',
+        textAlign: 'center',
+        lineHeight: 22,
+        paddingHorizontal: 20,
+        fontWeight: '400',
+    },
+    pickerWrapper: {
+        width: '100%',
+        alignItems: 'center',
+        marginBottom: 24,
     },
     pickerContainer: {
         height: CONTAINER_HEIGHT,
+        width: '100%',
         alignItems: 'center',
         justifyContent: 'center',
-        marginBottom: 20,
         position: 'relative',
     },
-    highlightOverlay: {
+    flatList: {
+        width: '100%',
+    },
+    flatListContent: {
+        paddingVertical: (CONTAINER_HEIGHT - ITEM_HEIGHT) / 2,
+        alignItems: 'center',
+    },
+    fadeGradientTop: {
         position: 'absolute',
-        height: ITEM_HEIGHT + 10,
-        backgroundColor: PURPLE_LIGHT_TINT,
-        borderRadius: 24,
-        top: (CONTAINER_HEIGHT - (ITEM_HEIGHT + 10)) / 2,
+        top: 0,
+        left: 0,
+        right: 0,
+        height: 100,
+        zIndex: 1,
+        pointerEvents: 'none',
+    },
+    fadeGradientBottom: {
+        position: 'absolute',
+        bottom: 0,
+        left: 0,
+        right: 0,
+        height: 100,
+        zIndex: 1,
+        pointerEvents: 'none',
     },
     itemContainer: {
+        width: '100%',
         justifyContent: 'center',
         alignItems: 'center',
     },
     ageText: {
-        fontSize: 48,
+        fontSize: 52,
         fontWeight: '800',
         textAlign: 'center',
         textAlignVertical: 'center',
         includeFontPadding: false,
         lineHeight: ITEM_HEIGHT,
         height: ITEM_HEIGHT,
+        letterSpacing: -1,
     },
     footer: {
-        width: '100%',
         position: 'absolute',
-        bottom: 30,
-        paddingHorizontal: 20,
+        bottom: 40,
+        left: 24,
+        right: 24,
+        alignItems: 'stretch',
     },
     button: {
-        backgroundColor: PURPLE_PRIMARY,
-        paddingVertical: 18,
         borderRadius: 30,
         width: '100%',
-        alignItems: 'center',
+        overflow: 'hidden',
         shadowColor: PURPLE_PRIMARY,
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.3,
-        shadowRadius: 12,
-        elevation: 8,
+        shadowOffset: { width: 0, height: 12 },
+        shadowOpacity: 0.4,
+        shadowRadius: 16,
+        elevation: 12,
+    },
+    buttonGradient: {
+        paddingVertical: 18,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     buttonText: {
         color: '#FFFFFF',
@@ -328,9 +463,86 @@ const styles = StyleSheet.create({
         fontWeight: '700',
         letterSpacing: 0.5,
     },
-    subtitle: {
+    buttonSecondary: {
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1.5,
+        borderColor: '#E5E5E5',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.1,
+        shadowRadius: 8,
+        elevation: 4,
+    },
+    errorIconContainer: {
+        alignItems: 'center',
+        marginBottom: 32,
+    },
+    errorIconCircle: {
+        width: 100,
+        height: 100,
+        borderRadius: 50,
+        backgroundColor: 'rgba(255, 107, 107, 0.1)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        borderWidth: 3,
+        borderColor: 'rgba(255, 107, 107, 0.2)',
+    },
+    blockedContent: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        paddingHorizontal: 32,
+        paddingTop: 20,
+        paddingBottom: 40,
+    },
+    blockedTitle: {
+        fontSize: 28,
+        fontWeight: '800',
+        color: '#1A1A1A',
+        textAlign: 'center',
+        marginBottom: 24,
+        letterSpacing: -0.5,
+    },
+    blockedMessageContainer: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        backgroundColor: '#F8F9FA',
+        borderRadius: 16,
+        padding: 20,
+        marginBottom: 32,
+        width: '100%',
+    },
+    infoIcon: {
+        marginRight: 12,
+        marginTop: 2,
+    },
+    blockedSubtitle: {
+        fontSize: 15,
+        color: '#666666',
+        textAlign: 'left',
+        lineHeight: 22,
+        flex: 1,
+        fontWeight: '400',
+    },
+    blockedButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: PURPLE_PRIMARY,
+        paddingVertical: 16,
+        paddingHorizontal: 32,
+        borderRadius: 30,
+        width: '100%',
+        shadowColor: PURPLE_PRIMARY,
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.3,
+        shadowRadius: 12,
+        elevation: 8,
+    },
+    blockedButtonText: {
+        color: '#FFFFFF',
         fontSize: 16,
-        color: '#666',
-        lineHeight: 24,
-    }
+        fontWeight: '700',
+        letterSpacing: 0.5,
+    },
 });

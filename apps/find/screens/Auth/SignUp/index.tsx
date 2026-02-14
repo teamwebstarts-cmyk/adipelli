@@ -610,11 +610,6 @@ const SignUp = () => {
                             maxLength={1}
                             selectTextOnFocus
                           />
-                          {digit && (
-                            <Animated.View style={styles.otpCheckmark}>
-                              <Ionicons name="checkmark-circle" size={22} color="#10B981" />
-                            </Animated.View>
-                          )}
                         </View>
                       </Animated.View>
                     ))}

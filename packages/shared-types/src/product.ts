@@ -29,7 +29,7 @@ export interface IProduct<_Id = string> {
   price?: number;
   currency?: string;
   sku?: string;
-  upc?: string;
+  upc: string;
   skuOrUPC?: string;
   barcode?: string;
   dimensions?: {

@@ -34,7 +34,7 @@ const ProductSchema: Schema<_Product> = new Schema<_Product>(
     price: { type: Number },
     currency: { type: String, default: "INR" },
     sku: { type: String, index: true },
-    upc: { type: String, index: true },
+    upc: { type: String, index: true, required: true },
     skuOrUPC: { type: String },
     barcode: { type: String },
     dimensions: { type: DimensionsSchema },

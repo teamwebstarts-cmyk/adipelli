@@ -26,7 +26,7 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ onClose, onSuc
 
     // Download Template
     const handleDownloadTemplate = () => {
-        const headers = ['Name', 'Category', 'Brand', 'SKU', 'Description'];
+        const headers = ['Name', 'Category', 'Brand', 'SKU', 'UPC', 'Description'];
 
         // 1. Download Blank Template
         const ws = XLSX.utils.aoa_to_sheet([headers]);
@@ -36,16 +36,16 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ onClose, onSuc
 
         // 2. Download Example Template (with dummy data)
         const dummyData = [
-            ['Davidoff Signature', 'Cigar', 'Davidoff', 'CGR-001', 'Premium Dominican cigar'],
-            ['Arabica Dark Roast', 'Coffee', 'Starbucks', 'COF-001', 'Rich and bold flavor'],
-            ['Matte Lipstick', 'Cosmetic', 'MAC', 'CSM-001', 'Long lasting matte finish'],
-            ['Energy Drink', 'Drinks', 'Red Bull', 'DRK-001', 'Vitalizes body and mind'],
-            ['Bluetooth Headset', 'Electronics', 'Sony', 'ELE-001', 'Noise cancelling with bass'],
-            ['Potato Chips', 'Snacks', 'Pringles', 'SNK-001', 'Original flavor'],
-            ['Disposable Vape', 'Vape', 'GeekBar', 'VAP-001', 'Tropical fruit flavor'],
-            ['Organic Carrots', 'Vegetables', 'FarmFresh', 'VEG-001', 'Fresh and crunchy carrots'],
-            ['Espresso Beans', 'Coffee', 'Lavazza', 'COF-002', 'Italian roast'],
-            ['Almond Bar', 'Snacks', 'Kind', 'SNK-002', 'Healthy nut bar']
+            ['Davidoff Signature', 'Cigar', 'Davidoff', 'CGR-001', '123456789001', 'Premium Dominican cigar'],
+            ['Arabica Dark Roast', 'Coffee', 'Starbucks', 'COF-001', '123456789002', 'Rich and bold flavor'],
+            ['Matte Lipstick', 'Cosmetic', 'MAC', 'CSM-001', '123456789003', 'Long lasting matte finish'],
+            ['Energy Drink', 'Drinks', 'Red Bull', 'DRK-001', '123456789004', 'Vitalizes body and mind'],
+            ['Bluetooth Headset', 'Electronics', 'Sony', 'ELE-001', '123456789005', 'Noise cancelling with bass'],
+            ['Potato Chips', 'Snacks', 'Pringles', 'SNK-001', '123456789006', 'Original flavor'],
+            ['Disposable Vape', 'Vape', 'GeekBar', 'VAP-001', '123456789007', 'Tropical fruit flavor'],
+            ['Organic Carrots', 'Vegetables', 'FarmFresh', 'VEG-001', '123456789008', 'Fresh and crunchy carrots'],
+            ['Espresso Beans', 'Coffee', 'Lavazza', 'COF-002', '123456789009', 'Italian roast'],
+            ['Almond Bar', 'Snacks', 'Kind', 'SNK-002', '123456789010', 'Healthy nut bar']
         ];
 
         const wsExample = XLSX.utils.aoa_to_sheet([headers, ...dummyData]);
@@ -96,11 +96,13 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ onClose, onSuc
                 const category = row['Category'];
                 const brand = row['Brand'];
                 const sku = row['SKU'];
+                const upc = row['UPC'];
                 const description = row['Description'];
                 // Price is optional now, but if provided should be valid? No check needed per current rules unless required.
 
                 if (!name) validationErrors.push({ row: rowNum, reason: "Missing Name" });
                 if (!brand) validationErrors.push({ row: rowNum, reason: "Missing Brand" });
+                if (!upc || (typeof upc === 'string' && !upc.trim())) validationErrors.push({ row: rowNum, reason: "Missing UPC" });
                 // Description is now optional
                 // if (!description) validationErrors.push({ row: rowNum, reason: "Missing Description" });
 
@@ -149,13 +151,15 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ onClose, onSuc
                     validationErrors.push({ row: rowNum, reason: `Invalid Category: '${category}'` });
                 }
 
-                if (name && brand && sku && category && categoryNames.has(category.toString().trim().toLowerCase())) {
+                const hasUpc = upc != null && String(upc).trim() !== '';
+                if (name && brand && sku && hasUpc && category && categoryNames.has(category.toString().trim().toLowerCase())) {
                     validRows.push({
                         name,
                         category: category.toString().trim(), // Normalize category to trimmed version
                         brand,
                         description: description || '',
                         sku: sku,
+                        upc: String(upc).trim(),
                     });
                 }
             });
@@ -263,6 +267,7 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ onClose, onSuc
                                     <li>Name</li>
                                     <li>Brand</li>
                                     <li>SKU</li>
+                                    <li>UPC</li>
                                     <li>Category</li>
                                 </ul>
                             </div>

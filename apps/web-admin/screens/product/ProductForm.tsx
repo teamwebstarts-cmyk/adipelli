@@ -85,6 +85,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
         if (!category) newErrors.category = 'Category is required';
         if (!brand.trim()) newErrors.brand = 'Brand is required';
         if (!sku.trim()) newErrors.sku = 'SKU is required';
+        if (!upc.trim()) newErrors.upc = 'UPC is required';
         // Images are now optional
 
         setErrors(newErrors);
@@ -253,10 +254,20 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                             fullWidth
                         />
                         <Input
-                            label="UPC"
+                            label="UPC *"
                             placeholder="e.g. 123456789012"
                             value={upc}
-                            onChange={(e) => setUpc(e.target.value)}
+                            onChange={(e) => {
+                                setUpc(e.target.value);
+                                if (errors.upc) {
+                                    setErrors(prev => {
+                                        const newErrors = { ...prev };
+                                        delete newErrors.upc;
+                                        return newErrors;
+                                    });
+                                }
+                            }}
+                            error={errors.upc}
                             fullWidth
                         />
                     </div>

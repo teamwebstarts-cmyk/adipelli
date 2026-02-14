@@ -61,6 +61,7 @@ const add = async (req: Request) => {
     price,
     currency,
     sku,
+    upc,
     skuOrUPC,
     barcode,
     dimensions,
@@ -81,6 +82,10 @@ const add = async (req: Request) => {
 
   if (!name) {
     throw new Exception("Product name is required", Exception.Type.InvalidParam);
+  }
+
+  if (!upc || (typeof upc === "string" && !upc.trim())) {
+    throw new Exception("UPC is required", Exception.Type.InvalidParam);
   }
 
   if (price !== undefined && price < 0) {
@@ -104,6 +109,7 @@ const add = async (req: Request) => {
     price,
     currency: currency || "INR",
     sku,
+    upc: (upc && typeof upc === "string") ? upc.trim() : upc,
     skuOrUPC,
     barcode,
     dimensions: dimensions || {},
@@ -248,6 +254,7 @@ const update = async (req: Request) => {
     price,
     currency,
     sku,
+    upc,
     skuOrUPC,
     barcode,
     dimensions,
@@ -264,6 +271,13 @@ const update = async (req: Request) => {
   const product = await Product.findById(id);
   if (!product) {
     throw new Exception("Product not found", Exception.Type.NotFound);
+  }
+
+  if (upc !== undefined) {
+    if (!upc || (typeof upc === "string" && !upc.trim())) {
+      throw new Exception("UPC is required", Exception.Type.InvalidParam);
+    }
+    product.upc = typeof upc === "string" ? upc.trim() : upc;
   }
 
   // Update allowed fields
@@ -448,6 +462,10 @@ const bulkAdd = async (req: Request) => {
       // Should have been caught by frontend, but valid safeguard
       throw new Exception(`Product ${p.name || 'Unknown'} is missing required fields`, Exception.Type.InvalidParam);
     }
+    const upcVal = p.upc != null ? String(p.upc).trim() : "";
+    if (!upcVal) {
+      throw new Exception(`Product ${p.name || 'Unknown'} is missing required UPC`, Exception.Type.InvalidParam);
+    }
 
     // Auto-generate ID if missing
     const productId = p.productId || `PROD-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
@@ -455,6 +473,7 @@ const bulkAdd = async (req: Request) => {
     return {
       ...p,
       productId,
+      upc: upcVal,
       currency: p.currency || "INR",
       images: [], // Images are excluded from bulk upload
       isVerified: user && (user.role === UserRole.ADMIN || user.role === UserRole.OWNER) ? true : false, // Auto-verify only for admins

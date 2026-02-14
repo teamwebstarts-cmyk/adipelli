@@ -917,109 +917,101 @@ const StationProfile: React.FC = () => {
             {/* Header */}
             <View style={styles.modalHeader}>
               <View style={styles.modalTitleContainer}>
-                <Text style={styles.modalTitle}>Review summary</Text>
-                <Ionicons name="information-circle-outline" size={18} color="#64748B" />
+                <View style={styles.modalTitleIconContainer}>
+                  <LucideStar size={24} color="#7C3AED" fill="#7C3AED" strokeWidth={2} />
+                </View>
+                <View style={styles.modalTitleTextContainer}>
+                  <Text style={styles.modalTitle}>Customer Reviews</Text>
+                  <View style={styles.modalRatingRow}>
+                    <View style={styles.modalRatingStars}>
+                      {[1, 2, 3, 4, 5].map((star) => {
+                        const rating = stationData?.rating || 0;
+                        const filled = star <= Math.floor(rating);
+                        return (
+                          <LucideStar
+                            key={star}
+                            size={14}
+                            color={filled ? "#FBBF24" : "#E2E8F0"}
+                            fill={filled ? "#FBBF24" : "none"}
+                            strokeWidth={2}
+                          />
+                        );
+                      })}
+                    </View>
+                    <Text style={styles.modalRatingValue}>
+                      {stationData?.rating?.toFixed(1) || "0.0"}
+                    </Text>
+                    <Text style={styles.modalSubtitle}>
+                      • {reviews.length || stationData?.reviewsCount || 0} {reviews.length === 1 ? 'review' : 'reviews'}
+                    </Text>
+                  </View>
+                </View>
               </View>
               <TouchableOpacity
                 onPress={() => setReviewsVisible(false)}
                 style={styles.modalCloseButton}
                 activeOpacity={0.7}
               >
-                <Ionicons name="close" size={24} color="#1E293B" />
+                <Ionicons name="close" size={22} color="#64748B" />
               </TouchableOpacity>
-            </View>
-
-            {/* Review Summary Section */}
-            <View style={styles.reviewSummaryContainer}>
-              {/* Star Distribution */}
-              <View style={styles.starDistributionContainer}>
-                {[5, 4, 3, 2, 1].map((star) => {
-                  const count = reviews.filter(r => Math.round(r.rating) === star).length;
-                  const total = reviews.length || 1;
-                  const percentage = (count / total) * 100;
-
-                  return (
-                    <View key={star} style={styles.starDistributionRow}>
-                      <Text style={styles.starDistributionNumber}>{star}</Text>
-                      <View style={styles.starDistributionBarContainer}>
-                        <View style={[styles.starDistributionBar, { width: `${percentage}%` }]} />
-                      </View>
-                    </View>
-                  );
-                })}
-              </View>
-
-              {/* Average Rating */}
-              <View style={styles.averageRatingContainer}>
-                <Text style={styles.averageRatingValue}>
-                  {stationData?.rating?.toFixed(1) || "0.0"}
-                </Text>
-                <View style={styles.averageRatingStars}>
-                  {[1, 2, 3, 4, 5].map((star) => {
-                    const rating = stationData?.rating || 0;
-                    const filled = star <= Math.floor(rating);
-                    const decimal = rating % 1;
-                    const halfFilled = !filled && star === Math.ceil(rating) && decimal >= 0.25 && decimal < 0.75;
-
-                    return (
-                      <View key={star} style={styles.starWrapper}>
-                        {filled ? (
-                          <LucideStar size={20} color="#FBBF24" fill="#FBBF24" strokeWidth={2} />
-                        ) : halfFilled ? (
-                          <View style={styles.halfStarContainer}>
-                            <View style={styles.halfStarFilled}>
-                              <LucideStar size={20} color="#FBBF24" fill="#FBBF24" strokeWidth={2} />
-                            </View>
-                            <View style={styles.halfStarEmpty}>
-                              <LucideStar size={20} color="#E2E8F0" fill="none" strokeWidth={2} />
-                            </View>
-                          </View>
-                        ) : (
-                          <LucideStar size={20} color="#E2E8F0" fill="none" strokeWidth={2} />
-                        )}
-                      </View>
-                    );
-                  })}
-                </View>
-                <Text style={styles.reviewCountText}>
-                  {reviews.length || stationData?.reviewsCount || 0} reviews
-                </Text>
-              </View>
             </View>
 
             {/* Reviews List */}
             <FlatList
               data={reviews}
-              renderItem={({ item }) => (
-                <View style={styles.reviewCard}>
-                  <View style={styles.reviewerRow}>
-                    <View style={styles.reviewerAvatar}>
-                      <Text style={styles.reviewerAvatarText}>
-                        {item.name.charAt(0).toUpperCase()}
-                      </Text>
-                    </View>
-                    <View style={styles.reviewerInfo}>
-                      <Text style={styles.reviewerName}>{item.name}</Text>
-                      <View style={styles.reviewerStars}>
+              renderItem={({ item }) => {
+                const initials = getInitials(item.name, '');
+                const avatarColor = getAvatarColor(initials);
+                const formattedDate = item.date ? new Date(item.date).toLocaleDateString('en-US', { 
+                  month: 'short', 
+                  day: 'numeric', 
+                  year: 'numeric' 
+                }) : '';
+
+                return (
+                  <View style={styles.reviewCard}>
+                    <View style={styles.reviewCardHeader}>
+                      <View style={styles.reviewerRow}>
+                        <LinearGradient
+                          colors={[avatarColor, avatarColor + 'DD']}
+                          style={styles.reviewerAvatar}
+                        >
+                          <Text style={styles.reviewerAvatarText}>
+                            {initials}
+                          </Text>
+                        </LinearGradient>
+                        <View style={styles.reviewerInfo}>
+                          <Text style={styles.reviewerName}>{item.name}</Text>
+                          {formattedDate ? (
+                            <View style={styles.reviewDateContainer}>
+                              <Ionicons name="time-outline" size={12} color="#94A3B8" />
+                              <Text style={styles.reviewDate}>{formattedDate}</Text>
+                            </View>
+                          ) : null}
+                        </View>
+                      </View>
+                      <View style={styles.reviewerStarsContainer}>
                         {[1, 2, 3, 4, 5].map((s) => (
                           <LucideStar
                             key={s}
-                            size={14}
+                            size={18}
                             color={s <= item.rating ? "#FBBF24" : "#E2E8F0"}
                             fill={s <= item.rating ? "#FBBF24" : "none"}
-                            strokeWidth={2}
+                            strokeWidth={2.5}
                           />
                         ))}
                       </View>
                     </View>
+                    {item.comment ? (
+                      <View style={styles.reviewTextContainer}>
+                        <Text style={styles.reviewText}>{item.comment}</Text>
+                      </View>
+                    ) : (
+                      <Text style={styles.reviewTextEmpty}>No review text provided</Text>
+                    )}
                   </View>
-                  {item.comment ? (
-                    <Text style={styles.reviewText}>{item.comment}</Text>
-                  ) : (
-                    <Text style={styles.reviewTextEmpty}>No review text provided</Text>
-                  )}
-                </View>
-              )}
+                );
+              }}
               keyExtractor={item => item.id}
               contentContainerStyle={styles.reviewsListContent}
               showsVerticalScrollIndicator={false}
@@ -1052,8 +1044,18 @@ const StationProfile: React.FC = () => {
               onPress={handleOpenWriteReview}
               activeOpacity={0.8}
             >
-              <Ionicons name="create-outline" size={18} color="#7C3AED" />
-              <Text style={styles.writeReviewButtonText}>Write a review</Text>
+              <LinearGradient
+                colors={['#7C3AED', '#8B5CF6', '#A78BFA']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.writeReviewButtonGradient}
+              >
+                <View style={styles.writeReviewButtonIcon}>
+                  <Ionicons name="create" size={22} color="#FFFFFF" />
+                </View>
+                <Text style={styles.writeReviewButtonText}>Write a Review</Text>
+                <Ionicons name="arrow-forward" size={20} color="#FFFFFF" />
+              </LinearGradient>
             </TouchableOpacity>
           </View>
         </View>
@@ -1090,116 +1092,142 @@ const StationProfile: React.FC = () => {
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.writeReviewScrollContent}
             >
-              {/* Store Name */}
-              <Text style={styles.writeReviewStoreName}>
-                {stationData?.name || "Store"}
-              </Text>
+              {/* Compact Header with Store and User */}
+              <View style={styles.writeReviewHeader}>
+                <View style={styles.writeReviewHeaderLeft}>
+                  <View style={styles.writeReviewStoreIconContainer}>
+                    <Store size={20} color="#7C3AED" />
+                  </View>
+                  <View style={styles.writeReviewStoreInfo}>
+                    <Text style={styles.writeReviewStoreName}>
+                      {stationData?.name || "Store"}
+                    </Text>
+                  </View>
+                </View>
+                {!loadingExistingReview && (
+                  <View style={styles.writeReviewUserCompact}>
+                    <LinearGradient
+                      colors={[
+                        getAvatarColor(getInitials(userProfile?.name, userProfile?.email)),
+                        getAvatarColor(getInitials(userProfile?.name, userProfile?.email)) + 'DD'
+                      ]}
+                      style={styles.writeReviewAvatarCompact}
+                    >
+                      <Text style={styles.writeReviewAvatarTextCompact}>
+                        {getInitials(userProfile?.name, userProfile?.email)}
+                      </Text>
+                    </LinearGradient>
+                  </View>
+                )}
+              </View>
 
               {/* Loading Indicator */}
               {loadingExistingReview && (
                 <View style={styles.writeReviewLoadingContainer}>
-                  <ActivityIndicator size="small" color="#7C3AED" />
+                  <ActivityIndicator size="large" color="#7C3AED" />
                   <Text style={styles.writeReviewLoadingText}>Loading your review...</Text>
                 </View>
               )}
 
-              {/* User Profile Section */}
-              <View style={styles.writeReviewUserSection}>
-                <View style={styles.writeReviewUserInfo}>
-                  <View style={[
-                    styles.writeReviewAvatar,
-                    { backgroundColor: getAvatarColor(getInitials(userProfile?.name, userProfile?.email)) + '20' }
-                  ]}>
-                    <Text style={[
-                      styles.writeReviewAvatarText,
-                      { color: getAvatarColor(getInitials(userProfile?.name, userProfile?.email)) }
-                    ]}>
-                      {getInitials(userProfile?.name, userProfile?.email)}
-                    </Text>
-                  </View>
-                  <View style={styles.writeReviewUserDetails}>
-                    <Text style={styles.writeReviewUserName}>
-                      {userProfile?.name || userProfile?.email?.split('@')[0] || "User"}
-                    </Text>
-                    <View style={styles.writeReviewPublicInfo}>
-                      <Ionicons name="information-circle-outline" size={14} color="#64748B" />
-                      <Text style={styles.writeReviewPublicText}>Posting publicly</Text>
+              {!loadingExistingReview && (
+                <>
+                  {/* Compact Star Rating Section */}
+                  <View style={styles.writeReviewRatingSection}>
+                    <View style={styles.writeReviewRatingHeader}>
+                      <Text style={styles.writeReviewRatingLabel}>
+                        {selectedRating > 0 
+                          ? selectedRating === 5 ? "Excellent!" 
+                          : selectedRating === 4 ? "Great!" 
+                          : selectedRating === 3 ? "Good" 
+                          : selectedRating === 2 ? "Fair" 
+                          : "Poor"
+                          : "Rate your experience"}
+                      </Text>
+                      {selectedRating > 0 && (
+                        <View style={styles.writeReviewRatingBadge}>
+                          <Text style={styles.writeReviewRatingBadgeText}>{selectedRating}/5</Text>
+                        </View>
+                      )}
+                    </View>
+                    <View style={styles.writeReviewStarsContainer}>
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <TouchableOpacity
+                          key={star}
+                          onPress={() => setSelectedRating(star)}
+                          activeOpacity={0.7}
+                          style={styles.writeReviewStarButton}
+                        >
+                          <LucideStar
+                            size={36}
+                            color={star <= selectedRating ? "#FBBF24" : "#E2E8F0"}
+                            fill={star <= selectedRating ? "#FBBF24" : "none"}
+                            strokeWidth={2.5}
+                          />
+                        </TouchableOpacity>
+                      ))}
                     </View>
                   </View>
-                </View>
-              </View>
 
-              {/* Star Rating Section */}
-              <View style={styles.writeReviewRatingSection}>
-                <View style={styles.writeReviewStarsContainer}>
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <TouchableOpacity
-                      key={star}
-                      onPress={() => !loadingExistingReview && setSelectedRating(star)}
-                      activeOpacity={0.7}
-                      style={styles.writeReviewStarButton}
-                      disabled={loadingExistingReview}
-                    >
-                      <LucideStar
-                        size={32}
-                        color={star <= selectedRating ? "#FBBF24" : "#CBD5E1"}
-                        fill={star <= selectedRating ? "#FBBF24" : "none"}
-                        strokeWidth={2}
+                  {/* Compact Review Text Input */}
+                  <View style={styles.writeReviewInputSection}>
+                    <View style={styles.writeReviewInputHeader}>
+                      <Text style={styles.writeReviewInputLabel}>Your Review</Text>
+                      <Text style={styles.writeReviewInputCharCount}>
+                        {reviewText.length}
+                      </Text>
+                    </View>
+                    <View style={styles.writeReviewInputContainer}>
+                      <TextInput
+                        style={styles.writeReviewInput}
+                        placeholder="Share your experience with others..."
+                        placeholderTextColor="#94A3B8"
+                        value={reviewText}
+                        onChangeText={setReviewText}
+                        multiline
+                        numberOfLines={6}
+                        textAlignVertical="top"
                       />
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              </View>
-
-              {/* Review Text Input */}
-              <View style={styles.writeReviewInputContainer}>
-                <TextInput
-                  style={styles.writeReviewInput}
-                  placeholder="Share details of your own experience at this place"
-                  placeholderTextColor="#94A3B8"
-                  value={reviewText}
-                  onChangeText={setReviewText}
-                  multiline
-                  numberOfLines={8}
-                  textAlignVertical="top"
-                  editable={!loadingExistingReview}
-                />
-              </View>
+                    </View>
+                  </View>
+                </>
+              )}
 
             </ScrollView>
 
             {/* Action Buttons */}
-            <View style={styles.writeReviewActions}>
-              <TouchableOpacity
-                style={styles.writeReviewCancelButton}
-                onPress={() => {
-                  setWriteReviewVisible(false);
-                  setSelectedRating(0);
-                  setReviewText("");
-                  setExistingReviewId(null);
-                }}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.writeReviewCancelText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  styles.writeReviewPostButton,
-                  ((!selectedRating || selectedRating === 0) || loadingExistingReview) && styles.writeReviewPostButtonDisabled
-                ]}
-                onPress={handleSubmitReview}
-                disabled={!selectedRating || selectedRating === 0 || submittingReview || loadingExistingReview}
-                activeOpacity={0.8}
-              >
-                {submittingReview ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.writeReviewPostText}>
-                    {existingReviewId ? "Update" : "Post"}
-                  </Text>
-                )}
-              </TouchableOpacity>
-            </View>
+            {!loadingExistingReview && (
+              <View style={styles.writeReviewActions}>
+                <TouchableOpacity
+                  style={styles.writeReviewCancelButton}
+                  onPress={() => {
+                    setWriteReviewVisible(false);
+                    setSelectedRating(0);
+                    setReviewText("");
+                    setExistingReviewId(null);
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.writeReviewCancelText}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[
+                    styles.writeReviewPostButton,
+                    (!selectedRating || selectedRating === 0) && styles.writeReviewPostButtonDisabled
+                  ]}
+                  onPress={handleSubmitReview}
+                  disabled={!selectedRating || selectedRating === 0 || submittingReview}
+                  activeOpacity={0.8}
+                >
+                  {submittingReview ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.writeReviewPostText}>
+                      {existingReviewId ? "Update Review" : "Post Review"}
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+            )}
           </View>
         </View>
       </Modal>

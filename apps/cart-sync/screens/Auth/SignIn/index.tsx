@@ -305,6 +305,19 @@ const SignIn = () => {
         }
       }
 
+      // Strict Role Check: Only Allow Owners and Store Managers
+      if (user.role === UserRole.CUSTOMER) {
+        try {
+          await session.end();
+        } catch (e) {
+          // Ignore errors
+        }
+        showFeedback('error', 'Access Denied: This app is for store owners and managers only. Customers should use the Find app.');
+        setShowSessionConflict(false);
+        setIsForceLoginLoading(false);
+        return;
+      }
+
       // Start session with force=true to invalidate other sessions
       await session.start(authToken, true);
       
@@ -356,6 +369,20 @@ const SignIn = () => {
             username: email,
             password: password,
           });
+          
+          // Strict Role Check: Only Allow Owners and Store Managers
+          if (authResponse.user?.role === UserRole.CUSTOMER) {
+            try {
+              await session.end();
+            } catch (e) {
+              // Ignore errors
+            }
+            showFeedback('error', 'Access Denied: This app is for store owners and managers only. Customers should use the Find app.');
+            setShowSessionConflict(false);
+            setIsForceLoginLoading(false);
+            return;
+          }
+          
           await session.start(authResponse.authToken, true);
           
           // Refresh SessionContext to update isLoggedIn state
@@ -444,6 +471,20 @@ const SignIn = () => {
         throw new Error('Failed to get authToken');
       }
 
+      // Strict Role Check: Only Allow Owners and Store Managers
+      // Block Customers from accessing this seller app
+      if (user.role === UserRole.CUSTOMER) {
+        // Clear any session that might have started
+        try {
+          await session.end();
+        } catch (e) {
+          // Ignore errors
+        }
+        showFeedback('error', 'Access Denied: This app is for store owners and managers only. Customers should use the Find app.');
+        setIsLoading(false);
+        return;
+      }
+
       // Step 2: Try to start session WITHOUT force first
       // This will check for existing sessions
       await completeLogin(authToken, user, false);
@@ -464,6 +505,18 @@ const SignIn = () => {
             username: email,
             password: password,
           });
+          
+          // Strict Role Check: Only Allow Owners and Store Managers
+          if (authResponse.user?.role === UserRole.CUSTOMER) {
+            try {
+              await session.end();
+            } catch (e) {
+              // Ignore errors
+            }
+            showFeedback('error', 'Access Denied: This app is for store owners and managers only. Customers should use the Find app.');
+            setIsLoading(false);
+            return;
+          }
           
           setPendingAuthToken(authResponse.authToken);
           setPendingUser(authResponse.user);
@@ -533,6 +586,20 @@ const SignIn = () => {
 
       if (!authToken || !user) {
         throw new Error("Authentication failed");
+      }
+
+      // Strict Role Check: Only Allow Owners and Store Managers
+      // Block Customers from accessing this seller app
+      if (user.role === UserRole.CUSTOMER) {
+        // Clear any session that might have started
+        try {
+          await session.end();
+        } catch (e) {
+          // Ignore errors
+        }
+        showFeedback('error', 'Access Denied: This app is for store owners and managers only. Customers should use the Find app.');
+        setIsLoading(false);
+        return;
       }
 
       // Store Google email for display in case of conflict

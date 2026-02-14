@@ -123,9 +123,9 @@ export const styles = StyleSheet.create({
     },
     sectionTitle: {
         fontSize: 18,
-        fontWeight: "800",
+        fontWeight: "700",
         color: "#1E293B",
-        letterSpacing: -0.5,
+        letterSpacing: -0.3,
     },
     sectionAction: {
         fontSize: 13,
@@ -402,19 +402,292 @@ export const styles = StyleSheet.create({
     },
     horizontalSectionHeader: {
         paddingHorizontal: 20,
-        marginBottom: 8, // Reduced from 12
+        marginBottom: 12,
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
     },
-    // Circular Product Item
+    iconBadge: {
+        width: 36,
+        height: 36,
+        borderRadius: 10,
+        backgroundColor: "#F3E8FF",
+        justifyContent: "center",
+        alignItems: "center",
+        marginRight: 10,
+    },
+    sectionSubtitle: {
+        fontSize: 12,
+        color: "#64748B",
+        fontWeight: "500",
+        marginTop: 2,
+    },
+    // Popular Store Card - Compact & Enhanced
+    popularStoreCard: {
+        width: 140,
+        backgroundColor: "#FFFFFF",
+        borderRadius: 16,
+        marginRight: 12,
+        overflow: "hidden",
+        borderWidth: 1,
+        borderColor: "#F1F5F9",
+        ...Platform.select({
+            ios: {
+                shadowColor: "#64748B",
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.08,
+                shadowRadius: 8,
+            },
+            android: {
+                elevation: 3,
+            },
+        }),
+    },
+    storeImageContainer: {
+        width: "100%",
+        height: 90,
+        position: "relative",
+        backgroundColor: "#7C3AED",
+        overflow: "hidden",
+    },
+    storeCardImage: {
+        width: "100%",
+        height: "100%",
+        position: "absolute",
+        top: 0,
+        left: 0,
+        zIndex: 2,
+    },
+    storeCardImagePlaceholder: {
+        width: "100%",
+        height: "100%",
+        position: "absolute",
+        top: 0,
+        left: 0,
+        zIndex: 1,
+        backgroundColor: "#7C3AED",
+    },
+    storeCardGradient: {
+        width: "100%",
+        height: "100%",
+        justifyContent: "center",
+        alignItems: "center",
+    },
+    storeIconWrapper: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        backgroundColor: "rgba(255, 255, 255, 0.15)",
+        justifyContent: "center",
+        alignItems: "center",
+    },
+    storeRatingBadge: {
+        position: "absolute",
+        top: 6,
+        right: 6,
+        flexDirection: "row",
+        alignItems: "center",
+        backgroundColor: "#FFFFFF",
+        paddingHorizontal: 6,
+        paddingVertical: 3,
+        borderRadius: 10,
+        gap: 3,
+        ...Platform.select({
+            ios: {
+                shadowColor: "#000",
+                shadowOffset: { width: 0, height: 1 },
+                shadowOpacity: 0.1,
+                shadowRadius: 3,
+            },
+            android: {
+                elevation: 2,
+            },
+        }),
+    },
+    storeRatingText: {
+        fontSize: 10,
+        fontWeight: "700",
+        color: "#B45309",
+    },
+    storeCardContent: {
+        padding: 10,
+        backgroundColor: "#FFFFFF",
+    },
+    storeCardTitle: {
+        fontSize: 14,
+        fontWeight: "700",
+        color: "#1E293B",
+        marginBottom: 6,
+        lineHeight: 18,
+    },
+    storeCardMeta: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 5,
+        marginBottom: 6,
+        flexWrap: "wrap",
+    },
+    storeCategoryBadge: {
+        backgroundColor: "#F3E8FF",
+        paddingHorizontal: 6,
+        paddingVertical: 3,
+        borderRadius: 6,
+    },
+    storeCategoryText: {
+        fontSize: 9,
+        fontWeight: "700",
+        color: "#7C3AED",
+        textTransform: "uppercase",
+        letterSpacing: 0.3,
+    },
+    storeDistanceBadge: {
+        flexDirection: "row",
+        alignItems: "center",
+        backgroundColor: "#F1F5F9",
+        paddingHorizontal: 6,
+        paddingVertical: 3,
+        borderRadius: 6,
+        gap: 3,
+    },
+    storeDistanceText: {
+        fontSize: 9,
+        fontWeight: "600",
+        color: "#64748B",
+    },
+    storeReviewRow: {
+        marginTop: 2,
+    },
+    storeReviewText: {
+        fontSize: 10,
+        color: "#94A3B8",
+        fontWeight: "500",
+    },
+    // Trending Product Card - Compact & Enhanced
+    trendingProductCard: {
+        width: 120,
+        backgroundColor: "#FFFFFF",
+        borderRadius: 16,
+        marginRight: 12,
+        overflow: "hidden",
+        borderWidth: 1,
+        borderColor: "#F1F5F9",
+        ...Platform.select({
+            ios: {
+                shadowColor: "#64748B",
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.08,
+                shadowRadius: 8,
+            },
+            android: {
+                elevation: 3,
+            },
+        }),
+    },
+    productImageWrapper: {
+        width: "100%",
+        height: 100,
+        backgroundColor: "#F8F9FA",
+        position: "relative",
+        justifyContent: "center",
+        alignItems: "center",
+        padding: 10,
+    },
+    productImageBackground: {
+        width: "100%",
+        height: "100%",
+        borderRadius: 12,
+        backgroundColor: "#FFFFFF",
+        justifyContent: "center",
+        alignItems: "center",
+        borderWidth: 1,
+        borderColor: "#E2E8F0",
+    },
+    trendingProductImage: {
+        width: "100%",
+        height: "100%",
+        borderRadius: 12,
+    },
+    trendingProductPlaceholder: {
+        width: "100%",
+        height: "100%",
+        justifyContent: "center",
+        alignItems: "center",
+        borderRadius: 12,
+    },
+    productIconWrapper: {
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        backgroundColor: "rgba(255, 255, 255, 0.3)",
+        justifyContent: "center",
+        alignItems: "center",
+    },
+    trendingBadge: {
+        position: "absolute",
+        top: 6,
+        left: 6,
+        width: 24,
+        height: 24,
+        borderRadius: 12,
+        justifyContent: "center",
+        alignItems: "center",
+        ...Platform.select({
+            ios: {
+                shadowColor: "#000",
+                shadowOffset: { width: 0, height: 1 },
+                shadowOpacity: 0.15,
+                shadowRadius: 3,
+            },
+            android: {
+                elevation: 3,
+            },
+        }),
+    },
+    trendingBadgeGradient: {
+        width: "100%",
+        height: "100%",
+        borderRadius: 12,
+        justifyContent: "center",
+        alignItems: "center",
+    },
+    trendingBadgeText: {
+        fontSize: 10,
+        fontWeight: "800",
+        color: "#FFFFFF",
+    },
+    productCardContent: {
+        padding: 10,
+        backgroundColor: "#FFFFFF",
+    },
+    productCardTitle: {
+        fontSize: 13,
+        fontWeight: "700",
+        color: "#1E293B",
+        marginBottom: 6,
+        lineHeight: 16,
+    },
+    productCategoryTag: {
+        alignSelf: "flex-start",
+        backgroundColor: "#FEF3C7",
+        paddingHorizontal: 6,
+        paddingVertical: 3,
+        borderRadius: 6,
+    },
+    productCategoryTagText: {
+        fontSize: 9,
+        fontWeight: "700",
+        color: "#B45309",
+        textTransform: "uppercase",
+        letterSpacing: 0.3,
+    },
+    // Legacy styles (keeping for backward compatibility)
     circularItem: {
         alignItems: "center",
-        marginRight: 10, // Reduced from 12
-        width: 56, // Reduced from 70
+        marginRight: 10,
+        width: 56,
     },
     circularImage: {
-        width: 48, // Reduced from 60
+        width: 48,
         height: 48,
         borderRadius: 24,
         backgroundColor: "#F1F5F9",
@@ -424,7 +697,7 @@ export const styles = StyleSheet.create({
         resizeMode: "cover",
     },
     circularPlaceholder: {
-        width: 48, // Reduced from 60
+        width: 48,
         height: 48,
         borderRadius: 24,
         backgroundColor: "#F1F5F9",
@@ -435,17 +708,16 @@ export const styles = StyleSheet.create({
         borderColor: "#E2E8F0",
     },
     circularText: {
-        fontSize: 10, // Reduced from 11
+        fontSize: 10,
         fontWeight: "600",
         color: "#1E293B",
         textAlign: "center",
     },
-    // Compact Store Card
     compactCard: {
         width: 140,
         backgroundColor: "#FFFFFF",
         borderRadius: 12,
-        marginRight: 8, // Reduced from 10
+        marginRight: 8,
         padding: 10,
         borderWidth: 1,
         borderColor: "#F1F5F9",

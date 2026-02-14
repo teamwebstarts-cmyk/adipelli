@@ -12,19 +12,20 @@ import {
   Dimensions,
   Image,
   ActivityIndicator,
-  Modal,
+  Animated,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
-import { userService, authService, session } from "../../../services";
+import { userService, authService, session, pushNotificationService } from "../../../services";
 import {styles} from "../styles"
 import { UserRole, AuthType } from "@adipeli/shared-types/src/user";
 import { useFeedback } from "../../../components/FeedbackSystem";
 import { authenticateWithGoogle } from "../../../utils/googleAuth";
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Toast, { ToastType } from "../../../components/Toast";
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 type SignUpRouteProp = RouteProp<RootStackParamList, "sign-up">;
@@ -68,25 +69,27 @@ const SignUp = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
-  const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [showPassword, setShowPassword] = useState(false);
   const [emailFocused, setEmailFocused] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
   const [nameFocused, setNameFocused] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [isSendingCode, setIsSendingCode] = useState(false);
-  const [emailVerified, setEmailVerified] = useState(false);
-  const [showOtpModal, setShowOtpModal] = useState(false);
-  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
+
+  // OTP State
+  const [step, setStep] = useState<'form' | 'otp'>('form');
+  const [otp, setOtp] = useState(["", "", "", "", "", ""]);
+  const [resendTimer, setResendTimer] = useState(0);
   const [isResending, setIsResending] = useState(false);
-  const [countdown, setCountdown] = useState(0);
   
-  // Password strength states
-  const [passwordValidation, setPasswordValidation] = useState({
-    minLength: false,
-    hasSpecialChar: false,
-    hasCapital: false,
-    hasNumber: false,
+  // Toast State
+  const [toast, setToast] = useState<{
+    visible: boolean;
+    message: string;
+    type: ToastType;
+  }>({
+    visible: false,
+    message: '',
+    type: 'info',
   });
   const otpRefs = [
     useRef<TextInput>(null),
@@ -94,279 +97,285 @@ const SignUp = () => {
     useRef<TextInput>(null),
     useRef<TextInput>(null),
     useRef<TextInput>(null),
-    useRef<TextInput>(null),
+    useRef<TextInput>(null)
   ];
+
+  // Animation refs for OTP inputs
+  const otpAnimations = [
+    useRef(new Animated.Value(1)).current,
+    useRef(new Animated.Value(1)).current,
+    useRef(new Animated.Value(1)).current,
+    useRef(new Animated.Value(1)).current,
+    useRef(new Animated.Value(1)).current,
+    useRef(new Animated.Value(1)).current,
+  ];
+  const iconScale = useRef(new Animated.Value(0)).current;
+
   const navigation = useNavigation<NavProp>();
   const route = useRoute<SignUpRouteProp>();
   const feedback = useFeedback();
 
-  // Countdown timer for resend button
+  // Animate icon when OTP step is shown
   useEffect(() => {
-    if (countdown > 0) {
-      const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
+    if (step === 'otp') {
+      iconScale.setValue(0);
+      Animated.spring(iconScale, {
+        toValue: 1,
+        tension: 50,
+        friction: 7,
+        useNativeDriver: true,
+      }).start();
+      setResendTimer(60); // Start timer when OTP screen is shown
+    }
+  }, [step]);
+
+  // Resend timer effect
+  useEffect(() => {
+    if (step === 'otp' && resendTimer > 0) {
+      const timer = setTimeout(() => {
+        setResendTimer(resendTimer - 1);
+      }, 1000);
       return () => clearTimeout(timer);
     }
-  }, [countdown]);
+  }, [resendTimer, step]);
 
-  // Validate password in real-time
-  useEffect(() => {
-    setPasswordValidation({
-      minLength: password.length >= 8,
-      hasSpecialChar: /[!@#$%^&*]/.test(password),
-      hasCapital: /[A-Z]/.test(password),
-      hasNumber: /[0-9]/.test(password),
-    });
-  }, [password]);
+  // Helper function to extract user-friendly error messages
+  const getErrorMessage = (error: any): string => {
+    if (!error) return "Something went wrong. Please try again.";
 
-  // Handle sending verification code
-  const handleSendCode = async () => {
-    if (!email) {
-      feedback.error("Please enter your email address");
-      return;
+    // Check for response data message first
+    const responseMessage = error?.response?.data?.message;
+    if (responseMessage) {
+      return responseMessage;
     }
 
-    // Basic email validation
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      feedback.error("Please enter a valid email address");
-      return;
-    }
-
-    setIsSendingCode(true);
-    try {
-      await userService.sendVerificationCode(email);
-      feedback.success("Verification code sent to your email");
-      
-      // Show OTP modal instead of navigating
-      setShowOtpModal(true);
-      setOtp(["", "", "", "", "", ""]);
-      setCountdown(60); // Start countdown
-      // Focus first OTP input after a short delay
-      setTimeout(() => {
-        otpRefs[0].current?.focus();
-      }, 100);
-    } catch (err: any) {
-      const errorMessage = err?.response?.data?.message || err?.message || "Failed to send verification code";
-      
-      // Check if email already exists - redirect to sign-in
-      if (errorMessage.toLowerCase().includes("already registered") || 
-          errorMessage.toLowerCase().includes("already exists")) {
-        feedback.error("This email is already registered. Redirecting to sign in...");
-        setTimeout(() => {
-          navigation.navigate("sign-in");
-        }, 1500);
-      } else {
-        feedback.error(errorMessage);
+    // Check for direct message
+    if (error?.message) {
+      // Handle specific error types
+      if (error.message.includes('404') || error.message.includes('Not Found')) {
+        return "Unable to verify email. Please check your internet connection and try again.";
       }
-    } finally {
-      setIsSendingCode(false);
+      if (error.message.includes('Network Error') || error.message.includes('network')) {
+        return "No internet connection. Please check your network and try again.";
+      }
+      if (error.message.includes('timeout')) {
+        return "Request timed out. Please try again.";
+      }
+      return error.message;
+    }
+
+    // Handle status codes
+    const status = error?.response?.status;
+    if (status === 404) {
+      return "Service temporarily unavailable. Please try again in a moment.";
+    }
+    if (status === 400) {
+      return "Invalid request. Please check your information and try again.";
+    }
+    if (status === 401) {
+      return "Session expired. Please try again.";
+    }
+    if (status === 403) {
+      return "Access denied. Please contact support if this continues.";
+    }
+    if (status === 500) {
+      return "Server error. Please try again in a moment.";
+    }
+    if (status >= 500) {
+      return "Server is temporarily unavailable. Please try again later.";
+    }
+
+    return "Something went wrong. Please try again.";
+  };
+
+  const showFeedback = (type: 'success' | 'error', message: string) => {
+    setToast({
+      visible: true,
+      message,
+      type: type === 'success' ? 'success' : 'error',
+    });
+  };
+  
+  const hideToast = () => {
+    setToast(prev => ({ ...prev, visible: false }));
+  };
+
+  const handleOtpChange = (value: string, index: number) => {
+    if (value.length <= 1 && /^\d*$/.test(value)) {
+      const newOtp = [...otp];
+      newOtp[index] = value;
+      setOtp(newOtp);
+
+      // Animate input when filled
+      if (value) {
+        Animated.sequence([
+          Animated.spring(otpAnimations[index], {
+            toValue: 1.1,
+            tension: 300,
+            friction: 10,
+            useNativeDriver: true,
+          }),
+          Animated.spring(otpAnimations[index], {
+            toValue: 1,
+            tension: 300,
+            friction: 10,
+            useNativeDriver: true,
+          }),
+        ]).start();
+      }
+
+      if (value && index < 5) {
+        otpRefs[index + 1].current?.focus();
+      }
     }
   };
 
-  // Handle OTP change
-  const handleOtpChange = (index: number, value: string) => {
-    // Only allow numbers
-    if (value && !/^\d+$/.test(value)) {
-      return;
-    }
-
-    const newOtp = [...otp];
-    newOtp[index] = value.slice(-1); // Only take the last character
-    setOtp(newOtp);
-
-    // Auto-focus next input
-    if (value && index < 5) {
-      otpRefs[index + 1].current?.focus();
-    }
-
-    // Auto-submit when all fields are filled
-    if (newOtp.every((digit) => digit !== "") && index === 5) {
-      handleVerifyOtp();
-    }
-  };
-
-  // Handle key press for OTP inputs
-  const handleKeyPress = (index: number, key: string) => {
-    if (key === "Backspace" && !otp[index] && index > 0) {
-      otpRefs[index - 1].current?.focus();
-    }
-  };
-
-  // Handle OTP verification
-  const handleVerifyOtp = async () => {
-    const otpString = otp.join("");
-    
-    if (otpString.length !== 6) {
-      feedback.error("Please enter the complete 6-digit code");
-      return;
-    }
-
-    if (!email) {
-      feedback.error("Email is required");
-      return;
-    }
-
-    setIsVerifyingOtp(true);
-    try {
-      await userService.verifyEmail(email, otpString);
-      feedback.success("Email verified successfully!");
-      setEmailVerified(true);
-      setShowOtpModal(false);
-      setOtp(["", "", "", "", "", ""]);
-    } catch (err: any) {
-      const errorMessage = err?.response?.data?.message || err?.message || "Invalid verification code";
-      feedback.error(errorMessage);
-      
-      // Clear OTP on error
-      setOtp(["", "", "", "", "", ""]);
-      otpRefs[0].current?.focus();
-    } finally {
-      setIsVerifyingOtp(false);
-    }
-  };
-
-  // Handle resend code
   const handleResendCode = async () => {
-    if (countdown > 0 || !email) {
-      return;
-    }
-
+    if (resendTimer > 0 || isResending) return;
+    
     setIsResending(true);
     try {
       await userService.sendVerificationCode(email);
-      feedback.success("Verification code sent to your email");
-      setCountdown(60); // 60 seconds countdown
-      setOtp(["", "", "", "", "", ""]);
-      otpRefs[0].current?.focus();
+      setResendTimer(60);
+      showFeedback('success', `New verification code sent to ${email}`);
     } catch (err: any) {
-      const errorMessage = err?.response?.data?.message || err?.message || "Failed to send verification code";
-      feedback.error(errorMessage);
+      const errorMsg = getErrorMessage(err);
+      showFeedback('error', errorMsg);
     } finally {
       setIsResending(false);
     }
   };
 
-  const handleRegister = async () => {
-    console.log("handle register called")
+  const handleOtpKeyPress = (e: any, index: number) => {
+    if (e.nativeEvent.key === "Backspace" && !otp[index] && index > 0) {
+      otpRefs[index - 1].current?.focus();
+    }
+  };
+
+  const handleRegisterInitiate = async () => {
     try {
-        if (!name || !email || !password) {
-          feedback.error("Please fill all fields");
-          return;
-        }
+      if (!name || !email || !password) {
+        showFeedback('error', "Please fill in all fields");
+        return;
+      }
 
-        // Check if email is verified
-        if (!emailVerified) {
-          feedback.error("Please verify your email before creating an account");
-          return;
-        }
+      // Basic email validation
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(email)) {
+        showFeedback('error', "Please enter a valid email address");
+        return;
+      }
 
-        // Check password strength
-        const isPasswordValid = 
-          passwordValidation.minLength &&
-          passwordValidation.hasSpecialChar &&
-          passwordValidation.hasCapital &&
-          passwordValidation.hasNumber;
+      // Basic password validation
+      if (password.length < 6) {
+        showFeedback('error', "Password must be at least 6 characters long");
+        return;
+      }
+
+      setIsLoading(true);
+      await userService.sendVerificationCode(email);
+      setStep('otp');
+      showFeedback('success', `Verification code sent to ${email}`);
+    } catch (err: any) {
+      const errorMsg = getErrorMessage(err);
+      showFeedback('error', errorMsg);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleVerifyAndRegister = async () => {
+    const otpCode = otp.join("");
+    if (otpCode.length !== 6) {
+      showFeedback('error', "Please enter the complete 6-digit verification code");
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      // Verify email with OTP
+      try {
+        await userService.verifyEmail(email, otpCode);
+      } catch (verifyError: any) {
+        const errorMsg = getErrorMessage(verifyError);
+        console.error("Email verification error:", verifyError);
         
-        if (!isPasswordValid) {
-          feedback.error("Please ensure your password meets all requirements");
-          return;
+        // Check if it's an invalid/expired OTP
+        if (errorMsg.toLowerCase().includes('invalid') || errorMsg.toLowerCase().includes('expired')) {
+          showFeedback('error', "Invalid or expired verification code. Please request a new code.");
+        } else {
+          showFeedback('error', errorMsg);
         }
+        setIsLoading(false);
+        return;
+      }
 
-        setIsLoading(true);
+      const userDetail = {
+        role: UserRole.OWNER,
+        name,
+        email,
+        auth: { password },
+        emailVerified: true
+      };
 
-        // Clear any existing session before creating new user to avoid conflicts
-        try {
-          await session.end();
-        } catch (sessionError: any) {
-          // Ignore session errors - might not have an active session
-          console.log("[SignUp] No existing session to clear or error clearing:", sessionError?.message);
-        }
+      const response = await userService.add(userDetail);
+      console.log("response", response);
 
-        const userDetail = {
-          role: UserRole.OWNER,
-          name,
-          email,
-          emailVerified: true,
-          auth : {
-            password
+      showFeedback('success', `Account created successfully! Welcome ${name}!`);
+
+      // Auto-login after registration
+      try {
+        const authResponse = await authService.authenticate(AuthType.local, {
+          username: email,
+          password: password
+        });
+
+        if (authResponse.authToken) {
+          await session.start(authResponse.authToken);
+          if (authResponse.user?._id) {
+            pushNotificationService.registerPushToken(authResponse.user._id).catch((err) =>
+              console.warn("[SignUp] Push token registration failed:", err)
+            );
           }
-        };
 
-        const response = await userService.add(userDetail);
+          // Mark as logged in for the first time
+          const hasLoggedInKey = `user_${authResponse.user._id}_has_logged_in`;
+          await AsyncStorage.setItem(hasLoggedInKey, 'true');
 
-        console.log("response", response)
-        
-        // If authToken is returned, start session with force=true to avoid conflicts
-        const authToken = (response as any).authToken;
-        const user = (response as any).user;
-        
-        if (authToken && user) {
-          try {
-            // Use force=true for new user signups to avoid any session conflicts
-            await session.start(authToken, true);
-            
-            const hasLoggedInKey = `user_${user._id}_has_logged_in`;
-            const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));
-
-            if (isFirstLogin) {
-              await AsyncStorage.setItem(hasLoggedInKey, 'true');
-            }
-
-            feedback.success(`Account Created! Welcome ${name}!`);
-            
-            setTimeout(() => {
-              try {
-                navigation.reset({
-                  index: 0,
-                  routes: [{ name: "AppTabs", params: { screen: "home" } }],
-                });
-              } catch (navError: any) {
-                // Silently handle navigation errors - don't show on UI
-                console.log('[SignUp] Navigation error handled silently:', navError);
-                // Try alternative navigation
-                try {
-                  navigation.navigate("AppTabs", { screen: "home" } as any);
-                } catch (altNavError: any) {
-                  console.log('[SignUp] Alternative navigation also failed:', altNavError);
-                }
-              }
-            }, 500);
-            return;
-          } catch (sessionError: any) {
-            // If session start fails, still show success but navigate to sign-in
-            console.warn("[SignUp] Session start failed, redirecting to sign-in:", sessionError?.message);
-          }
+          // Redirect directly to AppTabs for new users
+          setTimeout(() => {
+            navigation.reset({
+              index: 0,
+              routes: [{ name: "AppTabs", params: { screen: "home" } }],
+            });
+          }, 1000);
+          return;
         }
-        
-        // Show success notification
-        feedback.success(`Account Created! Welcome ${name}! Please sign in to continue.`);
-
-        // Navigate to login screen after a short delay
+      } catch (loginError) {
+        console.error("Auto-login failed", loginError);
+        const loginErrorMsg = getErrorMessage(loginError);
+        showFeedback('error', `Account created but login failed: ${loginErrorMsg}. Please sign in manually.`);
+        // Fallback to sign-in if auto-login fails
         setTimeout(() => {
-          try {
-            navigation.navigate("sign-in");
-          } catch (navError: any) {
-            // Silently handle navigation errors - don't show on UI
-            console.log('[SignUp] Navigation error handled silently:', navError);
-          }
-        }, 1000);
+          navigation.navigate("sign-in" as any);
+        }, 2000);
+      }
 
     } catch (err: any) {
-        // Use console.log instead of console.error to avoid triggering LogBox in dev mode
-        console.log('[SignUp] Registration error:', err?.response?.data || err?.message);
-        
-        // Only show user-friendly error messages via toast, no system errors
-        const errorMessage = err?.response?.data?.message || err?.message || "Unable to create account";
-        
-        // Handle session conflict errors specifically
-        if (err?.response?.status === 409 && err?.response?.data?.code === 'SESSION_CONFLICT') {
-          feedback.error("Session conflict detected. Please try again.");
-        } else if (err?.message?.toLowerCase().includes('navigator') || err?.message?.toLowerCase().includes('payload')) {
-          // Silently ignore navigation/payload errors - they're handled elsewhere
-          console.log('[SignUp] Navigation/payload error ignored:', err.message);
-        } else {
-          feedback.error(`Registration Failed: ${errorMessage}`);
-        }
+      const errorMsg = getErrorMessage(err);
+      console.error("Registration Error", err);
+
+      // Handle specific error cases
+      if (errorMsg.toLowerCase().includes("already registered") || 
+          errorMsg.toLowerCase().includes("already exists") ||
+          errorMsg.toLowerCase().includes("sign in instead")) {
+        showFeedback('error', "This email is already registered. Please sign in instead.");
+        setTimeout(() => {
+          navigation.navigate("sign-in" as any);
+        }, 2000);
+      } else {
+        showFeedback('error', errorMsg);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -418,7 +427,7 @@ const SignUp = () => {
             await AsyncStorage.setItem(hasLoggedInKey, 'true');
           }
 
-          feedback.success(`Welcome! Account created and signed in as ${user.name || googleUser.email}`);
+          showFeedback('success', `Welcome! Account created and signed in as ${user.name || googleUser.email}`);
 
           setTimeout(() => {
             try {
@@ -439,7 +448,7 @@ const SignUp = () => {
           }, 200);
         } else {
           // If no authToken in response, navigate to sign in
-          feedback.success(`Account Created! Welcome ${googleUser.name}! Please sign in to continue.`);
+          showFeedback('success', `Account Created! Welcome ${googleUser.name}! Please sign in to continue.`);
           setTimeout(() => {
             try {
               navigation.navigate("sign-in");
@@ -456,7 +465,7 @@ const SignUp = () => {
         if (errorMessage.toLowerCase().includes('already exists') || 
             errorMessage.toLowerCase().includes('email') && 
             errorMessage.toLowerCase().includes('phone')) {
-          feedback.error("This email is already registered. Please sign in instead.");
+          showFeedback('error', "This email is already registered. Please sign in instead.");
           setTimeout(() => {
             try {
               navigation.navigate("sign-in");
@@ -480,7 +489,7 @@ const SignUp = () => {
       } else {
         const errorMessage = err?.message || "Google sign up failed";
         if (!errorMessage.includes("cancelled")) {
-          feedback.error(`Google Sign Up Failed: ${errorMessage}`);
+          showFeedback('error', `Google Sign Up Failed: ${errorMessage}`);
         }
       }
     } finally {
@@ -491,373 +500,319 @@ const SignUp = () => {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-          style={styles.flex1}
+      <Toast
+        visible={toast.visible}
+        message={toast.message}
+        type={toast.type}
+        onHide={hideToast}
+        duration={toast.type === 'error' ? 4000 : 3000}
+      />
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        style={styles.flex1}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
-          <ScrollView
-            contentContainerStyle={styles.scrollContent}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
+          <LinearGradient
+            colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.gradientHeader}
           >
-            <LinearGradient
-              colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.gradientHeader}
-            >
-              <StaticDecoration />
-              <View style={styles.headerContent}>
-                <View style={styles.logoCircle}>
-                  <View style={styles.logoInner}>
-                    <Ionicons name="person-add" size={40} color="#8B5CF6" />
-                  </View>
-                </View>
-                <Text style={styles.headerTitle}>Create Account</Text>
-                <Text style={styles.headerSubtitle}>Join us today</Text>
-              </View>
-            </LinearGradient>
-    
-            <View style={styles.formContainer}>
-              <View style={styles.formCard}>
-                <View
-                  style={[
-                    styles.inputWrapper, 
-                    emailFocused && styles.inputFocused,
-                    emailVerified && { borderColor: "#10B981", backgroundColor: "#f0fdf4" }
-                  ]}
-                >
-                  <View style={styles.inputIconContainer}>
-                    <Ionicons
-                      name="mail-outline"
-                      size={20}
-                      color={emailFocused ? "#8B5CF6" : emailVerified ? "#10B981" : "#94a3b8"}
-                    />
-                  </View>
-                  <TextInput
-                    style={[styles.input, { flex: 1, marginRight: 8 }]}
-                    placeholder="Email"
-                    placeholderTextColor="#94a3b8"
-                    value={email}
-                    onChangeText={(text) => {
-                      setEmail(text);
-                      setEmailVerified(false); // Reset verification when email changes
-                    }}
-                    onFocus={() => setEmailFocused(true)}
-                    onBlur={() => setEmailFocused(false)}
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                    editable={!emailVerified}
-                  />
-                  {email && (
-                    <TouchableOpacity
-                      onPress={handleSendCode}
-                      disabled={isSendingCode || emailVerified}
-                      style={{
-                        paddingHorizontal: 12,
-                        paddingVertical: 8,
-                        borderRadius: 8,
-                        backgroundColor: emailVerified ? "#10B981" : "#8B5CF6",
-                        marginRight: 4,
-                      }}
-                    >
-                      {isSendingCode ? (
-                        <ActivityIndicator size="small" color="#FFFFFF" />
-                      ) : emailVerified ? (
-                        <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" />
-                      ) : (
-                        <Text style={{ color: "#FFFFFF", fontSize: 12, fontWeight: "600" }}>
-                          Send Code
-                        </Text>
-                      )}
-                    </TouchableOpacity>
-                  )}
-                </View>
-                {emailVerified && (
-                  <View style={{ marginBottom: 14, marginTop: -8, flexDirection: "row", alignItems: "center" }}>
-                    <Ionicons name="checkmark-circle" size={16} color="#10B981" />
-                    <Text style={{ color: "#10B981", fontSize: 12, fontWeight: "500", marginLeft: 6 }}>
-                      Email verified
-                    </Text>
-                  </View>
-                )}
-    
-                <View
-                  style={[
-                    styles.inputWrapper, 
-                    nameFocused && styles.inputFocused,
-                    !emailVerified && { opacity: 0.5 }
-                  ]}
-                >
-                  <View style={styles.inputIconContainer}>
-                    <Ionicons
-                      name="person-outline"
-                      size={20}
-                      color={nameFocused ? "#8B5CF6" : "#94a3b8"}
-                    />
-                  </View>
-                  <TextInput
-                    style={styles.input}
-                    placeholder="Full Name"
-                    placeholderTextColor="#94a3b8"
-                    value={name}
-                    onChangeText={setName}
-                    onFocus={() => setNameFocused(true)}
-                    onBlur={() => setNameFocused(false)}
-                    autoCapitalize="words"
-                    editable={emailVerified}
-                  />
-                </View>
-    
-                <View
-                  style={[
-                    styles.inputWrapper,
-                    passwordFocused && styles.inputFocused,
-                    !emailVerified && { opacity: 0.5 }
-                  ]}
-                >
-                  <View style={styles.inputIconContainer}>
-                    <Ionicons
-                      name="lock-closed-outline"
-                      size={20}
-                      color={passwordFocused ? "#8B5CF6" : "#94a3b8"}
-                    />
-                  </View>
-                  <TextInput
-                    style={styles.input}
-                    placeholder="Password"
-                    placeholderTextColor="#94a3b8"
-                    value={password}
-                    onChangeText={setPassword}
-                    onFocus={() => setPasswordFocused(true)}
-                    onBlur={() => setPasswordFocused(false)}
-                    secureTextEntry={!showPassword}
-                    editable={emailVerified}
-                  />
-                  <TouchableOpacity
-                    onPress={() => setShowPassword(!showPassword)}
-                    style={styles.eyeIcon}
-                    disabled={!emailVerified}
-                  >
-                    <Ionicons
-                      name={showPassword ? "eye-outline" : "eye-off-outline"}
-                      size={20}
-                      color="#94a3b8"
-                    />
-                  </TouchableOpacity>
-                </View>
-
-                {/* Password Strength Indicator */}
-                {password.length > 0 && (
-                  <View style={styles.passwordRequirements}>
-                    <View style={styles.requirementRow}>
-                      <Ionicons
-                        name={passwordValidation.minLength ? "checkmark-circle" : "close-circle"}
-                        size={16}
-                        color={passwordValidation.minLength ? "#10B981" : "#94a3b8"}
-                      />
-                      <Text
-                        style={[
-                          styles.requirementText,
-                          passwordValidation.minLength && styles.requirementMet,
-                        ]}
-                      >
-                        At least 8 characters
-                      </Text>
-                    </View>
-                    <View style={styles.requirementRow}>
-                      <Ionicons
-                        name={passwordValidation.hasSpecialChar ? "checkmark-circle" : "close-circle"}
-                        size={16}
-                        color={passwordValidation.hasSpecialChar ? "#10B981" : "#94a3b8"}
-                      />
-                      <Text
-                        style={[
-                          styles.requirementText,
-                          passwordValidation.hasSpecialChar && styles.requirementMet,
-                        ]}
-                      >
-                        One special character (!@#$%^&*)
-                      </Text>
-                    </View>
-                    <View style={styles.requirementRow}>
-                      <Ionicons
-                        name={passwordValidation.hasCapital ? "checkmark-circle" : "close-circle"}
-                        size={16}
-                        color={passwordValidation.hasCapital ? "#10B981" : "#94a3b8"}
-                      />
-                      <Text
-                        style={[
-                          styles.requirementText,
-                          passwordValidation.hasCapital && styles.requirementMet,
-                        ]}
-                      >
-                        One capital letter
-                      </Text>
-                    </View>
-                    <View style={styles.requirementRow}>
-                      <Ionicons
-                        name={passwordValidation.hasNumber ? "checkmark-circle" : "close-circle"}
-                        size={16}
-                        color={passwordValidation.hasNumber ? "#10B981" : "#94a3b8"}
-                      />
-                      <Text
-                        style={[
-                          styles.requirementText,
-                          passwordValidation.hasNumber && styles.requirementMet,
-                        ]}
-                      >
-                        One number
-                      </Text>
-                    </View>
-                  </View>
-                )}
-    
-                <TouchableOpacity
-                  style={[styles.primaryButton, (isLoading || !emailVerified) && styles.buttonDisabled]}
-                  onPress={()=>handleRegister()}
-                  activeOpacity={0.9}
-                  disabled={isLoading || !emailVerified}
-                >
-                  <LinearGradient
-                    colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={styles.gradientButton}
-                  >
-                    {isLoading ? (
-                      <ActivityIndicator size="small" color="#FFFFFF" />
-                    ) : (
-                      <Text style={styles.primaryButtonText}>Create Account</Text>
-                    )}
-                  </LinearGradient>
-                </TouchableOpacity>
-    
-                <View style={styles.divider}>
-                  <View style={styles.dividerLine} />
-                  <Text style={styles.dividerText}>OR</Text>
-                  <View style={styles.dividerLine} />
-                </View>
-    
-                <TouchableOpacity 
-                  style={[styles.googleButton, isLoading && styles.buttonDisabled]} 
-                  onPress={handleGoogleSignUp}
-                  activeOpacity={0.9}
-                  disabled={isLoading}
-                >
-                  <Image
-                    source={{
-                      uri: "https://cdn-icons-png.flaticon.com/512/300/300221.png",
-                    }}
-                    style={styles.googleLogo}
-                  />
-                  <Text style={styles.googleButtonText}>Continue with Google</Text>
-                </TouchableOpacity>
-    
-                <View style={styles.footer}>
-                  <Text style={styles.footerText}>Already have an account? </Text>
-                  <TouchableOpacity onPress={() =>  navigation.navigate("sign-in")}>
-                    <Text style={styles.linkText}>Sign In</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
-
-        {/* OTP Verification Modal */}
-        <Modal
-          visible={showOtpModal}
-          transparent
-          animationType="slide"
-          onRequestClose={() => setShowOtpModal(false)}
-        >
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-              <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>Verify Email</Text>
-                <TouchableOpacity
-                  onPress={() => {
-                    setShowOtpModal(false);
-                    setOtp(["", "", "", "", "", ""]);
-                  }}
-                  style={styles.modalCloseButton}
-                >
-                  <Ionicons name="close" size={24} color="#64748b" />
-                </TouchableOpacity>
-              </View>
-              
-              <Text style={styles.modalSubtitle}>
-                Enter the 6-digit code sent to
-              </Text>
-              {email && (
-                <Text style={styles.modalEmail}>{email}</Text>
-              )}
-
-              <View style={styles.otpContainer}>
-                {otp.map((digit, index) => (
-                  <TextInput
-                    key={index}
-                    ref={otpRefs[index]}
-                    style={[
-                      styles.otpInput,
-                      digit && styles.otpInputFilled,
-                    ]}
-                    value={digit}
-                    onChangeText={(value) => handleOtpChange(index, value)}
-                    onKeyPress={({ nativeEvent }) =>
-                      handleKeyPress(index, nativeEvent.key)
-                    }
-                    keyboardType="number-pad"
-                    maxLength={1}
-                    selectTextOnFocus
-                  />
-                ))}
-              </View>
-
+            <StaticDecoration />
+            <View style={styles.headerContent}>
               <TouchableOpacity
-                style={[styles.primaryButton, isVerifyingOtp && styles.buttonDisabled]}
-                onPress={handleVerifyOtp}
-                activeOpacity={0.9}
-                disabled={isVerifyingOtp || otp.some((digit) => !digit)}
+                onPress={() => step === 'otp' ? setStep('form') : navigation.goBack()}
+                style={[styles.logoCircle, { width: 50, height: 50, borderRadius: 25, marginBottom: 10, backgroundColor: 'rgba(255,255,255,0.2)' }]}
               >
-                <LinearGradient
-                  colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={styles.gradientButton}
-                >
-                  {isVerifyingOtp ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                  ) : (
-                    <Text style={styles.primaryButtonText}>Verify Email</Text>
-                  )}
-                </LinearGradient>
+                <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
               </TouchableOpacity>
 
-              <View style={styles.footer}>
-                <Text style={styles.footerText}>Didn't receive the code? </Text>
-                <TouchableOpacity
-                  onPress={handleResendCode}
-                  disabled={countdown > 0 || isResending}
-                >
-                  <Text
+              {step === 'otp' ? (
+                <>
+                  <Animated.View
                     style={[
-                      styles.linkText,
-                      (countdown > 0 || isResending) && { opacity: 0.5 },
+                      styles.logoCircle,
+                      {
+                        transform: [{ scale: iconScale }],
+                        marginBottom: 16,
+                      },
                     ]}
                   >
-                    {countdown > 0
-                      ? `Resend in ${countdown}s`
-                      : isResending
-                      ? "Sending..."
-                      : "Resend Code"}
+                    <View style={styles.logoInner}>
+                      <LinearGradient
+                        colors={["#FFFFFF", "#F3E8FF"]}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 1 }}
+                        style={styles.iconGradient}
+                      >
+                        <View style={styles.iconBackground}>
+                          <Ionicons name="mail" size={40} color="#8B5CF6" />
+                        </View>
+                      </LinearGradient>
+                    </View>
+                  </Animated.View>
+                  <Text style={styles.headerTitle}>Email Verification</Text>
+                  <Text style={styles.headerSubtitle}>
+                    We've sent a verification code to
                   </Text>
-                </TouchableOpacity>
-              </View>
+                  <View style={styles.emailContainer}>
+                    <Ionicons name="mail-outline" size={18} color="#FFFFFF" />
+                    <Text style={styles.emailHighlight}>{email}</Text>
+                  </View>
+                </>
+              ) : (
+                <>
+                  <Text style={styles.headerTitle}>Create Account</Text>
+                  <Text style={styles.headerSubtitle}>Join us today</Text>
+                </>
+              )}
+            </View>
+          </LinearGradient>
+
+          <View style={styles.formContainer}>
+            <View style={styles.formCard}>
+              {step === 'form' ? (
+                // Registration Form
+                <View>
+                  <View
+                    style={[styles.inputWrapper, nameFocused && styles.inputFocused]}
+                  >
+                    <View style={styles.inputIconContainer}>
+                      <Ionicons
+                        name="person-outline"
+                        size={20}
+                        color={nameFocused ? "#8B5CF6" : "#94a3b8"}
+                      />
+                    </View>
+                    <TextInput
+                      style={styles.input}
+                      placeholder="Full Name"
+                      placeholderTextColor="#94a3b8"
+                      value={name}
+                      onChangeText={setName}
+                      onFocus={() => setNameFocused(true)}
+                      onBlur={() => setNameFocused(false)}
+                      autoCapitalize="words"
+                    />
+                  </View>
+
+                  <View
+                    style={[styles.inputWrapper, emailFocused && styles.inputFocused]}
+                  >
+                    <View style={styles.inputIconContainer}>
+                      <Ionicons
+                        name="mail-outline"
+                        size={20}
+                        color={emailFocused ? "#8B5CF6" : "#94a3b8"}
+                      />
+                    </View>
+                    <TextInput
+                      style={styles.input}
+                      placeholder="Email"
+                      placeholderTextColor="#94a3b8"
+                      value={email}
+                      onChangeText={setEmail}
+                      onFocus={() => setEmailFocused(true)}
+                      onBlur={() => setEmailFocused(false)}
+                      keyboardType="email-address"
+                      autoCapitalize="none"
+                    />
+                  </View>
+
+                  <View
+                    style={[
+                      styles.inputWrapper,
+                      passwordFocused && styles.inputFocused,
+                    ]}
+                  >
+                    <View style={styles.inputIconContainer}>
+                      <Ionicons
+                        name="lock-closed-outline"
+                        size={20}
+                        color={passwordFocused ? "#8B5CF6" : "#94a3b8"}
+                      />
+                    </View>
+                    <TextInput
+                      style={styles.input}
+                      placeholder="Password"
+                      placeholderTextColor="#94a3b8"
+                      value={password}
+                      onChangeText={setPassword}
+                      onFocus={() => setPasswordFocused(true)}
+                      onBlur={() => setPasswordFocused(false)}
+                      secureTextEntry={!showPassword}
+                    />
+                    <TouchableOpacity
+                      onPress={() => setShowPassword(!showPassword)}
+                      style={styles.eyeIcon}
+                    >
+                      <Ionicons
+                        name={showPassword ? "eye-outline" : "eye-off-outline"}
+                        size={20}
+                        color="#94a3b8"
+                      />
+                    </TouchableOpacity>
+                  </View>
+
+                  <TouchableOpacity
+                    style={[styles.primaryButton, isLoading && styles.buttonDisabled]}
+                    onPress={handleRegisterInitiate}
+                    activeOpacity={0.9}
+                    disabled={isLoading}
+                  >
+                    <LinearGradient
+                      colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 0 }}
+                      style={styles.gradientButton}
+                    >
+                      {isLoading ? (
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                      ) : (
+                        <Text style={styles.primaryButtonText}>Create Account</Text>
+                      )}
+                    </LinearGradient>
+                  </TouchableOpacity>
+    
+                  <View style={styles.divider}>
+                    <View style={styles.dividerLine} />
+                    <Text style={styles.dividerText}>OR</Text>
+                    <View style={styles.dividerLine} />
+                  </View>
+
+                  <TouchableOpacity 
+                    style={[styles.googleButton, isLoading && styles.buttonDisabled]} 
+                    onPress={handleGoogleSignUp}
+                    activeOpacity={0.9}
+                    disabled={isLoading}
+                  >
+                    <Image
+                      source={{
+                        uri: "https://cdn-icons-png.flaticon.com/512/300/300221.png",
+                      }}
+                      style={styles.googleLogo}
+                    />
+                    <Text style={styles.googleButtonText}>Continue with Google</Text>
+                  </TouchableOpacity>
+
+                  <View style={styles.footer}>
+                    <Text style={styles.footerText}>Already have an account? </Text>
+                    <TouchableOpacity onPress={() => navigation.navigate("sign-in" as any)}>
+                      <Text style={styles.linkText}>Sign In</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ) : (
+                // OTP Form
+                <View style={styles.otpFormContainer}>
+                  <View style={styles.otpHeader}>
+                    <View style={styles.otpTitleContainer}>
+                      <View style={styles.otpTitleIcon}>
+                        <Ionicons name="shield-checkmark" size={24} color="#8B5CF6" />
+                      </View>
+                      <Text style={styles.otpTitle}>Enter Verification Code</Text>
+                    </View>
+                    <Text style={styles.otpDescription}>
+                      Please enter the 6-digit code we sent to your email address to verify your account
+                    </Text>
+                  </View>
+
+                  <View style={styles.otpContainer}>
+                    {otp.map((digit, index) => (
+                      <Animated.View
+                        key={index}
+                        style={[
+                          styles.otpInputWrapper,
+                          {
+                            transform: [{ scale: otpAnimations[index] }],
+                          },
+                        ]}
+                      >
+                        <View style={[styles.otpInputContainer, digit && styles.otpInputContainerFilled]}>
+                          <TextInput
+                            ref={otpRefs[index]}
+                            style={styles.otpInput}
+                            value={digit}
+                            onChangeText={(value) => handleOtpChange(value, index)}
+                            onKeyPress={(e) => handleOtpKeyPress(e, index)}
+                            keyboardType="number-pad"
+                            maxLength={1}
+                            selectTextOnFocus
+                          />
+                        </View>
+                      </Animated.View>
+                    ))}
+                  </View>
+
+                  <TouchableOpacity
+                    style={[styles.primaryButton, styles.verifyButton, isLoading && styles.buttonDisabled]}
+                    onPress={handleVerifyAndRegister}
+                    activeOpacity={0.85}
+                    disabled={isLoading}
+                  >
+                    <LinearGradient
+                      colors={["#10B981", "#059669", "#047857"]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 0 }}
+                      style={styles.gradientButton}
+                    >
+                      {isLoading ? (
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                      ) : (
+                        <>
+                          <Ionicons name="checkmark-circle" size={22} color="#FFFFFF" style={styles.buttonIcon} />
+                          <Text style={styles.primaryButtonText}>Verify & Complete</Text>
+                        </>
+                      )}
+                    </LinearGradient>
+                  </TouchableOpacity>
+
+                  <View style={styles.resendSection}>
+                    <View style={styles.resendContainer}>
+                      <Ionicons name="mail-outline" size={16} color="#64748b" />
+                      <Text style={styles.footerText}>Didn't receive the code? </Text>
+                      {resendTimer > 0 ? (
+                        <View style={styles.timerContainer}>
+                          <Ionicons name="time-outline" size={16} color="#64748b" />
+                          <Text style={styles.timerText}>Resend in {resendTimer}s</Text>
+                        </View>
+                      ) : (
+                        <TouchableOpacity
+                          onPress={handleResendCode}
+                          disabled={isResending}
+                          activeOpacity={0.7}
+                        >
+                          {isResending ? (
+                            <ActivityIndicator size="small" color="#8B5CF6" />
+                          ) : (
+                            <View style={styles.resendButton}>
+                              <Ionicons name="refresh" size={16} color="#8B5CF6" />
+                              <Text style={styles.resendLinkText}> Resend Code</Text>
+                            </View>
+                          )}
+                        </TouchableOpacity>
+                      )}
+                    </View>
+
+                    <TouchableOpacity
+                      style={styles.changeEmailButton}
+                      onPress={() => setStep('form')}
+                      activeOpacity={0.7}
+                    >
+                      <Ionicons name="pencil-outline" size={16} color="#64748B" />
+                      <Text style={styles.changeEmailText}> Change Email Address</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
             </View>
           </View>
-        </Modal>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </View>
   );
 };

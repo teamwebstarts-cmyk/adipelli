@@ -647,7 +647,7 @@ const InventoryManagement = () => {
       description: 'Use the lightning bolt button to quickly add multiple products to your inventory from your product catalog.',
       targetRef: headerQuickAddRef as React.RefObject<View | null>,
       position: 'bottom',
-      offset: { x: 0, y: 10 },
+      offset: { x: 0, y: 0 },
     },
     {
       id: 'search',
@@ -655,7 +655,7 @@ const InventoryManagement = () => {
       description: 'Search for products by name, brand, SKU, or UPC. The search updates as you type to help you find items quickly.',
       targetRef: searchBarRef as React.RefObject<View | null>,
       position: 'bottom',
-      offset: { x: 0, y: 10 },
+      offset: { x: 0, y: 0 },
     },
     {
       id: 'filters',
@@ -663,7 +663,7 @@ const InventoryManagement = () => {
       description: 'Filter products by category or stock status (In Stock, Low Stock, Out of Stock) to focus on what matters.',
       targetRef: filterButtonRef as React.RefObject<View | null>,
       position: 'bottom',
-      offset: { x: 0, y: 10 },
+      offset: { x: 0, y: 0 },
     },
     {
       id: 'view-toggle',
@@ -671,7 +671,7 @@ const InventoryManagement = () => {
       description: 'Toggle between grid and list views. Grid view shows product images, while list view provides more details.',
       targetRef: viewToggleRef as React.RefObject<View | null>,
       position: 'bottom',
-      offset: { x: 0, y: 10 },
+      offset: { x: 0, y: 0 },
     },
     {
       id: 'products',
@@ -1931,7 +1931,7 @@ const InventoryManagement = () => {
                     {product.images && Array.isArray(product.images) && product.images.length > 0 && product.images[0] ? (
                       <Image
                         source={{ uri: product.images[0] }}
-                        style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 12 : 14, position: 'absolute', top: 0, left: 0 }}
+                        style={styles.gridCardImage}
                         resizeMode="contain"
                       />
                     ) : (
@@ -1947,8 +1947,9 @@ const InventoryManagement = () => {
                         }
                       }}
                       disabled={isLoading || !product.inventoryId || !(product.productInventoryId || product.productId)}
+                      activeOpacity={0.7}
                     >
-                      <X color="#FFFFFF" size={isSmallScreen ? 14 : 16} strokeWidth={2.5} />
+                      <Trash2 color="#FFFFFF" size={isSmallScreen ? 14 : 16} strokeWidth={2.5} />
                     </TouchableOpacity>
                     <View style={[styles.statusBadge, 
                       product.status === 'In Stock' && styles.statusInStock,
@@ -2107,8 +2108,9 @@ const InventoryManagement = () => {
                       }
                     }}
                     disabled={isLoading || !product.inventoryId || !(product.productInventoryId || product.productId)}
+                    activeOpacity={0.7}
                   >
-                    <X color="#FFFFFF" size={16} strokeWidth={2.5} />
+                    <Trash2 color="#FFFFFF" size={isSmallScreen ? 15 : 16} strokeWidth={2.5} />
                   </TouchableOpacity>
                 </View>
               </View>
@@ -3241,7 +3243,7 @@ const InventoryManagement = () => {
             {selectedProduct.images && Array.isArray(selectedProduct.images) && selectedProduct.images.length > 0 && selectedProduct.images[0] ? (
               <Image
                 source={{ uri: selectedProduct.images[0] }}
-                style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 16 : 18 }}
+                style={styles.detailProductImage}
                 resizeMode="contain"
               />
             ) : (

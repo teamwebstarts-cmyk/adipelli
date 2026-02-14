@@ -1672,14 +1672,22 @@ const StoreSetupWizard = () => {
     <View style={styles.container}>
       {/* Header */}
       <View style={styles.globalHeader}>
-        <TouchableOpacity
-          style={styles.globalButton}
-          onPress={() => navigation.goBack()}
-        >
-          <ChevronLeft size={28} color="#FFFFFF" strokeWidth={2.5} />
-        </TouchableOpacity>
-        <Text style={styles.globalHeaderTitle}>Store Setup - Step {currentStep} of 4</Text>
-        <View style={styles.globalPlaceholder} />
+        {/* Decorative Pattern Circles */}
+        <View style={styles.headerPattern}>
+          <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+          <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+          <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
+        </View>
+        <View style={styles.headerContent}>
+          <TouchableOpacity
+            style={styles.globalButton}
+            onPress={() => navigation.goBack()}
+          >
+            <ChevronLeft size={28} color="#FFFFFF" strokeWidth={2.5} />
+          </TouchableOpacity>
+          <Text style={styles.globalHeaderTitle}>Store Setup</Text>
+          <View style={styles.globalPlaceholder} />
+        </View>
       </View>
 
       <ProgressBar />

@@ -730,6 +730,7 @@ const SelfCartSystem = () => {
         sku: productDetails.skuOrUPC || productDetails.sku || '',
         brand: productDetails.brand || '',
         sizeOrVariant: productDetails.sizeOrVariant || '',
+        images: productDetails.images || [],
         status: uiStatus,
         takenQuantity: takenQuantity,
       };

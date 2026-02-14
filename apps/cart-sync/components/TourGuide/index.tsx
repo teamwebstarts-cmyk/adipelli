@@ -11,6 +11,7 @@ import {
   Platform,
 } from 'react-native';
 import { X, ChevronRight, ChevronLeft } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { styles } from './styles';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -78,8 +79,15 @@ export const TourGuide: React.FC<TourGuideProps> = ({
       // Use setTimeout to ensure the component is fully rendered before measuring
       const timer = setTimeout(() => {
         measureTarget();
-      }, 100);
-      return () => clearTimeout(timer);
+      }, 150);
+      // Also remeasure after a longer delay to catch any layout changes
+      const retryTimer = setTimeout(() => {
+        measureTarget();
+      }, 400);
+      return () => {
+        clearTimeout(timer);
+        clearTimeout(retryTimer);
+      };
     } else if (visible && !currentStepData?.targetRef) {
       // If no target ref, center the tooltip
       setTargetLayout({
@@ -97,6 +105,7 @@ export const TourGuide: React.FC<TourGuideProps> = ({
         currentStepData.targetRef.current.measureInWindow((x, y, width, height) => {
           // Ensure valid measurements
           if (width > 0 && height > 0 && x >= 0 && y >= 0) {
+            console.log('[TourGuide] Measured target:', { x, y, width, height });
             setTargetLayout({ x, y, width, height });
           } else {
             // Retry measurement if invalid
@@ -104,6 +113,7 @@ export const TourGuide: React.FC<TourGuideProps> = ({
               if (currentStepData?.targetRef?.current) {
                 currentStepData.targetRef.current.measureInWindow((x2, y2, width2, height2) => {
                   if (width2 > 0 && height2 > 0) {
+                    console.log('[TourGuide] Retry measured target:', { x: x2, y: y2, width: width2, height: height2 });
                     setTargetLayout({ x: x2, y: y2, width: width2, height: height2 });
                   }
                 });
@@ -224,6 +234,7 @@ export const TourGuide: React.FC<TourGuideProps> = ({
 
   if (!visible || !currentStepData) return null;
 
+  // Default to bottom position if not specified
   const position = currentStepData.position || 'bottom';
   const offset = currentStepData.offset || { x: 0, y: 0 };
 
@@ -239,7 +250,11 @@ export const TourGuide: React.FC<TourGuideProps> = ({
         break;
       case 'bottom':
         tooltipX = targetLayout.x + targetLayout.width / 2 + offset.x;
-        tooltipY = targetLayout.y + targetLayout.height + 20 + offset.y;
+        // Position tooltip directly below the highlighted element
+        // targetLayout.y is the top of the element, targetLayout.height is its height
+        // So targetLayout.y + targetLayout.height gives us the bottom of the element
+        // Use minimal spacing to bring it right below
+        tooltipY = targetLayout.y + targetLayout.height + 12 + (offset.y || 0);
         break;
       case 'left':
         tooltipX = targetLayout.x - 20 + offset.x;
@@ -259,7 +274,34 @@ export const TourGuide: React.FC<TourGuideProps> = ({
   // Ensure tooltip stays within screen bounds
   const tooltipWidth = SCREEN_WIDTH - 40;
   const tooltipLeft = Math.max(20, Math.min(tooltipX - tooltipWidth / 2, SCREEN_WIDTH - tooltipWidth - 20));
-  const tooltipTop = Math.max(20, Math.min(tooltipY, SCREEN_HEIGHT - 200));
+  
+  // Position tooltip - ensure it's below the highlighted element
+  let finalTooltipTop = tooltipY;
+  
+  // For bottom position, ensure tooltip is definitely below the element
+  if (targetLayout && position === 'bottom') {
+    // Calculate the bottom of the highlighted element
+    const elementBottom = targetLayout.y + targetLayout.height;
+    // Position tooltip 15px below the element
+    finalTooltipTop = elementBottom + 15;
+    
+    console.log('[TourGuide] Bottom positioning:', {
+      elementTop: targetLayout.y,
+      elementHeight: targetLayout.height,
+      elementBottom,
+      finalTooltipTop,
+      screenHeight: SCREEN_HEIGHT,
+    });
+  }
+  
+  // If tooltip would go off screen at bottom, adjust it
+  const estimatedTooltipHeight = 220; // Approximate tooltip height
+  if (finalTooltipTop + estimatedTooltipHeight > SCREEN_HEIGHT - 20) {
+    finalTooltipTop = SCREEN_HEIGHT - estimatedTooltipHeight - 20;
+  }
+  
+  // Use the calculated position directly
+  const tooltipTop = finalTooltipTop;
 
   return (
     <Modal
@@ -276,31 +318,22 @@ export const TourGuide: React.FC<TourGuideProps> = ({
             <View
               style={[
                 styles.highlightTop,
-                { height: targetLayout.y },
+                { height: Math.max(0, targetLayout.y - 8) },
               ]}
             />
             <View style={styles.highlightRow}>
               <View
                 style={[
                   styles.highlightLeft,
-                  { width: targetLayout.x },
+                  { width: Math.max(0, targetLayout.x - 8) },
                 ]}
               />
-              <View
-                style={[
-                  styles.highlightCutout,
-                  {
-                    width: targetLayout.width + 16,
-                    height: targetLayout.height + 16,
-                    borderRadius: 12,
-                  },
-                ]}
-              />
+              <View style={{ width: targetLayout.width + 16, height: targetLayout.height + 16 }} />
               <View
                 style={[
                   styles.highlightRight,
                   {
-                    width: SCREEN_WIDTH - targetLayout.x - targetLayout.width,
+                    width: Math.max(0, SCREEN_WIDTH - targetLayout.x - targetLayout.width - 8),
                   },
                 ]}
               />
@@ -309,8 +342,22 @@ export const TourGuide: React.FC<TourGuideProps> = ({
               style={[
                 styles.highlightBottom,
                 {
-                  height:
-                    SCREEN_HEIGHT - targetLayout.y - targetLayout.height,
+                  height: Math.max(0,
+                    SCREEN_HEIGHT - targetLayout.y - targetLayout.height - 8),
+                },
+              ]}
+            />
+            {/* Cutout positioned absolutely */}
+            <View
+              style={[
+                styles.highlightCutout,
+                {
+                  position: 'absolute',
+                  left: targetLayout.x - 8,
+                  top: targetLayout.y - 8,
+                  width: targetLayout.width + 16,
+                  height: targetLayout.height + 16,
+                  borderRadius: 12,
                 },
               ]}
             />
@@ -363,14 +410,21 @@ export const TourGuide: React.FC<TourGuideProps> = ({
               <View style={styles.footerSpacer} />
               <TouchableOpacity
                 onPress={handleNext}
-                style={styles.nextButton}
+                activeOpacity={0.9}
               >
-                <Text style={styles.nextButtonText}>
-                  {isLastStep ? 'Got it!' : 'Next'}
-                </Text>
-                {!isLastStep && (
-                  <ChevronRight color="#FFFFFF" size={20} />
-                )}
+                <LinearGradient
+                  colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.nextButton}
+                >
+                  <Text style={styles.nextButtonText}>
+                    {isLastStep ? 'Got it!' : 'Next'}
+                  </Text>
+                  {!isLastStep && (
+                    <ChevronRight color="#FFFFFF" size={20} />
+                  )}
+                </LinearGradient>
               </TouchableOpacity>
             </View>
           </View>

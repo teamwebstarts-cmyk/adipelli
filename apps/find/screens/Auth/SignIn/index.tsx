@@ -23,7 +23,7 @@ import { useNavigation } from "@react-navigation/native";
 import { styles } from "../styles"
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
-import { authService, session } from "../../../services";
+import { authService, session, pushNotificationService } from "../../../services";
 import { AuthType, UserRole } from "@adipeli/shared-types/src/user";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -223,6 +223,11 @@ const SignIn = () => {
       } else {
         await session.start(authToken);
       }
+      if (user?._id) {
+        pushNotificationService.registerPushToken(user._id).catch((err) =>
+          console.warn("[SignIn] Push token registration failed:", err)
+        );
+      }
       console.log("This is the user object", user);
       const hasLoggedInKey = `user_${user._id}_has_logged_in`;
       const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));
@@ -271,6 +276,11 @@ const SignIn = () => {
                 throw new Error('Auth token not available to force login');
               }
               await session.start(authToken, true);
+              if (user?._id) {
+                pushNotificationService.registerPushToken(user._id).catch((err) =>
+                  console.warn("[SignIn] Push token registration failed:", err)
+                );
+              }
               // after forcing login, mark first login and navigate
               const hasLoggedInKey = `user_${user?._id}_has_logged_in`;
               if (user && !(await AsyncStorage.getItem(hasLoggedInKey))) {

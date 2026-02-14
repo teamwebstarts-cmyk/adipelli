@@ -8,8 +8,8 @@ export class Notification {
 
 
   constructor(private readonly mountPath: string) {
-    this.mfind = memoizeFind<INotification[]>(this.mountPath);
-    this.mget = memoizeGet<INotification>(this.mountPath);
+    this.mfind = memoizeFind<INotification[]>(this.mountPath, { useAuth: true });
+    this.mget = memoizeGet<INotification>(this.mountPath, { useAuth: true });
   }
 
   async find(queryParams?: { categoryId?: string } & { [key: string]: any }): Promise<INotification[]> {

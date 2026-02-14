@@ -10,7 +10,7 @@ import ForgotScreen from "./screens/Auth/ForgotPassword";
 import SignIn from "./screens/Auth/SignIn";
 import SignUp from "./screens/Auth/SignUp";
 import { session } from "./services/sessionManager";
-// import { pushNotificationService } from "./services/pushNotification"; // Disabled for find app
+import { pushNotificationService } from "./services/pushNotification";
 
 // Detail Screens moved to Stack for proper history/back behavior
 import ProductDetailsScreen from "./screens/Product";
@@ -92,12 +92,16 @@ export default function App() {
           
           setIsLoggedIn(hasActiveSession);
 
-          // If logged in, check onboarding status
+          // If logged in, register push token for rewards/coupon notifications and check onboarding
           if (hasActiveSession) {
             try {
               const user = await session.getUser();
               if (!isMounted) return;
-              
+              if (user?._id) {
+                pushNotificationService.registerPushToken(user._id).catch((err) =>
+                  console.warn("[App] Push token registration failed:", err)
+                );
+              }
               if (user?.onboardingCompleted) {
                 setInitialRoute("AppTabs");
               } else {
@@ -140,34 +144,36 @@ export default function App() {
     };
   }, []);
 
-  // Push notifications disabled for find app
-  // useEffect(() => {
-  //   let cleanup: (() => void) | undefined;
-  //   try {
-  //     cleanup = pushNotificationService.setupNotificationListeners(
-  //       undefined,
-  //       (response) => {
-  //         try {
-  //           const data = response.notification.request.content.data;
-  //           if (data && typeof data.screen === "string" && navigationRef.current?.isReady()) {
-  //             navigationRef.current.navigate(data.screen as string, data.params);
-  //           }
-  //         } catch (error) {
-  //           console.warn("Error handling push notification:", error);
-  //         }
-  //       }
-  //     );
-  //   } catch (error) {
-  //     console.warn("Error setting up push notifications:", error);
-  //   }
-  //   return () => {
-  //     try {
-  //       if (cleanup) cleanup();
-  //     } catch (error) {
-  //       console.warn("Error cleaning up push notifications:", error);
-  //     }
-  //   };
-  // }, []);
+  // Push notification listeners for rewards/coupon (navigate when user taps)
+  useEffect(() => {
+    let cleanup: (() => void) | undefined;
+    try {
+      cleanup = pushNotificationService.setupNotificationListeners(
+        undefined,
+        (response) => {
+          try {
+            const data = response.notification.request.content.data as Record<string, string> | undefined;
+            if (!data || !navigationRef.current?.isReady()) return;
+            const screen = data.screen ?? (data.type === 'coupon_revealed' || data.type === 'coupon_redeemed' ? 'rewards' : null);
+            if (typeof screen === 'string') {
+              navigationRef.current.navigate(screen as string, data.params ?? undefined);
+            }
+          } catch (error) {
+            console.warn("Error handling push notification:", error);
+          }
+        }
+      );
+    } catch (error) {
+      console.warn("Error setting up push notifications:", error);
+    }
+    return () => {
+      try {
+        if (cleanup) cleanup();
+      } catch (error) {
+        console.warn("Error cleaning up push notifications:", error);
+      }
+    };
+  }, []);
 
   // Wait for auth check to complete before rendering navigation
   // Show a minimal loading state instead of null to prevent crashes
@@ -188,23 +194,6 @@ export default function App() {
       }}
       onStateChange={() => {
         // Navigation state changed
-      }}
-      onError={(error) => {
-        console.error('Navigation error:', error);
-        // Reset navigation state on error to prevent crashes
-        try {
-          if (navigationRef.current?.isReady()) {
-            // Try to reset to a safe route
-            navigationRef.current?.reset({
-              index: 0,
-              routes: [{ name: initialRoute }],
-            });
-          }
-        } catch (resetError) {
-          console.error('Failed to reset navigation:', resetError);
-          // Force remount by changing key
-          setKey(prev => prev + 1);
-        }
       }}
       fallback={
         <View style={{ flex: 1, backgroundColor: '#8B5CF6' }} />

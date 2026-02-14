@@ -21,7 +21,7 @@ import {
   Zap,
   Info,
 } from 'lucide-react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Header } from '../../components/Header';
 import { session } from '../../services/sessionManager';
 import { notificationService } from '../../services';
@@ -82,7 +82,10 @@ function getNotificationStyle(notification: INotification): { icon: string; colo
   return { icon: 'bell', color: '#7C3AED', bgColor: '#F3E8FF' };
 }
 
+const REWARD_DATA_TYPES = ['coupon_revealed', 'coupon_redeemed', 'new_coupon'];
+
 const NotificationsScreen = () => {
+  const navigation = useNavigation<any>();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -154,6 +157,17 @@ const NotificationsScreen = () => {
     } catch (_) {}
   }, []);
 
+  const isRewardNotification = (item: NotificationItem) => {
+    const dataType = (item.notification.data as any)?.type;
+    return dataType && REWARD_DATA_TYPES.includes(dataType);
+  };
+
+  const openRewardsIfRelevant = (item: NotificationItem) => {
+    if (isRewardNotification(item)) {
+      navigation.navigate('rewards');
+    }
+  };
+
   const NotificationCard = ({ item, index }: { item: NotificationItem; index: number }) => {
     const [scaleAnim] = useState(new Animated.Value(0));
     const IconComponent = ICON_MAP[item.icon] ?? Bell;
@@ -168,8 +182,8 @@ const NotificationsScreen = () => {
       }).start();
     }, []);
 
-    return (
-      <Animated.View style={[styles.notificationCard, { transform: [{ scale: scaleAnim }], opacity: scaleAnim }]}>
+    const cardContent = (
+      <>
         <View style={[styles.iconBox, { backgroundColor: item.bgColor }]}>
           <IconComponent size={24} color={item.color} strokeWidth={2.5} />
         </View>
@@ -183,6 +197,18 @@ const NotificationsScreen = () => {
           <Text style={styles.message}>{item.message}</Text>
           <Text style={styles.time}>{item.time}</Text>
         </View>
+      </>
+    );
+
+    return (
+      <Animated.View style={[styles.notificationCard, { transform: [{ scale: scaleAnim }], opacity: scaleAnim }]}>
+        {isRewardNotification(item) ? (
+          <TouchableOpacity style={styles.cardTouchable} onPress={() => openRewardsIfRelevant(item)} activeOpacity={0.8}>
+            {cardContent}
+          </TouchableOpacity>
+        ) : (
+          cardContent
+        )}
       </Animated.View>
     );
   };
@@ -220,7 +246,7 @@ const NotificationsScreen = () => {
           )}
         </View>
 
-        <View style={styles.smartSuggestions}>
+        {/* <View style={styles.smartSuggestions}>
           <View style={styles.sectionHeader}>
             <Sparkles size={18} color="#F59E0B" fill="#F59E0B" />
             <Text style={styles.sectionTitle}>Smart Suggestions</Text>
@@ -252,7 +278,7 @@ const NotificationsScreen = () => {
               <Text style={styles.suggestionText}>Earn and redeem rewards at participating stores.</Text>
             </View>
           </View>
-        </View>
+        </View> */}
       </ScrollView>
     </View>
   );
@@ -266,6 +292,7 @@ const styles = StyleSheet.create({
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16, paddingLeft: 4 },
   sectionTitle: { fontSize: 18, fontWeight: '700', color: '#1E293B', letterSpacing: -0.5 },
   loadingBox: { paddingVertical: 40, alignItems: 'center' },
+  cardTouchable: { flex: 1, flexDirection: 'row' },
   notificationCard: {
     flexDirection: 'row',
     backgroundColor: '#fff',

@@ -22,7 +22,7 @@ import {
 } from 'lucide-react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { styles } from "./styles";
-import { session } from '../../services/sessionManager';
+import { session, pushNotificationService } from '../../services';
 import CustomAlert from '../../components/CustomAlert';
 import { IUser } from '@adipeli/shared-types/src/user';
 
@@ -124,6 +124,10 @@ const ProfileScreen = () => {
 
   const performLogout = async () => {
     try {
+      const userData = await session.getUser();
+      if (userData?._id) {
+        await pushNotificationService.unregisterPushToken(userData._id);
+      }
       await session.end();
       // Reset navigation to Login to prevent going back
       navigation.reset({

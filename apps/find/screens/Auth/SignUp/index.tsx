@@ -19,7 +19,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
-import { userService, authService, session } from "../../../services";
+import { userService, authService, session, pushNotificationService } from "../../../services";
 import { styles } from "../styles";
 import { UserRole, AuthType } from "@adipeli/shared-types/src/user";
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -325,6 +325,11 @@ const SignUp = () => {
 
         if (authResponse.authToken) {
           await session.start(authResponse.authToken);
+          if (authResponse.user?._id) {
+            pushNotificationService.registerPushToken(authResponse.user._id).catch((err) =>
+              console.warn("[SignUp] Push token registration failed:", err)
+            );
+          }
 
           // Mark as logged in for the first time
           const hasLoggedInKey = `user_${authResponse.user._id}_has_logged_in`;

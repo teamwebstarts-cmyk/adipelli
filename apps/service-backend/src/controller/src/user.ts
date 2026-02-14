@@ -269,12 +269,15 @@ const get = async (req: Request) => {
   const { id } = req.params;
   const User = (req as any).models.user;
   
+  // Ensure id is a string (not an array)
+  const userId = Array.isArray(id) ? id[0] : id;
+  
   // Validate that id is a valid ObjectId to prevent route conflicts
-  if (!Types.ObjectId.isValid(id)) {
+  if (!Types.ObjectId.isValid(userId)) {
     throw new Exception("Invalid user ID format", Exception.Type.InvalidParam);
   }
   
-  const user = await User.findById(id).select("-auth.passwordHash");
+  const user = await User.findById(userId).select("-auth.passwordHash");
 
   if (!user) {
     throw new Exception("User not found", Exception.Type.NotFound);

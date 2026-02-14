@@ -2643,7 +2643,7 @@ const SelfCartSystem = () => {
         </View>
 
         {/* Show skeleton loader only on initial load when no products (consistent with Dashboard) */}
-        {(isLoading || (!hasInitialLoadRef.current && allProducts.length === 0)) && !isRefreshing ? (
+        {(isLoading || (!hasInitialLoadRef.current && allProducts.length === 0)) && !isRefreshing && !displayLoader ? (
           <CartSkeleton />
         ) : (
           <>

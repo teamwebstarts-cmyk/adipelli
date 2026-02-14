@@ -302,22 +302,34 @@ export const getSuggestions = async (req: Request) => {
       });
     });
 
-    productResults = matchedProducts
-      .filter((p: any, index: number, arr: any[]) => {
-        return arr.findIndex(
-          (x: any) => x._id.toString() === p._id.toString()
-        ) === index;
-      })
-      .filter((p: any) => availableProductIds.has(p._id.toString()))
-      .slice(0, limit)
-      .map((p: any) => ({
-        id: p._id,
-        name: p.name,
-        category: p.category,
-        brand: p.brand,
-        variant: p.sizeOrVariant && p.sizeOrVariant.length > 0 ? p.sizeOrVariant[0] : null,
-        image: p.images?.[0] || null
-      }));
+    // Sign product images before mapping
+    const signedProducts = await Promise.all(
+      matchedProducts
+        .filter((p: any, index: number, arr: any[]) => {
+          return arr.findIndex(
+            (x: any) => x._id.toString() === p._id.toString()
+          ) === index;
+        })
+        .filter((p: any) => availableProductIds.has(p._id.toString()))
+        .slice(0, limit)
+        .map(async (p: any) => {
+          // Sign the first image if it exists
+          const firstImage = p.images?.[0] || null;
+          const signedImage = firstImage ? await signDocumentUrl(firstImage) : null;
+          
+          return {
+            id: p._id,
+            name: p.name,
+            category: p.category,
+            brand: p.brand,
+            variant: p.sizeOrVariant && p.sizeOrVariant.length > 0 ? p.sizeOrVariant[0] : null,
+            image: signedImage || null,
+            images: p.images ? await Promise.all(p.images.map((img: string) => signDocumentUrl(img))) : null
+          };
+        })
+    );
+
+    productResults = signedProducts;
 
   }
 

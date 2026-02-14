@@ -195,6 +195,22 @@ export const styles = StyleSheet.create({
         alignItems: "center",
         marginRight: 14,
     },
+    historyProductImageContainer: {
+        width: 48,
+        height: 48,
+        borderRadius: 16,
+        marginRight: 14,
+        backgroundColor: "#FFFFFF",
+        borderWidth: 1,
+        borderColor: "#E2E8F0",
+        overflow: "hidden",
+        justifyContent: "center",
+        alignItems: "center",
+    },
+    historyProductImage: {
+        width: "100%",
+        height: "100%",
+    },
     storeIconBox: {
         width: 52,
         height: 52,
@@ -204,7 +220,7 @@ export const styles = StyleSheet.create({
         marginRight: 14,
         backgroundColor: "#F3E8FF",
     },
-    productImage: {
+    productImageContainer: {
         width: 64,
         height: 64,
         borderRadius: 16,
@@ -212,11 +228,17 @@ export const styles = StyleSheet.create({
         backgroundColor: "#FFFFFF",
         borderWidth: 1,
         borderColor: "#E2E8F0",
-        resizeMode: "contain",
+        overflow: "hidden",
+        justifyContent: "center",
+        alignItems: "center",
+    },
+    productImage: {
+        width: "100%",
+        height: "100%",
     },
     productImagePlaceholder: {
-        width: 52,
-        height: 52,
+        width: 64,
+        height: 64,
         borderRadius: 16,
         marginRight: 14,
         backgroundColor: "#E0F2FE",

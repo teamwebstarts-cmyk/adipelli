@@ -430,11 +430,6 @@ export default function SearchScreen() {
                         <Package size={16} color="#0EA5E9" />
                         <Text style={[styles.sectionTitle, { color: '#0EA5E9' }]}>Products</Text>
                     </View>
-                    {products.length > 5 && (
-                        <Text style={styles.sectionAction}>
-                            See all {products.length}
-                        </Text>
-                    )}
                 </View>
                 {products.map((p, i) => {
                     // Normalize image logic - handle both single image and images array

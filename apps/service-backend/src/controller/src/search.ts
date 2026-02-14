@@ -125,7 +125,8 @@ export const getSuggestions = async (req: Request) => {
 
   const q = (req.query.q as string) || "";
   const types = (req.query.types as string) || "both";
-  const limit = Math.min(20, parseInt((req.query.limit as string) || "10", 10));
+  // Increased limit to show all products by default (no limit for search results)
+  const limit = parseInt((req.query.limit as string) || "100", 10);
   const lat = req.query.lat ? parseFloat(req.query.lat as string) : NaN;
   const lng = req.query.lng ? parseFloat(req.query.lng as string) : NaN;
 
@@ -219,7 +220,7 @@ export const getSuggestions = async (req: Request) => {
 
     let products = await Product.find({ $and: andQuery })
       .select("_id name category brand images sizeOrVariant")
-      .limit(30)
+      .limit(100)
       .lean();
 
     if (products.length === 0) {
@@ -227,7 +228,7 @@ export const getSuggestions = async (req: Request) => {
         $or: regexTerms.map(r => ({ name: { $regex: r } }))
       })
         .select("_id name category brand images sizeOrVariant")
-        .limit(20)
+        .limit(100)
         .lean();
     }
 

@@ -910,16 +910,23 @@ export default function CustomerHomeScreen() {
       >
         {/* Top Section: Icon | Info | Actions */}
         <View style={styles.cardHeader}>
-          {/* Left Icon Box */}
-          <View style={[styles.iconBox, station.image && { padding: 0, overflow: 'hidden' }]}>
-            {station.image ? (
-              <Image
-                source={{ uri: resolveImageUrl(station.image) }}
-                style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
-              />
-            ) : (
-              <MapPin size={28} color="#7C3AED" strokeWidth={2.5} />
-            )}
+          {/* Left Icon Box with Status Dot Overlay */}
+          <View style={styles.iconBoxContainer}>
+            <View style={[styles.iconBox, station.image && { padding: 0, overflow: 'hidden' }]}>
+              {station.image ? (
+                <Image
+                  source={{ uri: resolveImageUrl(station.image) }}
+                  style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
+                />
+              ) : (
+                <MapPin size={28} color="#7C3AED" strokeWidth={2.5} />
+              )}
+            </View>
+            {/* Status Dot - Green for Open, Red for Closed - Overlay on Icon */}
+            <View style={[
+              styles.statusDotOverlay,
+              { backgroundColor: station.openNow ? "#10B981" : "#EF4444" }
+            ]} />
           </View>
 
           {/* Middle Info */}
@@ -929,30 +936,37 @@ export default function CustomerHomeScreen() {
             </View>
 
             <View style={styles.badgeRow}>
-              {station.categories && station.categories.length > 0 ? (
-                station.categories.map((cat, index) => (
-                  <View key={index} style={styles.categoryBadge}>
-                    <Text style={styles.categoryText}>{cat}</Text>
-                  </View>
-                ))
-              ) : station.category ? (
-                <View style={styles.categoryBadge}>
-                  <Text style={styles.categoryText}>{station.category}</Text>
-                </View>
-              ) : null}
-              {station.openNow ? (
-                <View style={styles.openBadge}>
-                  <View style={styles.openDot} />
-                  <Text style={styles.openText}>Open Now</Text>
-                </View>
-              ) : (
-                <View style={[styles.openBadge, styles.closedBadges]}>
-                  <View style={[styles.openDot, { backgroundColor: "#EF4444" }]} />
-                  <Text style={[styles.openText, { color: "#EF4444" }]}>
-                    Closed
-                  </Text>
-                </View>
-              )}
+              {(() => {
+                // Limit categories to max 2 to prevent UI break
+                const maxCategories = 2;
+                const categoriesToShow = station.categories && station.categories.length > 0 
+                  ? station.categories.slice(0, maxCategories)
+                  : station.category 
+                    ? [station.category] 
+                    : [];
+                const remainingCount = station.categories && station.categories.length > maxCategories
+                  ? station.categories.length - maxCategories
+                  : 0;
+
+                return (
+                  <>
+                    {categoriesToShow.map((cat, index) => (
+                      <View key={index} style={styles.categoryBadge}>
+                        <Text style={styles.categoryText} numberOfLines={1}>
+                          {cat}
+                        </Text>
+                      </View>
+                    ))}
+                    {remainingCount > 0 && (
+                      <View style={styles.categoryBadgeMore}>
+                        <Text style={styles.categoryTextMore}>
+                          +{remainingCount}
+                        </Text>
+                      </View>
+                    )}
+                  </>
+                );
+              })()}
             </View>
           </View>
 

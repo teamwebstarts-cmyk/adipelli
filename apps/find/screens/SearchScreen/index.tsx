@@ -58,6 +58,7 @@ export default function SearchScreen() {
     const [location, setLocation] = useState<{ lat: number, lng: number } | null>(null);
     const [popularStores, setPopularStores] = useState<any[]>([]);
     const [popularProducts, setPopularProducts] = useState<any[]>([]);
+    const [historyProductImages, setHistoryProductImages] = useState<Record<string, string>>({});
 
     // Animation values
     const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -85,9 +86,6 @@ export default function SearchScreen() {
         setTimeout(() => {
             inputRef.current?.focus();
         }, 100);
-
-        // 2. History
-        loadHistory();
 
         // 3. Get Selected Location from locationService (not GPS)
         const updateLocation = () => {
@@ -126,11 +124,56 @@ export default function SearchScreen() {
         };
     }, [navigation]);
 
+    // Load history when location is available
+    useEffect(() => {
+        if (location) {
+            loadHistory();
+        }
+    }, [location]);
+
     const loadHistory = async () => {
         try {
             const res = await searchService.getHistory();
             if (res && res.history) {
                 setHistory(res.history);
+                
+                // Fetch images for product history items
+                const productHistoryItems = res.history.filter((item: any) => 
+                    (item.type || "").toLowerCase() === "product" && item.target
+                );
+                
+                if (productHistoryItems.length > 0) {
+                    const imagePromises = productHistoryItems.map(async (item: any) => {
+                        try {
+                            const productId = item.target || item.targetId;
+                            if (!productId) return null;
+                            
+                            // Fetch product details to get image
+                            const inv = await searchService.getByProductId(productId, {
+                                lat: location?.lat,
+                                lng: location?.lng
+                            });
+                            
+                            if (inv?.product) {
+                                const product = inv.product;
+                                const imageUrl = product.images?.[0] || product.image || null;
+                                return { productId, imageUrl };
+                            }
+                        } catch (e) {
+                            console.log("Error fetching product image for history", e);
+                        }
+                        return null;
+                    });
+                    
+                    const imageResults = await Promise.all(imagePromises);
+                    const imageMap: Record<string, string> = {};
+                    imageResults.forEach((result) => {
+                        if (result && result.imageUrl) {
+                            imageMap[result.productId] = result.imageUrl;
+                        }
+                    });
+                    setHistoryProductImages(imageMap);
+                }
             }
         } catch (e) {
             console.log("Error loading history", e);
@@ -288,6 +331,11 @@ export default function SearchScreen() {
 
                     // ID for removal
                     const itemId = item.id || item._id;
+                    const productId = item.target || item.targetId;
+                    
+                    // Get product image if available
+                    const productImageUrl = isProduct && productId ? historyProductImages[productId] : null;
+                    const finalImageUrl = productImageUrl ? (productImageUrl.startsWith('http') || productImageUrl.startsWith('file') ? productImageUrl : resolveImageUrl(productImageUrl)) : null;
 
                     let Icon = Clock;
                     let iconBg = "#F1F5F9";
@@ -313,9 +361,19 @@ export default function SearchScreen() {
                                 onPress={() => handleSelectHistory(item)}
                                 activeOpacity={0.7}
                             >
-                                <View style={[styles.iconBox, { backgroundColor: iconBg }]}>
-                                    <Icon size={20} color={iconColor} strokeWidth={2} />
-                                </View>
+                                {isProduct && finalImageUrl ? (
+                                    <View style={styles.historyProductImageContainer}>
+                                        <Image 
+                                            source={{ uri: finalImageUrl }} 
+                                            style={styles.historyProductImage}
+                                            resizeMode="contain"
+                                        />
+                                    </View>
+                                ) : (
+                                    <View style={[styles.iconBox, { backgroundColor: iconBg }]}>
+                                        <Icon size={20} color={iconColor} strokeWidth={2} />
+                                    </View>
+                                )}
                                 <View style={styles.rowContent}>
                                     <Text style={styles.rowTitle} numberOfLines={1}>
                                         {item.term || item}
@@ -372,14 +430,9 @@ export default function SearchScreen() {
                         <Package size={16} color="#0EA5E9" />
                         <Text style={[styles.sectionTitle, { color: '#0EA5E9' }]}>Products</Text>
                     </View>
-                    {products.length > 5 && (
-                        <Text style={styles.sectionAction}>
-                            See all {products.length}
-                        </Text>
-                    )}
                 </View>
                 {products.map((p, i) => {
-                    // Normalize image logic
+                    // Normalize image logic - handle both single image and images array
                     let rawImg = p.image || (p as any).images?.[0];
                     if (rawImg && typeof rawImg === 'object' && rawImg.url) {
                         rawImg = rawImg.url;
@@ -388,7 +441,17 @@ export default function SearchScreen() {
                         rawImg = null;
                     }
 
-                    const finalImgUrl = resolveImageUrl(rawImg);
+                    // If image is already a full URL (signed URL from backend), use it directly
+                    // Otherwise, resolve it using resolveImageUrl
+                    let finalImgUrl: string | null = null;
+                    if (rawImg && typeof rawImg === 'string') {
+                        if (rawImg.startsWith('http') || rawImg.startsWith('file')) {
+                            finalImgUrl = rawImg; // Already a full URL (signed)
+                        } else {
+                            finalImgUrl = resolveImageUrl(rawImg) || rawImg;
+                        }
+                    }
+
                     const displayName = [p.brand, p.name, p.variant].filter(Boolean).join(" ");
 
                     return (
@@ -399,7 +462,13 @@ export default function SearchScreen() {
                             activeOpacity={0.7}
                         >
                             {finalImgUrl ? (
-                                <Image source={{ uri: finalImgUrl }} style={styles.productImage} />
+                                <View style={styles.productImageContainer}>
+                                    <Image 
+                                        source={{ uri: finalImgUrl }} 
+                                        style={styles.productImage}
+                                        resizeMode="contain"
+                                    />
+                                </View>
                             ) : (
                                 <View style={styles.productImagePlaceholder}>
                                     <Package size={22} color="#0EA5E9" strokeWidth={2} />
@@ -495,23 +564,96 @@ export default function SearchScreen() {
         return (
             <View style={[styles.horizontalSection, { marginTop: 24 }]}>
                 <View style={styles.horizontalSectionHeader}>
-                    <View style={styles.sectionTitleContainer}>
-                        <Store size={16} color="#7C3AED" />
-                        <Text style={[styles.sectionTitle, { color: '#7C3AED' }]}>Popular Nearby</Text>
-                    </View>
+                        <View style={styles.sectionTitleContainer}>
+                            <View style={styles.iconBadge}>
+                                <Store size={18} color="#7C3AED" strokeWidth={2.5} />
+                            </View>
+                            <View>
+                                <Text style={[styles.sectionTitle, { color: '#1E293B' }]}>Popular Nearby</Text>
+                                <Text style={styles.sectionSubtitle}>Top rated stores</Text>
+                            </View>
+                        </View>
                 </View>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalScrollContent}>
-                    {popularStores.map((s, i) => (
-                        <TouchableOpacity
-                            key={s._id || i}
-                            style={styles.compactCard}
-                            onPress={() => handleSelectStation({ ...s, id: s._id })}
-                            activeOpacity={0.7}
-                        >
-                            <Text style={styles.compactTitle} numberOfLines={1}>{s.name}</Text>
-                            <Text style={styles.compactSubtitle} numberOfLines={1}>{s.category || "Store"}</Text>
-                        </TouchableOpacity>
-                    ))}
+                <ScrollView 
+                    horizontal 
+                    showsHorizontalScrollIndicator={false} 
+                    contentContainerStyle={styles.horizontalScrollContent}
+                    decelerationRate="fast"
+                    snapToInterval={152}
+                    snapToAlignment="start"
+                >
+                    {popularStores.map((s, i) => {
+                        // Normalize image logic
+                        let rawImg = (s as any).photos?.[0] || (s as any).image || (s as any).imageUrl;
+                        if (rawImg && typeof rawImg === 'object' && rawImg.url) {
+                            rawImg = rawImg.url;
+                        } else if (rawImg && typeof rawImg === 'object') {
+                            rawImg = null;
+                        }
+                        const finalImgUrl = resolveImageUrl(rawImg);
+                        const hasValidImage = finalImgUrl && typeof finalImgUrl === 'string' && (finalImgUrl.startsWith('http') || finalImgUrl.startsWith('file'));
+                        const rating = (s as any).rating?.avg || 0;
+                        const reviewCount = (s as any).rating?.count || 0;
+                        const distance = (s as any)._distanceText || '';
+
+                        return (
+                            <TouchableOpacity
+                                key={s._id || i}
+                                style={styles.popularStoreCard}
+                                onPress={() => handleSelectStation({ ...s, id: s._id })}
+                                activeOpacity={0.8}
+                            >
+                                <View style={styles.storeImageContainer}>
+                                    <View style={styles.storeCardImagePlaceholder}>
+                                        <LinearGradient
+                                            colors={["#7C3AED", "#8B5CF6", "#6D28D9"]}
+                                            start={{ x: 0, y: 0 }}
+                                            end={{ x: 1, y: 1 }}
+                                            style={styles.storeCardGradient}
+                                        >
+                                            <View style={styles.storeIconWrapper}>
+                                                <Store size={28} color="#FFFFFF" strokeWidth={2.5} />
+                                            </View>
+                                        </LinearGradient>
+                                    </View>
+                                    {hasValidImage && (
+                                        <Image 
+                                            source={{ uri: finalImgUrl }} 
+                                            style={styles.storeCardImage}
+                                            resizeMode="cover"
+                                        />
+                                    )}
+                                    {rating > 0 && (
+                                        <View style={styles.storeRatingBadge}>
+                                            <Star size={11} color="#F59E0B" fill="#F59E0B" />
+                                            <Text style={styles.storeRatingText}>{rating.toFixed(1)}</Text>
+                                        </View>
+                                    )}
+                                </View>
+                                <View style={styles.storeCardContent}>
+                                    <Text style={styles.storeCardTitle} numberOfLines={1}>{s.name}</Text>
+                                    <View style={styles.storeCardMeta}>
+                                        {s.category && (
+                                            <View style={styles.storeCategoryBadge}>
+                                                <Text style={styles.storeCategoryText}>{s.category}</Text>
+                                            </View>
+                                        )}
+                                        {distance && (
+                                            <View style={styles.storeDistanceBadge}>
+                                                <MapPin size={10} color="#64748B" />
+                                                <Text style={styles.storeDistanceText}>{distance}</Text>
+                                            </View>
+                                        )}
+                                    </View>
+                                    {reviewCount > 0 && (
+                                        <View style={styles.storeReviewRow}>
+                                            <Text style={styles.storeReviewText}>{reviewCount} reviews</Text>
+                                        </View>
+                                    )}
+                                </View>
+                            </TouchableOpacity>
+                        );
+                    })}
                 </ScrollView>
             </View>
         );
@@ -522,12 +664,24 @@ export default function SearchScreen() {
         return (
             <View style={styles.horizontalSection}>
                 <View style={styles.horizontalSectionHeader}>
-                    <View style={styles.sectionTitleContainer}>
-                        <Package size={16} color="#7C3AED" />
-                        <Text style={[styles.sectionTitle, { color: '#7C3AED' }]}>Trending Products</Text>
-                    </View>
+                        <View style={styles.sectionTitleContainer}>
+                            <View style={styles.iconBadge}>
+                                <Package size={16} color="#7C3AED" strokeWidth={2.5} />
+                            </View>
+                            <View>
+                                <Text style={[styles.sectionTitle, { color: '#1E293B' }]}>Trending Products</Text>
+                                <Text style={styles.sectionSubtitle}>Hot picks nearby</Text>
+                            </View>
+                        </View>
                 </View>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalScrollContent}>
+                <ScrollView 
+                    horizontal 
+                    showsHorizontalScrollIndicator={false} 
+                    contentContainerStyle={styles.horizontalScrollContent}
+                    decelerationRate="fast"
+                    snapToInterval={132}
+                    snapToAlignment="start"
+                >
                     {popularProducts.map((p, i) => {
                         // Normalize image logic
                         let rawImg = p.image || (p.images && p.images.length > 0 ? p.images[0] : null);
@@ -536,24 +690,67 @@ export default function SearchScreen() {
                         } else if (rawImg && typeof rawImg === 'object') {
                             rawImg = null;
                         }
-                        const finalImgUrl = resolveImageUrl(rawImg);
+                        
+                        // If image is already a full URL (signed URL from backend), use it directly
+                        // Otherwise, resolve it using resolveImageUrl
+                        let finalImgUrl: string | null = null;
+                        if (rawImg && typeof rawImg === 'string') {
+                            if (rawImg.startsWith('http') || rawImg.startsWith('file')) {
+                                finalImgUrl = rawImg; // Already a full URL (signed)
+                            } else {
+                                finalImgUrl = resolveImageUrl(rawImg) || rawImg;
+                            }
+                        }
+                        
+                        const displayName = [p.brand, p.name, p.variant].filter(Boolean).join(" ") || p.name;
 
                         return (
                             <TouchableOpacity
                                 key={p._id || i}
-                                style={styles.circularItem}
+                                style={styles.trendingProductCard}
                                 onPress={() => handleSelectProduct({ ...p, id: p._id })}
-                                activeOpacity={0.7}
+                                activeOpacity={0.8}
                             >
-                                {finalImgUrl ? (
-                                    <Image source={{ uri: finalImgUrl }} style={styles.circularImage} />
-                                ) : (
-                                    <View style={styles.circularPlaceholder}>
-                                        <Package size={20} color="#0EA5E9" />
+                                <View style={styles.productImageWrapper}>
+                                    <View style={styles.productImageBackground}>
+                                        {finalImgUrl ? (
+                                            <Image 
+                                                source={{ uri: finalImgUrl }} 
+                                                style={styles.trendingProductImage}
+                                                resizeMode="contain"
+                                            />
+                                        ) : (
+                                        <LinearGradient
+                                            colors={["#E0F2FE", "#BAE6FD"]}
+                                            start={{ x: 0, y: 0 }}
+                                            end={{ x: 1, y: 1 }}
+                                            style={styles.trendingProductPlaceholder}
+                                        >
+                                            <View style={styles.productIconWrapper}>
+                                                <Package size={24} color="#0EA5E9" strokeWidth={2} />
+                                            </View>
+                                        </LinearGradient>
+                                        )}
                                     </View>
-                                )}
-
-                                <Text style={styles.circularText} numberOfLines={2}>{p.name}</Text>
+                                    {i < 3 && (
+                                        <View style={styles.trendingBadge}>
+                                            <LinearGradient
+                                                colors={["#7C3AED", "#6D28D9"]}
+                                                style={styles.trendingBadgeGradient}
+                                            >
+                                                <Text style={styles.trendingBadgeText}>#{i + 1}</Text>
+                                            </LinearGradient>
+                                        </View>
+                                    )}
+                                </View>
+                                <View style={styles.productCardContent}>
+                                    <Text style={styles.productCardTitle} numberOfLines={2}>{displayName}</Text>
+                                    {p.category && (
+                                        <View style={styles.productCategoryTag}>
+                                            <Text style={styles.productCategoryTagText}>{p.category}</Text>
+                                        </View>
+                                    )}
+                                </View>
                             </TouchableOpacity>
                         );
                     })}

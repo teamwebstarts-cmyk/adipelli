@@ -96,7 +96,7 @@ export const ProductStationCard = ({
                         {station.price && (
                             <Text style={styles.stationPrice}>
                                 {typeof station.price === "number"
-                                    ? `${station.currency || "₹"}${station.price}`
+                                    ? `${station.currency || "$"}${station.price}`
                                     : station.price}
                             </Text>
                         )}

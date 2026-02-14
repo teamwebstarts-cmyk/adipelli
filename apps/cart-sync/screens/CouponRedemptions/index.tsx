@@ -8,8 +8,10 @@ import {
   RefreshControl,
   ActivityIndicator,
   Modal,
+  StyleSheet,
 } from 'react-native';
-import { ChevronLeft, Receipt, User, Calendar, DollarSign, Tag, Package, X } from 'lucide-react-native';
+import { ChevronLeft, Receipt, User, Calendar, DollarSign, Tag, Package, X, Ticket, Sparkles } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import { styles } from './styles';
 import { couponService } from '../../services/coupon';
@@ -103,42 +105,62 @@ const CouponRedemptionsScreen = () => {
       <TouchableOpacity 
         style={styles.redemptionCard}
         onPress={() => openDetailModal(item)}
-        activeOpacity={0.7}
+        activeOpacity={0.8}
       >
-        <View style={styles.cardHeader}>
-          <View style={styles.couponInfo}>
-            <Text style={styles.couponName}>{coupon.name}</Text>
-            <View style={styles.discountBadge}>
-              <Text style={styles.discountText}>
-                {coupon.type === 'percentage' ? `${coupon.value}% OFF` : `₹${coupon.value} OFF`}
-              </Text>
+        {/* Card Header with Gradient */}
+        <LinearGradient
+          colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.cardHeaderGradient}
+        >
+          <View style={styles.cardHeader}>
+            <View style={styles.couponInfo}>
+              <View style={styles.couponHeaderRow}>
+                <Ticket size={20} color="#FFFFFF" strokeWidth={2} />
+                <Text style={styles.couponName}>{coupon.name}</Text>
+              </View>
+              <View style={styles.discountBadge}>
+                <Sparkles size={14} color="#FFFFFF" />
+                <Text style={styles.discountText}>
+                  {coupon.type === 'percentage' ? `${coupon.value}% OFF` : `₹${coupon.value} OFF`}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.uniqueCodeContainer}>
+              <Text style={styles.uniqueCode}>{item.uniqueCode}</Text>
             </View>
           </View>
-          <Text style={styles.uniqueCode}>{item.uniqueCode}</Text>
-        </View>
-
-        <View style={styles.cardDivider} />
+        </LinearGradient>
 
         <View style={styles.cardBody}>
           <View style={styles.infoRow}>
-            <User size={16} color="#6B7280" />
+            <View style={styles.infoIconContainer}>
+              <User size={16} color="#7C3AED" />
+            </View>
             <Text style={styles.infoText}>{customer.name}</Text>
           </View>
           <View style={styles.infoRow}>
-            <Calendar size={16} color="#6B7280" />
+            <View style={styles.infoIconContainer}>
+              <Calendar size={16} color="#7C3AED" />
+            </View>
             <Text style={styles.infoText}>{formatDate(item.redeemedAt)}</Text>
           </View>
           {item.orderAmount !== undefined && (
             <View style={styles.infoRow}>
-              <DollarSign size={16} color="#6B7280" />
+              <View style={styles.infoIconContainer}>
+                <DollarSign size={16} color="#7C3AED" />
+              </View>
               <Text style={styles.infoText}>Order: {formatCurrency(item.orderAmount)}</Text>
             </View>
           )}
           {item.discountApplied !== undefined && (
             <View style={styles.infoRow}>
-              <Tag size={16} color="#10B981" />
+              <View style={[styles.infoIconContainer, styles.discountIconContainer]}>
+                <Tag size={16} color="#10B981" />
+              </View>
               <Text style={[styles.infoText, styles.discountApplied]}>
-                Discount: -{formatCurrency(item.discountApplied)}
+                Saved: {formatCurrency(item.discountApplied)}
               </Text>
             </View>
           )}
@@ -149,7 +171,42 @@ const CouponRedemptionsScreen = () => {
 
   const renderEmptyState = () => (
     <View style={styles.emptyState}>
-      <Receipt size={64} color="#9CA3AF" />
+      {/* Decorative Background Circles */}
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        <View style={{
+          position: 'absolute',
+          width: 200,
+          height: 200,
+          borderRadius: 100,
+          backgroundColor: 'rgba(124, 58, 237, 0.05)',
+          top: -50,
+          right: -50,
+        }} />
+        <View style={{
+          position: 'absolute',
+          width: 150,
+          height: 150,
+          borderRadius: 75,
+          backgroundColor: 'rgba(124, 58, 237, 0.03)',
+          bottom: -30,
+          left: -30,
+        }} />
+      </View>
+
+      {/* Icon Container with Gradient */}
+      <View style={styles.emptyIconContainer}>
+        <LinearGradient
+          colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.emptyIconGradient}
+        >
+          <View style={styles.emptyIconInner}>
+            <Receipt color="#FFFFFF" size={56} strokeWidth={2.5} />
+          </View>
+        </LinearGradient>
+      </View>
+
       <Text style={styles.emptyTitle}>No Redemptions Yet</Text>
       <Text style={styles.emptySubtitle}>
         Coupons you redeem from customers will appear here
@@ -276,14 +333,22 @@ const CouponRedemptionsScreen = () => {
       
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity 
-          style={styles.backButton}
-          onPress={() => navigation.goBack()}
-        >
-          <ChevronLeft size={24} color="#FFFFFF" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Coupon Redemptions</Text>
-        <View style={styles.headerRight} />
+        {/* Decorative Pattern Circles */}
+        <View style={styles.headerPattern}>
+          <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+          <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+          <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
+        </View>
+        <View style={styles.headerContent}>
+          <TouchableOpacity 
+            style={styles.backButton}
+            onPress={() => navigation.goBack()}
+          >
+            <ChevronLeft size={24} color="#FFFFFF" strokeWidth={2.5} />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Coupon Redemptions</Text>
+          <View style={styles.headerRight} />
+        </View>
       </View>
 
       {/* Content */}

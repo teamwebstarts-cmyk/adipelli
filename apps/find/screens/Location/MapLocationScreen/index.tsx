@@ -238,6 +238,7 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
     const [showStoreModal, setShowStoreModal] = useState(false);
     const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
     const slideAnim = useRef(new Animated.Value(height)).current;
+    const hasFetchedWithUserLocation = useRef(false);
 
     // Initial Region
     const [region, setRegion] = useState<Region>({
@@ -252,14 +253,30 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
     // If name is provided, maybe show it?
 
     useEffect(() => {
-        getUserLocation();
-        if (route.params?.latitude && route.params?.longitude) {
-            // If navigating with specific coordinates, center there
-            // (Logic handled in region state init, but can sync here if needed)
-        } else {
-            // Load initial stores if no params
-            fetchStores();
-        }
+        const initialize = async () => {
+            if (route.params?.latitude && route.params?.longitude) {
+                // If navigating with specific coordinates, center there and fetch stores
+                fetchStores();
+            } else {
+                // Wait for user location before fetching stores
+                const location = await getUserLocation();
+                if (location && mode === 'stores') {
+                    // Update region to user location
+                    setRegion({
+                        latitude: location.lat,
+                        longitude: location.lng,
+                        latitudeDelta: 0.05,
+                        longitudeDelta: 0.05,
+                    });
+                    // Fetch stores with user location (pass directly to avoid state timing issues)
+                    fetchStores(location);
+                } else if (mode === 'stores') {
+                    // If no location, still try to fetch (will use default region)
+                    fetchStores();
+                }
+            }
+        };
+        initialize();
     }, []);
 
     useEffect(() => {
@@ -279,33 +296,41 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
         }
     }, [showStoreModal]);
 
-    // Recalculate distances when user location becomes available
+    // Fetch stores when user location becomes available (if not already fetched)
     useEffect(() => {
-        if (userLocation && stores.length > 0 && !stores[0]?.distance) {
+        if (userLocation && mode === 'stores' && stores.length === 0) {
+            // Only fetch if stores are empty and we have user location
+            fetchStores();
+        } else if (userLocation && stores.length > 0) {
+            // Update distances for existing stores when user location becomes available
             const updatedStores = stores.map(store => ({
                 ...store,
                 distance: calculateDistance(userLocation.lat, userLocation.lng, store.latitude, store.longitude),
             }));
             setStores(updatedStores);
         }
-    }, [userLocation]);
+    }, [userLocation, mode]);
 
-    const getUserLocation = async () => {
+    const getUserLocation = async (): Promise<{ lat: number; lng: number } | null> => {
         try {
             const { status } = await Location.requestForegroundPermissionsAsync();
-            if (status !== 'granted') return;
+            if (status !== 'granted') return null;
 
             const location = await Location.getLastKnownPositionAsync({}) ||
                 await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
 
             if (location) {
-                setUserLocation({
+                const loc = {
                     lat: location.coords.latitude,
                     lng: location.coords.longitude,
-                });
+                };
+                setUserLocation(loc);
+                return loc;
             }
+            return null;
         } catch (e) {
             console.warn('Failed to get user location', e);
+            return null;
         }
     };
 
@@ -346,15 +371,30 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
         }
     };
 
-    const fetchStores = async () => {
+    const fetchStores = async (overrideLocation?: { lat: number; lng: number }) => {
         setLoading(true);
         setShowSearchAreaBtn(false);
         try {
             console.log(`[Map] Fetching stores...`);
 
-            // Use getNearestStores to get consistent distance/time from backend
-            let centerLat = region.latitude;
-            let centerLng = region.longitude;
+            // Use override location if provided, otherwise user location, otherwise map center
+            // This ensures we fetch stores near the user when the map first loads
+            let centerLat = overrideLocation?.lat || userLocation?.lat || region.latitude;
+            let centerLng = overrideLocation?.lng || userLocation?.lng || region.longitude;
+            
+            // Validate coordinates
+            if (!centerLat || !centerLng || isNaN(centerLat) || isNaN(centerLng)) {
+                console.warn('[Map] Invalid coordinates, skipping fetch', { centerLat, centerLng });
+                setLoading(false);
+                return;
+            }
+            
+            // Track if we're using user location
+            if (userLocation || overrideLocation) {
+                hasFetchedWithUserLocation.current = true;
+            }
+            
+            console.log(`[Map] Fetching stores for location:`, { centerLat, centerLng });
 
             // If user location is available and we are near it, maybe we want to use that? 
             // NOTE: The user wants "Consistent Distance/Time". 
@@ -369,7 +409,7 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
             // However, `getNearestStores` computes distance relative to the query coordinates.
 
             // Strategy:
-            // 1. Fetch stores near the MAP CENTER to see what's in the view.
+            // 1. Fetch stores near the USER LOCATION (or map center if user location not available) to see what's in the view.
             // 2. For the Store Marker Display: Use calculateDistance (Air Distance) from USER LOCATION.
             //    This ensures that even if I pan the map, the distance shown on the marker is "Distance from Me" (approx).
             //    Using `_distanceText` from backend would give "Distance from Map Center", which is confusing (0km).
@@ -379,8 +419,8 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
             const results = await storeService.getNearestStores({
                 lat: centerLat,
                 lng: centerLng,
-                radius: 50000, // 50km
-                limit: 20
+                radius: 50000, // 50km - Google Places API maximum limit
+                limit: 100 // Increased limit to show more stores (backend filters from MongoDB after Google Places returns max 20)
             });
 
             const mappedStores: StoreData[] = results.map((s: any) => {
@@ -411,8 +451,26 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
 
             setStores(validStores);
 
-            // Auto-zoom if needed
-            if (validStores.length > 0 && !showSearchAreaBtn) {
+            // Update map region to center on user location if available
+            if (userLocation && validStores.length > 0) {
+                // Update region state
+                setRegion({
+                    latitude: userLocation.lat,
+                    longitude: userLocation.lng,
+                    latitudeDelta: 0.05, // Closer view to show nearby stores
+                    longitudeDelta: 0.05,
+                });
+                // Animate to user location
+                setTimeout(() => {
+                    mapRef.current?.animateToRegion({
+                        latitude: userLocation.lat,
+                        longitude: userLocation.lng,
+                        latitudeDelta: 0.05, // Closer view to show nearby stores
+                        longitudeDelta: 0.05,
+                    }, 500);
+                }, 100);
+            } else if (validStores.length > 0) {
+                // If no user location, center on the stores
                 const coords = validStores.map(s => ({ latitude: s.latitude, longitude: s.longitude }));
                 // Use a slight delay to allow map to render
                 setTimeout(() => {

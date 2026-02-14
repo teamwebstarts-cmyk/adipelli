@@ -64,22 +64,65 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
   // --- RENDER HELPERS ---
   const imageUrls = React.useMemo(() => {
     if (!product) return [];
+    
     let urls: string[] = [];
-    if (product.images && product.images.length > 0) {
-      urls = product.images.map((img: any) => {
-        // Safe extraction
-        let raw = typeof img === "string" ? img : img?.url;
-        // If it's still an object (no url field), ignore it
-        if (typeof raw !== 'string') return null;
-        return resolveImageUrl(raw);
-      }).filter(Boolean);
-    } else if (product.image) {
-      let raw = typeof product.image === "string" ? product.image : product.image?.url;
-      if (typeof raw === 'string') {
-        const url = resolveImageUrl(raw);
-        if (url) urls.push(url);
+    
+    // First try images array
+    if (product.images && Array.isArray(product.images) && product.images.length > 0) {
+      urls = product.images
+        .filter((img: any) => img !== null && img !== undefined) // Filter out null/undefined
+        .map((img: any) => {
+          // Safe extraction - handle string or object
+          let raw: string | null = null;
+          if (typeof img === "string") {
+            raw = img.trim(); // Trim whitespace
+            if (raw.length === 0) return null; // Skip empty strings
+          } else if (img && typeof img === "object") {
+            raw = img?.url || img?.image || img?.src || null;
+            if (raw && typeof raw === 'string') {
+              raw = raw.trim();
+              if (raw.length === 0) return null;
+            }
+          }
+          // If it's still not a string, skip it
+          if (typeof raw !== 'string' || !raw) return null;
+          // Images from backend are already signed URLs, so use them directly
+          // Only resolve if it's not already a full URL
+          if (raw.startsWith('http') || raw.startsWith('file')) {
+            return raw;
+          }
+          const resolved = resolveImageUrl(raw);
+          return resolved || raw; // Fallback to raw if resolveImageUrl returns undefined
+        })
+        .filter((url: any): url is string => {
+          // Filter out null, undefined, and empty strings
+          return typeof url === 'string' && url.length > 0;
+        });
+    }
+    
+    // Fallback to single image field if no images array or array is empty
+    if (urls.length === 0 && product.image) {
+      let raw: string | null = null;
+      if (typeof product.image === "string") {
+        raw = product.image;
+      } else if (product.image && typeof product.image === "object") {
+        raw = product.image?.url || product.image?.image || product.image?.src || null;
+      }
+      if (typeof raw === 'string' && raw) {
+        // Images from backend are already signed URLs, so use them directly
+        if (raw.startsWith('http') || raw.startsWith('file')) {
+          urls.push(raw);
+        } else {
+          const url = resolveImageUrl(raw);
+          if (url) {
+            urls.push(url);
+          } else if (raw) {
+            urls.push(raw); // Fallback to raw URL
+          }
+        }
       }
     }
+    
     return urls;
   }, [product]);
 
@@ -132,7 +175,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
       stockCount: quantity,
       stockStatus: status, // Add status for consistency
       price: prod.price, // Price from Product Model
-      currency: prod.currency ?? "INR",
+      currency: prod.currency ?? "USD",
       distance: chosen.distance ?? null,
       time: chosen.time ?? null,
       // Store rating (if present) overrides static product rating? 
@@ -163,14 +206,65 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
       return;
     }
 
+    // Extract images properly - handle both array and single image
+    let productImages: any[] = [];
+    
+    // Try multiple ways to get images
+    if (Array.isArray(inv.product.images) && inv.product.images.length > 0) {
+      // Filter out empty strings and null values
+      productImages = inv.product.images.filter((img: any) => {
+        if (!img) return false;
+        if (typeof img === 'string') return img.trim().length > 0;
+        if (typeof img === 'object') return img.url || img.image || img.src;
+        return false;
+      });
+    } else if (inv.product.image) {
+      // If single image exists, convert to array (only if it's valid)
+      const singleImg = inv.product.image;
+      if (typeof singleImg === 'string' && singleImg.trim().length > 0) {
+        productImages = [singleImg];
+      } else if (singleImg && typeof singleImg === 'object' && (singleImg.url || singleImg.image || singleImg.src)) {
+        productImages = [singleImg];
+      }
+    } else if (inv.product.images && !Array.isArray(inv.product.images)) {
+      // If images is not an array but exists, wrap it (only if valid)
+      if (typeof inv.product.images === 'string' && inv.product.images.trim().length > 0) {
+        productImages = [inv.product.images];
+      } else if (inv.product.images && typeof inv.product.images === 'object') {
+        productImages = [inv.product.images];
+      }
+    }
+    
+    // Also check if product has a nested structure (like productId.product.images)
+    if (productImages.length === 0 && inv.product.productId && typeof inv.product.productId === 'object') {
+      const nestedProduct = inv.product.productId;
+      if (Array.isArray(nestedProduct.images) && nestedProduct.images.length > 0) {
+        productImages = nestedProduct.images.filter((img: any) => {
+          if (!img) return false;
+          if (typeof img === 'string') return img.trim().length > 0;
+          if (typeof img === 'object') return img.url || img.image || img.src;
+          return false;
+        });
+      } else if (nestedProduct.image) {
+        const nestedImg = nestedProduct.image;
+        if (typeof nestedImg === 'string' && nestedImg.trim().length > 0) {
+          productImages = [nestedImg];
+        } else if (nestedImg && typeof nestedImg === 'object' && (nestedImg.url || nestedImg.image || nestedImg.src)) {
+          productImages = [nestedImg];
+        }
+      }
+    }
+    
+
     // FIX: Add ': any' type here so we can extend it later
     let finalProduct: any = {
       _id: inv.product._id,
       name: inv.product.name,
-      images: inv.product.images ?? [],
+      images: productImages,
+      image: inv.product.image || (productImages.length > 0 ? productImages[0] : null), // Also include single image field
       category: inv.product.category,
       price: inv.product.price,
-      currency: inv.product.currency ?? "INR",
+      currency: inv.product.currency ?? "USD",
       // DYNAMIC FIELDS
       description: inv.product.description || STATIC_DESCRIPTION_FALLBACK,
       brand: inv.product.brand || "Generic",
@@ -348,7 +442,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
 
   return (
     <View style={styles.container}>
-      <Header title={product.name || "Product Details"} icon={Package} />
+      <Header title={product.name || "Product Details"} />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -376,11 +470,29 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
                   scrollEventThrottle={16}
                   style={{ width: '100%', height: '100%' }}
                 >
-                  {imageUrls.map((url, index) => (
-                    <View key={index} style={{ width: IMAGE_WIDTH, height: '100%', alignItems: 'center', justifyContent: 'center' }}>
-                      <Image source={{ uri: url }} style={{ width: '100%', height: '100%', resizeMode: 'contain' }} />
-                    </View>
-                  ))}
+                  {imageUrls.map((url, index) => {
+                    // Validate URL before using
+                    const isValidUrl = url && typeof url === 'string' && (url.startsWith('http') || url.startsWith('file') || url.startsWith('/'));
+                    if (!isValidUrl) {
+                      console.warn(`[ProductDetails] Invalid image URL at index ${index}:`, url);
+                    }
+                    return (
+                      <View key={index} style={{ width: IMAGE_WIDTH, height: '100%', alignItems: 'center', justifyContent: 'center', backgroundColor: '#F8FAFC' }}>
+                        {isValidUrl ? (
+                      <Image 
+                        source={{ uri: url }} 
+                        style={{ width: '100%', height: '100%', resizeMode: 'contain' }}
+                      />
+                        ) : (
+                          <View style={styles.prodImagePlaceholder}>
+                            <View style={styles.prodImagePlaceholderBg}>
+                              <Package size={36} color="#CBD5E1" strokeWidth={1.5} />
+                            </View>
+                          </View>
+                        )}
+                      </View>
+                    );
+                  })}
                 </ScrollView>
 
                 <LinearGradient
@@ -459,7 +571,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
             )}
             {product.price && (
               <View style={styles.priceContainer}>
-                <Text style={styles.priceText}>{product.currency || 'INR'} {product.price}</Text>
+                <Text style={styles.priceText}>{product.currency || 'USD'} {product.price}</Text>
               </View>
             )}
           </View>

@@ -208,26 +208,26 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
   return (
     <Modal visible={visible} animationType="slide" transparent={false}>
       <View style={styles.container}>
-        <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
-        <LinearGradient
-          colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
-          style={styles.headerBg}
-        >
-          <View style={styles.header}>
+        <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+        <View style={styles.headerBg}>
+          {/* Decorative Pattern Circles */}
+          <View style={styles.headerPattern}>
+            <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+            <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+            <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
+          </View>
+          <View style={styles.headerContent}>
             <TouchableOpacity style={styles.backBtn} onPress={onClose}>
-              <ArrowLeft size={22} color="#fff" />
+              <ArrowLeft size={22} color="#fff" strokeWidth={2.5} />
             </TouchableOpacity>
             <View style={styles.headerTitleContainer}>
-              <View style={styles.headerTitleRow}>
-                <MapPin size={20} color="#fff" style={styles.headerIcon} />
-                <Text style={styles.headerTitle}>Select Location</Text>
-              </View>
+              <Text style={styles.headerTitle}>Select Location</Text>
             </View>
             <View style={styles.headerRight}>
               <View style={{ width: 44 }} />
             </View>
           </View>
-        </LinearGradient>
+        </View>
 
         <View style={styles.searchContainer}>
           <View style={styles.searchInputRow}>
@@ -345,22 +345,41 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
   },
   headerBg: {
-    paddingTop: Platform.OS === "android" ? 50 : 60,
-    paddingBottom: 32,
-    borderBottomLeftRadius: 32,
-    borderBottomRightRadius: 32,
-    zIndex: 1,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
+    paddingTop: Platform.OS === "android" ? 40 : 50,
+    paddingBottom: 20,
+    paddingHorizontal: 18,
+    backgroundColor: '#7C3AED',
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
+    shadowColor: '#7C3AED',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.25,
     shadowRadius: 16,
     elevation: 8,
+    position: 'relative',
+    overflow: 'hidden',
   },
-  header: {
+  headerPattern: {
+    position: 'absolute',
+    width: '100%',
+    height: '100%',
+    top: 0,
+    left: 0,
+  },
+  headerCircle: {
+    position: 'absolute',
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  headerContent: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 24,
+    width: '100%',
+    position: 'relative',
+    zIndex: 2,
   },
   backBtn: {
     width: 44,
@@ -371,23 +390,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.3)',
-    zIndex: 10,
   },
   headerTitleContainer: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  headerIcon: {
-    marginRight: 2,
-  },
   headerTitle: {
-    fontSize: 22,
+    fontSize: 24,
     fontWeight: '800',
     color: '#fff',
     letterSpacing: -0.5,

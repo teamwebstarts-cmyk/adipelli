@@ -4,6 +4,7 @@ import { json } from "../../middleware/src/middlewareFactory";
 import { Types } from "mongoose";
 import Authenticator from "../../middleware/src/authenticator";
 import passport from "passport";
+import { bucket, bucketName } from "../../config/storage";
 
 import {
   googleMapsService,
@@ -14,6 +15,53 @@ import {
 const router = express.Router();
 
 // --- HELPERS ---
+
+// Helper to sign a single URL
+const signDocumentUrl = async (url: string | undefined): Promise<string | undefined> => {
+  if (!url) return undefined;
+
+  // Check if it's a GCS URL
+  if (typeof url !== 'string' || !url.includes('storage.googleapis.com')) return url;
+
+  try {
+    // Extract filename from URL
+    const parts = url.split(`${bucketName}/`);
+    if (parts.length < 2) return url;
+
+    const filename = parts[1];
+
+    // Generate Signed URL
+    const [signedUrl] = await bucket.file(filename).getSignedUrl({
+      version: 'v4',
+      action: 'read',
+      expires: Date.now() + 60 * 60 * 1000, // 1 hour
+    });
+
+    return signedUrl;
+  } catch (error) {
+    console.error("Error signing URL:", error);
+    return url; // Fallback to original
+  }
+};
+
+// Helper to sign all images in a product
+const signProductImages = async (product: any): Promise<any> => {
+  if (!product) return product;
+
+  // Handle Mongoose document -> Object conversion if needed
+  const p = product.toObject ? product.toObject() : product;
+
+  if (p.images && Array.isArray(p.images) && p.images.length > 0) {
+    p.images = await Promise.all(p.images.map((img: string) => signDocumentUrl(img)));
+  }
+  
+  // Also sign single image field if it exists
+  if (p.image) {
+    p.image = await signDocumentUrl(p.image);
+  }
+  
+  return p;
+};
 
 type ModelsOnReq = {
   product?: any;
@@ -77,7 +125,8 @@ export const getSuggestions = async (req: Request) => {
 
   const q = (req.query.q as string) || "";
   const types = (req.query.types as string) || "both";
-  const limit = Math.min(20, parseInt((req.query.limit as string) || "10", 10));
+  // Increased limit to show all products by default (no limit for search results)
+  const limit = parseInt((req.query.limit as string) || "100", 10);
   const lat = req.query.lat ? parseFloat(req.query.lat as string) : NaN;
   const lng = req.query.lng ? parseFloat(req.query.lng as string) : NaN;
 
@@ -171,7 +220,7 @@ export const getSuggestions = async (req: Request) => {
 
     let products = await Product.find({ $and: andQuery })
       .select("_id name category brand images sizeOrVariant")
-      .limit(30)
+      .limit(100)
       .lean();
 
     if (products.length === 0) {
@@ -179,7 +228,7 @@ export const getSuggestions = async (req: Request) => {
         $or: regexTerms.map(r => ({ name: { $regex: r } }))
       })
         .select("_id name category brand images sizeOrVariant")
-        .limit(20)
+        .limit(100)
         .lean();
     }
 
@@ -254,22 +303,34 @@ export const getSuggestions = async (req: Request) => {
       });
     });
 
-    productResults = matchedProducts
-      .filter((p: any, index: number, arr: any[]) => {
-        return arr.findIndex(
-          (x: any) => x._id.toString() === p._id.toString()
-        ) === index;
-      })
-      .filter((p: any) => availableProductIds.has(p._id.toString()))
-      .slice(0, limit)
-      .map((p: any) => ({
-        id: p._id,
-        name: p.name,
-        category: p.category,
-        brand: p.brand,
-        variant: p.sizeOrVariant && p.sizeOrVariant.length > 0 ? p.sizeOrVariant[0] : null,
-        image: p.images?.[0] || null
-      }));
+    // Sign product images before mapping
+    const signedProducts = await Promise.all(
+      matchedProducts
+        .filter((p: any, index: number, arr: any[]) => {
+          return arr.findIndex(
+            (x: any) => x._id.toString() === p._id.toString()
+          ) === index;
+        })
+        .filter((p: any) => availableProductIds.has(p._id.toString()))
+        .slice(0, limit)
+        .map(async (p: any) => {
+          // Sign the first image if it exists
+          const firstImage = p.images?.[0] || null;
+          const signedImage = firstImage ? await signDocumentUrl(firstImage) : null;
+          
+          return {
+            id: p._id,
+            name: p.name,
+            category: p.category,
+            brand: p.brand,
+            variant: p.sizeOrVariant && p.sizeOrVariant.length > 0 ? p.sizeOrVariant[0] : null,
+            image: signedImage || null,
+            images: p.images ? await Promise.all(p.images.map((img: string) => signDocumentUrl(img))) : null
+          };
+        })
+    );
+
+    productResults = signedProducts;
 
   }
 
@@ -308,17 +369,21 @@ export const getInventoryByProduct = async (req: Request) => {
 
   if (!product) throw new Exception("Product not found", Exception.Type.NotFound);
 
+  // Sign product images before creating response
+  const signedProduct = await signProductImages(product);
+
   const baseProductResponse = {
-    _id: product._id,
-    productId: product.productId,
-    name: product.name,
-    images: product.images || [],
-    category: product.category,
-    price: product.price,
-    currency: product.currency || "INR",
-    description: product.description || "",
-    brand: product.brand || "",
-    skuOrUpc: product.skuOrUPC || null,
+    _id: signedProduct._id,
+    productId: signedProduct.productId,
+    name: signedProduct.name,
+    images: signedProduct.images || [],
+    image: signedProduct.image || null, // Also include single image field
+    category: signedProduct.category,
+    price: signedProduct.price,
+    currency: signedProduct.currency || "INR",
+    description: signedProduct.description || "",
+    brand: signedProduct.brand || "",
+    skuOrUpc: signedProduct.skuOrUPC || null,
   };
 
   if (googlePlaces.length === 0) return { product: baseProductResponse, availability: [] };

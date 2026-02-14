@@ -39,7 +39,9 @@ import {
   AlertCircle,
   Eye,
   Info,
-  HelpCircle
+  HelpCircle,
+  Store,
+  ArrowRight
 } from 'lucide-react-native';
 import {styles} from "./styles"
 import { inventoryService, productService, uploadService, categoryService } from '../../services';
@@ -645,7 +647,7 @@ const InventoryManagement = () => {
       description: 'Use the lightning bolt button to quickly add multiple products to your inventory from your product catalog.',
       targetRef: headerQuickAddRef as React.RefObject<View | null>,
       position: 'bottom',
-      offset: { x: 0, y: 10 },
+      offset: { x: 0, y: 0 },
     },
     {
       id: 'search',
@@ -653,7 +655,7 @@ const InventoryManagement = () => {
       description: 'Search for products by name, brand, SKU, or UPC. The search updates as you type to help you find items quickly.',
       targetRef: searchBarRef as React.RefObject<View | null>,
       position: 'bottom',
-      offset: { x: 0, y: 10 },
+      offset: { x: 0, y: 0 },
     },
     {
       id: 'filters',
@@ -661,7 +663,7 @@ const InventoryManagement = () => {
       description: 'Filter products by category or stock status (In Stock, Low Stock, Out of Stock) to focus on what matters.',
       targetRef: filterButtonRef as React.RefObject<View | null>,
       position: 'bottom',
-      offset: { x: 0, y: 10 },
+      offset: { x: 0, y: 0 },
     },
     {
       id: 'view-toggle',
@@ -669,7 +671,7 @@ const InventoryManagement = () => {
       description: 'Toggle between grid and list views. Grid view shows product images, while list view provides more details.',
       targetRef: viewToggleRef as React.RefObject<View | null>,
       position: 'bottom',
-      offset: { x: 0, y: 10 },
+      offset: { x: 0, y: 0 },
     },
     {
       id: 'products',
@@ -1494,6 +1496,12 @@ const InventoryManagement = () => {
           <View style={styles.container}>
             <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
             <View style={styles.header}>
+              {/* Decorative Pattern Circles */}
+              <View style={styles.headerPattern}>
+                <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+                <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+                <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
+              </View>
               <View style={styles.headerContent}>
                 <View>
                   <Text style={styles.headerTitle}>Inventory</Text>
@@ -1502,29 +1510,188 @@ const InventoryManagement = () => {
               </View>
             </View>
             <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
-              <AlertCircle color="#EF4444" size={64} />
-              <Text style={[styles.emptyStateTitle, { marginTop: 16 }]}>
-                {!user ? 'Please log in' : 'Store not found'}
+              {/* Decorative Background Circles */}
+              <View style={StyleSheet.absoluteFill} pointerEvents="none">
+                <View style={{
+                  position: 'absolute',
+                  width: 200,
+                  height: 200,
+                  borderRadius: 100,
+                  backgroundColor: 'rgba(124, 58, 237, 0.05)',
+                  top: -50,
+                  right: -50,
+                }} />
+                <View style={{
+                  position: 'absolute',
+                  width: 150,
+                  height: 150,
+                  borderRadius: 75,
+                  backgroundColor: 'rgba(124, 58, 237, 0.03)',
+                  bottom: -30,
+                  left: -30,
+                }} />
+              </View>
+
+              {/* Icon Container with Gradient */}
+              <View style={{
+                width: 140,
+                height: 140,
+                borderRadius: 70,
+                marginBottom: 32,
+                justifyContent: 'center',
+                alignItems: 'center',
+                shadowColor: '#7C3AED',
+                shadowOffset: { width: 0, height: 12 },
+                shadowOpacity: 0.25,
+                shadowRadius: 24,
+                elevation: 12,
+              }}>
+                <LinearGradient
+                  colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    borderRadius: 70,
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                  }}
+                >
+                  <View style={{
+                    width: 120,
+                    height: 120,
+                    borderRadius: 60,
+                    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    borderWidth: 3,
+                    borderColor: 'rgba(255, 255, 255, 0.3)',
+                  }}>
+                    {!user ? (
+                      <AlertCircle color="#FFFFFF" size={56} strokeWidth={2.5} />
+                    ) : (
+                      <Store color="#FFFFFF" size={56} strokeWidth={2.5} />
+                    )}
+                  </View>
+                </LinearGradient>
+              </View>
+
+              {/* Title */}
+              <Text style={[styles.emptyStateTitle, { 
+                marginTop: 0,
+                fontSize: isSmallScreen ? 28 : 32,
+                fontWeight: '800',
+                color: '#1F2937',
+                marginBottom: 12,
+              }]}>
+                {!user ? 'Please Log In' : 'Store Not Found'}
               </Text>
-              <Text style={styles.emptyStateSubtitle}>
+
+              {/* Subtitle */}
+              <Text style={[styles.emptyStateSubtitle, {
+                fontSize: isSmallScreen ? 15 : 17,
+                color: '#6B7280',
+                lineHeight: isSmallScreen ? 22 : 26,
+                maxWidth: 320,
+                marginBottom: 40,
+              }]}>
                 {!user 
-                  ? 'You need to be logged in to manage inventory.'
-                  : 'Please set up a store to start managing your inventory.'}
+                  ? 'You need to be logged in to manage your inventory and track your products.'
+                  : 'Set up your store to start managing inventory, tracking products, and growing your business.'}
               </Text>
+
+              {/* Action Button */}
               {user && !store && (
                 <TouchableOpacity
-                  style={[styles.emptyStateButtonCartStyle, { marginTop: 24 }]}
+                  style={{
+                    width: '100%',
+                    maxWidth: 320,
+                    marginTop: 8,
+                  }}
                   onPress={() => navigation.navigate('store-setup')}
-                  activeOpacity={0.85}
+                  activeOpacity={0.9}
                 >
                   <LinearGradient
-                    colors={['#7C3AED', '#6D28D9']}
-                    style={StyleSheet.absoluteFillObject}
+                    colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
-                  />
-                  <Text style={styles.emptyStateButtonText}>Go to Store Setup</Text>
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      paddingVertical: isSmallScreen ? 16 : 18,
+                      paddingHorizontal: 24,
+                      borderRadius: 18,
+                      gap: 10,
+                      shadowColor: '#7C3AED',
+                      shadowOffset: { width: 0, height: 8 },
+                      shadowOpacity: 0.4,
+                      shadowRadius: 16,
+                      elevation: 12,
+                    }}
+                  >
+                    <Store color="#FFFFFF" size={20} strokeWidth={2.5} />
+                    <Text style={{
+                      fontSize: isSmallScreen ? 16 : 17,
+                      fontWeight: '700',
+                      color: '#FFFFFF',
+                      letterSpacing: 0.3,
+                    }}>
+                      Set Up Store
+                    </Text>
+                    <ArrowRight color="#FFFFFF" size={18} strokeWidth={2.5} />
+                  </LinearGradient>
                 </TouchableOpacity>
+              )}
+
+              {/* Additional Info Card */}
+              {user && !store && (
+                <View style={{
+                  marginTop: 32,
+                  width: '100%',
+                  maxWidth: 320,
+                  backgroundColor: '#FFFFFF',
+                  borderRadius: 16,
+                  padding: 20,
+                  borderWidth: 1,
+                  borderColor: '#E5E7EB',
+                  shadowColor: '#000',
+                  shadowOffset: { width: 0, height: 2 },
+                  shadowOpacity: 0.05,
+                  shadowRadius: 8,
+                  elevation: 2,
+                }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+                    <View style={{
+                      width: 40,
+                      height: 40,
+                      borderRadius: 20,
+                      backgroundColor: '#F3E8FF',
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                    }}>
+                      <Info color="#8B5CF6" size={20} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{
+                        fontSize: 14,
+                        fontWeight: '600',
+                        color: '#1F2937',
+                        marginBottom: 6,
+                      }}>
+                        Quick Setup
+                      </Text>
+                      <Text style={{
+                        fontSize: 13,
+                        color: '#6B7280',
+                        lineHeight: 18,
+                      }}>
+                        Setting up your store takes just a few minutes. You'll be able to add products and manage inventory right away.
+                      </Text>
+                    </View>
+                  </View>
+                </View>
               )}
             </View>
           </View>
@@ -1764,7 +1931,7 @@ const InventoryManagement = () => {
                     {product.images && Array.isArray(product.images) && product.images.length > 0 && product.images[0] ? (
                       <Image
                         source={{ uri: product.images[0] }}
-                        style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 12 : 14, position: 'absolute', top: 0, left: 0 }}
+                        style={styles.gridCardImage}
                         resizeMode="contain"
                       />
                     ) : (
@@ -1780,8 +1947,9 @@ const InventoryManagement = () => {
                         }
                       }}
                       disabled={isLoading || !product.inventoryId || !(product.productInventoryId || product.productId)}
+                      activeOpacity={0.7}
                     >
-                      <X color="#FFFFFF" size={isSmallScreen ? 14 : 16} strokeWidth={2.5} />
+                      <Trash2 color="#FFFFFF" size={isSmallScreen ? 14 : 16} strokeWidth={2.5} />
                     </TouchableOpacity>
                     <View style={[styles.statusBadge, 
                       product.status === 'In Stock' && styles.statusInStock,
@@ -1940,8 +2108,9 @@ const InventoryManagement = () => {
                       }
                     }}
                     disabled={isLoading || !product.inventoryId || !(product.productInventoryId || product.productId)}
+                    activeOpacity={0.7}
                   >
-                    <X color="#FFFFFF" size={16} strokeWidth={2.5} />
+                    <Trash2 color="#FFFFFF" size={isSmallScreen ? 15 : 16} strokeWidth={2.5} />
                   </TouchableOpacity>
                 </View>
               </View>
@@ -3074,7 +3243,7 @@ const InventoryManagement = () => {
             {selectedProduct.images && Array.isArray(selectedProduct.images) && selectedProduct.images.length > 0 && selectedProduct.images[0] ? (
               <Image
                 source={{ uri: selectedProduct.images[0] }}
-                style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 16 : 18 }}
+                style={styles.detailProductImage}
                 resizeMode="contain"
               />
             ) : (

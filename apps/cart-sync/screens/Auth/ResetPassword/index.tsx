@@ -238,23 +238,26 @@ const ResetPassword = () => {
               {/* OTP Input */}
               <View style={styles.otpContainer}>
                 {otp.map((digit, index) => (
-                  <TextInput
+                  <View
                     key={index}
-                    ref={otpRefs[index]}
-                    style={[
-                      styles.otpInput,
-                      digit && styles.otpInputFilled,
-                    ]}
-                    value={digit}
-                    onChangeText={(value) => handleOtpChange(index, value)}
-                    onKeyPress={({ nativeEvent }) =>
-                      handleKeyPress(index, nativeEvent.key)
-                    }
-                    keyboardType="number-pad"
-                    maxLength={1}
-                    selectTextOnFocus
-                    autoFocus={index === 0}
-                  />
+                    style={styles.otpInputWrapper}
+                  >
+                    <View style={[styles.otpInputContainer, digit && styles.otpInputContainerFilled]}>
+                      <TextInput
+                        ref={otpRefs[index]}
+                        style={styles.otpInput}
+                        value={digit}
+                        onChangeText={(value) => handleOtpChange(index, value)}
+                        onKeyPress={({ nativeEvent }) =>
+                          handleKeyPress(index, nativeEvent.key)
+                        }
+                        keyboardType="number-pad"
+                        maxLength={1}
+                        selectTextOnFocus
+                        autoFocus={index === 0}
+                      />
+                    </View>
+                  </View>
                 ))}
               </View>
 

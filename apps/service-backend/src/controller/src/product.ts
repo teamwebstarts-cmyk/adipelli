@@ -596,8 +596,10 @@ const getPopularNearby = async (req: Request) => {
 
   const ids = popularProductIds.map((p: any) => p._id);
 
-  // 3. Fetch Product Details
-  const products = await Product.find({ _id: { $in: ids } }).lean();
+  // 3. Fetch Product Details (include images field)
+  const products = await Product.find({ _id: { $in: ids } })
+    .select("_id name brand category images image sizeOrVariant skuOrUPC productId")
+    .lean();
 
   // Sort to match the aggregation order
   const sortedProducts = ids.map((id: any) => products.find((p: any) => p._id.toString() === id.toString())).filter(Boolean);

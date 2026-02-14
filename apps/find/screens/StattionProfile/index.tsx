@@ -620,37 +620,41 @@ const StationProfile: React.FC = () => {
           </View>
         </View>
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.tabScroll}
-        >
-          {dynamicCategories?.map((cat, index) => (
-            <TouchableOpacity
-              key={index}
-              style={[styles.tabItem, selectedCategory === cat.id && styles.tabItemSelected]}
-              onPress={() => setSelectedCategory(cat.id)}
-              activeOpacity={0.7}
-            >
-              <Text style={[styles.tabText, selectedCategory === cat.id && styles.tabTextSelected]}>
-                {cat.name}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
+        {items.length > 0 && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.tabScroll}
+          >
+            {dynamicCategories?.map((cat, index) => (
+              <TouchableOpacity
+                key={index}
+                style={[styles.tabItem, selectedCategory === cat.id && styles.tabItemSelected]}
+                onPress={() => setSelectedCategory(cat.id)}
+                activeOpacity={0.7}
+              >
+                <Text style={[styles.tabText, selectedCategory === cat.id && styles.tabTextSelected]}>
+                  {cat.name}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        )}
       </View>
 
-      <View style={styles.sectionHeader}>
-        <View style={styles.sectionTitleContainer}>
-          <View style={styles.sectionIconContainer}>
-            <Package size={20} color="#7C3AED" />
+      {items.length > 0 && (
+        <View style={styles.sectionHeader}>
+          <View style={styles.sectionTitleContainer}>
+            <View style={styles.sectionIconContainer}>
+              <Package size={20} color="#7C3AED" />
+            </View>
+            <Text style={styles.sectionTitle}>Products</Text>
           </View>
-          <Text style={styles.sectionTitle}>Products</Text>
+          <View style={styles.productCountBadge}>
+            <Text style={styles.productCountText}>{filteredItems.length}</Text>
+          </View>
         </View>
-        <View style={styles.productCountBadge}>
-          <Text style={styles.productCountText}>{filteredItems.length}</Text>
-        </View>
-      </View>
+      )}
     </>
   );
 
@@ -915,10 +919,22 @@ const StationProfile: React.FC = () => {
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={
           <View style={styles.emptyState}>
-            <Package size={48} color="#CBD5E1" />
-            <Text style={styles.emptyStateText}>No products found</Text>
+            <LinearGradient
+              colors={['#F5F3FF', '#EDE9FE', '#DDD6FE']}
+              style={styles.emptyIconBg}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+            >
+              <View style={styles.emptyIconGlow} />
+              <Package size={56} color="#7C3AED" strokeWidth={2} />
+            </LinearGradient>
+            <Text style={styles.emptyStateText}>
+              {searchQuery ? 'No Products Found' : 'No Products Available'}
+            </Text>
             <Text style={styles.emptyStateSubtext}>
-              {searchQuery ? 'Try a different search term' : 'This store has no products available'}
+              {searchQuery 
+                ? 'Try searching with different keywords or browse other categories' 
+                : 'This store doesn\'t have any products listed yet. Check back later!'}
             </Text>
           </View>
         }

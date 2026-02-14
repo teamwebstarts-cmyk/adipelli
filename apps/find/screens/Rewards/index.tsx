@@ -183,7 +183,7 @@ const RewardsScreen = () => {
     if (coupon.type === 'percentage') {
       return `${coupon.value}% OFF`;
     } else if (coupon.type === 'fixed') {
-      return `₹${coupon.value} OFF`;
+      return `$${coupon.value} OFF`;
     } else {
       return 'FREE SHIPPING';
     }
@@ -342,7 +342,7 @@ const RewardsScreen = () => {
                   {coupon.type === 'percentage'
                     ? `${coupon.value}%`
                     : coupon.type === 'fixed'
-                      ? `₹${coupon.value}`
+                      ? `$${coupon.value}`
                       : 'FREE'
                   }
                 </Text>
@@ -384,7 +384,7 @@ const RewardsScreen = () => {
               {coupon.minPurchaseAmount && (
                 <View style={styles.couponCondition}>
                   <Text style={styles.couponConditionText}>
-                    Min. purchase: ₹{coupon.minPurchaseAmount}
+                    Min. purchase: ${coupon.minPurchaseAmount}
                   </Text>
                 </View>
               )}
@@ -591,7 +591,7 @@ const RewardsScreen = () => {
                         {qrModal.redemption.couponId.type === 'percentage'
                           ? `${qrModal.redemption.couponId.value}%`
                           : qrModal.redemption.couponId.type === 'fixed'
-                            ? `₹${qrModal.redemption.couponId.value}`
+                            ? `$${qrModal.redemption.couponId.value}`
                             : 'FREE'
                         }
                       </Text>
@@ -632,7 +632,7 @@ const RewardsScreen = () => {
                   {qrModal.redemption.couponId.minPurchaseAmount && (
                     <View style={styles.qrModalConditions}>
                       <Text style={styles.qrModalConditionText}>
-                        Minimum purchase: ₹{qrModal.redemption.couponId.minPurchaseAmount}
+                        Minimum purchase: ${qrModal.redemption.couponId.minPurchaseAmount}
                       </Text>
                     </View>
                   )}

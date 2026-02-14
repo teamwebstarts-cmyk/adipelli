@@ -175,7 +175,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
       stockCount: quantity,
       stockStatus: status, // Add status for consistency
       price: prod.price, // Price from Product Model
-      currency: prod.currency ?? "INR",
+      currency: prod.currency ?? "USD",
       distance: chosen.distance ?? null,
       time: chosen.time ?? null,
       // Store rating (if present) overrides static product rating? 
@@ -264,7 +264,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
       image: inv.product.image || (productImages.length > 0 ? productImages[0] : null), // Also include single image field
       category: inv.product.category,
       price: inv.product.price,
-      currency: inv.product.currency ?? "INR",
+      currency: inv.product.currency ?? "USD",
       // DYNAMIC FIELDS
       description: inv.product.description || STATIC_DESCRIPTION_FALLBACK,
       brand: inv.product.brand || "Generic",
@@ -442,7 +442,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
 
   return (
     <View style={styles.container}>
-      <Header title={product.name || "Product Details"} icon={Package} />
+      <Header title={product.name || "Product Details"} />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -571,7 +571,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
             )}
             {product.price && (
               <View style={styles.priceContainer}>
-                <Text style={styles.priceText}>{product.currency || 'INR'} {product.price}</Text>
+                <Text style={styles.priceText}>{product.currency || 'USD'} {product.price}</Text>
               </View>
             )}
           </View>

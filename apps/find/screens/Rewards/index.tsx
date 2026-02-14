@@ -12,6 +12,7 @@ import {
   Alert,
   Platform,
   Animated,
+  DeviceEventEmitter,
 } from 'react-native';
 import {
   ArrowLeft,
@@ -77,6 +78,8 @@ const RewardsScreen = () => {
       // Handle Available Coupons Result
       if (availableResult.status === 'fulfilled') {
         setAvailableCoupons(availableResult.value);
+      // Emit event to update bottom bar count
+      DeviceEventEmitter.emit('rewards_updated');
       } else {
         const error = availableResult.reason;
         if (error?.response?.status === 403) {
@@ -164,6 +167,9 @@ const RewardsScreen = () => {
 
       // Background refresh to ensure consistency
       fetchCoupons();
+      
+      // Emit event to update bottom bar count
+      DeviceEventEmitter.emit('rewards_updated');
 
     } catch (error: any) {
       console.error('Failed to scratch coupon:', error);
@@ -448,12 +454,17 @@ const RewardsScreen = () => {
         </TouchableOpacity>
       </View>
 
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        refreshControl={
+      <View style={styles.scrollViewContainer}>
+        <ScrollView
+          style={styles.scrollView}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={true}
+          nestedScrollEnabled={true}
+          scrollEnabled={true}
+          bounces={true}
+          alwaysBounceVertical={true}
+          refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => {
@@ -539,7 +550,8 @@ const RewardsScreen = () => {
             </>
           )
         )}
-      </ScrollView>
+        </ScrollView>
+      </View>
 
       {/* QR Code Modal */}
       <Modal

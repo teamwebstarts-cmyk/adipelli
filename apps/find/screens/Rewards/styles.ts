@@ -103,15 +103,18 @@ export const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 0.4,
   },
+  scrollViewContainer: {
+    flex: 1,
+    backgroundColor: '#F8FAFC',
+  },
   scrollView: {
     flex: 1,
-    marginTop: 0,
     backgroundColor: '#F8FAFC',
   },
   scrollContent: {
     padding: 16,
     paddingTop: 16,
-    paddingBottom: 40,
+    paddingBottom: 100,
   },
   cardsGrid: {
     flexDirection: 'row',
@@ -119,6 +122,7 @@ export const styles = StyleSheet.create({
     gap: 12,
     justifyContent: 'space-between',
     paddingTop: 8,
+    flexShrink: 0,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -274,6 +278,7 @@ export const styles = StyleSheet.create({
   },
   couponsList: {
     gap: 14,
+    flexShrink: 0,
   },
   couponWrapper: {
     position: 'relative',

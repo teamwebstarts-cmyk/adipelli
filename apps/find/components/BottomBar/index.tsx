@@ -8,11 +8,14 @@ import {
   Platform,
   AppState,
   AppStateStatus,
+  StyleSheet,
+  DeviceEventEmitter,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { useFocusEffect } from '@react-navigation/native';
 import { styles } from "./styles";
 import { session } from '../../services/sessionManager';
 
@@ -117,6 +120,42 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
     return () => sub.remove();
   }, [loadUnreadNotificationCount]);
 
+  // Listen for navigation state changes to refresh counts
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('state', () => {
+      // Refresh counts when navigation state changes
+      loadUnreadNotificationCount();
+      if (loadRewardsCountTimeoutRef.current) {
+        clearTimeout(loadRewardsCountTimeoutRef.current);
+      }
+      loadRewardsCountTimeoutRef.current = setTimeout(() => {
+        loadRewardsCount();
+      }, 300);
+    });
+    return unsubscribe;
+  }, [navigation, loadUnreadNotificationCount, loadRewardsCount]);
+
+  // Listen for custom events from notification and rewards screens
+  useEffect(() => {
+    const notificationListener = DeviceEventEmitter.addListener('notification_updated', () => {
+      loadUnreadNotificationCount();
+    });
+    
+    const rewardsListener = DeviceEventEmitter.addListener('rewards_updated', () => {
+      if (loadRewardsCountTimeoutRef.current) {
+        clearTimeout(loadRewardsCountTimeoutRef.current);
+      }
+      loadRewardsCountTimeoutRef.current = setTimeout(() => {
+        loadRewardsCount();
+      }, 200);
+    });
+
+    return () => {
+      notificationListener.remove();
+      rewardsListener.remove();
+    };
+  }, [loadUnreadNotificationCount, loadRewardsCount]);
+
   // Update activeTab when route changes
   useEffect(() => {
     setActiveTab(state.routes[state.index].name);
@@ -149,7 +188,7 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
   useEffect(() => {
     const timer = setTimeout(() => {
       loadRewardsCount();
-    }, 500);
+    }, 300);
     return () => clearTimeout(timer);
   }, []);
 
@@ -269,12 +308,20 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
                         color="#FFFFFF"
                       />
                       {item.badge && item.badge > 0 && (
-                        <LinearGradient
-                          colors={['#EF4444', '#DC2626']}
-                          style={styles.floatingBadge}
-                        >
-                          <Text style={styles.badgeText}>{item.badge}</Text>
-                        </LinearGradient>
+                        <View style={[
+                          styles.floatingBadge,
+                          item.badge > 9 && { minWidth: 24, paddingHorizontal: 5 }
+                        ]}>
+                          <LinearGradient
+                            colors={['#EF4444', '#DC2626']}
+                            style={StyleSheet.absoluteFill}
+                            start={{ x: 0, y: 0 }}
+                            end={{ x: 1, y: 1 }}
+                          />
+                          <Text style={styles.badgeText} numberOfLines={1}>
+                            {item.badge > 99 ? '99+' : item.badge}
+                          </Text>
+                        </View>
                       )}
                     </LinearGradient>
                     <View style={styles.floatingShadow} />
@@ -300,12 +347,20 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
                         color={isActive ? '#7C3AED' : '#9CA3AF'}
                       />
                       {item.badge && !isMiddle && (
-                        <LinearGradient
-                          colors={['#EF4444', '#DC2626']}
-                          style={styles.badge}
-                        >
-                          <Text style={styles.badgeText}>{item.badge}</Text>
-                        </LinearGradient>
+                        <View style={[
+                          styles.badge,
+                          item.badge > 9 && { minWidth: 22, paddingHorizontal: 5 }
+                        ]}>
+                          <LinearGradient
+                            colors={['#EF4444', '#DC2626']}
+                            style={StyleSheet.absoluteFill}
+                            start={{ x: 0, y: 0 }}
+                            end={{ x: 1, y: 1 }}
+                          />
+                          <Text style={styles.badgeText} numberOfLines={1}>
+                            {item.badge > 99 ? '99+' : item.badge}
+                          </Text>
+                        </View>
                       )}
                     </View>
                   </View>

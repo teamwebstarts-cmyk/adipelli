@@ -128,7 +128,7 @@ const getApiBaseUrl = (): string => {
       // For Android: Use local IP address (works for both emulator and physical devices)
       // Android emulator can also use 10.0.2.2, but local IP is more reliable
       // Update this IP if your computer's IP changes
-      return "http://10.224.18.172:8000/api/v1/";
+      return "https://api.adipelli.com/api/v1/";
     } else if (Platform.OS === 'ios') {
       // iOS simulator can use localhost
       return "https://api.adipelli.com/api/v1/";

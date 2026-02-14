@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   View,
   Text,
@@ -12,10 +12,13 @@ import {
   StatusBar,
   Dimensions,
   Image,
+  Animated,
+  ActivityIndicator,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation } from "@react-navigation/native";
+import Toast, { ToastType } from "../../components/Toast";
 
 const { width } = Dimensions.get("window");
 
@@ -71,9 +74,73 @@ const AuthScreens = () => {
   const [emailFocused, setEmailFocused] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
   const [nameFocused, setNameFocused] = useState(false);
+  const [resendTimer, setResendTimer] = useState(0);
+  const [isResending, setIsResending] = useState(false);
+
+  // Toast State
+  const [toast, setToast] = useState<{
+    visible: boolean;
+    message: string;
+    type: ToastType;
+  }>({
+    visible: false,
+    message: '',
+    type: 'info',
+  });
 
   const otpRefs = [useRef(null), useRef(null), useRef(null), useRef(null)];
   const navigation = useNavigation<any>();
+
+  const showToast = (message: string, type: ToastType = 'error') => {
+    setToast({
+      visible: true,
+      message,
+      type,
+    });
+  };
+
+  const hideToast = () => {
+    setToast(prev => ({ ...prev, visible: false }));
+  };
+  
+  // Animation refs for OTP inputs
+  const otpAnimations = [
+    useRef(new Animated.Value(1)).current,
+    useRef(new Animated.Value(1)).current,
+    useRef(new Animated.Value(1)).current,
+    useRef(new Animated.Value(1)).current,
+  ];
+  const iconScale = useRef(new Animated.Value(0)).current;
+
+  // Animate icon on mount when OTP screen is shown
+  useEffect(() => {
+    if (screen === "otp") {
+      iconScale.setValue(0);
+      Animated.spring(iconScale, {
+        toValue: 1,
+        tension: 50,
+        friction: 7,
+        useNativeDriver: true,
+      }).start();
+    }
+  }, [screen]);
+
+  // Resend timer effect
+  useEffect(() => {
+    if (screen === "otp" && resendTimer > 0) {
+      const timer = setTimeout(() => {
+        setResendTimer(resendTimer - 1);
+      }, 1000);
+      return () => clearTimeout(timer);
+    }
+  }, [resendTimer, screen]);
+
+  // Start timer when OTP screen is shown
+  useEffect(() => {
+    if (screen === "otp") {
+      setResendTimer(60);
+    }
+  }, [screen]);
 
   const handleOtpChange = (value: string, index: number) => {
     if (value.length <= 1 && /^\d*$/.test(value)) {
@@ -81,9 +148,43 @@ const AuthScreens = () => {
       newOtp[index] = value;
       setOtp(newOtp);
 
+      // Animate input when filled
+      if (value) {
+        Animated.sequence([
+          Animated.spring(otpAnimations[index], {
+            toValue: 1.1,
+            tension: 300,
+            friction: 10,
+            useNativeDriver: true,
+          }),
+          Animated.spring(otpAnimations[index], {
+            toValue: 1,
+            tension: 300,
+            friction: 10,
+            useNativeDriver: true,
+          }),
+        ]).start();
+      }
+
       if (value && index < 3) {
         otpRefs[index + 1].current?.focus();
       }
+    }
+  };
+
+  const handleResendCode = async () => {
+    if (resendTimer > 0 || isResending) return;
+    
+    setIsResending(true);
+    try {
+      await userService.sendVerificationCode(email);
+      setResendTimer(60);
+      showToast("Verification code sent!", 'success');
+    } catch (e: any) {
+      const errorMsg = e?.response?.data?.message || e?.message || "Failed to send code";
+      showToast(errorMsg, 'error');
+    } finally {
+      setIsResending(false);
     }
   };
 
@@ -94,7 +195,10 @@ const AuthScreens = () => {
   };
 
   const handleLogin = async () => {
-    if (!email || !password) return alert("Please fill all fields");
+    if (!email || !password) {
+      showToast("Please fill all fields", 'error');
+      return;
+    }
 
     setIsLoading(true);
     try {
@@ -102,22 +206,28 @@ const AuthScreens = () => {
       // Store token/user if needed, but for now assuming service handles session or just navigate
       navigation.reset({ index: 0, routes: [{ name: "AppTabs" }] });
     } catch (e: any) {
-      alert(e.message || "Login failed");
+      const errorMsg = e?.response?.data?.message || e?.message || "Login failed";
+      showToast(errorMsg, 'error');
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleSignUpInitiate = async () => {
-    if (!email || !password || !name) return alert("Please fill all fields");
+    if (!email || !password || !name) {
+      showToast("Please fill all fields", 'error');
+      return;
+    }
 
     setIsLoading(true);
     try {
       // Send verification code first
       await userService.sendVerificationCode(email);
       setScreen("otp");
+      showToast("Verification code sent to your email", 'success');
     } catch (e: any) {
-      alert(e.message || "Failed to send code");
+      const errorMsg = e?.response?.data?.message || e?.message || "Failed to send code";
+      showToast(errorMsg, 'error');
     } finally {
       setIsLoading(false);
     }
@@ -125,7 +235,10 @@ const AuthScreens = () => {
 
   const handleVerifyAndRegister = async () => {
     const otpCode = otp.join("");
-    if (otpCode.length !== 4) return alert("Enter full code");
+    if (otpCode.length !== 4) {
+      showToast("Please enter the complete 4-digit code", 'error');
+      return;
+    }
 
     setIsLoading(true);
     try {
@@ -151,11 +264,15 @@ const AuthScreens = () => {
       // 3. Auto Login
       await authService.authenticate("local", { email, password });
 
-      navigation.reset({ index: 0, routes: [{ name: "AppTabs" }] });
+      showToast("Account created successfully!", 'success');
+      setTimeout(() => {
+        navigation.reset({ index: 0, routes: [{ name: "AppTabs" }] });
+      }, 1500);
 
     } catch (e: any) {
       console.error(e);
-      alert(e.response?.data?.message || e.message || "Registration failed");
+      const errorMsg = e?.response?.data?.message || e?.message || "Registration failed";
+      showToast(errorMsg, 'error');
     } finally {
       setIsLoading(false);
     }
@@ -550,88 +667,172 @@ const AuthScreens = () => {
 
   // OTP Screen
   const renderOTPScreen = () => (
-    <ScrollView
-      contentContainerStyle={styles.scrollContent}
-      showsVerticalScrollIndicator={false}
+    <KeyboardAvoidingView
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      style={styles.flex1}
     >
-      <LinearGradient
-        colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.gradientHeader}
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
       >
-        <StaticDecoration />
-        <TouchableOpacity
-          style={styles.backButtonHeader}
-          onPress={() => setScreen("signup")}
+        <LinearGradient
+          colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.gradientHeader}
         >
-          <Ionicons name="arrow-back" size={22} color="#8B5CF6" />
-        </TouchableOpacity>
-
-        <View style={styles.headerContent}>
-          <View style={styles.logoCircle}>
-            <View style={styles.logoInner}>
-              <Ionicons name="shield-checkmark" size={40} color="#8B5CF6" />
-            </View>
-          </View>
-          <Text style={styles.headerTitle}>Verification</Text>
-          <Text style={styles.headerSubtitle}>Code sent to</Text>
-          <Text style={styles.emailHighlight}>{email || "your email"}</Text>
-        </View>
-      </LinearGradient>
-
-      <View style={styles.formContainer}>
-        <View style={styles.formCard}>
-          <View style={styles.otpContainer}>
-            {otp.map((digit, index) => (
-              <TextInput
-                key={index}
-                ref={otpRefs[index]}
-                style={[styles.otpInput, digit && styles.otpInputFilled]}
-                value={digit}
-                onChangeText={(value) => handleOtpChange(value, index)}
-                onKeyPress={(e) => handleOtpKeyPress(e, index)}
-                keyboardType="number-pad"
-                maxLength={1}
-              />
-            ))}
-          </View>
-
+          <StaticDecoration />
           <TouchableOpacity
-            style={styles.primaryButton}
-            onPress={handleVerifyAndRegister}
-            activeOpacity={0.9}
-            disabled={isLoading}
+            style={styles.backButtonHeader}
+            onPress={() => setScreen("signup")}
           >
-            <LinearGradient
-              colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={styles.gradientButton}
-            >
-              {isLoading ? (
-                <ActivityIndicator color="white" />
-              ) : (
-                <Text style={styles.primaryButtonText}>Verify & Register</Text>
-              )}
-            </LinearGradient>
+            <Ionicons name="arrow-back" size={22} color="#8B5CF6" />
           </TouchableOpacity>
 
-          <View style={styles.footer}>
-            <Text style={styles.footerText}>Didn't receive code? </Text>
-            <TouchableOpacity onPress={() => userService.sendVerificationCode(email)}>
-              <Text style={styles.linkText}>Resend</Text>
+          <View style={styles.headerContent}>
+            <Animated.View
+              style={[
+                styles.logoCircle,
+                {
+                  transform: [{ scale: iconScale }],
+                },
+              ]}
+            >
+              <View style={styles.logoInner}>
+                <LinearGradient
+                  colors={["#8B5CF6", "#7C3AED"]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.iconGradient}
+                >
+                  <Ionicons name="mail" size={42} color="#FFFFFF" />
+                </LinearGradient>
+              </View>
+            </Animated.View>
+            <Text style={styles.headerTitle}>Verify Your Email</Text>
+            <Text style={styles.headerSubtitle}>
+              We've sent a verification code to
+            </Text>
+            <View style={styles.emailContainer}>
+              <Ionicons name="mail-outline" size={16} color="#FFFFFF" />
+              <Text style={styles.emailHighlight}>{email || "your email"}</Text>
+            </View>
+          </View>
+        </LinearGradient>
+
+        <View style={styles.formContainer}>
+          <View style={styles.formCard}>
+            <View style={styles.otpHeader}>
+              <Text style={styles.otpTitle}>Enter Verification Code</Text>
+              <Text style={styles.otpDescription}>
+                Please enter the 4-digit code sent to your email address
+              </Text>
+            </View>
+
+            <View style={styles.otpContainer}>
+              {otp.map((digit, index) => (
+                <Animated.View
+                  key={index}
+                  style={[
+                    styles.otpInputWrapper,
+                    {
+                      transform: [{ scale: otpAnimations[index] }],
+                    },
+                  ]}
+                >
+                  <TextInput
+                    ref={otpRefs[index]}
+                    style={[
+                      styles.otpInput,
+                      digit && styles.otpInputFilled,
+                    ]}
+                    value={digit}
+                    onChangeText={(value) => handleOtpChange(value, index)}
+                    onKeyPress={(e) => handleOtpKeyPress(e, index)}
+                    keyboardType="number-pad"
+                    maxLength={1}
+                    selectTextOnFocus
+                  />
+                  {digit && (
+                    <View style={styles.otpCheckmark}>
+                      <Ionicons name="checkmark-circle" size={20} color="#10B981" />
+                    </View>
+                  )}
+                </Animated.View>
+              ))}
+            </View>
+
+            <TouchableOpacity
+              style={[styles.primaryButton, isLoading && styles.buttonDisabled]}
+              onPress={handleVerifyAndRegister}
+              activeOpacity={0.9}
+              disabled={isLoading}
+            >
+              <LinearGradient
+                colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.gradientButton}
+              >
+                {isLoading ? (
+                  <ActivityIndicator color="white" size="small" />
+                ) : (
+                  <>
+                    <Ionicons name="checkmark-circle" size={20} color="#FFFFFF" style={styles.buttonIcon} />
+                    <Text style={styles.primaryButtonText}>Verify & Register</Text>
+                  </>
+                )}
+              </LinearGradient>
+            </TouchableOpacity>
+
+            <View style={styles.resendContainer}>
+              <Text style={styles.footerText}>Didn't receive the code? </Text>
+              {resendTimer > 0 ? (
+                <View style={styles.timerContainer}>
+                  <Ionicons name="time-outline" size={14} color="#64748b" />
+                  <Text style={styles.timerText}>Resend in {resendTimer}s</Text>
+                </View>
+              ) : (
+                <TouchableOpacity
+                  onPress={handleResendCode}
+                  disabled={isResending}
+                  activeOpacity={0.7}
+                >
+                  {isResending ? (
+                    <ActivityIndicator size="small" color="#8B5CF6" />
+                  ) : (
+                    <View style={styles.resendButton}>
+                      <Ionicons name="refresh" size={14} color="#8B5CF6" />
+                      <Text style={styles.linkText}> Resend Code</Text>
+                    </View>
+                  )}
+                </TouchableOpacity>
+              )}
+            </View>
+
+            <TouchableOpacity
+              style={styles.changeEmailButton}
+              onPress={() => setScreen("signup")}
+            >
+              <Ionicons name="pencil" size={14} color="#64748B" />
+              <Text style={styles.changeEmailText}> Change Email Address</Text>
             </TouchableOpacity>
           </View>
         </View>
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
-
+      <Toast
+        visible={toast.visible}
+        message={toast.message}
+        type={toast.type}
+        onHide={hideToast}
+        duration={toast.type === 'error' ? 4000 : 3000}
+      />
       {screen === "login" && renderLoginScreen()}
       {screen === "signup" && renderSignUpScreen()}
       {screen === "forgot" && renderForgotScreen()}
@@ -717,11 +918,28 @@ const styles = StyleSheet.create({
     color: "rgba(255, 255, 255, 0.9)",
     fontWeight: "500",
   },
+  emailContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 12,
+    backgroundColor: "rgba(255, 255, 255, 0.15)",
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    gap: 8,
+  },
   emailHighlight: {
-    fontSize: 14,
+    fontSize: 15,
     color: "#FFFFFF",
     fontWeight: "600",
-    marginTop: 6,
+    letterSpacing: 0.3,
+  },
+  iconGradient: {
+    width: "100%",
+    height: "100%",
+    justifyContent: "center",
+    alignItems: "center",
+    borderRadius: 50,
   },
   backButtonHeader: {
     position: "absolute",
@@ -807,11 +1025,17 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 6,
   },
+  buttonDisabled: {
+    opacity: 0.6,
+  },
   gradientButton: {
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
     paddingVertical: 16,
+  },
+  buttonIcon: {
+    marginRight: 8,
   },
   primaryButtonText: {
     color: "#FFFFFF",
@@ -872,27 +1096,97 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "600",
   },
+  otpHeader: {
+    marginBottom: 24,
+    alignItems: "center",
+  },
+  otpTitle: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: "#0f172a",
+    marginBottom: 8,
+    letterSpacing: -0.3,
+  },
+  otpDescription: {
+    fontSize: 14,
+    color: "#64748b",
+    textAlign: "center",
+    lineHeight: 20,
+    paddingHorizontal: 8,
+  },
   otpContainer: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 28,
-    gap: 10,
+    marginBottom: 32,
+    gap: 12,
+  },
+  otpInputWrapper: {
+    flex: 1,
+    position: "relative",
   },
   otpInput: {
-    flex: 1,
-    height: 62,
+    height: 68,
     backgroundColor: "#f8fafc",
-    borderRadius: 14,
-    borderWidth: 1.5,
+    borderRadius: 16,
+    borderWidth: 2,
     borderColor: "#e2e8f0",
-    fontSize: 24,
+    fontSize: 28,
     fontWeight: "700",
     textAlign: "center",
     color: "#0f172a",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
   },
   otpInputFilled: {
     borderColor: "#8B5CF6",
     backgroundColor: "#FFFFFF",
+    shadowColor: "#8B5CF6",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  otpCheckmark: {
+    position: "absolute",
+    top: 4,
+    right: 4,
+  },
+  resendContainer: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: 8,
+    marginBottom: 16,
+    flexWrap: "wrap",
+  },
+  timerContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  timerText: {
+    color: "#64748b",
+    fontSize: 14,
+    fontWeight: "500",
+  },
+  resendButton: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  changeEmailButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 12,
+    marginTop: 8,
+  },
+  changeEmailText: {
+    color: "#64748B",
+    fontSize: 14,
+    fontWeight: "500",
   },
   navBar: {
     flexDirection: "row",

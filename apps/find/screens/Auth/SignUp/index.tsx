@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   View,
   Text,
@@ -12,6 +12,7 @@ import {
   Image,
   ActivityIndicator,
   Alert,
+  Animated,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -22,6 +23,7 @@ import { userService, authService, session } from "../../../services";
 import { styles } from "../styles";
 import { UserRole, AuthType } from "@adipeli/shared-types/src/user";
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Toast, { ToastType } from "../../../components/Toast";
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -71,6 +73,19 @@ const SignUp = () => {
   // OTP State
   const [step, setStep] = useState<'form' | 'otp'>('form');
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
+  const [resendTimer, setResendTimer] = useState(0);
+  const [isResending, setIsResending] = useState(false);
+  
+  // Toast State
+  const [toast, setToast] = useState<{
+    visible: boolean;
+    message: string;
+    type: ToastType;
+  }>({
+    visible: false,
+    message: '',
+    type: 'info',
+  });
   const otpRefs = [
     useRef<TextInput>(null),
     useRef<TextInput>(null),
@@ -80,14 +95,102 @@ const SignUp = () => {
     useRef<TextInput>(null)
   ];
 
+  // Animation refs for OTP inputs
+  const otpAnimations = [
+    useRef(new Animated.Value(1)).current,
+    useRef(new Animated.Value(1)).current,
+    useRef(new Animated.Value(1)).current,
+    useRef(new Animated.Value(1)).current,
+    useRef(new Animated.Value(1)).current,
+    useRef(new Animated.Value(1)).current,
+  ];
+  const iconScale = useRef(new Animated.Value(0)).current;
+
   const navigation = useNavigation<NavProp>();
 
-  const showFeedback = (type: 'success' | 'error', message: string) => {
-    if (type === 'success') {
-      Alert.alert('Success', message);
-    } else {
-      Alert.alert('Error', message);
+  // Animate icon when OTP step is shown
+  useEffect(() => {
+    if (step === 'otp') {
+      iconScale.setValue(0);
+      Animated.spring(iconScale, {
+        toValue: 1,
+        tension: 50,
+        friction: 7,
+        useNativeDriver: true,
+      }).start();
+      setResendTimer(60); // Start timer when OTP screen is shown
     }
+  }, [step]);
+
+  // Resend timer effect
+  useEffect(() => {
+    if (step === 'otp' && resendTimer > 0) {
+      const timer = setTimeout(() => {
+        setResendTimer(resendTimer - 1);
+      }, 1000);
+      return () => clearTimeout(timer);
+    }
+  }, [resendTimer, step]);
+
+  // Helper function to extract user-friendly error messages
+  const getErrorMessage = (error: any): string => {
+    if (!error) return "Something went wrong. Please try again.";
+
+    // Check for response data message first
+    const responseMessage = error?.response?.data?.message;
+    if (responseMessage) {
+      return responseMessage;
+    }
+
+    // Check for direct message
+    if (error?.message) {
+      // Handle specific error types
+      if (error.message.includes('404') || error.message.includes('Not Found')) {
+        return "Unable to verify email. Please check your internet connection and try again.";
+      }
+      if (error.message.includes('Network Error') || error.message.includes('network')) {
+        return "No internet connection. Please check your network and try again.";
+      }
+      if (error.message.includes('timeout')) {
+        return "Request timed out. Please try again.";
+      }
+      return error.message;
+    }
+
+    // Handle status codes
+    const status = error?.response?.status;
+    if (status === 404) {
+      return "Service temporarily unavailable. Please try again in a moment.";
+    }
+    if (status === 400) {
+      return "Invalid request. Please check your information and try again.";
+    }
+    if (status === 401) {
+      return "Session expired. Please try again.";
+    }
+    if (status === 403) {
+      return "Access denied. Please contact support if this continues.";
+    }
+    if (status === 500) {
+      return "Server error. Please try again in a moment.";
+    }
+    if (status >= 500) {
+      return "Server is temporarily unavailable. Please try again later.";
+    }
+
+    return "Something went wrong. Please try again.";
+  };
+
+  const showFeedback = (type: 'success' | 'error', message: string) => {
+    setToast({
+      visible: true,
+      message,
+      type: type === 'success' ? 'success' : 'error',
+    });
+  };
+  
+  const hideToast = () => {
+    setToast(prev => ({ ...prev, visible: false }));
   };
 
   const handleOtpChange = (value: string, index: number) => {
@@ -96,9 +199,43 @@ const SignUp = () => {
       newOtp[index] = value;
       setOtp(newOtp);
 
+      // Animate input when filled
+      if (value) {
+        Animated.sequence([
+          Animated.spring(otpAnimations[index], {
+            toValue: 1.1,
+            tension: 300,
+            friction: 10,
+            useNativeDriver: true,
+          }),
+          Animated.spring(otpAnimations[index], {
+            toValue: 1,
+            tension: 300,
+            friction: 10,
+            useNativeDriver: true,
+          }),
+        ]).start();
+      }
+
       if (value && index < 5) {
         otpRefs[index + 1].current?.focus();
       }
+    }
+  };
+
+  const handleResendCode = async () => {
+    if (resendTimer > 0 || isResending) return;
+    
+    setIsResending(true);
+    try {
+      await userService.sendVerificationCode(email);
+      setResendTimer(60);
+      showFeedback('success', `New verification code sent to ${email}`);
+    } catch (err: any) {
+      const errorMsg = getErrorMessage(err);
+      showFeedback('error', errorMsg);
+    } finally {
+      setIsResending(false);
     }
   };
 
@@ -111,7 +248,20 @@ const SignUp = () => {
   const handleRegisterInitiate = async () => {
     try {
       if (!name || !email || !password) {
-        showFeedback('error', "Please fill all fields");
+        showFeedback('error', "Please fill in all fields");
+        return;
+      }
+
+      // Basic email validation
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(email)) {
+        showFeedback('error', "Please enter a valid email address");
+        return;
+      }
+
+      // Basic password validation
+      if (password.length < 6) {
+        showFeedback('error', "Password must be at least 6 characters long");
         return;
       }
 
@@ -120,7 +270,8 @@ const SignUp = () => {
       setStep('otp');
       showFeedback('success', `Verification code sent to ${email}`);
     } catch (err: any) {
-      showFeedback('error', `Failed to send code: ${err?.message}`);
+      const errorMsg = getErrorMessage(err);
+      showFeedback('error', errorMsg);
     } finally {
       setIsLoading(false);
     }
@@ -129,13 +280,28 @@ const SignUp = () => {
   const handleVerifyAndRegister = async () => {
     const otpCode = otp.join("");
     if (otpCode.length !== 6) {
-      showFeedback('error', "Please enter the full 6-digit code");
+      showFeedback('error', "Please enter the complete 6-digit verification code");
       return;
     }
 
     setIsLoading(true);
     try {
-      await userService.verifyEmail(email, otpCode);
+      // Verify email with OTP
+      try {
+        await userService.verifyEmail(email, otpCode);
+      } catch (verifyError: any) {
+        const errorMsg = getErrorMessage(verifyError);
+        console.error("Email verification error:", verifyError);
+        
+        // Check if it's an invalid/expired OTP
+        if (errorMsg.toLowerCase().includes('invalid') || errorMsg.toLowerCase().includes('expired')) {
+          showFeedback('error', "Invalid or expired verification code. Please request a new code.");
+        } else {
+          showFeedback('error', errorMsg);
+        }
+        setIsLoading(false);
+        return;
+      }
 
       const userDetail = {
         role: UserRole.CUSTOMER,
@@ -148,7 +314,7 @@ const SignUp = () => {
       const response = await userService.add(userDetail);
       console.log("response", response);
 
-      showFeedback('success', `Account Created! Welcome ${name}!`);
+      showFeedback('success', `Account created successfully! Welcome ${name}!`);
 
       // Auto-login after registration
       try {
@@ -175,23 +341,28 @@ const SignUp = () => {
         }
       } catch (loginError) {
         console.error("Auto-login failed", loginError);
+        const loginErrorMsg = getErrorMessage(loginError);
+        showFeedback('error', `Account created but login failed: ${loginErrorMsg}. Please sign in manually.`);
         // Fallback to sign-in if auto-login fails
         setTimeout(() => {
           navigation.navigate("sign-in" as any);
-        }, 1000);
+        }, 2000);
       }
 
     } catch (err: any) {
-      const errorMsg = err?.response?.data?.message || err?.message || "Unable to create account";
-      console.error("Registration Error", errorMsg);
+      const errorMsg = getErrorMessage(err);
+      console.error("Registration Error", err);
 
-      if (errorMsg.includes("already exists")) {
-        showFeedback('error', "User already exists! Redirecting to login...");
+      // Handle specific error cases
+      if (errorMsg.toLowerCase().includes("already registered") || 
+          errorMsg.toLowerCase().includes("already exists") ||
+          errorMsg.toLowerCase().includes("sign in instead")) {
+        showFeedback('error', "This email is already registered. Please sign in instead.");
         setTimeout(() => {
           navigation.navigate("sign-in" as any);
-        }, 1500);
+        }, 2000);
       } else {
-        showFeedback('error', `Registration Failed: ${errorMsg}`);
+        showFeedback('error', errorMsg);
       }
     } finally {
       setIsLoading(false);
@@ -201,6 +372,13 @@ const SignUp = () => {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
+      <Toast
+        visible={toast.visible}
+        message={toast.message}
+        type={toast.type}
+        onHide={hideToast}
+        duration={toast.type === 'error' ? 4000 : 3000}
+      />
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={styles.flex1}
@@ -225,12 +403,45 @@ const SignUp = () => {
                 <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
               </TouchableOpacity>
 
-              <Text style={styles.headerTitle}>
-                {step === 'form' ? "Create Account" : "Verification"}
-              </Text>
-              <Text style={styles.headerSubtitle}>
-                {step === 'form' ? "Join us today" : `Enter code sent to ${email}`}
-              </Text>
+              {step === 'otp' ? (
+                <>
+                  <Animated.View
+                    style={[
+                      styles.logoCircle,
+                      {
+                        transform: [{ scale: iconScale }],
+                        marginBottom: 16,
+                      },
+                    ]}
+                  >
+                    <View style={styles.logoInner}>
+                      <LinearGradient
+                        colors={["#FFFFFF", "#F3E8FF"]}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 1 }}
+                        style={styles.iconGradient}
+                      >
+                        <View style={styles.iconBackground}>
+                          <Ionicons name="mail" size={40} color="#8B5CF6" />
+                        </View>
+                      </LinearGradient>
+                    </View>
+                  </Animated.View>
+                  <Text style={styles.headerTitle}>Email Verification</Text>
+                  <Text style={styles.headerSubtitle}>
+                    We've sent a verification code to
+                  </Text>
+                  <View style={styles.emailContainer}>
+                    <Ionicons name="mail-outline" size={18} color="#FFFFFF" />
+                    <Text style={styles.emailHighlight}>{email}</Text>
+                  </View>
+                </>
+              ) : (
+                <>
+                  <Text style={styles.headerTitle}>Create Account</Text>
+                  <Text style={styles.headerSubtitle}>Join us today</Text>
+                </>
+              )}
             </View>
           </LinearGradient>
 
@@ -364,30 +575,59 @@ const SignUp = () => {
                 </View>
               ) : (
                 // OTP Form
-                <View>
+                <View style={styles.otpFormContainer}>
+                  <View style={styles.otpHeader}>
+                    <View style={styles.otpTitleContainer}>
+                      <View style={styles.otpTitleIcon}>
+                        <Ionicons name="shield-checkmark" size={24} color="#8B5CF6" />
+                      </View>
+                      <Text style={styles.otpTitle}>Enter Verification Code</Text>
+                    </View>
+                    <Text style={styles.otpDescription}>
+                      Please enter the 6-digit code we sent to your email address to verify your account
+                    </Text>
+                  </View>
+
                   <View style={styles.otpContainer}>
                     {otp.map((digit, index) => (
-                      <TextInput
+                      <Animated.View
                         key={index}
-                        ref={otpRefs[index]}
-                        style={[styles.otpInput, digit ? styles.otpInputFilled : null]}
-                        value={digit}
-                        onChangeText={(value) => handleOtpChange(value, index)}
-                        onKeyPress={(e) => handleOtpKeyPress(e, index)}
-                        keyboardType="number-pad"
-                        maxLength={1}
-                      />
+                        style={[
+                          styles.otpInputWrapper,
+                          {
+                            transform: [{ scale: otpAnimations[index] }],
+                          },
+                        ]}
+                      >
+                        <View style={[styles.otpInputContainer, digit && styles.otpInputContainerFilled]}>
+                          <TextInput
+                            ref={otpRefs[index]}
+                            style={styles.otpInput}
+                            value={digit}
+                            onChangeText={(value) => handleOtpChange(value, index)}
+                            onKeyPress={(e) => handleOtpKeyPress(e, index)}
+                            keyboardType="number-pad"
+                            maxLength={1}
+                            selectTextOnFocus
+                          />
+                          {digit && (
+                            <Animated.View style={styles.otpCheckmark}>
+                              <Ionicons name="checkmark-circle" size={22} color="#10B981" />
+                            </Animated.View>
+                          )}
+                        </View>
+                      </Animated.View>
                     ))}
                   </View>
 
                   <TouchableOpacity
-                    style={[styles.primaryButton, isLoading && styles.buttonDisabled]}
+                    style={[styles.primaryButton, styles.verifyButton, isLoading && styles.buttonDisabled]}
                     onPress={handleVerifyAndRegister}
-                    activeOpacity={0.9}
+                    activeOpacity={0.85}
                     disabled={isLoading}
                   >
                     <LinearGradient
-                      colors={["#10B981", "#059669"]} // Green
+                      colors={["#10B981", "#059669", "#047857"]}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 0 }}
                       style={styles.gradientButton}
@@ -395,14 +635,48 @@ const SignUp = () => {
                       {isLoading ? (
                         <ActivityIndicator size="small" color="#FFFFFF" />
                       ) : (
-                        <Text style={styles.primaryButtonText}>Verify & Complete</Text>
+                        <>
+                          <Ionicons name="checkmark-circle" size={22} color="#FFFFFF" style={styles.buttonIcon} />
+                          <Text style={styles.primaryButtonText}>Verify & Complete</Text>
+                        </>
                       )}
                     </LinearGradient>
                   </TouchableOpacity>
 
-                  <View style={styles.footer}>
-                    <TouchableOpacity onPress={() => setStep('form')}>
-                      <Text style={[styles.linkText, { color: '#64748B' }]}>Change Email</Text>
+                  <View style={styles.resendSection}>
+                    <View style={styles.resendContainer}>
+                      <Ionicons name="mail-outline" size={16} color="#64748b" />
+                      <Text style={styles.footerText}>Didn't receive the code? </Text>
+                      {resendTimer > 0 ? (
+                        <View style={styles.timerContainer}>
+                          <Ionicons name="time-outline" size={16} color="#64748b" />
+                          <Text style={styles.timerText}>Resend in {resendTimer}s</Text>
+                        </View>
+                      ) : (
+                        <TouchableOpacity
+                          onPress={handleResendCode}
+                          disabled={isResending}
+                          activeOpacity={0.7}
+                        >
+                          {isResending ? (
+                            <ActivityIndicator size="small" color="#8B5CF6" />
+                          ) : (
+                            <View style={styles.resendButton}>
+                              <Ionicons name="refresh" size={16} color="#8B5CF6" />
+                              <Text style={styles.resendLinkText}> Resend Code</Text>
+                            </View>
+                          )}
+                        </TouchableOpacity>
+                      )}
+                    </View>
+
+                    <TouchableOpacity
+                      style={styles.changeEmailButton}
+                      onPress={() => setStep('form')}
+                      activeOpacity={0.7}
+                    >
+                      <Ionicons name="pencil-outline" size={16} color="#64748B" />
+                      <Text style={styles.changeEmailText}> Change Email Address</Text>
                     </TouchableOpacity>
                   </View>
                 </View>

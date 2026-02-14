@@ -23,11 +23,44 @@ export class User {
 
   // Email verification methods (public endpoints)
   async sendVerificationCode(email: string): Promise<{ message: string; email: string; expiresIn: number }> {
-    return await apiWithoutAuth.post(`${this.mountPath}/send-verification-code`, { email });
+    const endpoint = `${this.mountPath}/send-verification-code`.replace(/\/+/g, '/'); // Remove double slashes
+    console.log("[UserService] Sending verification code to:", endpoint);
+    return await apiWithoutAuth.post(endpoint, { email });
   }
 
   async verifyEmail(email: string, otp: string): Promise<{ message: string; email: string; verified: boolean }> {
-    return await apiWithoutAuth.post(`${this.mountPath}/verify-email`, { email, otp });
+    // Ensure proper endpoint path construction
+    const endpoint = `${this.mountPath}/verify-email`.replace(/\/+/g, '/').replace(/^\//, ''); // Remove double slashes and leading slash
+    console.log("[UserService] Verifying email at endpoint:", endpoint);
+    console.log("[UserService] Request payload:", { email, otp: otp.substring(0, 2) + '****' }); // Log partial OTP for security
+    try {
+      const result = await apiWithoutAuth.post(endpoint, { email, otp });
+      console.log("[UserService] Email verification successful");
+      return result;
+    } catch (error: any) {
+      const status = error?.response?.status;
+      const errorData = error?.response?.data;
+      const requestUrl = error?.config?.url;
+      const baseURL = error?.config?.baseURL;
+      const fullUrl = baseURL ? `${baseURL}${requestUrl}` : requestUrl;
+      
+      console.error("[UserService] Email verification failed:");
+      console.error("  Status:", status);
+      console.error("  Error Data:", errorData);
+      console.error("  Request URL:", requestUrl);
+      console.error("  Full URL:", fullUrl);
+      console.error("  Mount Path:", this.mountPath);
+      
+      // Enhance error message for 404
+      if (status === 404) {
+        const enhancedError = new Error("Verification service is temporarily unavailable. Please try again in a moment.");
+        (enhancedError as any).response = error.response;
+        (enhancedError as any).config = error.config;
+        throw enhancedError;
+      }
+      
+      throw error;
+    }
   }
 
   async resetPassword(data: { email: string; otp: string; newPassword: string }): Promise<{ message: string }> {

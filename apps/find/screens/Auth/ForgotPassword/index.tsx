@@ -14,6 +14,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import { userService } from "../../../services";
+import Toast, { ToastType } from "../../../components/Toast";
 
 const ForgotScreen: React.FC = () => {
   const navigation = useNavigation<any>();
@@ -28,6 +29,17 @@ const ForgotScreen: React.FC = () => {
 
   const [isLoading, setIsLoading] = useState(false);
 
+  // Toast State
+  const [toast, setToast] = useState<{
+    visible: boolean;
+    message: string;
+    type: ToastType;
+  }>({
+    visible: false,
+    message: '',
+    type: 'info',
+  });
+
   const otpRefs = [
     useRef<TextInput>(null), useRef<TextInput>(null),
     useRef<TextInput>(null), useRef<TextInput>(null),
@@ -35,11 +47,64 @@ const ForgotScreen: React.FC = () => {
   ];
 
   const showFeedback = (type: 'success' | 'error', message: string) => {
-    if (type === 'success') {
-      Alert.alert('Success', message);
-    } else {
-      Alert.alert('Error', message);
+    setToast({
+      visible: true,
+      message,
+      type: type === 'success' ? 'success' : 'error',
+    });
+  };
+
+  const hideToast = () => {
+    setToast(prev => ({ ...prev, visible: false }));
+  };
+
+  // Helper function to extract user-friendly error messages
+  const getErrorMessage = (error: any): string => {
+    if (!error) return "Something went wrong. Please try again.";
+
+    // Check for response data message first
+    const responseMessage = error?.response?.data?.message;
+    if (responseMessage) {
+      return responseMessage;
     }
+
+    // Check for direct message
+    if (error?.message) {
+      // Handle specific error types
+      if (error.message.includes('404') || error.message.includes('Not Found')) {
+        return "Service temporarily unavailable. Please try again in a moment.";
+      }
+      if (error.message.includes('Network Error') || error.message.includes('network')) {
+        return "No internet connection. Please check your network and try again.";
+      }
+      if (error.message.includes('timeout')) {
+        return "Request timed out. Please try again.";
+      }
+      return error.message;
+    }
+
+    // Handle status codes
+    const status = error?.response?.status;
+    if (status === 404) {
+      return "Service temporarily unavailable. Please try again in a moment.";
+    }
+    if (status === 400) {
+      return "Invalid request. Please check your information and try again.";
+    }
+    if (status === 401) {
+      return "Session expired. Please try again.";
+    }
+    if (status === 403) {
+      return "Access denied. Please contact support if this continues.";
+    }
+    if (status === 500) {
+      return "Server error. Please try again in a moment.";
+    }
+    if (status >= 500) {
+      return "Server is temporarily unavailable. Please try again later.";
+    }
+
+    return "Something went wrong. Please try again.";
   };
 
   const handleSendCode = async () => {
@@ -51,7 +116,8 @@ const ForgotScreen: React.FC = () => {
       setStep('reset');
       showFeedback('success', "Verification code sent!");
     } catch (e: any) {
-      showFeedback('error', e.message || "Failed to send code");
+      const errorMsg = getErrorMessage(e);
+      showFeedback('error', errorMsg);
     } finally {
       setIsLoading(false);
     }
@@ -68,7 +134,8 @@ const ForgotScreen: React.FC = () => {
       showFeedback('success', "Password reset successfully! Please login.");
       navigation.navigate("sign-in");
     } catch (e: any) {
-      showFeedback('error', e.message || "Reset failed");
+      const errorMsg = getErrorMessage(e);
+      showFeedback('error', errorMsg);
     } finally {
       setIsLoading(false);
     }
@@ -90,11 +157,19 @@ const ForgotScreen: React.FC = () => {
   };
 
   return (
-    <ScrollView
-      contentContainerStyle={styles.scrollContent}
-      showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
-    >
+    <View style={styles.flex1}>
+      <Toast
+        visible={toast.visible}
+        message={toast.message}
+        type={toast.type}
+        onHide={hideToast}
+        duration={toast.type === 'error' ? 4000 : 3000}
+      />
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
       <LinearGradient
         colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
         start={{ x: 0, y: 0 }}
@@ -215,6 +290,7 @@ const ForgotScreen: React.FC = () => {
         </View>
       </View>
     </ScrollView>
+    </View>
   );
 };
 

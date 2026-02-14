@@ -16,6 +16,7 @@ import {
   Dimensions,
 } from "react-native";
 import CustomAlert from "../../../components/CustomAlert";
+import Toast, { ToastType } from "../../../components/Toast";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation } from "@react-navigation/native";
@@ -74,6 +75,17 @@ const SignIn = () => {
   const [userName, setUserName] = useState("");
   const navigation = useNavigation<NavProp>();
 
+  // Toast State
+  const [toast, setToast] = useState<{
+    visible: boolean;
+    message: string;
+    type: ToastType;
+  }>({
+    visible: false,
+    message: '',
+    type: 'info',
+  });
+
   // Success Screen Animations
   const successScale = useRef(new Animated.Value(0)).current;
   const successOpacity = useRef(new Animated.Value(0)).current;
@@ -110,10 +122,18 @@ const SignIn = () => {
   };
 
   const showFeedback = (type: 'success' | 'error', message: string) => {
-    // Only show alert for errors, success will use animated screen
+    // Only show toast for errors, success will use animated screen
     if (type === 'error') {
-      showAlert('Error', message, 'error');
+      setToast({
+        visible: true,
+        message,
+        type: 'error',
+      });
     }
+  };
+
+  const hideToast = () => {
+    setToast(prev => ({ ...prev, visible: false }));
   };
 
   // Animated Success Screen
@@ -318,7 +338,13 @@ const SignIn = () => {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
-
+      <Toast
+        visible={toast.visible}
+        message={toast.message}
+        type={toast.type}
+        onHide={hideToast}
+        duration={4000}
+      />
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={styles.flex1}
@@ -340,13 +366,13 @@ const SignIn = () => {
                 <View style={styles.logoInner}>
                   <Image 
                     source={require("../../../assets/icon.png")} 
-                    style={{ width: 140, height: 140 }} 
+                    style={{ width: 120, height: 120 }} 
                     resizeMode="contain"
                   />
                 </View>
               </View>
-              <Text style={styles.headerTitle}>Welcome!</Text>
-              <Text style={styles.headerSubtitle}>Sign in to continue</Text>
+              <Text style={styles.headerTitle}>Welcome Back!</Text>
+              <Text style={styles.headerSubtitle}>Sign in to your account</Text>
             </View>
           </LinearGradient>
 

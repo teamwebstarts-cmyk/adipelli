@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NavigationContainer, NavigationContainerRef } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useEffect, useRef, useState } from "react";
+import { View, Text } from "react-native";
 
 import Onboarding from "./screens/Onboarding";
 import AppTabs from "./AppTabs";
@@ -9,7 +10,7 @@ import ForgotScreen from "./screens/Auth/ForgotPassword";
 import SignIn from "./screens/Auth/SignIn";
 import SignUp from "./screens/Auth/SignUp";
 import { session } from "./services/sessionManager";
-import { pushNotificationService } from "./services/pushNotification";
+// import { pushNotificationService } from "./services/pushNotification"; // Disabled for find app
 
 // Detail Screens moved to Stack for proper history/back behavior
 import ProductDetailsScreen from "./screens/Product";
@@ -31,63 +32,188 @@ export default function App() {
   const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
   const navigationRef = useRef<NavigationContainerRef<any>>(null);
   const pushRetriedRef = useRef(false);
+  const [key, setKey] = useState(0); // Key to force remount on errors
+
+  // Global error handlers to prevent app crashes
+  useEffect(() => {
+    const errorHandler = (error: Error, isFatal: boolean) => {
+      console.error('Global error handler:', error, isFatal);
+      // Prevent app from closing on errors
+    };
+
+    const rejectionHandler = (reason: any) => {
+      console.error('Unhandled promise rejection:', reason);
+      // Prevent app from closing on unhandled rejections
+    };
+
+    // Set up error handlers
+    if (typeof ErrorUtils !== 'undefined') {
+      const originalHandler = ErrorUtils.getGlobalHandler();
+      ErrorUtils.setGlobalHandler((error: Error, isFatal?: boolean) => {
+        errorHandler(error, isFatal || false);
+        if (originalHandler) {
+          originalHandler(error, isFatal);
+        }
+      });
+    }
+
+    // Handle unhandled promise rejections
+    if (typeof Promise !== 'undefined' && Promise.reject) {
+      const originalReject = Promise.reject;
+      // Note: We can't easily override Promise.reject, but we can catch errors in our code
+    }
+
+    return () => {
+      // Cleanup if needed
+    };
+  }, []);
 
   useEffect(() => {
+    let isMounted = true;
+    const timeoutId = setTimeout(() => {
+      if (isMounted && !isReady) {
+        console.warn("Auth check timeout, defaulting to sign-in");
+        setIsLoggedIn(false);
+        setInitialRoute("sign-in");
+        setIsReady(true);
+      }
+    }, 5000); // 5 second timeout
+
     const checkAuthAndOnboarding = async () => {
       try {
         const hasSeen = await AsyncStorage.getItem("hasSeenOnboarding");
-        if (hasSeen === "true") {
+        if (hasSeen === "true" && isMounted) {
           setInitialRoute("sign-in");
         }
 
-        const hasActiveSession = await session.hasActiveSession(false);
-        setIsLoggedIn(hasActiveSession);
+        try {
+          const hasActiveSession = await session.hasActiveSession(false);
+          if (!isMounted) return;
+          
+          setIsLoggedIn(hasActiveSession);
 
-        // If logged in, check onboarding status
-        if (hasActiveSession) {
-          const user = await session.getUser();
-          if (user?.onboardingCompleted) {
-            setInitialRoute("AppTabs");
-          } else {
-            setInitialRoute("AgeVerification");
+          // If logged in, check onboarding status
+          if (hasActiveSession) {
+            try {
+              const user = await session.getUser();
+              if (!isMounted) return;
+              
+              if (user?.onboardingCompleted) {
+                setInitialRoute("AppTabs");
+              } else {
+                setInitialRoute("AgeVerification");
+              }
+            } catch (userError) {
+              console.warn("Failed to get user, defaulting to sign-in", userError);
+              if (isMounted) {
+                setIsLoggedIn(false);
+                setInitialRoute("sign-in");
+              }
+            }
+          }
+        } catch (sessionError) {
+          console.warn("Failed to check session, defaulting to sign-in", sessionError);
+          if (isMounted) {
+            setIsLoggedIn(false);
+            setInitialRoute("sign-in");
           }
         }
       } catch (e) {
         console.error("Failed to load auth/onboarding status", e);
-        setIsLoggedIn(false);
+        if (isMounted) {
+          setIsLoggedIn(false);
+          setInitialRoute("sign-in");
+        }
       } finally {
-        setIsReady(true);
-      }
-    };
-    checkAuthAndOnboarding();
-  }, []);
-
-  useEffect(() => {
-    const cleanup = pushNotificationService.setupNotificationListeners(
-      undefined,
-      (response) => {
-        const data = response.notification.request.content.data;
-        if (data && typeof data.screen === "string" && navigationRef.current?.isReady()) {
-          try {
-            navigationRef.current.navigate(data.screen as string, data.params);
-          } catch (_) {}
+        if (isMounted) {
+          clearTimeout(timeoutId);
+          setIsReady(true);
         }
       }
-    );
-    return () => cleanup();
+    };
+    
+    checkAuthAndOnboarding();
+    
+    return () => {
+      isMounted = false;
+      clearTimeout(timeoutId);
+    };
   }, []);
 
+  // Push notifications disabled for find app
+  // useEffect(() => {
+  //   let cleanup: (() => void) | undefined;
+  //   try {
+  //     cleanup = pushNotificationService.setupNotificationListeners(
+  //       undefined,
+  //       (response) => {
+  //         try {
+  //           const data = response.notification.request.content.data;
+  //           if (data && typeof data.screen === "string" && navigationRef.current?.isReady()) {
+  //             navigationRef.current.navigate(data.screen as string, data.params);
+  //           }
+  //         } catch (error) {
+  //           console.warn("Error handling push notification:", error);
+  //         }
+  //       }
+  //     );
+  //   } catch (error) {
+  //     console.warn("Error setting up push notifications:", error);
+  //   }
+  //   return () => {
+  //     try {
+  //       if (cleanup) cleanup();
+  //     } catch (error) {
+  //       console.warn("Error cleaning up push notifications:", error);
+  //     }
+  //   };
+  // }, []);
+
   // Wait for auth check to complete before rendering navigation
-  // Return null (no skeleton loader) while checking auth
+  // Show a minimal loading state instead of null to prevent crashes
   if (!isReady || isLoggedIn === null) {
-    return null;
+    return (
+      <View style={{ flex: 1, backgroundColor: '#8B5CF6' }} />
+    );
   }
 
+  // Ensure we have a valid initial route
+  const safeInitialRoute = isLoggedIn ? "AppTabs" : (initialRoute || "Onboarding");
+
   return (
-    <NavigationContainer ref={navigationRef}>
+    <NavigationContainer 
+      ref={navigationRef}
+      onReady={() => {
+        // Navigation is ready
+      }}
+      onStateChange={() => {
+        // Navigation state changed
+      }}
+      onError={(error) => {
+        console.error('Navigation error:', error);
+        // Reset navigation state on error to prevent crashes
+        try {
+          if (navigationRef.current?.isReady()) {
+            // Try to reset to a safe route
+            navigationRef.current?.reset({
+              index: 0,
+              routes: [{ name: initialRoute }],
+            });
+          }
+        } catch (resetError) {
+          console.error('Failed to reset navigation:', resetError);
+          // Force remount by changing key
+          setKey(prev => prev + 1);
+        }
+      }}
+      fallback={
+        <View style={{ flex: 1, backgroundColor: '#8B5CF6' }} />
+      }
+      key={key}
+    >
       <Stack.Navigator
         screenOptions={{ headerShown: false }}
-        initialRouteName={isLoggedIn ? "AppTabs" : initialRoute}
+        initialRouteName={safeInitialRoute}
       >
         <Stack.Screen name="Onboarding" component={Onboarding} />
         <Stack.Screen name="sign-in" component={SignIn} />

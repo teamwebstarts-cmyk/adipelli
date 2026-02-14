@@ -181,7 +181,11 @@ const AuthScreens = () => {
           <View style={styles.headerContent}>
             <View style={styles.logoCircle}>
               <View style={styles.logoInner}>
-                <Ionicons name="flash" size={40} color="#8B5CF6" />
+                <Image 
+                  source={require("../../assets/icon.png")} 
+                  style={{ width: 140, height: 140 }} 
+                  resizeMode="contain"
+                />
               </View>
             </View>
             <Text style={styles.headerTitle}>Welcome Back</Text>
@@ -679,21 +683,22 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   logoCircle: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
+    width: 110,
+    height: 110,
+    borderRadius: 55,
     backgroundColor: "rgba(255, 255, 255, 0.2)",
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 20,
   },
   logoInner: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
+    width: 100,
+    height: 100,
+    borderRadius: 50,
     backgroundColor: "#FFFFFF",
     justifyContent: "center",
     alignItems: "center",
+    overflow: "hidden",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,

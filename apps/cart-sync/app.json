@@ -37,9 +37,6 @@
         {
           "icon": "./assets/cart-sync.png",
           "color": "#7C3AED",
-          "sounds": [
-            "./assets/notification.wav"
-          ],
           "mode": "production"
         }
       ]

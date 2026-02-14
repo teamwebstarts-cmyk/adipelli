@@ -338,7 +338,11 @@ const SignIn = () => {
             <View style={styles.headerContent}>
               <View style={styles.logoCircle}>
                 <View style={styles.logoInner}>
-                  <Ionicons name="flash" size={40} color="#8B5CF6" />
+                  <Image 
+                    source={require("../../../assets/icon.png")} 
+                    style={{ width: 140, height: 140 }} 
+                    resizeMode="contain"
+                  />
                 </View>
               </View>
               <Text style={styles.headerTitle}>Welcome!</Text>

@@ -52,6 +52,10 @@ export interface IUser<_Id = string> {
   pushTokenUpdatedAt?: Date;
   /** True after the user has seen the inventory tour guide at least once */
   inventoryTourViewed?: boolean;
+  /** ID of the admin user who created this user */
+  createdBy?: _Id;
+  /** Temporary plain password (only for admin-created users, shown once) */
+  tempPassword?: string;
 }
 
 export interface IRecentLocation {

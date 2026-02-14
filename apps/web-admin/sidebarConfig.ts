@@ -7,7 +7,8 @@ import {
     Layers,
     PlusCircle,
     Ticket,
-    Trash2
+    Trash2,
+    Users
 } from 'lucide-react';
 
 export interface SidebarItem {
@@ -43,4 +44,7 @@ export const sidebarConfig: SidebarItem[] = [
     { title: 'COUPON MANAGEMENT', isHeader: true },
     { title: 'Create Coupon', to: '/coupon/create', icon: Ticket },
     { title: 'Coupon List', to: '/coupon/list', icon: List },
+
+    { title: 'USER MANAGEMENT', isHeader: true },
+    { title: 'User Management', to: '/user/management', icon: Users },
 ];

@@ -27,6 +27,8 @@ const CreateCampaign = lazy(() => import('../screens/campaign/CreateCampaign.tsx
 const CouponList = lazy(() => import('../screens/coupon/CouponList.tsx'));
 const CreateCoupon = lazy(() => import('../screens/coupon/CreateCoupon.tsx'));
 
+const UserManagement = lazy(() => import('../screens/userManagement/UserManagement.tsx'));
+
 // Login for public routes
 const Login = lazy(() => import('../screens/LogIn/Login'));
 
@@ -59,6 +61,9 @@ export const privateRoutes: IRoute[] = [
     { path: 'coupon/list', element: <CouponList /> },
     { path: 'coupon/create', element: <CreateCoupon /> },
     { path: 'coupon/edit/:id', element: <CreateCoupon /> },
+
+    // User Management
+    { path: 'user/management', element: <UserManagement /> },
 ];
 
 // Public Routes

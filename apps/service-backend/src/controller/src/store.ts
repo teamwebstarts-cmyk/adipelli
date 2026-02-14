@@ -15,6 +15,16 @@ const router = express.Router();
 // Format: { "500001": "Hyderabad", ... }
 const PINCODE_CITY_CACHE = new Map<string, string>();
 
+// Fallback map when store and Google don't have city (e.g. no API key). Add more as needed.
+// Source: India Post / common knowledge for these pincodes
+const PINCODE_CITY_FALLBACK: Record<string, string> = {
+  "313001": "Udaipur",
+  "452015": "Indore",
+  "452016": "Indore",
+  "458664": "Mandsaur",
+  "458895": "Mandsaur",
+};
+
 // --- HELPERS ---
 
 const signDocumentUrl = async (url: string | undefined): Promise<string | undefined> => {
@@ -566,31 +576,45 @@ const getUniqueLocations = async (req: Request) => {
   const results = [];
 
   for (const pincode of validPincodes) {
-    // 1. Check Cache
-    if (PINCODE_CITY_CACHE.has(pincode)) {
-      results.push({ pincode, city: PINCODE_CITY_CACHE.get(pincode) });
-      continue;
+    let cityName: string | undefined;
+
+    // 1. Prefer city from store document (saved when store was created/updated)
+    const storeWithCity = await Store.findOne(
+      { status: StoreStatus.ACTIVE, "location.zip": pincode, "location.city": { $exists: true, $ne: "" } },
+      { "location.city": 1 }
+    ).lean();
+    if (storeWithCity?.location?.city) {
+      cityName = storeWithCity.location.city;
     }
 
-    // 2. Fetch from Google Maps (if not cached)
-    try {
-      // Add a small delay/throttle if processing many to avoid rate limits? 
-      // For now, assume low volume or handled by API.
-      const details = await googleMapsService.getPincodeDetails(pincode);
-      let cityName = pincode; // Fallback to pincode if name not found
+    // 2. Check in-memory cache (from previous Google lookups)
+    if (!cityName && PINCODE_CITY_CACHE.has(pincode)) {
+      cityName = PINCODE_CITY_CACHE.get(pincode);
+    }
 
-      if (details?.city) {
-        cityName = details.city;
+    // 3. Fetch from Google Maps if still no city
+    if (!cityName) {
+      try {
+        const details = await googleMapsService.getPincodeDetails(pincode);
+        if (details?.city) {
+          cityName = details.city;
+          PINCODE_CITY_CACHE.set(pincode, cityName);
+        }
+      } catch (e) {
+        // Ignore; fallback below
       }
-
-      // 3. Update Cache
-      PINCODE_CITY_CACHE.set(pincode, cityName);
-      results.push({ pincode, city: cityName });
-
-    } catch (e) {
-      // Fallback on error
-      results.push({ pincode, city: pincode });
     }
+
+    // 4. Use static fallback map (for known Indian pincodes when API/store have no city)
+    if (!cityName && PINCODE_CITY_FALLBACK[pincode]) {
+      cityName = PINCODE_CITY_FALLBACK[pincode];
+    }
+
+    // 5. Fallback to pincode only when no city could be resolved
+    if (!cityName) {
+      cityName = pincode;
+    }
+    results.push({ pincode, city: cityName });
   }
 
   return { locations: results };

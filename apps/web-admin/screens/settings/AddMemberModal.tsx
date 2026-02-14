@@ -185,7 +185,7 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({ isOpen, onClose, onSucc
                 emailVerified: true,
             };
             
-            await userService.register(userDetails);
+            await userService.inviteAdmin(userDetails);
             toast.success(`Admin user "${name}" created successfully!`);
             onSuccess?.();
             onClose();

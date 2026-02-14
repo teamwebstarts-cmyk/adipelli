@@ -178,14 +178,11 @@ export const googleMapsService = {
     if (!pincode) return null;
 
     try {
+      // Use "pincode, India" for reliable Indian geocoding (plain pincode often returns no locality)
+      const address = `${encodeURIComponent(pincode)}, India`;
       const resp = await axios.get(
-        `https://maps.googleapis.com/maps/api/geocode/json?address=${pincode}&region=in&key=${key}`
+        `https://maps.googleapis.com/maps/api/geocode/json?address=${address}&region=in&key=${key}`
       );
-
-      // Simple console logging - if stdout capture works
-      if (resp.data.status !== 'OK') {
-        console.warn(`[GoogleMaps] Geocoding failed for ${pincode}: Status ${resp.data.status} | Error: ${resp.data.error_message || ''}`);
-      }
 
       if (resp.data.status !== 'OK' || !resp.data.results?.[0]) {
         return null;
@@ -200,8 +197,9 @@ export const googleMapsService = {
 
       const locality = addressComponents.find((c: any) => c.types.includes('locality'));
       const admin2 = addressComponents.find((c: any) => c.types.includes('administrative_area_level_2')); // District
+      const postalTown = addressComponents.find((c: any) => c.types.includes('postal_town'));
 
-      city = locality?.long_name || admin2?.long_name || "";
+      city = locality?.long_name || postalTown?.long_name || admin2?.long_name || "";
 
       const admin1 = addressComponents.find((c: any) => c.types.includes('administrative_area_level_1')); // State
       state = admin1?.long_name || "";

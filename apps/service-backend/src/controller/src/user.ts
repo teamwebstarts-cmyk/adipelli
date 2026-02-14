@@ -6,6 +6,7 @@ import { json } from "../../middleware/src/middlewareFactory";
 import { AuthType, IUser, UserRole } from "@adipeli/shared-types/src/user";
 import { removeAllUserSessions } from "../../auth/src/sessionManager";
 import { otpManager } from "./helper/otpManager";
+import { Types } from "mongoose";
 const crypt = new Crypt();
 const router = express.Router();
 
@@ -47,6 +48,11 @@ const add = async (req: Request) => {
     );
   }
 
+  // Get current user if authenticated (for tracking creator)
+  const currentUser = (req as any).user;
+  const creatorRoles = [UserRole.ADMIN, UserRole.WAREHOUSE, UserRole.MANUFACTURER];
+  const isCreatorCreatingSameRole = currentUser && creatorRoles.includes(currentUser.role) && currentUser.role === role;
+
   // ---- Prepare new user ----
   const newUser: Partial<IUser> = {
     role,
@@ -58,6 +64,11 @@ const add = async (req: Request) => {
     preferences: profile?.preferences || new Map(),
   };
 
+  // Track creator when admin/warehouse/manufacturer creates a user of the same role
+  if (isCreatorCreatingSameRole && currentUser?._id) {
+    newUser.createdBy = currentUser._id;
+  }
+
   try {
     // ---- Handle Authentication Type ----
     if (password) {
@@ -66,6 +77,11 @@ const add = async (req: Request) => {
       newUser.local = {
         password: await crypt.encrypt(password), // Hash password
       };
+      
+      // Store plain password temporarily for creator-invited users (admin/warehouse/manufacturer)
+      if (isCreatorCreatingSameRole) {
+        (newUser as any).tempPassword = password;
+      }
     } else if (googleId) {
       // Google user
       newUser.authType = AuthType.google;
@@ -222,9 +238,42 @@ const find = async (req: Request) => {
   return users;
 };
 
+const findCreatedByMe = async (req: Request) => {
+  const User = (req as any).models.user;
+  const currentUser = (req as any).user;
+
+  if (!currentUser || !currentUser._id) {
+    throw new Exception("Authentication required", Exception.Type.AuthFailed);
+  }
+
+  // Ensure _id is a valid ObjectId (handle both string and ObjectId)
+  const creatorId = typeof currentUser._id === 'string' ? currentUser._id : currentUser._id.toString();
+
+  // Find users created by this user (same role as current user), or legacy users with no createdBy and same role
+  const currentRole = currentUser.role;
+  const users = await User.find({
+    role: currentRole,
+    $or: [
+      { createdBy: creatorId },
+      { createdBy: { $exists: false } },
+      { createdBy: null }
+    ]
+  })
+    .select("name email tempPassword createdAt")
+    .sort({ createdAt: -1 });
+
+  return users;
+};
+
 const get = async (req: Request) => {
   const { id } = req.params;
   const User = (req as any).models.user;
+  
+  // Validate that id is a valid ObjectId to prevent route conflicts
+  if (!Types.ObjectId.isValid(id)) {
+    throw new Exception("Invalid user ID format", Exception.Type.InvalidParam);
+  }
+  
   const user = await User.findById(id).select("-auth.passwordHash");
 
   if (!user) {
@@ -268,21 +317,27 @@ const updatePassword = async (req: Request) => {
     throw new Exception("Current password and new password are required", Exception.Type.InvalidParam);
   }
 
-  const user = await User.findById(id);
+  // Select local field explicitly since it's excluded by default
+  const user = await User.findById(id).select('+local');
   if (!user) {
     throw new Exception("User not found", Exception.Type.NotFound);
   }
 
   // Verify current password
-  if (user.auth.passwordHash) {
-    const isValid = await crypt.compare(currentPassword, user.auth.passwordHash);
-    if (!isValid) {
-      throw new Exception("Current password is incorrect", Exception.Type.InvalidParam);
-    }
+  if (!user.local || !user.local.password) {
+    throw new Exception("User does not have a password set", Exception.Type.InvalidParam);
+  }
+
+  const isValid = await crypt.compare(currentPassword, user.local.password);
+  if (!isValid) {
+    throw new Exception("Current password is incorrect", Exception.Type.InvalidParam);
   }
 
   // Update password
-  user.auth.passwordHash = await crypt.encrypt(newPassword);
+  if (!user.local) {
+    user.local = {};
+  }
+  user.local.password = await crypt.encrypt(newPassword);
   await user.save();
 
   return { message: "Password updated successfully" };
@@ -537,8 +592,10 @@ const deletePushToken = async (req: Request) => {
 };
 
 router.post("/", json(add));
+router.post("/invite-admin", json(add)); // Same handler; req.user is set so createdBy is set
 // router.post("/bulk", json(bulkAdd)); 
 router.get("/", json(find));
+router.get("/created-by-me", json(findCreatedByMe));
 router.get("/:id", json(get));
 router.put("/:id", json(update));
 router.put("/:id/password", json(updatePassword));

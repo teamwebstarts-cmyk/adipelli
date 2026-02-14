@@ -48,6 +48,7 @@ import { styles } from "./styles";
 import { storeService, inventoryService, favoriteService, locationService, reviewService } from "../../services";
 import { session } from "../../services/sessionManager";
 import { formatDuration } from "../../utils/formatters";
+import { resolveImageUrl } from "../../services/utils";
 
 const StationProfile: React.FC = () => {
   const navigation = useNavigation();
@@ -177,6 +178,15 @@ const StationProfile: React.FC = () => {
             const quantity = toNumber(p.quantity ?? p.qty ?? p.stock ?? 0);
             const images = Array.isArray(productObj?.images) ? productObj.images : productObj?.images ? [productObj.images] : [];
 
+            // Extract image URL properly (handle string or object)
+            let imageUrl = images[0] ?? productObj?.image ?? p.image ?? "";
+            if (imageUrl && typeof imageUrl === "object") {
+              imageUrl = imageUrl.url ?? "";
+            }
+            if (typeof imageUrl !== "string") {
+              imageUrl = "";
+            }
+
             const rawStatus = (p.status ?? "").toString().toUpperCase();
             const status = rawStatus.includes("OUT") ? "OUT_OF_STOCK" : rawStatus.includes("LOW") ? "LOW_STOCK" : "IN_STOCK";
             const statusLabel = status === "IN_STOCK" ? "In Stock" : status === "LOW_STOCK" ? "Low Stock" : "Out of Stock";
@@ -184,7 +194,7 @@ const StationProfile: React.FC = () => {
             const id = String(productObj?._id ?? p.productId ?? `${Date.now()}-${idx}`);
 
             return {
-              id, name, category, image: images[0] ?? "", stock: quantity, status, statusLabel
+              id, name, category, image: imageUrl, stock: quantity, status, statusLabel
             };
           });
         } catch (e) { console.log("Inventory fetch error", e); }
@@ -656,7 +666,11 @@ const StationProfile: React.FC = () => {
       >
         <View style={styles.prodImageContainer}>
           {item.image ? (
-            <Image source={{ uri: item.image }} style={styles.prodImage} />
+            <Image 
+              source={{ uri: resolveImageUrl(item.image) || item.image }} 
+              style={styles.prodImage}
+              resizeMode="contain"
+            />
           ) : (
             <View style={styles.prodImagePlaceholder}>
               <View style={styles.prodImagePlaceholderBg}>
@@ -698,7 +712,11 @@ const StationProfile: React.FC = () => {
         <View style={styles.prodListImageContainer}>
           {item.image ? (
             <>
-              <Image source={{ uri: item.image }} style={styles.prodListImage} />
+              <Image 
+                source={{ uri: resolveImageUrl(item.image) || item.image }} 
+                style={styles.prodListImage}
+                resizeMode="contain"
+              />
               <LinearGradient
                 colors={['transparent', 'rgba(0,0,0,0.1)']}
                 style={styles.prodListImageOverlay}

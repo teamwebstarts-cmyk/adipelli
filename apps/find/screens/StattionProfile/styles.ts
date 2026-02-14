@@ -470,7 +470,6 @@ export const styles = StyleSheet.create({
   prodImage: {
     width: '100%',
     height: '100%',
-    resizeMode: 'cover',
   },
   prodImageOverlay: {
     position: 'absolute',
@@ -588,7 +587,6 @@ export const styles = StyleSheet.create({
   prodListImage: {
     width: '100%',
     height: '100%',
-    resizeMode: 'cover',
   },
   prodListImageOverlay: {
     position: 'absolute',

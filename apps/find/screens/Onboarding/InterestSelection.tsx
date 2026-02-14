@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
     View,
     Text,
@@ -7,113 +7,249 @@ import {
     ScrollView,
     ActivityIndicator,
     Alert,
-    Dimensions,
     StatusBar,
-    Image
+    Image,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { MaterialIcons, Ionicons } from '@expo/vector-icons';
+import { MaterialIcons } from '@expo/vector-icons';
 import { session } from '../../services/sessionManager';
 import { apiWithAuth as api, categoryService } from '../../services';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ICategory } from "@adipeli/shared-types/src/category";
 
-const { width } = Dimensions.get('window');
+// Constants
+const COLORS = {
+    PRIMARY: '#7C3AED',
+    PRIMARY_LIGHT: '#8B5CF6',
+    PRIMARY_LIGHTER: '#9F7AEA',
+    PRIMARY_BG: '#F5F3FF',
+    TEXT_PRIMARY: '#1A1A1A',
+    TEXT_SECONDARY: '#525252',
+    TEXT_MUTED: '#64748B',
+    BORDER: '#E5E5E5',
+    BORDER_LIGHT: '#F0F0F0',
+    BACKGROUND: '#FFFFFF',
+    BACKGROUND_LIGHT: '#FAFAFA',
+    DISABLED: '#D1D5DB',
+    DISABLED_DARK: '#9CA3AF',
+    WHITE: '#FFFFFF',
+    ERROR: '#EF4444',
+} as const;
 
-// Define local interface with image
+const SPACING = {
+    XS: 8,
+    SM: 12,
+    MD: 16,
+    LG: 20,
+    XL: 24,
+    XXL: 32,
+} as const;
+
+// Types
 interface CategoryWithImage extends ICategory {
     image?: string;
 }
 
+interface CategoryCardProps {
+    category: CategoryWithImage;
+    isSelected: boolean;
+    onPress: (name: string) => void;
+}
+
+interface SectionHeaderProps {
+    icon: string;
+    title: string;
+}
+
+interface InterestSectionProps {
+    title: string;
+    icon: string;
+    categories: CategoryWithImage[];
+    selectedInterests: string[];
+    onToggleInterest: (name: string) => void;
+}
+
+// Reusable Components
+const SectionHeader: React.FC<SectionHeaderProps> = ({ icon, title }) => (
+    <View style={styles.sectionHeader}>
+        <MaterialIcons name={icon as any} size={20} color={COLORS.PRIMARY} style={styles.sectionIcon} />
+        <Text style={styles.sectionTitle}>{title}</Text>
+    </View>
+);
+
+const CategoryCard: React.FC<CategoryCardProps> = ({ category, isSelected, onPress }) => (
+    <TouchableOpacity
+        style={[styles.card, isSelected && styles.selectedCard]}
+        onPress={() => onPress(category.name)}
+        activeOpacity={0.8}
+    >
+        <View style={[styles.iconContainer, isSelected && styles.selectedIconContainer]}>
+            {category.image ? (
+                <Image
+                    source={{ uri: category.image }}
+                    style={[
+                        styles.categoryImage,
+                        isSelected && styles.selectedCategoryImage
+                    ]}
+                    resizeMode="contain"
+                />
+            ) : (
+                <MaterialIcons
+                    name="category"
+                    size={26}
+                    color={isSelected ? COLORS.WHITE : COLORS.PRIMARY}
+                />
+            )}
+        </View>
+        <Text
+            style={[styles.cardText, isSelected && styles.selectedCardText]}
+            numberOfLines={2}
+        >
+            {category.name}
+        </Text>
+        {isSelected && (
+            <View style={styles.checkBadge}>
+                <MaterialIcons name="check" size={16} color={COLORS.WHITE} />
+            </View>
+        )}
+    </TouchableOpacity>
+);
+
+const InterestSection: React.FC<InterestSectionProps> = ({
+    title,
+    icon,
+    categories,
+    selectedInterests,
+    onToggleInterest,
+}) => {
+    if (categories.length === 0) return null;
+
+    return (
+        <View style={styles.section}>
+            <SectionHeader icon={icon} title={title} />
+            <View style={styles.grid}>
+                {categories.map((category) => (
+                    <CategoryCard
+                        key={category._id}
+                        category={category}
+                        isSelected={selectedInterests.includes(category.name)}
+                        onPress={onToggleInterest}
+                    />
+                ))}
+            </View>
+        </View>
+    );
+};
+
+// Main Component
 export default function InterestSelectionScreen() {
     const navigation = useNavigation<any>();
     const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
     const [categories, setCategories] = useState<CategoryWithImage[]>([]);
     const [loading, setLoading] = useState(false);
     const [fetching, setFetching] = useState(true);
+    const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
         fetchCategories();
     }, []);
 
-    const fetchCategories = async () => {
+    const fetchCategories = useCallback(async () => {
         try {
+            setFetching(true);
+            setError(null);
             const data = await categoryService.find();
             setCategories(data as unknown as CategoryWithImage[]);
-        } catch (error) {
-            console.error("Failed to fetch categories", error);
-            // Fallback or retry? for now just log
+        } catch (err) {
+            console.error("Failed to fetch categories", err);
+            setError("Failed to load categories. Please try again.");
         } finally {
             setFetching(false);
         }
-    };
+    }, []);
 
-    const toggleInterest = (interestName: string) => {
-        if (selectedInterests.includes(interestName)) {
-            setSelectedInterests(selectedInterests.filter(i => i !== interestName));
-        } else {
-            setSelectedInterests([...selectedInterests, interestName]);
-        }
-    };
+    const toggleInterest = useCallback((interestName: string) => {
+        setSelectedInterests((prev) =>
+            prev.includes(interestName)
+                ? prev.filter((i) => i !== interestName)
+                : [...prev, interestName]
+        );
+    }, []);
 
-    const handleContinue = async () => {
+    const handleContinue = useCallback(async () => {
         if (selectedInterests.length === 0) {
-            Alert.alert("Select Interests", "Please select at least one interest to continue.");
+            Alert.alert(
+                "Select Interests",
+                "Please select at least one interest to continue.",
+                [{ text: "OK" }]
+            );
             return;
         }
 
         setLoading(true);
         try {
             const user = await session.getUser();
-            if (user) {
-                // Update interests and mark onboarding as completed
-                await api.put(`/users/${user._id}`, {
-                    interests: selectedInterests,
-                    onboardingCompleted: true
-                });
-
-                // Sync session to get latest onboarding status
-                await session.hasActiveSession(true);
-
-                // Navigate to Home (AppTabs)
-                navigation.reset({
-                    index: 0,
-                    routes: [{ name: 'AppTabs' }],
-                });
-            } else {
-                Alert.alert("Error", "User session not found.");
+            if (!user) {
+                Alert.alert("Error", "User session not found. Please sign in again.");
+                return;
             }
 
-        } catch (error) {
-            console.error("Failed to update interests", error);
-            Alert.alert("Error", "Failed to save interests. Please try again.");
+            await api.put(`/users/${user._id}`, {
+                interests: selectedInterests,
+                onboardingCompleted: true,
+            });
+
+            await session.hasActiveSession(true);
+
+            navigation.reset({
+                index: 0,
+                routes: [{ name: 'AppTabs' }],
+            });
+        } catch (err) {
+            console.error("Failed to update interests", err);
+            Alert.alert(
+                "Error",
+                "Failed to save interests. Please check your connection and try again.",
+                [{ text: "OK" }]
+            );
         } finally {
             setLoading(false);
         }
-    };
+    }, [selectedInterests, navigation]);
+
+    const storeCategories = categories.filter((c) => c.type === 'store');
+    const productCategories = categories.filter((c) => c.type !== 'store');
+    const hasCategories = categories.length > 0;
 
     return (
         <View style={styles.container}>
-            <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
+            <StatusBar barStyle="light-content" backgroundColor={COLORS.PRIMARY} />
 
             {/* Header with Gradient */}
             <LinearGradient
-                colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+                colors={[COLORS.PRIMARY, COLORS.PRIMARY_LIGHT, COLORS.PRIMARY_LIGHTER]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.header}
             >
-                <SafeAreaView edges={['top']} style={{ flex: 1 }}>
+                <SafeAreaView edges={['top']} style={styles.safeAreaContent}>
                     <View style={styles.headerContent}>
                         <View style={styles.headerTop}>
-                            <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-                                <Ionicons name="arrow-back" size={24} color="#8B5CF6" />
+                            <TouchableOpacity
+                                onPress={() => navigation.goBack()}
+                                style={styles.backButton}
+                                activeOpacity={0.7}
+                            >
+                                <MaterialIcons name="chevron-left" size={28} color={COLORS.WHITE} />
                             </TouchableOpacity>
                         </View>
-                        <Text style={styles.headerTitle}>Pick your interests</Text>
+                        <View style={styles.headerIconWrapper}>
+                            <MaterialIcons name="favorite" size={32} color={COLORS.WHITE} />
+                        </View>
+                        <Text style={styles.headerTitle}>Pick Your Interests</Text>
                         <Text style={styles.headerSubtitle}>
-                            Select topics you want to see more of.
+                            Select topics you want to see more of. You can change this later.
                         </Text>
                     </View>
                 </SafeAreaView>
@@ -123,143 +259,96 @@ export default function InterestSelectionScreen() {
                 <ScrollView
                     contentContainerStyle={styles.scrollContent}
                     showsVerticalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
                 >
                     {fetching ? (
-                        <View style={{ padding: 40, alignItems: 'center' }}>
-                            <ActivityIndicator size="large" color="#8B5CF6" />
-                            <Text style={{ marginTop: 10, color: '#64748B' }}>Loading topics...</Text>
+                        <View style={styles.loadingContainer}>
+                            <ActivityIndicator size="large" color={COLORS.PRIMARY} />
+                            <Text style={styles.loadingText}>Loading topics...</Text>
+                        </View>
+                    ) : error ? (
+                        <View style={styles.errorContainer}>
+                            <MaterialIcons name="error-outline" size={48} color={COLORS.ERROR} />
+                            <Text style={styles.errorText}>{error}</Text>
+                            <TouchableOpacity
+                                style={styles.retryButton}
+                                onPress={fetchCategories}
+                                activeOpacity={0.7}
+                            >
+                                <Text style={styles.retryButtonText}>Try Again</Text>
+                            </TouchableOpacity>
+                        </View>
+                    ) : !hasCategories ? (
+                        <View style={styles.emptyContainer}>
+                            <MaterialIcons name="inbox" size={48} color={COLORS.TEXT_MUTED} />
+                            <Text style={styles.emptyText}>No categories available</Text>
+                            <Text style={styles.emptySubtext}>
+                                Please check back later or contact support.
+                            </Text>
                         </View>
                     ) : (
                         <View style={styles.contentContainer}>
-                            {/* Store Categories Section */}
-                            {categories.some(c => c.type === 'store') && (
-                                <View style={styles.section}>
-                                    <Text style={styles.sectionTitle}>Store Interests</Text>
-                                    <View style={styles.grid}>
-                                        {categories.filter(c => c.type === 'store').map((category) => (
-                                            <TouchableOpacity
-                                                key={category._id}
-                                                style={[
-                                                    styles.card,
-                                                    selectedInterests.includes(category.name) && styles.selectedCard
-                                                ]}
-                                                onPress={() => toggleInterest(category.name)}
-                                                activeOpacity={0.7}
-                                            >
-                                                <View style={[
-                                                    styles.iconContainer,
-                                                    selectedInterests.includes(category.name) && styles.selectedIconContainer
-                                                ]}>
-                                                    {category.image ? (
-                                                        <Image
-                                                            source={{ uri: category.image }}
-                                                            style={[
-                                                                styles.categoryImage,
-                                                                selectedInterests.includes(category.name) && { tintColor: '#FFFFFF' }
-                                                            ]}
-                                                        />
-                                                    ) : (
-                                                        <Ionicons
-                                                            name="pricetag" // Default icon if no image
-                                                            size={24}
-                                                            color={selectedInterests.includes(category.name) ? '#FFF' : '#8B5CF6'}
-                                                        />
-                                                    )}
-                                                </View>
-                                                <Text style={[
-                                                    styles.cardText,
-                                                    selectedInterests.includes(category.name) && styles.selectedCardText
-                                                ]} numberOfLines={1}>
-                                                    {category.name}
-                                                </Text>
-
-                                                {selectedInterests.includes(category.name) && (
-                                                    <View style={styles.checkBadge}>
-                                                        <Ionicons name="checkmark" size={12} color="#FFF" />
-                                                    </View>
-                                                )}
-                                            </TouchableOpacity>
-                                        ))}
-                                    </View>
-                                </View>
-                            )}
-
-                            {/* Product Categories Section */}
-                            {categories.some(c => c.type !== 'store') && (
-                                <View style={styles.section}>
-                                    <Text style={styles.sectionTitle}>Product Interests</Text>
-                                    <View style={styles.grid}>
-                                        {categories.filter(c => c.type !== 'store').map((category) => (
-                                            <TouchableOpacity
-                                                key={category._id}
-                                                style={[
-                                                    styles.card,
-                                                    selectedInterests.includes(category.name) && styles.selectedCard
-                                                ]}
-                                                onPress={() => toggleInterest(category.name)}
-                                                activeOpacity={0.7}
-                                            >
-                                                <View style={[
-                                                    styles.iconContainer,
-                                                    selectedInterests.includes(category.name) && styles.selectedIconContainer
-                                                ]}>
-                                                    {category.image ? (
-                                                        <Image
-                                                            source={{ uri: category.image }}
-                                                            style={[
-                                                                styles.categoryImage,
-                                                                selectedInterests.includes(category.name) && { tintColor: '#FFFFFF' }
-                                                            ]}
-                                                        />
-                                                    ) : (
-                                                        <Ionicons
-                                                            name="pricetag" // Default icon if no image
-                                                            size={24}
-                                                            color={selectedInterests.includes(category.name) ? '#FFF' : '#8B5CF6'}
-                                                        />
-                                                    )}
-                                                </View>
-                                                <Text style={[
-                                                    styles.cardText,
-                                                    selectedInterests.includes(category.name) && styles.selectedCardText
-                                                ]} numberOfLines={1}>
-                                                    {category.name}
-                                                </Text>
-
-                                                {selectedInterests.includes(category.name) && (
-                                                    <View style={styles.checkBadge}>
-                                                        <Ionicons name="checkmark" size={12} color="#FFF" />
-                                                    </View>
-                                                )}
-                                            </TouchableOpacity>
-                                        ))}
-                                    </View>
-                                </View>
-                            )}
+                            <View style={styles.firstSection}>
+                                <InterestSection
+                                    title="Store Interests"
+                                    icon="store"
+                                    categories={storeCategories}
+                                    selectedInterests={selectedInterests}
+                                    onToggleInterest={toggleInterest}
+                                />
+                            </View>
+                            <View style={styles.secondSection}>
+                                <InterestSection
+                                    title="Product Interests"
+                                    icon="shopping-bag"
+                                    categories={productCategories}
+                                    selectedInterests={selectedInterests}
+                                    onToggleInterest={toggleInterest}
+                                />
+                            </View>
                         </View>
                     )}
                 </ScrollView>
 
-                <View style={styles.footer}>
+                <SafeAreaView edges={['bottom']} style={styles.footer}>
                     <TouchableOpacity
-                        style={[styles.primaryButton, loading && styles.buttonDisabled]}
+                        style={[styles.primaryButton, (loading || selectedInterests.length === 0) && styles.buttonDisabled]}
                         onPress={handleContinue}
-                        disabled={loading}
+                        disabled={loading || selectedInterests.length === 0}
+                        activeOpacity={0.85}
                     >
                         <LinearGradient
-                            colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+                            colors={
+                                selectedInterests.length > 0
+                                    ? [COLORS.PRIMARY, COLORS.PRIMARY_LIGHT]
+                                    : [COLORS.DISABLED, COLORS.DISABLED_DARK]
+                            }
                             start={{ x: 0, y: 0 }}
                             end={{ x: 1, y: 0 }}
                             style={styles.gradientButton}
                         >
                             {loading ? (
-                                <ActivityIndicator color="#FFF" />
+                                <ActivityIndicator color={COLORS.WHITE} />
                             ) : (
-                                <Text style={styles.primaryButtonText}>Continue</Text>
+                                <>
+                                    <Text style={styles.primaryButtonText}>
+                                        {selectedInterests.length > 0
+                                            ? `Continue (${selectedInterests.length})`
+                                            : 'Select at least one interest'}
+                                    </Text>
+                                    {selectedInterests.length > 0 && (
+                                        <MaterialIcons
+                                            name="arrow-forward"
+                                            size={22}
+                                            color={COLORS.WHITE}
+                                            style={styles.buttonIcon}
+                                        />
+                                    )}
+                                </>
                             )}
                         </LinearGradient>
                     </TouchableOpacity>
-                </View>
+                </SafeAreaView>
             </View>
         </View>
     );
@@ -268,171 +357,301 @@ export default function InterestSelectionScreen() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#F8FAFC',
+        backgroundColor: COLORS.BACKGROUND,
     },
     header: {
-        height: 180,
-        borderBottomLeftRadius: 30,
-        borderBottomRightRadius: 30,
-        paddingHorizontal: 24,
+        minHeight: 240,
+        borderBottomLeftRadius: 32,
+        borderBottomRightRadius: 32,
+        paddingBottom: SPACING.XL * 2,
+    },
+    safeAreaContent: {
+        flex: 1,
+        paddingHorizontal: SPACING.XL,
+        paddingTop: SPACING.SM,
     },
     headerContent: {
         flex: 1,
-        paddingBottom: 20,
+        justifyContent: 'center',
     },
     headerTop: {
         flexDirection: 'row',
-        marginBottom: 10,
+        marginBottom: SPACING.MD,
     },
     backButton: {
         width: 40,
         height: 40,
         borderRadius: 20,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: 'rgba(255, 255, 255, 0.2)',
         justifyContent: 'center',
         alignItems: 'center',
-        shadowColor: "#000",
+        shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.1,
         shadowRadius: 4,
         elevation: 3,
     },
+    headerIconWrapper: {
+        width: 64,
+        height: 64,
+        borderRadius: 32,
+        backgroundColor: 'rgba(255, 255, 255, 0.2)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: SPACING.MD,
+        alignSelf: 'center',
+    },
     headerTitle: {
-        fontSize: 30,
+        fontSize: 32,
         fontWeight: '800',
-        color: '#FFFFFF',
-        marginBottom: 6,
+        color: COLORS.WHITE,
+        marginBottom: SPACING.SM,
+        marginTop: SPACING.XS,
+        textAlign: 'center',
+        letterSpacing: -0.5,
     },
     headerSubtitle: {
-        fontSize: 16,
-        color: 'rgba(255,255,255,0.9)',
+        fontSize: 15,
+        color: 'rgba(255, 255, 255, 0.95)',
+        textAlign: 'center',
+        lineHeight: 22,
+        paddingHorizontal: SPACING.MD,
+        marginBottom: SPACING.XL,
     },
     mainContainer: {
         flex: 1,
-        marginTop: -30,
-        marginHorizontal: 16,
-        backgroundColor: '#FFFFFF',
-        borderRadius: 24,
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.05,
-        shadowRadius: 10,
-        elevation: 5,
-        marginBottom: 20,
+        marginTop: SPACING.XL,
+        marginHorizontal: SPACING.LG,
+        backgroundColor: COLORS.BACKGROUND,
+        borderRadius: 28,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.08,
+        shadowRadius: 16,
+        elevation: 8,
         overflow: 'hidden',
     },
     scrollContent: {
-        padding: 20,
-        paddingBottom: 100, // Space for footer
+        padding: SPACING.XL,
+        paddingBottom: 240,
+    },
+    loadingContainer: {
+        padding: 60,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    loadingText: {
+        marginTop: SPACING.MD,
+        color: COLORS.TEXT_MUTED,
+        fontSize: 15,
+        fontWeight: '500',
+    },
+    errorContainer: {
+        padding: SPACING.XXL * 2,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    errorText: {
+        marginTop: SPACING.MD,
+        marginBottom: SPACING.LG,
+        color: COLORS.ERROR,
+        fontSize: 16,
+        fontWeight: '600',
+        textAlign: 'center',
+    },
+    retryButton: {
+        paddingHorizontal: SPACING.XL,
+        paddingVertical: SPACING.MD,
+        backgroundColor: COLORS.PRIMARY,
+        borderRadius: 12,
+        marginTop: SPACING.MD,
+    },
+    retryButtonText: {
+        color: COLORS.WHITE,
+        fontSize: 16,
+        fontWeight: '600',
+    },
+    emptyContainer: {
+        padding: SPACING.XXL * 2,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    emptyText: {
+        marginTop: SPACING.MD,
+        color: COLORS.TEXT_PRIMARY,
+        fontSize: 18,
+        fontWeight: '600',
+        textAlign: 'center',
+    },
+    emptySubtext: {
+        marginTop: SPACING.SM,
+        color: COLORS.TEXT_MUTED,
+        fontSize: 14,
+        textAlign: 'center',
+        lineHeight: 20,
     },
     contentContainer: {
         flex: 1,
     },
     section: {
-        marginBottom: 24,
+        marginBottom: SPACING.SM,
+    },
+    firstSection: {
+        marginTop: SPACING.MD,
+        marginBottom: SPACING.XS,
+    },
+    secondSection: {
+        marginTop: 0,
+        marginBottom: SPACING.XXL,
+    },
+    sectionHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginBottom: SPACING.LG,
+    },
+    sectionIcon: {
+        marginRight: SPACING.SM,
     },
     sectionTitle: {
-        fontSize: 18,
+        fontSize: 20,
         fontWeight: '700',
-        color: '#1E293B',
-        marginBottom: 16,
-        marginLeft: 4,
+        color: COLORS.TEXT_PRIMARY,
+        letterSpacing: -0.3,
     },
     grid: {
         flexDirection: 'row',
         flexWrap: 'wrap',
         justifyContent: 'space-between',
-        gap: 12,
     },
     card: {
         width: '47%',
-        backgroundColor: '#F8FAFC',
-        borderRadius: 20,
-        padding: 16,
-        marginBottom: 0, // Handled by gap
+        backgroundColor: COLORS.BACKGROUND_LIGHT,
+        borderRadius: 24,
+        padding: 18,
+        marginBottom: SPACING.MD,
         alignItems: 'center',
-        borderWidth: 1.5,
-        borderColor: '#E2E8F0',
+        borderWidth: 2,
+        borderColor: COLORS.BORDER,
         position: 'relative',
-    },
-    selectedCard: {
-        borderColor: '#8B5CF6',
-        backgroundColor: '#F3E8FF',
-    },
-    iconContainer: {
-        width: 50,
-        height: 50,
-        borderRadius: 25,
-        backgroundColor: '#FFFFFF',
-        justifyContent: 'center',
-        alignItems: 'center',
-        marginBottom: 12,
-        shadowColor: "#000",
+        shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
+        shadowOpacity: 0.04,
         shadowRadius: 4,
         elevation: 2,
+        minHeight: 140,
+    },
+    selectedCard: {
+        borderColor: COLORS.PRIMARY,
+        backgroundColor: COLORS.PRIMARY_BG,
+        shadowColor: COLORS.PRIMARY,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.15,
+        shadowRadius: 8,
+        elevation: 6,
+    },
+    iconContainer: {
+        width: 56,
+        height: 56,
+        borderRadius: 28,
+        backgroundColor: COLORS.WHITE,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: SPACING.SM,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.06,
+        shadowRadius: 6,
+        elevation: 3,
+        borderWidth: 1,
+        borderColor: COLORS.BORDER_LIGHT,
     },
     selectedIconContainer: {
-        backgroundColor: '#8B5CF6',
+        backgroundColor: COLORS.PRIMARY,
+        borderColor: COLORS.PRIMARY,
+        shadowColor: COLORS.PRIMARY,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.3,
+        shadowRadius: 8,
+        elevation: 6,
     },
     categoryImage: {
-        width: 24,
-        height: 24,
+        width: 28,
+        height: 28,
         resizeMode: 'contain',
     },
+    selectedCategoryImage: {
+        tintColor: COLORS.WHITE,
+    },
     cardText: {
-        fontSize: 15,
+        fontSize: 14,
         fontWeight: '600',
-        color: '#475569',
+        color: COLORS.TEXT_SECONDARY,
         textAlign: 'center',
+        lineHeight: 20,
+        width: '100%',
     },
     selectedCardText: {
-        color: '#7C3AED',
+        color: COLORS.PRIMARY,
         fontWeight: '700',
     },
     checkBadge: {
         position: 'absolute',
-        top: 10,
-        right: 10,
-        width: 20,
-        height: 20,
-        borderRadius: 10,
-        backgroundColor: '#8B5CF6',
+        top: 12,
+        right: 12,
+        width: 24,
+        height: 24,
+        borderRadius: 12,
+        backgroundColor: COLORS.PRIMARY,
         justifyContent: 'center',
         alignItems: 'center',
+        shadowColor: COLORS.PRIMARY,
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.4,
+        shadowRadius: 4,
+        elevation: 4,
     },
     footer: {
         position: 'absolute',
         bottom: 0,
         left: 0,
         right: 0,
-        padding: 20,
-        backgroundColor: '#FFFFFF',
+        paddingHorizontal: SPACING.LG,
+        paddingTop: SPACING.MD,
+        paddingBottom: SPACING.XL,
+        backgroundColor: COLORS.BACKGROUND,
         borderTopWidth: 1,
-        borderTopColor: '#F1F5F9',
+        borderTopColor: COLORS.BORDER_LIGHT,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: -2 },
+        shadowOpacity: 0.05,
+        shadowRadius: 8,
+        elevation: 8,
     },
     primaryButton: {
-        borderRadius: 16,
+        borderRadius: 30,
         overflow: 'hidden',
-        shadowColor: "#8B5CF6",
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 10,
-        elevation: 5,
+        shadowColor: COLORS.PRIMARY,
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.4,
+        shadowRadius: 12,
+        elevation: 10,
     },
     buttonDisabled: {
-        opacity: 0.7,
+        opacity: 0.6,
     },
     gradientButton: {
         paddingVertical: 18,
+        flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
     },
     primaryButtonText: {
-        color: '#FFFFFF',
-        fontSize: 18,
-        fontWeight: 'bold',
+        color: COLORS.WHITE,
+        fontSize: 17,
+        fontWeight: '700',
         letterSpacing: 0.5,
+    },
+    buttonIcon: {
+        marginLeft: SPACING.XS,
     },
 });

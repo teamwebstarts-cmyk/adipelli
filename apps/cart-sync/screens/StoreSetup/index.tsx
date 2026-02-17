@@ -41,7 +41,7 @@ import {styles} from "./styles"
 import { storeService, uploadService, userService, categoryService } from "../../services";
 import { useAuth } from "../../hooks/useAuth";
 import { useEffect } from "react";
-import { pickImage, pickMultipleImages, pickDocument, validateFileSize } from "../../utils/imagePickerHelper";
+import { pickPhotoForStore, pickDocument, validateFileSize } from "../../utils/imagePickerHelper";
 import { getCurrentLocation, reverseGeocode, reverseGeocodeStructured } from "../../utils/locationHelper";
 import MapView, { Marker, PROVIDER_GOOGLE, PROVIDER_DEFAULT } from "react-native-maps";
 import { LocationPicker } from "../../components/LocationPicker";
@@ -316,8 +316,8 @@ const StoreSetupWizard = () => {
       await AsyncStorage.setItem(STORE_SETUP_STEP_KEY, currentStep.toString());
       
       if (type === "photo") {
-        // Pick and upload photo
-        const file = await pickImage();
+        // Pick and upload photo (DocumentPicker for gallery so it works on Android & iOS)
+        const file = await pickPhotoForStore();
         if (!file) {
           // User cancelled - don't do anything, just return
           setUploadingType(null);

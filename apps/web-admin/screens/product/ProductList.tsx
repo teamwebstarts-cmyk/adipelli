@@ -25,6 +25,7 @@ const ProductList: React.FC = () => {
     const [searchTerm, setSearchTerm] = useState('');
     const [filterCategory, setFilterCategory] = useState<string>('ALL');
     const [showDeleteConfirm, setShowDeleteConfirm] = useState<string | null>(null);
+    const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false);
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
     const [pageSize, setPageSize] = useState(10);
     const [currentPage, setCurrentPage] = useState(1);
@@ -67,6 +68,20 @@ const ProductList: React.FC = () => {
         } catch (err) {
             console.error("Delete failed", err);
             toast.error("Failed to delete product");
+        }
+    };
+
+    const handleBulkDelete = async () => {
+        if (selectedIds.length === 0) return;
+        try {
+            await Promise.all(selectedIds.map(id => productService.remove(id)));
+            await fetchData();
+            setSelectedIds([]);
+            setShowBulkDeleteConfirm(false);
+            toast.success(`${selectedIds.length} product(s) deleted successfully`);
+        } catch (err) {
+            console.error("Bulk delete failed", err);
+            toast.error("Failed to delete some products");
         }
     };
 
@@ -234,6 +249,7 @@ const ProductList: React.FC = () => {
                     <div className={styles.selectionBar}>
                         <span className={styles.selectionCount}>{selectedIds.length} selected</span>
                         <Button variant="ghost" size="sm" onClick={() => setSelectedIds([])}>Clear selection</Button>
+                        <Button variant="outline" size="sm" style={{ color: '#dc2626', borderColor: '#fecaca' }} icon={<Trash2 size={14} />} onClick={() => setShowBulkDeleteConfirm(true)}>Delete selected</Button>
                     </div>
                 )}
                 <Table
@@ -269,6 +285,21 @@ const ProductList: React.FC = () => {
                     <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
                         <Button variant="ghost" onClick={() => setShowDeleteConfirm(null)}>Cancel</Button>
                         <Button variant="primary" style={{ background: '#ef4444', borderColor: '#ef4444' }} onClick={handleDelete}>Delete</Button>
+                    </div>
+                </div>
+            </Modal>
+
+            <Modal
+                isOpen={showBulkDeleteConfirm}
+                onClose={() => setShowBulkDeleteConfirm(false)}
+                title="Delete selected products"
+                size="sm"
+            >
+                <div style={{ padding: '0 0 10px 0' }}>
+                    <p style={{ fontSize: '14px', color: '#4b5563', marginBottom: '20px' }}>Are you sure you want to delete {selectedIds.length} product(s)? This action cannot be undone.</p>
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                        <Button variant="ghost" onClick={() => setShowBulkDeleteConfirm(false)}>Cancel</Button>
+                        <Button variant="primary" style={{ background: '#ef4444', borderColor: '#ef4444' }} onClick={handleBulkDelete}>Delete all</Button>
                     </div>
                 </div>
             </Modal>

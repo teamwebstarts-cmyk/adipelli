@@ -22,6 +22,7 @@ const CategoryList: React.FC = () => {
     const [pageSize, setPageSize] = useState(10);
     const [currentPage, setCurrentPage] = useState(1);
     const [showDeleteConfirm, setShowDeleteConfirm] = useState<string | null>(null);
+    const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false);
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
     useEffect(() => {
@@ -44,11 +45,22 @@ const CategoryList: React.FC = () => {
         if (!showDeleteConfirm) return;
         try {
             await categoryService.remove(showDeleteConfirm);
-            // Remove from local state immediately
             setCategories(prev => prev.filter(c => (c._id || (c as any).id) !== showDeleteConfirm));
             setShowDeleteConfirm(null);
         } catch (error) {
             console.error("Failed to delete category", error);
+        }
+    };
+
+    const handleBulkDelete = async () => {
+        if (selectedIds.length === 0) return;
+        try {
+            await Promise.all(selectedIds.map(id => categoryService.remove(id)));
+            await fetchCategories();
+            setSelectedIds([]);
+            setShowBulkDeleteConfirm(false);
+        } catch (error) {
+            console.error("Failed to delete categories", error);
         }
     };
 
@@ -161,6 +173,7 @@ const CategoryList: React.FC = () => {
                     <div className={styles.selectionBar}>
                         <span className={styles.selectionCount}>{selectedIds.length} selected</span>
                         <Button variant="ghost" size="sm" onClick={() => setSelectedIds([])}>Clear selection</Button>
+                        <Button variant="outline" size="sm" style={{ color: '#dc2626', borderColor: '#fecaca' }} icon={<Trash2 size={14} />} onClick={() => setShowBulkDeleteConfirm(true)}>Delete selected</Button>
                     </div>
                 )}
                 <Table
@@ -196,6 +209,23 @@ const CategoryList: React.FC = () => {
                     <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
                         <Button variant="ghost" onClick={() => setShowDeleteConfirm(null)}>Cancel</Button>
                         <Button variant="primary" style={{ background: '#ef4444', borderColor: '#ef4444' }} onClick={handleDelete}>Delete</Button>
+                    </div>
+                </div>
+            </Modal>
+
+            <Modal
+                isOpen={showBulkDeleteConfirm}
+                onClose={() => setShowBulkDeleteConfirm(false)}
+                title="Delete selected categories"
+                size="sm"
+            >
+                <div>
+                    <p style={{ fontSize: '14px', color: '#4b5563', marginBottom: '20px' }}>
+                        Are you sure you want to delete {selectedIds.length} category(ies)? This action cannot be undone.
+                    </p>
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                        <Button variant="ghost" onClick={() => setShowBulkDeleteConfirm(false)}>Cancel</Button>
+                        <Button variant="primary" style={{ background: '#ef4444', borderColor: '#ef4444' }} onClick={handleBulkDelete}>Delete all</Button>
                     </div>
                 </div>
             </Modal>

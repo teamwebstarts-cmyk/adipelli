@@ -212,7 +212,7 @@ const ProfileScreen = () => {
     setIsSendingOtp(true);
     setOtpError('');
     try {
-      await userService.sendVerificationCode(user.email);
+      await userService.sendVerificationCodeForDeletion();
       setCountdown(60);
     } catch (error: any) {
       const msg = error?.response?.data?.message || error?.message || 'Failed to send verification code.';
@@ -305,7 +305,7 @@ const ProfileScreen = () => {
     setCountdown(0);
     setShowOtpModal(true);
     setIsSendingOtp(true);
-    userService.sendVerificationCode(user.email).then(() => setCountdown(60)).catch((error: any) => {
+    userService.sendVerificationCodeForDeletion().then(() => setCountdown(60)).catch((error: any) => {
       const msg = error?.response?.data?.message || error?.message || 'Failed to send verification code.';
       setOtpError(msg);
       setAlertConfig({ visible: true, title: 'Error', message: msg, type: 'error', onClose: () => setAlertConfig((p) => ({ ...p, visible: false })) });

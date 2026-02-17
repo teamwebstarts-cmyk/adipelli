@@ -6,6 +6,7 @@ import { json } from "../../middleware/src/middlewareFactory";
 import { AuthType, IUser, UserRole } from "@adipeli/shared-types/src/user";
 import { removeAllUserSessions } from "../../auth/src/sessionManager";
 import { otpManager } from "./helper/otpManager";
+import { sendVerificationCodeForDeletion } from "./emailVerification";
 import { Types } from "mongoose";
 const crypt = new Crypt();
 const router = express.Router();
@@ -603,6 +604,7 @@ router.get("/:id", json(get));
 router.put("/:id", json(update));
 router.put("/:id/password", json(updatePassword));
 router.post("/reset-password", json(resetPassword));
+router.post("/send-verification-code-for-deletion", json(sendVerificationCodeForDeletion));
 router.delete("/:id", json(remove));
 
 // Recent Locations Routes

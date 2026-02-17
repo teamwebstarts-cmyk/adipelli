@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Card } from '../../components/common/Card';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
@@ -34,12 +34,19 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
     const [icon, setIcon] = useState(initialValues.icon);
     const [gradient, setGradient] = useState(initialValues.bgGradient);
 
-    // Only update state if initialValues changes drastically or on mount
+    // Track last type we synced from initialValues so we don't overwrite user's selection on re-renders
+    const lastInitialTypeRef = useRef<CategoryType>(initialValues.type || 'products');
+
+    // Only update state when initialValues actually change (e.g. when editing and data loads), not on every re-render
     useEffect(() => {
         if (initialValues.name !== name && !name) setName(initialValues.name);
-        if (initialValues.type !== type) setType(initialValues.type || 'products');
         if (initialValues.icon !== icon && !icon) setIcon(initialValues.icon);
         if (initialValues.bgGradient !== gradient && !gradient) setGradient(initialValues.bgGradient);
+        // Only sync type when parent passed a different type (e.g. edit form loaded) — avoids resetting user's "Store" choice on add
+        if (initialValues.type !== lastInitialTypeRef.current) {
+            lastInitialTypeRef.current = (initialValues.type || 'products') as CategoryType;
+            setType(lastInitialTypeRef.current);
+        }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [initialValues]);
 

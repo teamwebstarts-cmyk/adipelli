@@ -233,24 +233,57 @@ export const uploadToGCS = async (
 
 /**
  * Delete file from Google Cloud Storage
- * @param fileUrl - Public URL of the file
+ * @param fileUrl - Public or signed URL of the file (e.g. from upload)
  */
 export const deleteFromGCS = async (fileUrl: string): Promise<void> => {
   try {
-    // Extract filename from URL
-    const urlParts = fileUrl.split(`${bucketName}/`);
-    if (urlParts.length < 2) {
+    if (!fileUrl || typeof fileUrl !== 'string') {
       throw new Error('Invalid file URL');
     }
 
-    const filename = urlParts[1];
-    const file = bucket.file(filename);
+    // Extract object path from URL (handles both public and signed URLs)
+    // Signed URLs: https://storage.googleapis.com/BUCKET/path/to/file?X-Goog-...
+    // Public URLs: https://storage.googleapis.com/BUCKET/path/to/file
+    const urlParts = fileUrl.split(`${bucketName}/`);
+    if (urlParts.length < 2) {
+      throw new Error(`Invalid file URL: must contain bucket name '${bucketName}'`);
+    }
+
+    // Get path after bucket; signed URLs have query params that must be stripped
+    let objectName = urlParts[1].trim();
+    const queryIndex = objectName.indexOf('?');
+    if (queryIndex !== -1) {
+      objectName = objectName.substring(0, queryIndex);
+    }
+    // Decode in case path had encoded characters
+    try {
+      objectName = decodeURIComponent(objectName);
+    } catch {
+      // keep as-is if decode fails
+    }
+
+    if (!objectName) {
+      throw new Error('Could not extract object name from file URL');
+    }
+
+    const file = bucket.file(objectName);
+
+    const [exists] = await file.exists();
+    if (!exists) {
+      console.log(`File ${objectName} already deleted or not found in GCS - treating as success`);
+      return;
+    }
 
     await file.delete();
-    console.log(`File ${filename} deleted successfully`);
-  } catch (err) {
+    console.log(`File ${objectName} deleted successfully`);
+  } catch (err: any) {
+    // 404 from GCS means file already gone - treat as success so remove document doesn't fail
+    if (err?.code === 404 || err?.message?.includes('No such object')) {
+      console.log('File not found in GCS (already deleted) - treating as success');
+      return;
+    }
     console.error('Error deleting file from GCS:', err);
-    throw new Error('Failed to delete file from cloud storage');
+    throw new Error(`Failed to delete file from cloud storage: ${err?.message || err}`);
   }
 };
 

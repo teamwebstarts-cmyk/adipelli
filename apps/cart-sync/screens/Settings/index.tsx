@@ -458,7 +458,7 @@ const SettingsScreen = () => {
     setIsSendingOtp(true);
     setOtpError('');
     try {
-      await userService.sendVerificationCode(user.email);
+      await userService.sendVerificationCodeForDeletion();
       setCountdown(60); // 60 seconds countdown
       Alert.alert(
         'OTP Sent',
@@ -624,7 +624,7 @@ const SettingsScreen = () => {
     // Automatically send OTP when modal opens
     setIsSendingOtp(true);
     try {
-      await userService.sendVerificationCode(user.email);
+      await userService.sendVerificationCodeForDeletion();
       setCountdown(60);
     } catch (error: any) {
       const errorMessage =

@@ -29,9 +29,14 @@ export class User {
     return await apiWithAuth.delete(`${this.mountPath}/${id}`) as { message: string; deleted: any };
   }
 
-  // Email verification methods (public endpoints)
+  // Email verification methods (public endpoints - for sign-up)
   async sendVerificationCode(email: string): Promise<{ message: string; email: string; expiresIn: number }> {
     return await apiWithoutAuth.post(`${this.mountPath}/send-verification-code`, { email });
+  }
+
+  /** Send OTP to the current user's email (authenticated). Use for account deletion, not sign-up. */
+  async sendVerificationCodeForDeletion(): Promise<{ message: string; email: string; expiresIn: number }> {
+    return await apiWithAuth.post(`${this.mountPath}/send-verification-code-for-deletion`, {});
   }
 
   async verifyEmail(email: string, otp: string): Promise<{ message: string; email: string; verified: boolean }> {

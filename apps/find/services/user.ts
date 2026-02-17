@@ -21,11 +21,16 @@ export class User {
     return await apiWithAuth.get(`${this.mountPath}/${id}`) as IUser;
   }
 
-  // Email verification methods (public endpoints)
+  // Email verification methods (public endpoints - for sign-up)
   async sendVerificationCode(email: string): Promise<{ message: string; email: string; expiresIn: number }> {
     const endpoint = `${this.mountPath}/send-verification-code`.replace(/\/+/g, '/'); // Remove double slashes
     console.log("[UserService] Sending verification code to:", endpoint);
     return await apiWithoutAuth.post(endpoint, { email });
+  }
+
+  /** Send OTP to the current user's email (authenticated). Use for account deletion, not sign-up. */
+  async sendVerificationCodeForDeletion(): Promise<{ message: string; email: string; expiresIn: number }> {
+    return await apiWithAuth.post(`${this.mountPath}/send-verification-code-for-deletion`, {});
   }
 
   async verifyEmail(email: string, otp: string): Promise<{ message: string; email: string; verified: boolean }> {
@@ -34,7 +39,7 @@ export class User {
     console.log("[UserService] Verifying email at endpoint:", endpoint);
     console.log("[UserService] Request payload:", { email, otp: otp.substring(0, 2) + '****' }); // Log partial OTP for security
     try {
-      const result = await apiWithoutAuth.post(endpoint, { email, otp });
+      const result = await apiWithoutAuth.post(endpoint, { email, otp }) as { message: string; email: string; verified: boolean };
       console.log("[UserService] Email verification successful");
       return result;
     } catch (error: any) {

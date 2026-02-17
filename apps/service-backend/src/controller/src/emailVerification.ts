@@ -64,6 +64,43 @@ Adipelli Team`;
   };
 };
 
+/** Send OTP to the authenticated user's email (e.g. for account deletion). Does not reject existing users. */
+const sendVerificationCodeForDeletion = async (req: Request) => {
+  const user = (req as any).user;
+  if (!user?.email) {
+    throw new Exception("You must be signed in to request a verification code.", Exception.Type.AuthFailed);
+  }
+
+  const normalizedEmail = String(user.email).toLowerCase().trim();
+
+  const otp = await otpManager.generateOTP(normalizedEmail);
+
+  const subject = "Verify Account Deletion - Adipelli";
+  const emailText = `Your verification code for account deletion is: ${otp}
+
+This code will expire in 5 minutes.
+
+If you didn't request to delete your account, please ignore this email and consider changing your password.
+
+Best regards,
+Adipelli Team`;
+
+  try {
+    await sendEmail(normalizedEmail, subject, emailText);
+  } catch (error: any) {
+    throw new Exception(
+      `Failed to send verification email: ${error.message}`,
+      Exception.Type.InternalError
+    );
+  }
+
+  return {
+    message: "Verification code sent to your email",
+    email: normalizedEmail,
+    expiresIn: 5,
+  };
+};
+
 // Verify OTP and mark email as verified
 const verifyEmail = async (req: Request) => {
   const { email, otp } = req.body;
@@ -93,5 +130,5 @@ const verifyEmail = async (req: Request) => {
 router.post("/send-verification-code", json(sendVerificationCode));
 router.post("/verify-email", json(verifyEmail));
 
-export { router, sendVerificationCode, verifyEmail };
+export { router, sendVerificationCode, sendVerificationCodeForDeletion, verifyEmail };
 

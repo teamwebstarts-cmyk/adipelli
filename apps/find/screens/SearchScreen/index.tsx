@@ -223,10 +223,16 @@ export default function SearchScreen() {
     const loadPopularItems = async (lat: number, lng: number) => {
         try {
             const [stores, prods] = await Promise.all([
-                storeService.getPopularStores({ lat, lng, limit: 10 }),
+                // Use getNearestStores instead of getPopularStores to ensure consistent distance calculation with Dashboard
+                storeService.getNearestStores({ lat, lng, radius: 15000, limit: 10 }),
                 productService.getPopularNearby({ lat, lng, limit: 10 })
             ]);
-            setPopularStores(stores);
+            // Normalize stores to match Dashboard format - ensure distance field is consistent
+            const normalizedStores = stores.map((s: any) => ({
+                ...s,
+                distance: s._distanceText || "Nearby"
+            }));
+            setPopularStores(normalizedStores);
             setPopularProducts(prods);
         } catch (e) {
             console.log("Error loading popular items", e);
@@ -337,6 +343,9 @@ export default function SearchScreen() {
                     // Get product image if available
                     const productImageUrl = isProduct && productId ? historyProductImages[productId] : null;
                     const finalImageUrl = productImageUrl ? (productImageUrl.startsWith('http') || productImageUrl.startsWith('file') ? productImageUrl : resolveImageUrl(productImageUrl)) : null;
+                    // Check if finalImageUrl is actually a valid URL (not a short emoji string)
+                    const isValidImageUrl = isProduct && finalImageUrl && (finalImageUrl.startsWith('http') || finalImageUrl.startsWith('file'));
+                    const isEmojiOrText = isProduct && finalImageUrl && !isValidImageUrl;
 
                     let Icon = Clock;
                     let iconBg = "#F1F5F9";
@@ -362,13 +371,17 @@ export default function SearchScreen() {
                                 onPress={() => handleSelectHistory(item)}
                                 activeOpacity={0.7}
                             >
-                                {isProduct && finalImageUrl ? (
+                                {isValidImageUrl ? (
                                     <View style={styles.historyProductImageContainer}>
                                         <Image 
-                                            source={{ uri: finalImageUrl }} 
+                                            source={{ uri: finalImageUrl! }} 
                                             style={styles.historyProductImage}
                                             resizeMode="contain"
                                         />
+                                    </View>
+                                ) : isEmojiOrText ? (
+                                    <View style={styles.historyProductImageContainer}>
+                                        <Text style={styles.productEmoji}>{finalImageUrl}</Text>
                                     </View>
                                 ) : (
                                     <View style={[styles.iconBox, { backgroundColor: iconBg }]}>
@@ -453,6 +466,10 @@ export default function SearchScreen() {
                         }
                     }
 
+                    // Check if finalImgUrl is actually a valid URL (not a short emoji string)
+                    const isValidImageUrl = finalImgUrl && (finalImgUrl.startsWith('http') || finalImgUrl.startsWith('file'));
+                    const isEmojiOrText = finalImgUrl && !isValidImageUrl;
+
                     const displayName = [p.brand, p.name, p.variant].filter(Boolean).join(" ");
                     
                     // Check if stock information is available (might come from API even if not in type)
@@ -472,13 +489,17 @@ export default function SearchScreen() {
                             onPress={() => handleSelectProduct(p)}
                             activeOpacity={0.7}
                         >
-                            {finalImgUrl ? (
+                            {isValidImageUrl ? (
                                 <View style={styles.productImageContainer}>
                                     <Image 
-                                        source={{ uri: finalImgUrl }} 
+                                        source={{ uri: finalImgUrl! }} 
                                         style={styles.productImage}
                                         resizeMode="contain"
                                     />
+                                </View>
+                            ) : isEmojiOrText ? (
+                                <View style={styles.productImageContainer}>
+                                    <Text style={styles.productEmoji}>{finalImgUrl}</Text>
                                 </View>
                             ) : (
                                 <View style={styles.productImagePlaceholder}>
@@ -531,6 +552,8 @@ export default function SearchScreen() {
                         rawImg = null;
                     }
                     const finalImgUrl = resolveImageUrl(rawImg);
+                    // Check if finalImgUrl is actually a valid URL (not a short emoji string)
+                    const isValidImageUrl = finalImgUrl && (finalImgUrl.startsWith('http') || finalImgUrl.startsWith('file'));
 
                     return (
                         <TouchableOpacity
@@ -539,8 +562,8 @@ export default function SearchScreen() {
                             onPress={() => handleSelectStation(s)}
                             activeOpacity={0.7}
                         >
-                            <View style={[styles.storeIconBox, finalImgUrl && { padding: 0, overflow: 'hidden' }]}>
-                                {finalImgUrl ? (
+                            <View style={[styles.storeIconBox, isValidImageUrl && { padding: 0, overflow: 'hidden' }]}>
+                                {isValidImageUrl ? (
                                     <Image
                                         source={{ uri: finalImgUrl }}
                                         style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
@@ -613,7 +636,8 @@ export default function SearchScreen() {
                         const hasValidImage = finalImgUrl && typeof finalImgUrl === 'string' && (finalImgUrl.startsWith('http') || finalImgUrl.startsWith('file'));
                         const rating = (s as any).rating?.avg || 0;
                         const reviewCount = (s as any).rating?.count || 0;
-                        const distance = (s as any)._distanceText || '';
+                        // Use same distance field as Dashboard for consistency
+                        const distance = (s as any).distance || (s as any)._distanceText || '';
 
                         return (
                             <TouchableOpacity
@@ -721,6 +745,10 @@ export default function SearchScreen() {
                             }
                         }
                         
+                        // Check if finalImgUrl is actually a valid URL (not a short emoji string)
+                        const isValidImageUrl = finalImgUrl && (finalImgUrl.startsWith('http') || finalImgUrl.startsWith('file'));
+                        const isEmojiOrText = finalImgUrl && !isValidImageUrl;
+                        
                         const displayName = [p.brand, p.name, p.variant].filter(Boolean).join(" ") || p.name;
 
                         return (
@@ -732,12 +760,14 @@ export default function SearchScreen() {
                             >
                                 <View style={styles.productImageWrapper}>
                                     <View style={styles.productImageBackground}>
-                                        {finalImgUrl ? (
+                                        {isValidImageUrl ? (
                                             <Image 
-                                                source={{ uri: finalImgUrl }} 
+                                                source={{ uri: finalImgUrl! }} 
                                                 style={styles.trendingProductImage}
                                                 resizeMode="contain"
                                             />
+                                        ) : isEmojiOrText ? (
+                                            <Text style={styles.productEmoji}>{finalImgUrl}</Text>
                                         ) : (
                                         <LinearGradient
                                             colors={["#E0F2FE", "#BAE6FD"]}

@@ -401,14 +401,18 @@ const FavoritesScreen: React.FC = () => {
                     {/* Left Icon Box with Status Dot Overlay */}
                     <View style={styles.iconBoxContainer}>
                         <View style={[styles.iconBox, stationImage && { padding: 0, overflow: 'hidden' }]}>
-                            {stationImage ? (
-                                <Image
-                                    source={{ uri: resolveImageUrl(stationImage) }}
-                                    style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
-                                />
-                            ) : (
-                                <MapPin size={28} color="#7C3AED" strokeWidth={2.5} />
-                            )}
+                            {(() => {
+                                const imageUrl = stationImage ? resolveImageUrl(stationImage) : null;
+                                const isValidImageUrl = imageUrl && (imageUrl.startsWith('http') || imageUrl.startsWith('file'));
+                                return isValidImageUrl ? (
+                                    <Image
+                                        source={{ uri: imageUrl }}
+                                        style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
+                                    />
+                                ) : (
+                                    <MapPin size={28} color="#7C3AED" strokeWidth={2.5} />
+                                );
+                            })()}
                         </View>
                         {/* Status Dot - Green for Open, Red for Closed - Overlay on Icon */}
                         <View style={[

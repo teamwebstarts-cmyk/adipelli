@@ -18,7 +18,8 @@ export const ProductStationCard = ({
     const imageUrl = resolveImageUrl(product?.image);
 
     // Check if image is a URL or emoji/text
-    const isUrl = imageUrl?.startsWith("http") || imageUrl?.startsWith("file");
+    const isValidImageUrl = imageUrl && (imageUrl.startsWith("http") || imageUrl.startsWith("file"));
+    const isEmojiOrText = imageUrl && !isValidImageUrl;
 
     return (
         <TouchableOpacity
@@ -34,8 +35,10 @@ export const ProductStationCard = ({
             <View style={styles.productStationHeader}>
                 <View style={styles.productStationLeft}>
                     <View style={styles.productImageContainer}>
-                        {isUrl && imageUrl ? (
+                        {isValidImageUrl ? (
                             <Image source={{ uri: imageUrl }} style={styles.productImage} />
+                        ) : isEmojiOrText ? (
+                            <Text style={styles.productEmoji}>{imageUrl}</Text>
                         ) : (
                             <Text style={styles.productEmoji}>{product?.image ?? "🛍️"}</Text>
                         )}
@@ -93,13 +96,6 @@ export const ProductStationCard = ({
 
                 <View style={styles.productStationFooter}>
                     <View style={styles.priceStockSection}>
-                        {station.price && (
-                            <Text style={styles.stationPrice}>
-                                {typeof station.price === "number"
-                                    ? `${station.currency || "$"}${station.price}`
-                                    : station.price}
-                            </Text>
-                        )}
                         {(() => {
                             const quantity = Number(station.quantity ?? 0);
                             const thresholdLow = Number(station.thresholdLow ?? 5);

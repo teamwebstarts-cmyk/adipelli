@@ -20,7 +20,6 @@ import {
     CheckCircle2,
     XCircle,
     ArrowRight,
-    Box,
 } from "lucide-react-native";
 import { styles } from "./styles";
 import { searchService, locationService } from "../../services";
@@ -264,18 +263,6 @@ export default function ProductAvailabilityScreen() {
                     contentContainerStyle={styles.scrollContent}
                     showsVerticalScrollIndicator={false}
                 >
-                    {/* Header Section */}
-                    {!loading && (
-                        <View style={styles.headerSection}>
-                            <Text style={styles.itemsHeader}>
-                                {availability.length > 0 
-                                    ? `Available at ${availability.length} ${availability.length === 1 ? 'store' : 'stores'}`
-                                    : 'No stores found'
-                                }
-                            </Text>
-                        </View>
-                    )}
-
                     {loading || !location ? (
                         <>
                             <View style={styles.headerSection}>
@@ -358,12 +345,6 @@ export default function ProductAvailabilityScreen() {
                                             </View>
 
                                             <View style={styles.storeMeta}>
-                                                {storeStock > 0 && (
-                                                    <View style={styles.metaBadge}>
-                                                        <Box size={14} color="#0284C7" />
-                                                        <Text style={styles.metaBadgeText}>{storeStock} units</Text>
-                                                    </View>
-                                                )}
                                                 {store.distance && (
                                                     <View style={styles.metaBadge}>
                                                         <MapPin size={14} color="#64748B" />

@@ -23,6 +23,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import { Header } from "../../components/Header";
+import StandaloneBottomBar from "../../components/StandaloneBottomBar";
 
 const { width } = Dimensions.get("window");
 import {
@@ -189,12 +190,13 @@ const StationProfile: React.FC = () => {
 
             // Use shared utility function for consistent stock status calculation
             const thresholdLow = Number(p.thresholdLow ?? 5);
-            const stockInfo = calculateStockStatus(quantity, thresholdLow, p.status);
+            // Always calculate from quantity, ignore status field for consistency
+            const stockInfo = calculateStockStatus(quantity, thresholdLow, null);
 
             const id = String(productObj?._id ?? p.productId ?? `${Date.now()}-${idx}`);
 
             return {
-              id, name, category, image: imageUrl, stock: quantity, status: stockInfo.status, statusLabel: stockInfo.label, stockInfo
+              id, name, category, image: imageUrl, stock: quantity, status: stockInfo.status, statusLabel: stockInfo.label, stockInfo, thresholdLow
             };
           });
         } catch (e) { console.log("Inventory fetch error", e); }
@@ -472,24 +474,6 @@ const StationProfile: React.FC = () => {
 
   const renderHeader = () => (
     <>
-      <Header
-        title={stationData?.name || "Store Details"}
-        icon={Store}
-        rightElement={
-          <TouchableOpacity
-            style={styles.headerLikeButton}
-            onPress={handleLike}
-            activeOpacity={0.7}
-          >
-            <Ionicons
-              name={isLiked ? "heart" : "heart-outline"}
-              size={22}
-              color={isLiked ? "#EF4444" : "#FFFFFF"}
-            />
-          </TouchableOpacity>
-        }
-      />
-
       {/* 2. HEADER CARD */}
       <View style={styles.headerContainer}>
         {/* Name & Address */}
@@ -659,8 +643,14 @@ const StationProfile: React.FC = () => {
   );
 
   const renderProduct = ({ item }: { item: any }) => {
-    // Use stockInfo if available, otherwise calculate it
-    const stockInfo = item.stockInfo || calculateStockStatus(item.stock ?? 0, 5, item.status);
+    // Use stockInfo if available, otherwise calculate it with the correct threshold
+    const threshold = item.thresholdLow ?? 5;
+    const stockInfo = item.stockInfo || calculateStockStatus(item.stock ?? 0, threshold, item.status);
+
+    // Resolve and validate image URL
+    const imageUrl = item.image ? (resolveImageUrl(item.image) || item.image) : null;
+    const isValidImageUrl = imageUrl && (imageUrl.startsWith('http') || imageUrl.startsWith('file'));
+    const isEmojiOrText = imageUrl && !isValidImageUrl;
 
     return (
       <TouchableOpacity
@@ -669,12 +659,16 @@ const StationProfile: React.FC = () => {
         activeOpacity={0.8}
       >
         <View style={styles.prodImageContainer}>
-          {item.image ? (
+          {isValidImageUrl ? (
             <Image 
-              source={{ uri: resolveImageUrl(item.image) || item.image }} 
+              source={{ uri: imageUrl }} 
               style={styles.prodImage}
               resizeMode="contain"
             />
+          ) : isEmojiOrText ? (
+            <View style={styles.prodImagePlaceholder}>
+              <Text style={{ fontSize: 32 }}>{imageUrl}</Text>
+            </View>
           ) : (
             <View style={styles.prodImagePlaceholder}>
               <View style={styles.prodImagePlaceholderBg}>
@@ -693,19 +687,20 @@ const StationProfile: React.FC = () => {
         </View>
         <View style={styles.prodContent}>
           <Text style={styles.prodTitle} numberOfLines={2}>{item.name}</Text>
-          {item.stock > 0 && (
-            <View style={styles.stockInfo}>
-              <Text style={styles.stockQuantity}>{item.stock} available</Text>
-            </View>
-          )}
         </View>
       </TouchableOpacity>
     );
   };
 
   const renderProductList = ({ item }: { item: any }) => {
-    // Use stockInfo if available, otherwise calculate it
-    const stockInfo = item.stockInfo || calculateStockStatus(item.stock ?? 0, 5, item.status);
+    // Use stockInfo if available, otherwise calculate it with the correct threshold
+    const threshold = item.thresholdLow ?? 5;
+    const stockInfo = item.stockInfo || calculateStockStatus(item.stock ?? 0, threshold, item.status);
+
+    // Resolve and validate image URL
+    const imageUrl = item.image ? (resolveImageUrl(item.image) || item.image) : null;
+    const isValidImageUrl = imageUrl && (imageUrl.startsWith('http') || imageUrl.startsWith('file'));
+    const isEmojiOrText = imageUrl && !isValidImageUrl;
 
     return (
       <TouchableOpacity
@@ -714,10 +709,10 @@ const StationProfile: React.FC = () => {
         activeOpacity={0.8}
       >
         <View style={styles.prodListImageContainer}>
-          {item.image ? (
+          {isValidImageUrl ? (
             <>
               <Image 
-                source={{ uri: resolveImageUrl(item.image) || item.image }} 
+                source={{ uri: imageUrl }} 
                 style={styles.prodListImage}
                 resizeMode="contain"
               />
@@ -726,6 +721,10 @@ const StationProfile: React.FC = () => {
                 style={styles.prodListImageOverlay}
               />
             </>
+          ) : isEmojiOrText ? (
+            <View style={styles.prodListImagePlaceholder}>
+              <Text style={{ fontSize: 28 }}>{imageUrl}</Text>
+            </View>
           ) : (
             <View style={styles.prodListImagePlaceholder}>
               <View style={styles.prodListImagePlaceholderBg}>
@@ -741,9 +740,6 @@ const StationProfile: React.FC = () => {
               <View style={[styles.stockDot, { backgroundColor: stockInfo.color }]} />
               <Text style={[styles.stockLabelInline, { color: stockInfo.color }]}>{stockInfo.label}</Text>
             </View>
-            {item.stock > 0 && (
-              <Text style={styles.stockQuantityInline}>{item.stock} available</Text>
-            )}
           </View>
         </View>
         <View style={styles.prodListArrow}>
@@ -918,6 +914,25 @@ const StationProfile: React.FC = () => {
 
   return (
     <View style={styles.container}>
+      {/* Fixed Header */}
+      <Header
+        title={stationData?.name || "Store Details"}
+        icon={Store}
+        rightElement={
+          <TouchableOpacity
+            style={styles.headerLikeButton}
+            onPress={handleLike}
+            activeOpacity={0.7}
+          >
+            <Ionicons
+              name={isLiked ? "heart" : "heart-outline"}
+              size={22}
+              color={isLiked ? "#EF4444" : "#FFFFFF"}
+            />
+          </TouchableOpacity>
+        }
+      />
+      
       <FlatList
         key={viewMode}
         data={filteredItems}
@@ -1276,6 +1291,9 @@ const StationProfile: React.FC = () => {
           </View>
         </View>
       </Modal>
+      
+      {/* Bottom Navigation Bar */}
+      <StandaloneBottomBar />
     </View>
   );
 };

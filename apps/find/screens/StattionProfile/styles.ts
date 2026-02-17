@@ -441,7 +441,7 @@ export const styles = StyleSheet.create({
   },
 
   productsGrid: {
-    paddingBottom: 40,
+    paddingBottom: 100, // Extra padding for bottom navigation bar
   },
   // Product Cards
   productCard: {

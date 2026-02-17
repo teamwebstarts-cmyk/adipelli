@@ -253,6 +253,10 @@ export const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: "#BAE6FD",
     },
+    productEmoji: {
+        fontSize: 32,
+        textAlign: "center",
+    },
     rowContent: {
         flex: 1,
         gap: 4,

@@ -16,10 +16,11 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Feather, MaterialCommunityIcons, Ionicons } from "@expo/vector-icons";
 import { Package, Store, MapPin, Clock, Box } from "lucide-react-native";
 import { Header } from "../../components/Header";
+import StandaloneBottomBar from "../../components/StandaloneBottomBar";
 import { styles } from "./styles";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { productService, searchService } from "../../services";
-import { resolveImageUrl } from "../../services/utils";
+import { resolveImageUrl, calculateStockStatus } from "../../services/utils";
 
 const { width } = Dimensions.get("window");
 
@@ -95,8 +96,11 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
           return resolved || raw; // Fallback to raw if resolveImageUrl returns undefined
         })
         .filter((url: any): url is string => {
-          // Filter out null, undefined, and empty strings
-          return typeof url === 'string' && url.length > 0;
+          // Filter out null, undefined, empty strings, and short emoji strings that aren't valid URLs
+          if (typeof url !== 'string' || url.length === 0) return false;
+          // If it's a short string (less than 5 chars) and doesn't look like a URL, exclude it
+          if (url.length < 5 && !url.includes('/') && !url.startsWith('http') && !url.startsWith('file')) return false;
+          return true;
         });
     }
     
@@ -144,26 +148,18 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
     if (!chosen) chosen = availability[0];
 
     const quantity = Number(chosen.quantity ?? 0);
+    const thresholdLow = Number(chosen.thresholdLow ?? 5);
     
-    // Use the status directly from the API data (same as what's shown in list views)
-    // Normalize the status to match what's displayed elsewhere
-    let status = chosen.status || "";
-    if (typeof status === "string") {
-      status = status.toUpperCase().trim();
-      if (status.includes("OUT")) status = "OUT_OF_STOCK";
-      else if (status.includes("LOW")) status = "LOW_STOCK";
-      else if (status.includes("IN") || quantity > 0) status = "IN_STOCK";
-      else status = "OUT_OF_STOCK";
-    } else {
-      // Fallback: derive from quantity
-      status = quantity === 0 ? "OUT_OF_STOCK" : quantity <= 5 ? "LOW_STOCK" : "IN_STOCK";
-    }
+    // Use calculateStockStatus for consistent status calculation (same as store details page)
+    // Always calculate from quantity, ignore status field for consistency
+    const stockInfo = calculateStockStatus(quantity, thresholdLow, null);
+    const status = stockInfo.status;
 
     return {
       ...prod,
       stationId: chosen.stationId,
       storeName: chosen.stationName ?? prod.storeName ?? null,
-      inStock: status === "IN_STOCK" || status === "LOW_STOCK",
+      inStock: stockInfo.isInStock,
       stockCount: quantity,
       stockStatus: status, // Use the same status as shown in list views
       price: prod.price,
@@ -552,41 +548,19 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
 
           <Text style={styles.title}>{product.name}</Text>
 
-          {/* Stock Status & Price */}
+          {/* Stock Status */}
           <View style={styles.stockRow}>
             <View style={[styles.stockTag, isOutOfStock && styles.stockTagOut, isLowStock && styles.stockTagLow, { backgroundColor: stockBgColor }]}>
               <View style={[isOutOfStock ? styles.stockDotRed : isLowStock ? styles.stockDotYellow : styles.stockDotGreen, { backgroundColor: stockColor }]} />
               <Text style={[styles.stockTagText, isOutOfStock && styles.stockTagOutText, isLowStock && styles.stockTagLowText, { color: stockColor }]}>
                 {stockLabel}
               </Text>
-              {stockCount > 0 && !isOutOfStock && (
-                <Text style={[isLowStock ? styles.stockCountLow : styles.stockCount, { color: stockColor }]}>
-                  ({stockCount} available)
-                </Text>
-              )}
             </View>
-            {product.price && (
-              <View style={styles.priceContainer}>
-                <Text style={styles.priceText}>{product.currency || 'USD'} {product.price}</Text>
-              </View>
-            )}
           </View>
         </View>
 
         {/* 3. MAIN CONTENT BODY */}
         <View style={styles.mainContent}>
-
-          {/* Store Info (Simplified) */}
-          {product.storeName && (
-            <View style={styles.section}>
-              <View style={styles.storeInfoSimple}>
-                <Store size={18} color="#7C3AED" />
-                <Text style={styles.storeInfoText}>
-                  Available at <Text style={styles.storeNameBold}>{product.storeName}</Text>
-                </Text>
-              </View>
-            </View>
-          )}
 
           {/* Description - COMMENTED OUT */}
           {/* <View style={styles.section}>
@@ -631,7 +605,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
               <Text style={styles.sectionHeader}>Description</Text>
             </View>
             <View style={styles.descriptionCard}>
-              <Text style={styles.descriptionText}>{product.description}</Text>
+              <Text style={styles.descriptionText}>{product.description || STATIC_DESCRIPTION_FALLBACK}</Text>
             </View>
           </View>
 
@@ -661,6 +635,8 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
 
       {/* Sticky Bottom Actions */}
 
+      {/* Bottom Navigation Bar */}
+      <StandaloneBottomBar />
     </View>
   );
 };

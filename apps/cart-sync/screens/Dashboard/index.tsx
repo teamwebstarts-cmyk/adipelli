@@ -1356,26 +1356,6 @@ export default function SellerDashboard() {
         <View style={styles.ultraCompactStatsSection}>
           <View style={styles.ultraCompactGrid}>
             {inventoryStats.map((stat, index) => {
-              // Define gradient colors for each stat type based on index and stats values
-              let gradientColors: [string, string, string];
-              if (index === 0) {
-                // Total Products - Purple gradient
-                gradientColors = ['#F5F3FF', '#EDE9FE', '#DDD6FE'];
-              } else if (index === 1) {
-                // Out of Stock - Red or Green based on value
-                gradientColors = stats.outOfStock > 0 
-                  ? ['#FEF2F2', '#FEE2E2', '#FECACA'] as [string, string, string]
-                  : ['#F0FDF4', '#DCFCE7', '#BBF7D0'] as [string, string, string];
-              } else if (index === 2) {
-                // Low Stock - Amber or Green based on value
-                gradientColors = stats.lowStock > 0
-                  ? ['#FFFBEB', '#FEF3C7', '#FDE68A'] as [string, string, string]
-                  : ['#F0FDF4', '#DCFCE7', '#BBF7D0'] as [string, string, string];
-              } else {
-                // Categories - Pink gradient
-                gradientColors = ['#FDF2F8', '#FCE7F3', '#FBCFE8'];
-              }
-              
               const handleCardPress = () => {
                 const statusFilter = index === 1 ? 'Out of Stock' : index === 2 ? 'Low Stock' : undefined;
                 (navigation as any).navigate('AppTabs', {
@@ -1387,43 +1367,24 @@ export default function SellerDashboard() {
               return (
                 <TouchableOpacity
                   key={index}
-                  activeOpacity={0.8}
+                  activeOpacity={0.7}
                   onPress={handleCardPress}
                   style={[
                     styles.ultraCompactStatCard,
-                    {
-                      borderColor: `${stat.color}20`,
-                      shadowColor: stat.color,
-                    },
                     index % 2 === 0 && styles.ultraCompactStatCardLeft,
                     index % 2 === 1 && styles.ultraCompactStatCardRight,
                     index < 2 && styles.ultraCompactStatCardTop,
                     index >= 2 && styles.ultraCompactStatCardBottom,
                   ]}
                 >
-                  <LinearGradient
-                    colors={gradientColors}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={[
-                      StyleSheet.absoluteFill,
-                      styles.ultraCompactStatCard,
-                      {
-                        borderColor: `${stat.color}20`,
-                        shadowColor: stat.color,
-                        borderRadius: 12,
-                      },
-                    ]}
-                  />
-                  {/* Decorative circle */}
-                  <View style={[styles.statDecorativeCircle, { backgroundColor: `${stat.color}15` }]} />
-                  
                   <View style={styles.ultraCompactStatContent}>
-                    <View style={[styles.ultraCompactIconWrapper, { backgroundColor: stat.lightBg }]}>
-                      <Feather name={stat.icon as any} size={isSmallScreen ? 14 : 16} color={stat.color} strokeWidth={2.5} />
+                    <View style={[styles.ultraCompactIconWrapper, { 
+                      backgroundColor: stat.lightBg,
+                    }]}>
+                      <Feather name={stat.icon as any} size={isSmallScreen ? 18 : 20} color={stat.color} strokeWidth={2.5} />
                     </View>
                     <View style={styles.ultraCompactStatInfo}>
-                      <Text style={[styles.ultraCompactStatNumber, { color: stat.color }]}>{stat.value}</Text>
+                      <Text style={styles.ultraCompactStatNumber}>{stat.value}</Text>
                       <Text style={styles.ultraCompactStatLabel} numberOfLines={1}>{stat.label}</Text>
                     </View>
                   </View>

@@ -249,6 +249,12 @@ export const styles = StyleSheet.create({
     fontWeight: '500',
     letterSpacing: -0.2,
   },
+  searchScanButton: {
+    marginLeft: 8,
+    padding: 6,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   actionRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

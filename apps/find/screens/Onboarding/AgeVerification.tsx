@@ -102,6 +102,21 @@ export default function AgeVerificationScreen() {
             return;
         }
 
+        // Show warning for 18+ before proceeding
+        Alert.alert(
+            'Age confirmation',
+            'You must be 18 years or older to use this platform. By continuing, you confirm that the age you provided is accurate and that you meet this requirement. Providing false information may result in account restriction.',
+            [
+                { text: 'Go back', style: 'cancel', onPress: () => {} },
+                {
+                    text: 'I confirm I am 18+',
+                    onPress: confirmAgeAndContinue,
+                },
+            ]
+        );
+    };
+
+    const confirmAgeAndContinue = async () => {
         try {
             const user = await session.getUser();
             if (user) {
@@ -110,7 +125,6 @@ export default function AgeVerificationScreen() {
             } else {
                 Alert.alert("Error", "User session not found.");
             }
-
         } catch (error) {
             console.error("Failed to update age", error);
             Alert.alert("Error", "Failed to save age. Please try again.");
@@ -151,12 +165,12 @@ export default function AgeVerificationScreen() {
                         </View>
                     </View>
                     
-                    <Text style={styles.blockedTitle}>Age Requirement</Text>
+                    <Text style={styles.blockedTitle}>Access restricted</Text>
                     
                     <View style={styles.blockedMessageContainer}>
                         <MaterialIcons name="info-outline" size={20} color="#666666" style={styles.infoIcon} />
                         <Text style={styles.blockedSubtitle}>
-                            You must be 18 years or older to use this platform. We're committed to responsible access and ensuring a safe environment for all users.
+                            You must be 18 years or older to use this platform. Users under 18 cannot create an account or access the app. We're committed to responsible access and a safe environment for all users.
                         </Text>
                     </View>
                     

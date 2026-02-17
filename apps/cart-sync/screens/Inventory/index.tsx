@@ -41,7 +41,8 @@ import {
   Info,
   HelpCircle,
   Store,
-  ArrowRight
+  ArrowRight,
+  ScanBarcode
 } from 'lucide-react-native';
 import {styles} from "./styles"
 import { inventoryService, productService, uploadService, categoryService } from '../../services';
@@ -59,6 +60,7 @@ import { TourGuide, TourStep } from '../../components/TourGuide';
 import { userService } from '../../services';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
+import { UPCScannerModal } from '../../components/UPCScannerModal';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const isSmallScreen = SCREEN_WIDTH < 375;
@@ -240,6 +242,7 @@ const InventoryManagement = () => {
   const [viewMode, setViewMode] = useState('list');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
+  const [showUpcScanner, setShowUpcScanner] = useState(false);
   const [filterVisible, setFilterVisible] = useState(false);
   const [quickAddVisible, setQuickAddVisible] = useState(false);
   const [autoPopulateVisible, setAutoPopulateVisible] = useState(false);
@@ -1834,6 +1837,13 @@ const InventoryManagement = () => {
             returnKeyType="search"
             underlineColorAndroid="transparent"
           />
+          <TouchableOpacity
+            style={styles.searchScanButton}
+            onPress={() => setShowUpcScanner(true)}
+            activeOpacity={0.7}
+          >
+            <ScanBarcode color="#6C2BD9" size={22} strokeWidth={2} />
+          </TouchableOpacity>
         </View>
 
         <View style={styles.actionRow}>
@@ -1868,6 +1878,15 @@ const InventoryManagement = () => {
           </View>
         </View>
       </View>
+
+      <UPCScannerModal
+        visible={showUpcScanner}
+        onClose={() => setShowUpcScanner(false)}
+        onScanned={(upc) => {
+          setSearchQuery(upc);
+          setShowUpcScanner(false);
+        }}
+      />
 
       <View ref={productListRef} collapsable={false} style={{ flex: 1 }}>
         <ScrollView 

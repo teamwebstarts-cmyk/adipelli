@@ -25,6 +25,21 @@
     flex-wrap: wrap;
 }
 
+.selectionBar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 20px;
+    background: #eff6ff;
+    border-bottom: 1px solid #dbeafe;
+    font-size: 14px;
+}
+
+.selectionCount {
+    font-weight: 500;
+    color: #1e40af;
+}
+
 .filterSelect {
     width: 200px;
 }

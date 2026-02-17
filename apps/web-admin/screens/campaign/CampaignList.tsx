@@ -20,6 +20,7 @@ const CampaignList: React.FC = () => {
     // Modal
     const [selectedCampaign, setSelectedCampaign] = useState<IAdCampaign | null>(null);
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
     const fetchCampaigns = async () => {
         try {
@@ -134,11 +135,21 @@ const CampaignList: React.FC = () => {
                     </div>
                 </div>
 
+                {selectedIds.length > 0 && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 20px', background: '#eff6ff', borderBottom: '1px solid #dbeafe', fontSize: 14 }}>
+                        <span style={{ fontWeight: 500, color: '#1e40af' }}>{selectedIds.length} selected</span>
+                        <Button variant="ghost" size="sm" onClick={() => setSelectedIds([])}>Clear selection</Button>
+                    </div>
+                )}
                 <Table
                     data={filteredCampaigns}
                     columns={columns}
                     isLoading={loading}
                     onRowClick={(row) => { setSelectedCampaign(row); setIsModalOpen(true); }}
+                    selectable
+                    selectedIds={selectedIds}
+                    onSelectionChange={setSelectedIds}
+                    getRowId={(row) => String((row as any)._id ?? (row as any).id ?? '')}
                 />
             </Card>
 

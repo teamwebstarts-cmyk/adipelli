@@ -36,6 +36,46 @@
     white-space: nowrap;
 }
 
+.thCheckbox {
+    width: 44px;
+    padding: 16px 12px;
+    text-align: center;
+    vertical-align: middle;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #6b7280;
+    background: #f9fafb;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.tdCheckbox {
+    padding: 16px 12px;
+    text-align: center;
+    vertical-align: middle;
+    width: 44px;
+}
+
+.checkboxLabel {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    margin: 0;
+}
+
+.checkbox {
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+    accent-color: var(--color-primary, #3b82f6);
+}
+
+.rowSelected {
+    background-color: #eff6ff !important;
+}
+
 .td {
     padding: 16px 24px;
     font-size: 14px;

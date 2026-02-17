@@ -287,8 +287,8 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
     setRefreshing(false);
   };
 
-  // Skeleton Loader Component
-  const SkeletonLoader = () => {
+  // Skeleton Loader Component (showHeader: false = real header is used, so only body skeleton)
+  const SkeletonLoader = ({ showHeader = true }: { showHeader?: boolean }) => {
     const shimmerAnim = useRef(new Animated.Value(0)).current;
 
     useEffect(() => {
@@ -326,22 +326,8 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
       </View>
     );
 
-    return (
-      <View style={styles.container}>
-        <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
-
-        {/* Header Skeleton */}
-        <LinearGradient
-          colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.headerGradient}
-        >
-          <View style={styles.navBar}>
-            <ShimmerView style={styles.navButtonCircle} />
-          </View>
-        </LinearGradient>
-
+    const skeletonBody = (
+      <>
         {/* Header Card Skeleton */}
         <View style={styles.headerContainer}>
           <ShimmerView style={styles.prodImageContainer} />
@@ -400,12 +386,37 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
             ))}
           </View>
         </View>
-      </View>
+      </>
     );
+
+    if (showHeader) {
+      return (
+        <View style={styles.container}>
+          <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+          <LinearGradient
+            colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.headerGradient}
+          >
+            <View style={styles.navBar}>
+              <ShimmerView style={styles.navButtonCircle} />
+            </View>
+          </LinearGradient>
+          {skeletonBody}
+        </View>
+      );
+    }
+    return <View style={{ flex: 1 }}>{skeletonBody}</View>;
   };
 
   if (loading) {
-    return <SkeletonLoader />;
+    return (
+      <View style={styles.container}>
+        <Header title="Product Details" />
+        <SkeletonLoader showHeader={false} />
+      </View>
+    );
   }
 
   if (error || !product) {

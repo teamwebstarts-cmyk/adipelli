@@ -1,7 +1,7 @@
 import React, { useState, useRef, useCallback, useEffect, useMemo, memo } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, StatusBar, Platform, ActivityIndicator, Alert, Modal, RefreshControl, AppState, AppStateStatus, Dimensions, Image } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
-import { Plus, Minus, ShoppingCart, Check, X, AlertCircle, ArrowLeft, Search, Package, Clock, Grid3x3, List, ChevronRight, TrendingUp, Filter, Store, ArrowRight, Info } from 'lucide-react-native';
+import { Plus, Minus, ShoppingCart, Check, X, AlertCircle, ArrowLeft, Search, Package, Clock, Grid3x3, List, ChevronRight, TrendingUp, Filter, Store, ArrowRight, Info, ScanBarcode } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {styles} from "./styles"
 import { LinearGradient } from 'expo-linear-gradient';
@@ -14,6 +14,7 @@ import { CartSkeleton, InlineSkeleton } from '../../components/SkeletonLoader';
 import { useSmoothLoader } from '../../hooks/useSmoothLoader';
 import { useFeedback } from '../../components/FeedbackSystem';
 import { cartEvents } from '../../utils/cartEvents';
+import { UPCScannerModal } from '../../components/UPCScannerModal';
 
 const STATUSBAR_HEIGHT = Platform.OS === 'ios' ? 44 : StatusBar.currentHeight || 0;
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -201,6 +202,7 @@ const SelfCartSystem = () => {
     }
   }, []);
   const [viewMode, setViewMode] = useState('list');
+  const [showUpcScanner, setShowUpcScanner] = useState(false);
   const [filterVisible, setFilterVisible] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedStatus, setSelectedStatus] = useState('All');
@@ -2700,6 +2702,13 @@ const SelfCartSystem = () => {
             autoCapitalize="none"
             returnKeyType="search"
           />
+          <TouchableOpacity
+            style={styles.searchScanButton}
+            onPress={() => setShowUpcScanner(true)}
+            activeOpacity={0.7}
+          >
+            <ScanBarcode color="#7C3AED" size={isSmallScreen ? 20 : 22} strokeWidth={2} />
+          </TouchableOpacity>
         </View>
 
         <View style={styles.actionRow} collapsable={false}>
@@ -2732,6 +2741,16 @@ const SelfCartSystem = () => {
           </View>
         </View>
       </View>
+
+      <UPCScannerModal
+        visible={showUpcScanner}
+        onClose={() => setShowUpcScanner(false)}
+        onScanned={(upc) => {
+          setSearchInputValue(upc);
+          setSearchQuery(upc);
+          setShowUpcScanner(false);
+        }}
+      />
 
       <ScrollView 
         ref={scrollViewRef}

@@ -29,6 +29,7 @@ const StoreList: React.FC = () => {
   const [filterVerified, setFilterVerified] = useState<string>("ALL"); // New Filter
   const [filterCategory, setFilterCategory] = useState<string>("ALL");
   const [selectedStore, setSelectedStore] = useState<IStore | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState<string | null>(null); // Store ID to delete
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
@@ -269,13 +270,21 @@ const StoreList: React.FC = () => {
           </div>
         </div>
 
+        {selectedIds.length > 0 && (
+          <div className={styles.selectionBar}>
+            <span className={styles.selectionCount}>{selectedIds.length} selected</span>
+            <Button variant="ghost" size="sm" onClick={() => setSelectedIds([])}>Clear selection</Button>
+          </div>
+        )}
         <Table
           data={paginated}
           columns={columns}
-          onRowClick={(store) => {
-            setSelectedStore(store as IStore);
-          }}
+          onRowClick={(store) => setSelectedStore(store as IStore)}
           isLoading={false}
+          selectable
+          selectedIds={selectedIds}
+          onSelectionChange={setSelectedIds}
+          getRowId={(row) => String((row as any)._id ?? (row as any).id ?? '')}
         />
         <Pagination
           currentPage={currentPage}

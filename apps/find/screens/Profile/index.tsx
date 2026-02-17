@@ -321,7 +321,7 @@ const ProfileScreen = () => {
   const menuItems = [
     { icon: Heart, label: 'My Favorites', badge: null, route: 'favorites' },
     { icon: Gift, label: 'Rewards & Offers', badge: getRewardsBadge(), route: 'rewards' },
-    { icon: Bell, label: 'Notifications', hasToggle: true, route: null },
+    { icon: Bell, label: 'Notifications', hasToggle: true, route: 'alerts' },
     { icon: Shield, label: 'Privacy & Security', badge: null, route: null },
     { icon: HelpCircle, label: 'Help Center', badge: null, route: null },
     { icon: Star, label: 'Rate Us', badge: null, route: null },

@@ -22,6 +22,7 @@ const CategoryList: React.FC = () => {
     const [pageSize, setPageSize] = useState(10);
     const [currentPage, setCurrentPage] = useState(1);
     const [showDeleteConfirm, setShowDeleteConfirm] = useState<string | null>(null);
+    const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
     useEffect(() => {
         fetchCategories();
@@ -156,10 +157,20 @@ const CategoryList: React.FC = () => {
                     </div>
                 </div>
 
+                {selectedIds.length > 0 && (
+                    <div className={styles.selectionBar}>
+                        <span className={styles.selectionCount}>{selectedIds.length} selected</span>
+                        <Button variant="ghost" size="sm" onClick={() => setSelectedIds([])}>Clear selection</Button>
+                    </div>
+                )}
                 <Table
                     data={paginated}
                     columns={columns}
                     isLoading={false}
+                    selectable
+                    selectedIds={selectedIds}
+                    onSelectionChange={setSelectedIds}
+                    getRowId={(row) => String(row._id ?? (row as any).id ?? '')}
                 />
 
                 <Pagination

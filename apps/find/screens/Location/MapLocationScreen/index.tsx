@@ -551,8 +551,11 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
             // Emit event to update other screens
             DeviceEventEmitter.emit('location_updated');
 
-            // Navigate back
-            navigation.goBack();
+            // Navigate to home (clear stack so we don't return to select location)
+            (navigation as any).reset({
+                index: 0,
+                routes: [{ name: 'AppTabs', params: { screen: 'home' } }],
+            });
         } catch (error) {
             console.error('Error confirming location:', error);
             Alert.alert('Error', 'Failed to save location. Please try again.');

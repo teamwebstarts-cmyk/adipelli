@@ -19,6 +19,7 @@ const CouponList: React.FC = () => {
     const [loading, setLoading] = useState(true);
     const [filter, setFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE' | 'EXPIRED'>('ALL');
     const [searchTerm, setSearchTerm] = useState('');
+    const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
     const fetchCoupons = async () => {
         try {
@@ -286,10 +287,20 @@ const CouponList: React.FC = () => {
                     </div>
                 </div>
 
+                {selectedIds.length > 0 && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 20px', background: '#eff6ff', borderBottom: '1px solid #dbeafe', fontSize: 14 }}>
+                        <span style={{ fontWeight: 500, color: '#1e40af' }}>{selectedIds.length} selected</span>
+                        <Button variant="ghost" size="sm" onClick={() => setSelectedIds([])}>Clear selection</Button>
+                    </div>
+                )}
                 <Table
                     data={filteredCoupons}
                     columns={columns}
                     isLoading={loading}
+                    selectable
+                    selectedIds={selectedIds}
+                    onSelectionChange={setSelectedIds}
+                    getRowId={(row) => String(row._id ?? (row as any).id ?? '')}
                 />
             </Card>
 

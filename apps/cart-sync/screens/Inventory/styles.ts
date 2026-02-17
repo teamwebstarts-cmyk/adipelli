@@ -134,7 +134,13 @@ export const styles = StyleSheet.create({
     letterSpacing: -0.2,
     paddingVertical: 0,
   },
-  
+  searchScanButton: {
+    marginLeft: 8,
+    padding: 6,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
   actionRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

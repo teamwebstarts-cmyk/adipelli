@@ -9,6 +9,7 @@ import type { ICouponRedemption } from '@adipeli/shared-types/src/couponRedempti
 import SectionHeader from '../../components/Header/SectionHeader';
 import { Card } from '../../components/common/Card';
 import { Table, type Column } from '../../components/common/Table';
+import { Modal } from '../../components/common/Modal';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
 import toast from 'react-hot-toast';
@@ -20,6 +21,7 @@ const CouponList: React.FC = () => {
     const [filter, setFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE' | 'EXPIRED'>('ALL');
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
+    const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false);
 
     const fetchCoupons = async () => {
         try {
@@ -47,6 +49,19 @@ const CouponList: React.FC = () => {
             fetchCoupons();
         } catch (error: any) {
             toast.error(error.response?.data?.message || 'Failed to delete coupon');
+        }
+    };
+
+    const handleBulkDelete = async () => {
+        if (selectedIds.length === 0) return;
+        try {
+            await Promise.all(selectedIds.map(id => couponService.delete(id)));
+            await fetchCoupons();
+            setSelectedIds([]);
+            setShowBulkDeleteConfirm(false);
+            toast.success(`${selectedIds.length} coupon(s) deleted successfully`);
+        } catch (error: any) {
+            toast.error(error.response?.data?.message || 'Failed to delete some coupons');
         }
     };
 
@@ -291,6 +306,7 @@ const CouponList: React.FC = () => {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 20px', background: '#eff6ff', borderBottom: '1px solid #dbeafe', fontSize: 14 }}>
                         <span style={{ fontWeight: 500, color: '#1e40af' }}>{selectedIds.length} selected</span>
                         <Button variant="ghost" size="sm" onClick={() => setSelectedIds([])}>Clear selection</Button>
+                        <Button variant="outline" size="sm" style={{ color: '#dc2626', borderColor: '#fecaca' }} icon={<Trash2 size={14} />} onClick={() => setShowBulkDeleteConfirm(true)}>Delete selected</Button>
                     </div>
                 )}
                 <Table
@@ -466,6 +482,21 @@ const CouponList: React.FC = () => {
                     </div>
                 </div>
             )}
+
+            <Modal
+                isOpen={showBulkDeleteConfirm}
+                onClose={() => setShowBulkDeleteConfirm(false)}
+                title="Delete selected coupons"
+                size="sm"
+            >
+                <div style={{ padding: '0 0 10px 0' }}>
+                    <p style={{ fontSize: '14px', color: '#4b5563', marginBottom: '20px' }}>Are you sure you want to delete {selectedIds.length} coupon(s)? This action cannot be undone.</p>
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                        <Button variant="ghost" onClick={() => setShowBulkDeleteConfirm(false)}>Cancel</Button>
+                        <Button variant="primary" style={{ background: '#ef4444', borderColor: '#ef4444' }} onClick={handleBulkDelete}>Delete all</Button>
+                    </div>
+                </div>
+            </Modal>
         </div>
     );
 };

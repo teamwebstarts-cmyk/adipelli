@@ -31,6 +31,7 @@ const StoreList: React.FC = () => {
   const [selectedStore, setSelectedStore] = useState<IStore | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState<string | null>(null); // Store ID to delete
+  const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false);
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -69,6 +70,20 @@ const StoreList: React.FC = () => {
     } catch (err) {
       console.error("Delete failed", err);
       toast.error("Failed to delete store");
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0) return;
+    try {
+      await Promise.all(selectedIds.map(id => storeService.remove(id)));
+      await fetchData();
+      setSelectedIds([]);
+      setShowBulkDeleteConfirm(false);
+      toast.success(`${selectedIds.length} store(s) deleted successfully`);
+    } catch (err) {
+      console.error("Bulk delete failed", err);
+      toast.error("Failed to delete some stores");
     }
   };
 
@@ -274,6 +289,7 @@ const StoreList: React.FC = () => {
           <div className={styles.selectionBar}>
             <span className={styles.selectionCount}>{selectedIds.length} selected</span>
             <Button variant="ghost" size="sm" onClick={() => setSelectedIds([])}>Clear selection</Button>
+            <Button variant="outline" size="sm" style={{ color: '#dc2626', borderColor: '#fecaca' }} icon={<Trash2 size={14} />} onClick={() => setShowBulkDeleteConfirm(true)}>Delete selected</Button>
           </div>
         )}
         <Table
@@ -394,6 +410,22 @@ const StoreList: React.FC = () => {
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
             <Button variant="ghost" onClick={() => setShowDeleteConfirm(null)}>Cancel</Button>
             <Button variant="primary" style={{ background: '#ef4444', borderColor: '#ef4444' }} onClick={handleDelete}>Delete</Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Bulk Delete Confirmation */}
+      <Modal
+        isOpen={showBulkDeleteConfirm}
+        onClose={() => setShowBulkDeleteConfirm(false)}
+        title="Delete selected stores"
+        size="sm"
+      >
+        <div style={{ padding: '0 0 10px 0' }}>
+          <p style={{ fontSize: '14px', color: '#4b5563', marginBottom: '20px' }}>Are you sure you want to delete {selectedIds.length} store(s)? This action cannot be undone.</p>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+            <Button variant="ghost" onClick={() => setShowBulkDeleteConfirm(false)}>Cancel</Button>
+            <Button variant="primary" style={{ background: '#ef4444', borderColor: '#ef4444' }} onClick={handleBulkDelete}>Delete all</Button>
           </div>
         </div>
       </Modal>

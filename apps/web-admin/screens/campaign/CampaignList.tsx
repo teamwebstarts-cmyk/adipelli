@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Search, Eye } from 'lucide-react';
+import { Search, Eye, Trash2 } from 'lucide-react';
 import { formatDate } from '../../utils/date';
 import { campaignService } from '../../services/campaign';
 import type { IAdCampaign } from '@adipeli/shared-types/src/adCampaign';
 import SectionHeader from '../../components/Header/SectionHeader';
 import { Card } from '../../components/common/Card';
 import { Table, type Column } from '../../components/common/Table';
+import { Modal } from '../../components/common/Modal';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
 import toast from 'react-hot-toast';
@@ -21,6 +22,7 @@ const CampaignList: React.FC = () => {
     const [selectedCampaign, setSelectedCampaign] = useState<IAdCampaign | null>(null);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
+    const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false);
 
     const fetchCampaigns = async () => {
         try {
@@ -37,6 +39,19 @@ const CampaignList: React.FC = () => {
     useEffect(() => {
         fetchCampaigns();
     }, []);
+
+    const handleBulkDelete = async () => {
+        if (selectedIds.length === 0) return;
+        try {
+            await Promise.all(selectedIds.map(id => campaignService.delete(id)));
+            await fetchCampaigns();
+            setSelectedIds([]);
+            setShowBulkDeleteConfirm(false);
+            toast.success(`${selectedIds.length} campaign(s) deleted successfully`);
+        } catch (err) {
+            toast.error('Failed to delete some campaigns');
+        }
+    };
 
     const filteredCampaigns = campaigns.filter(c => {
         const matchesSearch = c.name.toLowerCase().includes(searchTerm.toLowerCase());
@@ -139,6 +154,7 @@ const CampaignList: React.FC = () => {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 20px', background: '#eff6ff', borderBottom: '1px solid #dbeafe', fontSize: 14 }}>
                         <span style={{ fontWeight: 500, color: '#1e40af' }}>{selectedIds.length} selected</span>
                         <Button variant="ghost" size="sm" onClick={() => setSelectedIds([])}>Clear selection</Button>
+                        <Button variant="outline" size="sm" style={{ color: '#dc2626', borderColor: '#fecaca' }} icon={<Trash2 size={14} />} onClick={() => setShowBulkDeleteConfirm(true)}>Delete selected</Button>
                     </div>
                 )}
                 <Table
@@ -161,6 +177,21 @@ const CampaignList: React.FC = () => {
                     onStatusChange={fetchCampaigns}
                 />
             )}
+
+            <Modal
+                isOpen={showBulkDeleteConfirm}
+                onClose={() => setShowBulkDeleteConfirm(false)}
+                title="Delete selected campaigns"
+                size="sm"
+            >
+                <div style={{ padding: '0 0 10px 0' }}>
+                    <p style={{ fontSize: '14px', color: '#4b5563', marginBottom: '20px' }}>Are you sure you want to delete {selectedIds.length} campaign(s)? This action cannot be undone.</p>
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                        <Button variant="ghost" onClick={() => setShowBulkDeleteConfirm(false)}>Cancel</Button>
+                        <Button variant="primary" style={{ background: '#ef4444', borderColor: '#ef4444' }} onClick={handleBulkDelete}>Delete all</Button>
+                    </div>
+                </div>
+            </Modal>
         </div>
     );
 };

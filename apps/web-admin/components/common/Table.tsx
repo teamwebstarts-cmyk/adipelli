@@ -79,15 +79,7 @@ export const Table = <T extends { id?: string | number; _id?: string }>({
         }
     };
 
-    if (isLoading) {
-        return <div className={styles.loading}>Loading data...</div>;
-    }
-
-    if (data.length === 0) {
-        return <div className={styles.noData}>No data available</div>;
-    }
-
-    const currentPageIds = data.map(getRowId).filter(Boolean);
+    const currentPageIds = React.useMemo(() => data.map(getRowId).filter(Boolean), [data, getRowId]);
     const allCurrentSelected = currentPageIds.length > 0 && currentPageIds.every(id => selectedSet.has(id));
     const someSelected = currentPageIds.some(id => selectedSet.has(id));
 
@@ -95,6 +87,14 @@ export const Table = <T extends { id?: string | number; _id?: string }>({
         const el = selectAllRef.current;
         if (el) el.indeterminate = someSelected && !allCurrentSelected;
     }, [someSelected, allCurrentSelected]);
+
+    if (isLoading) {
+        return <div className={styles.loading}>Loading data...</div>;
+    }
+
+    if (data.length === 0) {
+        return <div className={styles.noData}>No data available</div>;
+    }
 
     return (
         <div className={styles.container}>

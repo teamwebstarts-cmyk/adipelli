@@ -1376,15 +1376,22 @@ export default function SellerDashboard() {
                 gradientColors = ['#FDF2F8', '#FCE7F3', '#FBCFE8'];
               }
               
+              const handleCardPress = () => {
+                const statusFilter = index === 1 ? 'Out of Stock' : index === 2 ? 'Low Stock' : undefined;
+                (navigation as any).navigate('AppTabs', {
+                  screen: 'inventory',
+                  params: statusFilter ? { statusFilter } : undefined,
+                });
+              };
+
               return (
-                <LinearGradient
+                <TouchableOpacity
                   key={index}
-                  colors={gradientColors}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
+                  activeOpacity={0.8}
+                  onPress={handleCardPress}
                   style={[
                     styles.ultraCompactStatCard,
-                    { 
+                    {
                       borderColor: `${stat.color}20`,
                       shadowColor: stat.color,
                     },
@@ -1394,6 +1401,20 @@ export default function SellerDashboard() {
                     index >= 2 && styles.ultraCompactStatCardBottom,
                   ]}
                 >
+                  <LinearGradient
+                    colors={gradientColors}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={[
+                      StyleSheet.absoluteFill,
+                      styles.ultraCompactStatCard,
+                      {
+                        borderColor: `${stat.color}20`,
+                        shadowColor: stat.color,
+                        borderRadius: 12,
+                      },
+                    ]}
+                  />
                   {/* Decorative circle */}
                   <View style={[styles.statDecorativeCircle, { backgroundColor: `${stat.color}15` }]} />
                   
@@ -1406,7 +1427,7 @@ export default function SellerDashboard() {
                       <Text style={styles.ultraCompactStatLabel} numberOfLines={1}>{stat.label}</Text>
                     </View>
                   </View>
-                </LinearGradient>
+                </TouchableOpacity>
               );
             })}
           </View>

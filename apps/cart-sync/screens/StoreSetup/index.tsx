@@ -289,8 +289,16 @@ const StoreSetupWizard = () => {
     }
     if (!formData.zipCode.trim()) {
       errors.zipCode = "Please enter zip code";
-    } else if (!/^\d{6}$/.test(formData.zipCode.trim())) {
-      errors.zipCode = "Please enter a valid zip code";
+    } else {
+      // Accept multiple formats: India 6-digit, US 5-digit or ZIP+4 (12345-6789), and 4–10 digits for other countries
+      const trimmed = formData.zipCode.trim();
+      const validZip =
+        /^\d{6}$/.test(trimmed) || // India
+        /^\d{5}(-\d{4})?$/.test(trimmed) || // US: 12345 or 12345-6789
+        /^\d{4,10}$/.test(trimmed); // Other numeric postal codes (e.g. Canada, many others)
+      if (!validZip) {
+        errors.zipCode = "Please enter a valid zip or postal code";
+      }
     }
 
     setValidationErrors(errors);

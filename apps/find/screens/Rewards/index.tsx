@@ -44,12 +44,36 @@ const RewardsScreen = () => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedTab, setSelectedTab] = useState<'available' | 'my'>('available');
+  const [myCouponsSubTab, setMyCouponsSubTab] = useState<'active' | 'redeemed' | 'expired'>('active');
   const [isCustomerOnly, setIsCustomerOnly] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [qrModal, setQrModal] = useState<{ visible: boolean; redemption: PopulatedRedemption | null }>({
     visible: false,
     redemption: null,
   });
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const isCouponExpired = (coupon: ICoupon | null) => {
+    if (!coupon?.endDate) return false;
+    const end = new Date(coupon.endDate);
+    end.setHours(0, 0, 0, 0);
+    return end < today;
+  };
+
+  const filteredMyCoupons = (() => {
+    if (selectedTab !== 'my') return [];
+    const isActive = (r: PopulatedRedemption) => {
+      const notRedeemed = r.status !== 'redeemed' && r.status !== 'expired';
+      return notRedeemed && !isCouponExpired(r.couponId);
+    };
+    if (myCouponsSubTab === 'active') return myCoupons.filter(isActive);
+    if (myCouponsSubTab === 'redeemed') return myCoupons.filter((r) => r.status === 'redeemed');
+    return myCoupons.filter(
+      (r) => r.status === 'expired' || (r.status !== 'redeemed' && isCouponExpired(r.couponId))
+    );
+  })();
 
   useEffect(() => {
     fetchCoupons();
@@ -144,10 +168,9 @@ const RewardsScreen = () => {
           couponId: scratchedCoupon,
           userId: 'current-user', // value doesn't matter for display
           uniqueCode: 'Loading...', // logic to show loading or just wait
-          status: 'active',
-          redeemedAt: null,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
+          status: 'scratched',
+          createdAt: new Date(),
+          updatedAt: new Date(),
         };
 
         // Remove from available and add to my coupons immediately
@@ -302,11 +325,14 @@ const RewardsScreen = () => {
   const CouponCard = ({ redemption }: { redemption: PopulatedRedemption }) => {
     const coupon = redemption.couponId;
     const isRedeemed = redemption.status === 'redeemed';
+    const isExpired = redemption.status === 'expired' || (redemption.status !== 'redeemed' && isCouponExpired(coupon));
 
     // Safety check - should not happen after filtering, but add as fallback
     if (!coupon) {
       return null;
     }
+
+    const isMuted = isRedeemed || isExpired;
 
     return (
       <View style={styles.couponWrapper}>
@@ -314,12 +340,12 @@ const RewardsScreen = () => {
         <View style={styles.couponPerforation} />
 
         <TouchableOpacity
-          style={[styles.couponCard, isRedeemed && styles.couponCardRedeemed]}
-          onPress={() => !isRedeemed && setQrModal({ visible: true, redemption })}
+          style={[styles.couponCard, isRedeemed && styles.couponCardRedeemed, isExpired && styles.couponCardExpired]}
+          onPress={() => !isRedeemed && !isExpired && setQrModal({ visible: true, redemption })}
           activeOpacity={0.9}
         >
           <LinearGradient
-            colors={isRedeemed
+            colors={isMuted
               ? ['#F9FAFB', '#F3F4F6']
               : ['#F3E8FF', '#E9D5FF', '#DDD6FE']
             }
@@ -330,7 +356,7 @@ const RewardsScreen = () => {
             {/* Left Discount Section */}
             <View style={styles.couponDiscountSection}>
               <LinearGradient
-                colors={isRedeemed
+                colors={isMuted
                   ? ['#9CA3AF', '#6B7280']
                   : ['#7C3AED', '#6D28D9']
                 }
@@ -363,6 +389,12 @@ const RewardsScreen = () => {
                     <View style={styles.redeemedBadge}>
                       <CheckCircle size={14} color="#10B981" />
                       <Text style={styles.redeemedText}>Used</Text>
+                    </View>
+                  )}
+                  {isExpired && (
+                    <View style={styles.expiredBadge}>
+                      <Clock size={14} color="#6B7280" />
+                      <Text style={styles.expiredText}>Expired</Text>
                     </View>
                   )}
                 </View>
@@ -406,7 +438,7 @@ const RewardsScreen = () => {
               </View>
 
               {/* Use Button */}
-              {!isRedeemed && (
+              {!isRedeemed && !isExpired && (
                 <View style={styles.couponUseButton}>
                   <LinearGradient
                     colors={['#7C3AED', '#6D28D9']}
@@ -453,6 +485,36 @@ const RewardsScreen = () => {
           </Text>
         </TouchableOpacity>
       </View>
+
+      {/* My Coupons sub-tabs: Active, Redeemed, Expired */}
+      {selectedTab === 'my' && (
+        <View style={styles.myCouponsSubTabContainer}>
+          <TouchableOpacity
+            style={[styles.myCouponsSubTab, myCouponsSubTab === 'active' && styles.myCouponsSubTabActive]}
+            onPress={() => setMyCouponsSubTab('active')}
+          >
+            <Text style={[styles.myCouponsSubTabText, myCouponsSubTab === 'active' && styles.myCouponsSubTabTextActive]}>
+              Active
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.myCouponsSubTab, myCouponsSubTab === 'redeemed' && styles.myCouponsSubTabActive]}
+            onPress={() => setMyCouponsSubTab('redeemed')}
+          >
+            <Text style={[styles.myCouponsSubTabText, myCouponsSubTab === 'redeemed' && styles.myCouponsSubTabTextActive]}>
+              Redeemed
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.myCouponsSubTab, myCouponsSubTab === 'expired' && styles.myCouponsSubTabActive]}
+            onPress={() => setMyCouponsSubTab('expired')}
+          >
+            <Text style={[styles.myCouponsSubTabText, myCouponsSubTab === 'expired' && styles.myCouponsSubTabTextActive]}>
+              Expired
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       <View style={styles.scrollViewContainer}>
         <ScrollView
@@ -515,18 +577,28 @@ const RewardsScreen = () => {
             </>
           )
         ) : (
-          myCoupons.length === 0 ? (
+          filteredMyCoupons.length === 0 ? (
             <View style={styles.emptyState}>
               <View style={styles.emptyIconBg}>
                 <Ticket size={48} color="#7C3AED" />
               </View>
               <Text style={styles.emptyTitle}>
-                {errorMessage && isCustomerOnly ? 'Access Restricted' : 'No Coupons Yet'}
+                {errorMessage && isCustomerOnly
+                  ? 'Access Restricted'
+                  : myCouponsSubTab === 'active'
+                    ? 'No Active Coupons'
+                    : myCouponsSubTab === 'redeemed'
+                      ? 'No Redeemed Coupons'
+                      : 'No Expired Coupons'}
               </Text>
               <Text style={styles.emptySubtitle}>
                 {errorMessage && isCustomerOnly
                   ? errorMessage
-                  : 'Scratch available rewards to add them here!'}
+                  : myCouponsSubTab === 'active'
+                    ? 'Scratched coupons that are still valid appear here.'
+                    : myCouponsSubTab === 'redeemed'
+                      ? "Coupons you've used will show here."
+                      : 'Coupons past their expiry date appear here.'}
               </Text>
             </View>
           ) : (
@@ -535,7 +607,8 @@ const RewardsScreen = () => {
                 <View>
                   <Text style={styles.sectionTitle}>My Coupons</Text>
                   <Text style={styles.sectionSubtitle}>
-                    {myCoupons.length} {myCoupons.length === 1 ? 'coupon' : 'coupons'} ready to use
+                    {filteredMyCoupons.length} {filteredMyCoupons.length === 1 ? 'coupon' : 'coupons'}
+                    {myCouponsSubTab === 'active' ? ' ready to use' : myCouponsSubTab === 'redeemed' ? ' used' : ' expired'}
                   </Text>
                 </View>
                 <View style={styles.sectionIconBg}>
@@ -543,7 +616,7 @@ const RewardsScreen = () => {
                 </View>
               </View>
               <View style={styles.couponsList}>
-                {myCoupons.map((redemption) => (
+                {filteredMyCoupons.map((redemption) => (
                   <CouponCard key={redemption._id} redemption={redemption} />
                 ))}
               </View>

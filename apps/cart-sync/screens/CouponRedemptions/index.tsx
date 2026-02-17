@@ -87,7 +87,7 @@ const CouponRedemptionsScreen = () => {
   };
 
   const formatCurrency = (amount: number) => {
-    return `₹${amount.toFixed(2)}`;
+    return `$${amount.toFixed(2)}`;
   };
 
   const openDetailModal = (redemption: RedemptionItem) => {
@@ -123,7 +123,7 @@ const CouponRedemptionsScreen = () => {
               <View style={styles.discountBadge}>
                 <Sparkles size={14} color="#FFFFFF" />
                 <Text style={styles.discountText}>
-                  {coupon.type === 'percentage' ? `${coupon.value}% OFF` : `₹${coupon.value} OFF`}
+                  {coupon.type === 'percentage' ? `${coupon.value}% OFF` : `$${coupon.value} OFF`}
                 </Text>
               </View>
             </View>
@@ -251,7 +251,7 @@ const CouponRedemptionsScreen = () => {
                 )}
                 <View style={styles.detailDiscountBadge}>
                   <Text style={styles.detailDiscountText}>
-                    {coupon.type === 'percentage' ? `${coupon.value}% OFF` : `₹${coupon.value} OFF`}
+                    {coupon.type === 'percentage' ? `${coupon.value}% OFF` : `$${coupon.value} OFF`}
                   </Text>
                 </View>
                 {coupon.minPurchaseAmount && (

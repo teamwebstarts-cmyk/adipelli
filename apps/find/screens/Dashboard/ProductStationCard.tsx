@@ -2,7 +2,7 @@ import React from "react";
 import { View, Text, TouchableOpacity, StyleSheet, Image } from "react-native";
 import { MapPin, Clock, Star, Info, Navigation } from "lucide-react-native";
 import { useNavigation } from "@react-navigation/native";
-import { serverBaseUrl, resolveImageUrl } from "../../services/utils";
+import { serverBaseUrl, resolveImageUrl, calculateStockStatus } from "../../services/utils";
 
 // Component to display product availability at a store
 export const ProductStationCard = ({
@@ -100,26 +100,32 @@ export const ProductStationCard = ({
                                     : station.price}
                             </Text>
                         )}
-                        <View style={styles.stockBadge}>
-                            <View
-                                style={[
-                                    styles.stockDot,
-                                    {
-                                        backgroundColor: station.inStock ? "#10B981" : "#EF4444",
-                                    },
-                                ]}
-                            />
-                            <Text
-                                style={[
-                                    styles.stockText,
-                                    { color: station.inStock ? "#10B981" : "#EF4444" },
-                                ]}
-                            >
-                                {station.inStock
-                                    ? `${station.quantity ?? 0} in stock`
-                                    : "Out of Stock"}
-                            </Text>
-                        </View>
+                        {(() => {
+                            const quantity = Number(station.quantity ?? 0);
+                            const thresholdLow = Number(station.thresholdLow ?? 5);
+                            const stockInfo = calculateStockStatus(quantity, thresholdLow, station.status);
+                            
+                            return (
+                                <View style={styles.stockBadge}>
+                                    <View
+                                        style={[
+                                            styles.stockDot,
+                                            { backgroundColor: stockInfo.color },
+                                        ]}
+                                    />
+                                    <Text
+                                        style={[
+                                            styles.stockText,
+                                            { color: stockInfo.color },
+                                        ]}
+                                    >
+                                        {stockInfo.isOutOfStock
+                                            ? "Out of Stock"
+                                            : `${quantity} in stock`}
+                                    </Text>
+                                </View>
+                            );
+                        })()}
                     </View>
 
                     <View style={styles.actionButtons}>

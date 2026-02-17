@@ -197,6 +197,70 @@ export class Search {
   }
 
   /**
+   * Look up product by UPC (or skuOrUPC / barcode) and return product + availability.
+   * Same response shape as getByProductId.
+   */
+  async getByUpc(
+    upc: string,
+    params?: { lat?: number; lng?: number; radius?: number }
+  ): Promise<InventoryByProductResponse> {
+    if (!upc || !String(upc).trim()) {
+      return { product: null, availability: [] };
+    }
+
+    let lat = params?.lat;
+    let lng = params?.lng;
+    const radius = params?.radius ?? 50000;
+
+    if (lat === undefined || lng === undefined) {
+      try {
+        const { status } = await Location.getForegroundPermissionsAsync();
+        if (status === "granted") {
+          let loc = await Location.getLastKnownPositionAsync({});
+          if (!loc) {
+            loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+          }
+          if (loc) {
+            lat = loc.coords.latitude;
+            lng = loc.coords.longitude;
+          }
+        } else {
+          const req = await Location.requestForegroundPermissionsAsync();
+          if (req.status === "granted") {
+            const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+            lat = loc.coords.latitude;
+            lng = loc.coords.longitude;
+          }
+        }
+      } catch (err) {
+        console.warn("[SearchService] Location fetch failed for getByUpc:", err);
+      }
+    }
+
+    if (!lat || !lng) {
+      lat = 22.7196;
+      lng = 75.8577;
+    }
+
+    const query = new URLSearchParams();
+    if (lat != null) query.append("lat", String(lat));
+    if (lng != null) query.append("lng", String(lng));
+    if (radius != null) query.append("radius", String(radius));
+
+    const url =
+      `${this.mountPath}/inventory/by-upc/` +
+      encodeURIComponent(String(upc).trim()) +
+      (query.toString() ? `?${query.toString()}` : "");
+
+    try {
+      const res = await apiWithAuth.get(url);
+      return res?.data?.data ?? res?.data ?? res;
+    } catch {
+      return { product: null, availability: [] };
+    }
+  }
+
+  /**
  * Record a search / click into user history (requires auth)
  * payload: { term: string, type?: 'product'|'station'|'query', targetId?: string }
  */

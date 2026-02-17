@@ -1320,7 +1320,7 @@ const SelfCartSystem = () => {
     const inputValue = tempTakenQuantityValue.trim() === '' ? currentTaken : parseInt(tempTakenQuantityValue, 10);
     const newTaken = isNaN(inputValue) || inputValue < 0 
       ? currentTaken 
-      : Math.min(inputValue, item.quantity); // Can't exceed needed quantity
+      : Math.min(inputValue, 9999); // No limit to collected quantity; cap at 9999 for sanity
     
     setEditingTakenQuantityId(null);
     setTempTakenQuantityValue('');
@@ -1567,7 +1567,8 @@ const SelfCartSystem = () => {
         return prevItems;
       }
 
-      const newTaken = Math.max(0, Math.min(item.quantity, (item.takenQuantity || 0) + delta));
+      // No limit to collected quantity in shopping mode; allow increasing beyond "Need", cap at 9999
+      const newTaken = Math.max(0, Math.min(9999, (item.takenQuantity || 0) + delta));
       
       const updatedItems = prevItems.map(shoppingItem => {
         if (shoppingItem.id === id) {
@@ -1735,7 +1736,44 @@ const SelfCartSystem = () => {
         }
       }
 
-      Alert.alert('Success', 'Purchase saved successfully!', [
+      // Add taken items to store inventory with their quantities
+      let inventoryUpdateFailed = false;
+      try {
+        const inventory = await inventoryService.getByStore(store._id);
+        const getProductIdFromInv = (p: { productId: unknown }) =>
+          typeof p.productId === 'object' && p.productId && typeof (p.productId as { _id?: string })._id === 'string'
+            ? (p.productId as { _id: string })._id
+            : (p.productId as string);
+
+        for (const item of takenItems) {
+          if (!item.productId || item.takenQuantity == null || item.takenQuantity <= 0) continue;
+          const productId = String(item.productId);
+          const qty = item.takenQuantity;
+          const existingProduct = inventory?.products?.find(
+            p => getProductIdFromInv(p) === productId
+          );
+          if (inventory?._id && existingProduct) {
+            await inventoryService.updateQuantity(inventory._id, productId, qty, 'add');
+          } else {
+            await inventoryService.add({
+              storeId: store._id,
+              productId,
+              quantity: qty,
+              thresholdLow: 5,
+            });
+          }
+        }
+      } catch (invErr: any) {
+        console.error('[Cart] Error adding taken items to inventory:', invErr);
+        inventoryUpdateFailed = true;
+      }
+
+      Alert.alert(
+        'Success',
+        inventoryUpdateFailed
+          ? 'Purchase saved! Some items could not be added to inventory—you can update inventory manually.'
+          : 'Purchase saved successfully!',
+        [
         {
           text: 'OK',
           onPress: async () => {

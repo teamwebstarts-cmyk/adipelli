@@ -25,6 +25,7 @@ import {
 import { styles } from "./styles";
 import { searchService, locationService } from "../../services";
 import { Header } from "../../components/Header";
+import { calculateStockStatus } from "../../services/utils";
 
 export default function ProductAvailabilityScreen() {
     const navigation = useNavigation<any>();
@@ -311,7 +312,8 @@ export default function ProductAvailabilityScreen() {
                         <>
                             {availability.map((store, idx) => {
                                 const storeStock = Number(store.quantity ?? 0);
-                                const isStoreInStock = storeStock > 0;
+                                const thresholdLow = Number(store.thresholdLow ?? 5);
+                                const stockInfo = calculateStockStatus(storeStock, thresholdLow, store.status);
 
                                 return (
                                     <TouchableOpacity
@@ -337,18 +339,20 @@ export default function ProductAvailabilityScreen() {
                                                 </Text>
                                                 <View style={[
                                                     styles.stockBadge,
-                                                    isStoreInStock ? styles.stockBadgeAvailable : styles.stockBadgeOut
+                                                    stockInfo.isOutOfStock ? styles.stockBadgeOut : styles.stockBadgeAvailable,
+                                                    { backgroundColor: stockInfo.bgColor }
                                                 ]}>
-                                                    {isStoreInStock ? (
-                                                        <CheckCircle2 size={14} color="#10B981" />
+                                                    {stockInfo.isOutOfStock ? (
+                                                        <XCircle size={14} color={stockInfo.color} />
                                                     ) : (
-                                                        <XCircle size={14} color="#EF4444" />
+                                                        <CheckCircle2 size={14} color={stockInfo.color} />
                                                     )}
                                                     <Text style={[
                                                         styles.stockText,
-                                                        isStoreInStock ? styles.stockAvailable : styles.stockOut
+                                                        stockInfo.isOutOfStock ? styles.stockOut : styles.stockAvailable,
+                                                        { color: stockInfo.color }
                                                     ]}>
-                                                        {isStoreInStock ? "In Stock" : "Out of Stock"}
+                                                        {stockInfo.label}
                                                     </Text>
                                                 </View>
                                             </View>

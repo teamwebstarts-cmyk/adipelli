@@ -170,7 +170,7 @@ const AllRequestedItems: React.FC = () => {
                 <div style={{ display: 'flex', gap: 8 }}>
                     <input
                         type="text"
-                        placeholder="Filter by Pincode"
+                        placeholder="Filter by zip / postal code"
                         value={pincode}
                         onChange={(e) => setPincode(e.target.value)}
                         style={{ padding: '10px 12px', width: '140px', borderRadius: '8px', border: '1px solid #E5E7EB', outline: 'none' }}

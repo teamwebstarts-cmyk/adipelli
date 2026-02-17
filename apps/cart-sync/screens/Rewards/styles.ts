@@ -65,6 +65,31 @@ export const styles = StyleSheet.create({
   tabTextActive: {
     color: '#7C3AED',
   },
+  myCouponsSubTabContainer: {
+    flexDirection: 'row',
+    backgroundColor: '#F3F4F6',
+    marginHorizontal: 16,
+    marginBottom: 12,
+    borderRadius: 12,
+    padding: 4,
+  },
+  myCouponsSubTab: {
+    flex: 1,
+    paddingVertical: 10,
+    alignItems: 'center',
+    borderRadius: 8,
+  },
+  myCouponsSubTabActive: {
+    backgroundColor: '#7C3AED',
+  },
+  myCouponsSubTabText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#6B7280',
+  },
+  myCouponsSubTabTextActive: {
+    color: '#FFFFFF',
+  },
   scrollView: {
     flex: 1,
   },
@@ -164,6 +189,10 @@ export const styles = StyleSheet.create({
     borderColor: '#E5E7EB',
     opacity: 0.7,
   },
+  couponCardExpired: {
+    borderColor: '#E5E7EB',
+    opacity: 0.7,
+  },
   couponHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -181,6 +210,12 @@ export const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#FFFFFF',
   },
+  couponBadgeMuted: {
+    backgroundColor: '#9CA3AF',
+  },
+  couponBadgeTextMuted: {
+    color: '#FFFFFF',
+  },
   redeemedBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -194,6 +229,20 @@ export const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: '#10B981',
+  },
+  expiredBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#F3F4F6',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  expiredText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#6B7280',
   },
   couponTitle: {
     fontSize: 18,

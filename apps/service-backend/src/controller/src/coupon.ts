@@ -20,7 +20,7 @@ const signImageUrl = async (url: string | undefined): Promise<string | undefined
     const parts = url.split(`${bucketName}/`);
     if (parts.length < 2) return url;
 
-    const filename = parts[1];
+    const filename = parts[1].split('?')[0].split('#')[0];
     const [signedUrl] = await bucket.file(filename).getSignedUrl({
       version: 'v4',
       action: 'read',
@@ -785,7 +785,7 @@ const redeemCoupon = async (req: Request) => {
   if (orderAmount) {
     // Check minimum purchase
     if (coupon.minPurchaseAmount && orderAmount < coupon.minPurchaseAmount) {
-      throw new Exception(`Minimum purchase amount is ₹${coupon.minPurchaseAmount}`, Exception.Type.InvalidParam);
+      throw new Exception(`Minimum purchase amount is $${coupon.minPurchaseAmount}`, Exception.Type.InvalidParam);
     }
 
     if (coupon.type === "percentage") {

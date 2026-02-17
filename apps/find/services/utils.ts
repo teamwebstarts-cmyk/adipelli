@@ -158,6 +158,88 @@ export const resolveImageUrl = (imagePath?: string | null) => {
   return `${serverBaseUrl}/${imagePath}`;
 };
 
+/**
+ * Calculate stock status consistently across the application
+ * @param quantity - Current stock quantity
+ * @param thresholdLow - Low stock threshold (default: 5)
+ * @param status - Optional status string from API (e.g., "OUT_OF_STOCK", "LOW_STOCK", "IN_STOCK")
+ * @returns Object with status, label, color, and background color
+ */
+export type StockStatus = "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK";
+
+export interface StockStatusInfo {
+  status: StockStatus;
+  label: string;
+  color: string;
+  bgColor: string;
+  isInStock: boolean;
+  isLowStock: boolean;
+  isOutOfStock: boolean;
+}
+
+export function calculateStockStatus(
+  quantity: number = 0,
+  thresholdLow: number = 5,
+  status?: string | null
+): StockStatusInfo {
+  const qty = Number(quantity ?? 0);
+  const threshold = Number(thresholdLow ?? 5);
+
+  // If status is provided from API, use it (normalize it first)
+  let finalStatus: StockStatus;
+  if (status) {
+    const normalizedStatus = status.toString().toUpperCase().trim();
+    if (normalizedStatus.includes("OUT") || normalizedStatus === "OUT_OF_STOCK") {
+      finalStatus = "OUT_OF_STOCK";
+    } else if (normalizedStatus.includes("LOW") || normalizedStatus === "LOW_STOCK") {
+      finalStatus = "LOW_STOCK";
+    } else {
+      finalStatus = "IN_STOCK";
+    }
+  } else {
+    // Derive status from quantity and threshold
+    if (qty === 0) {
+      finalStatus = "OUT_OF_STOCK";
+    } else if (qty <= threshold) {
+      finalStatus = "LOW_STOCK";
+    } else {
+      finalStatus = "IN_STOCK";
+    }
+  }
+
+  // Generate label, color, and background color
+  const label =
+    finalStatus === "IN_STOCK"
+      ? "In Stock"
+      : finalStatus === "LOW_STOCK"
+      ? "Low Stock"
+      : "Out of Stock";
+
+  const color =
+    finalStatus === "OUT_OF_STOCK"
+      ? "#EF4444" // Red
+      : finalStatus === "LOW_STOCK"
+      ? "#F59E0B" // Yellow/Orange
+      : "#10B981"; // Green
+
+  const bgColor =
+    finalStatus === "OUT_OF_STOCK"
+      ? "#FEE2E2" // Light red
+      : finalStatus === "LOW_STOCK"
+      ? "#FEF3C7" // Light yellow
+      : "#DCFCE7"; // Light green
+
+  return {
+    status: finalStatus,
+    label,
+    color,
+    bgColor,
+    isInStock: finalStatus === "IN_STOCK" || finalStatus === "LOW_STOCK",
+    isLowStock: finalStatus === "LOW_STOCK",
+    isOutOfStock: finalStatus === "OUT_OF_STOCK",
+  };
+}
+
 export function showErrorToast(
   errorCode: "403" | "500",
   type: "subscription" | "generic",

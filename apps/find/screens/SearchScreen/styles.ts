@@ -83,6 +83,12 @@ export const styles = StyleSheet.create({
         fontWeight: "500",
         height: "100%",
     },
+    scanButton: {
+        marginLeft: 8,
+        padding: 6,
+        justifyContent: "center",
+        alignItems: "center",
+    },
     clearButton: {
         marginLeft: 8,
     },
@@ -316,6 +322,23 @@ export const styles = StyleSheet.create({
         color: "#0284C7",
         textTransform: "uppercase",
         letterSpacing: 0.5,
+    },
+    stockBadgeInline: {
+        flexDirection: "row",
+        alignItems: "center",
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 8,
+        gap: 4,
+    },
+    stockDotInline: {
+        width: 6,
+        height: 6,
+        borderRadius: 3,
+    },
+    stockTextInline: {
+        fontSize: 12,
+        fontWeight: "600",
     },
     // History Specific
     historyMeta: {

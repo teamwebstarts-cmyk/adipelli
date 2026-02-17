@@ -53,7 +53,7 @@ import { useSmoothLoader } from '../../hooks/useSmoothLoader';
 import { pickImage, validateFileSize } from '../../utils/imagePickerHelper';
 import { Image } from 'react-native';
 import { useFeedback } from '../../components/FeedbackSystem';
-import { useNavigation, NavigationProp, useFocusEffect } from '@react-navigation/native';
+import { useNavigation, useRoute, NavigationProp, useFocusEffect } from '@react-navigation/native';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 import { TourGuide, TourStep } from '../../components/TourGuide';
 import { userService } from '../../services';
@@ -230,8 +230,11 @@ const ProductListCardSkeleton = () => (
   </View>
 );
 
+const VALID_STATUS_FILTERS = ['In Stock', 'Low Stock', 'Out of Stock'];
+
 const InventoryManagement = () => {
   const navigation = useNavigation<NavigationProp<any>>();
+  const route = useRoute();
   const { user, store, isLoading: authLoading, refreshAuthInfo } = useAuth();
   const [currentScreen, setCurrentScreen] = useState('list');
   const [viewMode, setViewMode] = useState('list');
@@ -243,6 +246,17 @@ const InventoryManagement = () => {
   const [categoryProductsVisible, setCategoryProductsVisible] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedStatus, setSelectedStatus] = useState('All');
+
+  // Apply status filter from navigation params (e.g. from Dashboard cards: Low Stock / Out of Stock)
+  useFocusEffect(
+    useCallback(() => {
+      const params = route.params as { statusFilter?: string } | undefined;
+      const statusFilter = params?.statusFilter;
+      if (statusFilter && VALID_STATUS_FILTERS.includes(statusFilter)) {
+        setSelectedStatus(statusFilter);
+      }
+    }, [route.params])
+  );
   const [selectedProduct, setSelectedProduct] = useState<any>(null);
   const [stockAdjustment, setStockAdjustment] = useState('');
   const [isLoading, setIsLoading] = useState(false);

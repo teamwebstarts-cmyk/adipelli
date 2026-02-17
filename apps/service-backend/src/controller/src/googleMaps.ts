@@ -187,11 +187,19 @@ export const googleMapsService = {
     if (!pincode) return null;
 
     try {
-      // Use "pincode, India" for reliable Indian geocoding (plain pincode often returns no locality)
-      const address = `${encodeURIComponent(pincode)}, India`;
-      const resp = await axios.get(
-        `https://maps.googleapis.com/maps/api/geocode/json?address=${address}&region=in&key=${key}`
+      // Geocode by postal code only so it works for any country (US, India, etc.)
+      const address = encodeURIComponent(pincode.trim());
+      let resp = await axios.get(
+        `https://maps.googleapis.com/maps/api/geocode/json?address=${address}&key=${key}`
       );
+
+      // If no result (e.g. some Indian pincodes need a hint), try with India for backward compatibility
+      if ((resp.data.status !== 'OK' || !resp.data.results?.[0]) && /^\d{6}$/.test(pincode.trim())) {
+        const addressIn = `${address}, India`;
+        resp = await axios.get(
+          `https://maps.googleapis.com/maps/api/geocode/json?address=${addressIn}&region=in&key=${key}`
+        );
+      }
 
       if (resp.data.status !== 'OK' || !resp.data.results?.[0]) {
         return null;

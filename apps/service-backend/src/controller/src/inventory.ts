@@ -20,7 +20,7 @@ const signDocumentUrl = async (url: string | undefined): Promise<string | undefi
     const parts = url.split(`${bucketName}/`);
     if (parts.length < 2) return url;
 
-    const filename = parts[1];
+    const filename = parts[1].split('?')[0].split('#')[0];
 
     // Generate Signed URL
     const [signedUrl] = await bucket.file(filename).getSignedUrl({

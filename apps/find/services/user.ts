@@ -66,4 +66,8 @@ export class User {
   async resetPassword(data: { email: string; otp: string; newPassword: string }): Promise<{ message: string }> {
     return await apiWithoutAuth.post(`${this.mountPath}/reset-password`, data);
   }
+
+  async deleteAccount(id: string): Promise<{ message: string; deleted: any }> {
+    return await apiWithAuth.delete(`${this.mountPath}/${id}`) as { message: string; deleted: any };
+  }
 }

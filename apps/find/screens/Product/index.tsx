@@ -144,43 +144,32 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
     if (!chosen) chosen = availability[0];
 
     const quantity = Number(chosen.quantity ?? 0);
-    const thresholdLow = Number(chosen.thresholdLow ?? 5); // Default threshold is 5
-
-    // Check status field first, then derive from quantity and threshold
-    let rawStatus = (chosen.status ?? "").toString().toUpperCase();
-    let status: "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK";
-
-    if (rawStatus) {
-      // Status field exists, use it
-      status = rawStatus.includes("OUT") ? "OUT_OF_STOCK" : rawStatus.includes("LOW") ? "LOW_STOCK" : "IN_STOCK";
+    
+    // Use the status directly from the API data (same as what's shown in list views)
+    // Normalize the status to match what's displayed elsewhere
+    let status = chosen.status || "";
+    if (typeof status === "string") {
+      status = status.toUpperCase().trim();
+      if (status.includes("OUT")) status = "OUT_OF_STOCK";
+      else if (status.includes("LOW")) status = "LOW_STOCK";
+      else if (status.includes("IN") || quantity > 0) status = "IN_STOCK";
+      else status = "OUT_OF_STOCK";
     } else {
-      // Derive status from quantity and threshold
-      if (quantity === 0) {
-        status = "OUT_OF_STOCK";
-      } else if (quantity <= thresholdLow) {
-        status = "LOW_STOCK";
-      } else {
-        status = "IN_STOCK";
-      }
+      // Fallback: derive from quantity
+      status = quantity === 0 ? "OUT_OF_STOCK" : quantity <= 5 ? "LOW_STOCK" : "IN_STOCK";
     }
-
-    // In stock if status is IN_STOCK or LOW_STOCK
-    const inStock = status === "IN_STOCK" || status === "LOW_STOCK";
 
     return {
       ...prod,
-      stationId: chosen.stationId, // Add stationId for navigation
+      stationId: chosen.stationId,
       storeName: chosen.stationName ?? prod.storeName ?? null,
-      inStock,
+      inStock: status === "IN_STOCK" || status === "LOW_STOCK",
       stockCount: quantity,
-      stockStatus: status, // Add status for consistency
-      price: prod.price, // Price from Product Model
+      stockStatus: status, // Use the same status as shown in list views
+      price: prod.price,
       currency: prod.currency ?? "USD",
       distance: chosen.distance ?? null,
       time: chosen.time ?? null,
-      // Store rating (if present) overrides static product rating? 
-      // Usually product rating and store rating are different. 
-      // We will keep them separate or use store rating if you prefer.
       storeRating: chosen.rating ?? 0,
       storeReviews: chosen.reviews ?? 0,
       availability,
@@ -228,24 +217,25 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
       }
     } else if (inv.product.images && !Array.isArray(inv.product.images)) {
       // If images is not an array but exists, wrap it (only if valid)
-      if (typeof inv.product.images === 'string' && inv.product.images.trim().length > 0) {
-        productImages = [inv.product.images];
-      } else if (inv.product.images && typeof inv.product.images === 'object') {
-        productImages = [inv.product.images];
+      const imagesValue: any = inv.product.images;
+      if (typeof imagesValue === 'string' && imagesValue.trim().length > 0) {
+        productImages = [imagesValue];
+      } else if (imagesValue && typeof imagesValue === 'object') {
+        productImages = [imagesValue];
       }
     }
     
     // Also check if product has a nested structure (like productId.product.images)
     if (productImages.length === 0 && inv.product.productId && typeof inv.product.productId === 'object') {
-      const nestedProduct = inv.product.productId;
-      if (Array.isArray(nestedProduct.images) && nestedProduct.images.length > 0) {
+      const nestedProduct = inv.product.productId as any;
+      if (nestedProduct && Array.isArray(nestedProduct.images) && nestedProduct.images.length > 0) {
         productImages = nestedProduct.images.filter((img: any) => {
           if (!img) return false;
           if (typeof img === 'string') return img.trim().length > 0;
           if (typeof img === 'object') return img.url || img.image || img.src;
           return false;
         });
-      } else if (nestedProduct.image) {
+      } else if (nestedProduct && nestedProduct.image) {
         const nestedImg = nestedProduct.image;
         if (typeof nestedImg === 'string' && nestedImg.trim().length > 0) {
           productImages = [nestedImg];
@@ -434,11 +424,17 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
   }
 
   // --- RENDER ---
+  // Use the status directly from the product data (same as what's shown in list views)
   const stockStatus = product.stockStatus || (product.inStock ? "IN_STOCK" : "OUT_OF_STOCK");
   const isInStock = stockStatus === "IN_STOCK" || stockStatus === "LOW_STOCK";
   const isLowStock = stockStatus === "LOW_STOCK";
   const isOutOfStock = stockStatus === "OUT_OF_STOCK";
   const stockCount = Number(product.stockCount ?? 0);
+  
+  // Status label and colors (matching what's shown in list views)
+  const stockLabel = isOutOfStock ? "Out of Stock" : isLowStock ? "Low Stock" : "In Stock";
+  const stockColor = isOutOfStock ? "#EF4444" : isLowStock ? "#F59E0B" : "#10B981";
+  const stockBgColor = isOutOfStock ? "#FEE2E2" : isLowStock ? "#FEF3C7" : "#DCFCE7";
 
   return (
     <View style={styles.container}>
@@ -525,10 +521,10 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
             )}
 
             {isInStock && !isOutOfStock && (
-              <View style={[styles.stockBadgeAbsolute, isLowStock && styles.stockBadgeAbsoluteLow]}>
-                <View style={isLowStock ? styles.stockDotYellow : styles.stockDotGreen} />
-                <Text style={[styles.stockBadgeTextAbsolute, isLowStock && styles.stockBadgeTextAbsoluteLow]}>
-                  {isLowStock ? "Low Stock" : "In Stock"}
+              <View style={[styles.stockBadgeAbsolute, isLowStock && styles.stockBadgeAbsoluteLow, { backgroundColor: stockBgColor }]}>
+                <View style={[isLowStock ? styles.stockDotYellow : styles.stockDotGreen, { backgroundColor: stockColor }]} />
+                <Text style={[styles.stockBadgeTextAbsolute, isLowStock && styles.stockBadgeTextAbsoluteLow, { color: stockColor }]}>
+                  {stockLabel}
                 </Text>
               </View>
             )}
@@ -547,28 +543,17 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
 
           {/* Stock Status & Price */}
           <View style={styles.stockRow}>
-            {isOutOfStock ? (
-              <View style={[styles.stockTag, styles.stockTagOut]}>
-                <View style={styles.stockDotRed} />
-                <Text style={[styles.stockTagText, styles.stockTagOutText]}>Out of Stock</Text>
-              </View>
-            ) : isLowStock ? (
-              <View style={[styles.stockTag, styles.stockTagLow]}>
-                <View style={styles.stockDotYellow} />
-                <Text style={[styles.stockTagText, styles.stockTagLowText]}>Low Stock</Text>
-                {stockCount > 0 && (
-                  <Text style={styles.stockCountLow}>({stockCount} available)</Text>
-                )}
-              </View>
-            ) : (
-              <View style={styles.stockTag}>
-                <View style={styles.stockDotGreen} />
-                <Text style={styles.stockTagText}>In Stock</Text>
-                {stockCount > 0 && (
-                  <Text style={styles.stockCount}>({stockCount} available)</Text>
-                )}
-              </View>
-            )}
+            <View style={[styles.stockTag, isOutOfStock && styles.stockTagOut, isLowStock && styles.stockTagLow, { backgroundColor: stockBgColor }]}>
+              <View style={[isOutOfStock ? styles.stockDotRed : isLowStock ? styles.stockDotYellow : styles.stockDotGreen, { backgroundColor: stockColor }]} />
+              <Text style={[styles.stockTagText, isOutOfStock && styles.stockTagOutText, isLowStock && styles.stockTagLowText, { color: stockColor }]}>
+                {stockLabel}
+              </Text>
+              {stockCount > 0 && !isOutOfStock && (
+                <Text style={[isLowStock ? styles.stockCountLow : styles.stockCount, { color: stockColor }]}>
+                  ({stockCount} available)
+                </Text>
+              )}
+            </View>
             {product.price && (
               <View style={styles.priceContainer}>
                 <Text style={styles.priceText}>{product.currency || 'USD'} {product.price}</Text>

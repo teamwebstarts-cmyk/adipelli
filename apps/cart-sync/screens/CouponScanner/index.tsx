@@ -108,7 +108,7 @@ const CouponScannerScreen = () => {
     if (coupon.minPurchaseAmount && amount < coupon.minPurchaseAmount) {
       Alert.alert(
         'Minimum Purchase Required',
-        `Minimum purchase amount is ₹${coupon.minPurchaseAmount}`
+        `Minimum purchase amount is $${coupon.minPurchaseAmount}`
       );
       return;
     }
@@ -123,7 +123,7 @@ const CouponScannerScreen = () => {
       
       Alert.alert(
         'Success',
-        `Coupon redeemed successfully!\nDiscount: ₹${calculateDiscount().toFixed(2)}`,
+        `Coupon redeemed successfully!\nDiscount: $${calculateDiscount().toFixed(2)}`,
         [
           {
             text: 'OK',
@@ -282,18 +282,18 @@ const CouponScannerScreen = () => {
                         {redemptionData.couponId.type === 'percentage'
                           ? `${redemptionData.couponId.value}% OFF`
                           : redemptionData.couponId.type === 'fixed'
-                          ? `₹${redemptionData.couponId.value} OFF`
+                          ? `$${redemptionData.couponId.value} OFF`
                           : 'FREE SHIPPING'}
                       </Text>
                     </View>
                     {redemptionData.couponId.minPurchaseAmount && (
                       <Text style={styles.couponCondition}>
-                        Min. purchase: ₹{redemptionData.couponId.minPurchaseAmount}
+                        Min. purchase: ${redemptionData.couponId.minPurchaseAmount}
                       </Text>
                     )}
                     {redemptionData.couponId.maxDiscountAmount && (
                       <Text style={styles.couponCondition}>
-                        Max. discount: ₹{redemptionData.couponId.maxDiscountAmount}
+                        Max. discount: ${redemptionData.couponId.maxDiscountAmount}
                       </Text>
                     )}
                   </View>
@@ -311,7 +311,7 @@ const CouponScannerScreen = () => {
                   )}
 
                   <View style={styles.inputSection}>
-                    <Text style={styles.inputLabel}>Order Amount (₹) *</Text>
+                    <Text style={styles.inputLabel}>Order Amount ($) *</Text>
                     <TextInput
                       style={styles.input}
                       value={orderAmount}
@@ -328,7 +328,7 @@ const CouponScannerScreen = () => {
                         Discount to be applied:
                       </Text>
                       <Text style={styles.discountPreviewValue}>
-                        ₹{calculateDiscount().toFixed(2)}
+                        ${calculateDiscount().toFixed(2)}
                       </Text>
                     </View>
                   )}

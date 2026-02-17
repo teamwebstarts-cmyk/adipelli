@@ -27,12 +27,13 @@ import {
     MapPin,
     Star,
     SearchX,
+    ScanBarcode,
 } from "lucide-react-native";
 import { DeviceEventEmitter } from "react-native";
 
 import { styles } from "./styles";
 import { searchService, locationService, storeService, productService } from "../../services";
-import { resolveImageUrl } from "../../services/utils";
+import { resolveImageUrl, calculateStockStatus } from "../../services/utils";
 import { StationSuggestion, ProductSuggestion } from "../../services/search";
 
 // Enable animations
@@ -453,6 +454,16 @@ export default function SearchScreen() {
                     }
 
                     const displayName = [p.brand, p.name, p.variant].filter(Boolean).join(" ");
+                    
+                    // Check if stock information is available (might come from API even if not in type)
+                    const productAny = p as any;
+                    const hasStockInfo = productAny.quantity !== undefined || productAny.status !== undefined || productAny.inStock !== undefined;
+                    let stockInfo = null;
+                    if (hasStockInfo) {
+                        const quantity = Number(productAny.quantity ?? 0);
+                        const thresholdLow = Number(productAny.thresholdLow ?? 5);
+                        stockInfo = calculateStockStatus(quantity, thresholdLow, productAny.status);
+                    }
 
                     return (
                         <TouchableOpacity
@@ -481,6 +492,14 @@ export default function SearchScreen() {
                                         <View style={styles.categoryBadge}>
                                             <Text style={styles.categoryText}>{p.category || "Product"}</Text>
                                         </View>
+                                        {stockInfo && (
+                                            <View style={[styles.stockBadgeInline, { backgroundColor: stockInfo.bgColor, marginLeft: 8 }]}>
+                                                <View style={[styles.stockDotInline, { backgroundColor: stockInfo.color }]} />
+                                                <Text style={[styles.stockTextInline, { color: stockInfo.color }]}>
+                                                    {stockInfo.label}
+                                                </Text>
+                                            </View>
+                                        )}
                                     </View>
                                 </View>
                             </View>
@@ -795,6 +814,13 @@ export default function SearchScreen() {
                             onChangeText={setQuery}
                             returnKeyType="search"
                         />
+                        <TouchableOpacity
+                            style={styles.scanButton}
+                            onPress={() => navigation.navigate("upc-scanner")}
+                            activeOpacity={0.7}
+                        >
+                            <ScanBarcode size={22} color="#7C3AED" strokeWidth={2} />
+                        </TouchableOpacity>
                         {query.length > 0 && (
                             <TouchableOpacity
                                 style={styles.clearButton}

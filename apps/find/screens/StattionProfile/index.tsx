@@ -48,7 +48,7 @@ import { styles } from "./styles";
 import { storeService, inventoryService, favoriteService, locationService, reviewService } from "../../services";
 import { session } from "../../services/sessionManager";
 import { formatDuration } from "../../utils/formatters";
-import { resolveImageUrl } from "../../services/utils";
+import { resolveImageUrl, calculateStockStatus } from "../../services/utils";
 
 const StationProfile: React.FC = () => {
   const navigation = useNavigation();
@@ -187,14 +187,14 @@ const StationProfile: React.FC = () => {
               imageUrl = "";
             }
 
-            const rawStatus = (p.status ?? "").toString().toUpperCase();
-            const status = rawStatus.includes("OUT") ? "OUT_OF_STOCK" : rawStatus.includes("LOW") ? "LOW_STOCK" : "IN_STOCK";
-            const statusLabel = status === "IN_STOCK" ? "In Stock" : status === "LOW_STOCK" ? "Low Stock" : "Out of Stock";
+            // Use shared utility function for consistent stock status calculation
+            const thresholdLow = Number(p.thresholdLow ?? 5);
+            const stockInfo = calculateStockStatus(quantity, thresholdLow, p.status);
 
             const id = String(productObj?._id ?? p.productId ?? `${Date.now()}-${idx}`);
 
             return {
-              id, name, category, image: imageUrl, stock: quantity, status, statusLabel
+              id, name, category, image: imageUrl, stock: quantity, status: stockInfo.status, statusLabel: stockInfo.label, stockInfo
             };
           });
         } catch (e) { console.log("Inventory fetch error", e); }
@@ -659,8 +659,8 @@ const StationProfile: React.FC = () => {
   );
 
   const renderProduct = ({ item }: { item: any }) => {
-    const statusColor = getStockColor(item.status);
-    const statusBgColor = item.status === "OUT_OF_STOCK" ? "#FEE2E2" : item.status === "LOW_STOCK" ? "#FEF3C7" : "#DCFCE7";
+    // Use stockInfo if available, otherwise calculate it
+    const stockInfo = item.stockInfo || calculateStockStatus(item.stock ?? 0, 5, item.status);
 
     return (
       <TouchableOpacity
@@ -686,9 +686,9 @@ const StationProfile: React.FC = () => {
             colors={['transparent', 'rgba(0,0,0,0.1)']}
             style={styles.prodImageOverlay}
           />
-          <View style={[styles.stockBadgeAbsolute, { backgroundColor: statusBgColor }]}>
-            <View style={[styles.stockDot, { backgroundColor: statusColor }]} />
-            <Text style={[styles.stockLabelAbsolute, { color: statusColor }]}>{item.statusLabel}</Text>
+          <View style={[styles.stockBadgeAbsolute, { backgroundColor: stockInfo.bgColor }]}>
+            <View style={[styles.stockDot, { backgroundColor: stockInfo.color }]} />
+            <Text style={[styles.stockLabelAbsolute, { color: stockInfo.color }]}>{stockInfo.label}</Text>
           </View>
         </View>
         <View style={styles.prodContent}>
@@ -704,8 +704,8 @@ const StationProfile: React.FC = () => {
   };
 
   const renderProductList = ({ item }: { item: any }) => {
-    const statusColor = getStockColor(item.status);
-    const statusBgColor = item.status === "OUT_OF_STOCK" ? "#FEE2E2" : item.status === "LOW_STOCK" ? "#FEF3C7" : "#DCFCE7";
+    // Use stockInfo if available, otherwise calculate it
+    const stockInfo = item.stockInfo || calculateStockStatus(item.stock ?? 0, 5, item.status);
 
     return (
       <TouchableOpacity
@@ -737,9 +737,9 @@ const StationProfile: React.FC = () => {
         <View style={styles.prodListContent}>
           <Text style={styles.prodListTitle} numberOfLines={2}>{item.name}</Text>
           <View style={styles.prodListMeta}>
-            <View style={[styles.stockBadgeInline, { backgroundColor: statusBgColor }]}>
-              <View style={[styles.stockDot, { backgroundColor: statusColor }]} />
-              <Text style={[styles.stockLabelInline, { color: statusColor }]}>{item.statusLabel}</Text>
+            <View style={[styles.stockBadgeInline, { backgroundColor: stockInfo.bgColor }]}>
+              <View style={[styles.stockDot, { backgroundColor: stockInfo.color }]} />
+              <Text style={[styles.stockLabelInline, { color: stockInfo.color }]}>{stockInfo.label}</Text>
             </View>
             {item.stock > 0 && (
               <Text style={styles.stockQuantityInline}>{item.stock} available</Text>

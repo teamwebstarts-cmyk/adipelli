@@ -17,6 +17,7 @@ import ProductDetailsScreen from "./screens/Product";
 import StattionProfile from "./screens/StattionProfile";
 import FavoritesScreen from "./screens/Favorites";
 import SearchScreen from "./screens/SearchScreen";
+import UPCScannerScreen from "./screens/UPCScanner";
 import ProductAvailabilityScreen from "./screens/ProductAvailability";
 import LocationSelectScreen from "./screens/Location/LocationSelectScreen";
 import MapLocationScreen from "./screens/Location/MapLocationScreen";
@@ -228,6 +229,7 @@ export default function App() {
         <Stack.Screen name="search-screen" component={SearchScreen}
           options={{ animation: 'fade_from_bottom' }}
         />
+        <Stack.Screen name="upc-scanner" component={UPCScannerScreen} />
 
         <Stack.Screen name="Rewards" component={RewardsScreen} />
         <Stack.Screen name="rewards" component={RewardsScreen} />

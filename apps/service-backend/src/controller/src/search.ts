@@ -24,11 +24,11 @@ const signDocumentUrl = async (url: string | undefined): Promise<string | undefi
   if (typeof url !== 'string' || !url.includes('storage.googleapis.com')) return url;
 
   try {
-    // Extract filename from URL
+    // Extract filename from URL (strip query string and hash from signed or public URLs)
     const parts = url.split(`${bucketName}/`);
     if (parts.length < 2) return url;
 
-    const filename = parts[1];
+    const filename = parts[1].split('?')[0].split('#')[0];
 
     // Generate Signed URL
     const [signedUrl] = await bucket.file(filename).getSignedUrl({
@@ -488,7 +488,147 @@ export const getInventoryByProduct = async (req: Request) => {
   };
 };
 
+/** Find product by UPC/skuOrUPC/barcode and return same shape as getInventoryByProduct */
+export const getInventoryByUpc = async (req: Request) => {
+  const models = ensureModels(req);
+  const Inventory = models.inventory;
+  const Product = models.product;
+  const Store = models.store;
 
+  const upcParam = (req.params.upc as string)?.trim();
+  const lat = parseFloat((req.query.lat as string) || "");
+  const lng = parseFloat((req.query.lng as string) || "");
+
+  if (!upcParam) throw new Exception("UPC required", Exception.Type.InvalidParam);
+  if (Number.isNaN(lat) || Number.isNaN(lng)) throw new Exception("User location (lat, lng) required", Exception.Type.InvalidParam);
+
+  const productMatch = {
+    $or: [
+      { upc: upcParam },
+      { skuOrUPC: upcParam },
+      { barcode: upcParam },
+    ],
+  };
+
+  const [product, googlePlaces] = await Promise.all([
+    Product.findOne(productMatch).lean(),
+    googleMapsService.getNearbyPlaces(lat, lng, 50000),
+  ]);
+
+  if (!product) throw new Exception("Product not found", Exception.Type.NotFound);
+
+  const signedProduct = await signProductImages(product);
+
+  const baseProductResponse = {
+    _id: signedProduct._id,
+    productId: signedProduct.productId,
+    name: signedProduct.name,
+    images: signedProduct.images || [],
+    image: signedProduct.image || null,
+    category: signedProduct.category,
+    price: signedProduct.price,
+    currency: signedProduct.currency || "INR",
+    description: signedProduct.description || "",
+    brand: signedProduct.brand || "",
+    skuOrUpc: signedProduct.skuOrUPC || null,
+  };
+
+  if (googlePlaces.length === 0) return { product: baseProductResponse, availability: [] };
+
+  const bboxBuffer = 0.5;
+  const candidateStores = await Store.find({
+    "location.geo.coordinates.1": { $gte: lat - bboxBuffer, $lte: lat + bboxBuffer },
+    "location.geo.coordinates.0": { $gte: lng - bboxBuffer, $lte: lng + bboxBuffer },
+    status: "active",
+    verified: true,
+  }).lean();
+
+  const { matchedStoreIds } = matchGooglePlacesToMongoStores(googlePlaces, candidateStores);
+
+  if (matchedStoreIds.length === 0) return { product: baseProductResponse, availability: [] };
+
+  const pipeline = [
+    {
+      $match: {
+        storeId: { $in: matchedStoreIds.map((id: string) => new Types.ObjectId(id)) },
+        $or: [{ "products.productId": product._id }, { "products.productId": product.productId }],
+      },
+    },
+    { $unwind: "$products" },
+    {
+      $match: {
+        $or: [{ "products.productId": product._id }, { "products.productId": product.productId }],
+        "products.quantity": { $gt: 0 },
+      },
+    },
+    {
+      $lookup: {
+        from: "stores",
+        localField: "storeId",
+        foreignField: "_id",
+        as: "store",
+      },
+    },
+    { $unwind: "$store" },
+    {
+      $project: {
+        inventoryId: "$_id",
+        stationId: "$store._id",
+        stationName: "$store.name",
+        address: "$store.location.address",
+        location: "$store.location.geo",
+        quantity: "$products.quantity",
+        price: { $ifNull: ["$products.price", product.price] },
+        storeMeta: "$store.metadata",
+        rating: "$store.rating",
+      },
+    },
+  ];
+
+  const inventoryResults = await Inventory.aggregate(pipeline);
+  if (inventoryResults.length === 0) return { product: baseProductResponse, availability: [] };
+
+  const origin = { lat, lng };
+  const destinations: LatLng[] = [];
+  const resultsToEnrich: any[] = [];
+
+  inventoryResults.forEach((inv: any) => {
+    const coords = extractCoords({ location: { geo: inv.location } });
+    if (coords) {
+      destinations.push(coords);
+      resultsToEnrich.push(inv);
+    }
+  });
+
+  let distanceData: DistanceMatrixResult[] = [];
+  if (destinations.length > 0) {
+    distanceData = await googleMapsService.getDistanceMatrix(origin, destinations);
+  }
+
+  const finalAvailability = resultsToEnrich.map((inv: any, index: number) => {
+    const gData = distanceData[index] || {};
+    return {
+      ...inv,
+      price: product.price,
+      currency: product.currency || "INR",
+      inStock: true,
+      color: inv.storeMeta?.color || "#8B5CF6",
+      rating: inv.rating?.avg ?? 0,
+      reviews: inv.rating?.count ?? 0,
+      distance: gData.distanceText || "N/A",
+      time: gData.durationText || "N/A",
+      _distanceMeters: gData.distanceValue,
+      _durationSeconds: gData.durationValue,
+    };
+  });
+
+  finalAvailability.sort((a: any, b: any) => (a._durationSeconds || 9999999) - (b._durationSeconds || 9999999));
+
+  return {
+    product: baseProductResponse,
+    availability: finalAvailability,
+  };
+};
 
 // --- HISTORY CONTROLLERS ---
 // Utility to normalize term
@@ -594,6 +734,7 @@ router.use(passport.initialize());
 
 router.get("/", Authenticator, json(getSuggestions));
 router.get("/inventory/by-product/:productId", json(getInventoryByProduct));
+router.get("/inventory/by-upc/:upc", json(getInventoryByUpc));
 
 router.post("/history", Authenticator, json(recordHistory));
 router.get("/history", Authenticator, json(getHistory));

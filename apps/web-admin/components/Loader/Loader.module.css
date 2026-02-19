@@ -70,11 +70,12 @@
     width: 22px;
     height: 22px;
     border: 3px solid transparent;
-    border-top-color: #4F46E5;
-    border-right-color: #4F46E5;
+    border-top-color: currentColor;
+    border-right-color: currentColor;
     border-radius: 50%;
     animation: springSpin 1s cubic-bezier(0.5, 0, 0.5, 1) infinite;
     margin-right: 8px;
+    opacity: 0.8;
 }
 
 @keyframes springSpin {

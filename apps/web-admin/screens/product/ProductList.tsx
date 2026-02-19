@@ -6,6 +6,7 @@ import { Table, type Column } from '../../components/common/Table';
 import { Modal } from '../../components/common/Modal';
 import { Button } from '../../components/common/Button';
 import { Input } from '../../components/common/Input';
+import { Select } from '../../components/common/Select';
 import { SearchableSelect } from '../../components/common/SearchableSelect/SearchableSelect';
 import { Loader } from '../../components/Loader/Loader';
 import { Edit2, Search, Package, Trash2 } from 'lucide-react';
@@ -24,6 +25,7 @@ const ProductList: React.FC = () => {
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
     const [filterCategory, setFilterCategory] = useState<string>('ALL');
+    const [filterTag, setFilterTag] = useState<string>('ALL');
     const [showDeleteConfirm, setShowDeleteConfirm] = useState<string | null>(null);
     const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false);
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -41,7 +43,10 @@ const ProductList: React.FC = () => {
 
             // Merge categories from products and system
             const productCats = new Set(productsData.map(p => p.category).filter(Boolean));
-            const systemCats = new Set(categoriesData.map((c: any) => c.name).filter(Boolean));
+            const systemCats = new Set(categoriesData
+                .filter((c: any) => (c.type || '').toLowerCase() !== 'store')
+                .map((c: any) => c.name)
+                .filter(Boolean));
             const combined = Array.from(new Set([...productCats, ...systemCats])).sort();
 
             setCategories(combined.map(c => ({ value: c, label: c })));
@@ -88,17 +93,19 @@ const ProductList: React.FC = () => {
     const filteredProducts = useMemo(() => {
         return products.filter(p => {
             const term = searchTerm.toLowerCase();
-            const matchesSearch = 
+            const matchesSearch =
                 p.name.toLowerCase().includes(term) ||
                 (p.sku && p.sku.toLowerCase().includes(term)) ||
                 ((p as any).upc && (p as any).upc.toLowerCase().includes(term)) ||
                 (p.skuOrUPC && p.skuOrUPC.toLowerCase().includes(term)) ||
                 (p.barcode && p.barcode.toLowerCase().includes(term));
-            
+
             const matchesCategory = filterCategory === 'ALL' || p.category === filterCategory;
-            return matchesSearch && matchesCategory;
+            const matchesTag = filterTag === 'ALL' || (p.tag === 'new');
+
+            return matchesSearch && matchesCategory && matchesTag;
         });
-    }, [products, searchTerm, filterCategory]);
+    }, [products, searchTerm, filterCategory, filterTag]);
 
     const paginated = useMemo(() => {
         const start = (currentPage - 1) * pageSize;
@@ -111,15 +118,15 @@ const ProductList: React.FC = () => {
         try {
             const newTag = currentTag === 'new' ? 'old' : 'new';
             // Optimistic update
-            setProducts(prev => prev.map(p => 
+            setProducts(prev => prev.map(p =>
                 (p._id === id || (p as any).id === id) ? { ...p, tag: newTag } : p
             ));
-            
+
             await productService.update(id, { tag: newTag });
         } catch (error) {
             console.error("Failed to update product tag", error);
             // Revert on failure
-            setProducts(prev => prev.map(p => 
+            setProducts(prev => prev.map(p =>
                 (p._id === id || (p as any).id === id) ? { ...p, tag: currentTag as 'new' | 'old' } : p
             ));
         }
@@ -162,8 +169,8 @@ const ProductList: React.FC = () => {
             ),
             // width: '40%' - Removed to match StoreList behavior
         },
-        { 
-            header: 'Category', 
+        {
+            header: 'Category',
             accessorKey: 'category',
             cell: (row) => <span>{(row.category || '').replace(/_/g, ' ')}</span>
         },
@@ -177,13 +184,13 @@ const ProductList: React.FC = () => {
                 </div>
             )
         },
-        { 
-            header: 'New Tag', 
+        {
+            header: 'New Tag',
             cell: (row) => (
                 <div onClick={(e) => e.stopPropagation()}>
-                    <Toggle 
-                        checked={row.tag === 'new'} 
-                        onChange={() => handleToggleNew(row._id || (row as any).id, row.tag || 'old')} 
+                    <Toggle
+                        checked={row.tag === 'new'}
+                        onChange={() => handleToggleNew(row._id || (row as any).id, row.tag || 'old')}
                     />
                 </div>
             )
@@ -231,6 +238,17 @@ const ProductList: React.FC = () => {
                             value={filterCategory === 'ALL' ? '' : filterCategory}
                             onChange={(val) => setFilterCategory(val || 'ALL')}
                             placeholder="All Categories"
+                        />
+                    </div>
+                    <div style={{ width: '150px' }}>
+                        <Select
+                            options={[
+                                { value: 'ALL', label: 'All Tags' },
+                                { value: 'new', label: 'New Tag Only' }
+                            ]}
+                            value={filterTag}
+                            onChange={(e) => setFilterTag(e.target.value)}
+                            style={{ marginBottom: 0 }}
                         />
                     </div>
                     <div className={styles.filterSearch}>

@@ -64,7 +64,7 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
         <div className={`${styles.formContainer} ${isModal ? styles.formContainerModal : ''}`}>
             <div className={styles.formFields}>
                 <Input
-                    label="Category Name"
+                    label="Category Name *"
                     placeholder="e.g. Electronics"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
@@ -95,7 +95,7 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
                 </div>
 
                 <IconPicker
-                    label="Category Icon"
+                    label="Category Icon *"
                     value={icon}
                     onChange={setIcon}
                 />

@@ -1,5 +1,6 @@
 import React from 'react';
 import styles from './Table.module.css';
+import { Loader } from '../Loader/Loader';
 
 export interface Column<T> {
     header: React.ReactNode;
@@ -27,6 +28,8 @@ interface TableProps<T> {
     onSelectionChange?: (ids: string[]) => void;
     /** Custom ID getter for rows (default: row._id ?? row.id) */
     getRowId?: (row: T) => string;
+    /** If true, table takes full width of container. Default true. */
+    fullWidth?: boolean;
 }
 
 export const Table = <T extends { id?: string | number; _id?: string }>({
@@ -37,7 +40,8 @@ export const Table = <T extends { id?: string | number; _id?: string }>({
     selectable = false,
     selectedIds = [],
     onSelectionChange,
-    getRowId = getDefaultRowId
+    getRowId = getDefaultRowId,
+    fullWidth = true
 }: TableProps<T>) => {
     const selectedSet = React.useMemo(() => new Set(selectedIds), [selectedIds]);
     const selectAllRef = React.useRef<HTMLInputElement | null>(null);
@@ -89,7 +93,7 @@ export const Table = <T extends { id?: string | number; _id?: string }>({
     }, [someSelected, allCurrentSelected]);
 
     if (isLoading) {
-        return <div className={styles.loading}>Loading data...</div>;
+        return <Loader message="Loading data..." />;
     }
 
     if (data.length === 0) {
@@ -98,7 +102,7 @@ export const Table = <T extends { id?: string | number; _id?: string }>({
 
     return (
         <div className={styles.container}>
-            <table className={styles.table}>
+            <table className={styles.table} style={{ width: fullWidth ? '100%' : 'auto' }}>
                 <thead>
                     <tr>
                         {selectable && (

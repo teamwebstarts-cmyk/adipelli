@@ -547,30 +547,27 @@ export default function SellerDashboard() {
   const [isLoadingAdCampaigns, setIsLoadingAdCampaigns] = useState(false);
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
 
-  // Extract region from store location (from zip code or address)
-  const extractRegionFromStore = useCallback((store: IStore | null): string | undefined => {
-    if (!store?.location) return undefined;
-    
-    // Try to extract from address first (better for region matching)
+  // Extract all region-relevant strings from store (city, state, country, zip) for ad campaign targeting.
+  // Campaigns often target "India" or "Madhya Pradesh, India" while store has city "Bhopal" — we need multiple tokens to match.
+  const extractRegionsFromStore = useCallback((store: IStore | null): string[] => {
+    if (!store?.location) return [];
+    const tokens: string[] = [];
+
+    if (store.location.city?.trim()) {
+      tokens.push(store.location.city.trim());
+    }
     if (store.location.address) {
-      const addressParts = store.location.address.split(',').map(s => s.trim());
-      // Usually address format: street, city, state/region, zip, country
-      // Prefer city (usually second-to-last before country) or state
-      if (addressParts.length >= 2) {
-        // Return city (usually 2nd or 3rd from end) or state
-        const cityOrState = addressParts[addressParts.length - 3] || addressParts[addressParts.length - 2];
-        if (cityOrState) return cityOrState;
-      }
+      const addressParts = store.location.address.split(',').map(s => s.trim()).filter(Boolean);
+      addressParts.forEach((part) => {
+        if (part && !tokens.some((t) => t.toLowerCase() === part.toLowerCase())) {
+          tokens.push(part);
+        }
+      });
     }
-    
-    // Fallback to zip code if address parsing didn't work
     if (store.location.zip) {
-      // Use zip code as region identifier
-      // Campaigns can target specific zip codes if needed
-      return store.location.zip;
+      tokens.push(store.location.zip);
     }
-    
-    return undefined;
+    return tokens;
   }, []);
 
   // Fetch active ad campaigns based on store location and category
@@ -583,10 +580,10 @@ export default function SellerDashboard() {
     try {
       setIsLoadingAdCampaigns(true);
       
-      const region = extractRegionFromStore(currentStore);
+      const storeRegions = extractRegionsFromStore(currentStore);
       const category = currentStore.category;
-      
-      console.log('[Dashboard] Fetching active ad campaigns for store:', { region, category });
+
+      console.log('[Dashboard] Fetching active ad campaigns for store:', { storeRegions, category });
       
       // Fetch ALL active campaigns without filters - let frontend handle matching
       // This ensures "all regions" and "all categories" campaigns are included
@@ -594,65 +591,70 @@ export default function SellerDashboard() {
       
       console.log('[Dashboard] API returned', campaigns?.length || 0, 'active campaigns');
       
-      // Frontend filtering with proper handling for "all regions" and "all categories"
+      // Frontend filtering: support both target.categories and target.storeCategories (admin uses storeCategories)
       const matchingCampaigns = (campaigns || []).filter((campaign) => {
-        // Log campaign target for debugging
         console.log('[Dashboard] Checking campaign:', campaign.name, 'target:', campaign.target);
-        
-        // Get categories and regions arrays safely
+
         const campaignCategories = campaign.target?.categories || [];
+        const campaignStoreCategories = campaign.target?.storeCategories || [];
         const campaignRegions = campaign.target?.regions || [];
-        
-        // Check if array contains "ALL" value (case-insensitive)
-        const categoriesHasAll = campaignCategories.some((cat: string) => 
+
+        const allTargetCategories = [...campaignCategories, ...campaignStoreCategories];
+        const categoriesHasAll = allTargetCategories.some((cat: string) =>
           typeof cat === 'string' && cat.toUpperCase() === 'ALL'
         );
-        const regionsHasAll = campaignRegions.some((reg: string) => 
+        const regionsHasAll = campaignRegions.some((reg: string) =>
           typeof reg === 'string' && reg.toUpperCase() === 'ALL'
         );
-        
-        // Campaign targets ALL categories if: no categories array, empty array, or contains "ALL"
-        const targetsAllCategories = campaignCategories.length === 0 || categoriesHasAll;
-        
-        // Campaign targets ALL regions if: no regions array, empty array, or contains "ALL"
+
+        const targetsAllCategories = allTargetCategories.length === 0 || categoriesHasAll;
         const targetsAllRegions = campaignRegions.length === 0 || regionsHasAll;
-        
-        console.log('[Dashboard] Campaign targeting:', { 
-          targetsAllCategories, 
+
+        console.log('[Dashboard] Campaign targeting:', {
+          targetsAllCategories,
           targetsAllRegions,
-          categoriesHasAll,
-          regionsHasAll,
           storeCategory: category,
-          storeRegion: region 
+          storeRegions,
         });
-        
-        // Check category match - skip if campaign targets all categories
-        if (!targetsAllCategories && category) {
-          const categoryMatches = campaignCategories.some((cat: string) => 
-            cat.toLowerCase() === category.toLowerCase() ||
-            category.toLowerCase().includes(cat.toLowerCase()) ||
-            cat.toLowerCase().includes(category.toLowerCase())
+
+        // Store categories to match: primary category and any in categories array
+        const storeCategories = [
+          ...(category ? [category] : []),
+          ...(currentStore.categories || []),
+        ].filter(Boolean);
+        const storeCategoryLower = (s: string) => s.toLowerCase();
+
+        // Category match: campaign targets all, OR store category matches any of target.categories or target.storeCategories
+        if (!targetsAllCategories && storeCategories.length > 0) {
+          const categoryMatches = allTargetCategories.some((cat: string) =>
+            storeCategories.some((sc) =>
+              storeCategoryLower(sc) === storeCategoryLower(cat) ||
+              storeCategoryLower(sc).includes(storeCategoryLower(cat)) ||
+              storeCategoryLower(cat).includes(storeCategoryLower(sc))
+            )
           );
           if (!categoryMatches) {
             console.log('[Dashboard] Campaign filtered out - category mismatch:', campaign.name);
             return false;
           }
         }
-        
-        // Check region match - skip if campaign targets all regions
-        if (!targetsAllRegions && region) {
-          const regionMatches = campaignRegions.some((reg: string) => 
-            reg.toLowerCase() === region.toLowerCase() ||
-            reg.toLowerCase().includes(region.toLowerCase()) ||
-            region.toLowerCase().includes(reg.toLowerCase())
-          );
+
+        // Region match: campaign targets all, OR any campaign region matches any store region token (city, state, country, etc.)
+        if (!targetsAllRegions && storeRegions.length > 0) {
+          const regionMatches = campaignRegions.some((reg: string) => {
+            if (typeof reg !== 'string') return false;
+            const regLower = reg.toLowerCase();
+            return storeRegions.some((storeReg) => {
+              const storeLower = storeReg.toLowerCase();
+              return regLower === storeLower || regLower.includes(storeLower) || storeLower.includes(regLower);
+            });
+          });
           if (!regionMatches) {
             console.log('[Dashboard] Campaign filtered out - region mismatch:', campaign.name);
             return false;
           }
         }
-        
-        // Campaign matches if it passes all checks (or targets all regions/categories)
+
         console.log('[Dashboard] Campaign matched:', campaign.name);
         return true;
       });
@@ -666,7 +668,7 @@ export default function SellerDashboard() {
     } finally {
       setIsLoadingAdCampaigns(false);
     }
-  }, [extractRegionFromStore]);
+  }, [extractRegionsFromStore]);
 
   // Fetch dashboard data
   const fetchDashboardData = async (isRefresh = false) => {

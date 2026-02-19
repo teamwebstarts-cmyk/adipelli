@@ -655,7 +655,13 @@ const StationProfile: React.FC = () => {
     return (
       <TouchableOpacity
         style={styles.productCard}
-        onPress={() => (navigation as any).navigate("product-details", { productId: item.id, stationId })}
+        onPress={() => (navigation as any).navigate("product-details", {
+          productId: item.id,
+          stationId,
+          stockCount: item.stock,
+          thresholdLow: item.thresholdLow ?? 5,
+          stockStatus: item.status,
+        })}
         activeOpacity={0.8}
       >
         <View style={styles.prodImageContainer}>
@@ -705,7 +711,13 @@ const StationProfile: React.FC = () => {
     return (
       <TouchableOpacity
         style={styles.productListCard}
-        onPress={() => (navigation as any).navigate("product-details", { productId: item.id, stationId })}
+        onPress={() => (navigation as any).navigate("product-details", {
+          productId: item.id,
+          stationId,
+          stockCount: item.stock,
+          thresholdLow: item.thresholdLow ?? 5,
+          stockStatus: item.status,
+        })}
         activeOpacity={0.8}
       >
         <View style={styles.prodListImageContainer}>

@@ -25,7 +25,14 @@ import { resolveImageUrl, calculateStockStatus } from "../../services/utils";
 const { width } = Dimensions.get("window");
 
 type RouteParams = {
-  ProductDetails: { id?: string; productId?: string; stationId?: string | number };
+  ProductDetails: {
+    id?: string;
+    productId?: string;
+    stationId?: string | number;
+    stockCount?: number;
+    thresholdLow?: number;
+    stockStatus?: string;
+  };
 };
 
 type Props = {
@@ -140,19 +147,28 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
     }
   };
 
-  const mergeStoreDetailsIntoProduct = (prod: any, availability: any[], stationId?: any) => {
+  const mergeStoreDetailsIntoProduct = (
+    prod: any,
+    availability: any[],
+    stationId?: any,
+    listStock?: { stockCount?: number; thresholdLow?: number; stockStatus?: string }
+  ) => {
     if (!Array.isArray(availability) || availability.length === 0) return prod;
 
     // Prefer selected station, otherwise nearest
     let chosen = stationId ? availability.find((a) => String(a.stationId) === String(stationId)) ?? null : null;
     if (!chosen) chosen = availability[0];
 
-    const quantity = Number(chosen.quantity ?? 0);
-    const thresholdLow = Number(chosen.thresholdLow ?? 5);
-    
-    // Use calculateStockStatus for consistent status calculation (same as store details page)
-    // Always calculate from quantity, ignore status field for consistency
-    const stockInfo = calculateStockStatus(quantity, thresholdLow, null);
+    // Use list-passed stock info when available so detail matches what was shown in the list
+    const quantity = listStock?.stockCount != null
+      ? Number(listStock.stockCount)
+      : Number(chosen.quantity ?? 0);
+    const thresholdLow = listStock?.thresholdLow != null
+      ? Number(listStock.thresholdLow)
+      : Number(chosen.thresholdLow ?? 5);
+    const statusFromList = listStock?.stockStatus;
+
+    const stockInfo = calculateStockStatus(quantity, thresholdLow, statusFromList ?? chosen.status);
     const status = stockInfo.status;
 
     return {
@@ -161,7 +177,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
       storeName: chosen.stationName ?? prod.storeName ?? null,
       inStock: stockInfo.isInStock,
       stockCount: quantity,
-      stockStatus: status, // Use the same status as shown in list views
+      stockStatus: status,
       price: prod.price,
       currency: prod.currency ?? "USD",
       distance: chosen.distance ?? null,
@@ -265,11 +281,37 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
       specifications: STATIC_SPECIFICATIONS
     };
 
-    // 2. Merge Inventory Data
+    // 2. Merge Inventory Data (pass list stock when coming from store profile so detail matches list)
+    const listStock =
+      route?.params?.stockCount != null || route?.params?.stockStatus != null
+        ? {
+            stockCount: route?.params?.stockCount,
+            thresholdLow: route?.params?.thresholdLow,
+            stockStatus: route?.params?.stockStatus,
+          }
+        : undefined;
     if (inv && Array.isArray(inv.availability)) {
-      finalProduct = mergeStoreDetailsIntoProduct(finalProduct, inv.availability, routeStationId);
+      finalProduct = mergeStoreDetailsIntoProduct(
+        finalProduct,
+        inv.availability,
+        routeStationId,
+        listStock
+      );
+    } else if (listStock) {
+      // No availability from API but we have list stock (from store profile) — use it so detail matches list
+      const stockInfo = calculateStockStatus(
+        Number(listStock.stockCount ?? 0),
+        Number(listStock.thresholdLow ?? 5),
+        listStock.stockStatus
+      );
+      finalProduct = {
+        ...finalProduct,
+        inStock: stockInfo.isInStock,
+        stockCount: listStock.stockCount ?? 0,
+        stockStatus: stockInfo.status,
+        storeName: finalProduct.storeName ?? "Store",
+      };
     } else {
-      // No stores found fallback (Now this works because finalProduct is 'any')
       finalProduct = { ...finalProduct, inStock: false, stockCount: 0, storeName: "No Nearby Stores" };
     }
 

@@ -16,6 +16,7 @@ import { Card } from '../../components/common/Card';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
 import { SearchableSelect } from '../../components/common/SearchableSelect/SearchableSelect';
+import { Loader } from '../../components/Loader/Loader';
 import { Loader2, X } from 'lucide-react';
 
 type CouponFormData = Omit<Partial<ICoupon>, 'startDate' | 'endDate'> & {
@@ -72,7 +73,7 @@ const CreateCoupon: React.FC = () => {
 
                 const formData: CouponFormData = {
                     ...data,
-                    products: Array.isArray((data as any).products) 
+                    products: Array.isArray((data as any).products)
                         ? (data as any).products.map((p: any) => typeof p === 'string' ? p : (p._id || p.id || p))
                         : [],
                     startDate: formatDate(data.startDate),
@@ -248,7 +249,7 @@ const CreateCoupon: React.FC = () => {
     };
 
     if (loading && isEdit && !form._id) {
-        return <div className={styles.loading}>Loading...</div>;
+        return <Loader message="Loading coupon details..." centered />;
     }
 
     return (
@@ -304,9 +305,9 @@ const CreateCoupon: React.FC = () => {
                                     >
                                         {COUPON_TYPES.map((type: string) => (
                                             <option key={type} value={type}>
-                                                {type === 'percentage' ? 'Percentage Off' : 
-                                                 type === 'fixed' ? 'Fixed Amount Off' : 
-                                                 'Free Shipping'}
+                                                {type === 'percentage' ? 'Percentage Off' :
+                                                    type === 'fixed' ? 'Fixed Amount Off' :
+                                                        'Free Shipping'}
                                             </option>
                                         ))}
                                     </select>
@@ -446,7 +447,7 @@ const CreateCoupon: React.FC = () => {
                                         })}
                                     </div>
                                     <p className={styles.hint}>
-                                        {form.products && form.products.length > 0 
+                                        {form.products && form.products.length > 0
                                             ? `Selected ${form.products.length} product(s). Leave empty for all products.`
                                             : 'Leave empty to apply coupon to all products. Select specific products to restrict coupon usage.'}
                                     </p>

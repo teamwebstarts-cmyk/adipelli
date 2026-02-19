@@ -4,8 +4,9 @@ import styles from './SignUp.module.css';
 import toast from 'react-hot-toast';
 import { Mail, Lock, User, ArrowRight, Chrome, Eye, EyeOff, CheckCircle, X } from 'lucide-react';
 import { Loader } from '../../components/Loader/Loader';
-import { userService, session } from '../../services';
+import { userService, session, authService } from '../../services';
 import { useSession } from '../../contexts/SessionContext';
+import { AuthType } from '@adipeli/shared-types/src/user';
 
 const SignUp: React.FC = () => {
     const navigate = useNavigate();
@@ -184,6 +185,10 @@ const SignUp: React.FC = () => {
             toast.error('Please verify your email before creating an account');
             return;
         }
+        if (formData.password.length < 6) {
+            toast.error('Password must be at least 6 characters long');
+            return;
+        }
         if (formData.password !== formData.confirmPassword) {
             toast.error('Passwords do not match');
             return;
@@ -202,16 +207,34 @@ const SignUp: React.FC = () => {
                 profile: {},
                 emailVerified: true,
             };
-            const response = await userService.register(userDetails);
-            if (response && response.authToken) {
-                await session.start(response.authToken, response.user);
-                await checkSession();
-                toast.success('Account created successfully!');
-                navigate('/dashboard');
-            } else {
-                toast.success('Account created. Please log in.');
-                navigate('/login', { state: { role: effectiveRole } });
+            await userService.register(userDetails);
+
+            // Explicitly ignore response.authToken from register as it may completely lack session ID
+            // Always perform fresh login to get a proper session-compatible token
+            try {
+                const loginResponse = await authService.authenticate(AuthType.local, {
+                    username: formData.email,
+                    password: formData.password
+                });
+
+                if (loginResponse && loginResponse.authToken) {
+                    await session.start(loginResponse.authToken, loginResponse.user);
+                    await checkSession();
+
+                    // Small delay to ensure session propagation and prevent race conditions
+                    await new Promise(resolve => setTimeout(resolve, 500));
+
+                    toast.success('Account created successfully!');
+                    navigate('/dashboard', { replace: true });
+                    return;
+                }
+            } catch (loginErr) {
+                console.warn("Auto-login failed after registration", loginErr);
+                // Fallthrough to redirect to login
             }
+
+            toast.success('Account created. Please log in.');
+            navigate('/login', { state: { role: effectiveRole }, replace: true });
         } catch (err: any) {
             console.error('Sign up failed', err);
             const msg = err?.response?.data?.message || err.message || 'Failed to create account';

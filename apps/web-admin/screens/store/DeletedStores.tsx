@@ -22,15 +22,27 @@ const DeletedStores: React.FC = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [total, setTotal] = useState(0);
 
+  // Debounce search
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+      setCurrentPage(1); // Reset to page 1 on new search
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  // Initial load
   useEffect(() => {
     fetchDeletedStores();
-  }, [currentPage, pageSize, search]);
+  }, [currentPage, pageSize, debouncedSearch]);
 
   const fetchDeletedStores = async () => {
     try {
       setLoading(true);
       const result = await storeService.getDeletedStores({
-        storeName: search || undefined,
+        storeName: debouncedSearch || undefined,
         limit: pageSize,
         skip: (currentPage - 1) * pageSize,
       });
@@ -143,7 +155,8 @@ const DeletedStores: React.FC = () => {
     },
   ];
 
-  if (loading && currentPage === 1) {
+  // Only show full page loader if we have no data at all (initial load)
+  if (loading && deletedStores.length === 0 && !search) {
     return <Loader message="Loading deleted stores..." />;
   }
 
@@ -161,7 +174,7 @@ const DeletedStores: React.FC = () => {
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
-                setCurrentPage(1);
+                // Page reset is handled in debounce effect
               }}
               style={{ marginBottom: 0 }}
             />
@@ -175,7 +188,7 @@ const DeletedStores: React.FC = () => {
         <Table
           data={deletedStores}
           columns={columns}
-          onRowClick={() => {}}
+          onRowClick={() => { }}
           isLoading={loading}
         />
 

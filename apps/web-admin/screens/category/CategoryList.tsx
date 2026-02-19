@@ -6,16 +6,18 @@ import { Table, type Column } from '../../components/common/Table';
 import { Button } from '../../components/common/Button';
 import { Modal } from '../../components/common/Modal';
 import { Input } from '../../components/common/Input';
+import { Select } from '../../components/common/Select';
 import { Loader } from '../../components/Loader/Loader';
 import { Search, Edit2, Trash2 } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import { categoryService } from '../../services/category';
 import { type ICategory } from '@adipeli/shared-types/src/category';
 import styles from './CategoryList.module.css';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 
 const CategoryList: React.FC = () => {
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
     const [categories, setCategories] = useState<ICategory[]>([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
@@ -23,7 +25,9 @@ const CategoryList: React.FC = () => {
     const [currentPage, setCurrentPage] = useState(1);
     const [showDeleteConfirm, setShowDeleteConfirm] = useState<string | null>(null);
     const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false);
+    const [filterType, setFilterType] = useState<string>(searchParams.get('type') || 'ALL');
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
+    // Removed unused filterCategory state
 
     useEffect(() => {
         fetchCategories();
@@ -65,21 +69,28 @@ const CategoryList: React.FC = () => {
     };
 
     const filtered = useMemo(() => {
-        return categories.filter(c => c.name.toLowerCase().includes(search.toLowerCase()));
-    }, [categories, search]);
+        return categories.filter(c => {
+            const matchesSearch = c.name.toLowerCase().includes(search.toLowerCase());
+
+            // Normalize type: create a safe string, lowercase it, and map singular/plural
+            const rawType = (c.type || '').toLowerCase();
+            const normalizedType = rawType === 'store' ? 'store' : 'product';
+            // If type is missing, empty, or 'products', treat as 'product'
+
+            if (filterType === 'ALL') return matchesSearch;
+            return matchesSearch && normalizedType === filterType;
+        });
+    }, [categories, search, filterType]);
 
     const paginated = useMemo(() => {
         const start = (currentPage - 1) * pageSize;
         return filtered.slice(start, start + pageSize);
     }, [filtered, currentPage, pageSize]);
 
-
-
-
     const columns: Column<ICategory>[] = [
         {
             header: 'Preview',
-            width: 80,
+            width: 80, // Keep this small fixed width for the icon box
             cell: (row) => {
                 const Icon = (LucideIcons as any)[row.icon] || LucideIcons.HelpCircle;
                 return (
@@ -92,12 +103,11 @@ const CategoryList: React.FC = () => {
         {
             header: 'Type',
             accessorKey: 'type',
-            width: 100,
             cell: (row) => (
-                <span style={{ 
-                    padding: '4px 8px', 
-                    borderRadius: '4px', 
-                    fontSize: '12px', 
+                <span style={{
+                    padding: '4px 8px',
+                    borderRadius: '4px',
+                    fontSize: '12px',
                     fontWeight: 500,
                     background: row.type === 'store' ? '#fee2e2' : '#e0f2fe',
                     color: row.type === 'store' ? '#991b1b' : '#075985',
@@ -113,19 +123,12 @@ const CategoryList: React.FC = () => {
             cell: (row) => <span className={styles.categoryName}>{row.name.replace(/_/g, ' ')}</span>
         },
         {
-            header: 'Type',
-            width: 100,
-            cell: (row) => <span className={styles.categoryName}>{(row as ICategory & { type?: 'store' | 'products' }).type === 'store' ? 'Store' : 'Products'}</span>
-        },
-        {
             header: 'Icon Name',
             accessorKey: 'icon',
-            width: 150,
             cell: (row) => <span className={styles.iconName}>{row.icon}</span>
         },
         {
             header: 'Actions',
-            width: 100,
             cell: (row) => (
                 <div style={{ display: 'flex', gap: '8px' }}>
                     <Button size="sm" variant="ghost" icon={<Edit2 size={16} />} onClick={(e) => {
@@ -158,6 +161,18 @@ const CategoryList: React.FC = () => {
 
             <Card noPadding>
                 <div className={styles.filters}>
+                    <div style={{ width: '200px' }}>
+                        <Select
+                            options={[
+                                { value: 'ALL', label: 'All Types' },
+                                { value: 'product', label: 'Products' },
+                                { value: 'store', label: 'Stores' }
+                            ]}
+                            value={filterType}
+                            onChange={(e) => setFilterType(e.target.value)}
+                            style={{ marginBottom: 0 }}
+                        />
+                    </div>
                     <div className={styles.searchWrapper}>
                         <Input
                             placeholder="Search categories..."

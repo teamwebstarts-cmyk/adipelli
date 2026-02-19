@@ -285,7 +285,7 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ onClose, onSuc
                         {/* Supported Categories Link */}
                         <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px dashed #e2e8f0', display: 'flex', alignItems: 'center', gap: '4px' }}>
                             <span style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>Supported Categories:</span>
-                            <Link to="/category/list" target="_blank" style={{ fontSize: '12px', color: '#3B82F6', textDecoration: 'none', fontWeight: 500 }}>
+                            <Link to="/category/list?type=product" target="_blank" style={{ fontSize: '12px', color: '#3B82F6', textDecoration: 'none', fontWeight: 500 }}>
                                 View All Categories →
                             </Link>
                         </div>

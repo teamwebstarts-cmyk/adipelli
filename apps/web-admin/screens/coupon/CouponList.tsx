@@ -12,6 +12,7 @@ import { Table, type Column } from '../../components/common/Table';
 import { Modal } from '../../components/common/Modal';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
+import { Loader } from '../../components/Loader/Loader';
 import toast from 'react-hot-toast';
 
 const CouponList: React.FC = () => {
@@ -67,7 +68,7 @@ const CouponList: React.FC = () => {
 
 
     const filteredCoupons = coupons.filter(c => {
-        const matchesSearch = 
+        const matchesSearch =
             c.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
             c.code.toLowerCase().includes(searchTerm.toLowerCase());
         let matchesFilter = true;
@@ -138,9 +139,9 @@ const CouponList: React.FC = () => {
     };
 
     const columns: Column<ICoupon>[] = [
-        { 
-            header: 'Code', 
-            accessorKey: 'code', 
+        {
+            header: 'Code',
+            accessorKey: 'code',
             cell: (row) => (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <span style={{ fontWeight: 600, fontFamily: 'monospace', fontSize: '14px' }}>
@@ -167,15 +168,15 @@ const CouponList: React.FC = () => {
                         </button>
                     )}
                 </div>
-            ) 
+            )
         },
-        { 
-            header: 'Name', 
-            accessorKey: 'name', 
-            cell: (row) => <span style={{ fontWeight: 500 }}>{row.name}</span> 
+        {
+            header: 'Name',
+            accessorKey: 'name',
+            cell: (row) => <span style={{ fontWeight: 500 }}>{row.name}</span>
         },
-        { 
-            header: 'Discount', 
+        {
+            header: 'Discount',
             cell: (row) => formatDiscount(row)
         },
         {
@@ -184,10 +185,10 @@ const CouponList: React.FC = () => {
                 const colors = getStatusColor(row.status || 'inactive');
                 return (
                     <span style={{
-                        padding: '4px 10px', 
-                        borderRadius: '4px', 
-                        fontSize: '12px', 
-                        fontWeight: 600, 
+                        padding: '4px 10px',
+                        borderRadius: '4px',
+                        fontSize: '12px',
+                        fontWeight: 600,
                         textTransform: 'uppercase',
                         background: colors.bg,
                         color: colors.color
@@ -276,9 +277,9 @@ const CouponList: React.FC = () => {
                                 key={tab.id}
                                 onClick={() => setFilter(tab.id as any)}
                                 style={{
-                                    paddingBottom: '12px', 
-                                    cursor: 'pointer', 
-                                    fontWeight: 500, 
+                                    paddingBottom: '12px',
+                                    cursor: 'pointer',
+                                    fontWeight: 500,
                                     fontSize: '14px',
                                     color: filter === tab.id ? '#4f46e5' : '#6b7280',
                                     borderBottom: filter === tab.id ? '2px solid #4f46e5' : '2px solid transparent',
@@ -322,7 +323,7 @@ const CouponList: React.FC = () => {
 
             {/* QR Code Modal */}
             {qrCodeModal.isOpen && qrCodeModal.qrCode && (
-                <div 
+                <div
                     style={{
                         position: 'fixed',
                         top: 0,
@@ -337,7 +338,7 @@ const CouponList: React.FC = () => {
                     }}
                     onClick={() => setQrCodeModal({ isOpen: false, qrCode: null, code: '' })}
                 >
-                    <div 
+                    <div
                         style={{
                             background: 'white',
                             padding: '24px',
@@ -351,9 +352,9 @@ const CouponList: React.FC = () => {
                         <p style={{ margin: '0 0 16px 0', color: '#6b7280', fontSize: '14px' }}>
                             Code: <strong>{qrCodeModal.code}</strong>
                         </p>
-                        <img 
-                            src={qrCodeModal.qrCode} 
-                            alt="QR Code" 
+                        <img
+                            src={qrCodeModal.qrCode}
+                            alt="QR Code"
                             style={{
                                 width: '300px',
                                 height: '300px',
@@ -376,7 +377,7 @@ const CouponList: React.FC = () => {
 
             {/* Redemption History Modal */}
             {redemptionModal.isOpen && (
-                <div 
+                <div
                     style={{
                         position: 'fixed',
                         top: 0,
@@ -392,7 +393,7 @@ const CouponList: React.FC = () => {
                     }}
                     onClick={() => setRedemptionModal({ isOpen: false, couponName: '', redemptions: [], loading: false })}
                 >
-                    <div 
+                    <div
                         style={{
                             background: 'white',
                             padding: '24px',
@@ -412,7 +413,9 @@ const CouponList: React.FC = () => {
                         </p>
 
                         {redemptionModal.loading ? (
-                            <div style={{ textAlign: 'center', padding: '40px' }}>Loading...</div>
+                            <div style={{ padding: '40px' }}>
+                                <Loader message="Loading history..." inline centered />
+                            </div>
                         ) : redemptionModal.redemptions.length === 0 ? (
                             <div style={{ textAlign: 'center', padding: '40px', color: '#6b7280' }}>
                                 No redemptions yet

@@ -36,15 +36,16 @@ const StoreList: React.FC = () => {
   const [currentPage, setCurrentPage] = useState(1);
 
   const [verifyConfirm, setVerifyConfirm] = useState<{ id: string, name: string, newStatus: boolean } | null>(null);
+  const [isVerifying, setIsVerifying] = useState(false);
   const [sortConfig, setSortConfig] = useState<{ key: string, direction: 'asc' | 'desc' } | null>(null);
 
   useEffect(() => {
     fetchData();
   }, []);
 
-  const fetchData = async () => {
+  const fetchData = async (showLoader = true) => {
     try {
-      setLoading(true);
+      if (showLoader) setLoading(true);
       const [storesData, categoriesData] = await Promise.all([
         storeService.find(),
         categoryService.find({ type: 'store' })
@@ -55,7 +56,7 @@ const StoreList: React.FC = () => {
       console.error("Failed to fetch data", error);
       toast.error("Failed to fetch stores");
     } finally {
-      setLoading(false);
+      if (showLoader) setLoading(false);
     }
   };
 
@@ -64,7 +65,7 @@ const StoreList: React.FC = () => {
     if (!showDeleteConfirm) return;
     try {
       await storeService.remove(showDeleteConfirm);
-      await fetchData();
+      await fetchData(); // Keep loader or not? Delete is significant, maybe keep loader or use false
       setShowDeleteConfirm(null);
       toast.success("Store deleted successfully");
     } catch (err) {
@@ -95,14 +96,17 @@ const StoreList: React.FC = () => {
 
   const confirmVerify = async () => {
     if (!verifyConfirm) return;
+    setIsVerifying(true);
     try {
       await storeService.updateVerification(verifyConfirm.id, verifyConfirm.newStatus);
-      await fetchData();
+      await fetchData(false); // Do not show loader
       setVerifyConfirm(null);
       toast.success(`Store ${verifyConfirm.newStatus ? 'Verified' : 'Unverified'} Successfully`);
     } catch (err) {
       console.error("Verify update failed", err);
       toast.error("Failed to update verification status");
+    } finally {
+      setIsVerifying(false);
     }
   };
 
@@ -186,8 +190,8 @@ const StoreList: React.FC = () => {
         </div>
       )
     },
-    { 
-      header: 'Category', 
+    {
+      header: 'Category',
       accessorKey: 'category',
       cell: (row) => <span>{(row.category || '').replace(/_/g, ' ')}</span>
     },
@@ -442,8 +446,10 @@ const StoreList: React.FC = () => {
             Are you sure you want to {verifyConfirm?.newStatus ? 'verify' : 'unverify'} <strong>{verifyConfirm?.name}</strong>?
           </p>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-            <Button variant="ghost" onClick={() => setVerifyConfirm(null)}>Cancel</Button>
-            <Button variant="primary" onClick={confirmVerify}>Confirm</Button>
+            <Button variant="ghost" type="button" onClick={() => setVerifyConfirm(null)} disabled={isVerifying}>Cancel</Button>
+            <Button variant="primary" type="button" onClick={confirmVerify} disabled={isVerifying}>
+              {isVerifying ? <Loader inline message="" /> : 'Confirm'}
+            </Button>
           </div>
         </div>
       </Modal>

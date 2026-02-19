@@ -69,12 +69,12 @@ const CampaignForm: React.FC = () => {
 
     useEffect(() => {
         if (location.state?.template) {
-             setForm(prev => ({ ...prev, bannerConfig: location.state.template }));
-             toast.success('Template loaded');
+            setForm(prev => ({ ...prev, bannerConfig: location.state.template }));
+            toast.success('Template loaded');
         }
     }, [location.state]);
     const [loading, setLoading] = useState(false);
-    
+
     // Wizard State
     const [currentStep, setCurrentStep] = useState(0);
     const [errors, setErrors] = useState<Record<string, string>>({});
@@ -91,7 +91,7 @@ const CampaignForm: React.FC = () => {
                 setEstimatedAudienceCount(null);
                 return;
             }
-            
+
             try {
                 const res = await campaignService.getEstimatedAudience({
                     audience: form.target?.audience || [],
@@ -120,14 +120,14 @@ const CampaignForm: React.FC = () => {
             setLoading(true);
             const data = await campaignService.getById(campaignId);
             setForm(prev => ({
-                 ...data,
-                 bannerConfig: data.bannerConfig || prev.bannerConfig,
-                 target: {
-                     ...data.target,
-                     // Backfill categories if editing old campaign
-                     productCategories: data.target?.productCategories || data.target?.categories || [],
-                     storeCategories: data.target?.storeCategories || []
-                 }
+                ...data,
+                bannerConfig: data.bannerConfig || prev.bannerConfig,
+                target: {
+                    ...data.target,
+                    // Backfill categories if editing old campaign
+                    productCategories: data.target?.productCategories || data.target?.categories || [],
+                    storeCategories: data.target?.storeCategories || []
+                }
             }));
         } catch (error) {
             toast.error('Failed to load campaign details');
@@ -196,11 +196,11 @@ const CampaignForm: React.FC = () => {
                 ...prev.bannerConfig, // Keep existing text (or defaults)
                 ...template.config,   // Overwrite styles (bg, colors, etc.)
                 // Explicitly preserve text fields if they have value, else take from template or default
-                 title: prev.bannerConfig?.title || template.config.title || '', 
-                 description: prev.bannerConfig?.description || template.config.description || '',
-                 
-                 // Overwrite alignment as it matches design
-                 alignment: template.config.alignment || 'left'
+                title: prev.bannerConfig?.title || template.config.title || '',
+                description: prev.bannerConfig?.description || template.config.description || '',
+
+                // Overwrite alignment as it matches design
+                alignment: template.config.alignment || 'left'
             } as IBannerConfig
         }));
         toast.success(`Selected ${template.name} template`);
@@ -216,7 +216,7 @@ const CampaignForm: React.FC = () => {
                 target: { ...prev.target!, productCategories: [...current, category] }
             };
         });
-        if (errors['target.productCategories']) setErrors(e => { const n = {...e}; delete n['target.productCategories']; return n; });
+        if (errors['target.productCategories']) setErrors(e => { const n = { ...e }; delete n['target.productCategories']; return n; });
     };
 
     const handleProductCategoryRemove = (category: string) => {
@@ -239,7 +239,7 @@ const CampaignForm: React.FC = () => {
                 target: { ...prev.target!, storeCategories: [...current, category] }
             };
         });
-        if (errors['target.storeCategories']) setErrors(e => { const n = {...e}; delete n['target.storeCategories']; return n; });
+        if (errors['target.storeCategories']) setErrors(e => { const n = { ...e }; delete n['target.storeCategories']; return n; });
     };
 
     const handleStoreCategoryRemove = (category: string) => {
@@ -254,23 +254,23 @@ const CampaignForm: React.FC = () => {
 
 
     const handleAddCustomLocation = () => {
-         if (!selectedCountry) return;
-         
-         const countryName = Country.getCountryByCode(selectedCountry)?.name;
-         const stateName = selectedState ? State.getStateByCodeAndCountry(selectedState, selectedCountry)?.name : null;
-         
-         const parts = [];
-         if (selectedCity) parts.push(selectedCity);
-         if (stateName) parts.push(stateName);
-         if (countryName) parts.push(countryName);
-         
-         const regionString = parts.join(', ');
-         
-         if (regionString) {
+        if (!selectedCountry) return;
+
+        const countryName = Country.getCountryByCode(selectedCountry)?.name;
+        const stateName = selectedState ? State.getStateByCodeAndCountry(selectedState, selectedCountry)?.name : null;
+
+        const parts = [];
+        if (selectedCity) parts.push(selectedCity);
+        if (stateName) parts.push(stateName);
+        if (countryName) parts.push(countryName);
+
+        const regionString = parts.join(', ');
+
+        if (regionString) {
             handleRegionAdd(regionString);
             // Reset lower levels for easier next selection
             setSelectedCity('');
-         }
+        }
     };
 
     const handleRegionAdd = (region: string) => {
@@ -283,7 +283,7 @@ const CampaignForm: React.FC = () => {
                 target: { ...prev.target!, regions: [...current, region] }
             };
         });
-        if (errors['target.regions']) setErrors(e => { const n = {...e}; delete n['target.regions']; return n; });
+        if (errors['target.regions']) setErrors(e => { const n = { ...e }; delete n['target.regions']; return n; });
     };
 
     const handleRegionRemove = (region: string) => {
@@ -307,7 +307,7 @@ const CampaignForm: React.FC = () => {
                 target: { ...prev.target!, audience: [...current, audience] as any }
             };
         });
-        if (errors['target.audience']) setErrors(e => { const n = {...e}; delete n['target.audience']; return n; });
+        if (errors['target.audience']) setErrors(e => { const n = { ...e }; delete n['target.audience']; return n; });
     };
 
     const handleAudienceRemove = (audience: string) => {
@@ -339,17 +339,22 @@ const CampaignForm: React.FC = () => {
         } else if (step === 1) { // Targeting
             if (!form.target?.audience || form.target.audience.length === 0) newErrors['target.audience'] = 'Target Audience is required';
             if (!form.target?.regions || form.target.regions.length === 0) newErrors['target.regions'] = 'At least one Region is required';
-            
+
             const hasProductCats = form.target?.productCategories && form.target.productCategories.length > 0;
             const hasStoreCats = form.target?.storeCategories && form.target.storeCategories.length > 0;
-            
+
             if (!hasProductCats && !hasStoreCats) {
-                 newErrors['target.productCategories'] = 'Select at least one Product OR Store Category';
+                newErrors['target.productCategories'] = 'Select at least one Product OR Store Category';
             }
         } else if (step === 2) { // Banner Design
             if (!form.bannerConfig?.title?.trim()) {
                 newErrors.title = 'Banner Title is required';
                 toast.error('Banner Title is required');
+            }
+
+            if (form.bannerConfig?.buttonText?.trim() && !form.bannerConfig?.buttonLink?.trim()) {
+                newErrors['bannerConfig.buttonLink'] = 'Button Link is required';
+                toast.error('Button Link is required when Button Text is present');
             }
         }
 
@@ -373,8 +378,8 @@ const CampaignForm: React.FC = () => {
 
     const handleSubmit = async () => {
         if (!validateStep(0) || !validateStep(1) || !validateStep(2)) {
-             toast.error('Please fix the errors in previous steps');
-             return;
+            toast.error('Please fix the errors in previous steps');
+            return;
         }
 
         try {
@@ -403,7 +408,7 @@ const CampaignForm: React.FC = () => {
             // Logic for Banner vs Image: if Banner Config exists, we can proceed.
             // Requirement was "choose either a background image or solid color".
             // Banner Config handles background image.
-            
+
             if (isEdit && id) {
                 await campaignService.update(id, updatedForm);
                 toast.success('Campaign updated (Pending Approval)');
@@ -432,7 +437,7 @@ const CampaignForm: React.FC = () => {
             case 0: // Details
                 return (
                     <div className={styles.formSection}>
-                         <div className={styles.row}>
+                        <div className={styles.row}>
                             <div className={styles.col}>
                                 <Input
                                     label="Campaign Name"
@@ -503,7 +508,7 @@ const CampaignForm: React.FC = () => {
                             <div className={styles.col}>
                                 <label className={styles.fieldLabel}>Target Product Categories <span style={{ color: 'red' }}>*</span></label>
                                 <SearchableSelect
-                                    options={availableCategories} 
+                                    options={availableCategories}
                                     value=""
                                     onChange={handleProductCategoryAdd}
                                     placeholder="Select product categories"
@@ -538,7 +543,7 @@ const CampaignForm: React.FC = () => {
                             </div>
                             <div className={styles.col}>
                                 <label className={styles.fieldLabel}>Target Regions <span style={{ color: 'red' }}>*</span></label>
-                                
+
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '10px' }}>
                                     <SearchableSelect
                                         options={countries}
@@ -550,8 +555,8 @@ const CampaignForm: React.FC = () => {
                                         }}
                                         placeholder="Select Country"
                                     />
-                                    
-                                     {selectedCountry && (
+
+                                    {selectedCountry && (
                                         <SearchableSelect
                                             options={states}
                                             value={selectedState}
@@ -561,26 +566,26 @@ const CampaignForm: React.FC = () => {
                                             }}
                                             placeholder="Select State"
                                         />
-                                     )}
-                                     
-                                     {selectedState && (
+                                    )}
+
+                                    {selectedState && (
                                         <SearchableSelect
                                             options={cities}
                                             value={selectedCity}
                                             onChange={setSelectedCity}
                                             placeholder="Select City"
                                         />
-                                     )}
+                                    )}
 
-                                     <Button 
-                                        type="button" 
+                                    <Button
+                                        type="button"
                                         onClick={handleAddCustomLocation}
                                         disabled={!selectedCountry}
                                         variant={selectedCity ? 'primary' : 'secondary'}
                                         style={{ marginTop: '5px' }}
-                                     >
+                                    >
                                         Add Location
-                                     </Button>
+                                    </Button>
                                 </div>
                                 <div className={styles.chipsContainer}>
                                     {form.target?.regions?.map(region => (
@@ -590,7 +595,7 @@ const CampaignForm: React.FC = () => {
                                         </div>
                                     ))}
                                 </div>
-                                
+
                                 {estimatedAudienceCount !== null && (
                                     <div className={styles.row} style={{ marginTop: '20px', padding: '15px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
                                         <div style={{ display: 'flex', width: '100%', justifyContent: 'space-around', alignItems: 'center' }}>
@@ -598,17 +603,17 @@ const CampaignForm: React.FC = () => {
                                                 <div style={{ fontSize: '24px', fontWeight: 'bold', color: '#4F46E5' }}>{(estimatedAudienceCount as any).total?.toLocaleString() || 0}</div>
                                                 <div style={{ fontSize: '12px', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Estimated Reach</div>
                                             </div>
-                                            
+
                                             {/* @ts-ignore */}
-                                            {((form.target?.audience as any)?.includes('owners') || (form.target?.audience as any)?.includes('both') || (form.target?.audience as any)?.some((a:string) => a.toLowerCase().includes('owner'))) && (
+                                            {((form.target?.audience as any)?.includes('owners') || (form.target?.audience as any)?.includes('both') || (form.target?.audience as any)?.some((a: string) => a.toLowerCase().includes('owner'))) && (
                                                 <div style={{ textAlign: 'center' }}>
                                                     <div style={{ fontSize: '18px', fontWeight: '600', color: '#0f172a' }}>{(estimatedAudienceCount as any).owners?.toLocaleString() || 0}</div>
                                                     <div style={{ fontSize: '12px', color: '#64748b' }}>Store Owners</div>
                                                 </div>
                                             )}
-                                            
+
                                             {/* @ts-ignore */}
-                                            {((form.target?.audience as any)?.includes('customers') || (form.target?.audience as any)?.includes('both') || (form.target?.audience as any)?.some((a:string) => a.toLowerCase().includes('customer'))) && (
+                                            {((form.target?.audience as any)?.includes('customers') || (form.target?.audience as any)?.includes('both') || (form.target?.audience as any)?.some((a: string) => a.toLowerCase().includes('customer'))) && (
                                                 <div style={{ textAlign: 'center' }}>
                                                     <div style={{ fontSize: '18px', fontWeight: '600', color: '#0f172a' }}>{(estimatedAudienceCount as any).customers?.toLocaleString() || 0}</div>
                                                     <div style={{ fontSize: '12px', color: '#64748b' }}>Customers</div>
@@ -621,37 +626,37 @@ const CampaignForm: React.FC = () => {
                         </div>
                     </div>
                 );
-             case 2: // Banner Design
+            case 2: // Banner Design
                 return (
-                     <div className={styles.formSection}>
-                         <div className={styles.row}>
-                             <div className={styles.col}>
-                                 <div className={styles.formGroup}>
-                                     <label className={styles.fieldLabel}>Choose a Style</label>
-                                     <BannerTemplateSelector 
-                                         onSelect={handleTemplateSelect} 
-                                         // activeTemplateId is not stored in backend model currently, so just visual for now
-                                     />
-                                 </div>
-                                 <BannerEditor 
+                    <div className={styles.formSection}>
+                        <div className={styles.row}>
+                            <div className={styles.col}>
+                                <div className={styles.formGroup}>
+                                    <label className={styles.fieldLabel}>Choose a Style</label>
+                                    <BannerTemplateSelector
+                                        onSelect={handleTemplateSelect}
+                                    // activeTemplateId is not stored in backend model currently, so just visual for now
+                                    />
+                                </div>
+                                <BannerEditor
                                     config={form.bannerConfig!}
                                     onChange={handleBannerConfigChange}
-                                 />
-                             </div>
-                         </div>
-                         <div className={styles.row}>
-                             <div className={styles.col}>
-                                 <label className={styles.fieldLabel}>Live Preview</label>
-                                 <BannerPreview config={form.bannerConfig} />
-                             </div>
-                         </div>
-                     </div>
+                                />
+                            </div>
+                        </div>
+                        <div className={styles.row}>
+                            <div className={styles.col}>
+                                <label className={styles.fieldLabel}>Live Preview</label>
+                                <BannerPreview config={form.bannerConfig} />
+                            </div>
+                        </div>
+                    </div>
                 );
             case 3: // Preview
                 return (
                     <div className={styles.previewSection}>
                         <h3>Campaign Summary</h3>
-                        
+
                         <div className={styles.previewRow}>
                             <strong>Name:</strong> <span>{form.name}</span>
                         </div>
@@ -660,14 +665,14 @@ const CampaignForm: React.FC = () => {
                         </div>
 
 
-                         <div className={styles.previewGroup}>
+                        <div className={styles.previewGroup}>
                             <strong>Audience:</strong>
                             <div className={styles.tags}>
                                 {(form.target?.audience as any)?.map((a: string) => <span key={a} className={styles.tag}>{a}</span>)}
                             </div>
                         </div>
 
-                         <div className={styles.previewGroup}>
+                        <div className={styles.previewGroup}>
                             <strong>Product Categories:</strong>
                             <div className={styles.tags}>
                                 {form.target?.productCategories?.map((c: string) => <span key={c} className={styles.tag}>{c}</span>)}
@@ -707,11 +712,11 @@ const CampaignForm: React.FC = () => {
                 title="Campaign Management"
                 breadcrumb={isEdit ? 'Edit Campaign' : 'Create Campaign'}
             />
-            
+
             <div className={styles.stepperContainer}>
                 {CAMPAIGN_STEPS.map((step, index) => (
-                    <div 
-                        key={step} 
+                    <div
+                        key={step}
                         className={`${styles.stepItem} ${index <= currentStep ? styles.stepActive : ''} ${index < currentStep ? styles.stepCompleted : ''}`}
                         onClick={() => {
                             if (index < currentStep) {
@@ -721,9 +726,9 @@ const CampaignForm: React.FC = () => {
                         }}
                         style={{ cursor: index < currentStep ? 'pointer' : 'default' }}
                     >
-                         <div className={styles.stepCircle}>{index + 1}</div>
-                         <div className={styles.stepLabel}>{step}</div>
-                         {index < CAMPAIGN_STEPS.length - 1 && <div className={styles.stepLine} />}
+                        <div className={styles.stepCircle}>{index + 1}</div>
+                        <div className={styles.stepLabel}>{step}</div>
+                        {index < CAMPAIGN_STEPS.length - 1 && <div className={styles.stepLine} />}
                     </div>
                 ))}
             </div>
@@ -734,21 +739,21 @@ const CampaignForm: React.FC = () => {
                         {renderStepContent()}
 
                         <div className={styles.actions}>
-                             {currentStep > 0 && (
+                            {currentStep > 0 && (
                                 <Button type="button" variant="ghost" onClick={handleBack} disabled={loading}>
                                     Back
                                 </Button>
-                             )}
-                             
-                             {currentStep < CAMPAIGN_STEPS.length - 1 ? (
+                            )}
+
+                            {currentStep < CAMPAIGN_STEPS.length - 1 ? (
                                 <Button type="button" variant="primary" onClick={handleNext}>
                                     Next
                                 </Button>
-                             ) : (
+                            ) : (
                                 <Button type="button" variant="primary" onClick={handleSubmit} disabled={loading}>
                                     {loading ? 'Saving...' : (isEdit ? 'Update Campaign' : 'Request Ad')}
                                 </Button>
-                             )}
+                            )}
                         </div>
                     </div>
                 </Card>

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import styles from './Login.module.css';
 import { authService, session } from '../../services';
-import { AuthType } from '@adipeli/shared-types/src/user';
+import { AuthType, UserRole } from '@adipeli/shared-types/src/user';
 import { useSession } from '../../contexts/SessionContext';
 import toast from 'react-hot-toast';
 import { Mail, Lock, ArrowRight, Chrome, Eye, EyeOff } from 'lucide-react';
@@ -52,6 +52,12 @@ const Login: React.FC = () => {
 
             if (!response.authToken) {
                 throw new Error("Authentication failed: No token received");
+            }
+
+            // Check for valid role
+            const userRole = response.user.role;
+            if (userRole !== UserRole.MANUFACTURER && userRole !== UserRole.WAREHOUSE) {
+                throw new Error("Access denied: Only Manufacturers and Warehouse managers can login here.");
             }
 
             await session.start(response.authToken, response.user);

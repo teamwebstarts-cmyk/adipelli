@@ -360,9 +360,8 @@ const SignIn = () => {
         }
       }, 2000);
     } catch (err: any) {
-      console.error('[SignIn] Force login error:', err);
       
-      // If the authToken expired, re-authenticate and try again
+      // If the authToken expired,  re-authenticate and try again
       if (err?.response?.status === 401 || err?.message?.includes('expired')) {
         try {
           const authResponse = await authService.authenticate(AuthType.local, {
@@ -490,7 +489,7 @@ const SignIn = () => {
       await completeLogin(authToken, user, false);
       
     } catch (err: any) {
-      console.error('Login error:', err);
+      
 
       // Check if this is a session conflict error from session.start
       if (err.response?.status === 409 && err.response?.data?.code === 'SESSION_CONFLICT') {

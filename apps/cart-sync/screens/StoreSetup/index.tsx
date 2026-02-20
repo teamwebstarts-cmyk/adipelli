@@ -194,7 +194,9 @@ const StoreSetupWizard = () => {
       };
 
       restoreFormData();
-    }, [isSubmitted, formData.storeName])
+      // Intentionally omit formData.storeName: restoring on every keystroke would overwrite
+      // the input with stale AsyncStorage and drop characters when typing quickly.
+    }, [isSubmitted])
   );
 
   // Check if store already exists when component loads (only on initial mount)
@@ -1345,11 +1347,10 @@ const StoreSetupWizard = () => {
     );
   };
 
-  const ApprovalPending = () => (
-    <ScrollView 
-      showsVerticalScrollIndicator={false}
-      contentContainerStyle={styles.approvalScrollContent}
-    >
+  // Inline approval content so ScrollView has stable identity and scroll position is preserved
+  // (defining ApprovalPending as inner component caused remount on every re-render and scroll reset)
+  const approvalContent = (
+    <>
       {/* Success Card - Centered */}
       <View style={styles.successCard}>
         {/* Animated Success Icon */}
@@ -1495,7 +1496,7 @@ const StoreSetupWizard = () => {
         <Text style={styles.approvalButtonText}>Go to Dashboard</Text>
         <ChevronRight size={20} color="#fff" />
       </TouchableOpacity>
-    </ScrollView>
+    </>
   );
 
   // Show skeleton while checking auth
@@ -1525,7 +1526,12 @@ const StoreSetupWizard = () => {
             <View style={styles.globalPlaceholder} />
           </View>
         </View>
-        <ApprovalPending />
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.approvalScrollContent}
+        >
+          {approvalContent}
+        </ScrollView>
 
         {/* Add Store Manager Modal */}
         <Modal
@@ -1533,9 +1539,15 @@ const StoreSetupWizard = () => {
           transparent={true}
           animationType="fade"
           onRequestClose={() => setShowAddManagerModal(false)}
+          statusBarTranslucent
         >
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
+          <KeyboardAvoidingView
+            style={styles.modalKeyboardAvoid}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            keyboardVerticalOffset={Platform.OS === 'ios' ? 40 : 0}
+          >
+            <View style={styles.modalOverlay}>
+              <View style={styles.modalContent}>
               {/* Modal Header */}
               <View style={styles.modalHeader}>
                 <View style={styles.modalIconBox}>
@@ -1638,7 +1650,8 @@ const StoreSetupWizard = () => {
                 </TouchableOpacity>
               </View>
             </View>
-          </View>
+            </View>
+          </KeyboardAvoidingView>
         </Modal>
       </View>
     );

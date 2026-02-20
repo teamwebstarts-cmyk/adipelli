@@ -1033,6 +1033,9 @@ export const styles = StyleSheet.create({
     backgroundColor: "#FEE2E2",
   },
   // Modal Styles
+  modalKeyboardAvoid: {
+    flex: 1,
+  },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.65)',

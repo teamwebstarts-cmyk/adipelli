@@ -26,8 +26,9 @@ import {
   CheckCircle,
   Clock,
   ArrowRight,
+  ChevronLeft,
 } from "lucide-react-native";
-import { useFocusEffect } from "@react-navigation/native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { styles } from "./styles";
 import { notificationService } from "../../services";
 import { useAuth } from "../../hooks/useAuth";
@@ -50,6 +51,7 @@ interface NotificationItem {
 }
 
 const NotificationsScreen = () => {
+  const navigation = useNavigation();
   const { user } = useAuth();
   const feedback = useFeedback();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -593,6 +595,14 @@ const NotificationsScreen = () => {
           <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
         </View>
         <View style={styles.headerTop}>
+          <TouchableOpacity
+            style={styles.headerBackButton}
+            onPress={() => navigation.goBack()}
+            activeOpacity={0.7}
+            accessibilityLabel="Go back"
+          >
+            <ChevronLeft size={28} color="#FFFFFF" strokeWidth={2.5} />
+          </TouchableOpacity>
           <View style={styles.headerLeft}>
             <View style={styles.titleRow}>
               <Text style={styles.headerTitle}>Notifications</Text>

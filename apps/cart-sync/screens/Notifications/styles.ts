@@ -42,6 +42,13 @@ export const styles = StyleSheet.create({
     position: 'relative',
     zIndex: 2,
   },
+  headerBackButton: {
+    paddingVertical: 8,
+    paddingRight: 12,
+    marginLeft: -8,
+    justifyContent: "center",
+    alignItems: "center",
+  },
   headerLeft: {
     flex: 1,
   },

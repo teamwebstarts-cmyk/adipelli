@@ -155,21 +155,21 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
   ) => {
     if (!Array.isArray(availability) || availability.length === 0) return prod;
 
-    // Prefer selected station, otherwise nearest
     let chosen = stationId ? availability.find((a) => String(a.stationId) === String(stationId)) ?? null : null;
     if (!chosen) chosen = availability[0];
 
-    // Use list-passed stock info when available so detail matches what was shown in the list
     const quantity = listStock?.stockCount != null
       ? Number(listStock.stockCount)
       : Number(chosen.quantity ?? 0);
     const thresholdLow = listStock?.thresholdLow != null
       ? Number(listStock.thresholdLow)
       : Number(chosen.thresholdLow ?? 5);
-    const statusFromList = listStock?.stockStatus;
 
-    const stockInfo = calculateStockStatus(quantity, thresholdLow, statusFromList ?? chosen.status);
-    const status = stockInfo.status;
+    // Use list status when provided; otherwise derive from quantity only (never trust API OUT when qty > 0)
+    const stockInfo =
+      listStock?.stockStatus != null && listStock.stockStatus !== ""
+        ? calculateStockStatus(quantity, thresholdLow, listStock.stockStatus)
+        : calculateStockStatus(quantity, thresholdLow, null);
 
     return {
       ...prod,
@@ -177,7 +177,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
       storeName: chosen.stationName ?? prod.storeName ?? null,
       inStock: stockInfo.isInStock,
       stockCount: quantity,
-      stockStatus: status,
+      stockStatus: stockInfo.status,
       price: prod.price,
       currency: prod.currency ?? "USD",
       distance: chosen.distance ?? null,
@@ -313,6 +313,22 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
       };
     } else {
       finalProduct = { ...finalProduct, inStock: false, stockCount: 0, storeName: "No Nearby Stores" };
+    }
+
+    // Final override: if list passed stock info, always use it so detail matches list
+    if (listStock && (listStock.stockCount != null || listStock.stockStatus != null)) {
+      const qty = Number(listStock.stockCount ?? finalProduct.stockCount ?? 0);
+      const thresh = Number(listStock.thresholdLow ?? 5);
+      const info =
+        listStock.stockStatus != null && listStock.stockStatus !== ""
+          ? calculateStockStatus(qty, thresh, listStock.stockStatus)
+          : calculateStockStatus(qty, thresh, null);
+      finalProduct = {
+        ...finalProduct,
+        stockCount: qty,
+        stockStatus: info.status,
+        inStock: info.isInStock,
+      };
     }
 
     setProduct(finalProduct);

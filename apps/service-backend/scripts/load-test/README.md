@@ -2,12 +2,84 @@
 
 Scripts to run load tests from a VM terminal: **signup → store setup → inventory** for many users (e.g. 100–1000) to check application performance.
 
-## Prerequisites
+You can use either:
 
-- Backend API running (e.g. `pnpm start:backend` or your VM URL).
-- From repo root or `apps/service-backend`: `pnpm install` (axios is already a backend dependency).
+- **Node/TypeScript script** (`run-load-test.ts`) – no extra install, run with `pnpm load-test`.
+- **k6** (`load-test.k6.js`) – recommended for real load testing: VUs, duration, thresholds, and HTML report.
 
-## Quick start (full run)
+---
+
+## Option A: k6 (recommended for real load testing)
+
+### Install k6
+
+**Linux (e.g. GCP VM):**
+
+```bash
+sudo gpg -k
+sudo gpg --no-default-keyring --keyring /usr/share/keyrings/k6-archive-keyring.gpg --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys C5AD17C747E3415A3642D57D77C6C491D6AC1D69
+echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" | sudo tee /etc/apt/sources.list.d/k6.list
+sudo apt-get update
+sudo apt-get install k6
+```
+
+**macOS:** `brew install k6`  
+**Windows:** `choco install k6` or see [k6 install](https://k6.io/docs/get-started/installation/).
+
+### Run k6
+
+From **apps/service-backend** (or repo root with correct path to script):
+
+```bash
+# Default: 20 VUs, 1 minute, BASE_URL=http://localhost:8000
+k6 run scripts/load-test/load-test.k6.js
+```
+
+**With options (VM / real load):**
+
+```bash
+BASE_URL=http://localhost:8000 k6 run --vus 50 --duration 2m scripts/load-test/load-test.k6.js
+BASE_URL=http://localhost:8000 k6 run --vus 100 --duration 5m scripts/load-test/load-test.k6.js
+```
+
+**Ramp-up (stages):** edit `options` in `load-test.k6.js` or override:
+
+```bash
+k6 run --vus 50 --duration 5m --stage 1m:10,2m:50,2m:0 scripts/load-test/load-test.k6.js
+# 1 min: 10 VUs, 2 min: 50 VUs, 2 min: ramp down to 0
+```
+
+**Skip seed (use existing product IDs):**
+
+```bash
+BASE_URL=http://localhost:8000 PRODUCT_IDS=id1,id2,id3,id4,id5 k6 run --vus 30 --duration 1m scripts/load-test/load-test.k6.js
+```
+
+**k6 environment variables**
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `BASE_URL` | `http://localhost:8000` | API base URL (no `/api/v1`). |
+| `VUS` | `20` | Virtual users (or use `--vus N`). |
+| `DURATION` | `1m` | Test duration (or use `--duration 30s`). |
+| `PRODUCT_IDS` | - | Comma-separated product IDs; if set, seed is skipped. |
+| `SEED_PRODUCTS` | `5` | Number of products to create in setup when not using PRODUCT_IDS. |
+
+**HTML report (optional):**
+
+```bash
+k6 run --out json=results.json scripts/load-test/load-test.k6.js
+# Then use k6-reporter or Grafana Cloud to visualize; or
+k6 run --out html=report.html scripts/load-test/load-test.k6.js  # k6 0.48+
+```
+
+---
+
+## Option B: Node/TypeScript script
+
+**Prerequisites:** Backend API running; `pnpm install` in repo root or `apps/service-backend`.
+
+### Quick start (full run)
 
 From **repo root**:
 

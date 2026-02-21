@@ -13,6 +13,6 @@
       "@adipeli/shared-types/*": ["../../packages/shared-types/src/*"],
     }
   },
-  "include": ["src/**/*"],
+  "include": ["src/**/*", "scripts/**/*"],
   "exclude": ["node_modules", "dist"]
 }

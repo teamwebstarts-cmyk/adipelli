@@ -7,6 +7,8 @@
     "predev": "pnpm --filter @adipeli/shared-types build",
     "dev": "nodemon --watch src --ext ts --ignore src/scripts --exec ts-node src/index.ts",
     "seed:admin": "ts-node src/scripts/seedAdmin.ts",
+    "load-test": "ts-node scripts/load-test/run-load-test.ts",
+    "load-test:seed": "LOAD_TEST_SEED_ONLY=true ts-node scripts/load-test/run-load-test.ts",
     "test": "echo \"Error: no test specified\" && exit 1",
     "build": "tsc -p tsconfig.json"
   },

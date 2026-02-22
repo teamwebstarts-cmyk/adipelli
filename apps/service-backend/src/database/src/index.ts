@@ -74,11 +74,12 @@ export const connectDB = async () => {
 
     const mongoURI = config((() => {
       switch(process.env.NODE_ENV) {
-        case "production":return "MONGO_PROD_URI";
+        case "production": return "MONGO_PROD_URI";
         case "development": return "MONGO_DEV_URI";
-        case "staging": return "MONGO_STAGE_URI"
+        case "staging": return "MONGO_STAGE_URI";
+        case "loadtest": return "MONGO_LOADTEST_URI";
         default:
-          throw new Exception(`Invalid NODE_ENV: ${config("NODE_ENV")}`);
+          throw new Exception(`Invalid NODE_ENV: ${process.env.NODE_ENV}`);
       }
     })());
     

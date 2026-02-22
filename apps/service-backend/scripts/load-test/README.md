@@ -9,6 +9,69 @@ You can use either:
 
 ---
 
+## Load test database (clone / separate DB)
+
+To avoid creating virtual users and test data in your main database, use a **separate database** (or a clone) for load tests.
+
+### 1. Separate database (recommended)
+
+Use the **same MongoDB cluster** with a **different database name** (e.g. `adipelli_loadtest`).
+
+1. **Add the load-test URI** in your env (e.g. `.env` or PM2 ecosystem):
+
+   - Copy your existing URI and change only the database name at the end:
+     - From: `mongodb+srv://user:pass@cluster.mongodb.net/adipelli`
+     - To:   `mongodb+srv://user:pass@cluster.mongodb.net/adipelli_loadtest`
+   - Set that as `MONGO_LOADTEST_URI` (e.g. in `.env` or export before starting the server).
+
+2. **Start the backend with the load-test DB:**
+
+   ```bash
+   NODE_ENV=loadtest pnpm --filter service-backend dev
+   ```
+
+   Or with PM2, in your ecosystem file set `NODE_ENV=loadtest` and ensure `MONGO_LOADTEST_URI` is set for that app. The backend reads `MONGO_LOADTEST_URI` when `NODE_ENV=loadtest`.
+
+3. **Run k6** as usual; all signups, stores, and inventory will be created in `adipelli_loadtest`, not in your main DB.
+
+MongoDB Atlas will create the database when the first document is written (e.g. when k6’s setup creates the admin and products).
+
+### 2. Clone production into the load-test DB (optional)
+
+If you want the load-test DB to start with a **copy of production** (e.g. same products/categories), use a dump and restore.
+
+**On a machine that can reach your MongoDB** (Atlas or self-hosted):
+
+1. **Dump** the current database (replace URI and db name with yours):
+
+   ```bash
+   mongodump --uri="mongodb+srv://user:pass@cluster.mongodb.net/adipelli" --out=./dump_adipelli
+   ```
+
+2. **Restore** into the load-test database:
+
+   ```bash
+   mongorestore --uri="mongodb+srv://user:pass@cluster.mongodb.net" --nsFrom="adipelli.*" --nsTo="adipelli_loadtest.*" ./dump_adipelli
+   ```
+
+   Or if your dump folder structure is `dump_adipelli/adipelli/`:
+
+   ```bash
+   mongorestore --uri="mongodb+srv://user:pass@cluster.mongodb.net" --db=adipelli_loadtest ./dump_adipelli/adipelli
+   ```
+
+3. Start the backend with `NODE_ENV=loadtest` and `MONGO_LOADTEST_URI=.../adipelli_loadtest`, then run k6. Virtual users and new data will be created only in `adipelli_loadtest`; production stays unchanged.
+
+### 3. Summary
+
+| Goal | Action |
+|------|--------|
+| Empty load-test DB (k6 creates admin + products) | Set `MONGO_LOADTEST_URI=.../adipelli_loadtest`, run backend with `NODE_ENV=loadtest`, run k6. |
+| Load-test DB as a clone of production | Dump prod → restore into `adipelli_loadtest`; then same as above. |
+| Never touch production during load test | Always run the backend with `NODE_ENV=loadtest` and `MONGO_LOADTEST_URI` when running k6. |
+
+---
+
 ## Option A: k6 (recommended for real load testing)
 
 ### Install k6
@@ -55,6 +118,17 @@ k6 run --vus 50 --duration 5m --stage 1m:10,2m:50,2m:0 scripts/load-test/load-te
 BASE_URL=http://localhost:8000 PRODUCT_IDS=id1,id2,id3,id4,id5 k6 run --vus 30 --duration 1m scripts/load-test/load-test.k6.js
 ```
 
+**Full journey (what k6 runs per VU)**
+
+1. **Store setup:** Signup → Session → Create store → Add inventory (all products).
+2. **Find app (1):** Search (`GET /search`), nearby stores (`POST /stores/nearby-stores`), nearby products (`POST /products/nearby-popular`).
+3. **Cart:** Add items to cart (`POST /carts`).
+4. **Purchase:** Create order (`POST /purchases`).
+5. **Purchase history:** List orders (`GET /purchases?ownerId=...`).
+6. **Find app (2):** Search again (`GET /search`).
+
+This gives load on store setup, Find (search/nearby), cart, purchase, and history in one run.
+
 **k6 environment variables**
 
 | Variable | Default | Description |
@@ -64,6 +138,8 @@ BASE_URL=http://localhost:8000 PRODUCT_IDS=id1,id2,id3,id4,id5 k6 run --vus 30 -
 | `DURATION` | `1m` | Test duration (or use `--duration 30s`). |
 | `PRODUCT_IDS` | - | Comma-separated product IDs; if set, seed is skipped. |
 | `SEED_PRODUCTS` | `5` | Number of products to create in setup when not using PRODUCT_IDS. |
+| `FIND_LAT` | `17.385` | Latitude for Find app (search, nearby). |
+| `FIND_LNG` | `78.4867` | Longitude for Find app (search, nearby). |
 
 **HTML report (optional):**
 
@@ -157,8 +233,12 @@ LOAD_TEST_NUM_USERS=1000 pnpm --filter service-backend load-test
 - **Session**: POST `/api/v1/session` (exchange auth token for Bearer).
 - **Store**: POST `/api/v1/stores` (one store per user).
 - **Inventory**: POST `/api/v1/inventories` (per product per user).
+- **Find app**: GET `/api/v1/search` (search), POST `/api/v1/stores/nearby-stores`, POST `/api/v1/products/nearby-popular`.
+- **Cart**: POST `/api/v1/carts` (add items).
+- **Purchase**: POST `/api/v1/purchases` (create order).
+- **Purchase history**: GET `/api/v1/purchases?ownerId=...`.
 
-The report shows success counts and latency percentiles (p50, p95, p99) for each phase so you can compare performance across different user counts and environments (e.g. local vs VM).
+The k6 report shows checks (e.g. `find search ok`, `cart ok`, `purchase ok`) and HTTP latency so you can compare performance across different user counts and environments (e.g. local vs VM).
 
 ## Notes
 

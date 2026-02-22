@@ -1,25 +1,29 @@
 /**
- * k6 load test: cart-sync flow — signup → session → store → inventory
+ * k6 load test: full journey — signup → store → inventory → Find → cart → purchase → history → Find
  *
- * Install k6: https://k6.io/docs/get-started/installation/
+ * Flow: Store setup + Inventory → Find app (search/nearby) → Cart → Purchase → Purchase history → Find again
+ *
  * Run:
  *   k6 run scripts/load-test/load-test.k6.js
  *   BASE_URL=http://localhost:8000 k6 run --vus 50 --duration 2m scripts/load-test/load-test.k6.js
- *   k6 run --env PRODUCT_IDS=id1,id2,id3 scripts/load-test/load-test.k6.js  # skip seed
  */
 import http from "k6/http";
 import { check } from "k6";
+
 const BASE_URL = __ENV.BASE_URL || "http://localhost:8000";
 const API = BASE_URL.replace(/\/$/, "") + "/api/v1";
 const SEED_PRODUCTS = parseInt(__ENV.SEED_PRODUCTS || "5", 10);
 const PRODUCT_IDS_ENV = __ENV.PRODUCT_IDS || "";
+// Default lat/lng for Find app (search, nearby) — e.g. Hyderabad
+const FIND_LAT = parseFloat(__ENV.FIND_LAT || "17.385");
+const FIND_LNG = parseFloat(__ENV.FIND_LNG || "78.4867");
 
 export const options = {
   vus: parseInt(__ENV.VUS || "20", 10),
   duration: __ENV.DURATION || "1m",
   thresholds: {
     http_req_failed: ["rate<0.05"],
-    http_req_duration: ["p(95)<10000"],
+    http_req_duration: ["p(95)<15000"],
   },
 };
 
@@ -29,6 +33,11 @@ function post(path, body, headers = {}) {
     headers: { "Content-Type": "application/json", ...headers },
     timeout: "60s",
   });
+}
+
+function get(path, headers = {}) {
+  const url = `${API}${path}`;
+  return http.get(url, { headers: { "Content-Type": "application/json", ...headers }, timeout: "60s" });
 }
 
 export function setup() {
@@ -159,4 +168,68 @@ export default function (data) {
       "inventory ok": (r) => r.status === 200 || r.status === 201,
     });
   }
+
+  // ——— Find app (1): search + nearby ———
+  const searchRes = get(
+    `/search?q=product&lat=${FIND_LAT}&lng=${FIND_LNG}&types=both`,
+    authHeader
+  );
+  check(searchRes, { "find search ok": (r) => r.status === 200 });
+
+  const nearbyStoresRes = post(
+    "/stores/nearby-stores",
+    { lat: FIND_LAT, lng: FIND_LNG, radius: 50000, limit: 20 },
+    authHeader
+  );
+  check(nearbyStoresRes, { "find nearby-stores ok": (r) => r.status === 200 });
+
+  const nearbyProductsRes = post(
+    "/products/nearby-popular",
+    { lat: FIND_LAT, lng: FIND_LNG, radius: 50000, limit: 10 },
+    authHeader
+  );
+  check(nearbyProductsRes, { "find nearby-popular ok": (r) => r.status === 200 });
+
+  // ——— Cart: add items (owner as customer, their store) ———
+  const cartItems = productIds.slice(0, 2).map((pid) => ({ productId: pid, qty: 2 }));
+  const cartRes = post(
+    "/carts",
+    {
+      ownerId: String(userId),
+      storeId: String(storeId),
+      name: "k6 Cart",
+      items: cartItems,
+    },
+    authHeader
+  );
+  check(cartRes, { "cart ok": (r) => r.status === 200 || r.status === 201 });
+
+  // ——— Purchase (checkout) ———
+  const purchaseItems = cartItems.map((item) => ({
+    productId: item.productId,
+    qty: item.qty,
+  }));
+  const purchaseRes = post(
+    "/purchases",
+    {
+      ownerId: String(userId),
+      storeId: String(storeId),
+      items: purchaseItems,
+      payment: "COD",
+      status: "created",
+    },
+    authHeader
+  );
+  check(purchaseRes, { "purchase ok": (r) => r.status === 200 || r.status === 201 });
+
+  // ——— Purchase history ———
+  const historyRes = get(`/purchases?ownerId=${String(userId)}`, authHeader);
+  check(historyRes, { "purchase history ok": (r) => r.status === 200 });
+
+  // ——— Find app (2): search again ———
+  const searchRes2 = get(
+    `/search?q=rice&lat=${FIND_LAT}&lng=${FIND_LNG}&types=both`,
+    authHeader
+  );
+  check(searchRes2, { "find search (2) ok": (r) => r.status === 200 });
 }

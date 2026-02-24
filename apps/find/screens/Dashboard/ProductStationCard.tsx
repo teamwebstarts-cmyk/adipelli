@@ -53,14 +53,30 @@ export const ProductStationCard = ({
 
             <View style={styles.stationDetailsSection}>
                 <View style={styles.stationHeaderRow}>
-                    <View
-                        style={[
-                            styles.stationColorDot,
-                            {
-                                backgroundColor: station.color || "#8B5CF6",
-                            },
-                        ]}
-                    />
+                    <View style={[styles.stationColorDot, station.image && { backgroundColor: 'transparent', borderWidth: 0, padding: 0 }]}>
+                        {(() => {
+                            const imageUrl = station.image ? resolveImageUrl(station.image) : null;
+                            const isValidImageUrl = imageUrl && (imageUrl.startsWith('http') || imageUrl.startsWith('file'));
+                            return isValidImageUrl ? (
+                                <Image
+                                    source={{ uri: imageUrl }}
+                                    style={{ width: 14, height: 14, borderRadius: 7, resizeMode: 'cover' }}
+                                />
+                            ) : (
+                                <View
+                                    style={[
+                                        styles.stationColorDot,
+                                        {
+                                            backgroundColor: station.color || "#8B5CF6",
+                                            width: 12,
+                                            height: 12,
+                                            marginRight: 0
+                                        },
+                                    ]}
+                                />
+                            );
+                        })()}
+                    </View>
                     <Text style={styles.stationNameText}>{station.stationName}</Text>
                 </View>
 
@@ -100,7 +116,7 @@ export const ProductStationCard = ({
                             const quantity = Number(station.quantity ?? 0);
                             const thresholdLow = Number(station.thresholdLow ?? 5);
                             const stockInfo = calculateStockStatus(quantity, thresholdLow, station.status);
-                            
+
                             return (
                                 <View style={styles.stockBadge}>
                                     <View

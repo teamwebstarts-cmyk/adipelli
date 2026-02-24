@@ -145,11 +145,24 @@ const getApiBaseUrl = (): string => {
 export const apiBaseUrl = getApiBaseUrl();
 export const serverBaseUrl = apiBaseUrl.replace(/\/api\/v1\/?$/, "");
 
-export const resolveImageUrl = (imagePath?: string | null) => {
-  if (!imagePath) return undefined;
+export const resolveImageUrl = (imageInput?: string | { url?: string } | null) => {
+  if (!imageInput) return undefined;
+
+  let imagePath: string;
+  if (typeof imageInput === 'object' && imageInput !== null) {
+    if (imageInput.url) {
+      imagePath = imageInput.url;
+    } else {
+      return undefined;
+    }
+  } else if (typeof imageInput === 'string') {
+    imagePath = imageInput;
+  } else {
+    return undefined;
+  }
+
   if (imagePath.startsWith("http") || imagePath.startsWith("file")) return imagePath;
   // If it's a short string (e.g. emoji), return as is (but callers need to handle text vs image)
-  // Actually, we can just return full URL if it looks like a path
   if (imagePath.length < 5 && !imagePath.includes("/")) return imagePath;
 
   if (imagePath.startsWith("/")) {

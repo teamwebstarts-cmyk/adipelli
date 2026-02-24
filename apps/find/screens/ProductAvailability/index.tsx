@@ -8,6 +8,7 @@ import {
     Animated,
     DeviceEventEmitter,
     Easing,
+    Image,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Feather } from "@expo/vector-icons";
@@ -24,7 +25,7 @@ import {
 import { styles } from "./styles";
 import { searchService, locationService } from "../../services";
 import { Header } from "../../components/Header";
-import { calculateStockStatus } from "../../services/utils";
+import { calculateStockStatus, resolveImageUrl } from "../../services/utils";
 
 export default function ProductAvailabilityScreen() {
     const navigation = useNavigation<any>();
@@ -35,7 +36,7 @@ export default function ProductAvailabilityScreen() {
     const [availability, setAvailability] = useState<any[]>([]);
     const [productName, setProductName] = useState("Product");
     const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
-    
+
     // Animation values
     const fadeAnim = useRef(new Animated.Value(0)).current;
     const slideAnim = useRef(new Animated.Value(20)).current;
@@ -67,7 +68,7 @@ export default function ProductAvailabilityScreen() {
 
         // Listen for navigation focus to update location
         const focusUnsubscribe = navigation.addListener('focus', updateLocation);
-        
+
         // Listen for location_updated event
         const eventSubscription = DeviceEventEmitter.addListener('location_updated', updateLocation);
 
@@ -106,7 +107,7 @@ export default function ProductAvailabilityScreen() {
         if (!location || !location.lat || !location.lng) {
             return;
         }
-        
+
         setLoading(true);
         try {
             const res = await searchService.getByProductId(productId, {
@@ -250,7 +251,7 @@ export default function ProductAvailabilityScreen() {
         <View style={styles.container}>
             <Header title="Product Availability" icon={Package} />
 
-            <Animated.View 
+            <Animated.View
                 style={[
                     styles.contentWrapper,
                     {
@@ -259,7 +260,7 @@ export default function ProductAvailabilityScreen() {
                     },
                 ]}
             >
-                <ScrollView 
+                <ScrollView
                     contentContainerStyle={styles.scrollContent}
                     showsVerticalScrollIndicator={false}
                 >
@@ -316,8 +317,20 @@ export default function ProductAvailabilityScreen() {
                                         }}
                                         activeOpacity={0.7}
                                     >
-                                        <View style={styles.storeIconBox}>
-                                            <Store size={24} color="#7C3AED" strokeWidth={2} />
+                                        <View style={[styles.storeIconBox, (store.image || store.imageUrl || (Array.isArray(store.photos) && store.photos.length > 0)) && { padding: 0, overflow: 'hidden' }]}>
+                                            {(() => {
+                                                const rawImg = store.image || store.imageUrl || (Array.isArray(store.photos) && store.photos.length > 0 ? store.photos[0] : null);
+                                                const imageUrl = rawImg ? resolveImageUrl(rawImg) : null;
+                                                const isValidImageUrl = imageUrl && (imageUrl.startsWith('http') || imageUrl.startsWith('file'));
+                                                return isValidImageUrl ? (
+                                                    <Image
+                                                        source={{ uri: imageUrl }}
+                                                        style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
+                                                    />
+                                                ) : (
+                                                    <Store size={24} color="#7C3AED" strokeWidth={2} />
+                                                );
+                                            })()}
                                         </View>
                                         <View style={styles.storeInfoColumn}>
                                             <View style={styles.storeHeaderRow}>

@@ -54,12 +54,12 @@ const signProductImages = async (product: any): Promise<any> => {
   if (p.images && Array.isArray(p.images) && p.images.length > 0) {
     p.images = await Promise.all(p.images.map((img: string) => signDocumentUrl(img)));
   }
-  
+
   // Also sign single image field if it exists
   if (p.image) {
     p.image = await signDocumentUrl(p.image);
   }
-  
+
   return p;
 };
 
@@ -317,7 +317,7 @@ export const getSuggestions = async (req: Request) => {
           // Sign the first image if it exists
           const firstImage = p.images?.[0] || null;
           const signedImage = firstImage ? await signDocumentUrl(firstImage) : null;
-          
+
           return {
             id: p._id,
             name: p.name,

@@ -137,24 +137,24 @@ export default function SearchScreen() {
             const res = await searchService.getHistory();
             if (res && res.history) {
                 setHistory(res.history);
-                
+
                 // Fetch images for product history items
-                const productHistoryItems = res.history.filter((item: any) => 
+                const productHistoryItems = res.history.filter((item: any) =>
                     (item.type || "").toLowerCase() === "product" && item.target
                 );
-                
+
                 if (productHistoryItems.length > 0) {
                     const imagePromises = productHistoryItems.map(async (item: any) => {
                         try {
                             const productId = item.target || item.targetId;
                             if (!productId) return null;
-                            
+
                             // Fetch product details to get image
                             const inv = await searchService.getByProductId(productId, {
                                 lat: location?.lat,
                                 lng: location?.lng
                             });
-                            
+
                             if (inv?.product) {
                                 const product = inv.product;
                                 const imageUrl = product.images?.[0] || product.image || null;
@@ -165,7 +165,7 @@ export default function SearchScreen() {
                         }
                         return null;
                     });
-                    
+
                     const imageResults = await Promise.all(imagePromises);
                     const imageMap: Record<string, string> = {};
                     imageResults.forEach((result) => {
@@ -339,7 +339,7 @@ export default function SearchScreen() {
                     // ID for removal
                     const itemId = item.id || item._id;
                     const productId = item.target || item.targetId;
-                    
+
                     // Get product image if available
                     const productImageUrl = isProduct && productId ? historyProductImages[productId] : null;
                     const finalImageUrl = productImageUrl ? (productImageUrl.startsWith('http') || productImageUrl.startsWith('file') ? productImageUrl : resolveImageUrl(productImageUrl)) : null;
@@ -373,8 +373,8 @@ export default function SearchScreen() {
                             >
                                 {isValidImageUrl ? (
                                     <View style={styles.historyProductImageContainer}>
-                                        <Image 
-                                            source={{ uri: finalImageUrl! }} 
+                                        <Image
+                                            source={{ uri: finalImageUrl! }}
                                             style={styles.historyProductImage}
                                             resizeMode="contain"
                                         />
@@ -471,7 +471,7 @@ export default function SearchScreen() {
                     const isEmojiOrText = finalImgUrl && !isValidImageUrl;
 
                     const displayName = [p.brand, p.name, p.variant].filter(Boolean).join(" ");
-                    
+
                     // Check if stock information is available (might come from API even if not in type)
                     const productAny = p as any;
                     const hasStockInfo = productAny.quantity !== undefined || productAny.status !== undefined || productAny.inStock !== undefined;
@@ -491,8 +491,8 @@ export default function SearchScreen() {
                         >
                             {isValidImageUrl ? (
                                 <View style={styles.productImageContainer}>
-                                    <Image 
-                                        source={{ uri: finalImgUrl! }} 
+                                    <Image
+                                        source={{ uri: finalImgUrl! }}
                                         style={styles.productImage}
                                         resizeMode="contain"
                                     />
@@ -565,7 +565,7 @@ export default function SearchScreen() {
                             <View style={[styles.storeIconBox, isValidImageUrl && { padding: 0, overflow: 'hidden' }]}>
                                 {isValidImageUrl ? (
                                     <Image
-                                        source={{ uri: finalImgUrl }}
+                                        source={{ uri: finalImgUrl! }}
                                         style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
                                     />
                                 ) : (
@@ -606,19 +606,19 @@ export default function SearchScreen() {
         return (
             <View style={[styles.horizontalSection, { marginTop: 24 }]}>
                 <View style={styles.horizontalSectionHeader}>
-                        <View style={styles.sectionTitleContainer}>
-                            <View style={styles.iconBadge}>
-                                <Store size={18} color="#7C3AED" strokeWidth={2.5} />
-                            </View>
-                            <View>
-                                <Text style={[styles.sectionTitle, { color: '#1E293B' }]}>Popular Nearby</Text>
-                                <Text style={styles.sectionSubtitle}>Top rated stores</Text>
-                            </View>
+                    <View style={styles.sectionTitleContainer}>
+                        <View style={styles.iconBadge}>
+                            <Store size={18} color="#7C3AED" strokeWidth={2.5} />
                         </View>
+                        <View>
+                            <Text style={[styles.sectionTitle, { color: '#1E293B' }]}>Popular Nearby</Text>
+                            <Text style={styles.sectionSubtitle}>Top rated stores</Text>
+                        </View>
+                    </View>
                 </View>
-                <ScrollView 
-                    horizontal 
-                    showsHorizontalScrollIndicator={false} 
+                <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
                     contentContainerStyle={styles.horizontalScrollContent}
                     decelerationRate="fast"
                     snapToInterval={152}
@@ -660,8 +660,8 @@ export default function SearchScreen() {
                                         </LinearGradient>
                                     </View>
                                     {hasValidImage && (
-                                        <Image 
-                                            source={{ uri: finalImgUrl }} 
+                                        <Image
+                                            source={{ uri: finalImgUrl }}
                                             style={styles.storeCardImage}
                                             resizeMode="cover"
                                         />
@@ -707,19 +707,19 @@ export default function SearchScreen() {
         return (
             <View style={styles.horizontalSection}>
                 <View style={styles.horizontalSectionHeader}>
-                        <View style={styles.sectionTitleContainer}>
-                            <View style={styles.iconBadge}>
-                                <Package size={16} color="#7C3AED" strokeWidth={2.5} />
-                            </View>
-                            <View>
-                                <Text style={[styles.sectionTitle, { color: '#1E293B' }]}>Trending Products</Text>
-                                <Text style={styles.sectionSubtitle}>Hot picks nearby</Text>
-                            </View>
+                    <View style={styles.sectionTitleContainer}>
+                        <View style={styles.iconBadge}>
+                            <Package size={16} color="#7C3AED" strokeWidth={2.5} />
                         </View>
+                        <View>
+                            <Text style={[styles.sectionTitle, { color: '#1E293B' }]}>Trending Products</Text>
+                            <Text style={styles.sectionSubtitle}>Hot picks nearby</Text>
+                        </View>
+                    </View>
                 </View>
-                <ScrollView 
-                    horizontal 
-                    showsHorizontalScrollIndicator={false} 
+                <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
                     contentContainerStyle={styles.horizontalScrollContent}
                     decelerationRate="fast"
                     snapToInterval={132}
@@ -733,7 +733,7 @@ export default function SearchScreen() {
                         } else if (rawImg && typeof rawImg === 'object') {
                             rawImg = null;
                         }
-                        
+
                         // If image is already a full URL (signed URL from backend), use it directly
                         // Otherwise, resolve it using resolveImageUrl
                         let finalImgUrl: string | null = null;
@@ -744,11 +744,11 @@ export default function SearchScreen() {
                                 finalImgUrl = resolveImageUrl(rawImg) || rawImg;
                             }
                         }
-                        
+
                         // Check if finalImgUrl is actually a valid URL (not a short emoji string)
                         const isValidImageUrl = finalImgUrl && (finalImgUrl.startsWith('http') || finalImgUrl.startsWith('file'));
                         const isEmojiOrText = finalImgUrl && !isValidImageUrl;
-                        
+
                         const displayName = [p.brand, p.name, p.variant].filter(Boolean).join(" ") || p.name;
 
                         return (
@@ -761,24 +761,24 @@ export default function SearchScreen() {
                                 <View style={styles.productImageWrapper}>
                                     <View style={styles.productImageBackground}>
                                         {isValidImageUrl ? (
-                                            <Image 
-                                                source={{ uri: finalImgUrl! }} 
+                                            <Image
+                                                source={{ uri: finalImgUrl! }}
                                                 style={styles.trendingProductImage}
                                                 resizeMode="contain"
                                             />
                                         ) : isEmojiOrText ? (
                                             <Text style={styles.productEmoji}>{finalImgUrl}</Text>
                                         ) : (
-                                        <LinearGradient
-                                            colors={["#E0F2FE", "#BAE6FD"]}
-                                            start={{ x: 0, y: 0 }}
-                                            end={{ x: 1, y: 1 }}
-                                            style={styles.trendingProductPlaceholder}
-                                        >
-                                            <View style={styles.productIconWrapper}>
-                                                <Package size={24} color="#0EA5E9" strokeWidth={2} />
-                                            </View>
-                                        </LinearGradient>
+                                            <LinearGradient
+                                                colors={["#E0F2FE", "#BAE6FD"]}
+                                                start={{ x: 0, y: 0 }}
+                                                end={{ x: 1, y: 1 }}
+                                                style={styles.trendingProductPlaceholder}
+                                            >
+                                                <View style={styles.productIconWrapper}>
+                                                    <Package size={24} color="#0EA5E9" strokeWidth={2} />
+                                                </View>
+                                            </LinearGradient>
                                         )}
                                     </View>
                                     {i < 3 && (

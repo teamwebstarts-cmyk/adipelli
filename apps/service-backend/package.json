@@ -54,6 +54,7 @@
     "passport-jwt": "^4.0.1",
     "passport-local": "^1.0.0",
     "qrcode": "^1.5.4",
+    "service-backend": "link:",
     "uuid": "^11.1.0",
     "winston": "^3.12.0"
   },

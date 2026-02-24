@@ -22,6 +22,14 @@ const RatingSchema = new Schema({
   count: { type: Number },
 });
 
+const OpeningHoursEntrySchema = new Schema({
+  day: { type: String, required: true },
+  isClosed: { type: Boolean },
+  is24hr: { type: Boolean },
+  open: { type: String },
+  close: { type: String },
+}, { _id: false });
+
 // ---- Main Schema ----
 const StoreSchema: Schema<_Store> = new Schema<_Store>(
   {
@@ -30,6 +38,7 @@ const StoreSchema: Schema<_Store> = new Schema<_Store>(
     name: { type: String, required: true, index: true },
     category: { type: String },
     categories: [{ type: String }],
+    gasStationPrice: { type: Number },
     description: { type: String },
     location: { type: LocationSchema },
     photos: [{ type: String }], // Array of photo URLs
@@ -43,6 +52,7 @@ const StoreSchema: Schema<_Store> = new Schema<_Store>(
       index: true,
     },
     rating: { type: RatingSchema },
+    openingHours: [OpeningHoursEntrySchema],
     metadata: { type: Map, of: String },
     inventory: {
       inventoryId: { type: Schema.Types.ObjectId, ref: "Inventory", index: true }

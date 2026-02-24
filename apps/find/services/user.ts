@@ -33,6 +33,16 @@ export class User {
     return await apiWithAuth.post(`${this.mountPath}/send-verification-code-for-deletion`, {});
   }
 
+  async sendPhoneVerificationCode(phone: string): Promise<{ message: string; phone: string; expiresIn: number }> {
+    const endpoint = `${this.mountPath}/send-phone-verification-code`.replace(/\/+/g, '/');
+    return await apiWithoutAuth.post(endpoint, { phone });
+  }
+
+  async verifyPhone(phone: string, otp: string): Promise<{ message: string; phone: string; verified: boolean }> {
+    const endpoint = `${this.mountPath}/verify-phone`.replace(/\/+/g, '/');
+    return await apiWithoutAuth.post(endpoint, { phone, otp });
+  }
+
   async verifyEmail(email: string, otp: string): Promise<{ message: string; email: string; verified: boolean }> {
     // Ensure proper endpoint path construction
     const endpoint = `${this.mountPath}/verify-email`.replace(/\/+/g, '/').replace(/^\//, ''); // Remove double slashes and leading slash

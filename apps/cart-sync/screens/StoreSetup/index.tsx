@@ -40,6 +40,7 @@ import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import {styles} from "./styles"
 import { storeService, uploadService, userService, categoryService } from "../../services";
 import { useAuth } from "../../hooks/useAuth";
+import { UserRole } from "@adipeli/shared-types/src/user";
 import { useEffect } from "react";
 import { pickPhotoForStore, pickDocument, validateFileSize } from "../../utils/imagePickerHelper";
 import { getCurrentLocation, reverseGeocode, reverseGeocodeStructured } from "../../utils/locationHelper";
@@ -56,10 +57,59 @@ interface UploadedFile {
   originalName: string;
 }
 
+/** One day's schedule: closed, 24hr, or open/close in 24h "HH:mm" */
+export type OpeningHoursEntry = {
+  day: string;
+  isClosed?: boolean;
+  is24hr?: boolean;
+  open?: string;
+  close?: string;
+};
+
+const WEEK_DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
+
+function formatTime24to12(hhmm: string): string {
+  if (!hhmm || !/^\d{1,2}:\d{2}$/.test(hhmm)) return "";
+  const [h, m] = hhmm.split(":").map(Number);
+  const h12 = h % 12 || 12;
+  const ampm = h < 12 ? "am" : "pm";
+  return `${h12}:${m.toString().padStart(2, "0")} ${ampm}`;
+}
+
+function parseTime12to24(input: string): string {
+  const trimmed = (input || "").trim();
+  if (!trimmed) return "";
+  const match = trimmed.match(/^(\d{1,2}):(\d{2})\s*(am|pm)?$/i);
+  if (match) {
+    let h = parseInt(match[1], 10);
+    const m = match[2];
+    const ampm = (match[3] || "").toLowerCase();
+    if (ampm === "pm" && h !== 12) h += 12;
+    if (ampm === "am" && h === 12) h = 0;
+    return `${h.toString().padStart(2, "0")}:${m}`;
+  }
+  if (/^\d{1,2}:\d{2}$/.test(trimmed)) return trimmed;
+  return "";
+}
+
+function defaultOpeningHours(): OpeningHoursEntry[] {
+  return WEEK_DAYS.map((day) => ({ day, isClosed: true }));
+}
+
+export type StoreHoursType = "24x7" | "byDay";
+
+/** Returns true if the category (e.g. "Gas_Station" or "Gas Station") is gas station. */
+function isGasStationCategory(cat: string): boolean {
+  return String(cat).toLowerCase().replace(/_/g, " ") === "gas station";
+}
+
 interface FormData {
   storeName: string;
   categories: string[];
+  gasStationPrice: string;
   description: string;
+  storeHoursType: StoreHoursType;
+  openingHours: OpeningHoursEntry[];
   addressLine1: string;
   addressLine2: string;
   city: string;
@@ -95,7 +145,10 @@ const StoreSetupWizard = () => {
   const [formData, setFormData] = useState<FormData>({
     storeName: "",
     categories: [],
+    gasStationPrice: "",
     description: "",
+    storeHoursType: "byDay",
+    openingHours: defaultOpeningHours(),
     addressLine1: "",
     addressLine2: "",
     city: "",
@@ -167,8 +220,18 @@ const StoreSetupWizard = () => {
                 : (parsedData.category != null && parsedData.category !== ""
                   ? [parsedData.category]
                   : []);
-              const normalized = { ...parsedData, categories };
+              const normalized = { ...parsedData, categories, gasStationPrice: parsedData.gasStationPrice ?? "" };
               if (normalized.category != null) delete normalized.category;
+              if (!Array.isArray(normalized.openingHours) || normalized.openingHours.length === 0) {
+                normalized.openingHours = defaultOpeningHours();
+              } else {
+                const byDay = new Map((normalized.openingHours as OpeningHoursEntry[]).map((e) => [e.day, e]));
+                normalized.openingHours = WEEK_DAYS.map((day) => byDay.get(day) || { day, isClosed: true });
+              }
+              if (normalized.storeHoursType !== "24x7" && normalized.storeHoursType !== "byDay") {
+                const all24 = normalized.openingHours.every((e: OpeningHoursEntry) => e.is24hr === true);
+                normalized.storeHoursType = all24 ? "24x7" : "byDay";
+              }
               // Only restore if we don't already have form data or if saved data is more recent
               // This prevents overwriting state when coming back from picker
               if (!formData.storeName || parsedData.storeName) {
@@ -275,6 +338,39 @@ const StoreSetupWizard = () => {
         : [...(prev.categories || []), cat];
       return { ...prev, categories: next };
     });
+  }, []);
+
+  const setStoreHoursType = useCallback((type: StoreHoursType) => {
+    setFormData((prev) => {
+      if (type === "24x7") {
+        return {
+          ...prev,
+          storeHoursType: "24x7",
+          openingHours: WEEK_DAYS.map((day) => ({ day, is24hr: true })),
+        };
+      }
+      return { ...prev, storeHoursType: "byDay" };
+    });
+  }, []);
+
+  const updateOpeningHoursDay = useCallback((day: string, update: Partial<OpeningHoursEntry>) => {
+    setFormData((prev) => ({
+      ...prev,
+      openingHours: prev.openingHours.map((e) => {
+        if (e.day !== day) return e;
+        const next = { ...e, ...update };
+        if (update.is24hr === true) {
+          next.isClosed = false;
+          next.open = undefined;
+          next.close = undefined;
+        } else if (update.isClosed === true) {
+          next.is24hr = false;
+          next.open = undefined;
+          next.close = undefined;
+        }
+        return next;
+      }),
+    }));
   }, []);
 
   const validateStep2 = useCallback((): boolean => {
@@ -608,6 +704,19 @@ const StoreSetupWizard = () => {
       feedback.error("Select at least one category");
       return;
     }
+    const hasGasStation = formData.categories.some(isGasStationCategory);
+    if (hasGasStation) {
+      const priceStr = (formData.gasStationPrice ?? "").trim();
+      if (!priceStr) {
+        feedback.error("Gas station price is required when Gas Station is selected");
+        return;
+      }
+      const priceNum = parseFloat(priceStr);
+      if (isNaN(priceNum) || priceNum < 0) {
+        feedback.error("Please enter a valid gas station price (e.g. per liter)");
+        return;
+      }
+    }
     if (!formData.description) {
       feedback.error("Description is required");
       return;
@@ -656,12 +765,19 @@ const StoreSetupWizard = () => {
       // Prepare photos array - use URLs directly
       const photos: string[] = formData.storePhotos.map((photo) => photo.url);
 
+      const hasGasStation = formData.categories.some(isGasStationCategory);
+      const gasStationPriceNum = hasGasStation && formData.gasStationPrice?.trim()
+        ? parseFloat(formData.gasStationPrice.trim())
+        : undefined;
+
       // Prepare store data matching the model schema
       const storeData = {
         ownerId: user._id, // Use authenticated user's ID
         name: formData.storeName,
         categories: formData.categories,
+        ...(hasGasStation && gasStationPriceNum != null && !isNaN(gasStationPriceNum) ? { gasStationPrice: gasStationPriceNum } : {}),
         description: formData.description || undefined,
+        openingHours: (formData.openingHours || []).length > 0 ? formData.openingHours : undefined,
         location: Object.keys(location).length > 0 ? location : undefined,
         photos: photos.length > 0 ? photos : undefined, // Send undefined if empty (backend will default to [])
         gstDocument: formData.gstDocument?.url || undefined, // Use uploaded document URL
@@ -783,6 +899,22 @@ const StoreSetupWizard = () => {
         )}
       </View>
 
+      {formData.categories?.some(isGasStationCategory) && (
+        <View style={styles.inputGroup}>
+          <Text style={styles.label}>Gas station price *</Text>
+          <Text style={styles.categoryHint}>Enter fuel price (e.g. per liter or per gallon)</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="e.g. 98.50"
+            value={formData.gasStationPrice}
+            onChangeText={(text) => setFormData((prev) => ({ ...prev, gasStationPrice: text }))}
+            placeholderTextColor="#9CA3AF"
+            keyboardType="decimal-pad"
+            blurOnSubmit={false}
+          />
+        </View>
+      )}
+
       <View style={styles.inputGroup}>
         <Text style={styles.label}>Description *</Text>
         <TextInput
@@ -797,8 +929,101 @@ const StoreSetupWizard = () => {
           blurOnSubmit={false}
         />
       </View>
+
+      <View style={styles.inputGroup}>
+        <Text style={styles.label}>Store hours</Text>
+        <Text style={styles.storeHoursHint}>Choose one option</Text>
+        <View style={(styles as Record<string, object>).storeHoursTypeRow}>
+          <TouchableOpacity
+            style={[
+              (styles as Record<string, object>).storeHoursTypeChip,
+              formData.storeHoursType === "24x7" && (styles as Record<string, object>).storeHoursTypeChipActive,
+            ]}
+            onPress={() => setStoreHoursType("24x7")}
+          >
+            <Clock size={18} color={formData.storeHoursType === "24x7" ? "#7C3AED" : "#6B7280"} style={(styles as Record<string, object>).storeHoursTypeIcon} />
+            <Text style={[
+              (styles as Record<string, object>).storeHoursTypeChipText,
+              formData.storeHoursType === "24x7" && (styles as Record<string, object>).storeHoursTypeChipTextActive,
+            ]}>
+              24×7 open
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[
+              (styles as Record<string, object>).storeHoursTypeChip,
+              formData.storeHoursType === "byDay" && (styles as Record<string, object>).storeHoursTypeChipActive,
+            ]}
+            onPress={() => setStoreHoursType("byDay")}
+          >
+            <Text style={[
+              (styles as Record<string, object>).storeHoursTypeChipText,
+              formData.storeHoursType === "byDay" && (styles as Record<string, object>).storeHoursTypeChipTextActive,
+            ]}>
+              Set hours by day
+            </Text>
+          </TouchableOpacity>
+        </View>
+        {formData.storeHoursType === "24x7" && (
+          <Text style={(styles as Record<string, object>).storeHours24x7Note}>Open 24 hours, every day</Text>
+        )}
+        {formData.storeHoursType === "byDay" && (
+          <View style={styles.storeHoursCard}>
+            {formData.openingHours.map((entry, index) => {
+              const isClosed = entry.isClosed === true;
+              const isCustom = !isClosed;
+              const dayLabel = entry.day.charAt(0).toUpperCase() + entry.day.slice(1);
+              const isLast = index === formData.openingHours.length - 1;
+              return (
+                <View key={entry.day} style={[styles.storeHoursRow, isLast && styles.storeHoursRowLast]}>
+                  <Text style={styles.storeHoursDay}>{dayLabel}</Text>
+                  <View style={styles.storeHoursOptions}>
+                    <TouchableOpacity
+                      style={[styles.storeHoursChip, isClosed && styles.storeHoursChipActive]}
+                      onPress={() => updateOpeningHoursDay(entry.day, { isClosed: true })}
+                    >
+                      <Text style={[styles.storeHoursChipText, isClosed && styles.storeHoursChipTextActive]}>Closed</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.storeHoursChip, isCustom && styles.storeHoursChipActive]}
+                      onPress={() => updateOpeningHoursDay(entry.day, { isClosed: false, is24hr: false, open: entry.open || "09:00", close: entry.close || "18:00" })}
+                    >
+                      <Text style={[styles.storeHoursChipText, isCustom && styles.storeHoursChipTextActive]}>Hours</Text>
+                    </TouchableOpacity>
+                  </View>
+                  {isCustom && (
+                    <View style={styles.storeHoursTimeRow}>
+                      <TextInput
+                        style={styles.storeHoursTimeInput}
+                        placeholder="10:30 am"
+                        placeholderTextColor="#9CA3AF"
+                        value={entry.open ? formatTime24to12(entry.open) : ""}
+                        onChangeText={(text) => {
+                          const hhmm = parseTime12to24(text);
+                          updateOpeningHoursDay(entry.day, { open: hhmm || (text ? entry.open : undefined) });
+                        }}
+                      />
+                      <Text style={styles.storeHoursTimeDash}>–</Text>
+                      <TextInput
+                        style={styles.storeHoursTimeInput}
+                        placeholder="10:00 pm"
+                        placeholderTextColor="#9CA3AF"
+                        value={entry.close ? formatTime24to12(entry.close) : ""}
+                        onChangeText={(text) => {
+                          const hhmm = parseTime12to24(text);
+                          updateOpeningHoursDay(entry.day, { close: hhmm || (text ? entry.close : undefined) });
+                        }}
+                      />
+                    </View>
+                  )}
+                </View>
+              );
+            })}
+          </View>
+        )}
+      </View>
     </View>
-  ), [formData.storeName, formData.categories, formData.description, updateField, toggleCategory, categories, isLoadingCategories]);
+  ), [formData.storeName, formData.categories, formData.gasStationPrice, formData.description, formData.storeHoursType, formData.openingHours, updateField, toggleCategory, setStoreHoursType, updateOpeningHoursDay, categories, isLoadingCategories]);
 
   const Step2 = useMemo(() => (
     <View style={styles.stepContainer}>
@@ -1418,74 +1643,76 @@ const StoreSetupWizard = () => {
         </View>
       </View>
 
-      {/* Store Managers Section - Centered */}
-      <View style={styles.managersCard}>
-        <View style={styles.managersHeader}>
-          <View style={styles.managersHeaderLeft}>
-            <View style={styles.iconBox}>
-              <UserCircle2 color="#7C3AED" size={20} strokeWidth={2.5} />
+      {/* Store Managers Section - Owner only; restricted from store managers */}
+      {user?.role !== UserRole.STORE_MANAGER && (
+        <View style={styles.managersCard}>
+          <View style={styles.managersHeader}>
+            <View style={styles.managersHeaderLeft}>
+              <View style={styles.iconBox}>
+                <UserCircle2 color="#7C3AED" size={20} strokeWidth={2.5} />
+              </View>
+              <View>
+                <Text style={styles.managersTitle}>Store Managers</Text>
+                <Text style={styles.managersSubtitle}>{storeManagers.length} Active</Text>
+              </View>
             </View>
-            <View>
-              <Text style={styles.managersTitle}>Store Managers</Text>
-              <Text style={styles.managersSubtitle}>{storeManagers.length} Active</Text>
-            </View>
-          </View>
-          <TouchableOpacity
-            onPress={() => setShowAddManagerModal(true)}
-            style={styles.addButton}
-            activeOpacity={0.8}
-          >
-            <Plus color="#FFF" size={18} strokeWidth={3} />
-            <Text style={styles.addButtonText}>Add</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Manager List */}
-        {isLoadingManagers ? (
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator size="small" color="#7C3AED" />
-            <Text style={styles.loadingText}>Loading managers...</Text>
-          </View>
-        ) : storeManagers.length === 0 ? (
-          <View style={styles.emptyManagersContainer}>
-            <UserCircle2 size={40} color="#9CA3AF" />
-            <Text style={styles.emptyManagersText}>No store managers added yet</Text>
-            <Text style={styles.emptyManagersSubtext}>Add store managers to help manage your store</Text>
-          </View>
-        ) : (
-          storeManagers.map((manager: any, index: number) => (
-            <View
-              key={manager._id}
-              style={[
-                styles.managerItem,
-                index < storeManagers.length - 1 && styles.managerItemMargin
-              ]}
+            <TouchableOpacity
+              onPress={() => setShowAddManagerModal(true)}
+              style={styles.addButton}
+              activeOpacity={0.8}
             >
-              <View style={styles.managerLeft}>
-                <View style={styles.managerAvatar}>
-                  <Text style={styles.managerAvatarText}>
-                    {(manager.name || 'A').charAt(0).toUpperCase()}
-                  </Text>
-                </View>
-                <View style={styles.managerInfo}>
-                  <Text style={styles.managerName}>{manager.name || 'No name'}</Text>
-                  <View style={styles.emailContainer}>
-                    <Mail color="#9CA3AF" size={11} />
-                    <Text style={styles.managerEmail}>{manager.email}</Text>
+              <Plus color="#FFF" size={18} strokeWidth={3} />
+              <Text style={styles.addButtonText}>Add</Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Manager List */}
+          {isLoadingManagers ? (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator size="small" color="#7C3AED" />
+              <Text style={styles.loadingText}>Loading managers...</Text>
+            </View>
+          ) : storeManagers.length === 0 ? (
+            <View style={styles.emptyManagersContainer}>
+              <UserCircle2 size={40} color="#9CA3AF" />
+              <Text style={styles.emptyManagersText}>No store managers added yet</Text>
+              <Text style={styles.emptyManagersSubtext}>Add store managers to help manage your store</Text>
+            </View>
+          ) : (
+            storeManagers.map((manager: any, index: number) => (
+              <View
+                key={manager._id}
+                style={[
+                  styles.managerItem,
+                  index < storeManagers.length - 1 && styles.managerItemMargin
+                ]}
+              >
+                <View style={styles.managerLeft}>
+                  <View style={styles.managerAvatar}>
+                    <Text style={styles.managerAvatarText}>
+                      {(manager.name || 'A').charAt(0).toUpperCase()}
+                    </Text>
+                  </View>
+                  <View style={styles.managerInfo}>
+                    <Text style={styles.managerName}>{manager.name || 'No name'}</Text>
+                    <View style={styles.emailContainer}>
+                      <Mail color="#9CA3AF" size={11} />
+                      <Text style={styles.managerEmail}>{manager.email}</Text>
+                    </View>
                   </View>
                 </View>
+                <TouchableOpacity
+                  onPress={() => handleRemoveStoreManager(manager._id)}
+                  style={styles.deleteButton}
+                  activeOpacity={0.7}
+                >
+                  <Trash2 color="#EF4444" size={16} strokeWidth={2} />
+                </TouchableOpacity>
               </View>
-              <TouchableOpacity
-                onPress={() => handleRemoveStoreManager(manager._id)}
-                style={styles.deleteButton}
-                activeOpacity={0.7}
-              >
-                <Trash2 color="#EF4444" size={16} strokeWidth={2} />
-              </TouchableOpacity>
-            </View>
-          ))
-        )}
-      </View>
+            ))
+          )}
+        </View>
+      )}
 
       {/* Go to Dashboard Button */}
       <TouchableOpacity

@@ -1,8 +1,9 @@
 import express, { Request } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
-import { otpManager } from "./helper/otpManager";
+import { otpManager, normalizePhone } from "./helper/otpManager";
 import { sendEmail } from "./helper/sendEmail";
+import { sendSms } from "./helper/sendSms";
 
 const router = express.Router();
 
@@ -127,8 +128,67 @@ const verifyEmail = async (req: Request) => {
   };
 };
 
+// ----- Phone verification (for sign-up) -----
+
+const sendPhoneVerificationCode = async (req: Request) => {
+  const { phone } = req.body;
+  if (!phone) {
+    throw new Exception("Phone is required", Exception.Type.InvalidParam);
+  }
+  const normalizedPhone = normalizePhone(String(phone).trim());
+  if (!normalizedPhone || normalizedPhone.length < 10) {
+    throw new Exception("Invalid phone number", Exception.Type.InvalidParam);
+  }
+
+  const User = (req as any).models?.user;
+  if (User) {
+    const existingUser = await User.findOne({ phone: normalizedPhone });
+    if (existingUser) {
+      throw new Exception(
+        "This mobile number is already registered. Please sign in instead.",
+        Exception.Type.InvalidParam
+      );
+    }
+  }
+
+  const otp = await otpManager.generateOTPForPhone(normalizedPhone);
+  const message = `Your Adipelli verification code is: ${otp}. Valid for 5 minutes.`;
+  try {
+    await sendSms(normalizedPhone, message);
+  } catch (error: any) {
+    throw new Exception(
+      `Failed to send verification SMS: ${error.message}`,
+      Exception.Type.InternalError
+    );
+  }
+  return {
+    message: "Verification code sent to your mobile number",
+    phone: normalizedPhone,
+    expiresIn: 5,
+  };
+};
+
+const verifyPhone = async (req: Request) => {
+  const { phone, otp } = req.body;
+  if (!phone || !otp) {
+    throw new Exception("Phone and OTP are required", Exception.Type.InvalidParam);
+  }
+  const normalizedPhone = normalizePhone(String(phone).trim());
+  const isValid = await otpManager.validateOTPForPhone(normalizedPhone, otp);
+  if (!isValid) {
+    throw new Exception("Invalid or expired verification code", Exception.Type.InvalidParam);
+  }
+  return {
+    message: "Mobile number verified successfully",
+    phone: normalizedPhone,
+    verified: true,
+  };
+};
+
 router.post("/send-verification-code", json(sendVerificationCode));
 router.post("/verify-email", json(verifyEmail));
+router.post("/send-phone-verification-code", json(sendPhoneVerificationCode));
+router.post("/verify-phone", json(verifyPhone));
 
-export { router, sendVerificationCode, sendVerificationCodeForDeletion, verifyEmail };
+export { router, sendVerificationCode, sendVerificationCodeForDeletion, verifyEmail, sendPhoneVerificationCode, verifyPhone };
 

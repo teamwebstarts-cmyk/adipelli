@@ -8,6 +8,8 @@ import { removeAllUserSessions } from "../../auth/src/sessionManager";
 import { otpManager } from "./helper/otpManager";
 import { sendVerificationCodeForDeletion } from "./emailVerification";
 import { Types } from "mongoose";
+import { generateUserCode } from "./helper/userCode";
+import { normalizePhone } from "./helper/otpManager";
 const crypt = new Crypt();
 const router = express.Router();
 
@@ -18,7 +20,7 @@ const add = async (req: Request) => {
     throw new Exception("userDetails is required", Exception.Type.InvalidParam);
   }
 
-  const { role, email, phone, name, profile, auth, emailVerified } = userDetails;
+  const { role, email, phone, name, profile, auth, emailVerified, phoneVerified } = userDetails;
 
   const password = auth?.password;
   const googleId = auth?.googleId; // Not part of IUser but still used for creating Google users
@@ -48,19 +50,28 @@ const add = async (req: Request) => {
       Exception.Type.InvalidParam
     );
   }
+  // For local authentication with phone only, require phone verification
+  if (phone && !email && password && !phoneVerified && role !== UserRole.ADMIN) {
+    throw new Exception(
+      "Mobile number must be verified before registration. Please verify your mobile number first.",
+      Exception.Type.InvalidParam
+    );
+  }
 
   // Get current user if authenticated (for tracking creator)
   const currentUser = (req as any).user;
   const creatorRoles = [UserRole.ADMIN, UserRole.WAREHOUSE, UserRole.MANUFACTURER];
   const isCreatorCreatingSameRole = currentUser && creatorRoles.includes(currentUser.role) && currentUser.role === role;
 
+  const normalizedPhone = phone ? normalizePhone(phone) : undefined;
   // ---- Prepare new user ----
   const newUser: Partial<IUser> = {
     role,
     email: email?.toLowerCase(),
-    phone,
+    phone: normalizedPhone,
     name,
-    emailVerified: email && password ? (emailVerified === true) : (googleId ? true : false), // Google users are pre-verified
+    emailVerified: email && password ? (emailVerified === true) : (googleId ? true : false),
+    phoneVerified: phone && !email && password ? (phoneVerified === true) : false,
     profile: profile || {},
     preferences: profile?.preferences || new Map(),
   };
@@ -95,7 +106,7 @@ const add = async (req: Request) => {
     const existingUser = await User.findOne({
       $or: [
         ...(email ? [{ email: email.toLowerCase() }] : []),
-        ...(phone ? [{ phone }] : []),
+        ...(normalizedPhone ? [{ phone: normalizedPhone }] : []),
       ]
     });
 
@@ -105,6 +116,9 @@ const add = async (req: Request) => {
         Exception.Type.InvalidParam
       );
     }
+
+    // ---- Generate and set userCode ----
+    newUser.userCode = await generateUserCode(User, role);
 
     // ---- Save User ----
     const userInstance = new User(newUser);
@@ -121,6 +135,7 @@ const add = async (req: Request) => {
       authToken,
       user: {
         _id: savedUser._id,
+        userCode: savedUser.userCode,
         role: savedUser.role,
         email: savedUser.email,
         phone: savedUser.phone,

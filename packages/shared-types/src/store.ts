@@ -13,6 +13,8 @@ export interface IStore<_Id = string> {
   category?: string;
   /** Multiple store categories. When present, `category` may still be set (e.g. first item) for backward compatibility. */
   categories?: string[];
+  /** Fuel/gas price (e.g. per liter). Only used when store category includes gas station. */
+  gasStationPrice?: number;
   description?: string;
   location?: {
     address?: string;
@@ -32,6 +34,14 @@ export interface IStore<_Id = string> {
     avg?: number;
     count?: number;
   };
+  /** Store opening hours per day (e.g. Google-style). Each day: closed, 24hr, or open/close times in "HH:mm" 24h format. */
+  openingHours?: Array<{
+    day: string; // "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday"
+    isClosed?: boolean;
+    is24hr?: boolean;
+    open?: string;  // "10:30" 24h
+    close?: string; // "22:00" 24h
+  }>;
   storeManagers?: _Id[]; // Array of user IDs with STORE_MANAGER role
   metadata?: Map<string, string>;
   inventory?: {

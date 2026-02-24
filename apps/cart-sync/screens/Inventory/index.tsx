@@ -250,15 +250,25 @@ const InventoryManagement = () => {
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedStatus, setSelectedStatus] = useState('All');
 
-  // Apply status filter from navigation params (e.g. from Dashboard cards: Low Stock / Out of Stock)
+  // Apply status filter from navigation params only when navigating from Dashboard cards.
+  // When user leaves inventory (e.g. to another tab) and comes back, params are cleared on blur
+  // so we show 'All' instead of keeping the previous filter.
   useFocusEffect(
     useCallback(() => {
       const params = route.params as { statusFilter?: string } | undefined;
       const statusFilter = params?.statusFilter;
       if (statusFilter && VALID_STATUS_FILTERS.includes(statusFilter)) {
         setSelectedStatus(statusFilter);
+      } else {
+        setSelectedStatus('All');
       }
-    }, [route.params])
+      return () => {
+        // Clear filter param when leaving inventory so returning via tab shows no filter
+        try {
+          navigation.setParams({ statusFilter: undefined } as any);
+        } catch (_) {}
+      };
+    }, [route.params, navigation])
   );
   const [selectedProduct, setSelectedProduct] = useState<any>(null);
   const [stockAdjustment, setStockAdjustment] = useState('');
@@ -289,6 +299,8 @@ const InventoryManagement = () => {
   const [categoryProducts, setCategoryProducts] = useState<IProduct[]>([]);
   const [productStockInputs, setProductStockInputs] = useState<{ [key: string]: string }>({});
   const [selectedProducts, setSelectedProducts] = useState<Set<string>>(new Set());
+  const [quickAddSearchQuery, setQuickAddSearchQuery] = useState('');
+  const [categoryProductsSearchQuery, setCategoryProductsSearchQuery] = useState('');
   const [isLoadingProducts, setIsLoadingProducts] = useState(false);
   const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
@@ -717,6 +729,35 @@ const InventoryManagement = () => {
     });
     return counts;
   }, [allProducts]);
+
+  // Filter Quick Add categories by product search (category name or product name match)
+  const filteredQuickAddCategories = useMemo(() => {
+    if (!quickAddSearchQuery.trim()) return quickAddCategories;
+    const q = quickAddSearchQuery.trim().toLowerCase();
+    return quickAddCategories.filter(cat => {
+      const categoryMatches = cat.toLowerCase().includes(q);
+      const hasMatchingProduct = allProducts.some(
+        p => p.category === cat && (
+          formatProductName(p).toLowerCase().includes(q) ||
+          (p.name && String(p.name).toLowerCase().includes(q)) ||
+          (p.brand && String(p.brand).toLowerCase().includes(q))
+        )
+      );
+      return categoryMatches || hasMatchingProduct;
+    });
+  }, [quickAddCategories, allProducts, quickAddSearchQuery]);
+
+  // Filter category products list by search (when viewing a category)
+  const filteredCategoryProducts = useMemo(() => {
+    if (!categoryProductsSearchQuery.trim()) return categoryProducts;
+    const q = categoryProductsSearchQuery.trim().toLowerCase();
+    return categoryProducts.filter(
+      p =>
+        formatProductName(p).toLowerCase().includes(q) ||
+        (p.name && String(p.name).toLowerCase().includes(q)) ||
+        (p.brand && String(p.brand).toLowerCase().includes(q))
+    );
+  }, [categoryProducts, categoryProductsSearchQuery]);
 
   // View products by category - optimized to prevent freezing
   const handleViewCategoryProducts = useCallback((category: string) => {
@@ -2336,6 +2377,7 @@ const InventoryManagement = () => {
   transparent 
   animationType="slide"
   onRequestClose={() => {
+    setQuickAddSearchQuery('');
     setAutoPopulateVisible(false);
   }}
 >
@@ -2343,7 +2385,10 @@ const InventoryManagement = () => {
     <TouchableOpacity 
       style={StyleSheet.absoluteFill}
       activeOpacity={1}
-      onPress={() => setAutoPopulateVisible(false)}
+      onPress={() => {
+        setQuickAddSearchQuery('');
+        setAutoPopulateVisible(false);
+      }}
     />
     
     <View style={[styles.autoPopulateModal, { height: '85%', maxHeight: 700 }]}>
@@ -2364,6 +2409,7 @@ const InventoryManagement = () => {
         </View>
         <TouchableOpacity 
           onPress={() => {
+            setQuickAddSearchQuery('');
             setAutoPopulateVisible(false);
           }}
           style={styles.modalCloseBtn}
@@ -2372,6 +2418,34 @@ const InventoryManagement = () => {
           <X color="#6B7280" size={24} />
         </TouchableOpacity>
       </View>
+
+      {quickAddCategories.length > 0 && (
+        <View style={styles.quickAddSearchWrapper}>
+          <View style={styles.quickAddSearchContainer}>
+            <Search color="#6B7280" size={20} />
+            <TextInput
+              style={styles.quickAddSearchInput}
+              placeholder="Search products or categories..."
+              placeholderTextColor="#9CA3AF"
+              value={quickAddSearchQuery}
+              onChangeText={setQuickAddSearchQuery}
+              autoCorrect={false}
+              autoCapitalize="none"
+              returnKeyType="search"
+              underlineColorAndroid="transparent"
+            />
+            {quickAddSearchQuery.length > 0 && (
+              <TouchableOpacity
+                onPress={() => setQuickAddSearchQuery('')}
+                style={styles.quickAddSearchClear}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <X color="#6B7280" size={18} />
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+      )}
 
       <View style={{ flex: 1, paddingHorizontal: 10 }}>
         {(isLoadingProducts || isLoadingProductCategories) ? (
@@ -2412,37 +2486,54 @@ const InventoryManagement = () => {
             style={{ flex: 1 }}
             contentContainerStyle={{ paddingTop: 20, paddingBottom: 20 }}
             showsVerticalScrollIndicator={true}
+            keyboardShouldPersistTaps="handled"
           >
-            {quickAddCategories.map((category, index) => {
-              const categoryProductCount = categoryProductCounts[category] || 0;
-              return (
-                <View key={`category-${category}-${index}`} style={styles.categoryCard}>
-                  <View style={styles.categoryCardLeft}>
-                    <View style={styles.categoryIcon}>
-                      <Package color="#7C3AED" size={24} />
+            {filteredQuickAddCategories.length === 0 ? (
+              <View style={[styles.emptyState, { minHeight: 160, paddingVertical: 24 }]}>
+                <Search color="#9CA3AF" size={48} strokeWidth={1.5} />
+                <Text style={styles.emptyStateTitle}>No matches</Text>
+                <Text style={styles.emptyStateSubtitle}>
+                  No categories or products match "{quickAddSearchQuery.trim()}". Try a different search.
+                </Text>
+                <TouchableOpacity
+                  style={[styles.emptyStateButton, { marginTop: 12 }]}
+                  onPress={() => setQuickAddSearchQuery('')}
+                >
+                  <Text style={styles.emptyStateButtonText}>Clear search</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              filteredQuickAddCategories.map((category, index) => {
+                const categoryProductCount = categoryProductCounts[category] || 0;
+                return (
+                  <View key={`category-${category}-${index}`} style={styles.categoryCard}>
+                    <View style={styles.categoryCardLeft}>
+                      <View style={styles.categoryIcon}>
+                        <Package color="#7C3AED" size={24} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.categoryCardTitle}>{category}</Text>
+                        <Text style={styles.categoryCardCount}>
+                          {categoryProductCount} product{categoryProductCount !== 1 ? 's' : ''} available
+                        </Text>
+                      </View>
                     </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.categoryCardTitle}>{category}</Text>
-                      <Text style={styles.categoryCardCount}>
-                        {categoryProductCount} product{categoryProductCount !== 1 ? 's' : ''} available
-                      </Text>
-                    </View>
+                    <TouchableOpacity
+                      style={styles.eyeIconButton}
+                      onPress={() => {
+                        if (!isLoadingProducts && !fetchingProductsRef.current && !categoryProductsVisible) {
+                          handleViewCategoryProducts(category);
+                        }
+                      }}
+                      activeOpacity={0.7}
+                      disabled={isLoadingProducts || categoryProductsVisible}
+                    >
+                      <Eye color="#7C3AED" size={20} />
+                    </TouchableOpacity>
                   </View>
-                  <TouchableOpacity
-                    style={styles.eyeIconButton}
-                    onPress={() => {
-                      if (!isLoadingProducts && !fetchingProductsRef.current && !categoryProductsVisible) {
-                        handleViewCategoryProducts(category);
-                      }
-                    }}
-                    activeOpacity={0.7}
-                    disabled={isLoadingProducts || categoryProductsVisible}
-                  >
-                    <Eye color="#7C3AED" size={20} />
-                  </TouchableOpacity>
-                </View>
-              );
-            })}
+                );
+              })
+            )}
           </ScrollView>
         )}
       </View>
@@ -2456,6 +2547,7 @@ const InventoryManagement = () => {
   transparent 
   animationType="slide"
   onRequestClose={() => {
+    setCategoryProductsSearchQuery('');
     setCategoryProductsVisible(false);
     setProductStockInputs({});
     setSelectedProducts(new Set());
@@ -2468,6 +2560,7 @@ const InventoryManagement = () => {
       style={StyleSheet.absoluteFill}
       activeOpacity={1}
       onPress={() => {
+        setCategoryProductsSearchQuery('');
         setCategoryProductsVisible(false);
         setProductStockInputs({});
         setSelectedProducts(new Set());
@@ -2479,6 +2572,7 @@ const InventoryManagement = () => {
       <View style={styles.modalHeaderOptimized}>
         <TouchableOpacity
           onPress={() => {
+            setCategoryProductsSearchQuery('');
             setCategoryProductsVisible(false);
             setProductStockInputs({});
             setSelectedProducts(new Set());
@@ -2496,8 +2590,8 @@ const InventoryManagement = () => {
             <Text style={styles.modalTitle} numberOfLines={1}>{selectedCategoryForView}</Text>
             <Text style={styles.modalSubtitle}>
               {selectedProducts.size > 0 
-                ? `${selectedProducts.size} selected • ${categoryProducts.length} total`
-                : `${categoryProducts.length} product${categoryProducts.length !== 1 ? 's' : ''} • Select to add`
+                ? `${selectedProducts.size} selected • ${filteredCategoryProducts.length} shown`
+                : `${filteredCategoryProducts.length} product${filteredCategoryProducts.length !== 1 ? 's' : ''} • Select to add`
               }
             </Text>
           </View>
@@ -2519,6 +2613,7 @@ const InventoryManagement = () => {
           </TouchableOpacity>
           <TouchableOpacity 
             onPress={() => {
+              setCategoryProductsSearchQuery('');
               setCategoryProductsVisible(false);
               setProductStockInputs({});
               setSelectedProducts(new Set());
@@ -2533,6 +2628,34 @@ const InventoryManagement = () => {
         </View>
       </View>
 
+      {categoryProducts.length > 0 && (
+        <View style={styles.quickAddSearchWrapper}>
+          <View style={styles.quickAddSearchContainer}>
+            <Search color="#6B7280" size={20} />
+            <TextInput
+              style={styles.quickAddSearchInput}
+              placeholder="Search products in this category..."
+              placeholderTextColor="#9CA3AF"
+              value={categoryProductsSearchQuery}
+              onChangeText={setCategoryProductsSearchQuery}
+              autoCorrect={false}
+              autoCapitalize="none"
+              returnKeyType="search"
+              underlineColorAndroid="transparent"
+            />
+            {categoryProductsSearchQuery.length > 0 && (
+              <TouchableOpacity
+                onPress={() => setCategoryProductsSearchQuery('')}
+                style={styles.quickAddSearchClear}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <X color="#6B7280" size={18} />
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+      )}
+
       <View style={{ flex: 1, paddingHorizontal: 10 }}>
         {categoryProducts.length === 0 ? (
           <View style={[styles.emptyState, { minHeight: 200, paddingVertical: 40 }]}>
@@ -2542,6 +2665,20 @@ const InventoryManagement = () => {
               No products available in this category.
             </Text>
           </View>
+        ) : filteredCategoryProducts.length === 0 ? (
+          <View style={[styles.emptyState, { minHeight: 160, paddingVertical: 24 }]}>
+            <Search color="#9CA3AF" size={48} strokeWidth={1.5} />
+            <Text style={styles.emptyStateTitle}>No matches</Text>
+            <Text style={styles.emptyStateSubtitle}>
+              No products match "{categoryProductsSearchQuery.trim()}". Try a different search.
+            </Text>
+            <TouchableOpacity
+              style={[styles.emptyStateButton, { marginTop: 12 }]}
+              onPress={() => setCategoryProductsSearchQuery('')}
+            >
+              <Text style={styles.emptyStateButtonText}>Clear search</Text>
+            </TouchableOpacity>
+          </View>
         ) : (
           <View style={{ flex: 1 }}>
             {/* Select All Button */}
@@ -2549,27 +2686,35 @@ const InventoryManagement = () => {
               <TouchableOpacity
                 style={styles.selectAllButton}
                 onPress={() => {
-                  const allSelected = selectedProducts.size === categoryProducts.length;
-                  if (allSelected) {
-                    // Deselect all
-                    setSelectedProducts(new Set());
-                    setProductStockInputs({});
+                  const filteredIds = filteredCategoryProducts.map(p => p._id as string);
+                  const allFilteredSelected = filteredIds.every(id => selectedProducts.has(id));
+                  if (allFilteredSelected) {
+                    // Deselect only filtered products
+                    const next = new Set(selectedProducts);
+                    filteredIds.forEach(id => next.delete(id));
+                    setSelectedProducts(next);
+                    const nextInputs = { ...productStockInputs };
+                    filteredIds.forEach(id => delete nextInputs[id]);
+                    setProductStockInputs(nextInputs);
                   } else {
-                    // Select all
-                    const allProductIds = new Set(categoryProducts.map(p => p._id as string));
-                    setSelectedProducts(allProductIds);
-                    // Set default quantity of 1 for all products
-                    const defaultInputs: { [key: string]: string } = {};
-                    categoryProducts.forEach(product => {
-                      defaultInputs[product._id as string] = '1';
+                    // Select all filtered
+                    const next = new Set(selectedProducts);
+                    const defaultInputs: { [key: string]: string } = { ...productStockInputs };
+                    filteredCategoryProducts.forEach(product => {
+                      const id = product._id as string;
+                      next.add(id);
+                      defaultInputs[id] = defaultInputs[id] || '1';
                     });
+                    setSelectedProducts(next);
                     setProductStockInputs(defaultInputs);
                   }
                 }}
                 activeOpacity={0.7}
               >
                 <Text style={styles.selectAllButtonText}>
-                  {selectedProducts.size === categoryProducts.length ? 'Deselect All' : 'Select All'}
+                  {filteredCategoryProducts.every(p => selectedProducts.has(p._id as string))
+                    ? 'Deselect All'
+                    : 'Select All'}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -2579,7 +2724,7 @@ const InventoryManagement = () => {
               contentContainerStyle={{ paddingTop: 20, paddingBottom: 20 }}
               keyboardShouldPersistTaps="handled"
             >
-              {categoryProducts.map((product, index) => {
+              {filteredCategoryProducts.map((product, index) => {
                 const productId = product._id as string;
                 const isSelected = selectedProducts.has(productId);
                 const stockValue = productStockInputs[productId] || (isSelected ? '1' : '');

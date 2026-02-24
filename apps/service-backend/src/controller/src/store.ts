@@ -8,6 +8,7 @@ const crypt = new Crypt();
 import { googleMapsService, LatLng } from "./googleMaps";
 import { bucket, bucketName } from "../../config/storage";
 import { sendStoreApprovedNotification } from "./helper/pushNotification";
+import { generateUserCode } from "./helper/userCode";
 
 const router = express.Router();
 
@@ -110,7 +111,7 @@ const matchGooglePlacesToMongoStores = (googlePlaces: any[], mongoStores: any[])
 // --- CRUD HANDLERS ---
 
 const add = async (req: Request) => {
-  const { ownerId, name, category, categories, description, location, photos, gstDocument, licenseDocument, metadata } = req.body;
+  const { ownerId, name, category, categories, gasStationPrice, description, location, photos, gstDocument, licenseDocument, metadata, openingHours } = req.body;
   const Store = (req as any).models.store;
 
   if (!ownerId) throw new Exception("Owner ID is required", Exception.Type.InvalidParam);
@@ -129,12 +130,16 @@ const add = async (req: Request) => {
     : (category != null && category !== '' ? [category] : undefined);
   const primaryCategory = cats && cats.length > 0 ? cats[0] : category;
 
+  const isGasStation = cats?.some((c: string) => String(c).toLowerCase().replace(/_/g, " ") === "gas station");
   const newStore: Partial<IStore> = {
     ownerId, name,
     category: primaryCategory,
     categories: cats,
+    ...(isGasStation && gasStationPrice != null && !isNaN(Number(gasStationPrice)) ? { gasStationPrice: Number(gasStationPrice) } : {}),
     description, location: sanitizedLocation, photos: photos || [],
-    gstDocument, licenseDocument, verified: false, status: StoreStatus.ACTIVE, metadata: metadata || {},
+    gstDocument, licenseDocument, verified: false, status: StoreStatus.ACTIVE,
+    openingHours: Array.isArray(openingHours) ? openingHours : undefined,
+    metadata: metadata || {},
   };
   const existingStore = await Store.findOne({ ownerId, name: { $regex: new RegExp(`^${name}$`, 'i') } });
   if (existingStore) throw new Exception("Store with this name already exists", Exception.Type.InvalidParam);
@@ -217,7 +222,7 @@ const get = async (req: Request) => {
 
 const update = async (req: Request) => {
   const { id } = req.params;
-  const { name, category, categories, description, location, photos, gstDocument, licenseDocument, metadata } = req.body;
+  const { name, category, categories, gasStationPrice, description, location, photos, gstDocument, licenseDocument, metadata, openingHours } = req.body;
   const Store = (req as any).models.store;
   const store = await Store.findById(id);
   if (!store) throw new Exception("Store not found", Exception.Type.NotFound);
@@ -229,7 +234,14 @@ const update = async (req: Request) => {
     store.categories = cats.length > 0 ? cats : undefined;
     if (cats.length > 0 && store.category === undefined) store.category = cats[0];
   }
+  const currentCats = store.categories || [];
+  const isGasStation = currentCats.some((c: string) => String(c).toLowerCase().replace(/_/g, " ") === "gas station");
+  if (gasStationPrice !== undefined) {
+    if (isGasStation && gasStationPrice != null && !isNaN(Number(gasStationPrice))) (store as any).gasStationPrice = Number(gasStationPrice);
+    else if (!isGasStation) (store as any).gasStationPrice = undefined;
+  }
   if (description !== undefined) store.description = description;
+  if (openingHours !== undefined) store.openingHours = Array.isArray(openingHours) ? openingHours : store.openingHours;
   if (location !== undefined) {
     let sanitizedLocation = { ...store.location, ...location };
     if (location?.geo?.coordinates) {
@@ -435,8 +447,10 @@ const addStoreManager = async (req: Request) => {
   }
 
   // Create store manager user
+  const userCode = await generateUserCode(User, UserRole.STORE_MANAGER);
   const newUser = new User({
     role: UserRole.STORE_MANAGER,
+    userCode,
     email: email.toLowerCase(),
     name,
     authType: AuthType.local,

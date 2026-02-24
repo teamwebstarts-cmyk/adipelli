@@ -36,6 +36,7 @@ const locationMountPath = "location"; // <-- newly added
 const favoriteMountPath = "favorites"; // <-- newly added
 const reviewMountPath = "reviews"; // <-- newly added
 const notificationMountPath = "notifications";
+const adCampaignMountPath = "ad-campaigns";
 
 // Export APIs centrally
 
@@ -52,3 +53,4 @@ export const locationService = new LocationService(locationMountPath); // <-- ne
 export const favoriteService = new FavoriteService(favoriteMountPath); // <-- newly added
 export const reviewService = new Review(reviewMountPath); // <-- newly added
 export const notificationService = new Notification(notificationMountPath);
+export const adCampaignService = new AdCampaign(adCampaignMountPath);

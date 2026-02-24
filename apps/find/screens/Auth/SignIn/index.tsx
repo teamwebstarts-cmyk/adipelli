@@ -65,10 +65,10 @@ const StaticDecoration = () => {
 };
 
 const SignIn = () => {
-  const [email, setEmail] = useState("");
+  const [emailOrPhone, setEmailOrPhone] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [emailFocused, setEmailFocused] = useState(false);
+  const [emailOrPhoneFocused, setEmailOrPhoneFocused] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [showSuccessScreen, setShowSuccessScreen] = useState(false);
@@ -182,16 +182,15 @@ const SignIn = () => {
     let authToken: string | null = null;
     let user: any = null;
     try {
-      if (!email || !password) {
+      if (!emailOrPhone || !password) {
         showFeedback('error', "Please fill all fields");
         return;
       }
 
       setIsLoading(true);
 
-      // Adjust the input data to match the server's expected format
       const inputParams = {
-        username: email,
+        username: emailOrPhone.trim(),
         password: password,
       };
       console.log('Input Parameters:', inputParams);
@@ -237,7 +236,7 @@ const SignIn = () => {
       }
 
       // Show professional animated success screen immediately
-      setUserName(user.name || email);
+      setUserName(user.name || emailOrPhone);
       setShowSuccessScreen(true);
 
       // Navigate after showing success screen - keep success visible during navigation
@@ -287,7 +286,7 @@ const SignIn = () => {
                 await AsyncStorage.setItem(hasLoggedInKey, 'true');
               }
               // Show professional animated success screen
-              setUserName(user?.name || email);
+              setUserName(user?.name || emailOrPhone);
               setShowSuccessScreen(true);
 
               setTimeout(() => {
@@ -334,7 +333,7 @@ const SignIn = () => {
         errorMessage.toLowerCase().includes('authentication failed') ||
         errorMessage.toLowerCase().includes('username')) {
         errorText1 = "Invalid Credentials";
-        errorText2 = "You have entered wrong email or password. Please verify and try again.";
+        errorText2 = "You have entered wrong email/mobile or password. Please verify and try again.";
       } else if (errorMessage) {
         errorText2 = errorMessage;
       }
@@ -389,23 +388,23 @@ const SignIn = () => {
           <View style={styles.formContainer}>
             <View style={styles.formCard}>
               <View
-                style={[styles.inputWrapper, emailFocused && styles.inputFocused]}
+                style={[styles.inputWrapper, emailOrPhoneFocused && styles.inputFocused]}
               >
                 <View style={styles.inputIconContainer}>
                   <Ionicons
                     name="mail-outline"
                     size={20}
-                    color={emailFocused ? "#8B5CF6" : "#94a3b8"}
+                    color={emailOrPhoneFocused ? "#8B5CF6" : "#94a3b8"}
                   />
                 </View>
                 <TextInput
                   style={styles.input}
-                  placeholder="Email"
+                  placeholder="Email or mobile number"
                   placeholderTextColor="#94a3b8"
-                  value={email}
-                  onChangeText={setEmail}
-                  onFocus={() => setEmailFocused(true)}
-                  onBlur={() => setEmailFocused(false)}
+                  value={emailOrPhone}
+                  onChangeText={setEmailOrPhone}
+                  onFocus={() => setEmailOrPhoneFocused(true)}
+                  onBlur={() => setEmailOrPhoneFocused(false)}
                   keyboardType="email-address"
                   autoCapitalize="none"
                 />

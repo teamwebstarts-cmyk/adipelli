@@ -652,7 +652,37 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  
+  quickAddSearchWrapper: {
+    paddingHorizontal: isSmallScreen ? 10 : 14,
+    paddingTop: 10,
+    paddingBottom: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  quickAddSearchContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F9FAFB',
+    paddingHorizontal: isSmallScreen ? 12 : 14,
+    paddingVertical: isSmallScreen ? 10 : 12,
+    borderRadius: isSmallScreen ? 12 : 14,
+    borderWidth: 1.5,
+    borderColor: '#E5E7EB',
+  },
+  quickAddSearchInput: {
+    flex: 1,
+    marginLeft: 10,
+    fontSize: isSmallScreen ? 14 : 15,
+    color: '#111827',
+    paddingVertical: 0,
+    fontWeight: '500',
+  },
+  quickAddSearchClear: {
+    padding: 4,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
   quickAddContent: {
     gap: isSmallScreen ? 20 : 24,
     paddingTop: isSmallScreen ? 8 : 12,

@@ -2,7 +2,7 @@ import express from "express";
 import { router as authRouter } from "./authenticate";
 import { router as sessionRouter } from "./session";
 import { router as passwordResetRouter } from "./passwordReset";
-import { sendVerificationCode, verifyEmail } from "./emailVerification";
+import { sendVerificationCode, verifyEmail, sendPhoneVerificationCode, verifyPhone } from "./emailVerification";
 
 import Authenticator from "../../middleware/src/authenticator";
 import { json } from "../../middleware/src/middlewareFactory";
@@ -46,6 +46,8 @@ console.log("[Route Registration] Registering /users/send-verification-code");
 router.post("/users/send-verification-code", json(sendVerificationCode));
 console.log("[Route Registration] Registering /users/verify-email");
 router.post("/users/verify-email", json(verifyEmail));
+router.post("/users/send-phone-verification-code", json(sendPhoneVerificationCode));
+router.post("/users/verify-phone", json(verifyPhone));
 console.log("[Route Registration] Registering /users/reset-password");
 router.post("/users/reset-password", json(resetPassword));
 

@@ -60,18 +60,25 @@ const StaticDecoration = () => {
   );
 };
 
+const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+function isEmail(value: string): boolean {
+  return emailRegex.test(String(value).trim());
+}
+
 const SignUp = () => {
-  const [email, setEmail] = useState("");
+  const [emailOrPhone, setEmailOrPhone] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [emailFocused, setEmailFocused] = useState(false);
+  const [emailOrPhoneFocused, setEmailOrPhoneFocused] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
   const [nameFocused, setNameFocused] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
-  // OTP State
+  // OTP State: form | otp; contactType set when moving to OTP
   const [step, setStep] = useState<'form' | 'otp'>('form');
+  const [contactType, setContactType] = useState<'email' | 'phone'>('email');
+  const [contactValue, setContactValue] = useState("");
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [resendTimer, setResendTimer] = useState(0);
   const [isResending, setIsResending] = useState(false);
@@ -225,12 +232,16 @@ const SignUp = () => {
 
   const handleResendCode = async () => {
     if (resendTimer > 0 || isResending) return;
-    
     setIsResending(true);
     try {
-      await userService.sendVerificationCode(email);
+      if (contactType === 'email') {
+        await userService.sendVerificationCode(contactValue);
+        showFeedback('success', `New verification code sent to ${contactValue}`);
+      } else {
+        await userService.sendPhoneVerificationCode(contactValue);
+        showFeedback('success', 'New verification code sent to your mobile number');
+      }
       setResendTimer(60);
-      showFeedback('success', `New verification code sent to ${email}`);
     } catch (err: any) {
       const errorMsg = getErrorMessage(err);
       showFeedback('error', errorMsg);
@@ -247,28 +258,40 @@ const SignUp = () => {
 
   const handleRegisterInitiate = async () => {
     try {
-      if (!name || !email || !password) {
+      if (!name || !emailOrPhone || !password) {
         showFeedback('error', "Please fill in all fields");
         return;
       }
 
-      // Basic email validation
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailRegex.test(email)) {
-        showFeedback('error', "Please enter a valid email address");
-        return;
+      const trimmed = emailOrPhone.trim();
+      if (isEmail(trimmed)) {
+        // already validated by isEmail
+      } else {
+        const digits = trimmed.replace(/\D/g, '');
+        if (digits.length < 10) {
+          showFeedback('error', "Please enter a valid mobile number (at least 10 digits)");
+          return;
+        }
       }
 
-      // Basic password validation
       if (password.length < 6) {
         showFeedback('error', "Password must be at least 6 characters long");
         return;
       }
 
       setIsLoading(true);
-      await userService.sendVerificationCode(email);
+      const isEmailInput = isEmail(trimmed);
+      setContactType(isEmailInput ? 'email' : 'phone');
+      setContactValue(isEmailInput ? trimmed.toLowerCase() : trimmed);
+
+      if (isEmailInput) {
+        await userService.sendVerificationCode(trimmed.toLowerCase());
+        showFeedback('success', `Verification code sent to ${trimmed}`);
+      } else {
+        await userService.sendPhoneVerificationCode(trimmed);
+        showFeedback('success', 'Verification code sent to your mobile number');
+      }
       setStep('otp');
-      showFeedback('success', `Verification code sent to ${email}`);
     } catch (err: any) {
       const errorMsg = getErrorMessage(err);
       showFeedback('error', errorMsg);
@@ -286,40 +309,58 @@ const SignUp = () => {
 
     setIsLoading(true);
     try {
-      // Verify email with OTP
-      try {
-        await userService.verifyEmail(email, otpCode);
-      } catch (verifyError: any) {
-        const errorMsg = getErrorMessage(verifyError);
-        console.error("Email verification error:", verifyError);
-        
-        // Check if it's an invalid/expired OTP
-        if (errorMsg.toLowerCase().includes('invalid') || errorMsg.toLowerCase().includes('expired')) {
-          showFeedback('error', "Invalid or expired verification code. Please request a new code.");
-        } else {
-          showFeedback('error', errorMsg);
+      if (contactType === 'email') {
+        try {
+          await userService.verifyEmail(contactValue, otpCode);
+        } catch (verifyError: any) {
+          const errorMsg = getErrorMessage(verifyError);
+          if (errorMsg.toLowerCase().includes('invalid') || errorMsg.toLowerCase().includes('expired')) {
+            showFeedback('error', "Invalid or expired verification code. Please request a new code.");
+          } else {
+            showFeedback('error', errorMsg);
+          }
+          setIsLoading(false);
+          return;
         }
-        setIsLoading(false);
-        return;
+      } else {
+        try {
+          await userService.verifyPhone(contactValue, otpCode);
+        } catch (verifyError: any) {
+          const errorMsg = getErrorMessage(verifyError);
+          if (errorMsg.toLowerCase().includes('invalid') || errorMsg.toLowerCase().includes('expired')) {
+            showFeedback('error', "Invalid or expired verification code. Please request a new code.");
+          } else {
+            showFeedback('error', errorMsg);
+          }
+          setIsLoading(false);
+          return;
+        }
       }
 
-      const userDetail = {
-        role: UserRole.CUSTOMER,
-        name,
-        email,
-        auth: { password },
-        emailVerified: true
-      };
+      const userDetail = contactType === 'email'
+        ? {
+            role: UserRole.CUSTOMER,
+            name,
+            email: contactValue,
+            auth: { password },
+            emailVerified: true,
+          }
+        : {
+            role: UserRole.CUSTOMER,
+            name,
+            phone: contactValue,
+            auth: { password },
+            phoneVerified: true,
+          };
 
       const response = await userService.add(userDetail);
       console.log("response", response);
 
       showFeedback('success', `Account created successfully! Welcome ${name}!`);
 
-      // Auto-login after registration
       try {
         const authResponse = await authService.authenticate(AuthType.local, {
-          username: email,
+          username: contactValue,
           password: password
         });
 
@@ -358,11 +399,10 @@ const SignUp = () => {
       const errorMsg = getErrorMessage(err);
       console.error("Registration Error", err);
 
-      // Handle specific error cases
-      if (errorMsg.toLowerCase().includes("already registered") || 
+      if (errorMsg.toLowerCase().includes("already registered") ||
           errorMsg.toLowerCase().includes("already exists") ||
           errorMsg.toLowerCase().includes("sign in instead")) {
-        showFeedback('error', "This email is already registered. Please sign in instead.");
+        showFeedback('error', contactType === 'email' ? "This email is already registered. Please sign in instead." : "This mobile number is already registered. Please sign in instead.");
         setTimeout(() => {
           navigation.navigate("sign-in" as any);
         }, 2000);
@@ -432,13 +472,15 @@ const SignUp = () => {
                       </LinearGradient>
                     </View>
                   </Animated.View>
-                  <Text style={styles.headerTitle}>Email Verification</Text>
+                  <Text style={styles.headerTitle}>{contactType === 'email' ? 'Email' : 'Mobile'} Verification</Text>
                   <Text style={styles.headerSubtitle}>
                     We've sent a verification code to
                   </Text>
                   <View style={styles.emailContainer}>
-                    <Ionicons name="mail-outline" size={18} color="#FFFFFF" />
-                    <Text style={styles.emailHighlight}>{email}</Text>
+                    <Ionicons name={contactType === 'email' ? "mail-outline" : "call-outline"} size={18} color="#FFFFFF" />
+                    <Text style={styles.emailHighlight}>
+                      {contactType === 'email' ? contactValue : `${contactValue.slice(0, 3)}****${contactValue.slice(-4)}`}
+                    </Text>
                   </View>
                 </>
               ) : (
@@ -478,23 +520,23 @@ const SignUp = () => {
                   </View>
 
                   <View
-                    style={[styles.inputWrapper, emailFocused && styles.inputFocused]}
+                    style={[styles.inputWrapper, emailOrPhoneFocused && styles.inputFocused]}
                   >
                     <View style={styles.inputIconContainer}>
                       <Ionicons
                         name="mail-outline"
                         size={20}
-                        color={emailFocused ? "#8B5CF6" : "#94a3b8"}
+                        color={emailOrPhoneFocused ? "#8B5CF6" : "#94a3b8"}
                       />
                     </View>
                     <TextInput
                       style={styles.input}
-                      placeholder="Email"
+                      placeholder="Email or mobile number"
                       placeholderTextColor="#94a3b8"
-                      value={email}
-                      onChangeText={setEmail}
-                      onFocus={() => setEmailFocused(true)}
-                      onBlur={() => setEmailFocused(false)}
+                      value={emailOrPhone}
+                      onChangeText={setEmailOrPhone}
+                      onFocus={() => setEmailOrPhoneFocused(true)}
+                      onBlur={() => setEmailOrPhoneFocused(false)}
                       keyboardType="email-address"
                       autoCapitalize="none"
                     />
@@ -589,7 +631,7 @@ const SignUp = () => {
                       <Text style={styles.otpTitle}>Enter Verification Code</Text>
                     </View>
                     <Text style={styles.otpDescription}>
-                      Please enter the 6-digit code we sent to your email address to verify your account
+                      Please enter the 6-digit code we sent to your {contactType === 'email' ? 'email address' : 'mobile number'} to verify your account
                     </Text>
                   </View>
 
@@ -645,7 +687,7 @@ const SignUp = () => {
 
                   <View style={styles.resendSection}>
                     <View style={styles.resendContainer}>
-                      <Ionicons name="mail-outline" size={16} color="#64748b" />
+                      <Ionicons name={contactType === 'email' ? "mail-outline" : "call-outline"} size={16} color="#64748b" />
                       <Text style={styles.footerText}>Didn't receive the code? </Text>
                       {resendTimer > 0 ? (
                         <View style={styles.timerContainer}>
@@ -676,7 +718,7 @@ const SignUp = () => {
                       activeOpacity={0.7}
                     >
                       <Ionicons name="pencil-outline" size={16} color="#64748B" />
-                      <Text style={styles.changeEmailText}> Change Email Address</Text>
+                      <Text style={styles.changeEmailText}> Change {contactType === 'email' ? 'Email' : 'Mobile number'}</Text>
                     </TouchableOpacity>
                   </View>
                 </View>

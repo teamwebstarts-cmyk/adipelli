@@ -9,6 +9,9 @@ import { IOrganization } from '@adipeli/shared-types/src/organization';
 import { IUser } from '@adipeli/shared-types/user';
 import { authTokenizer, accessTokenizer } from '../../auth/src/tokenizers';
 import { addSession } from '../../auth/src/sessionManager';
+import { generateUserCode } from './helper/userCode';
+import { UserRole } from '@adipeli/shared-types/src/user';
+import { normalizePhone } from './helper/otpManager';
 const crypt = new Crypt();
 const router = express.Router();
 
@@ -35,10 +38,11 @@ const checkUser = async (req: Request, username: string, password: string) => {
   if (!User) {
     throw new Error('User model is not available.');
   }
-  const user = await User.findOne({
-    email: username,
-    authType: 'local',
-  }).select('+local');
+  const isEmail = typeof username === 'string' && username.includes('@');
+  const query = isEmail
+    ? { email: (username as string).toLowerCase(), authType: 'local' }
+    : { phone: normalizePhone(username as string), authType: 'local' };
+  const user = await User.findOne(query).select('+local');
 
   console.log("user in checkUser", user, username)
   const local = user?.local;
@@ -124,15 +128,15 @@ router.post('/', async (req: Request, res: Response, next) => {
 
         if (!user) {
           // Create new user if not found
+          const userCode = await generateUserCode(User, UserRole.OWNER);
           user = new User({
             name: name,
             email: email?.toLowerCase(),
             authType: 'google',
-            auth: {
-              googleId: googleId,
-              verified: true
-            },
-            role: 'owner', // Default role, consider making this configurable or based on request
+            gmailRefreshToken: googleId,
+            emailVerified: true,
+            role: UserRole.OWNER,
+            userCode,
             profile: {
               picture: picture
             }
@@ -140,10 +144,8 @@ router.post('/', async (req: Request, res: Response, next) => {
           await user.save();
         } else {
           // Update existing user with Google ID if missing (linking accounts)
-          if (!user.auth?.googleId) {
-            user.auth = { ...user.auth, googleId: googleId, verified: true };
-            // Also update authType if it was local to allow both or switch? 
-            // For now, keep original authType but ensure googleId is set for future logins
+          if (!user.gmailRefreshToken) {
+            user.gmailRefreshToken = googleId;
             await user.save();
           }
         }

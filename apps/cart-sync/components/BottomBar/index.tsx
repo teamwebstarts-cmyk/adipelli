@@ -186,10 +186,8 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
     { id: 'profile', icon: 'person', iconOutline: 'person-outline', label: 'Profile' },
   ];
 
-  // Store managers only see Inventory, Cart, and Profile
-  const navItems = user?.role === UserRole.STORE_MANAGER
-    ? allNavItems.filter(item => ['inventory', 'cart', 'profile'].includes(item.id))
-    : allNavItems;
+  // Store managers see same tabs as owner (Home, Inventory, Cart, Purchases, Profile); only Manage Store is restricted in Settings
+  const navItems = allNavItems;
 
   const handleTabPress = (tabId: string) => {
     // Navigate to the screen

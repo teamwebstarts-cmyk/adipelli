@@ -17,10 +17,13 @@ export enum AuthType {
 export interface IUser<_Id = string> {
   _id: _Id;
   role: UserRole;
-  email: string;
+  /** Unique code per user with role prefix (e.g. own12344, cus3923403) */
+  userCode?: string;
+  email?: string;
   phone?: string;
   name?: string;
   emailVerified?: boolean;
+  phoneVerified?: boolean;
   authType: AuthType;
   local?: { password: string };
   gmailRefreshToken?: string;

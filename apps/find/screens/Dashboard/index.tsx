@@ -1,7 +1,6 @@
 import React, { useState, useRef, useEffect, memo } from "react";
 import {
   Text,
-  TextInput,
   View,
   ScrollView,
   TouchableOpacity,
@@ -11,7 +10,6 @@ import {
   Easing,
   Platform,
   UIManager,
-  ActivityIndicator,
   Alert,
   DeviceEventEmitter,
   RefreshControl,
@@ -22,7 +20,6 @@ import { LinearGradient } from "expo-linear-gradient";
 import {
   Search as SearchIcon,
   MapPin,
-  Bell,
   User,
   Star,
   Clock,
@@ -46,18 +43,16 @@ import {
   X, // New import
   Map, // For View on Map
   Store, // For empty state
-  SearchX, // For no results
   FilterX, // For filtered empty state
 } from "lucide-react-native";
 import { useNavigation } from "@react-navigation/native";
 import * as Location from "expo-location";
 import { styles } from "./styles";
 import { LocationModal } from "./LocationModal";
-import { categoryService, searchService, storeService, locationService } from "../../services";
+import { categoryService, storeService, locationService, adCampaignService } from "../../services";
 import { formatDuration } from "../../utils/formatters";
 import { ICategory } from "@adipeli/shared-types/src/category";
 import { StationSuggestion } from "../../services/search";
-import { ProductStationCard } from "./ProductStationCard";
 import { Image } from "react-native";
 import { resolveImageUrl } from "../../services/utils";
 
@@ -101,34 +96,6 @@ export default function CustomerHomeScreen() {
   // Dynamic Data State
   const [categories, setCategories] = useState<ICategory[]>([]);
   const [adBanners, setAdBanners] = useState<any[]>([]);
-
-  // --- Fetch Ad Banners ---
-  useEffect(() => {
-    const fetchBanners = async () => {
-      try {
-        const campaigns = await import("../../services").then(m => (m as any).adCampaignService.getActive({ audience: "customer" }));
-        if (campaigns && campaigns.length > 0) {
-          // Map campaigns to banner format
-          const mapped = campaigns.map((c: any) => ({
-            id: c._id,
-            title: c.bannerConfig?.title || c.name,
-            description: c.bannerConfig?.description || "",
-            subDescription: c.bannerConfig?.longDescription || "",
-            color: c.bannerConfig?.backgroundColor || "#F3E8FF",
-            textColor: c.bannerConfig?.titleColor || "#5B21B6",
-            accentColor: c.bannerConfig?.buttonColor || "#7C3AED",
-            config: c.bannerConfig
-          }));
-          setAdBanners(mapped);
-        } else {
-          setAdBanners([]);
-        }
-      } catch (e) {
-        console.warn("Failed to fetch ad banners", e);
-      }
-    };
-    fetchBanners();
-  }, []);
 
   const [stations, setStations] = useState<StationSuggestion[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -199,6 +166,58 @@ export default function CustomerHomeScreen() {
       subscription.remove();
     };
   }, [navigation]);
+
+  // --- Fetch Ad Banners by location (same as cart-sync: dynamic by region, hide when no ads) ---
+  useEffect(() => {
+    const fetchBanners = async () => {
+      const current = locationService.getCurrentLocation();
+      const address = current?.address || locationName;
+      // No location yet: don't show any ad
+      if (!address || address === "Select Location" || address === "Unknown Address") {
+        setAdBanners([]);
+        return;
+      }
+      try {
+        const campaigns = await adCampaignService.getActive({ audience: "customer" });
+        if (!campaigns || campaigns.length === 0) {
+          setAdBanners([]);
+          return;
+        }
+        // Extract region tokens from address (city, state, etc.) for matching
+        const locationTokens = address.split(",").map((s: string) => s.trim()).filter(Boolean);
+        const matchingCampaigns = campaigns.filter((c: any) => {
+          const campaignRegions = c.target?.regions || [];
+          const regionsHasAll = campaignRegions.some((reg: string) =>
+            typeof reg === "string" && reg.toUpperCase() === "ALL"
+          );
+          if (campaignRegions.length === 0 || regionsHasAll) return true;
+          return campaignRegions.some((reg: string) => {
+            if (typeof reg !== "string") return false;
+            const regLower = reg.toLowerCase();
+            return locationTokens.some((token: string) => {
+              const t = token.toLowerCase();
+              return regLower === t || regLower.includes(t) || t.includes(regLower);
+            });
+          });
+        });
+        const mapped = (matchingCampaigns || []).map((c: any) => ({
+          id: c._id,
+          title: c.bannerConfig?.title || c.name,
+          description: c.bannerConfig?.description || "",
+          subDescription: c.bannerConfig?.longDescription || "",
+          color: c.bannerConfig?.backgroundColor || "#F3E8FF",
+          textColor: c.bannerConfig?.titleColor || "#5B21B6",
+          accentColor: c.bannerConfig?.buttonColor || "#7C3AED",
+          config: c.bannerConfig,
+        }));
+        setAdBanners(mapped);
+      } catch (e) {
+        console.warn("Failed to fetch ad banners", e);
+        setAdBanners([]);
+      }
+    };
+    fetchBanners();
+  }, [coordinates?.lat, coordinates?.lng, locationName]);
 
   // --- 2. Initial Location logic (Fallback if no saved location) ---
   // --- 2. Initial Location logic (Priority: Last Selected -> Last Known -> Current) ---
@@ -1193,13 +1212,11 @@ export default function CustomerHomeScreen() {
           />
         }
       >
-        {/* Ad Banner - Always visible or potentially hidden when search is active? User said "not on other place". 
-            Usually dashboard keeps its layout. If search is overlay, body stays. */}
-        <AdBanner />
+        {/* Ad Banner - dynamic by location; if no ads, show nothing (same as cart-sync) */}
+        {adBanners.length > 0 && <AdBanner />}
 
         {/* Nearby Stores Section */}
-        {/* Nearby Stores Section */}
-        <View style={[styles.stationsGrid, adBanners.length === 0 && { marginTop: -24 }]}>
+        <View style={styles.stationsGrid}>
           <View style={styles.sectionHeader}>
             <View style={styles.sectionTitleContainer}>
               <Text style={styles.sectionTitle}>Nearby Stores</Text>

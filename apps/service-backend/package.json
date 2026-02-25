@@ -55,6 +55,7 @@
     "passport-local": "^1.0.0",
     "qrcode": "^1.5.4",
     "service-backend": "link:",
+    "twilio": "^5.12.2",
     "uuid": "^11.1.0",
     "winston": "^3.12.0"
   },

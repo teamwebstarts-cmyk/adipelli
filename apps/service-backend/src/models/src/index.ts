@@ -18,6 +18,7 @@ import { coupon } from "./coupon";
 import { couponRedemption } from "./couponRedemption";
 import { deletedStore } from "./deletedStore";
 import { review } from "./review";
+import { gasStationPriceReport } from "./gasStationPriceReport";
 
 export class Models {
   readonly organization;
@@ -39,6 +40,7 @@ export class Models {
   readonly couponRedemption;
   readonly deletedStore;
   readonly review;
+  readonly gasStationPriceReport;
 
   constructor(readonly connection: Connection) {
     this.organization = organization(this.connection);
@@ -60,6 +62,7 @@ export class Models {
     this.couponRedemption = couponRedemption(this.connection);
     this.deletedStore = deletedStore(this.connection);
     this.review = review(this.connection);
+    this.gasStationPriceReport = gasStationPriceReport(this.connection);
   }
 }
 

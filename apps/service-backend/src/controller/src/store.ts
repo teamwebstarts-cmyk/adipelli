@@ -83,6 +83,43 @@ function calculateHaversineDistance(lat1: number, lon1: number, lat2: number, lo
   return R * c;
 }
 
+const isGasStation = (store: any): boolean => {
+  const cats = store?.categories || (store?.category ? [store.category] : []);
+  return cats.some((c: string) => String(c).toLowerCase().replace(/_/g, " ") === "gas station");
+};
+
+/** Returns effective price: if 3+ users reported same price use that; else current user's report; else store's gasStationPrice. */
+const computeEffectiveGasStationPrice = async (req: Request, storeId: string, storeGasPrice: number | undefined): Promise<number | undefined> => {
+  const Report = (req as any).models?.gasStationPriceReport;
+  if (!Report) return storeGasPrice;
+
+  const reports = await Report.find({ storeId }).lean();
+  if (reports.length === 0) return storeGasPrice;
+
+  const userId = (req as any).user?._id?.toString?.() ?? (req as any).user?.id?.toString?.();
+
+  const byPrice = new Map<number, number>();
+  for (const r of reports) {
+    const p = Number(r.price);
+    if (!Number.isFinite(p)) continue;
+    byPrice.set(p, (byPrice.get(p) ?? 0) + 1);
+  }
+  let consensusPrice: number | undefined;
+  let maxCount = 0;
+  for (const [price, count] of byPrice) {
+    if (count >= 3 && count > maxCount) {
+      maxCount = count;
+      consensusPrice = price;
+    }
+  }
+  if (consensusPrice != null) return consensusPrice;
+
+  const currentUserReport = userId ? reports.find((r: any) => String(r.userId) === userId) : null;
+  if (currentUserReport != null && Number.isFinite(Number(currentUserReport.price))) return Number(currentUserReport.price);
+
+  return storeGasPrice;
+};
+
 // Relaxed Matcher (Consistent with Search Controller)
 const matchGooglePlacesToMongoStores = (googlePlaces: any[], mongoStores: any[]) => {
   const matchedStoreIds: string[] = [];
@@ -216,6 +253,11 @@ const get = async (req: Request) => {
 
   if (store.gstDocument) store.gstDocument = await signDocumentUrl(store.gstDocument);
   if (store.licenseDocument) store.licenseDocument = await signDocumentUrl(store.licenseDocument);
+
+  if (isGasStation(store)) {
+    const effective = await computeEffectiveGasStationPrice(req, id, store.gasStationPrice);
+    if (effective != null) (store as any).effectiveGasStationPrice = effective;
+  }
 
   return store;
 };
@@ -720,6 +762,55 @@ const getPopularStores = async (req: Request) => {
   return enriched;
 };
 
+const CONSENSUS_THRESHOLD = 3;
+
+const reportGasPrice = async (req: Request) => {
+  const { id: storeId } = req.params;
+  const { price: priceBody } = req.body;
+  const user = (req as any).user;
+  if (!user || !user._id) throw new Exception("Unauthorized", Exception.Type.AuthFailed);
+
+  const price = priceBody != null ? Number(priceBody) : NaN;
+  if (!Number.isFinite(price) || price < 0) throw new Exception("Valid price is required", Exception.Type.InvalidParam);
+
+  const Store = (req as any).models.store;
+  const Report = (req as any).models.gasStationPriceReport;
+  if (!Report) throw new Exception("Gas price reporting not available", Exception.Type.InternalError);
+
+  const store = await Store.findById(storeId);
+  if (!store) throw new Exception("Store not found", Exception.Type.NotFound);
+  if (!isGasStation(store)) throw new Exception("Store is not a gas station", Exception.Type.InvalidParam);
+
+  await Report.findOneAndUpdate(
+    { storeId, userId: user._id },
+    { $set: { price } },
+    { upsert: true, new: true }
+  );
+
+  const reports = await Report.find({ storeId }).lean();
+  const byPrice = new Map<number, number>();
+  for (const r of reports) {
+    const p = Number(r.price);
+    if (!Number.isFinite(p)) continue;
+    byPrice.set(p, (byPrice.get(p) ?? 0) + 1);
+  }
+  let consensusPrice: number | undefined;
+  let maxCount = 0;
+  for (const [p, count] of byPrice) {
+    if (count >= CONSENSUS_THRESHOLD && count > maxCount) {
+      maxCount = count;
+      consensusPrice = p;
+    }
+  }
+  if (consensusPrice != null) {
+    (store as any).gasStationPrice = consensusPrice;
+    await store.save();
+  }
+
+  const effective = await computeEffectiveGasStationPrice(req, storeId, store.gasStationPrice);
+  return { success: true, effectiveGasStationPrice: effective ?? price, gasStationPrice: (store as any).gasStationPrice };
+};
+
 router.post("/nearby-stores", json(getNearestStores));
 router.post("/nearby-popular", json(getPopularStores));
 router.get("/locations", json(getUniqueLocations));
@@ -727,6 +818,7 @@ router.get("/categories", json(getUniqueCategories));
 router.get("/deleted", json(getDeletedStores));
 router.post("/", json(add));
 router.get("/", json(find));
+router.put("/:id/gas-price", json(reportGasPrice));
 router.get("/:id", json(get));
 router.put("/:id", json(update));
 router.put("/:id/status", json(updateStatus));

@@ -9,8 +9,9 @@ import {
   ActivityIndicator,
   Modal,
   StyleSheet,
+  TextInput,
 } from 'react-native';
-import { ChevronLeft, Receipt, User, Calendar, DollarSign, Tag, Package, X, Ticket, Sparkles } from 'lucide-react-native';
+import { ChevronLeft, Receipt, User, Calendar, DollarSign, Tag, Package, X, Ticket, Sparkles, Search } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import { styles } from './styles';
@@ -53,6 +54,7 @@ const CouponRedemptionsScreen = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [selectedRedemption, setSelectedRedemption] = useState<RedemptionItem | null>(null);
   const [showDetailModal, setShowDetailModal] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
 
   const fetchRedemptions = useCallback(async () => {
     try {
@@ -95,6 +97,15 @@ const CouponRedemptionsScreen = () => {
     setShowDetailModal(true);
   };
 
+  const searchLower = searchQuery.trim().toLowerCase();
+  const filteredRedemptions = searchLower
+    ? redemptions.filter((r) => {
+        const name = r.couponId?.name?.toLowerCase() ?? '';
+        const code = r.uniqueCode?.toLowerCase() ?? '';
+        return name.includes(searchLower) || code.includes(searchLower);
+      })
+    : redemptions;
+
   const renderRedemptionItem = ({ item }: { item: RedemptionItem }) => {
     const coupon = item.couponId;
     const customer = item.userId;
@@ -117,11 +128,11 @@ const CouponRedemptionsScreen = () => {
           <View style={styles.cardHeader}>
             <View style={styles.couponInfo}>
               <View style={styles.couponHeaderRow}>
-                <Ticket size={20} color="#FFFFFF" strokeWidth={2} />
-                <Text style={styles.couponName}>{coupon.name}</Text>
+                <Ticket size={16} color="#FFFFFF" strokeWidth={2} />
+                <Text style={styles.couponName} numberOfLines={1}>{coupon.name}</Text>
               </View>
               <View style={styles.discountBadge}>
-                <Sparkles size={14} color="#FFFFFF" />
+                <Sparkles size={12} color="#FFFFFF" />
                 <Text style={styles.discountText}>
                   {coupon.type === 'percentage' ? `${coupon.value}% OFF` : `$${coupon.value} OFF`}
                 </Text>
@@ -136,20 +147,20 @@ const CouponRedemptionsScreen = () => {
         <View style={styles.cardBody}>
           <View style={styles.infoRow}>
             <View style={styles.infoIconContainer}>
-              <User size={16} color="#7C3AED" />
+              <User size={14} color="#7C3AED" />
             </View>
-            <Text style={styles.infoText}>{customer.name}</Text>
+            <Text style={styles.infoText} numberOfLines={1}>{customer.name}</Text>
           </View>
           <View style={styles.infoRow}>
             <View style={styles.infoIconContainer}>
-              <Calendar size={16} color="#7C3AED" />
+              <Calendar size={14} color="#7C3AED" />
             </View>
             <Text style={styles.infoText}>{formatDate(item.redeemedAt)}</Text>
           </View>
           {item.orderAmount !== undefined && (
             <View style={styles.infoRow}>
               <View style={styles.infoIconContainer}>
-                <DollarSign size={16} color="#7C3AED" />
+                <DollarSign size={14} color="#7C3AED" />
               </View>
               <Text style={styles.infoText}>Order: {formatCurrency(item.orderAmount)}</Text>
             </View>
@@ -157,7 +168,7 @@ const CouponRedemptionsScreen = () => {
           {item.discountApplied !== undefined && (
             <View style={styles.infoRow}>
               <View style={[styles.infoIconContainer, styles.discountIconContainer]}>
-                <Tag size={16} color="#10B981" />
+                <Tag size={14} color="#10B981" />
               </View>
               <Text style={[styles.infoText, styles.discountApplied]}>
                 Saved: {formatCurrency(item.discountApplied)}
@@ -168,6 +179,15 @@ const CouponRedemptionsScreen = () => {
       </TouchableOpacity>
     );
   };
+
+  const renderSearchEmptyState = () => (
+    <View style={styles.emptyState}>
+      <Text style={styles.emptyTitle}>No matches</Text>
+      <Text style={styles.emptySubtitle}>
+        No redemptions match "{searchQuery.trim()}". Try another name or code.
+      </Text>
+    </View>
+  );
 
   const renderEmptyState = () => (
     <View style={styles.emptyState}>
@@ -351,6 +371,23 @@ const CouponRedemptionsScreen = () => {
         </View>
       </View>
 
+      {/* Search bar */}
+      {!loading && (
+        <View style={styles.searchContainer}>
+          <View style={styles.searchInputWrapper}>
+            <Search size={20} color="#9CA3AF" style={styles.searchIcon} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search by coupon name or code..."
+              placeholderTextColor="#9CA3AF"
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              returnKeyType="search"
+            />
+          </View>
+        </View>
+      )}
+
       {/* Content */}
       {loading ? (
         <View style={styles.loadingContainer}>
@@ -359,11 +396,11 @@ const CouponRedemptionsScreen = () => {
         </View>
       ) : (
         <FlatList
-          data={redemptions}
+          data={filteredRedemptions}
           renderItem={renderRedemptionItem}
           keyExtractor={(item) => item._id}
           contentContainerStyle={styles.listContent}
-          ListEmptyComponent={renderEmptyState}
+          ListEmptyComponent={searchLower ? renderSearchEmptyState : renderEmptyState}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}

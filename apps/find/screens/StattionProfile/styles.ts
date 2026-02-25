@@ -269,7 +269,7 @@ export const styles = StyleSheet.create({
     letterSpacing: 0.8,
   },
 
-  // Timing Badge
+  // Timing Badge (legacy, kept for reference)
   timingBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -285,6 +285,182 @@ export const styles = StyleSheet.create({
     color: '#475569',
     fontSize: 12,
     fontWeight: '600',
+  },
+
+  // Hours summary (Hours: Open · Closes 10 pm ▼)
+  hoursSummaryTouchable: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'transparent',
+    paddingVertical: 4,
+    paddingRight: 2,
+  },
+  hoursSummaryLabel: {
+    color: '#64748B',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  hoursSummaryStatusOpen: {
+    color: '#22C55E',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  hoursSummaryStatusClosed: {
+    color: '#64748B',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  hoursSummaryDetail: {
+    color: '#64748B',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  hoursSummaryChevron: {
+    marginLeft: 2,
+  },
+
+  // Gas station price row
+  gasPriceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 12,
+  },
+  gasPriceLabel: {
+    fontSize: 13,
+    color: '#64748B',
+    fontWeight: '600',
+  },
+  gasPriceValue: {
+    fontSize: 14,
+    color: '#1E293B',
+    fontWeight: '700',
+  },
+  gasPriceEditBtn: {
+    padding: 6,
+    marginLeft: 2,
+  },
+
+  // Hours dropdown modal
+  hoursDropdownBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  hoursDropdownCard: {
+    width: '100%',
+    maxWidth: 320,
+    backgroundColor: '#334155',
+    borderRadius: 16,
+    padding: 20,
+  },
+  hoursDropdownTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    marginBottom: 16,
+  },
+  hoursDropdownRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: 'rgba(255,255,255,0.1)',
+  },
+  hoursDropdownRowCurrent: {
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    marginHorizontal: -20,
+    paddingHorizontal: 20,
+    borderBottomColor: 'rgba(255,255,255,0.15)',
+  },
+  hoursDropdownRowDay: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#94A3B8',
+  },
+  hoursDropdownRowDayCurrent: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  hoursDropdownRowHours: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#94A3B8',
+  },
+  hoursDropdownRowHoursCurrent: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+
+  // Gas price edit modal
+  gasPriceModalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  gasPriceModalCard: {
+    width: '100%',
+    maxWidth: 340,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 20,
+  },
+  gasPriceModalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1E293B',
+    marginBottom: 8,
+  },
+  gasPriceModalHint: {
+    fontSize: 13,
+    color: '#64748B',
+    marginBottom: 16,
+    lineHeight: 18,
+  },
+  gasPriceInput: {
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 16,
+    color: '#1E293B',
+    marginBottom: 20,
+  },
+  gasPriceModalActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 12,
+  },
+  gasPriceModalCancelBtn: {
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+  },
+  gasPriceModalCancelText: {
+    fontSize: 15,
+    color: '#64748B',
+    fontWeight: '600',
+  },
+  gasPriceModalSubmitBtn: {
+    backgroundColor: '#7C3AED',
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: 12,
+    minWidth: 80,
+    alignItems: 'center',
+  },
+  gasPriceModalSubmitBtnDisabled: {
+    opacity: 0.7,
+  },
+  gasPriceModalSubmitText: {
+    fontSize: 15,
+    color: '#FFFFFF',
+    fontWeight: '700',
   },
 
   // Metrics Row (Cleaner)

@@ -200,12 +200,29 @@ export class OTPManager {
   }
 }
 
-/** Normalize phone for storage: digits only, optional + prefix (e.g. +919876543210) */
+/**
+ * Normalize phone to E.164 for Twilio.
+ * - Indian 10-digit numbers (starting with 6–9) get +91 prefix.
+ * - Numbers already starting with 91 (e.g. 919876543210) are returned with +.
+ * - Other lengths/formats get + prefix only (user should include country code).
+ */
 export function normalizePhone(phone: string): string {
   const digits = phone.replace(/\D/g, '');
   if (!digits.length) return '';
-  const withPlus = digits.startsWith('0') ? digits.slice(1) : digits;
-  return withPlus.length >= 10 ? `+${withPlus}` : withPlus;
+  const noLeadingZero = digits.startsWith('0') ? digits.slice(1) : digits;
+
+  // Indian: 10 digits starting with 6, 7, 8, or 9 → add +91
+  if (noLeadingZero.length === 10 && /^[6-9]/.test(noLeadingZero)) {
+    return `+91${noLeadingZero}`;
+  }
+  // Already has Indian country code (91 + 10 digits)
+  if (noLeadingZero.length === 12 && noLeadingZero.startsWith('91') && /^91[6-9]/.test(noLeadingZero)) {
+    return `+${noLeadingZero}`;
+  }
+  if (noLeadingZero.length >= 10) {
+    return `+${noLeadingZero}`;
+  }
+  return noLeadingZero;
 }
 
 export const otpManager = OTPManager.getInstance(); 

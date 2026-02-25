@@ -42,7 +42,9 @@ import {
   Store,
   Search as SearchIcon,
   LayoutGrid,
-  List
+  List,
+  ChevronDown,
+  Pencil
 } from "lucide-react-native";
 import { styles } from "./styles";
 import { storeService, inventoryService, favoriteService, locationService, reviewService } from "../../services";
@@ -51,6 +53,63 @@ import { formatDuration } from "../../utils/formatters";
 import { resolveImageUrl, calculateStockStatus } from "../../services/utils";
 
 const AnimatedIonicons = Animated.createAnimatedComponent(Ionicons);
+
+// Opening hours: API uses lowercase day names and "HH:mm" 24h
+const WEEK_DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] as const;
+type OpeningHoursEntry = { day: string; isClosed?: boolean; is24hr?: boolean; open?: string; close?: string };
+
+function formatTime24to12(hhmm: string): string {
+  if (!hhmm || !/^\d{1,2}:\d{2}$/.test(hhmm)) return "";
+  const [h, m] = hhmm.split(":").map(Number);
+  const h12 = h % 12 || 12;
+  const ampm = h < 12 ? "am" : "pm";
+  return `${h12}:${m.toString().padStart(2, "0")} ${ampm}`;
+}
+
+function getCurrentDayName(): (typeof WEEK_DAYS)[number] {
+  return WEEK_DAYS[new Date().getDay()];
+}
+
+function getTodayEntry(openingHours: OpeningHoursEntry[] | undefined): OpeningHoursEntry | undefined {
+  if (!Array.isArray(openingHours) || openingHours.length === 0) return undefined;
+  const today = getCurrentDayName();
+  return openingHours.find((e) => e.day.toLowerCase() === today);
+}
+
+function getHoursStatusParts(entry: OpeningHoursEntry | undefined, isOpenNow: boolean): { status: string; detail: string; statusIsOpen: boolean } {
+  if (!entry) return { status: "—", detail: "", statusIsOpen: false };
+  if (entry.isClosed) return { status: "Closed", detail: "", statusIsOpen: false };
+  if (entry.is24hr) return { status: "Open", detail: " · 24 hours", statusIsOpen: true };
+  const openStr = entry.open ? formatTime24to12(entry.open) : "";
+  const closeStr = entry.close ? formatTime24to12(entry.close) : "";
+  if (isOpenNow) return { status: "Open", detail: closeStr ? ` · Closes ${closeStr}` : "", statusIsOpen: true };
+  return { status: "Closed", detail: openStr ? ` · Opens ${openStr}` : "", statusIsOpen: false };
+}
+
+function getOrderedDaysForDropdown(): string[] {
+  const today = getCurrentDayName();
+  const todayIndex = WEEK_DAYS.indexOf(today);
+  const ordered: string[] = [];
+  for (let i = 0; i < 7; i++) ordered.push(WEEK_DAYS[(todayIndex + i) % 7]);
+  return ordered;
+}
+
+function dayLabel(day: string): string {
+  return day.charAt(0).toUpperCase() + day.slice(1);
+}
+
+function formatDayHours(entry: OpeningHoursEntry | undefined): string {
+  if (!entry) return "—";
+  if (entry.isClosed) return "Closed";
+  if (entry.is24hr) return "Open 24 hours";
+  const openStr = entry.open ? formatTime24to12(entry.open) : "";
+  const closeStr = entry.close ? formatTime24to12(entry.close) : "";
+  return [openStr, closeStr].filter(Boolean).join("–") || "—";
+}
+
+function isGasStationCategory(cat: string): boolean {
+  return String(cat).toLowerCase().replace(/_/g, " ") === "gas station";
+}
 
 const StationProfile: React.FC = () => {
   const navigation = useNavigation();
@@ -74,6 +133,10 @@ const StationProfile: React.FC = () => {
   const [isLiked, setIsLiked] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [hoursDropdownVisible, setHoursDropdownVisible] = useState(false);
+  const [gasPriceEditVisible, setGasPriceEditVisible] = useState(false);
+  const [gasPriceInput, setGasPriceInput] = useState("");
+  const [submittingGasPrice, setSubmittingGasPrice] = useState(false);
 
   const [stationData, setStationData] = useState<any | null>(null);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
@@ -464,11 +527,32 @@ const StationProfile: React.FC = () => {
         setStationData((prev: any) => ({
           ...prev,
           rating,
-          reviewsCount
+          reviewsCount,
+          raw: resp
         }));
       }
     } catch (error) {
       console.error("Failed to refresh store data:", error);
+    }
+  };
+
+  const handleSubmitGasPrice = async () => {
+    if (!stationId) return;
+    const num = parseFloat(gasPriceInput.trim());
+    if (!Number.isFinite(num) || num < 0) {
+      Alert.alert("Invalid price", "Please enter a valid fuel price (e.g. per liter).");
+      return;
+    }
+    setSubmittingGasPrice(true);
+    try {
+      await storeService.reportGasStationPrice(stationId, num);
+      setGasPriceEditVisible(false);
+      await loadStoreData();
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || "Failed to update price.";
+      Alert.alert("Error", msg);
+    } finally {
+      setSubmittingGasPrice(false);
     }
   };
 
@@ -529,12 +613,90 @@ const StationProfile: React.FC = () => {
                   </View>
                 )}
 
-                {/* Opening Hours */}
-                <View style={styles.timingBadge}>
-                  <Clock size={12} color="#64748B" />
-                  <Text style={styles.timingText}>Open until 10:00 PM</Text>
-                </View>
+                {/* Opening Hours: summary + dropdown */}
+                {(() => {
+                  const openingHours = stationData?.raw?.openingHours as OpeningHoursEntry[] | undefined;
+                  const todayEntry = getTodayEntry(openingHours);
+                  const { status, detail, statusIsOpen } = getHoursStatusParts(todayEntry, !!stationData?.isOpen);
+                  const hoursMap = new Map<string, OpeningHoursEntry>();
+                  if (Array.isArray(openingHours)) openingHours.forEach((e) => hoursMap.set(e.day.toLowerCase(), e));
+                  return (
+                    <>
+                      <TouchableOpacity
+                        style={styles.hoursSummaryTouchable}
+                        onPress={() => setHoursDropdownVisible(true)}
+                        activeOpacity={0.7}
+                      >
+                        <Text style={styles.hoursSummaryLabel}>Hours: </Text>
+                        <Text style={statusIsOpen ? styles.hoursSummaryStatusOpen : styles.hoursSummaryStatusClosed}>{status}</Text>
+                        {detail ? <Text style={styles.hoursSummaryDetail}>{detail}</Text> : null}
+                        <ChevronDown size={14} color="#3B82F6" style={styles.hoursSummaryChevron} />
+                      </TouchableOpacity>
+                      <Modal
+                        visible={hoursDropdownVisible}
+                        transparent
+                        animationType="fade"
+                        onRequestClose={() => setHoursDropdownVisible(false)}
+                      >
+                        <TouchableOpacity
+                          style={styles.hoursDropdownBackdrop}
+                          activeOpacity={1}
+                          onPress={() => setHoursDropdownVisible(false)}
+                        >
+                          <View style={styles.hoursDropdownCard} onStartShouldSetResponder={() => true}>
+                            <Text style={styles.hoursDropdownTitle}>
+                              Hours: {dayLabel(getCurrentDayName())} {formatDayHours(todayEntry)}
+                            </Text>
+                            {getOrderedDaysForDropdown().map((day) => {
+                              const entry = hoursMap.get(day);
+                              const isCurrentDay = day === getCurrentDayName();
+                              return (
+                                <View key={day} style={[styles.hoursDropdownRow, isCurrentDay && styles.hoursDropdownRowCurrent]}>
+                                  <Text style={[styles.hoursDropdownRowDay, isCurrentDay && styles.hoursDropdownRowDayCurrent]}>
+                                    {dayLabel(day)}
+                                  </Text>
+                                  <Text style={[styles.hoursDropdownRowHours, isCurrentDay && styles.hoursDropdownRowHoursCurrent]}>
+                                    {formatDayHours(entry)}
+                                  </Text>
+                                </View>
+                              );
+                            })}
+                          </View>
+                        </TouchableOpacity>
+                      </Modal>
+                    </>
+                  );
+                })()}
               </View>
+
+              {/* Gas station price: show when store category is gas station */}
+              {(() => {
+                const raw = stationData?.raw;
+                const cats = raw?.categories || (raw?.category ? [raw.category] : []);
+                const isGasStation = cats.some(isGasStationCategory);
+                const displayPrice = raw?.effectiveGasStationPrice ?? raw?.gasStationPrice;
+                if (!isGasStation) return null;
+                return (
+                  <View style={styles.gasPriceRow}>
+                    <Text style={styles.gasPriceLabel}>Fuel price:</Text>
+                    <Text style={styles.gasPriceValue}>
+                      {displayPrice != null && Number.isFinite(Number(displayPrice))
+                        ? `₹${Number(displayPrice)}`
+                        : "—"}
+                    </Text>
+                    <TouchableOpacity
+                      style={styles.gasPriceEditBtn}
+                      onPress={() => {
+                        setGasPriceInput(displayPrice != null ? String(displayPrice) : "");
+                        setGasPriceEditVisible(true);
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <Pencil size={14} color="#7C3AED" strokeWidth={2} />
+                    </TouchableOpacity>
+                  </View>
+                );
+              })()}
             </View>
           </View>
         </View>
@@ -1240,6 +1402,46 @@ const StationProfile: React.FC = () => {
             </TouchableOpacity>
           </View>
         </View>
+      </Modal>
+
+      {/* Gas station price edit modal */}
+      <Modal
+        visible={gasPriceEditVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setGasPriceEditVisible(false)}
+      >
+        <TouchableOpacity
+          style={styles.gasPriceModalBackdrop}
+          activeOpacity={1}
+          onPress={() => setGasPriceEditVisible(false)}
+        >
+          <View style={styles.gasPriceModalCard} onStartShouldSetResponder={() => true}>
+            <Text style={styles.gasPriceModalTitle}>Edit fuel price</Text>
+            <Text style={styles.gasPriceModalHint}>Price (e.g. per liter). When 3+ users report the same price, it becomes the displayed price for everyone.</Text>
+            <TextInput
+              style={styles.gasPriceInput}
+              value={gasPriceInput}
+              onChangeText={setGasPriceInput}
+              placeholder="e.g. 100"
+              placeholderTextColor="#94A3B8"
+              keyboardType="decimal-pad"
+            />
+            <View style={styles.gasPriceModalActions}>
+              <TouchableOpacity style={styles.gasPriceModalCancelBtn} onPress={() => setGasPriceEditVisible(false)} activeOpacity={0.7}>
+                <Text style={styles.gasPriceModalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.gasPriceModalSubmitBtn, submittingGasPrice && styles.gasPriceModalSubmitBtnDisabled]}
+                onPress={handleSubmitGasPrice}
+                disabled={submittingGasPrice}
+                activeOpacity={0.7}
+              >
+                {submittingGasPrice ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Text style={styles.gasPriceModalSubmitText}>Save</Text>}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </TouchableOpacity>
       </Modal>
 
       {/* Write Review Modal */}

@@ -18,7 +18,7 @@ export async function findNearbyPlaces(
     location: `${lat},${lng}`,
     radius: Math.round(radiusMeters),
     // Removed strict type to allow finding all stores
-    keyword: keyword || "store", 
+    keyword: keyword || "store",
   };
 
   if (pageToken) params.pagetoken = pageToken;
@@ -31,7 +31,7 @@ export async function findNearbyPlaces(
 
     const data = resp?.data ?? {};
     const results = Array.isArray(data.results) ? data.results : [];
-    
+
     const mapped = results.map((r: any) => ({
       place_id: r.place_id,
       name: r.name,
@@ -56,7 +56,7 @@ export async function getDistanceMatrix(
   originLng: number,
   destinations: { lat: number; lng: number }[],
   mode: "driving" | "walking" | "bicycling" | "transit" = "driving"
-): Promise<( { distance?: { text:string, value:number }, duration?: {text:string,value:number}, status?:string } | null )[]> {
+): Promise<({ distance?: { text: string, value: number }, duration?: { text: string, value: number }, status?: string } | null)[]> {
   if (!destinations.length) return [];
 
   const destParam = destinations.map(d => `${d.lat},${d.lng}`).join("|");

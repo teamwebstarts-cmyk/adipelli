@@ -22,6 +22,7 @@ import {
     Search,
 } from 'lucide-react-native';
 import { StationSuggestion, ProductSuggestion } from '../../services/search';
+import { resolveImageUrl } from '../../services/utils';
 
 const { width, height } = Dimensions.get('window');
 
@@ -197,8 +198,19 @@ const DropdownContent = ({
                         style={styles.row}
                         onPress={() => onSelectStation(station)}
                     >
-                        <View style={[styles.iconBox, { backgroundColor: '#F3E8FF' }]}>
-                            <Store size={20} color="#7C3AED" />
+                        <View style={[styles.iconBox, { backgroundColor: '#F3E8FF' }, station.image && { padding: 0, overflow: 'hidden' }]}>
+                            {(() => {
+                                const imageUrl = station.image ? resolveImageUrl(station.image) : null;
+                                const isValidImageUrl = imageUrl && (imageUrl.startsWith('http') || imageUrl.startsWith('file'));
+                                return isValidImageUrl ? (
+                                    <Image
+                                        source={{ uri: imageUrl }}
+                                        style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
+                                    />
+                                ) : (
+                                    <Store size={20} color="#7C3AED" />
+                                );
+                            })()}
                         </View>
                         <View style={styles.rowContent}>
                             <Text style={styles.rowTitle}>{station.name}</Text>

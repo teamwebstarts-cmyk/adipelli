@@ -22,7 +22,6 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
-import { Header } from "../../components/Header";
 import StandaloneBottomBar from "../../components/StandaloneBottomBar";
 
 const { width } = Dimensions.get("window");
@@ -51,6 +50,8 @@ import { session } from "../../services/sessionManager";
 import { formatDuration } from "../../utils/formatters";
 import { resolveImageUrl, calculateStockStatus } from "../../services/utils";
 
+const AnimatedIonicons = Animated.createAnimatedComponent(Ionicons);
+
 const StationProfile: React.FC = () => {
   const navigation = useNavigation();
   const route: any = useRoute();
@@ -75,6 +76,31 @@ const StationProfile: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   const [stationData, setStationData] = useState<any | null>(null);
+  const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const fadeAnim = useRef(new Animated.Value(1)).current;
+  const scrollY = useRef(new Animated.Value(0)).current;
+
+  // Carousel cycle effect
+  useEffect(() => {
+    if (stationData?.images && stationData.images.length > 1) {
+      const interval = setInterval(() => {
+        // Simple fade out/in effect
+        Animated.timing(fadeAnim, {
+          toValue: 0,
+          duration: 500,
+          useNativeDriver: true,
+        }).start(() => {
+          setCurrentImageIndex(prev => (prev + 1) % stationData.images.length);
+          Animated.timing(fadeAnim, {
+            toValue: 1,
+            duration: 500,
+            useNativeDriver: true,
+          }).start();
+        });
+      }, 5000);
+      return () => clearInterval(interval);
+    }
+  }, [stationData?.images, fadeAnim]);
   const [items, setItems] = useState<any[]>([]);
   const [reviews, setReviews] = useState<any[]>([]);
   const [loadingMoreReviews, setLoadingMoreReviews] = useState(false);
@@ -152,9 +178,9 @@ const StationProfile: React.FC = () => {
         const eta = formatDuration(resp.durationText || resp._durationText || "N/A");
         const isOpen = resp.isOpen !== false; // Default true if not specified
 
-        let image = "";
-        if (Array.isArray(resp.photos) && resp.photos.length > 0) image = resp.photos[0];
-        else image = resp.imageUrl ?? resp.image ?? "";
+        const images = Array.isArray(resp.photos) && resp.photos.length > 0
+          ? resp.photos.map((p: any) => resolveImageUrl(p))
+          : [resolveImageUrl(resp.imageUrl ?? resp.image ?? "")];
 
         let coordinates: { lat: number; lng: number } | null = null;
         const coords = resp.location?.geo?.coordinates;
@@ -164,7 +190,12 @@ const StationProfile: React.FC = () => {
           coordinates = { lat: Number(resp.location.lat), lng: Number(resp.location.lng) };
         }
 
-        setStationData({ name, address, rating, reviewsCount, distance, eta, image, coordinates, isOpen, raw: resp });
+        setStationData({
+          name, address, rating, reviewsCount, distance, eta,
+          image: images[0], // Main fallback
+          images: images.filter(Boolean),
+          coordinates, isOpen, raw: resp
+        });
 
         // Items
         let combinedItems: any[] = [];
@@ -293,13 +324,7 @@ const StationProfile: React.FC = () => {
     Linking.openURL(url);
   };
 
-  const handleShare = async () => {
-    try {
-      await Share.share({
-        message: `Check out ${stationData?.name} on Find App! ${stationData?.address}`,
-      });
-    } catch (error: any) { console.log(error.message); }
-  };
+  // handleShare removed as per redesign requirement
 
   // --- RENDERERS ---
 
@@ -473,17 +498,24 @@ const StationProfile: React.FC = () => {
   };
 
   const renderHeader = () => (
-    <>
-      {/* 2. HEADER CARD */}
+    <View style={styles.drawerContent}>
+      {/* Spacer for the static background image */}
+      <View style={styles.headerSpacer} />
+
+      {/* 2. OVERLAPPING DETAILS CARD */}
       <View style={styles.headerContainer}>
-        {/* Name & Address */}
+        {/* Name & Basic Info */}
         <View style={styles.headerTopSection}>
           <View style={styles.titleRow}>
-            <View style={styles.storeIconContainer}>
-              <Store size={20} color="#7C3AED" />
-            </View>
             <View style={styles.titleContainer}>
               <Text style={styles.stationTitle}>{stationData?.name}</Text>
+              <View style={styles.addressRow}>
+                <MapPin size={14} color="#64748B" />
+                <Text style={styles.stationAddress}>
+                  {stationData?.address || "Address unavailable"}
+                </Text>
+              </View>
+
               <View style={styles.badgeRow}>
                 {stationData?.isOpen ? (
                   <View style={styles.statusBadgeOpen}>
@@ -496,82 +528,70 @@ const StationProfile: React.FC = () => {
                     <Text style={styles.statusTextClosed}>Closed</Text>
                   </View>
                 )}
+
+                {/* Opening Hours */}
+                <View style={styles.timingBadge}>
+                  <Clock size={12} color="#64748B" />
+                  <Text style={styles.timingText}>Open until 10:00 PM</Text>
+                </View>
               </View>
             </View>
-          </View>
-          <View style={styles.addressRow}>
-            <MapPin size={14} color="#64748B" />
-            <Text style={styles.stationAddress}>
-              {stationData?.address || "Address unavailable"}
-            </Text>
           </View>
         </View>
 
         {/* Metrics Row */}
         <View style={styles.metricsRow}>
           <View style={styles.metricCard}>
-            <View style={styles.metricIconContainer}>
+            <View style={styles.metricIconRow}>
               <MapPin size={16} color="#7C3AED" strokeWidth={2.5} />
-            </View>
-            <View style={styles.metricContent}>
               <Text style={styles.metricValue}>{stationData?.distance || "—"}</Text>
-              <Text style={styles.metricLabel}>Distance</Text>
             </View>
+            <Text style={styles.metricLabel}>Distance</Text>
           </View>
+
+          <View style={styles.metricDivider} />
+
           <View style={styles.metricCard}>
-            <View style={[styles.metricIconContainer, styles.metricIconContainerBlue]}>
+            <View style={styles.metricIconRow}>
               <Clock size={16} color="#06B6D4" strokeWidth={2.5} />
-            </View>
-            <View style={styles.metricContent}>
               <Text style={styles.metricValue}>{stationData?.eta || "—"}</Text>
-              <Text style={styles.metricLabel}>Duration</Text>
             </View>
+            <Text style={styles.metricLabel}>Duration</Text>
           </View>
+
+          <View style={styles.metricDivider} />
+
           <TouchableOpacity
             style={styles.metricCard}
             onPress={() => setReviewsVisible(true)}
             activeOpacity={0.7}
           >
-            <View style={[styles.metricIconContainer, styles.metricIconContainerYellow]}>
+            <View style={styles.metricIconRow}>
               <LucideStar size={16} color="#FBBF24" fill="#FBBF24" strokeWidth={2.5} />
-            </View>
-            <View style={styles.metricContent}>
               <Text style={styles.metricValue}>{stationData?.rating?.toFixed(1) || "New"}</Text>
-              <Text style={styles.metricLabel}>Rating</Text>
             </View>
+            <Text style={styles.metricLabel}>{reviews.length || stationData?.reviewsCount || 0} reviews</Text>
           </TouchableOpacity>
         </View>
 
-        {/* Action Buttons */}
+        {/* Primary Action Button */}
         <View style={styles.actionRow}>
           <TouchableOpacity
             style={styles.actionBtn}
             onPress={openGoogleMaps}
             activeOpacity={0.7}
           >
-            <View style={styles.actionIconContainer}>
-              <Navigation size={18} color="#7C3AED" strokeWidth={2.5} />
-            </View>
+            <Navigation size={20} color="#FFFFFF" strokeWidth={2.5} />
             <Text style={styles.actionBtnText}>Get Directions</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.actionBtnSecondary}
-            onPress={handleShare}
-            activeOpacity={0.7}
-          >
-            <View style={styles.actionIconContainerSecondary}>
-              <ShareIcon size={18} color="#64748B" strokeWidth={2.5} />
-            </View>
-            <Text style={styles.actionBtnTextSecondary}>Share</Text>
           </TouchableOpacity>
         </View>
       </View>
 
-      {/* 3. SEARCH & FILTERS */}
+      {/* 3. SEARCH & FILTERS - Integrated into Drawer */}
       <View style={styles.searchContainer}>
         <View style={styles.searchHeaderRow}>
           <View style={styles.searchBar}>
-            <SearchIcon size={20} color="#7C3AED" />
+            <SearchIcon size={18} color="#7C3AED" />
             <TextInput
               style={styles.searchInput}
               placeholder="Search products..."
@@ -581,7 +601,7 @@ const StationProfile: React.FC = () => {
             />
             {searchQuery.length > 0 && (
               <TouchableOpacity onPress={() => setSearchQuery("")}>
-                <Ionicons name="close-circle" size={20} color="#94A3B8" />
+                <Ionicons name="close-circle" size={18} color="#94A3B8" />
               </TouchableOpacity>
             )}
           </View>
@@ -592,14 +612,14 @@ const StationProfile: React.FC = () => {
               onPress={() => setViewMode('grid')}
               activeOpacity={0.7}
             >
-              <LayoutGrid size={18} color={viewMode === 'grid' ? '#FFFFFF' : '#7C3AED'} />
+              <LayoutGrid size={16} color={viewMode === 'grid' ? '#FFFFFF' : '#7C3AED'} />
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.viewToggleBtn, viewMode === 'list' && styles.viewToggleBtnActive]}
               onPress={() => setViewMode('list')}
               activeOpacity={0.7}
             >
-              <List size={18} color={viewMode === 'list' ? '#FFFFFF' : '#7C3AED'} />
+              <List size={16} color={viewMode === 'list' ? '#FFFFFF' : '#7C3AED'} />
             </TouchableOpacity>
           </View>
         </View>
@@ -630,7 +650,7 @@ const StationProfile: React.FC = () => {
         <View style={styles.sectionHeader}>
           <View style={styles.sectionTitleContainer}>
             <View style={styles.sectionIconContainer}>
-              <Package size={20} color="#7C3AED" />
+              <Package size={18} color="#7C3AED" />
             </View>
             <Text style={styles.sectionTitle}>Products</Text>
           </View>
@@ -639,7 +659,22 @@ const StationProfile: React.FC = () => {
           </View>
         </View>
       )}
-    </>
+
+      {/* 4. SOLID BACKGROUND FOR DRAWER BASE */}
+      <View
+        style={{
+          position: 'absolute',
+          top: 270,
+          left: 0,
+          right: 0,
+          bottom: -5000,
+          backgroundColor: '#FFFFFF',
+          borderTopLeftRadius: 60,
+          borderTopRightRadius: 60,
+          zIndex: -1
+        }}
+      />
+    </View>
   );
 
   const renderProduct = ({ item }: { item: any }) => {
@@ -666,40 +701,44 @@ const StationProfile: React.FC = () => {
       >
         <View style={styles.prodImageContainer}>
           {isValidImageUrl ? (
-            <Image 
-              source={{ uri: imageUrl }} 
+            <Image
+              source={{ uri: imageUrl }}
               style={styles.prodImage}
-              resizeMode="contain"
+              resizeMode="cover"
             />
-          ) : isEmojiOrText ? (
-            <View style={styles.prodImagePlaceholder}>
-              <Text style={{ fontSize: 32 }}>{imageUrl}</Text>
-            </View>
           ) : (
             <View style={styles.prodImagePlaceholder}>
-              <View style={styles.prodImagePlaceholderBg}>
-                <Package size={36} color="#CBD5E1" strokeWidth={1.5} />
-              </View>
+              {isEmojiOrText ? (
+                <Text style={styles.prodEmojiText}>{imageUrl}</Text>
+              ) : (
+                <View style={styles.prodImagePlaceholderBg}>
+                  <Package size={32} color="#7C3AED" strokeWidth={1.5} />
+                </View>
+              )}
             </View>
           )}
           <LinearGradient
-            colors={['transparent', 'rgba(0,0,0,0.1)']}
+            colors={['transparent', 'rgba(0,0,0,0.05)']}
             style={styles.prodImageOverlay}
           />
-          <View style={[styles.stockBadgeAbsolute, { backgroundColor: stockInfo.bgColor }]}>
-            <View style={[styles.stockDot, { backgroundColor: stockInfo.color }]} />
-            <Text style={[styles.stockLabelAbsolute, { color: stockInfo.color }]}>{stockInfo.label}</Text>
-          </View>
         </View>
+
         <View style={styles.prodContent}>
-          <Text style={styles.prodTitle} numberOfLines={2}>{item.name}</Text>
+          <Text style={styles.prodName} numberOfLines={1}>{item.name}</Text>
+          <Text style={styles.prodCategory}>{item.category}</Text>
+          <View style={styles.prodPriceRow}>
+            <View style={[styles.stockBadgeInline, { backgroundColor: stockInfo.bgColor }]}>
+              <View style={[styles.stockDot, { backgroundColor: stockInfo.color }]} />
+              <Text style={[styles.stockLabelInline, { color: stockInfo.color }]}>{stockInfo.label}</Text>
+            </View>
+          </View>
         </View>
       </TouchableOpacity>
     );
   };
 
   const renderProductList = ({ item }: { item: any }) => {
-    // Use stockInfo if available, otherwise calculate it with the correct threshold
+    // Use stockInfo if available,  const renderProductList = ({ item }: { item: any }) => {
     const threshold = item.thresholdLow ?? 5;
     const stockInfo = item.stockInfo || calculateStockStatus(item.stock ?? 0, threshold, item.status);
 
@@ -709,57 +748,60 @@ const StationProfile: React.FC = () => {
     const isEmojiOrText = imageUrl && !isValidImageUrl;
 
     return (
-      <TouchableOpacity
-        style={styles.productListCard}
-        onPress={() => (navigation as any).navigate("product-details", {
-          productId: item.id,
-          stationId,
-          stockCount: item.stock,
-          thresholdLow: item.thresholdLow ?? 5,
-          stockStatus: item.status,
-        })}
-        activeOpacity={0.8}
-      >
-        <View style={styles.prodListImageContainer}>
-          {isValidImageUrl ? (
-            <>
-              <Image 
-                source={{ uri: imageUrl }} 
-                style={styles.prodListImage}
-                resizeMode="contain"
-              />
-              <LinearGradient
-                colors={['transparent', 'rgba(0,0,0,0.1)']}
-                style={styles.prodListImageOverlay}
-              />
-            </>
-          ) : isEmojiOrText ? (
-            <View style={styles.prodListImagePlaceholder}>
-              <Text style={{ fontSize: 28 }}>{imageUrl}</Text>
-            </View>
-          ) : (
-            <View style={styles.prodListImagePlaceholder}>
-              <View style={styles.prodListImagePlaceholderBg}>
-                <Package size={28} color="#CBD5E1" strokeWidth={1.5} />
+      <View style={{ backgroundColor: '#FFFFFF', paddingHorizontal: 20 }}>
+        <TouchableOpacity
+          style={styles.productListCard}
+          onPress={() => (navigation as any).navigate("product-details", {
+            productId: item.id,
+            stationId,
+            stockCount: item.stock,
+            thresholdLow: item.thresholdLow ?? 5,
+            stockStatus: item.status,
+          })}
+          activeOpacity={0.8}
+        >
+          <View style={styles.prodListImageContainer}>
+            {isValidImageUrl ? (
+              <>
+                <Image
+                  source={{ uri: imageUrl }}
+                  style={styles.prodListImage}
+                  resizeMode="contain"
+                />
+                <LinearGradient
+                  colors={['transparent', 'rgba(0,0,0,0.1)']}
+                  style={styles.prodListImageOverlay}
+                />
+              </>
+            ) : isEmojiOrText ? (
+              <View style={styles.prodListImagePlaceholder}>
+                <Text style={{ fontSize: 28 }}>{imageUrl}</Text>
+              </View>
+            ) : (
+              <View style={styles.prodListImagePlaceholder}>
+                <View style={styles.prodListImagePlaceholderBg}>
+                  <Package size={28} color="#CBD5E1" strokeWidth={1.5} />
+                </View>
+              </View>
+            )}
+          </View>
+          <View style={styles.prodListContent}>
+            <Text style={styles.prodListTitle} numberOfLines={1}>{item.name}</Text>
+            <Text style={styles.prodListCategory}>{item.category}</Text>
+            <View style={styles.prodListMeta}>
+              <View style={[styles.stockBadgeInline, { backgroundColor: stockInfo.bgColor }]}>
+                <View style={[styles.stockDot, { backgroundColor: stockInfo.color }]} />
+                <Text style={[styles.stockLabelInline, { color: stockInfo.color }]}>{stockInfo.label}</Text>
               </View>
             </View>
-          )}
-        </View>
-        <View style={styles.prodListContent}>
-          <Text style={styles.prodListTitle} numberOfLines={2}>{item.name}</Text>
-          <View style={styles.prodListMeta}>
-            <View style={[styles.stockBadgeInline, { backgroundColor: stockInfo.bgColor }]}>
-              <View style={[styles.stockDot, { backgroundColor: stockInfo.color }]} />
-              <Text style={[styles.stockLabelInline, { color: stockInfo.color }]}>{stockInfo.label}</Text>
+          </View>
+          <View style={styles.prodListArrow}>
+            <View style={styles.arrowContainer}>
+              <Ionicons name="chevron-forward" size={18} color="#7C3AED" />
             </View>
           </View>
-        </View>
-        <View style={styles.prodListArrow}>
-          <View style={styles.arrowContainer}>
-            <Ionicons name="chevron-forward" size={20} color="#7C3AED" />
-          </View>
-        </View>
-      </TouchableOpacity>
+        </TouchableOpacity>
+      </View>
     );
   };
 
@@ -803,93 +845,109 @@ const StationProfile: React.FC = () => {
     );
 
     const skeletonBody = (
-      <>
-        {/* Header Card Skeleton */}
-        <View style={styles.headerContainer}>
-          <View style={styles.headerTopSection}>
-            <View style={styles.titleRow}>
-              <ShimmerView style={styles.storeIconContainer} />
-              <View style={{ flex: 1 }}>
-                <ShimmerView style={{ height: 24, width: '70%', borderRadius: 6, marginBottom: 8 }} />
-                <ShimmerView style={{ height: 16, width: '50%', borderRadius: 6, marginBottom: 12 }} />
-                <ShimmerView style={{ height: 20, width: 80, borderRadius: 10 }} />
+      <View style={styles.drawerContent}>
+        <ScrollView showsVerticalScrollIndicator={false}>
+          {/* Spacer for the static background image */}
+          <View style={styles.headerSpacer} />
+
+          {/* Header Card Skeleton */}
+          <View style={styles.headerContainer}>
+            <View style={styles.headerTopSection}>
+              <View style={styles.titleRow}>
+                <View style={{ flex: 1 }}>
+                  <ShimmerView style={{ height: 28, width: '70%', borderRadius: 8, marginBottom: 12 }} />
+                  <ShimmerView style={{ height: 16, width: '50%', borderRadius: 6, marginBottom: 16 }} />
+                </View>
+              </View>
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <ShimmerView style={{ height: 32, width: 80, borderRadius: 12 }} />
+                <ShimmerView style={{ height: 32, width: 120, borderRadius: 12 }} />
               </View>
             </View>
-            <ShimmerView style={{ height: 14, width: '90%', borderRadius: 4, marginTop: 8 }} />
-          </View>
 
-          {/* Metrics Skeleton */}
-          <View style={styles.metricsRow}>
-            {[1, 2, 3].map((i) => (
-              <View key={i} style={styles.metricCard}>
-                <ShimmerView style={styles.metricIconContainer} />
-                <View style={{ marginTop: 8 }}>
-                  <ShimmerView style={{ height: 16, width: 50, borderRadius: 4, marginBottom: 4 }} />
-                  <ShimmerView style={{ height: 11, width: 60, borderRadius: 4 }} />
+            {/* Metrics Skeleton */}
+            <View style={styles.metricsRow}>
+              {[1, 2, 3].map((i) => (
+                <View key={i} style={[styles.metricCard, { alignItems: 'center' }]}>
+                  <ShimmerView style={{ height: 24, width: 60, borderRadius: 6, marginBottom: 8 }} />
+                  <ShimmerView style={{ height: 11, width: 50, borderRadius: 4 }} />
                 </View>
-              </View>
-            ))}
+              ))}
+            </View>
+
+            {/* Actions Skeleton */}
+            <View style={styles.actionRow}>
+              <ShimmerView style={{ flex: 1, height: 56, borderRadius: 16 }} />
+            </View>
           </View>
 
-          {/* Actions Skeleton */}
-          <View style={styles.actionRow}>
-            <ShimmerView style={{ flex: 1, height: 48, borderRadius: 14 }} />
-            <ShimmerView style={{ flex: 1, height: 48, borderRadius: 14 }} />
+          {/* Search Section Skeleton */}
+          <View style={[styles.searchContainer, { backgroundColor: '#FFFFFF' }]}>
+            <View style={styles.searchHeaderRow}>
+              <ShimmerView style={{ flex: 1, height: 52, borderRadius: 14 }} />
+              <ShimmerView style={{ width: 100, height: 52, borderRadius: 14 }} />
+            </View>
+            <View style={{ flexDirection: 'row', marginTop: 12 }}>
+              {[1, 2, 3, 4].map((i) => (
+                <ShimmerView key={i} style={{ height: 36, width: 80, borderRadius: 20, marginRight: 10 }} />
+              ))}
+            </View>
           </View>
-        </View>
 
-        {/* Search Section Skeleton */}
-        <View style={styles.searchContainer}>
-          <View style={styles.searchHeaderRow}>
-            <ShimmerView style={{ flex: 1, height: 56, borderRadius: 16 }} />
-            <ShimmerView style={{ width: 100, height: 56, borderRadius: 16 }} />
+          {/* Products Section Skeleton */}
+          <View style={[styles.sectionHeader, { backgroundColor: '#FFFFFF' }]}>
+            <ShimmerView style={{ height: 22, width: 120, borderRadius: 6 }} />
+            <ShimmerView style={{ height: 28, width: 40, borderRadius: 16 }} />
           </View>
-          <View style={{ flexDirection: 'row', marginTop: 12 }}>
-            {[1, 2, 3, 4].map((i) => (
-              <ShimmerView key={i} style={{ height: 36, width: 80, borderRadius: 20, marginRight: 10 }} />
-            ))}
-          </View>
-        </View>
 
-        {/* Products Section Skeleton */}
-        <View style={styles.sectionHeader}>
-          <ShimmerView style={{ height: 22, width: 120, borderRadius: 6 }} />
-          <ShimmerView style={{ height: 28, width: 40, borderRadius: 16 }} />
-        </View>
-
-        {/* Product Cards Skeleton */}
-        <View style={{ paddingHorizontal: 20, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
-          {[1, 2, 3, 4].map((i) => {
-            const CARD_WIDTH = (width - 48 - 12) / 2;
-            return (
-              <View key={i} style={[styles.productCard, { width: CARD_WIDTH }]}>
-                <ShimmerView style={styles.prodImageContainer} />
-                <View style={styles.prodContent}>
-                  <ShimmerView style={{ height: 16, width: '90%', borderRadius: 4, marginBottom: 8 }} />
-                  <ShimmerView style={{ height: 12, width: '60%', borderRadius: 4 }} />
+          {/* Product Cards Skeleton */}
+          <View style={{ paddingHorizontal: 20, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', paddingBottom: 150, backgroundColor: '#FFFFFF' }}>
+            {[1, 2, 3, 4].map((i) => {
+              const CARD_WIDTH = (Dimensions.get("window").width - 48 - 12) / 2;
+              return (
+                <View key={i} style={[styles.productCard, { width: CARD_WIDTH }]}>
+                  <ShimmerView style={{ width: '100%', height: 150 }} />
+                  <View style={styles.prodContent}>
+                    <ShimmerView style={{ height: 16, width: '90%', borderRadius: 4, marginBottom: 8 }} />
+                    <ShimmerView style={{ height: 12, width: '60%', borderRadius: 4 }} />
+                  </View>
                 </View>
-              </View>
-            );
-          })}
-        </View>
-      </>
+              );
+            })}
+          </View>
+
+          {/* SOLID BACKGROUND FOR DRAWER BASE (Skeleton) */}
+          <View
+            style={{
+              position: 'absolute',
+              top: 270,
+              left: 0,
+              right: 0,
+              bottom: -5000,
+              backgroundColor: '#FFFFFF',
+              borderTopLeftRadius: 60,
+              borderTopRightRadius: 60,
+              zIndex: -1
+            }}
+          />
+        </ScrollView>
+      </View>
     );
 
     if (showHeader) {
       return (
         <View style={styles.container}>
-          <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
-          <LinearGradient
-            colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.headerGradient}
-          >
-            <View style={styles.navBar}>
-              <ShimmerView style={styles.navButtonCircle} />
-              <ShimmerView style={styles.navButtonCircle} />
-            </View>
-          </LinearGradient>
+          <StatusBar barStyle="dark-content" translucent backgroundColor="transparent" />
+
+          {/* Static Image Skeleton */}
+          <ShimmerView style={styles.imageHeaderContainer} />
+
+          {/* Floating Buttons Skeleton */}
+          <View style={styles.floatingHeader}>
+            <ShimmerView style={styles.floatingButton} />
+            <ShimmerView style={styles.floatingButton} />
+          </View>
+
           {skeletonBody}
         </View>
       );
@@ -900,8 +958,7 @@ const StationProfile: React.FC = () => {
   if (loading) {
     return (
       <View style={styles.container}>
-        <Header title="Store Details" icon={Store} />
-        <SkeletonLoader showHeader={false} />
+        <SkeletonLoader showHeader={true} />
       </View>
     );
   }
@@ -926,37 +983,89 @@ const StationProfile: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      {/* Fixed Header */}
-      <Header
-        title={stationData?.name || "Store Details"}
-        icon={Store}
-        rightElement={
-          <TouchableOpacity
-            style={styles.headerLikeButton}
-            onPress={handleLike}
-            activeOpacity={0.7}
-          >
+      {/* 1. TOP IMAGE SECTION (with Carousel) */}
+      <View style={styles.imageHeaderContainer}>
+        {stationData?.images && stationData.images.length > 0 ? (
+          <Animated.View style={[styles.imageCarouselContainer, { opacity: fadeAnim }]}>
+            <Image
+              source={{ uri: stationData.images[currentImageIndex] }}
+              style={styles.imageHeader}
+              resizeMode="cover"
+            />
+          </Animated.View>
+        ) : (
+          <View style={[styles.imageHeader, { backgroundColor: '#F3E8FF', justifyContent: 'center', alignItems: 'center' }]}>
+            <Store size={80} color="#7C3AED" strokeWidth={1} />
+          </View>
+        )}
+        <LinearGradient
+          colors={['rgba(0,0,0,0.4)', 'transparent']}
+          style={styles.imageHeaderOverlay}
+        />
+      </View>
+
+      <Animated.View
+        style={[
+          styles.stickyHeaderBar,
+          {
+            opacity: scrollY.interpolate({
+              inputRange: [180, 240],
+              outputRange: [0, 1],
+              extrapolate: 'clamp'
+            })
+          }
+        ]}
+      >
+        <View style={styles.stickyHeaderBackground} />
+        <View style={styles.stickyHeaderContent}>
+          <Text style={styles.stickyHeaderTitle} numberOfLines={1}>
+            {stationData?.name}
+          </Text>
+        </View>
+      </Animated.View>
+
+      <View style={styles.floatingHeader}>
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          activeOpacity={0.8}
+        >
+          <View style={styles.floatingButton}>
+            <Ionicons name="arrow-back" size={24} color="#1E293B" />
+          </View>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={handleLike}
+          activeOpacity={0.8}
+        >
+          <View style={styles.floatingButton}>
             <Ionicons
               name={isLiked ? "heart" : "heart-outline"}
-              size={22}
-              color={isLiked ? "#EF4444" : "#FFFFFF"}
+              size={24}
+              color={isLiked ? "#EF4444" : "#1E293B"}
             />
-          </TouchableOpacity>
-        }
-      />
-      
-      <FlatList
+          </View>
+        </TouchableOpacity>
+      </View>
+
+      <Animated.FlatList
         key={viewMode}
         data={filteredItems}
         renderItem={viewMode === 'grid' ? renderProduct : renderProductList}
         keyExtractor={item => item.id}
         numColumns={viewMode === 'grid' ? 2 : 1}
-        columnWrapperStyle={viewMode === 'grid' ? { justifyContent: 'space-between', paddingHorizontal: 20 } : null}
+        columnWrapperStyle={viewMode === 'grid' ? { justifyContent: 'space-between', paddingHorizontal: 20, backgroundColor: '#FFFFFF' } : null}
         contentContainerStyle={styles.productsGrid}
         ListHeaderComponent={renderHeader()}
         showsVerticalScrollIndicator={false}
+        onScroll={Animated.event(
+          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+          { useNativeDriver: true }
+        )}
+        scrollEventThrottle={16}
+        ListFooterComponent={<View style={{ height: 100, backgroundColor: '#FFFFFF' }} />}
         ListEmptyComponent={
-          <View style={styles.emptyState}>
+          <View style={[styles.emptyState, { backgroundColor: '#FFFFFF', marginTop: 0, paddingTop: 40 }]}>
             <LinearGradient
               colors={['#F5F3FF', '#EDE9FE', '#DDD6FE']}
               style={styles.emptyIconBg}
@@ -970,8 +1079,8 @@ const StationProfile: React.FC = () => {
               {searchQuery ? 'No Products Found' : 'No Products Available'}
             </Text>
             <Text style={styles.emptyStateSubtext}>
-              {searchQuery 
-                ? 'Try searching with different keywords or browse other categories' 
+              {searchQuery
+                ? 'Try searching with different keywords or browse other categories'
                 : 'This store doesn\'t have any products listed yet. Check back later!'}
             </Text>
           </View>
@@ -1034,10 +1143,10 @@ const StationProfile: React.FC = () => {
               renderItem={({ item }) => {
                 const initials = getInitials(item.name, '');
                 const avatarColor = getAvatarColor(initials);
-                const formattedDate = item.date ? new Date(item.date).toLocaleDateString('en-US', { 
-                  month: 'short', 
-                  day: 'numeric', 
-                  year: 'numeric' 
+                const formattedDate = item.date ? new Date(item.date).toLocaleDateString('en-US', {
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric'
                 }) : '';
 
                 return (
@@ -1207,12 +1316,12 @@ const StationProfile: React.FC = () => {
                   <View style={styles.writeReviewRatingSection}>
                     <View style={styles.writeReviewRatingHeader}>
                       <Text style={styles.writeReviewRatingLabel}>
-                        {selectedRating > 0 
-                          ? selectedRating === 5 ? "Excellent!" 
-                          : selectedRating === 4 ? "Great!" 
-                          : selectedRating === 3 ? "Good" 
-                          : selectedRating === 2 ? "Fair" 
-                          : "Poor"
+                        {selectedRating > 0
+                          ? selectedRating === 5 ? "Excellent!"
+                            : selectedRating === 4 ? "Great!"
+                              : selectedRating === 3 ? "Good"
+                                : selectedRating === 2 ? "Fair"
+                                  : "Poor"
                           : "Rate your experience"}
                       </Text>
                       {selectedRating > 0 && (
@@ -1303,7 +1412,7 @@ const StationProfile: React.FC = () => {
           </View>
         </View>
       </Modal>
-      
+
       {/* Bottom Navigation Bar */}
       <StandaloneBottomBar />
     </View>

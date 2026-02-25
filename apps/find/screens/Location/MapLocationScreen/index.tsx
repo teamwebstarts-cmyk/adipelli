@@ -381,19 +381,19 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
             // This ensures we fetch stores near the user when the map first loads
             let centerLat = overrideLocation?.lat || userLocation?.lat || region.latitude;
             let centerLng = overrideLocation?.lng || userLocation?.lng || region.longitude;
-            
+
             // Validate coordinates
             if (!centerLat || !centerLng || isNaN(centerLat) || isNaN(centerLng)) {
                 console.warn('[Map] Invalid coordinates, skipping fetch', { centerLat, centerLng });
                 setLoading(false);
                 return;
             }
-            
+
             // Track if we're using user location
             if (userLocation || overrideLocation) {
                 hasFetchedWithUserLocation.current = true;
             }
-            
+
             console.log(`[Map] Fetching stores for location:`, { centerLat, centerLng });
 
             // If user location is available and we are near it, maybe we want to use that? 

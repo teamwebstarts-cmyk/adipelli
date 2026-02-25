@@ -962,10 +962,10 @@ export default function CustomerHomeScreen() {
               {(() => {
                 // Limit categories to max 2 to prevent UI break
                 const maxCategories = 2;
-                const categoriesToShow = station.categories && station.categories.length > 0 
+                const categoriesToShow = station.categories && station.categories.length > 0
                   ? station.categories.slice(0, maxCategories)
-                  : station.category 
-                    ? [station.category] 
+                  : station.category
+                    ? [station.category]
                     : [];
                 const remainingCount = station.categories && station.categories.length > maxCategories
                   ? station.categories.length - maxCategories

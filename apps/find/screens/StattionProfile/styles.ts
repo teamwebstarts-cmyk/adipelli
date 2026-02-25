@@ -1,4 +1,4 @@
-import { StyleSheet, Platform, Dimensions } from "react-native";
+import { StyleSheet, Dimensions, Platform, StatusBar } from 'react-native';
 
 const { width, height } = Dimensions.get("window");
 const CARD_WIDTH = (width - 48 - 12) / 2; // (Screen - Padding - Gap) / 2
@@ -71,229 +71,297 @@ export const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.3)',
   },
 
-  // Header Card (Overlaps the gradient)
-  headerContainer: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    marginHorizontal: 20,
-    marginTop: 16, // Add margin from top to prevent overlap with header
-    marginBottom: 24,
-    padding: 20,
+  // --- NEW ZOMATO-LIKE HEADER ---
+  imageHeaderContainer: {
+    height: 300,
+    width: '100%',
+    position: 'absolute',
+    top: 0,
+    backgroundColor: '#F8FAFC',
+    overflow: 'hidden',
+  },
+  imageCarouselContainer: {
+    flex: 1,
+    position: 'relative',
+  },
+  imageHeader: {
+    ...StyleSheet.absoluteFillObject,
+    width: '100%',
+    height: '100%',
+  },
+  imageHeaderOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 120, // To make back/like buttons visible
+  },
+
+  // Floating Header Bar (Sticky on Scroll)
+  stickyHeaderBar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 1000,
+    height: Platform.OS === 'ios' ? 100 : (StatusBar.currentHeight || 20) + 70,
+  },
+  stickyHeaderBackground: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: '#7C3AED', // Theme Purple
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  stickyHeaderTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    flex: 1,
+    textAlign: 'center',
+    marginHorizontal: 80, // Space for Back/Like buttons
+  },
+  stickyHeaderContent: {
+    ...StyleSheet.absoluteFillObject,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingTop: Platform.OS === 'ios' ? 40 : (StatusBar.currentHeight || 20),
+  },
+  floatingHeader: {
+    position: 'absolute',
+    top: Platform.OS === 'ios' ? 50 : (StatusBar.currentHeight || 20) + 10,
+    left: 20,
+    right: 20,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    zIndex: 1001,
+  },
+  floatingButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255,255,255,0.9)',
+    justifyContent: 'center',
+    alignItems: 'center',
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 5,
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+
+  // Spacer for scrollable drawer
+  headerSpacer: {
+    height: 270, // 300 (image height) - 30 (desired overlap)
+    backgroundColor: 'transparent',
+  },
+
+  // Header Card (Zomato-like Drawer/Overlap)
+  headerContainer: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 40,
+    borderTopRightRadius: 40,
+    marginTop: 0, // Overlap handled by spacer
+    paddingHorizontal: 20, // Reduced from 24 to match search padding
+    paddingTop: 32,
+    paddingBottom: 24,
+    zIndex: 1,
+  },
+
+  // Global drawer wrapper (for FlatList content)
+  drawerContent: {
+    backgroundColor: 'transparent', // Make transparent to see background image
+    minHeight: height * 0.4, // Enough space for header part
+    marginTop: 0,
   },
 
   // Header Top: Name & Address
   headerTopSection: {
-    marginBottom: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-    paddingBottom: 16,
+    marginBottom: 24,
   },
   titleRow: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: 12,
-  },
-  storeIconContainer: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: '#F3E8FF',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
+    marginBottom: 10,
   },
   titleContainer: {
     flex: 1,
   },
   stationTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#1E293B',
-    marginBottom: 8,
-    letterSpacing: -0.5,
+    fontSize: 26,
+    fontWeight: '900',
+    color: '#0F172A',
+    marginBottom: 6,
+    letterSpacing: -0.8,
   },
-  badgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  statusBadgeOpen: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#DCFCE7',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 100,
-    gap: 6,
-  },
-  statusDotOpen: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#15803D',
-  },
-  statusTextOpen: {
-    color: '#15803D',
-    fontSize: 11,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  statusBadgeClosed: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FEE2E2',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 100,
-    gap: 6,
-  },
-  statusDotClosed: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#B91C1C',
-  },
-  statusTextClosed: {
-    color: '#B91C1C',
-    fontSize: 11,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
+
   addressRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginTop: 4,
+    marginBottom: 16,
   },
   stationAddress: {
-    fontSize: 13,
+    fontSize: 14,
     color: '#64748B',
-    lineHeight: 18,
+    lineHeight: 20,
     flex: 1,
+    fontWeight: '500',
   },
 
-  // Metrics Row
+  // Badge Row Re-styled
+  badgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  statusBadgeOpen: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F0FDF4',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+    gap: 6,
+    borderWidth: 1,
+    borderColor: '#DCFCE7',
+  },
+  statusDotOpen: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#22C55E',
+  },
+  statusTextOpen: {
+    color: '#166534',
+    fontSize: 12,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
+  statusBadgeClosed: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FEF2F2',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+    gap: 6,
+    borderWidth: 1,
+    borderColor: '#FEE2E2',
+  },
+  statusDotClosed: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#EF4444',
+  },
+  statusTextClosed: {
+    color: '#991B1B',
+    fontSize: 12,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
+
+  // Timing Badge
+  timingBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+    gap: 6,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  timingText: {
+    color: '#475569',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+
+  // Metrics Row (Cleaner)
   metricsRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    marginBottom: 20,
+    justifyContent: 'space-between',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 20,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+    marginBottom: 24,
   },
   metricCard: {
     flex: 1,
-    backgroundColor: "#F8FAFC",
-    borderRadius: 14,
-    padding: 12,
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
   },
-  metricIconContainer: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#F3E8FF',
-    justifyContent: 'center',
+  metricDivider: {
+    width: 1,
+    height: 30,
+    backgroundColor: '#E2E8F0',
+    marginHorizontal: 4,
+  },
+  metricIconRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 8,
-  },
-  metricIconContainerBlue: {
-    backgroundColor: '#E0F2FE',
-  },
-  metricIconContainerYellow: {
-    backgroundColor: '#FEF3C7',
-  },
-  metricContent: {
-    alignItems: 'center',
+    gap: 6,
+    marginBottom: 4,
   },
   metricValue: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#1E293B",
-    marginBottom: 2,
+    fontSize: 16,
+    fontWeight: "800",
+    color: "#0F172A",
   },
   metricLabel: {
     fontSize: 11,
-    fontWeight: "500",
-    color: "#64748B",
+    fontWeight: "600",
+    color: "#94A3B8",
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: 1,
   },
 
-  // Actions Row
+  // Actions Row (Just Directions)
   actionRow: {
     flexDirection: 'row',
-    gap: 12,
+    marginBottom: 8,
   },
   actionBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#F3E8FF',
-    paddingVertical: 14,
-    borderRadius: 14,
-    gap: 8,
-    borderWidth: 1,
-    borderColor: '#E9D5FF',
-  },
-  actionIconContainer: {
-    width: 32,
-    height: 32,
+    backgroundColor: '#7C3AED',
+    paddingVertical: 16,
     borderRadius: 16,
-    backgroundColor: '#FFFFFF',
-    justifyContent: 'center',
-    alignItems: 'center',
+    gap: 10,
+    shadowColor: "#7C3AED",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.25,
+    shadowRadius: 15,
+    elevation: 8,
   },
   actionBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#7C3AED',
-  },
-  actionBtnSecondary: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#F8FAFC',
-    paddingVertical: 14,
-    borderRadius: 14,
-    gap: 8,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  actionIconContainerSecondary: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#FFFFFF',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  actionBtnTextSecondary: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#475569',
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.5,
   },
 
   // --- SEARCH SECTION ---
   searchContainer: {
     paddingHorizontal: 20,
-    marginBottom: 20,
-    backgroundColor: '#F8FAFC',
-    paddingTop: 16,
-    paddingBottom: 16,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: '#E2E8F0',
+    backgroundColor: '#FFFFFF',
+    paddingTop: 8,
+    paddingBottom: 20,
+    borderColor: '#F1F5F9',
   },
   searchHeaderRow: {
     flexDirection: 'row',
@@ -305,18 +373,13 @@ export const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    height: 56,
-    borderRadius: 16,
-    paddingHorizontal: 18,
-    borderWidth: 2,
+    backgroundColor: '#F8FAFC',
+    height: 52,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    borderWidth: 1,
     borderColor: '#E2E8F0',
-    gap: 12,
-    shadowColor: "#7C3AED",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 4,
+    gap: 10,
   },
   searchInput: {
     flex: 1,
@@ -368,20 +431,10 @@ export const styles = StyleSheet.create({
     marginRight: 10,
     borderWidth: 2,
     borderColor: '#E2E8F0',
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    elevation: 2,
   },
   tabItemSelected: {
     backgroundColor: '#7C3AED',
     borderColor: '#7C3AED',
-    shadowColor: "#7C3AED",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
   },
   tabText: {
     fontSize: 14,
@@ -398,28 +451,29 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginHorizontal: 20,
-    marginBottom: 20,
-    marginTop: 12,
+    paddingHorizontal: 20,
+    backgroundColor: '#FFFFFF',
+    paddingTop: 16,
+    paddingBottom: 16,
   },
   sectionTitleContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
   sectionIconContainer: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
+    width: 32,
+    height: 32,
+    borderRadius: 10,
     backgroundColor: '#F3E8FF',
     justifyContent: 'center',
     alignItems: 'center',
   },
   sectionTitle: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: '800',
     color: '#1E293B',
-    letterSpacing: -0.5,
+    letterSpacing: -0.4,
   },
   productCountBadge: {
     backgroundColor: '#7C3AED',
@@ -441,7 +495,7 @@ export const styles = StyleSheet.create({
   },
 
   productsGrid: {
-    paddingBottom: 100, // Extra padding for bottom navigation bar
+    paddingBottom: 150, // Extra space at bottom
   },
   // Product Cards
   productCard: {
@@ -498,6 +552,23 @@ export const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 2,
   },
+  prodEmojiText: {
+    fontSize: 40,
+  },
+  emptyIconCircle: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#F3E8FF',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  prodPriceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 'auto',
+  },
   stockBadgeAbsolute: {
     position: 'absolute',
     top: 8,
@@ -522,6 +593,19 @@ export const styles = StyleSheet.create({
   },
   prodContent: {
     padding: 16,
+  },
+  prodName: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#1E293B',
+    marginBottom: 4,
+  },
+  prodCategory: {
+    fontSize: 12,
+    color: '#64748B',
+    fontWeight: '500',
+    textTransform: 'capitalize',
+    marginBottom: 8,
   },
   prodTitle: {
     fontSize: 15,
@@ -623,8 +707,14 @@ export const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '700',
     color: '#1E293B',
-    marginBottom: 12,
-    lineHeight: 24,
+    marginBottom: 2,
+  },
+  prodListCategory: {
+    fontSize: 12,
+    color: '#64748B',
+    fontWeight: '500',
+    textTransform: 'capitalize',
+    marginBottom: 10,
   },
   prodListMeta: {
     flexDirection: 'row',
@@ -758,8 +848,8 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
-  
-  
+
+
   // Reviews List
   reviewsListContent: {
     paddingBottom: 20,
@@ -889,7 +979,7 @@ export const styles = StyleSheet.create({
     color: '#94A3B8',
     textAlign: 'center',
   },
-  
+
   // Write Review Button
   writeReviewButton: {
     borderRadius: 18,

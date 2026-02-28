@@ -49,6 +49,8 @@ import { ICart, CartItemStatus } from '@adipeli/shared-types/src/cart';
 import { IProduct } from '@adipeli/shared-types/src/product';
 import { IAdCampaign } from '@adipeli/shared-types/src/adCampaign';
 import { useAuth } from '../../hooks/useAuth';
+import { prefetchCache } from '../../utils/prefetchCache';
+import { useDashboardQuery } from '../../hooks/useDashboardQuery';
 import { useFeedback, handleApiError, FeedbackProvider } from '../../components/FeedbackSystem';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 import { InlineSkeleton, DashboardSkeleton } from '../../components/SkeletonLoader';
@@ -530,11 +532,27 @@ export default function SellerDashboard() {
     minDisplayDuration: 300,
     showDelay: 100,
   });
-  const displayDataLoader = useSmoothLoader(isLoading && !isRefreshing, {
-    minDisplayDuration: 300,
-    showDelay: 150,
+  const dashboardQuery = useDashboardQuery(authStore?._id, user?._id);
+  const hasCachedData = Boolean(dashboardQuery.data);
+  const displayDataLoader = useSmoothLoader(isLoading && !isRefreshing && !hasCachedData, {
+    minDisplayDuration: 200,
+    showDelay: 100,
   });
-  
+
+  // Sync React Query cache to state so revisits show instantly (iOS + Android)
+  useEffect(() => {
+    const d = dashboardQuery.data;
+    if (!d) return;
+    setInventoryItems(d.inventoryItems);
+    setCarts(d.carts);
+    setNewProducts(d.newProducts);
+    setUnreadNotificationCount(d.unreadNotificationCount);
+    if (d.carts?.length && navigation) {
+      const total = d.carts[0].items?.reduce((s: number, i: any) => s + (i.qty || 0), 0) ?? 0;
+      try { (navigation as any).setParams({ cartBadgeCount: total }); } catch (_) {}
+    }
+  }, [dashboardQuery.data, navigation]);
+
   // Dashboard data
   const [inventoryItems, setInventoryItems] = useState<IInventory[]>([]);
   const [store, setStore] = useState<IStore | null>(null);
@@ -826,21 +844,31 @@ export default function SellerDashboard() {
   );
 
   useEffect(() => {
-    // Fetch data when store is available (only on initial load or store change)
-    // UI loads first, then data fetches asynchronously
     const currentStoreId = authStore?._id || store?._id;
-    if (currentStoreId && currentStoreId !== lastStoreIdRef.current && !authLoading) {
+    const userId = user?._id;
+    if (!currentStoreId || !userId || authLoading) return;
+    if (currentStoreId !== lastStoreIdRef.current) {
       lastStoreIdRef.current = currentStoreId;
       hasLoadedDataRef.current = false;
-      // Use requestAnimationFrame to ensure UI renders first
-      requestAnimationFrame(() => {
-        fetchDashboardData();
-        hasLoadedDataRef.current = true;
-      });
     }
+
+    // Show prefetched data immediately so first paint is instant (iOS + Android)
+    const cachedInv = prefetchCache.getInventory(currentStoreId);
+    if (cachedInv) setInventoryItems([cachedInv]);
+    const cachedCart = prefetchCache.getCart(currentStoreId, userId);
+    if (cachedCart?.mappedItems?.length) {
+      const count = cachedCart.mappedItems.reduce((s: number, i: any) => s + (i.quantity || 0), 0);
+      try { (navigation as any).setParams({ cartBadgeCount: count }); } catch (_) {}
+    }
+
+    requestAnimationFrame(() => {
+      fetchDashboardData();
+      hasLoadedDataRef.current = true;
+    });
   }, [authStore?._id, user?._id, authLoading]);
 
   const onRefresh = () => {
+    dashboardQuery.refetch();
     fetchDashboardData(true);
   };
 
@@ -1266,12 +1294,12 @@ export default function SellerDashboard() {
   ];
 
 
-  // Show skeleton loader while auth is being checked
-  if (displayAuthLoader) {
+  // Show skeleton while auth is loading OR when we have no user but auth is still loading (prevents "Please log in" flash)
+  if (displayAuthLoader || (!user && authLoading)) {
     return <DashboardSkeleton />;
   }
 
-  // Show error state if user is not available (only after loading is complete)
+  // Show error state only when auth is done and user is not available
   if (!user) {
     return (
       <View style={styles.container}>

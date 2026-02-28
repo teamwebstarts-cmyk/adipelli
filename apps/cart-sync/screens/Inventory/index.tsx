@@ -49,6 +49,7 @@ import { inventoryService, productService, uploadService, categoryService } from
 import { IInventory, InventoryStatus } from '@adipeli/shared-types/src/inventory';
 import { IProduct } from '@adipeli/shared-types/src/product';
 import { useAuth } from '../../hooks/useAuth';
+import { useInventoryQuery } from '../../hooks/useInventoryQuery';
 import { prefetchCache } from '../../utils/prefetchCache';
 import { InlineSkeleton, InventorySkeleton, Skeleton } from '../../components/SkeletonLoader';
 import { useSmoothLoader } from '../../hooks/useSmoothLoader';
@@ -283,9 +284,11 @@ const InventoryManagement = () => {
     minDisplayDuration: 300,
     showDelay: 100,
   });
-  const displayInitialLoader = useSmoothLoader(isInitialLoading && !authLoading, {
-    minDisplayDuration: 300,
-    showDelay: 150,
+  const inventoryQuery = useInventoryQuery(store?._id);
+  const hasCachedInventory = Boolean(inventoryQuery.data);
+  const displayInitialLoader = useSmoothLoader(isInitialLoading && !authLoading && !hasCachedInventory, {
+    minDisplayDuration: 200,
+    showDelay: 100,
   });
   
   // Store inventory items from API
@@ -462,8 +465,9 @@ const InventoryManagement = () => {
 
   // Pull-to-refresh handler
   const onRefresh = useCallback(() => {
+    inventoryQuery.refetch();
     fetchInventory(false, true);
-  }, [fetchInventory]);
+  }, [fetchInventory, inventoryQuery]);
 
   // Refs to prevent multiple simultaneous calls and infinite loops
   const fetchingProductsRef = useRef(false);
@@ -503,6 +507,15 @@ const InventoryManagement = () => {
 
   // Legacy fetch all products (used by Refresh button in modal - now query-based)
   const fetchAllProducts = useCallback(() => fetchQuickAddProducts(), [fetchQuickAddProducts]);
+
+  // Sync React Query cache to state so revisits show instantly
+  useEffect(() => {
+    if (inventoryQuery.data) {
+      setInventoryItems([inventoryQuery.data]);
+      hasFetchedInventoryRef.current = true;
+      setIsInitialLoading(false);
+    }
+  }, [inventoryQuery.data]);
 
   // Track previous store ID to detect changes
   const prevStoreIdRef = useRef<string | null>(null);

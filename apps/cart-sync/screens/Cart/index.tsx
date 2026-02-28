@@ -10,6 +10,7 @@ import { ICart, ICartItem, CartItemStatus } from '@adipeli/shared-types/src/cart
 import { InventoryStatus } from '@adipeli/shared-types/src/inventory'; // Import Inventory types
 import { IPurchaseItem, PaymentType, PurchaseStatus } from '@adipeli/shared-types/src/purchase';
 import { useAuth } from '../../hooks/useAuth';
+import { useCartQuery } from '../../hooks/useCartQuery';
 import { prefetchCache } from '../../utils/prefetchCache';
 import { CartSkeleton, InlineSkeleton } from '../../components/SkeletonLoader';
 import { useSmoothLoader } from '../../hooks/useSmoothLoader';
@@ -139,10 +140,11 @@ const SelfCartSystem = () => {
   const { user, store, isLoading: authLoading } = useAuth();
   const feedback = useFeedback();
   
-  // Use smooth loader to prevent flickering
+  const cartQuery = useCartQuery(store?._id, user?._id);
+  const hasCachedCart = Boolean(cartQuery.data);
   const displayLoader = useSmoothLoader(authLoading, {
-    minDisplayDuration: 300,
-    showDelay: 100,
+    minDisplayDuration: 200,
+    showDelay: 80,
   });
 
   const [currentScreen, setCurrentScreen] = useState('create');
@@ -541,6 +543,29 @@ const SelfCartSystem = () => {
     currentCartIdRef.current = cartId;
     setCurrentCartId(cartId);
   }, []);
+
+  // Sync React Query cache to state so revisits show instantly (iOS + Android)
+  useEffect(() => {
+    const cart = cartQuery.data;
+    if (!cart || cart.metadata?.completed || !cart.items?.length) return;
+    const mappedItems = cart.items.map((item: any) => {
+      const productDetails = typeof item.productId === 'object' && item.productId !== null ? item.productId : {};
+      const productId = typeof item.productId === 'string' ? item.productId : (item.productId?._id || item.productId);
+      return {
+        id: item._id || item.id,
+        productId,
+        quantity: item.qty || item.quantity || 0,
+        name: productDetails.name || item.snapshot?.name || 'Unknown Product',
+        price: productDetails.price || item.snapshot?.price || 0,
+        category: productDetails.category || item.snapshot?.category || '',
+        sku: productDetails.skuOrUPC || productDetails.sku || item.snapshot?.sku || '',
+        brand: productDetails.brand || '',
+        sizeOrVariant: productDetails.sizeOrVariant || item.snapshot?.sizeOrVariant || '',
+      };
+    });
+    setCartItems(mappedItems);
+    if (cart._id) updateCurrentCartId(cart._id);
+  }, [cartQuery.data, updateCurrentCartId]);
 
   const saveCartToStorage = useCallback(async (itemsToSave?: any[], cartIdToSave?: string | null) => {
     const storageKey = getCartStorageKey();
@@ -2681,8 +2706,8 @@ const SelfCartSystem = () => {
           </View>
         </View>
 
-        {/* Show skeleton loader only on initial load when no products (consistent with Dashboard) */}
-        {(isLoading || (!hasInitialLoadRef.current && allProducts.length === 0)) && !isRefreshing && !displayLoader ? (
+        {/* Show skeleton only when no cached data and still loading */}
+        {(isLoading || (!hasInitialLoadRef.current && allProducts.length === 0)) && !isRefreshing && !displayLoader && !hasCachedCart ? (
           <CartSkeleton />
         ) : (
           <>

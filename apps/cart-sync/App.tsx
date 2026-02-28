@@ -14,6 +14,8 @@ import EmailVerification from "./screens/Auth/EmailVerification";
 import ResetPassword from "./screens/Auth/ResetPassword";
 import CouponScannerScreen from "./screens/CouponScanner";
 import CouponRedemptionsScreen from "./screens/CouponRedemptions";
+import { QueryClientProvider } from '@tanstack/react-query';
+import { queryClient } from './lib/queryClient';
 import { SessionProvider, useSession } from "./contexts/SessionContext";
 import { AuthProvider } from "./contexts/AuthContext";
 import { FeedbackProvider } from "./components/FeedbackSystem";
@@ -101,8 +103,8 @@ function AppContent() {
     (!initialRouteDetermined && !hasInitializedRef.current) || 
     (isLoggedIn === null && !hasInitializedRef.current);
   const displayLoader = useSmoothLoader(shouldShowLoader, {
-    minDisplayDuration: 300,
-    showDelay: 100,
+    minDisplayDuration: 200,
+    showDelay: 80,
   });
 
   // Determine initial route only once when we have auth state
@@ -261,9 +263,11 @@ function AppContent() {
 export default function App() {
   return (
     <ErrorBoundary>
-      <SessionProvider>
-        <AppContent />
-      </SessionProvider>
+      <QueryClientProvider client={queryClient}>
+        <SessionProvider>
+          <AppContent />
+        </SessionProvider>
+      </QueryClientProvider>
     </ErrorBoundary>
   );
 }

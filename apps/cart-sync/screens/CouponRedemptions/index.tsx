@@ -11,7 +11,7 @@ import {
   StyleSheet,
   TextInput,
 } from 'react-native';
-import { ChevronLeft, Receipt, User, Calendar, DollarSign, Tag, Package, X, Ticket, Sparkles, Search } from 'lucide-react-native';
+import { ChevronLeft, Receipt, User, Calendar, DollarSign, Tag, Package, X, Ticket, Sparkles, Search, Mail, Phone } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import { styles } from './styles';
@@ -92,6 +92,30 @@ const CouponRedemptionsScreen = () => {
     return `$${amount.toFixed(2)}`;
   };
 
+  const maskPhone = (phone: string) => {
+    const digits = phone.replace(/\D/g, '');
+    if (digits.length < 4) return 'xxxx';
+    const last4 = digits.slice(-4);
+    return 'x'.repeat(digits.length - 4) + last4;
+  };
+
+  const maskEmail = (email: string) => {
+    const at = email.indexOf('@');
+    if (at === -1) return 'xxxxxx@...';
+    const local = email.slice(0, at);
+    const domain = email.slice(at);
+    const visible = local.length <= 4 ? '' : local.slice(-4);
+    const masked = 'x'.repeat(Math.max(0, local.length - 4)) + visible;
+    return (masked || 'xxxx') + domain;
+  };
+
+  const getMaskedContact = (customer: RedemptionItem['userId']) => {
+    if (!customer) return null;
+    if (customer.email) return maskEmail(customer.email);
+    if (customer.phone) return maskPhone(customer.phone);
+    return null;
+  };
+
   const openDetailModal = (redemption: RedemptionItem) => {
     setSelectedRedemption(redemption);
     setShowDetailModal(true);
@@ -151,6 +175,14 @@ const CouponRedemptionsScreen = () => {
             </View>
             <Text style={styles.infoText} numberOfLines={1}>{customer.name}</Text>
           </View>
+          {getMaskedContact(customer) && (
+            <View style={styles.infoRow}>
+              <View style={styles.infoIconContainer}>
+                {customer.email ? <Mail size={14} color="#7C3AED" /> : <Phone size={14} color="#7C3AED" />}
+              </View>
+              <Text style={styles.infoText} numberOfLines={1}>{getMaskedContact(customer)}</Text>
+            </View>
+          )}
           <View style={styles.infoRow}>
             <View style={styles.infoIconContainer}>
               <Calendar size={14} color="#7C3AED" />
@@ -290,9 +322,11 @@ const CouponRedemptionsScreen = () => {
               <View style={styles.detailSection}>
                 <Text style={styles.sectionTitle}>Customer</Text>
                 <Text style={styles.customerName}>{customer.name}</Text>
-                <Text style={styles.customerEmail}>{customer.email}</Text>
-                {customer.phone && (
-                  <Text style={styles.customerPhone}>{customer.phone}</Text>
+                {customer.email && (
+                  <Text style={styles.customerEmail}>{maskEmail(customer.email)}</Text>
+                )}
+                {!customer.email && customer.phone && (
+                  <Text style={styles.customerPhone}>{maskPhone(customer.phone)}</Text>
                 )}
               </View>
 

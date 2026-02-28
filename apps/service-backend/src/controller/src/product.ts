@@ -390,17 +390,28 @@ const verify = async (req: Request) => {
   return await signProductImages(updatedProduct);
 };
 
-// Admin endpoint to get pending (unverified) products
+// Admin endpoint to get pending (unverified) products. Optional query param: search (filters by name, category).
 const findPending = async (req: Request) => {
   const Product = (req as any).models.product;
   const user = (req as any).user;
+  const search = (req.query.search as string)?.trim();
 
   // Check if user is admin
   if (!user || (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER)) {
     throw new Exception("Only admins can view pending products", Exception.Type.AuthFailed);
   }
 
-  const products = await Product.find({ isVerified: false })
+  const filter: any = { isVerified: false };
+  if (search && search.length > 0) {
+    const regex = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    filter.$or = [
+      { name: regex },
+      { category: regex },
+      { brand: regex },
+    ];
+  }
+
+  const products = await Product.find(filter)
     .populate('meta.createdBy', 'name email')
     .sort({ 'meta.createdAt': -1 }); // Sort by creation date, newest first
 
@@ -536,6 +547,28 @@ const count = async (req: Request) => {
   return { count: totalCount };
 };
 
+// Get product counts per category (for Quick Add UI). Same visibility as find (non-admin: verified only).
+const getCategoryCounts = async (req: Request) => {
+  const Product = (req as any).models.product;
+  const user = (req as any).user;
+  const isAdmin = user && (user.role === UserRole.ADMIN || user.role === UserRole.OWNER);
+  const match: any = {};
+  if (!isAdmin) match.isVerified = true;
+  const pipeline: any[] = [];
+  if (Object.keys(match).length) pipeline.push({ $match: match });
+  pipeline.push(
+    { $group: { _id: "$category", count: { $sum: 1 } } },
+    { $match: { _id: { $exists: true, $nin: [null, ""] } } },
+    { $sort: { _id: 1 } }
+  );
+  const result = await Product.aggregate(pipeline);
+  const counts: Record<string, number> = {};
+  result.forEach((row: { _id: string; count: number }) => {
+    counts[row._id] = row.count;
+  });
+  return counts;
+};
+
 // Get popular/trending products nearby (based on what users have in their carts in that area)
 const getPopularNearby = async (req: Request) => {
   const { lat, lng, radius = 50000, limit = 10 } = req.body;
@@ -615,6 +648,7 @@ router.post("/nearby-popular", json(getPopularNearby));
 router.post("/bulk", json(bulkAdd));
 router.get("/", json(find));
 router.get("/count", json(count)); // Get products count
+router.get("/category-counts", json(getCategoryCounts)); // Product count per category (Quick Add)
 router.get("/pending", json(findPending)); // Admin only - get unverified products
 router.get("/:id", json(get));
 router.put("/:id", json(update));

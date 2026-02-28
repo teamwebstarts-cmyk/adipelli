@@ -7,8 +7,6 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
 
-    "newArchEnabled": false,
-
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
@@ -28,6 +26,13 @@
           "icon": "./assets/icon.png",
           "color": "#7C3AED",
           "mode": "production"
+        }
+      ],
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-2475311890585694~1103212848",
+          "iosAppId": "ca-app-pub-2475311890585694~9372585103"
         }
       ]
     ],

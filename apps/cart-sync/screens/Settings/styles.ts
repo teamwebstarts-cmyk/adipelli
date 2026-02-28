@@ -226,6 +226,34 @@ export const styles = StyleSheet.create({
     color: '#DC2626',
     letterSpacing: 0.2,
   },
+  changeEmailButton: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: isSmallScreen ? 14 : 16,
+    paddingVertical: isSmallScreen ? 14 : 16,
+    paddingHorizontal: isSmallScreen ? 16 : 18,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: '#E9D5FF',
+  },
+  changeEmailButtonIconContainer: {
+    width: isSmallScreen ? 32 : 36,
+    height: isSmallScreen ? 32 : 36,
+    borderRadius: isSmallScreen ? 10 : 12,
+    backgroundColor: '#F3E8FF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: isSmallScreen ? 10 : 12,
+    borderWidth: 1,
+    borderColor: '#E9D5FF',
+  },
+  changeEmailText: {
+    fontSize: isSmallScreen ? 14 : 15,
+    fontWeight: '700',
+    color: '#7C3AED',
+    letterSpacing: 0.2,
+  },
   deleteAccountButton: {
     backgroundColor: '#FFFFFF',
     borderRadius: isSmallScreen ? 14 : 16,
@@ -339,6 +367,9 @@ export const styles = StyleSheet.create({
   },
   modalButtonConfirm: {
     backgroundColor: '#EF4444',
+  },
+  modalButtonConfirmChangeEmail: {
+    backgroundColor: '#7C3AED',
   },
   modalButtonDisabled: {
     backgroundColor: '#E5E7EB',

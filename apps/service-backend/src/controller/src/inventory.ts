@@ -355,13 +355,14 @@ const get = async (req: Request) => {
   return await signInventoryProductImages(inventory);
 };
 
-// Get inventory by storeId (convenience method)
+// Get inventory by storeId (convenience method). Optional query param: search (filters products by name, sku, upc, barcode).
 const getByStore = async (req: Request) => {
   const { storeId } = req.params;
+  const search = (req.query.search as string)?.trim();
   const Inventory = (req as any).models.inventory;
   const inventory = await Inventory.findOne({ storeId })
     .populate('storeId', 'name ownerId verified location metadata rating')
-    .populate('products.productId', 'name productId price category brand description barcode variants images tag');
+    .populate('products.productId', 'name productId price category brand description barcode sku upc skuOrUPC variants images tag');
 
   if (!inventory) {
     // Return empty inventory structure if not found
@@ -370,6 +371,22 @@ const getByStore = async (req: Request) => {
       products: [],
       lastUpdatedAt: new Date(),
     };
+  }
+
+  // Server-side search: filter products by name, sku, upc, skuOrUPC, barcode
+  if (search && search.length > 0 && inventory.products && Array.isArray(inventory.products)) {
+    const q = search.toLowerCase();
+    const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const term = new RegExp(escapeRegex(q), 'i');
+    (inventory as any).products = inventory.products.filter((p: any) => {
+      const prod = p.productId;
+      if (!prod) return false;
+      const name = (typeof prod === 'object' && prod.name) ? String(prod.name) : '';
+      const sku = (typeof prod === 'object' && (prod.sku || prod.skuOrUPC)) ? String(prod.sku || prod.skuOrUPC || '') : '';
+      const upc = (typeof prod === 'object' && prod.upc) ? String(prod.upc) : '';
+      const barcode = (typeof prod === 'object' && prod.barcode) ? String(prod.barcode) : '';
+      return term.test(name) || term.test(sku) || term.test(upc) || term.test(barcode);
+    });
   }
 
   // Sign product images before returning

@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Pagination } from '../../components/common/Pagination';
 import SectionHeader from '../../components/Header/SectionHeader';
 import { Card } from '../../components/common/Card';
@@ -21,9 +21,11 @@ import { useNavigate } from 'react-router-dom';
 const ProductList: React.FC = () => {
     const navigate = useNavigate();
     const [products, setProducts] = useState<IProduct[]>([]);
+    const [totalCount, setTotalCount] = useState(0);
     const [categories, setCategories] = useState<{ value: string, label: string }[]>([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
+    const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
     const [filterCategory, setFilterCategory] = useState<string>('ALL');
     const [filterTag, setFilterTag] = useState<string>('ALL');
     const [showDeleteConfirm, setShowDeleteConfirm] = useState<string | null>(null);
@@ -31,37 +33,63 @@ const ProductList: React.FC = () => {
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
     const [pageSize, setPageSize] = useState(10);
     const [currentPage, setCurrentPage] = useState(1);
+    const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-    const fetchData = async () => {
-        try {
-            setLoading(true);
-            const [productsData, categoriesData] = await Promise.all([
-                productService.find(),
-                categoryService.find()
-            ]);
-            setProducts(productsData);
-
-            // Merge categories from products and system
-            const productCats = new Set(productsData.map(p => p.category).filter(Boolean));
+    // Load categories once on mount
+    useEffect(() => {
+        categoryService.find().then((categoriesData: any[]) => {
             const systemCats = new Set(categoriesData
                 .filter((c: any) => (c.type || '').toLowerCase() !== 'store')
                 .map((c: any) => c.name)
                 .filter(Boolean));
-            const combined = Array.from(new Set([...productCats, ...systemCats])).sort();
+            setCategories([{ value: 'ALL', label: 'All Categories' }, ...Array.from(systemCats).sort().map(c => ({ value: c, label: c }))]);
+        }).catch(() => setCategories([{ value: 'ALL', label: 'All Categories' }]));
+    }, []);
 
-            setCategories(combined.map(c => ({ value: c, label: c })));
+    // Debounce search term for server-side search
+    useEffect(() => {
+        if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+        searchDebounceRef.current = setTimeout(() => {
+            setDebouncedSearchTerm(searchTerm);
+            setCurrentPage(1);
+        }, 300);
+        return () => { if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current); };
+    }, [searchTerm]);
 
+    const fetchData = useCallback(async () => {
+        try {
+            setLoading(true);
+            const filterParams: any = {};
+            if (debouncedSearchTerm.trim()) filterParams.search = debouncedSearchTerm.trim();
+            if (filterCategory !== 'ALL') filterParams.category = filterCategory;
+            if (filterTag !== 'ALL') filterParams.tag = filterTag;
+            const skip = (currentPage - 1) * pageSize;
+            const [productsData, countRes] = await Promise.all([
+                productService.find({ ...filterParams, limit: pageSize, skip }),
+                productService.count(filterParams)
+            ]);
+            setProducts(productsData);
+            setTotalCount(countRes?.count ?? 0);
+            if (productsData.length > 0) {
+                setCategories(prev => {
+                    const next = new Map(prev.map(c => [c.value, c]));
+                    productsData.forEach(p => { if (p.category && !next.has(p.category)) next.set(p.category, { value: p.category, label: p.category }); });
+                    return Array.from(next.values()).sort((a, b) => (a.value === 'ALL' ? -1 : b.value === 'ALL' ? 1 : a.label.localeCompare(b.label)));
+                });
+            }
         } catch (error) {
             console.error("Failed to fetch data", error);
             toast.error("Failed to fetch products");
+            setProducts([]);
+            setTotalCount(0);
         } finally {
             setLoading(false);
         }
-    };
+    }, [debouncedSearchTerm, filterCategory, filterTag, currentPage, pageSize]);
 
     useEffect(() => {
         fetchData();
-    }, []);
+    }, [fetchData]);
 
     const handleDelete = async () => {
         if (!showDeleteConfirm) return;
@@ -90,27 +118,8 @@ const ProductList: React.FC = () => {
         }
     };
 
-    const filteredProducts = useMemo(() => {
-        return products.filter(p => {
-            const term = searchTerm.toLowerCase();
-            const matchesSearch =
-                p.name.toLowerCase().includes(term) ||
-                (p.sku && p.sku.toLowerCase().includes(term)) ||
-                ((p as any).upc && (p as any).upc.toLowerCase().includes(term)) ||
-                (p.skuOrUPC && p.skuOrUPC.toLowerCase().includes(term)) ||
-                (p.barcode && p.barcode.toLowerCase().includes(term));
-
-            const matchesCategory = filterCategory === 'ALL' || p.category === filterCategory;
-            const matchesTag = filterTag === 'ALL' || (p.tag === 'new');
-
-            return matchesSearch && matchesCategory && matchesTag;
-        });
-    }, [products, searchTerm, filterCategory, filterTag]);
-
-    const paginated = useMemo(() => {
-        const start = (currentPage - 1) * pageSize;
-        return filteredProducts.slice(start, start + pageSize);
-    }, [filteredProducts, currentPage, pageSize]);
+    // Server-side filtering: products and totalCount come from API
+    const paginated = products;
 
     // ... columns ...
 
@@ -236,7 +245,7 @@ const ProductList: React.FC = () => {
                         <SearchableSelect
                             options={categories}
                             value={filterCategory === 'ALL' ? '' : filterCategory}
-                            onChange={(val) => setFilterCategory(val || 'ALL')}
+                            onChange={(val) => { setFilterCategory(val || 'ALL'); setCurrentPage(1); }}
                             placeholder="All Categories"
                         />
                     </div>
@@ -247,7 +256,7 @@ const ProductList: React.FC = () => {
                                 { value: 'new', label: 'New Tag Only' }
                             ]}
                             value={filterTag}
-                            onChange={(e) => setFilterTag(e.target.value)}
+                            onChange={(e) => { setFilterTag(e.target.value); setCurrentPage(1); }}
                             style={{ marginBottom: 0 }}
                         />
                     </div>
@@ -282,10 +291,10 @@ const ProductList: React.FC = () => {
                 {/* ... pagination ... */}
                 <Pagination
                     currentPage={currentPage}
-                    totalPages={Math.ceil(filteredProducts.length / pageSize)}
-                    totalItems={filteredProducts.length}
+                    totalPages={Math.ceil(totalCount / pageSize) || 1}
+                    totalItems={totalCount}
                     pageSize={pageSize}
-                    onPageSizeChange={setPageSize}
+                    onPageSizeChange={(size) => { setPageSize(size); setCurrentPage(1); }}
                     onPageChange={setCurrentPage}
                 />
             </Card>

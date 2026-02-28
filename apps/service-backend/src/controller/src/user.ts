@@ -7,6 +7,8 @@ import { AuthType, IUser, UserRole } from "@adipeli/shared-types/src/user";
 import { removeAllUserSessions } from "../../auth/src/sessionManager";
 import { otpManager } from "./helper/otpManager";
 import { sendVerificationCodeForDeletion } from "./emailVerification";
+import { sendEmail } from "./helper/sendEmail";
+import { sendSms } from "./helper/sendSms";
 import { Types } from "mongoose";
 import { generateUserCode } from "./helper/userCode";
 import { normalizePhone } from "./helper/otpManager";
@@ -362,6 +364,73 @@ const updatePassword = async (req: Request) => {
   return { message: "Password updated successfully" };
 };
 
+/** Update authenticated user's email after OTP verification for the new email. */
+const updateEmail = async (req: Request) => {
+  const currentUser = (req as any).user;
+  if (!currentUser?._id) {
+    throw new Exception("Authentication required", Exception.Type.AuthFailed);
+  }
+  const { newEmail, otp } = req.body;
+  if (!newEmail || !otp) {
+    throw new Exception("New email and OTP are required", Exception.Type.InvalidParam);
+  }
+  const normalizedEmail = String(newEmail).toLowerCase().trim();
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(normalizedEmail)) {
+    throw new Exception("Invalid email format", Exception.Type.InvalidParam);
+  }
+  const isValid = await otpManager.validateOTP(normalizedEmail, otp);
+  if (!isValid) {
+    throw new Exception("Invalid or expired verification code", Exception.Type.InvalidParam);
+  }
+  const User = (req as any).models.user;
+  const existing = await User.findOne({ email: normalizedEmail });
+  if (existing && existing._id.toString() !== currentUser._id.toString()) {
+    throw new Exception("This email is already registered.", Exception.Type.InvalidParam);
+  }
+  const user = await User.findById(currentUser._id);
+  if (!user) {
+    throw new Exception("User not found", Exception.Type.NotFound);
+  }
+  user.email = normalizedEmail;
+  user.emailVerified = true;
+  await user.save();
+  return { message: "Email updated successfully", email: normalizedEmail };
+};
+
+/** Update authenticated user's phone after OTP verification for the new phone. */
+const updatePhone = async (req: Request) => {
+  const currentUser = (req as any).user;
+  if (!currentUser?._id) {
+    throw new Exception("Authentication required", Exception.Type.AuthFailed);
+  }
+  const { newPhone, otp } = req.body;
+  if (!newPhone || !otp) {
+    throw new Exception("New phone and OTP are required", Exception.Type.InvalidParam);
+  }
+  const normalizedPhone = normalizePhone(String(newPhone).trim());
+  if (!normalizedPhone || normalizedPhone.length < 10) {
+    throw new Exception("Invalid phone number", Exception.Type.InvalidParam);
+  }
+  const isValid = await otpManager.validateOTPForPhone(normalizedPhone, otp);
+  if (!isValid) {
+    throw new Exception("Invalid or expired verification code", Exception.Type.InvalidParam);
+  }
+  const User = (req as any).models.user;
+  const existing = await User.findOne({ phone: normalizedPhone });
+  if (existing && existing._id.toString() !== currentUser._id.toString()) {
+    throw new Exception("This mobile number is already registered.", Exception.Type.InvalidParam);
+  }
+  const user = await User.findById(currentUser._id);
+  if (!user) {
+    throw new Exception("User not found", Exception.Type.NotFound);
+  }
+  user.phone = normalizedPhone;
+  user.phoneVerified = true;
+  await user.save();
+  return { message: "Phone number updated successfully", phone: normalizedPhone };
+};
+
 const remove = async (req: Request) => {
   const { id } = req.params;
   const User = (req as any).models.user;
@@ -449,48 +518,122 @@ const remove = async (req: Request) => {
   }
 };
 
-const resetPassword = async (req: Request) => {
-  const { email, otp, newPassword } = req.body;
+/** Send OTP for forgot password: accepts email or phone. User must exist with local auth. */
+const sendForgotPasswordCode = async (req: Request) => {
+  const { email, phone } = req.body;
   const User = (req as any).models.user;
 
-  if (!email || !otp || !newPassword) {
-    throw new Exception("Email, OTP and new password are required", Exception.Type.InvalidParam);
+  if (!User) {
+    throw new Exception("User model is not available", Exception.Type.InternalError);
   }
 
-  const normalizedEmail = email.toLowerCase().trim();
+  const hasEmail = email != null && String(email).trim() !== "";
+  const hasPhone = phone != null && String(phone).trim() !== "";
+  if (hasEmail && hasPhone) {
+    throw new Exception("Provide either email or phone, not both", Exception.Type.InvalidParam);
+  }
+  if (!hasEmail && !hasPhone) {
+    throw new Exception("Email or phone is required", Exception.Type.InvalidParam);
+  }
 
-  // 1. Validate OTP (and consume it)
-  const isValid = await otpManager.validateOTP(normalizedEmail, otp);
+  if (hasEmail) {
+    const normalizedEmail = String(email).toLowerCase().trim();
+    const user = await User.findOne({ email: normalizedEmail, authType: AuthType.local });
+    if (!user) {
+      throw new Exception("No account found with this email", Exception.Type.NotFound);
+    }
+    const otp = await otpManager.generateOTP(normalizedEmail);
+    const subject = "Password Reset Code - Adipelli";
+    const emailText = `Your password reset code is: ${otp}\n\nThis code will expire in 5 minutes.\n\nIf you didn't request this, please ignore this email.\n\nAdipelli Team`;
+    try {
+      await sendEmail(normalizedEmail, subject, emailText);
+    } catch (error: any) {
+      throw new Exception(`Failed to send verification email: ${error.message}`, Exception.Type.InternalError);
+    }
+    return { message: "Verification code sent to your email", email: normalizedEmail, expiresIn: 5 };
+  }
+
+  const normalizedPhone = normalizePhone(String(phone).trim());
+  if (!normalizedPhone || normalizedPhone.length < 10) {
+    throw new Exception("Invalid phone number", Exception.Type.InvalidParam);
+  }
+  const user = await User.findOne({ phone: normalizedPhone, authType: AuthType.local });
+  if (!user) {
+    throw new Exception("No account found with this phone number", Exception.Type.NotFound);
+  }
+  const otp = await otpManager.generateOTPForPhone(normalizedPhone);
+  const smsText = `Your Adipelli password reset code is: ${otp}. Valid for 5 minutes.`;
+  try {
+    await sendSms(normalizedPhone, smsText);
+  } catch (error: any) {
+    throw new Exception(`Failed to send verification SMS: ${error.message}`, Exception.Type.InternalError);
+  }
+  return { message: "Verification code sent to your mobile number", phone: normalizedPhone, expiresIn: 5 };
+};
+
+const resetPassword = async (req: Request) => {
+  const { email, phone, otp, newPassword } = req.body;
+  const User = (req as any).models.user;
+
+  const hasEmail = email != null && String(email).trim() !== "";
+  const hasPhone = phone != null && String(phone).trim() !== "";
+  if (hasEmail && hasPhone) {
+    throw new Exception("Provide either email or phone, not both", Exception.Type.InvalidParam);
+  }
+  if (!hasEmail && !hasPhone) {
+    throw new Exception("Email or phone is required", Exception.Type.InvalidParam);
+  }
+  if (!otp || !newPassword) {
+    throw new Exception("OTP and new password are required", Exception.Type.InvalidParam);
+  }
+
+  if (hasEmail) {
+    const normalizedEmail = String(email).toLowerCase().trim();
+    const isValid = await otpManager.validateOTP(normalizedEmail, otp);
+    if (!isValid) {
+      throw new Exception("Invalid or expired verification code", Exception.Type.InvalidParam);
+    }
+    const user = await User.findOne({ email: normalizedEmail });
+    if (!user) {
+      throw new Exception("User not found", Exception.Type.NotFound);
+    }
+    if (!user.local) user.local = {};
+    user.local.password = await crypt.encrypt(newPassword);
+    if (!user.authType || user.authType === AuthType.google) {
+      user.authType = AuthType.local;
+    }
+    await user.save();
+    try {
+      await removeAllUserSessions(user._id.toString());
+    } catch (e) {
+      console.warn("Failed to clear sessions after password reset", e);
+    }
+    return { message: "Password reset successfully" };
+  }
+
+  const normalizedPhone = normalizePhone(String(phone).trim());
+  if (!normalizedPhone || normalizedPhone.length < 10) {
+    throw new Exception("Invalid phone number", Exception.Type.InvalidParam);
+  }
+  const isValid = await otpManager.validateOTPForPhone(normalizedPhone, otp);
   if (!isValid) {
     throw new Exception("Invalid or expired verification code", Exception.Type.InvalidParam);
   }
-
-  // 2. Find user
-  const user = await User.findOne({ email: normalizedEmail });
+  const user = await User.findOne({ phone: normalizedPhone });
   if (!user) {
     throw new Exception("User not found", Exception.Type.NotFound);
   }
-
-  // 3. Update password
-  if (!user.local) {
-    user.local = {};
-  }
+  if (!user.local) user.local = {};
   user.local.password = await crypt.encrypt(newPassword);
-
-  // Ensure the user can log in locally if they were Google-only or had no auth type
   if (!user.authType || user.authType === AuthType.google) {
     user.authType = AuthType.local;
   }
-
   await user.save();
-
-  // 4. Clear sessions (optional but secure)
   try {
     await removeAllUserSessions(user._id.toString());
   } catch (e) {
     console.warn("Failed to clear sessions after password reset", e);
   }
-
   return { message: "Password reset successfully" };
 };
 
@@ -615,6 +758,8 @@ router.post("/invite-admin", json(add)); // Same handler; req.user is set so cre
 // router.post("/bulk", json(bulkAdd)); 
 router.get("/", json(find));
 router.get("/created-by-me", json(findCreatedByMe));
+router.post("/update-email", json(updateEmail));
+router.post("/update-phone", json(updatePhone));
 router.get("/:id", json(get));
 router.put("/:id", json(update));
 router.put("/:id/password", json(updatePassword));
@@ -631,4 +776,4 @@ router.delete("/:id/recent-locations/:locationId", json(removeRecentLocation));
 router.put("/:id/push-token", json(updatePushToken));
 router.delete("/:id/push-token", json(deletePushToken));
 
-export { router, add, resetPassword };
+export { router, add, resetPassword, sendForgotPasswordCode };

@@ -6,7 +6,7 @@ import { sendVerificationCode, verifyEmail, sendPhoneVerificationCode, verifyPho
 
 import Authenticator from "../../middleware/src/authenticator";
 import { json } from "../../middleware/src/middlewareFactory";
-import { add as registerUser, router as userRouter, resetPassword } from "./user";
+import { add as registerUser, router as userRouter, resetPassword, sendForgotPasswordCode } from "./user";
 import { router as storeRouter } from "./store"; // Import store router
 import { router as productRouter } from "./product";
 import { router as inventoryRouter } from "./inventory";
@@ -50,6 +50,7 @@ router.post("/users/send-phone-verification-code", json(sendPhoneVerificationCod
 router.post("/users/verify-phone", json(verifyPhone));
 console.log("[Route Registration] Registering /users/reset-password");
 router.post("/users/reset-password", json(resetPassword));
+router.post("/users/send-forgot-password-code", json(sendForgotPasswordCode));
 
 // Test route to verify routing is working
 router.get("/users/test-email-route", (req, res) => {

@@ -21,6 +21,11 @@ export class Product {
     return await apiWithAuth.get(`${this.mountPath}/count`, { params: queryParams }) as { count: number };
   }
 
+  /** Product count per category (for Quick Add). Returns { [categoryName]: number }. */
+  async getCategoryCounts(): Promise<Record<string, number>> {
+    return await apiWithAuth.get(`${this.mountPath}/category-counts`) as Record<string, number>;
+  }
+
   async add(properties: { [key: string]: any }): Promise<IProduct> {
     this.clearCache();
     return await apiWithAuth.post(this.mountPath, properties) as IProduct;

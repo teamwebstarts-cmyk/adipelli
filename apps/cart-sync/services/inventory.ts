@@ -16,10 +16,10 @@ export class Inventory {
     return await apiWithAuth.get(this.mountPath, { params: queryParams }) as IInventory[];
   }
 
-  // Get inventory by storeId (convenience method)
-  async getByStore(storeId: string): Promise<IInventory | undefined> {
+  // Get inventory by storeId (convenience method). Optional params.search for server-side search.
+  async getByStore(storeId: string, params?: { search?: string }): Promise<IInventory | undefined> {
     try {
-      return await apiWithAuth.get(`${this.mountPath}/store/${storeId}`) as IInventory;
+      return await apiWithAuth.get(`${this.mountPath}/store/${storeId}`, { params }) as IInventory;
     } catch (err: any) {
       // If inventory doesn't exist, return undefined
       if (err?.response?.status === 404) {

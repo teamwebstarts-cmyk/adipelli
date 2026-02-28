@@ -289,14 +289,24 @@ const InventoryManagement = () => {
   
   // Store inventory items from API
   const [inventoryItems, setInventoryItems] = useState<IInventory[]>([]);
-  
+  // Server-side search result (when searchQuery is non-empty)
+  const [inventorySearchResult, setInventorySearchResult] = useState<IInventory[]>([]);
+  const [isSearchingInventory, setIsSearchingInventory] = useState(false);
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   // Store products from backend
   const [allProducts, setAllProducts] = useState<IProduct[]>([]);
+  const [quickAddProducts, setQuickAddProducts] = useState<IProduct[]>([]);
+  const [isLoadingQuickAddProducts, setIsLoadingQuickAddProducts] = useState(false);
+  const [categoryCountsFromServer, setCategoryCountsFromServer] = useState<Record<string, number>>({});
+  const quickAddSearchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const categoryProductsSearchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [categories, setCategories] = useState<string[]>([]);
   const [productCategories, setProductCategories] = useState<string[]>([]);
   const [isLoadingProductCategories, setIsLoadingProductCategories] = useState(false);
   const [selectedCategoryForView, setSelectedCategoryForView] = useState<string>('');
   const [categoryProducts, setCategoryProducts] = useState<IProduct[]>([]);
+  const [isLoadingCategoryProducts, setIsLoadingCategoryProducts] = useState(false);
   const [productStockInputs, setProductStockInputs] = useState<{ [key: string]: string }>({});
   const [selectedProducts, setSelectedProducts] = useState<Set<string>>(new Set());
   const [quickAddSearchQuery, setQuickAddSearchQuery] = useState('');
@@ -459,61 +469,39 @@ const InventoryManagement = () => {
   const hasFetchedProductsRef = useRef(false);
   const hasFetchedInventoryRef = useRef(false);
 
-  // Fetch all products from backend
-  const fetchAllProducts = useCallback(async () => {
-    // Prevent multiple simultaneous calls
-    if (fetchingProductsRef.current) {
-      console.log('[Inventory] Already fetching products, skipping...');
-      return;
-    }
-
+  // Fetch products for Quick Add (query-based: optional search, limit). Used when modal opens and when search changes.
+  const fetchQuickAddProducts = useCallback(async (search?: string) => {
+    if (fetchingProductsRef.current) return;
     try {
       fetchingProductsRef.current = true;
+      setIsLoadingQuickAddProducts(true);
       setIsLoadingProducts(true);
-      
-      console.log('[Inventory] Fetching all products...');
-      
-      // All products are now auto-verified, so fetch all products
-      const products = await productService.find();
-      
-      console.log('[Inventory] Products count:', Array.isArray(products) ? products.length : 0);
-      
-      // Handle different response formats
-      let productsArray: IProduct[] = [];
-      if (Array.isArray(products)) {
-        productsArray = products;
-      } else if (products && typeof products === 'object') {
-        if (Array.isArray((products as any).data)) {
-          productsArray = (products as any).data;
-        } else if (Array.isArray((products as any).products)) {
-          productsArray = (products as any).products;
-        }
-      }
-      
-      console.log('[Inventory] Final products array length:', productsArray.length);
-      
+      const params = search && search.trim() ? { search: search.trim(), limit: 100 } : { limit: 200 };
+      const products = await productService.find(params);
+      let productsArray: IProduct[] = Array.isArray(products) ? products : (products as any)?.data ?? (products as any)?.products ?? [];
+      setQuickAddProducts(productsArray);
       setAllProducts(productsArray);
-      
-      // Extract unique categories
       if (productsArray.length > 0) {
         const uniqueCategories = Array.from(new Set(productsArray.map(p => p.category).filter(Boolean)));
-        console.log('[Inventory] Found categories:', uniqueCategories);
         setCategories(uniqueCategories.sort());
       } else {
-        console.log('[Inventory] No products found');
         setCategories([]);
       }
     } catch (err: any) {
-      console.error('[Inventory] Error fetching products:', err);
-      const errorMessage = getUserFriendlyErrorMessage(err);
-      feedback.error(errorMessage || 'Failed to load products');
+      console.error('[Inventory] Error fetching Quick Add products:', err);
+      feedback.error(getUserFriendlyErrorMessage(err) || 'Failed to load products');
+      setQuickAddProducts([]);
       setAllProducts([]);
       setCategories([]);
     } finally {
+      setIsLoadingQuickAddProducts(false);
       setIsLoadingProducts(false);
       fetchingProductsRef.current = false;
     }
-  }, []);
+  }, [feedback]);
+
+  // Legacy fetch all products (used by Refresh button in modal - now query-based)
+  const fetchAllProducts = useCallback(() => fetchQuickAddProducts(), [fetchQuickAddProducts]);
 
   // Track previous store ID to detect changes
   const prevStoreIdRef = useRef<string | null>(null);
@@ -554,33 +542,69 @@ const InventoryManagement = () => {
     };
   }, [store?._id, fetchInventory, authLoading]);
 
-  // Fetch products when store is available - only once on mount
-  const productsFetchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
+  // Server-side search: debounced fetch when searchQuery changes
   useEffect(() => {
-    // Clear any pending timeout
-    if (productsFetchTimeoutRef.current) {
-      clearTimeout(productsFetchTimeoutRef.current);
-      productsFetchTimeoutRef.current = null;
+    if (searchDebounceRef.current) {
+      clearTimeout(searchDebounceRef.current);
+      searchDebounceRef.current = null;
     }
-
-    // UI loads first, then fetch products asynchronously
-    if (store?._id && !hasFetchedProductsRef.current && !fetchingProductsRef.current && !authLoading) {
-      hasFetchedProductsRef.current = true;
-      requestAnimationFrame(() => {
-        fetchAllProducts();
-      });
+    const q = searchQuery.trim();
+    if (!store?._id) {
+      setInventorySearchResult([]);
+      return;
     }
-
-    // Cleanup function
-    return () => {
-      if (productsFetchTimeoutRef.current) {
-        clearTimeout(productsFetchTimeoutRef.current);
-        productsFetchTimeoutRef.current = null;
+    if (!q) {
+      setInventorySearchResult([]);
+      setIsSearchingInventory(false);
+      return;
+    }
+    searchDebounceRef.current = setTimeout(async () => {
+      setIsSearchingInventory(true);
+      try {
+        const inventory = await inventoryService.getByStore(store._id, { search: q });
+        setInventorySearchResult(inventory ? [inventory] : []);
+      } catch (err) {
+        console.error('[Inventory] Search error:', err);
+        setInventorySearchResult([]);
+      } finally {
+        setIsSearchingInventory(false);
       }
+      searchDebounceRef.current = null;
+    }, 300);
+    return () => {
+      if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [store?._id, authLoading]); // Fetch when store is available
+  }, [searchQuery, store?._id]);
+
+  // Fetch Quick Add products and real category counts when modal opens
+  useEffect(() => {
+    if (!(quickAddVisible || autoPopulateVisible) || !store?._id) return;
+    if (quickAddProducts.length === 0 && !isLoadingQuickAddProducts) {
+      hasFetchedProductsRef.current = true;
+      fetchQuickAddProducts();
+    }
+    // Fetch actual product count per category so "X products available" is correct (not from limited 200)
+    productService.getCategoryCounts()
+      .then((counts) => setCategoryCountsFromServer(counts || {}))
+      .catch(() => setCategoryCountsFromServer({}));
+  }, [quickAddVisible, autoPopulateVisible, store?._id, fetchQuickAddProducts, quickAddProducts.length, isLoadingQuickAddProducts]);
+
+  // Debounced server-side search for Quick Add
+  useEffect(() => {
+    if (quickAddSearchDebounceRef.current) {
+      clearTimeout(quickAddSearchDebounceRef.current);
+      quickAddSearchDebounceRef.current = null;
+    }
+    if (!(quickAddVisible || autoPopulateVisible) || !store?._id) return;
+    const q = quickAddSearchQuery.trim();
+    quickAddSearchDebounceRef.current = setTimeout(() => {
+      fetchQuickAddProducts(q || undefined);
+      quickAddSearchDebounceRef.current = null;
+    }, 300);
+    return () => {
+      if (quickAddSearchDebounceRef.current) clearTimeout(quickAddSearchDebounceRef.current);
+    };
+  }, [quickAddSearchQuery, quickAddVisible, autoPopulateVisible, store?._id, fetchQuickAddProducts]);
 
   // Fetch product-type categories for Quick Add and product form
   useEffect(() => {
@@ -718,8 +742,9 @@ const InventoryManagement = () => {
     return categories;
   }, [productCategories, categories]);
 
-  // Memoize category product counts to prevent recalculation - optimized version
+  // Category product counts: use server counts when available (accurate); else fallback to counts from current product list
   const categoryProductCounts = useMemo(() => {
+    if (Object.keys(categoryCountsFromServer).length > 0) return categoryCountsFromServer;
     if (allProducts.length === 0) return {};
     const counts: { [key: string]: number } = {};
     allProducts.forEach(product => {
@@ -728,7 +753,14 @@ const InventoryManagement = () => {
       }
     });
     return counts;
-  }, [allProducts]);
+  }, [categoryCountsFromServer, allProducts]);
+
+  const totalProductsFromServer = useMemo(
+    () => (Object.keys(categoryCountsFromServer).length > 0
+      ? Object.values(categoryCountsFromServer).reduce((a, b) => a + b, 0)
+      : null),
+    [categoryCountsFromServer]
+  );
 
   // Filter Quick Add categories by product search (category name or product name match)
   const filteredQuickAddCategories = useMemo(() => {
@@ -747,35 +779,64 @@ const InventoryManagement = () => {
     });
   }, [quickAddCategories, allProducts, quickAddSearchQuery]);
 
-  // Filter category products list by search (when viewing a category)
-  const filteredCategoryProducts = useMemo(() => {
-    if (!categoryProductsSearchQuery.trim()) return categoryProducts;
-    const q = categoryProductsSearchQuery.trim().toLowerCase();
-    return categoryProducts.filter(
-      p =>
-        formatProductName(p).toLowerCase().includes(q) ||
-        (p.name && String(p.name).toLowerCase().includes(q)) ||
-        (p.brand && String(p.brand).toLowerCase().includes(q))
-    );
-  }, [categoryProducts, categoryProductsSearchQuery]);
+  // Category products list (search is applied server-side via effect below)
+  const filteredCategoryProducts = categoryProducts;
 
-  // View products by category - optimized to prevent freezing
+  const hasUserTypedCategorySearchRef = useRef(false);
+  // Debounced server-side search for category products (only when user has typed or cleared)
+  useEffect(() => {
+    if (categoryProductsSearchDebounceRef.current) {
+      clearTimeout(categoryProductsSearchDebounceRef.current);
+      categoryProductsSearchDebounceRef.current = null;
+    }
+    if (!categoryProductsVisible || !selectedCategoryForView) return;
+    const q = categoryProductsSearchQuery.trim();
+    if (!q && !hasUserTypedCategorySearchRef.current) return; // initial open: handleViewCategoryProducts already fetched
+    if (q) hasUserTypedCategorySearchRef.current = true;
+    categoryProductsSearchDebounceRef.current = setTimeout(() => {
+      setIsLoadingCategoryProducts(true);
+      const params = q ? { category: selectedCategoryForView, search: q, limit: 100 } : { category: selectedCategoryForView, limit: 200 };
+      productService.find(params)
+        .then((products: IProduct[] | any) => {
+          const arr = Array.isArray(products) ? products : products?.data ?? products?.products ?? [];
+          setCategoryProducts(arr);
+        })
+        .catch((err) => {
+          console.error('[Inventory] Error searching category products:', err);
+          setCategoryProducts([]);
+        })
+        .finally(() => {
+          setIsLoadingCategoryProducts(false);
+          if (!q) hasUserTypedCategorySearchRef.current = false;
+        });
+      categoryProductsSearchDebounceRef.current = null;
+    }, 300);
+    return () => {
+      if (categoryProductsSearchDebounceRef.current) clearTimeout(categoryProductsSearchDebounceRef.current);
+    };
+  }, [categoryProductsSearchQuery, categoryProductsVisible, selectedCategoryForView]);
+
+  // View products by category - server-side fetch
   const handleViewCategoryProducts = useCallback((category: string) => {
-    // Use setTimeout to prevent blocking the UI thread
-    setTimeout(() => {
-      try {
-        const productsInCategory = allProducts.filter(p => p.category === category);
-        setCategoryProducts(productsInCategory);
-        setSelectedCategoryForView(category);
-        setProductStockInputs({}); // Reset stock inputs when opening
-        setCategoryProductsVisible(true);
-        setAutoPopulateVisible(false); // Close category modal
-      } catch (err) {
+    hasUserTypedCategorySearchRef.current = false;
+    setSelectedCategoryForView(category);
+    setCategoryProductsSearchQuery('');
+    setProductStockInputs({});
+    setCategoryProductsVisible(true);
+    setAutoPopulateVisible(false);
+    setIsLoadingCategoryProducts(true);
+    productService.find({ category, limit: 200 })
+      .then((products: IProduct[] | any) => {
+        const arr = Array.isArray(products) ? products : products?.data ?? products?.products ?? [];
+        setCategoryProducts(arr);
+      })
+      .catch((err) => {
         console.error('[Inventory] Error viewing category products:', err);
-        Alert.alert('Error', 'Failed to load products for this category');
-      }
-    }, 100);
-  }, [allProducts]);
+        feedback.error(getUserFriendlyErrorMessage(err) || 'Failed to load products for this category');
+        setCategoryProducts([]);
+      })
+      .finally(() => setIsLoadingCategoryProducts(false));
+  }, [feedback]);
 
   // Add products to inventory from category view - Optimistic Update
   const handleAddProductsToInventory = useCallback(async () => {
@@ -812,9 +873,9 @@ const InventoryManagement = () => {
 
       console.log(`[Inventory] Adding ${productsToAdd.length} products to inventory...`);
 
-      // Get product data for optimistic update
+      // Get product data for optimistic update (from category products list we're adding from)
       const productsToAddData = productsToAdd.map(({ productId, quantity }) => {
-        const product = allProducts.find(p => p._id === productId);
+        const product = categoryProducts.find(p => p._id === productId);
         return { productId, quantity, product };
       }).filter(item => item.product);
 
@@ -921,10 +982,14 @@ const InventoryManagement = () => {
       const errorMessage = getUserFriendlyErrorMessage(err);
       feedback.error(errorMessage || 'Failed to add products to inventory');
     }
-  }, [store?._id, selectedProducts, productStockInputs, allProducts, inventoryItems, fetchInventory, feedback]);
+  }, [store?._id, selectedProducts, productStockInputs, categoryProducts, inventoryItems, fetchInventory, feedback]);
 
-  // Convert inventory to products for UI - Memoized to prevent unnecessary recalculations
-  const products = useMemo(() => inventoryToProducts(inventoryItems), [inventoryItems]);
+  // Convert inventory to products for UI. When user has typed search, use server-side search result; otherwise full inventory.
+  const displayInventoryItems = useMemo(
+    () => (searchQuery.trim() ? inventorySearchResult : inventoryItems),
+    [searchQuery, inventorySearchResult, inventoryItems]
+  );
+  const products = useMemo(() => inventoryToProducts(displayInventoryItems), [displayInventoryItems]);
 
   const [formData, setFormData] = useState({
     name: '',
@@ -994,19 +1059,14 @@ const InventoryManagement = () => {
     return cats.sort();
   }, [products]);
 
-  // Memoize filtered products to prevent unnecessary recalculations
+  // Filter by category and status only (search is done server-side)
   const filteredProducts = useMemo(() => {
     return products.filter(product => {
-      const matchesSearch = product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                           (product.sku && product.sku.toLowerCase().includes(searchQuery.toLowerCase())) ||
-                           ((product as any).upc && (product as any).upc.toLowerCase().includes(searchQuery.toLowerCase())) ||
-                           ((product as any).skuOrUPC && (product as any).skuOrUPC.toLowerCase().includes(searchQuery.toLowerCase())) ||
-                           (product.barcode && product.barcode.toLowerCase().includes(searchQuery.toLowerCase()));
       const matchesCategory = selectedCategory === 'All' || product.category === selectedCategory;
       const matchesStatus = selectedStatus === 'All' || product.status === selectedStatus;
-      return matchesSearch && matchesCategory && matchesStatus;
+      return matchesCategory && matchesStatus;
     });
-  }, [products, searchQuery, selectedCategory, selectedStatus]);
+  }, [products, selectedCategory, selectedStatus]);
 
   const handleSaveProduct = async () => {
     try {
@@ -2401,7 +2461,7 @@ const InventoryManagement = () => {
             <Text style={styles.modalTitle}>Quick Add</Text>
             <Text style={styles.modalSubtitle}>
               {quickAddCategories.length > 0 
-                ? `${quickAddCategories.length} categor${quickAddCategories.length > 1 ? 'ies' : 'y'} • ${allProducts.length} product${allProducts.length !== 1 ? 's' : ''}`
+                ? `${quickAddCategories.length} categor${quickAddCategories.length > 1 ? 'ies' : 'y'} • ${totalProductsFromServer ?? allProducts.length} product${(totalProductsFromServer ?? allProducts.length) !== 1 ? 's' : ''}`
                 : 'Select a category to add products'
               }
             </Text>
@@ -2657,7 +2717,12 @@ const InventoryManagement = () => {
       )}
 
       <View style={{ flex: 1, paddingHorizontal: 10 }}>
-        {categoryProducts.length === 0 ? (
+        {isLoadingCategoryProducts ? (
+          <View style={[styles.loadingContainer, { minHeight: 200, paddingVertical: 40 }]}>
+            <ActivityIndicator size="large" color="#7C3AED" />
+            <Text style={styles.loadingText}>Loading products...</Text>
+          </View>
+        ) : categoryProducts.length === 0 ? (
           <View style={[styles.emptyState, { minHeight: 200, paddingVertical: 40 }]}>
             <Package color="#9CA3AF" size={64} strokeWidth={1.5} />
             <Text style={styles.emptyStateTitle}>No Products Found</Text>

@@ -8,7 +8,6 @@ import {
   ScrollView,
   StyleSheet,
   ActivityIndicator,
-  Alert
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
@@ -16,15 +15,20 @@ import { useNavigation } from "@react-navigation/native";
 import { userService } from "../../../services";
 import Toast, { ToastType } from "../../../components/Toast";
 
+type ContactType = 'email' | 'phone';
+
 const ForgotScreen: React.FC = () => {
   const navigation = useNavigation<any>();
-  const [step, setStep] = useState<'email' | 'reset'>('email');
-  const [email, setEmail] = useState("");
+  const [step, setStep] = useState<'contact' | 'reset'>('contact');
+  const [contactType, setContactType] = useState<ContactType>('email');
+  const [contact, setContact] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
 
-  const [emailFocused, setEmailFocused] = useState(false);
+  const [contactFocused, setContactFocused] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
+  const [confirmPasswordFocused, setConfirmPasswordFocused] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
   const [isLoading, setIsLoading] = useState(false);
@@ -108,11 +112,12 @@ const ForgotScreen: React.FC = () => {
   };
 
   const handleSendCode = async () => {
-    if (!email) return showFeedback('error', "Please enter your email");
+    const label = contactType === 'email' ? "email" : "phone number";
+    if (!contact.trim()) return showFeedback('error', `Please enter your ${label}`);
 
     setIsLoading(true);
     try {
-      await userService.sendVerificationCode(email);
+      await userService.sendForgotPasswordCode(contact.trim(), contactType);
       setStep('reset');
       showFeedback('success', "Verification code sent!");
     } catch (e: any) {
@@ -127,11 +132,16 @@ const ForgotScreen: React.FC = () => {
     const otpCode = otp.join("");
     if (otpCode.length !== 6) return showFeedback('error', "Enter full 6-digit code");
     if (!newPassword) return showFeedback('error', "Enter new password");
+    if (newPassword.length < 6) return showFeedback('error', "Password must be at least 6 characters");
+    if (newPassword !== confirmPassword) return showFeedback('error', "Passwords do not match");
 
     setIsLoading(true);
     try {
-      await userService.resetPassword({ email, otp: otpCode, newPassword });
-      showFeedback('success', "Password reset successfully! Please login.");
+      const payload = contactType === 'email'
+        ? { email: contact.trim(), otp: otpCode, newPassword }
+        : { phone: contact.trim(), otp: otpCode, newPassword };
+      await userService.resetPassword(payload);
+      showFeedback('success', "Password updated! Please sign in.");
       navigation.navigate("sign-in");
     } catch (e: any) {
       const errorMsg = getErrorMessage(e);
@@ -139,6 +149,13 @@ const ForgotScreen: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const maskContact = (value: string) => {
+    if (contactType === 'email') return value;
+    const digits = value.replace(/\D/g, '');
+    if (digits.length <= 4) return value;
+    return '***' + digits.slice(-4);
   };
 
   const handleOtpChange = (value: string, index: number) => {
@@ -184,7 +201,7 @@ const ForgotScreen: React.FC = () => {
 
         <TouchableOpacity
           style={styles.backButtonHeader}
-          onPress={() => step === 'email' ? navigation.goBack() : setStep('email')}
+          onPress={() => step === 'contact' ? navigation.goBack() : setStep('contact')}
         >
           <Ionicons name="arrow-back" size={22} color="#8B5CF6" />
         </TouchableOpacity>
@@ -192,12 +209,12 @@ const ForgotScreen: React.FC = () => {
         <View style={styles.headerContent}>
           <View style={styles.logoCircle}>
             <View style={styles.logoInner}>
-              <Ionicons name={step === 'email' ? "key" : "lock-open"} size={40} color="#8B5CF6" />
+              <Ionicons name={step === 'contact' ? "key" : "lock-open"} size={40} color="#8B5CF6" />
             </View>
           </View>
-          <Text style={styles.headerTitle}>{step === 'email' ? "Reset Password" : "New Password"}</Text>
+          <Text style={styles.headerTitle}>{step === 'contact' ? "Reset Password" : "New Password"}</Text>
           <Text style={styles.headerSubtitle}>
-            {step === 'email' ? "Enter your email to reset" : "Verify code and set new password"}
+            {step === 'contact' ? "Enter your email or phone to get a code" : "Verify code and set new password"}
           </Text>
         </View>
       </LinearGradient>
@@ -205,26 +222,48 @@ const ForgotScreen: React.FC = () => {
       <View style={styles.formContainer}>
         <View style={styles.formCard}>
 
-          {step === 'email' ? (
-            <View style={[styles.inputWrapper, emailFocused && styles.inputFocused]}>
-              <View style={styles.inputIconContainer}>
-                <Ionicons name="mail-outline" size={20} color={emailFocused ? "#8B5CF6" : "#94a3b8"} />
+          {step === 'contact' ? (
+            <>
+              <View style={styles.contactTypeRow}>
+                <TouchableOpacity
+                  style={[styles.contactTypeTab, contactType === 'email' && styles.contactTypeTabActive]}
+                  onPress={() => setContactType('email')}
+                >
+                  <Ionicons name="mail-outline" size={18} color={contactType === 'email' ? "#fff" : "#64748b"} />
+                  <Text style={[styles.contactTypeText, contactType === 'email' && styles.contactTypeTextActive]}>Email</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.contactTypeTab, contactType === 'phone' && styles.contactTypeTabActive]}
+                  onPress={() => setContactType('phone')}
+                >
+                  <Ionicons name="call-outline" size={18} color={contactType === 'phone' ? "#fff" : "#64748b"} />
+                  <Text style={[styles.contactTypeText, contactType === 'phone' && styles.contactTypeTextActive]}>Phone</Text>
+                </TouchableOpacity>
               </View>
-              <TextInput
-                style={styles.input}
-                placeholder="Email"
-                placeholderTextColor="#94a3b8"
-                value={email}
-                onChangeText={setEmail}
-                onFocus={() => setEmailFocused(true)}
-                onBlur={() => setEmailFocused(false)}
-                keyboardType="email-address"
-                autoCapitalize="none"
-              />
-            </View>
+              <View style={[styles.inputWrapper, contactFocused && styles.inputFocused, { marginTop: 16 }]}>
+                <View style={styles.inputIconContainer}>
+                  <Ionicons
+                    name={contactType === 'email' ? "mail-outline" : "call-outline"}
+                    size={20}
+                    color={contactFocused ? "#8B5CF6" : "#94a3b8"}
+                  />
+                </View>
+                <TextInput
+                  style={styles.input}
+                  placeholder={contactType === 'email' ? "Email" : "Phone number"}
+                  placeholderTextColor="#94a3b8"
+                  value={contact}
+                  onChangeText={setContact}
+                  onFocus={() => setContactFocused(true)}
+                  onBlur={() => setContactFocused(false)}
+                  keyboardType={contactType === 'email' ? "email-address" : "phone-pad"}
+                  autoCapitalize="none"
+                />
+              </View>
+            </>
           ) : (
             <>
-              <Text style={{ textAlign: 'center', marginBottom: 15, color: '#64748b' }}>Code sent to {email}</Text>
+              <Text style={{ textAlign: 'center', marginBottom: 15, color: '#64748b' }}>Code sent to {maskContact(contact)}</Text>
               <View style={styles.otpContainer}>
                 {otp.map((digit, index) => (
                   <TextInput
@@ -258,12 +297,28 @@ const ForgotScreen: React.FC = () => {
                   <Ionicons name={showPassword ? "eye-outline" : "eye-off-outline"} size={20} color="#94a3b8" />
                 </TouchableOpacity>
               </View>
+
+              <View style={[styles.inputWrapper, confirmPasswordFocused && styles.inputFocused, { marginTop: 12 }]}>
+                <View style={styles.inputIconContainer}>
+                  <Ionicons name="lock-closed-outline" size={20} color={confirmPasswordFocused ? "#8B5CF6" : "#94a3b8"} />
+                </View>
+                <TextInput
+                  style={styles.input}
+                  placeholder="Confirm Password"
+                  placeholderTextColor="#94a3b8"
+                  value={confirmPassword}
+                  onChangeText={setConfirmPassword}
+                  onFocus={() => setConfirmPasswordFocused(true)}
+                  onBlur={() => setConfirmPasswordFocused(false)}
+                  secureTextEntry={!showPassword}
+                />
+              </View>
             </>
           )}
 
           <TouchableOpacity
             style={[styles.primaryButton, isLoading && styles.buttonDisabled]}
-            onPress={step === 'email' ? handleSendCode : handleResetPassword}
+            onPress={step === 'contact' ? handleSendCode : handleResetPassword}
             activeOpacity={0.9}
             disabled={isLoading}
           >
@@ -276,7 +331,7 @@ const ForgotScreen: React.FC = () => {
               {isLoading ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
-                <Text style={styles.primaryButtonText}>{step === 'email' ? "Send Code" : "Reset Password"}</Text>
+                <Text style={styles.primaryButtonText}>{step === 'contact' ? "Send Code" : "Reset Password"}</Text>
               )}
             </LinearGradient>
           </TouchableOpacity>
@@ -320,6 +375,11 @@ const styles = StyleSheet.create({
   headerSubtitle: { fontSize: 16, color: "#f3e8ff", marginTop: 4 },
   formContainer: { padding: 20, marginTop: 20 },
   formCard: { backgroundColor: "#fff", padding: 20, borderRadius: 20, elevation: 4 },
+  contactTypeRow: { flexDirection: "row", gap: 10, marginBottom: 4 },
+  contactTypeTab: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 10, borderRadius: 12, backgroundColor: "#f1f5f9" },
+  contactTypeTabActive: { backgroundColor: "#8B5CF6" },
+  contactTypeText: { fontSize: 15, color: "#64748b", fontWeight: "500" },
+  contactTypeTextActive: { color: "#fff" },
   inputWrapper: { flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: "#d1d5db", borderRadius: 12, paddingHorizontal: 10, marginBottom: 18 },
   inputFocused: { borderColor: "#8B5CF6" },
   inputIconContainer: { paddingRight: 8 },

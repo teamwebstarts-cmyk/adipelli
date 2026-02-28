@@ -217,6 +217,7 @@ import {
   X,
   QrCode,
   Receipt,
+  Mail,
 } from 'lucide-react-native';
 import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { styles } from './styles';
@@ -267,6 +268,27 @@ const SettingsScreen = () => {
   const [pushNotifications, setPushNotifications] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+  const [isUpdatingEmail, setIsUpdatingEmail] = useState(false);
+
+  // Change Email flow
+  const [showChangeEmailModal, setShowChangeEmailModal] = useState(false);
+  const [changeEmailStep, setChangeEmailStep] = useState<'email' | 'otp'>('email');
+  const [newEmailInput, setNewEmailInput] = useState('');
+  const [changeEmailOtp, setChangeEmailOtp] = useState(['', '', '', '', '', '']);
+  const [changeEmailError, setChangeEmailError] = useState('');
+  const [changeEmailCountdown, setChangeEmailCountdown] = useState(0);
+  const [isSendingChangeEmailOtp, setIsSendingChangeEmailOtp] = useState(false);
+  const [showChangeEmailConfirmModal, setShowChangeEmailConfirmModal] = useState(false);
+  const [pendingNewEmail, setPendingNewEmail] = useState('');
+  const [pendingOtp, setPendingOtp] = useState('');
+  const changeEmailOtpRefs = [
+    useRef<TextInput>(null),
+    useRef<TextInput>(null),
+    useRef<TextInput>(null),
+    useRef<TextInput>(null),
+    useRef<TextInput>(null),
+    useRef<TextInput>(null),
+  ];
 
   // Use smooth loader to prevent flickering
   const displayLoader = useSmoothLoader(authLoading, {
@@ -297,6 +319,13 @@ const SettingsScreen = () => {
       return () => clearTimeout(timer);
     }
   }, [countdown]);
+
+  React.useEffect(() => {
+    if (changeEmailCountdown > 0) {
+      const timer = setTimeout(() => setChangeEmailCountdown(changeEmailCountdown - 1), 1000);
+      return () => clearTimeout(timer);
+    }
+  }, [changeEmailCountdown]);
 
   // Show skeleton while auth is being checked (consistent with Dashboard/Inventory)
   if (displayLoader) {
@@ -646,6 +675,129 @@ const SettingsScreen = () => {
     setCountdown(0);
   };
 
+  // ----- Change Email flow -----
+  const handleOpenChangeEmail = () => {
+    setChangeEmailStep('email');
+    setNewEmailInput('');
+    setChangeEmailOtp(['', '', '', '', '', '']);
+    setChangeEmailError('');
+    setChangeEmailCountdown(0);
+    setShowChangeEmailModal(true);
+  };
+
+  const handleCloseChangeEmailModal = () => {
+    setShowChangeEmailModal(false);
+    setChangeEmailStep('email');
+    setNewEmailInput('');
+    setChangeEmailOtp(['', '', '', '', '', '']);
+    setChangeEmailError('');
+    setChangeEmailCountdown(0);
+  };
+
+  const handleSendChangeEmailOtp = async () => {
+    const email = newEmailInput.trim().toLowerCase();
+    if (!email) {
+      setChangeEmailError('Please enter your new email address');
+      return;
+    }
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      setChangeEmailError('Please enter a valid email address');
+      return;
+    }
+    if (user?.email && email === user.email.toLowerCase()) {
+      setChangeEmailError('New email must be different from your current email');
+      return;
+    }
+    setIsSendingChangeEmailOtp(true);
+    setChangeEmailError('');
+    try {
+      await userService.sendVerificationCode(email);
+      setChangeEmailStep('otp');
+      setChangeEmailCountdown(60);
+      setChangeEmailOtp(['', '', '', '', '', '']);
+      Alert.alert(
+        'Code sent',
+        `A verification code has been sent to ${email}. Please check your email.`,
+        [{ text: 'OK' }]
+      );
+    } catch (error: any) {
+      const msg =
+        error?.response?.data?.message ||
+        error?.message ||
+        'Failed to send verification code. Please try again.';
+      setChangeEmailError(msg);
+      Alert.alert('Error', msg);
+    } finally {
+      setIsSendingChangeEmailOtp(false);
+    }
+  };
+
+  const handleChangeEmailOtpChange = (index: number, value: string) => {
+    if (value && !/^\d+$/.test(value)) return;
+    const newOtp = [...changeEmailOtp];
+    newOtp[index] = value.slice(-1);
+    setChangeEmailOtp(newOtp);
+    setChangeEmailError('');
+    if (value && index < 5) changeEmailOtpRefs[index + 1].current?.focus();
+    if (newOtp.every((d) => d !== '') && index === 5) {
+      setPendingNewEmail(newEmailInput.trim().toLowerCase());
+      setPendingOtp(newOtp.join(''));
+      setShowChangeEmailModal(false);
+      setShowChangeEmailConfirmModal(true);
+    }
+  };
+
+  const handleChangeEmailOtpKeyPress = (index: number, key: string) => {
+    if (key === 'Backspace' && !changeEmailOtp[index] && index > 0) {
+      changeEmailOtpRefs[index - 1].current?.focus();
+    }
+  };
+
+  const handleChangeEmailVerify = () => {
+    const otpString = changeEmailOtp.join('');
+    if (otpString.length !== 6) {
+      setChangeEmailError('Please enter the complete 6-digit code');
+      return;
+    }
+    setPendingNewEmail(newEmailInput.trim().toLowerCase());
+    setPendingOtp(otpString);
+    setShowChangeEmailModal(false);
+    setShowChangeEmailConfirmModal(true);
+  };
+
+  const handleConfirmUpdateEmail = async () => {
+    if (!pendingNewEmail || !pendingOtp) return;
+    setIsUpdatingEmail(true);
+    try {
+      await userService.updateEmail(pendingNewEmail, pendingOtp);
+      setShowChangeEmailConfirmModal(false);
+      setPendingNewEmail('');
+      setPendingOtp('');
+      await refreshSession();
+      Alert.alert(
+        'Email updated',
+        `Your email has been updated to ${pendingNewEmail}.`,
+        [{ text: 'OK' }]
+      );
+    } catch (error: any) {
+      const msg =
+        error?.response?.data?.message ||
+        error?.message ||
+        'Failed to update email. Please try again.';
+      Alert.alert('Error', msg);
+    } finally {
+      setIsUpdatingEmail(false);
+    }
+  };
+
+  const handleCloseChangeEmailConfirmModal = () => {
+    setShowChangeEmailConfirmModal(false);
+    setPendingNewEmail('');
+    setPendingOtp('');
+    setChangeEmailOtp(['', '', '', '', '', '']);
+  };
+
   const SettingsSection = ({ title, children }: SettingsSectionProps) => (
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>{title}</Text>
@@ -828,10 +980,10 @@ const SettingsScreen = () => {
         {/* Account Actions */}
         <View style={styles.accountActionsSection}>
           <TouchableOpacity 
-            style={[styles.logoutButton, (isLoggingOut || isDeletingAccount) && styles.buttonDisabled]} 
+            style={[styles.logoutButton, (isLoggingOut || isDeletingAccount || isUpdatingEmail) && styles.buttonDisabled]} 
             activeOpacity={0.85}
             onPress={handleLogout}
-            disabled={isLoggingOut || isDeletingAccount}
+            disabled={isLoggingOut || isDeletingAccount || isUpdatingEmail}
           >
             <View style={styles.buttonIconContainer}>
               <LogOut size={isSmallScreen ? 18 : 20} color="#DC2626" strokeWidth={2.5} />
@@ -842,10 +994,24 @@ const SettingsScreen = () => {
           </TouchableOpacity>
 
           <TouchableOpacity 
-            style={[styles.deleteAccountButton, (isLoggingOut || isDeletingAccount) && styles.buttonDisabled]} 
+            style={[styles.changeEmailButton, (isLoggingOut || isDeletingAccount || isUpdatingEmail) && styles.buttonDisabled]} 
+            activeOpacity={0.85}
+            onPress={handleOpenChangeEmail}
+            disabled={isLoggingOut || isDeletingAccount || isUpdatingEmail}
+          >
+            <View style={styles.changeEmailButtonIconContainer}>
+              <Mail size={isSmallScreen ? 18 : 20} color="#7C3AED" strokeWidth={2.5} />
+            </View>
+            <Text style={styles.changeEmailText}>
+              {isUpdatingEmail ? 'Updating email...' : 'Change Email'}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity 
+            style={[styles.deleteAccountButton, (isLoggingOut || isDeletingAccount || isUpdatingEmail) && styles.buttonDisabled]} 
             activeOpacity={0.85}
             onPress={handleDeleteAccount}
-            disabled={isLoggingOut || isDeletingAccount}
+            disabled={isLoggingOut || isDeletingAccount || isUpdatingEmail}
           >
             <View style={styles.deleteButtonIconContainer}>
               <Trash2 size={isSmallScreen ? 18 : 20} color="#DC2626" strokeWidth={2.5} />
@@ -1007,6 +1173,182 @@ const SettingsScreen = () => {
             </View>
           </View>
         </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Change Email Modal (new email + OTP) */}
+      <Modal
+        visible={showChangeEmailModal}
+        transparent
+        animationType="fade"
+        onRequestClose={handleCloseChangeEmailModal}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalOverlay}
+        >
+          <View style={styles.modalContent}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+              <Text style={styles.modalTitle}>
+                {changeEmailStep === 'email' ? 'Change Email' : 'Verify New Email'}
+              </Text>
+              <TouchableOpacity onPress={handleCloseChangeEmailModal} style={{ padding: 4 }}>
+                <X size={24} color="#6B7280" strokeWidth={2} />
+              </TouchableOpacity>
+            </View>
+
+            {changeEmailStep === 'email' ? (
+              <>
+                <Text style={styles.modalMessage}>
+                  Enter your new email address. We'll send a verification code to confirm.
+                </Text>
+                <TextInput
+                  style={[styles.modalInput, { marginBottom: 12 }]}
+                  placeholder="New email address"
+                  placeholderTextColor="#9CA3AF"
+                  value={newEmailInput}
+                  onChangeText={(t) => { setNewEmailInput(t); setChangeEmailError(''); }}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+                {changeEmailError ? (
+                  <Text style={{ color: '#EF4444', fontSize: 14, marginBottom: 12 }}>{changeEmailError}</Text>
+                ) : null}
+                <View style={styles.modalButtons}>
+                  <TouchableOpacity
+                    style={[styles.modalButton, styles.modalButtonCancel]}
+                    onPress={handleCloseChangeEmailModal}
+                    disabled={isSendingChangeEmailOtp}
+                  >
+                    <Text style={styles.modalButtonCancelText}>Cancel</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.modalButton, styles.modalButtonConfirmChangeEmail]}
+                    onPress={handleSendChangeEmailOtp}
+                    disabled={isSendingChangeEmailOtp}
+                  >
+                    {isSendingChangeEmailOtp ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <Text style={styles.modalButtonConfirmText}>Send code</Text>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              </>
+            ) : (
+              <>
+                <Text style={styles.modalMessage}>
+                  We've sent a 6-digit code to{'\n'}
+                  <Text style={{ fontWeight: '700', color: '#1C1C1E' }}>{newEmailInput.trim()}</Text>
+                  {'\n\n'}Enter the code below.
+                </Text>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 20, gap: 8 }}>
+                  {changeEmailOtp.map((digit, index) => (
+                    <TextInput
+                      key={index}
+                      ref={changeEmailOtpRefs[index]}
+                      style={[
+                        {
+                          flex: 1,
+                          height: 56,
+                          borderWidth: 1.5,
+                          borderColor: changeEmailError ? '#EF4444' : digit ? '#7C3AED' : '#E5E7EB',
+                          borderRadius: 12,
+                          fontSize: 24,
+                          fontWeight: '700',
+                          textAlign: 'center',
+                          backgroundColor: '#F9FAFB',
+                          color: '#1C1C1E',
+                        },
+                      ]}
+                      value={digit}
+                      onChangeText={(v) => handleChangeEmailOtpChange(index, v)}
+                      onKeyPress={({ nativeEvent }) => handleChangeEmailOtpKeyPress(index, nativeEvent.key)}
+                      keyboardType="number-pad"
+                      maxLength={1}
+                      selectTextOnFocus
+                    />
+                  ))}
+                </View>
+                {changeEmailError ? (
+                  <Text style={{ color: '#EF4444', fontSize: 14, marginBottom: 16, textAlign: 'center' }}>
+                    {changeEmailError}
+                  </Text>
+                ) : null}
+                <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginBottom: 24 }}>
+                  <Text style={{ fontSize: 14, color: '#6B7280' }}>Didn't receive the code? </Text>
+                  <TouchableOpacity
+                    onPress={handleSendChangeEmailOtp}
+                    disabled={changeEmailCountdown > 0 || isSendingChangeEmailOtp}
+                    style={{ opacity: changeEmailCountdown > 0 || isSendingChangeEmailOtp ? 0.5 : 1 }}
+                  >
+                    <Text style={{ fontSize: 14, fontWeight: '600', color: '#7C3AED' }}>
+                      {changeEmailCountdown > 0 ? `Resend in ${changeEmailCountdown}s` : isSendingChangeEmailOtp ? 'Sending...' : 'Resend Code'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+                <View style={styles.modalButtons}>
+                  <TouchableOpacity
+                    style={[styles.modalButton, styles.modalButtonCancel]}
+                    onPress={handleCloseChangeEmailModal}
+                  >
+                    <Text style={styles.modalButtonCancelText}>Cancel</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[
+                      styles.modalButton,
+                      styles.modalButtonConfirmChangeEmail,
+                      (changeEmailOtp.some((d) => !d) && styles.modalButtonDisabled),
+                    ]}
+                    onPress={handleChangeEmailVerify}
+                    disabled={changeEmailOtp.some((d) => !d)}
+                  >
+                    <Text style={styles.modalButtonConfirmText}>Verify</Text>
+                  </TouchableOpacity>
+                </View>
+              </>
+            )}
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Confirm update email modal */}
+      <Modal
+        visible={showChangeEmailConfirmModal}
+        transparent
+        animationType="fade"
+        onRequestClose={handleCloseChangeEmailConfirmModal}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Update email?</Text>
+            <Text style={styles.modalMessage}>
+              Are you sure you want to update your email to{'\n'}
+              <Text style={{ fontWeight: '700', color: '#1C1C1E' }}>{pendingNewEmail}</Text>
+              ?
+            </Text>
+            <View style={styles.modalButtons}>
+              <TouchableOpacity
+                style={[styles.modalButton, styles.modalButtonCancel]}
+                onPress={handleCloseChangeEmailConfirmModal}
+                disabled={isUpdatingEmail}
+              >
+                <Text style={styles.modalButtonCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalButton, styles.modalButtonConfirmChangeEmail]}
+                onPress={handleConfirmUpdateEmail}
+                disabled={isUpdatingEmail}
+              >
+                {isUpdatingEmail ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.modalButtonConfirmText}>Update</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
       </Modal>
     </View>
   );

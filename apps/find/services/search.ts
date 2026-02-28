@@ -45,6 +45,8 @@ export type StationSuggestion = {
   status?: string;
   categories?: string[];
   image?: string;
+  /** Gas station fuel price (e.g. per liter). When set, shown on store cards instead of distance. */
+  gasStationPrice?: number;
 };
 
 export type SuggestResponse = {

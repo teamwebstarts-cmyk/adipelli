@@ -43,4 +43,8 @@ export class User {
     return await apiWithoutAuth.post(`${this.mountPath}/verify-email`, { email, otp });
   }
 
+  /** Update authenticated user's email. OTP must have been sent to the new email (e.g. via sendVerificationCode). */
+  async updateEmail(newEmail: string, otp: string): Promise<{ message: string; email: string }> {
+    return await apiWithAuth.post(`${this.mountPath}/update-email`, { newEmail: newEmail.trim().toLowerCase(), otp }) as { message: string; email: string };
+  }
 }

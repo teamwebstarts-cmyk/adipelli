@@ -26,6 +26,10 @@ class ProductService {
         return this.mfind(query);
     }
 
+    async count(query: any = {}): Promise<{ count: number }> {
+        return apiWithAuth.get(`${this.mountPath}/count`, { params: query }) as Promise<{ count: number }>;
+    }
+
     async get(id: string): Promise<IProduct | null> {
         return this.mget(id);
     }
@@ -60,8 +64,8 @@ class ProductService {
         return apiWithAuth.put(`${this.mountPath}/${id}/verify`, {});
     }
 
-    async findPending(): Promise<IProduct[]> {
-        return apiWithAuth.get(`${this.mountPath}/pending`);
+    async findPending(query?: { search?: string }): Promise<IProduct[]> {
+        return apiWithAuth.get(`${this.mountPath}/pending`, { params: query }) as Promise<IProduct[]>;
     }
 }
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Edit, Trash2, Search } from 'lucide-react';
 import { campaignService } from '../../services/campaign';
@@ -36,22 +36,38 @@ const CampaignList: React.FC = () => {
     const [pageSize, setPageSize] = useState(10);
     const [currentPage, setCurrentPage] = useState(1);
 
-    const fetchCampaigns = async () => {
+    const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
+
+    useEffect(() => {
+        if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+        searchDebounceRef.current = setTimeout(() => {
+            setDebouncedSearchTerm(searchTerm);
+            setCurrentPage(1);
+        }, 300);
+        return () => { if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current); };
+    }, [searchTerm]);
+
+    const fetchCampaigns = useCallback(async () => {
         try {
             setLoading(true);
-            const data = await campaignService.getAll();
+            const filters: any = {};
+            if (statusFilter !== 'ALL') filters.status = statusFilter;
+            if (debouncedSearchTerm.trim()) filters.name = debouncedSearchTerm.trim();
+            const data = await campaignService.getAll(filters);
             setCampaigns(data);
         } catch (error) {
             toast.error('Failed to load campaigns');
             console.error(error);
+            setCampaigns([]);
         } finally {
             setLoading(false);
         }
-    };
+    }, [statusFilter, debouncedSearchTerm]);
 
     useEffect(() => {
         fetchCampaigns();
-    }, []);
+    }, [fetchCampaigns]);
 
     const handleDelete = async (id: string, e: React.MouseEvent) => {
         e.stopPropagation(); // Prevent row click
@@ -73,13 +89,9 @@ const CampaignList: React.FC = () => {
         setSortConfig({ key, direction });
     };
 
-    // Derived State
+    // Derived State (search and status applied server-side; only sort client-side)
     const processedCampaigns = useMemo(() => {
-        let data = campaigns.filter(c => {
-            const matchesSearch = c.name.toLowerCase().includes(searchTerm.toLowerCase());
-            const matchesStatus = statusFilter === 'ALL' || c.status === statusFilter;
-            return matchesSearch && matchesStatus;
-        });
+        let data = [...campaigns];
 
         if (sortConfig) {
             data = [...data].sort((a, b) => {

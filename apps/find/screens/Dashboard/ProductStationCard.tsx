@@ -1,6 +1,6 @@
 import React from "react";
 import { View, Text, TouchableOpacity, StyleSheet, Image } from "react-native";
-import { MapPin, Clock, Star, Info, Navigation } from "lucide-react-native";
+import { MapPin, Clock, Star, Info, Navigation, Fuel } from "lucide-react-native";
 import { useNavigation } from "@react-navigation/native";
 import { serverBaseUrl, resolveImageUrl, calculateStockStatus } from "../../services/utils";
 
@@ -81,14 +81,17 @@ export const ProductStationCard = ({
                 </View>
 
                 <View style={styles.productStationMetrics}>
-                    <View style={styles.metricItem}>
-                        <MapPin color="#8B5CF6" size={14} strokeWidth={2.5} />
-                        <Text style={styles.metricItemText}>
-                            {station.distance ?? "—"}
-                        </Text>
-                    </View>
-
-                    <View style={styles.metricDivider} />
+                    {station.gasStationPrice != null && !isNaN(Number(station.gasStationPrice)) ? (
+                      <>
+                        <View style={styles.metricItem}>
+                          <Fuel color="#8B5CF6" size={14} strokeWidth={2.5} />
+                          <Text style={styles.metricItemText}>
+                            ${Number(station.gasStationPrice).toFixed(2)}
+                          </Text>
+                        </View>
+                        <View style={styles.metricDivider} />
+                      </>
+                    ) : null}
 
                     <View style={styles.metricItem}>
                         <Clock color="#06B6D4" size={14} strokeWidth={2.5} />

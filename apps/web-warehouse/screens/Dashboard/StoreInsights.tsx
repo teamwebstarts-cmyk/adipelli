@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { storeService } from '../../services/store';
 import type { IStore } from '@adipeli/shared-types/src/store';
@@ -11,31 +11,36 @@ const StoreInsights: React.FC = () => {
     const navigate = useNavigate();
     const [stores, setStores] = useState<IStore[]>([]);
     const [loading, setLoading] = useState(true);
-    
-    // Filters & Pagination
     const [searchTerm, setSearchTerm] = useState("");
+    const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
     const [categoryFilter, setCategoryFilter] = useState("ALL");
     const [currentPage, setCurrentPage] = useState(1);
-    const [pageSize, setPageSize] = useState(10); // List view typically shows fewer items per page scan
+    const [pageSize, setPageSize] = useState(10);
+    const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     useEffect(() => {
-        loadStores();
-    }, []);
+        if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+        searchDebounceRef.current = setTimeout(() => {
+            setDebouncedSearchTerm(searchTerm);
+            setCurrentPage(1);
+        }, 300);
+        return () => { if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current); };
+    }, [searchTerm]);
 
-    const loadStores = async () => {
+    useEffect(() => {
         setLoading(true);
-        try {
-            const data = await storeService.getStores();
-            console.log("Store Insights Data from API:", data);
-            setStores(Array.isArray(data) ? data : []);
-        } catch (error) {
-            console.error("Failed to load stores", error);
-        } finally {
-            setLoading(false);
-        }
-    };
+        const filters: { search?: string; category?: string } = {};
+        if (debouncedSearchTerm.trim()) filters.search = debouncedSearchTerm.trim();
+        if (categoryFilter !== 'ALL') filters.category = categoryFilter;
+        storeService.getStores(filters)
+            .then((data) => setStores(Array.isArray(data) ? data : []))
+            .catch((err) => {
+                console.error("Failed to load stores", err);
+                setStores([]);
+            })
+            .finally(() => setLoading(false));
+    }, [debouncedSearchTerm, categoryFilter]);
 
-    // Extract unique categories for filter
     const categoryOptions = useMemo(() => {
         const uniqueCategories = Array.from(new Set(stores.map(s => s.category || 'General').filter(Boolean)));
         return [
@@ -44,19 +49,7 @@ const StoreInsights: React.FC = () => {
         ];
     }, [stores]);
 
-    // Client-side filtering
-    const filteredStores = useMemo(() => {
-        return stores.filter(store => {
-            const city = (store.location?.city || store.location?.address)?.toLowerCase() || '';
-            const matchesSearch = store.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                city.includes(searchTerm.toLowerCase()) ||
-                store.location?.zip?.includes(searchTerm);
-            
-            const matchesCategory = categoryFilter === 'ALL' || (store.category || 'General') === categoryFilter;
-
-            return matchesSearch && matchesCategory;
-        });
-    }, [stores, searchTerm, categoryFilter]);
+    const filteredStores = stores;
 
     // Pagination
     const paginatedStores = useMemo(() => {

@@ -3,6 +3,7 @@ import { NavigationContainer, NavigationContainerRef } from "@react-navigation/n
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useEffect, useRef, useState } from "react";
 import { View, Text } from "react-native";
+import Constants from "expo-constants";
 
 import Onboarding from "./screens/Onboarding";
 import AppTabs from "./AppTabs";
@@ -174,6 +175,16 @@ export default function App() {
         console.warn("Error cleaning up push notifications:", error);
       }
     };
+  }, []);
+
+  // Initialize Google Mobile Ads SDK once on app startup (skip in Expo Go; native module not available)
+  useEffect(() => {
+    if (Constants.appOwnership === "expo") return;
+    import("react-native-google-mobile-ads")
+      .then((mod) => mod.default().initialize())
+      .catch((err) => {
+        console.warn("Failed to initialize Google Mobile Ads SDK", err);
+      });
   }, []);
 
   // Wait for auth check to complete before rendering navigation

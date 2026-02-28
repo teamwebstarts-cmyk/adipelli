@@ -4,12 +4,11 @@ import type { IStore } from "@adipeli/shared-types/src/store";
 export class StoreService {
     constructor(private readonly mountPath: string = "/stores") { }
 
-    async getStores(filters: { name?: string; pincode?: string } = {}): Promise<IStore[]> {
+    async getStores(filters: { name?: string; search?: string; category?: string } = {}): Promise<IStore[]> {
         const params: any = {};
         if (filters.name) params.name = filters.name;
-        // Pincode filter isn't directly supported by find endpoint in store controller, 
-        // but let's assume valid filters for now or extended later.
-
+        if (filters.search) params.search = filters.search;
+        if (filters.category) params.category = filters.category;
         return await apiWithAuth.get(`${this.mountPath}`, { params });
     }
 

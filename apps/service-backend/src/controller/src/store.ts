@@ -187,15 +187,32 @@ const add = async (req: Request) => {
 
 const find = async (req: Request) => {
   const Store = (req as any).models.store;
-  const { ownerId, name, category, verified, status } = req.query;
+  const { ownerId, name, category, verified, status, search } = req.query;
   const filter: any = {};
   if (ownerId) filter.ownerId = ownerId;
   if (name) filter.name = { $regex: new RegExp(name as string, 'i') };
-  if (category) {
-    filter.$or = [
-      { category },
-      { categories: category },
+  const searchTerm = search && typeof search === 'string' ? (search as string).trim() : '';
+  const hasSearch = searchTerm.length > 0;
+  const hasCategory = Boolean(category);
+  if (hasSearch) {
+    const regex = new RegExp(searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    const searchOr = [
+      { name: regex },
+      { 'location.address': regex },
+      { 'location.city': regex },
+      { 'location.zip': regex },
     ];
+    if (hasCategory) {
+      filter.$and = filter.$and || [];
+      filter.$and.push({ $or: searchOr });
+    } else {
+      filter.$or = searchOr;
+    }
+  }
+  if (hasCategory) {
+    const catOr = [{ category }, { categories: category }];
+    if (filter.$and) filter.$and.push({ $or: catOr });
+    else filter.$or = catOr;
   }
   if (verified !== undefined) filter.verified = verified === "true";
   if (status) filter.status = status;

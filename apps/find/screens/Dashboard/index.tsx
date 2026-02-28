@@ -14,6 +14,7 @@ import {
   DeviceEventEmitter,
   RefreshControl,
 } from "react-native";
+import Constants from "expo-constants";
 
 const { width } = Dimensions.get("window");
 import { LinearGradient } from "expo-linear-gradient";
@@ -44,6 +45,7 @@ import {
   Map, // For View on Map
   Store, // For empty state
   FilterX, // For filtered empty state
+  Fuel, // Gas station price
 } from "lucide-react-native";
 import { useNavigation } from "@react-navigation/native";
 import * as Location from "expo-location";
@@ -65,6 +67,56 @@ if (
 }
 
 // AD_BANNERS removed, fetched dynamically
+
+// Google AdMob banner unit IDs (Android & iOS). Falls back to hard-coded values if env is not set.
+const ANDROID_BANNER_AD_UNIT_ID =
+  (typeof process !== "undefined" &&
+    process.env?.EXPO_PUBLIC_ADMOB_ANDROID_BANNER_UNIT_ID) ||
+  "ca-app-pub-2475311890585694/9463609080";
+
+const IOS_BANNER_AD_UNIT_ID =
+  (typeof process !== "undefined" &&
+    process.env?.EXPO_PUBLIC_ADMOB_IOS_BANNER_UNIT_ID) ||
+  "ca-app-pub-2475311890585694/3374152965";
+
+const BANNER_AD_UNIT_ID =
+  Platform.OS === "ios" ? IOS_BANNER_AD_UNIT_ID : ANDROID_BANNER_AD_UNIT_ID;
+
+/** Renders AdMob banner only in dev/production builds; skips in Expo Go (no native module). */
+function AdMobBannerSlot() {
+  const [AdContent, setAdContent] = useState<React.ReactNode>(null);
+
+  useEffect(() => {
+    if (Constants.appOwnership === "expo") return;
+    import("react-native-google-mobile-ads")
+      .then((mod) => {
+        const { BannerAd, BannerAdSize } = mod;
+        setAdContent(
+          <BannerAd
+            unitId={BANNER_AD_UNIT_ID}
+            size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
+            requestOptions={{ requestNonPersonalizedAdsOnly: true }}
+          />
+        );
+      })
+      .catch((err) => {
+        console.warn("AdMob banner load failed", err);
+      });
+  }, []);
+
+  if (!AdContent) return null;
+  return (
+    <View
+      style={{
+        alignItems: "center",
+        paddingVertical: 8,
+        backgroundColor: "#FFFFFF",
+      }}
+    >
+      {AdContent}
+    </View>
+  );
+}
 
 // Map API icon strings to components
 const ICON_MAP: Record<string, any> = {
@@ -338,7 +390,8 @@ export default function CustomerHomeScreen() {
             status: s.status,
             categoryId: (s as any).categoryId || s.category,
             categories: s.categories || [],
-            image: (Array.isArray((s as any).photos) && (s as any).photos.length > 0 ? (s as any).photos[0] : ((s as any).imageUrl || (s as any).image))
+            image: (Array.isArray((s as any).photos) && (s as any).photos.length > 0 ? (s as any).photos[0] : ((s as any).imageUrl || (s as any).image)),
+            gasStationPrice: (s as any).effectiveGasStationPrice ?? (s as any).gasStationPrice,
           }));
           setStations(mapped);
         } catch (err: any) {
@@ -1035,20 +1088,22 @@ export default function CustomerHomeScreen() {
           </View>
         </View>
 
-        {/* Bottom Metrics Section */}
+        {/* Bottom Metrics Section: Gas price (when available), Duration, Rating; if no gas price show only Duration & Rating */}
         <View style={styles.metricsContainer}>
-          {/* Distance Column */}
-          <View style={styles.metricCol}>
-            <View style={styles.metricIconBoxDistance}>
-              <MapPin size={16} color="#7C3AED" />
-            </View>
-            <View>
-              <Text style={styles.metricValue}>{station.distance || "-"}</Text>
-              <Text style={styles.metricLabel}>Distance</Text>
-            </View>
-          </View>
-
-          <View style={styles.vertLine} />
+          {station.gasStationPrice != null && !isNaN(Number(station.gasStationPrice)) ? (
+            <>
+              <View style={styles.metricCol}>
+                <View style={styles.metricIconBoxDistance}>
+                  <Fuel size={16} color="#7C3AED" />
+                </View>
+                <View>
+                  <Text style={styles.metricValue}>${Number(station.gasStationPrice).toFixed(2)}</Text>
+                  <Text style={styles.metricLabel}>Gas price</Text>
+                </View>
+              </View>
+              <View style={styles.vertLine} />
+            </>
+          ) : null}
 
           {/* Duration Column */}
           <View style={styles.metricCol}>
@@ -1195,7 +1250,8 @@ export default function CustomerHomeScreen() {
                     status: s.status,
                     categoryId: (s as any).categoryId || s.category,
                     categories: s.categories || [],
-                    image: (Array.isArray((s as any).photos) && (s as any).photos.length > 0 ? (s as any).photos[0] : ((s as any).imageUrl || (s as any).image))
+                    image: (Array.isArray((s as any).photos) && (s as any).photos.length > 0 ? (s as any).photos[0] : ((s as any).imageUrl || (s as any).image)),
+                    gasStationPrice: (s as any).effectiveGasStationPrice ?? (s as any).gasStationPrice,
                   }));
                   setStations(mapped);
                 } catch (err) {
@@ -1367,13 +1423,14 @@ export default function CustomerHomeScreen() {
         </View>
       </ScrollView>
 
+      {/* Google AdMob Banner at bottom (only in dev/prod builds; hidden in Expo Go) */}
+      <AdMobBannerSlot />
+
       <LocationModal
         isVisible={showLocationModal}
         onClose={() => setShowLocationModal(false)}
         onSelect={handleLocationSelect}
       />
-
-
     </View>
   );
 }

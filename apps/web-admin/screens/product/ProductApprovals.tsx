@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { Pagination } from '../../components/common/Pagination';
 import SectionHeader from '../../components/Header/SectionHeader';
 import { Card } from '../../components/common/Card';
@@ -18,32 +18,42 @@ const ProductApprovals: React.FC = () => {
     const [products, setProducts] = useState<IProduct[]>([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
+    const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
     const [selectedProduct, setSelectedProduct] = useState<IProduct | null>(null);
     const [pageSize, setPageSize] = useState(10);
     const [currentPage, setCurrentPage] = useState(1);
     const [activeImageIndex, setActiveImageIndex] = useState(0);
+    const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     useEffect(() => {
+        if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+        searchDebounceRef.current = setTimeout(() => {
+            setDebouncedSearchTerm(searchTerm);
+            setCurrentPage(1);
+        }, 300);
+        return () => { if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current); };
+    }, [searchTerm]);
+
+    useEffect(() => {
+        const fetchPendingProducts = async () => {
+            try {
+                setLoading(true);
+                const data = await productService.findPending(
+                    debouncedSearchTerm.trim() ? { search: debouncedSearchTerm.trim() } : undefined
+                );
+                setProducts(data);
+            } catch (error) {
+                console.error("Failed to fetch pending products", error);
+                toast.error("Failed to fetch pending products");
+                setProducts([]);
+            } finally {
+                setLoading(false);
+            }
+        };
         fetchPendingProducts();
-    }, []);
+    }, [debouncedSearchTerm]);
 
-    const fetchPendingProducts = async () => {
-        try {
-            setLoading(true);
-            const data = await productService.findPending();
-            setProducts(data);
-        } catch (error) {
-            console.error("Failed to fetch pending products", error);
-            toast.error("Failed to fetch pending products");
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const filteredProducts = useMemo(() => {
-        return products.filter(p => p.name.toLowerCase().includes(searchTerm.toLowerCase()));
-    }, [products, searchTerm]);
-
+    const filteredProducts = products;
     const paginated = useMemo(() => {
         const start = (currentPage - 1) * pageSize;
         return filteredProducts.slice(start, start + pageSize);

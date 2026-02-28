@@ -20,6 +20,23 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const isSmallScreen = SCREEN_WIDTH < 375;
 
+const maskPhone = (phone: string) => {
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length < 4) return 'xxxx';
+  const last4 = digits.slice(-4);
+  return 'x'.repeat(digits.length - 4) + last4;
+};
+
+const maskEmail = (email: string) => {
+  const at = email.indexOf('@');
+  if (at === -1) return 'xxxxxx@...';
+  const local = email.slice(0, at);
+  const domain = email.slice(at);
+  const visible = local.length <= 4 ? '' : local.slice(-4);
+  const masked = 'x'.repeat(Math.max(0, local.length - 4)) + visible;
+  return (masked || 'xxxx') + domain;
+};
+
 interface RedemptionData {
   _id: string;
   uniqueCode: string;
@@ -27,7 +44,8 @@ interface RedemptionData {
   userId: {
     _id: string;
     name: string;
-    email: string;
+    email?: string;
+    phone?: string;
   };
   couponId: {
     _id: string;
@@ -265,7 +283,12 @@ const CouponScannerScreen = () => {
                   <View style={styles.customerInfo}>
                     <Text style={styles.sectionTitle}>Customer Details</Text>
                     <Text style={styles.customerName}>{redemptionData.userId.name}</Text>
-                    <Text style={styles.customerEmail}>{redemptionData.userId.email}</Text>
+                    {redemptionData.userId.email && (
+                      <Text style={styles.customerEmail}>{maskEmail(redemptionData.userId.email)}</Text>
+                    )}
+                    {!redemptionData.userId.email && redemptionData.userId.phone && (
+                      <Text style={styles.customerEmail}>{maskPhone(redemptionData.userId.phone)}</Text>
+                    )}
                   </View>
 
                   {/* Coupon Info */}

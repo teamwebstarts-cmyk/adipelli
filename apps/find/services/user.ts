@@ -78,11 +78,27 @@ export class User {
     }
   }
 
-  async resetPassword(data: { email: string; otp: string; newPassword: string }): Promise<{ message: string }> {
+  /** Send OTP for forgot password. Use type 'email' or 'phone' and pass the value in contact. */
+  async sendForgotPasswordCode(contact: string, type: 'email' | 'phone'): Promise<{ message: string; email?: string; phone?: string; expiresIn: number }> {
+    const payload = type === 'email' ? { email: contact } : { phone: contact };
+    return await apiWithoutAuth.post(`${this.mountPath}/send-forgot-password-code`, payload);
+  }
+
+  async resetPassword(data: { email?: string; phone?: string; otp: string; newPassword: string }): Promise<{ message: string }> {
     return await apiWithoutAuth.post(`${this.mountPath}/reset-password`, data);
   }
 
   async deleteAccount(id: string): Promise<{ message: string; deleted: any }> {
     return await apiWithAuth.delete(`${this.mountPath}/${id}`) as { message: string; deleted: any };
+  }
+
+  /** Update authenticated user's email (OTP must be verified for newEmail first). */
+  async updateEmail(newEmail: string, otp: string): Promise<{ message: string; email: string }> {
+    return await apiWithAuth.post(`${this.mountPath}/update-email`, { newEmail, otp }) as { message: string; email: string };
+  }
+
+  /** Update authenticated user's phone (OTP must be verified for newPhone first). */
+  async updatePhone(newPhone: string, otp: string): Promise<{ message: string; phone: string }> {
+    return await apiWithAuth.post(`${this.mountPath}/update-phone`, { newPhone, otp }) as { message: string; phone: string };
   }
 }

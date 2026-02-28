@@ -15,6 +15,7 @@ import ResetPassword from "./screens/Auth/ResetPassword";
 import CouponScannerScreen from "./screens/CouponScanner";
 import CouponRedemptionsScreen from "./screens/CouponRedemptions";
 import { SessionProvider, useSession } from "./contexts/SessionContext";
+import { AuthProvider } from "./contexts/AuthContext";
 import { FeedbackProvider } from "./components/FeedbackSystem";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { AppSkeleton } from "./components/SkeletonLoader";
@@ -213,7 +214,8 @@ function AppContent() {
         setIsNavigationReady(true);
       }}
     >
-      <FeedbackProvider>
+      <AuthProvider>
+        <FeedbackProvider>
         <Stack.Navigator
           screenOptions={{ 
             headerShown: false,
@@ -251,6 +253,7 @@ function AppContent() {
           <Stack.Screen name="CouponRedemptions" component={CouponRedemptionsScreen} />
         </Stack.Navigator>
       </FeedbackProvider>
+      </AuthProvider>
     </NavigationContainer>
   );
 }

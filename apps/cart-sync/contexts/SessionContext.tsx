@@ -33,12 +33,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (showLoading && !hasInitializedRef.current) {
         setIsCheckingSession(true);
       }
-      
-      // Add a small delay to ensure smooth transition (prevents flash) - only on initial load
-      if (showLoading && !hasInitializedRef.current) {
-        await new Promise(resolve => setTimeout(resolve, 100));
-      }
-      
+
       // Use cached result if available to prevent excessive API calls
       const hasActiveSession = await session.hasActiveSession(false);
       
@@ -105,7 +100,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         }
         isCheckingRef.current = false;
         hasInitializedRef.current = true; // Mark as initialized after first check
-      }, hasInitializedRef.current ? 0 : 150); // No delay if already initialized
+      }, 0);
     }
   }, []);
 

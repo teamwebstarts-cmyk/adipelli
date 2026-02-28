@@ -49,6 +49,7 @@ import { inventoryService, productService, uploadService, categoryService } from
 import { IInventory, InventoryStatus } from '@adipeli/shared-types/src/inventory';
 import { IProduct } from '@adipeli/shared-types/src/product';
 import { useAuth } from '../../hooks/useAuth';
+import { prefetchCache } from '../../utils/prefetchCache';
 import { InlineSkeleton, InventorySkeleton, Skeleton } from '../../components/SkeletonLoader';
 import { useSmoothLoader } from '../../hooks/useSmoothLoader';
 import { pickImage, validateFileSize } from '../../utils/imagePickerHelper';
@@ -528,9 +529,14 @@ const InventoryManagement = () => {
     }
     prevStoreIdRef.current = store?._id || null;
 
-    // Fetch data immediately when store is available (no delay to prevent blank screen)
     if (store?._id && !authLoading && !hasFetchedInventoryRef.current) {
-      fetchInventory(false); // Fetch immediately, loading state handled in fetchInventory
+      const cached = prefetchCache.getInventory(store._id);
+      if (cached) {
+        setInventoryItems([cached]);
+        hasFetchedInventoryRef.current = true;
+        setIsInitialLoading(false);
+      }
+      fetchInventory(false);
     }
 
     // Cleanup function

@@ -10,6 +10,7 @@ import { ICart, ICartItem, CartItemStatus } from '@adipeli/shared-types/src/cart
 import { InventoryStatus } from '@adipeli/shared-types/src/inventory'; // Import Inventory types
 import { IPurchaseItem, PaymentType, PurchaseStatus } from '@adipeli/shared-types/src/purchase';
 import { useAuth } from '../../hooks/useAuth';
+import { prefetchCache } from '../../utils/prefetchCache';
 import { CartSkeleton, InlineSkeleton } from '../../components/SkeletonLoader';
 import { useSmoothLoader } from '../../hooks/useSmoothLoader';
 import { useFeedback } from '../../components/FeedbackSystem';
@@ -503,36 +504,30 @@ const SelfCartSystem = () => {
     }
   }, []);
 
-  // Fetch products on mount - only once
+  // Fetch products on mount - use prefetch if available for instant display, then refresh in background
   React.useEffect(() => {
-    // Only fetch if not already loaded and auth is ready
     if (!authLoading && user?._id && store?._id) {
-      // Check if we should load - either not loaded yet, or initial load failed
+      const cached = prefetchCache.getCartProducts(store._id, user._id);
+      if (cached && cached.products.length > 0) {
+        setAllProducts(cached.products);
+        setTotalProductsCount(cached.totalCount);
+        setCategories(Array.from(new Set(cached.products.map((p: any) => p.category).filter(Boolean))).sort());
+        loadedProductsCountRef.current = cached.products.length;
+        setItemsToShow(20);
+      }
+
       const shouldLoad = !hasInitialLoadRef.current && !isFetchingProductsRef.current;
-      
       if (shouldLoad) {
-        // Don't set hasInitialLoadRef here - set it AFTER products are loaded
         isFetchingProductsRef.current = false;
         isFetchingCountRef.current = false;
-        
-        console.log('[Cart] Initial load triggered from useEffect', { 
-          authLoading, 
-          hasUser: !!user?._id, 
-          hasStore: !!store?._id,
-          currentProducts: allProducts.length 
-        });
-        
-        // Load immediately without delay for better UX
         fetchProductsCount();
         fetchAllProducts(false, false);
       } else if (allProducts.length > 0 && !hasInitialLoadRef.current) {
-        // If products are already loaded (e.g., from cache), mark as loaded
         hasInitialLoadRef.current = true;
-        console.log('[Cart] Products already loaded, skipping initial fetch');
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading, user?._id, store?._id]); // Only depend on auth state, not products
+  }, [authLoading, user?._id, store?._id]);
 
   // Storage key for cart persistence (per user/store combination)
   const getCartStorageKey = useCallback(() => {
@@ -741,13 +736,17 @@ const SelfCartSystem = () => {
 
   // Load cart from storage when component mounts or when user/store becomes available
   useEffect(() => {
-    // UI loads first, then load cart asynchronously
     if (user?._id && store?._id && !authLoading) {
+      const cached = prefetchCache.getCart(store._id, user._id);
+      if (cached) {
+        setCartItems(cached.mappedItems);
+        updateCurrentCartId(cached.cartId);
+      }
       requestAnimationFrame(() => {
         loadCartFromStorage();
       });
     }
-  }, [user?._id, store?._id, loadCartFromStorage, authLoading]);
+  }, [user?._id, store?._id, loadCartFromStorage, authLoading, updateCurrentCartId]);
 
   // Listen for app state changes to refresh cart count when app comes to foreground
   const lastAppStateRef = useRef<AppStateStatus>(AppState.currentState);

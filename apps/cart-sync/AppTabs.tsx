@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from "react";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { useAuth } from "./hooks/useAuth";
+import { runPrefetch } from "./utils/prefetch";
 
 import HomeScreen from "./screens/Dashboard";
 import InventoryScreen from "./screens/Inventory";
@@ -16,22 +17,26 @@ import StoreSetupWizard from "./screens/StoreSetup";
 const Tab = createBottomTabNavigator();
 
 export default function AppTabs() {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, store } = useAuth();
   const navigation = useNavigation();
   const route = useRoute();
   const hasNavigatedRef = useRef(false);
+  const hasPrefetchedRef = useRef(false);
+
+  // Prefetch Cart + Inventory as soon as auth is ready (data ready before user navigates)
+  useEffect(() => {
+    if (isLoading || !user?._id || !store?._id || hasPrefetchedRef.current) return;
+    hasPrefetchedRef.current = true;
+    runPrefetch(store._id, user._id);
+  }, [isLoading, user?._id, store?._id]);
 
   // Get the screen param from parent navigator
   const screenParam = (route.params as any)?.screen;
 
   // Navigate to the correct screen based on params or user role
-  // Store managers have same tab access as owner; both start at home (dashboard)
   useEffect(() => {
-    // Wait for user data to be loaded before navigating
     if (!isLoading && user && user._id && !hasNavigatedRef.current) {
       const targetScreen = screenParam || "home";
-      
-      // Small delay to ensure navigator is ready
       const timer = setTimeout(() => {
         try {
           if (targetScreen && (navigation as any).navigate) {
@@ -40,10 +45,9 @@ export default function AppTabs() {
           }
         } catch (err: any) {
           console.log('[AppTabs] Navigation to', targetScreen, 'failed:', err?.message);
-          hasNavigatedRef.current = true; // Mark as done to prevent retries
+          hasNavigatedRef.current = true;
         }
-      }, 200);
-      
+      }, 50);
       return () => clearTimeout(timer);
     }
   }, [isLoading, user, navigation, screenParam]);

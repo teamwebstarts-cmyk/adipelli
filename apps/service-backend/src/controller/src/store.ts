@@ -636,6 +636,14 @@ export const getNearestStores = async (req: Request) => {
   // Sort by Distance
   enriched.sort((a: any, b: any) => (a._distanceMeters ?? Infinity) - (b._distanceMeters ?? Infinity));
 
+  // Attach effective gas station price (user-reported / consensus) so dashboard shows updated "inside" price
+  for (const s of enriched) {
+    if (isGasStation(s)) {
+      const effective = await computeEffectiveGasStationPrice(req, s._id.toString(), s.gasStationPrice);
+      if (effective != null) (s as any).effectiveGasStationPrice = effective;
+    }
+  }
+
   return enriched;
 };
 
@@ -775,6 +783,14 @@ const getPopularStores = async (req: Request) => {
     s._durationText = `${Math.ceil(dist / 500)} min`; // Rough estimate
     return s;
   });
+
+  // Attach effective gas station price so any list view shows updated "inside" price
+  for (const s of enriched) {
+    if (isGasStation(s)) {
+      const effective = await computeEffectiveGasStationPrice(req, s._id.toString(), s.gasStationPrice);
+      if (effective != null) (s as any).effectiveGasStationPrice = effective;
+    }
+  }
 
   return enriched;
 };

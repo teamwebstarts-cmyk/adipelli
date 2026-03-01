@@ -681,7 +681,7 @@ const StationProfile: React.FC = () => {
                     <Text style={styles.gasPriceLabel}>Fuel price:</Text>
                     <Text style={styles.gasPriceValue}>
                       {displayPrice != null && Number.isFinite(Number(displayPrice))
-                        ? `₹${Number(displayPrice)}`
+                        ? `$${Number(displayPrice)}`
                         : "—"}
                     </Text>
                     <TouchableOpacity

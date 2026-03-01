@@ -47,7 +47,7 @@ import {
   FilterX, // For filtered empty state
   Fuel, // Gas station price
 } from "lucide-react-native";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import * as Location from "expo-location";
 import { styles } from "./styles";
 import { LocationModal } from "./LocationModal";
@@ -339,6 +339,14 @@ export default function CustomerHomeScreen() {
   const fetchingStationsRef = useRef(false);
   const lastCoordinatesRef = useRef<string | null>(null);
   const fetchTimeoutRef = useRef<any | null>(null);
+  const [refreshStationsOnFocus, setRefreshStationsOnFocus] = useState(0);
+
+  // Refetch stations when screen gains focus (e.g. returning from station profile after updating gas price)
+  useFocusEffect(
+    React.useCallback(() => {
+      if (coordinates) setRefreshStationsOnFocus((r) => r + 1);
+    }, [coordinates?.lat, coordinates?.lng])
+  );
 
   useEffect(() => {
     if (!coordinates) return;
@@ -351,15 +359,15 @@ export default function CustomerHomeScreen() {
     // Create a stable key from coordinates to prevent unnecessary re-fetches
     const coordKey = `${coordinates.lat.toFixed(6)}_${coordinates.lng.toFixed(6)}`;
 
-    // Skip if already fetching or same coordinates
-    if (fetchingStationsRef.current || lastCoordinatesRef.current === coordKey) {
+    // Skip if already fetching, or same coordinates and this is not a focus-triggered refresh
+    if (fetchingStationsRef.current || (lastCoordinatesRef.current === coordKey && refreshStationsOnFocus === 0)) {
       return;
     }
 
     // Debounce the fetch to prevent rapid successive calls
     fetchTimeoutRef.current = setTimeout(async () => {
-      // Double-check after debounce delay
-      if (fetchingStationsRef.current || lastCoordinatesRef.current === coordKey) {
+      // Double-check after debounce delay (allow refetch when refreshStationsOnFocus > 0)
+      if (fetchingStationsRef.current || (lastCoordinatesRef.current === coordKey && refreshStationsOnFocus === 0)) {
         return;
       }
 
@@ -423,7 +431,7 @@ export default function CustomerHomeScreen() {
         clearTimeout(fetchTimeoutRef.current);
       }
     };
-  }, [coordinates?.lat, coordinates?.lng]);
+  }, [coordinates?.lat, coordinates?.lng, refreshStationsOnFocus]);
 
 
   // Helper to update location state
@@ -1099,7 +1107,7 @@ export default function CustomerHomeScreen() {
                   <Fuel size={16} color="#7C3AED" />
                 </View>
                 <View>
-                  <Text style={styles.metricValue}>${Number(station.gasStationPrice).toFixed(2)}</Text>
+                  <Text style={styles.metricValue}>₹{Number(station.gasStationPrice)}</Text>
                   <Text style={styles.metricLabel}>Gas price</Text>
                 </View>
               </View>

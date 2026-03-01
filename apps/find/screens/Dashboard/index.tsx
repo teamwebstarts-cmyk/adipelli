@@ -69,15 +69,9 @@ if (
 // AD_BANNERS removed, fetched dynamically
 
 // Google AdMob banner unit IDs (Android & iOS). Falls back to hard-coded values if env is not set.
-const ANDROID_BANNER_AD_UNIT_ID =
-  (typeof process !== "undefined" &&
-    process.env?.EXPO_PUBLIC_ADMOB_ANDROID_BANNER_UNIT_ID) ||
-  "ca-app-pub-2475311890585694/9463609080";
+const ANDROID_BANNER_AD_UNIT_ID = "ca-app-pub-2475311890585694/9463609080"
 
-const IOS_BANNER_AD_UNIT_ID =
-  (typeof process !== "undefined" &&
-    process.env?.EXPO_PUBLIC_ADMOB_IOS_BANNER_UNIT_ID) ||
-  "ca-app-pub-2475311890585694/3374152965";
+const IOS_BANNER_AD_UNIT_ID = "ca-app-pub-2475311890585694/3374152965"
 
 const BANNER_AD_UNIT_ID =
   Platform.OS === "ios" ? IOS_BANNER_AD_UNIT_ID : ANDROID_BANNER_AD_UNIT_ID;

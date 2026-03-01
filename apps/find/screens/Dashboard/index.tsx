@@ -220,29 +220,30 @@ export default function CustomerHomeScreen() {
   }, [navigation]);
 
   // --- Fetch Ad Banners by location (same as cart-sync: dynamic by region, hide when no ads) ---
+  // Use audience "customers" (plural) to match shared-types AUDIENCE and backend targeting
   useEffect(() => {
     const fetchBanners = async () => {
-      const current = locationService.getCurrentLocation();
-      const address = current?.address || locationName;
-      // No location yet: don't show any ad
-      if (!address || address === "Select Location" || address === "Unknown Address") {
-        setAdBanners([]);
-        return;
-      }
       try {
-        const campaigns = await adCampaignService.getActive({ audience: "customer" });
-        if (!campaigns || campaigns.length === 0) {
+        const raw = await adCampaignService.getActive({ audience: "customers" });
+        const campaigns = Array.isArray(raw) ? raw : (raw as any)?.data ?? [];
+        if (!campaigns.length) {
           setAdBanners([]);
           return;
         }
-        // Extract region tokens from address (city, state, etc.) for matching
-        const locationTokens = address.split(",").map((s: string) => s.trim()).filter(Boolean);
+        const current = locationService.getCurrentLocation();
+        const address = current?.address || locationName;
+        const hasLocation = address && address !== "Select Location" && address !== "Unknown Address";
+        const locationTokens = hasLocation
+          ? address.split(",").map((s: string) => s.trim()).filter(Boolean)
+          : [];
+
         const matchingCampaigns = campaigns.filter((c: any) => {
           const campaignRegions = c.target?.regions || [];
           const regionsHasAll = campaignRegions.some((reg: string) =>
             typeof reg === "string" && reg.toUpperCase() === "ALL"
           );
           if (campaignRegions.length === 0 || regionsHasAll) return true;
+          if (!hasLocation || locationTokens.length === 0) return false;
           return campaignRegions.some((reg: string) => {
             if (typeof reg !== "string") return false;
             const regLower = reg.toLowerCase();
@@ -252,7 +253,8 @@ export default function CustomerHomeScreen() {
             });
           });
         });
-        const mapped = (matchingCampaigns || []).map((c: any) => ({
+
+        const mapped = matchingCampaigns.map((c: any) => ({
           id: c._id,
           title: c.bannerConfig?.title || c.name,
           description: c.bannerConfig?.description || "",

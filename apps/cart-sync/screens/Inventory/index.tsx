@@ -56,6 +56,7 @@ import { prefetchCache } from '../../utils/prefetchCache';
 import { pickImage, validateFileSize } from '../../utils/imagePickerHelper';
 import { Image } from 'react-native';
 import { useFeedback } from '../../components/FeedbackSystem';
+import { Skeleton, SkeletonCard, ProductCardSkeleton } from '../../components/SkeletonLoader';
 import { useNavigation, useRoute, NavigationProp, useFocusEffect } from '@react-navigation/native';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 import { TourGuide, TourStep } from '../../components/TourGuide';
@@ -1955,7 +1956,15 @@ const InventoryManagement = () => {
           }
           columnWrapperStyle={gridColumnWrapperStyle}
           ListEmptyComponent={
-            filteredProducts.length === 0 && !isLoading && hasFetchedInventoryRef.current && !isRefreshing ? (
+            isInitialLoading && !hasFetchedInventoryRef.current ? (
+              <View style={[styles.productListContent, styles.gridContainer]}>
+                {[1, 2, 3, 4, 5, 6].map((i) => (
+                  <View key={i} style={styles.gridCard}>
+                    <ProductCardSkeleton variant="grid" />
+                  </View>
+                ))}
+              </View>
+            ) : filteredProducts.length === 0 && !isLoading && hasFetchedInventoryRef.current && !isRefreshing ? (
           <View style={styles.emptyState}>
             <View style={styles.emptyStateIcon}>
               <Package color="#9CA3AF" size={64} strokeWidth={1.5} />

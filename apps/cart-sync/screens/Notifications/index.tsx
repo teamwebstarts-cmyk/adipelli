@@ -34,6 +34,7 @@ import { notificationService } from "../../services";
 import { useAuth } from "../../hooks/useAuth";
 import { INotification } from "@adipeli/shared-types/src/notification";
 import { useFeedback } from "../../components/FeedbackSystem";
+import { Skeleton, SkeletonCard } from "../../components/SkeletonLoader";
 
 const { width } = Dimensions.get("window");
 
@@ -633,10 +634,24 @@ const NotificationsScreen = () => {
       </LinearGradient>
 
       {isLoading && notifications.length === 0 ? (
-        <View style={styles.emptyState}>
-          <ActivityIndicator size="large" color="#7C3AED" />
-          <Text style={styles.emptySubtext}>Loading notifications...</Text>
-        </View>
+        <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+          {[1, 2, 3, 4, 5].map((i) => (
+            <SkeletonCard key={i} style={[styles.notificationCard, { backgroundColor: '#FFF', borderColor: '#E5E7EB' }]}>
+              <View style={[styles.iconContainer, { backgroundColor: '#E5E7EB' }]}>
+                <Skeleton width={24} height={24} borderRadius={8} />
+              </View>
+              <View style={styles.contentContainer}>
+                <View style={styles.headerRow}>
+                  <Skeleton width="60%" height={16} borderRadius={4} />
+                </View>
+                <Skeleton width="90%" height={12} borderRadius={4} style={{ marginBottom: 6 }} />
+                <View style={styles.timeRow}>
+                  <Skeleton width={56} height={10} borderRadius={4} />
+                </View>
+              </View>
+            </SkeletonCard>
+          ))}
+        </ScrollView>
       ) : (
         <ScrollView
           style={styles.scrollView}

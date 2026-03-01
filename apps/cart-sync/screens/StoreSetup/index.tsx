@@ -48,6 +48,7 @@ import MapView, { Marker, PROVIDER_GOOGLE, PROVIDER_DEFAULT } from "react-native
 import { LocationPicker } from "../../components/LocationPicker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFeedback } from "../../components/FeedbackSystem";
+import { Skeleton, SkeletonCard } from "../../components/SkeletonLoader";
 import { handleError } from "../../utils/errorHandler";
 
 interface UploadedFile {
@@ -1939,10 +1940,31 @@ const StoreSetupWizard = () => {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.scrollViewContent}
         >
-          {currentStep === 1 && Step1}
-          {currentStep === 2 && Step2}
-          {currentStep === 3 && <Step3 />}
-          {currentStep === 4 && <Step4 />}
+          {authLoading ? (
+            <View style={{ paddingHorizontal: 20, paddingTop: 24 }}>
+              <Skeleton width={100} height={16} borderRadius={4} style={{ marginBottom: 16 }} />
+              <SkeletonCard style={{ padding: 16, marginBottom: 12 }}>
+                <Skeleton width={80} height={14} borderRadius={4} />
+                <Skeleton width="100%" height={48} borderRadius={8} style={{ marginTop: 8 }} />
+              </SkeletonCard>
+              <SkeletonCard style={{ padding: 16, marginBottom: 12 }}>
+                <Skeleton width={60} height={14} borderRadius={4} />
+                <Skeleton width="100%" height={48} borderRadius={8} style={{ marginTop: 8 }} />
+              </SkeletonCard>
+              <Skeleton width={120} height={16} borderRadius={4} style={{ marginTop: 24, marginBottom: 12 }} />
+              <SkeletonCard style={{ padding: 16 }}>
+                <Skeleton width={70} height={14} borderRadius={4} />
+                <Skeleton width="100%" height={80} borderRadius={8} style={{ marginTop: 8 }} />
+              </SkeletonCard>
+            </View>
+          ) : (
+            <>
+              {currentStep === 1 && Step1}
+              {currentStep === 2 && Step2}
+              {currentStep === 3 && <Step3 />}
+              {currentStep === 4 && <Step4 />}
+            </>
+          )}
         </ScrollView>
 
         <View style={styles.buttonContainer}>

@@ -52,6 +52,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { prefetchCache } from '../../utils/prefetchCache';
 import { useDashboardQuery } from '../../hooks/useDashboardQuery';
 import { useFeedback, handleApiError, FeedbackProvider } from '../../components/FeedbackSystem';
+import { Skeleton, SkeletonCard } from '../../components/SkeletonLoader';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 import { cartEvents } from '../../utils/cartEvents';
 import { styles } from './styles';
@@ -527,6 +528,8 @@ export default function SellerDashboard() {
 
   const dashboardQuery = useDashboardQuery(authStore?._id, user?._id);
   const hasCachedData = Boolean(dashboardQuery.data);
+  // Show skeleton until we have data: first load (query disabled or not fetched) or while loading
+  const isInitialDashboardLoading = !hasCachedData && (authLoading || dashboardQuery.isLoading || !dashboardQuery.isFetched);
 
   // Sync React Query cache to state so revisits show instantly (iOS + Android)
   useEffect(() => {
@@ -794,8 +797,7 @@ export default function SellerDashboard() {
         setNewProducts([]);
       }
 
-      // Fetch active ad campaigns based on store location and category
-      await fetchActiveAdCampaigns(currentStore);
+      // Ad campaigns are fetched in parallel from useEffect (see below) so banner appears faster
 
     } catch (err: any) {
       console.error('[Dashboard] Error fetching data:', err);
@@ -854,11 +856,18 @@ export default function SellerDashboard() {
       fetchDashboardData();
       hasLoadedDataRef.current = true;
     });
+    // Fetch ad campaigns in parallel so banner appears faster (no need to wait for dashboard fetch)
+    const storeForAds = authStore || store;
+    if (storeForAds) {
+      fetchActiveAdCampaigns(storeForAds);
+    }
   }, [authStore?._id, user?._id, authLoading]);
 
   const onRefresh = () => {
     dashboardQuery.refetch();
     fetchDashboardData(true);
+    const storeForAds = authStore || store;
+    if (storeForAds) fetchActiveAdCampaigns(storeForAds);
   };
 
   // Calculate inventory stats from real data
@@ -1283,7 +1292,7 @@ export default function SellerDashboard() {
   ];
 
 
-  // Show error state when user is not available (no skeleton - show content immediately)
+  // Show error state when user is not available
   if (!user) {
     return (
       <View style={styles.container}>
@@ -1364,42 +1373,67 @@ export default function SellerDashboard() {
           {/* Inventory Overview - Enhanced Stats Grid */}
         <View style={styles.ultraCompactStatsSection}>
           <View style={styles.ultraCompactGrid}>
-            {inventoryStats.map((stat, index) => {
-              const handleCardPress = () => {
-                const statusFilter = index === 1 ? 'Out of Stock' : index === 2 ? 'Low Stock' : undefined;
-                (navigation as any).navigate('AppTabs', {
-                  screen: 'inventory',
-                  params: statusFilter ? { statusFilter } : undefined,
-                });
-              };
-
-              return (
-                <TouchableOpacity
-                  key={index}
-                  activeOpacity={0.7}
-                  onPress={handleCardPress}
+            {isInitialDashboardLoading ? (
+              [1, 2, 3, 4].map((i) => (
+                <View
+                  key={i}
                   style={[
                     styles.ultraCompactStatCard,
-                    index % 2 === 0 && styles.ultraCompactStatCardLeft,
-                    index % 2 === 1 && styles.ultraCompactStatCardRight,
-                    index < 2 && styles.ultraCompactStatCardTop,
-                    index >= 2 && styles.ultraCompactStatCardBottom,
+                    i % 2 === 0 && styles.ultraCompactStatCardLeft,
+                    i % 2 === 1 && styles.ultraCompactStatCardRight,
+                    i <= 2 && styles.ultraCompactStatCardTop,
+                    i > 2 && styles.ultraCompactStatCardBottom,
                   ]}
                 >
                   <View style={styles.ultraCompactStatContent}>
-                    <View style={[styles.ultraCompactIconWrapper, { 
-                      backgroundColor: stat.lightBg,
-                    }]}>
-                      <Feather name={stat.icon as any} size={isSmallScreen ? 18 : 20} color={stat.color} strokeWidth={2.5} />
+                    <View style={[styles.ultraCompactIconWrapper, { backgroundColor: '#F5F3FF' }]}>
+                      <Skeleton width={40} height={40} borderRadius={12} />
                     </View>
                     <View style={styles.ultraCompactStatInfo}>
-                      <Text style={styles.ultraCompactStatNumber}>{stat.value}</Text>
-                      <Text style={styles.ultraCompactStatLabel} numberOfLines={1}>{stat.label}</Text>
+                      <Skeleton width={44} height={isSmallScreen ? 20 : 22} borderRadius={4} />
+                      <Skeleton width={56} height={12} borderRadius={4} style={{ marginTop: 4 }} />
                     </View>
                   </View>
-                </TouchableOpacity>
-              );
-            })}
+                </View>
+              ))
+            ) : (
+              inventoryStats.map((stat, index) => {
+                const handleCardPress = () => {
+                  const statusFilter = index === 1 ? 'Out of Stock' : index === 2 ? 'Low Stock' : undefined;
+                  (navigation as any).navigate('AppTabs', {
+                    screen: 'inventory',
+                    params: statusFilter ? { statusFilter } : undefined,
+                  });
+                };
+
+                return (
+                  <TouchableOpacity
+                    key={index}
+                    activeOpacity={0.7}
+                    onPress={handleCardPress}
+                    style={[
+                      styles.ultraCompactStatCard,
+                      index % 2 === 0 && styles.ultraCompactStatCardLeft,
+                      index % 2 === 1 && styles.ultraCompactStatCardRight,
+                      index < 2 && styles.ultraCompactStatCardTop,
+                      index >= 2 && styles.ultraCompactStatCardBottom,
+                    ]}
+                  >
+                    <View style={styles.ultraCompactStatContent}>
+                      <View style={[styles.ultraCompactIconWrapper, { 
+                        backgroundColor: stat.lightBg,
+                      }]}>
+                        <Feather name={stat.icon as any} size={isSmallScreen ? 18 : 20} color={stat.color} strokeWidth={2.5} />
+                      </View>
+                      <View style={styles.ultraCompactStatInfo}>
+                        <Text style={styles.ultraCompactStatNumber}>{stat.value}</Text>
+                        <Text style={styles.ultraCompactStatLabel} numberOfLines={1}>{stat.label}</Text>
+                      </View>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })
+            )}
           </View>
         </View>
 
@@ -1432,7 +1466,33 @@ export default function SellerDashboard() {
             )}
           </View>
 
-          {newProducts.length === 0 ? (
+          {isInitialDashboardLoading ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.productsContainer} snapToInterval={isSmallScreen ? 196 : SCREEN_WIDTH < 390 ? 220 : 240} decelerationRate="fast" snapToAlignment="start">
+              {[1, 2, 3, 4].map((i) => (
+                <View key={i} style={styles.productCard}>
+                  <View style={[styles.productImageContainer, { backgroundColor: '#F5F3FF' }]} />
+                  <View style={styles.productInfo}>
+                    <Skeleton width="90%" height={isSmallScreen ? 14 : 15} borderRadius={4} style={{ marginBottom: 8 }} />
+                    <Skeleton width="75%" height={isSmallScreen ? 14 : 15} borderRadius={4} style={{ marginBottom: 6 }} />
+                    <View style={styles.productMeta}>
+                      <View style={[styles.categoryBadge, { backgroundColor: '#EDE9FE', borderColor: '#E9D5FF' }]}>
+                        <Skeleton width={40} height={isSmallScreen ? 10 : 11} borderRadius={7} />
+                      </View>
+                      <Skeleton width={48} height={isSmallScreen ? 11 : 12} borderRadius={4} />
+                    </View>
+                  </View>
+                  <View style={styles.productActions}>
+                    <View style={[styles.primaryActionButton, { backgroundColor: '#EDE9FE' }]}>
+                      <Skeleton width={72} height={isSmallScreen ? 12 : 13} borderRadius={6} />
+                    </View>
+                    <View style={[styles.secondaryActionButton, { backgroundColor: '#EDE9FE' }]}>
+                      <Skeleton width={isSmallScreen ? 14 : 16} height={isSmallScreen ? 14 : 16} borderRadius={4} />
+                    </View>
+                  </View>
+                </View>
+              ))}
+            </ScrollView>
+          ) : newProducts.length === 0 ? (
             <View style={styles.emptyProductsCard}>
               <Package size={28} color="#9CA3AF" strokeWidth={1.5} />
               <Text style={styles.emptyProductsText}>No new products available</Text>
@@ -1517,8 +1577,25 @@ export default function SellerDashboard() {
           )}
         </View>
 
-        {/* Ad Campaign Banner - only when there is an active campaign */}
-        {!isLoadingAdCampaigns && activeAdCampaigns.length > 0 && (
+        {/* Ad Campaign Banner - skeleton while loading, real banner when loaded */}
+        {isLoadingAdCampaigns ? (
+          <View style={styles.section}>
+            <View style={styles.offerWrapper}>
+              <View style={[styles.offerCard, { backgroundColor: '#F5F3FF', padding: isSmallScreen ? 16 : 20 }]}>
+                <View style={styles.offerContent}>
+                  <View style={[styles.offerBadge, { backgroundColor: '#EDE9FE' }]}>
+                    <Skeleton width={72} height={isSmallScreen ? 10 : 11} borderRadius={6} />
+                  </View>
+                  <Skeleton width="70%" height={isSmallScreen ? 18 : 21} borderRadius={6} style={{ marginBottom: 8 }} />
+                  <Skeleton width="90%" height={isSmallScreen ? 12 : 13} borderRadius={4} style={{ marginBottom: 12 }} />
+                  <View style={styles.offerFooter}>
+                    <Skeleton width={100} height={36} borderRadius={10} />
+                  </View>
+                </View>
+              </View>
+            </View>
+          </View>
+        ) : activeAdCampaigns.length > 0 ? (
           <View style={styles.section}>
             {activeAdCampaigns.slice(0, 1).map((campaign) => {
                 // Get first creative (image) if available
@@ -1602,7 +1679,7 @@ export default function SellerDashboard() {
                 );
             })}
           </View>
-        )}
+        ) : null}
 
         {/* Quick Actions */}
         <View style={styles.section}>

@@ -53,7 +53,7 @@ export const Skeleton: React.FC<SkeletonProps> = ({
           width,
           height,
           borderRadius,
-          backgroundColor: '#E5E7EB',
+          backgroundColor: '#F3F4F6',
           overflow: 'hidden',
         },
         style,
@@ -67,7 +67,7 @@ export const Skeleton: React.FC<SkeletonProps> = ({
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: '#FFFFFF',
+            backgroundColor: 'rgba(255, 255, 255, 0.85)',
             transform: [{ translateX: shimmerTranslateX }],
             opacity: shimmerOpacity,
           },
@@ -458,6 +458,45 @@ export const PurchaseHistorySkeleton: React.FC = () => {
 };
 
 // ============================================
+// NOTIFICATIONS SKELETON
+// ============================================
+
+export const NotificationsSkeleton: React.FC = () => {
+  return (
+    <View style={skeletonStyles.container}>
+      <View style={skeletonStyles.notificationsHeader}>
+        <View style={skeletonStyles.headerPattern}>
+          <View style={[skeletonStyles.headerCircle, { top: -50, right: -30 }]} />
+          <View style={[skeletonStyles.headerCircle, { top: 100, left: -40 }]} />
+          <View style={[skeletonStyles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
+        </View>
+        <View style={skeletonStyles.headerContent}>
+          <View style={skeletonStyles.headerLeft}>
+            <Skeleton width={isSmallScreen ? 140 : 160} height={isSmallScreen ? 22 : 26} borderRadius={6} style={{ backgroundColor: 'rgba(255,255,255,0.3)' }} />
+            <Skeleton width={isSmallScreen ? 100 : 120} height={isSmallScreen ? 12 : 13} borderRadius={4} style={{ marginTop: 4, backgroundColor: 'rgba(255,255,255,0.2)' }} />
+          </View>
+          <View style={skeletonStyles.headerRight}>
+            <Skeleton width={50} height={50} borderRadius={16} style={{ backgroundColor: 'rgba(255,255,255,0.25)' }} />
+          </View>
+        </View>
+      </View>
+      <ScrollView style={skeletonStyles.notificationsScrollView} contentContainerStyle={skeletonStyles.notificationsList}>
+        {[1, 2, 3, 4, 5, 6].map((index) => (
+          <SkeletonCard key={index} style={skeletonStyles.notificationItem}>
+            <Skeleton width={44} height={44} borderRadius={22} />
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Skeleton width="75%" height={14} borderRadius={4} />
+              <Skeleton width="90%" height={12} borderRadius={4} style={{ marginTop: 6 }} />
+              <Skeleton width={60} height={10} borderRadius={4} style={{ marginTop: 4 }} />
+            </View>
+          </SkeletonCard>
+        ))}
+      </ScrollView>
+    </View>
+  );
+};
+
+// ============================================
 // SETTINGS SKELETON
 // ============================================
 
@@ -490,12 +529,12 @@ export const SettingsSkeleton: React.FC = () => {
 
       {/* ScrollView Content - Matches actual ScrollView structure */}
       <ScrollView 
-        style={skeletonStyles.scrollView}
+        style={skeletonStyles.settingsScrollView}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={skeletonStyles.scrollContent}
+        contentContainerStyle={skeletonStyles.settingsScrollContent}
       >
         {/* Profile Section Skeleton - Matches actual profile card (horizontal layout) */}
-        <View style={skeletonStyles.section}>
+        <View style={skeletonStyles.settingsScreenSection}>
           <Skeleton width={isSmallScreen ? 60 : 70} height={14} borderRadius={4} style={{ marginBottom: 12, marginLeft: 4 }} />
           <SkeletonCard style={skeletonStyles.profileCard}>
             <View style={{ flexDirection: 'row', alignItems: 'center', width: '100%' }}>
@@ -1222,6 +1261,33 @@ const skeletonStyles = StyleSheet.create({
     alignItems: 'center',
   },
   
+  // Notifications
+  notificationsScrollView: {
+    flex: 1,
+  },
+  notificationsHeader: {
+    backgroundColor: '#7C3AED',
+    paddingTop: 50,
+    paddingBottom: 20,
+    paddingHorizontal: isSmallScreen ? 14 : 18,
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  notificationsList: {
+    paddingHorizontal: isSmallScreen ? 14 : 18,
+    paddingTop: 16,
+    paddingBottom: 100,
+  },
+  notificationItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 14,
+    borderRadius: 16,
+    marginBottom: 10,
+  },
+
   // Purchase History Header
   purchaseHeader: {
     backgroundColor: '#7C3AED',
@@ -1305,20 +1371,19 @@ const skeletonStyles = StyleSheet.create({
   },
   
   // ScrollView for Settings
-  scrollView: {
+  settingsScrollView: {
     flex: 1,
   },
-  scrollContent: {
+  settingsScrollContent: {
     paddingBottom: isSmallScreen ? 90 : 110,
   },
   
-  // Section (used for Profile and other sections)
-  section: {
+  // Settings screen section (Profile and other sections)
+  settingsScreenSection: {
     marginTop: isSmallScreen ? 18 : 24,
     paddingHorizontal: isSmallScreen ? 14 : 18,
     marginBottom: 20,
   },
-  // Profile Section (kept for backward compatibility, but using section now)
   profileSection: {
     marginTop: isSmallScreen ? 18 : 24,
     paddingHorizontal: isSmallScreen ? 14 : 18,
@@ -1489,6 +1554,7 @@ export default {
   InventorySkeleton,
   CartSkeleton,
   PurchaseHistorySkeleton,
+  NotificationsSkeleton,
   SettingsSkeleton,
   StoreSetupSkeleton,
   InlineSkeleton,

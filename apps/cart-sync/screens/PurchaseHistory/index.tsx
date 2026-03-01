@@ -23,6 +23,7 @@ import { IPurchase, PurchaseStatus } from '@adipeli/shared-types/src/purchase';
 import { useAuth } from '../../hooks/useAuth';
 import { Package, AlertCircle, Store, ArrowRight, Info } from 'lucide-react-native';
 import { useFeedback } from '../../components/FeedbackSystem';
+import { Skeleton, SkeletonCard } from '../../components/SkeletonLoader';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 
 // Memoized Search Input Component to prevent re-renders and fix typing issues
@@ -572,7 +573,49 @@ export default function PurchaseHistory() {
           </View>
         )}
 
-        {filteredPurchases.length === 0 ? (
+        {isLoading && purchases.length === 0 ? (
+          <View style={{ paddingHorizontal: 16, paddingBottom: 24 }}>
+            {[1, 2, 3, 4].map((i) => (
+              <View key={i} style={StyleSheet.flatten([styles.purchaseCard, { marginBottom: 16, borderColor: '#EDE9FE' }])}>
+                <View style={styles.cardHeader}>
+                  <View style={[styles.warehouseIconContainer, { backgroundColor: '#F5F3FF', borderRadius: 12, padding: 2, alignSelf: 'flex-start' }]}>
+                    <Skeleton width={40} height={40} borderRadius={12} />
+                  </View>
+                  <View style={[styles.purchaseInfo, { flex: 1 }]}>
+                    <Skeleton width={100} height={16} borderRadius={4} />
+                    <View style={styles.dateTimeRow}>
+                      <Skeleton width={72} height={12} borderRadius={4} />
+                      <Skeleton width={48} height={12} borderRadius={4} style={{ marginLeft: 8 }} />
+                    </View>
+                  </View>
+                  <View style={{ backgroundColor: '#F5F3FF', borderRadius: 8, padding: 2 }}>
+                    <Skeleton width={36} height={36} borderRadius={8} />
+                  </View>
+                </View>
+                <View style={[styles.cardBody, { borderColor: '#EDE9FE' }]}>
+                  <View style={{ borderTopWidth: 1, borderTopColor: '#EDE9FE', paddingTop: 12 }}>
+                    {[1, 2].map((j) => (
+                      <View key={j} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
+                        <View style={{ backgroundColor: '#F5F3FF', borderRadius: 10, padding: 1 }}>
+                          <Skeleton width={44} height={44} borderRadius={10} />
+                        </View>
+                        <View style={{ flex: 1, marginLeft: 12 }}>
+                          <Skeleton width="70%" height={14} borderRadius={4} />
+                          <Skeleton width="40%" height={10} borderRadius={4} style={{ marginTop: 4 }} />
+                        </View>
+                        <Skeleton width={50} height={14} borderRadius={4} />
+                      </View>
+                    ))}
+                  </View>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#EDE9FE' }}>
+                    <Skeleton width={80} height={14} borderRadius={4} />
+                    <Skeleton width={100} height={18} borderRadius={4} />
+                  </View>
+                </View>
+              </View>
+            ))}
+          </View>
+        ) : filteredPurchases.length === 0 ? (
           <View style={styles.emptyContainer}>
             <View style={styles.emptyIconWrapper}>
               <Ionicons name="receipt-outline" size={80} color="#D1D5DB" />
@@ -589,10 +632,6 @@ export default function PurchaseHistory() {
                 ? 'You have no partial purchases'
                 : 'Start adding purchases to see them here'}
             </Text>
-            {/* <TouchableOpacity style={styles.emptyButton}>
-              <Ionicons name="add-circle" size={20} color="#fff" />
-              <Text style={styles.emptyButtonText}>Add Purchase</Text>
-            </TouchableOpacity> */}
           </View>
             ) : (
               filteredPurchases.map((item, index) => {

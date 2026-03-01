@@ -227,6 +227,7 @@ import { useSession } from '../../contexts/SessionContext';
 import { Alert, ActivityIndicator } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { userService } from '../../services';
+import { Skeleton, SkeletonCard } from '../../components/SkeletonLoader';
 import { UserRole } from '@adipeli/shared-types/src/user';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -879,6 +880,29 @@ const SettingsScreen = () => {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
+        {authLoading ? (
+          <View style={{ paddingHorizontal: 18, paddingTop: 24 }}>
+            <Skeleton width={60} height={14} borderRadius={4} style={{ marginBottom: 12 }} />
+            <SkeletonCard style={[styles.profileCard, { flexDirection: 'row', alignItems: 'center' }]}>
+              <Skeleton width={56} height={56} borderRadius={28} />
+              <View style={{ flex: 1, marginLeft: 14 }}>
+                <Skeleton width={120} height={16} borderRadius={4} />
+                <Skeleton width={160} height={12} borderRadius={4} style={{ marginTop: 6 }} />
+              </View>
+            </SkeletonCard>
+            <Skeleton width={90} height={14} borderRadius={4} style={{ marginTop: 24, marginBottom: 12 }} />
+            {[1, 2].map((i) => (
+              <SkeletonCard key={i} style={[styles.settingsItem, { flexDirection: 'row', alignItems: 'center' }]}>
+                <Skeleton width={40} height={40} borderRadius={12} />
+                <View style={{ flex: 1, marginLeft: 14 }}>
+                  <Skeleton width={100} height={16} borderRadius={4} />
+                  <Skeleton width={140} height={12} borderRadius={4} style={{ marginTop: 4 }} />
+                </View>
+              </SkeletonCard>
+            ))}
+          </View>
+        ) : (
+          <>
         <SettingsSection title="Profile">
           <TouchableOpacity style={styles.profileCard} activeOpacity={0.8}>
             <View style={styles.avatarContainer}>
@@ -1011,6 +1035,8 @@ const SettingsScreen = () => {
 
         <Text style={styles.versionText}>Version 1.2.0 (Build 45)</Text>
         <View style={styles.bottomSpacer} />
+          </>
+        )}
       </ScrollView>
 
       {/* OTP Verification Modal */}

@@ -13,6 +13,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useCartQuery } from '../../hooks/useCartQuery';
 import { prefetchCache } from '../../utils/prefetchCache';
 import { useFeedback } from '../../components/FeedbackSystem';
+import { Skeleton } from '../../components/SkeletonLoader';
 import { cartEvents } from '../../utils/cartEvents';
 import { UPCScannerModal } from '../../components/UPCScannerModal';
 
@@ -2808,8 +2809,23 @@ const SelfCartSystem = () => {
             )} */}
           </View>
           
-          {/* Empty State */}
-          {availableProducts.length === 0 && allProducts.length === 0 && !isLoading && hasInitialLoadRef.current && !isFetchingProductsRef.current ? (
+          {/* Initial load: skeleton in list view structure - same as ProductCardList */}
+          {!hasInitialLoadRef.current ? (
+            <View style={styles.catalogList}>
+              {[1, 2, 3, 4, 5].map((i) => (
+                <View key={i} style={styles.productCardList}>
+                  <View style={[styles.productImagePlaceholderList, { backgroundColor: '#E5E7EB' }]} />
+                  <View style={styles.productInfoList}>
+                    <Skeleton width="85%" height={isSmallScreen ? 14 : 15} borderRadius={4} style={{ marginBottom: 4 }} />
+                    <Skeleton width="70%" height={isSmallScreen ? 14 : 15} borderRadius={4} />
+                  </View>
+                  <View style={[styles.addToCartBtnList, { backgroundColor: '#E5E7EB' }]}>
+                    <Skeleton width={isSmallScreen ? 18 : 20} height={isSmallScreen ? 18 : 20} borderRadius={6} />
+                  </View>
+                </View>
+              ))}
+            </View>
+          ) : availableProducts.length === 0 && allProducts.length === 0 && !isLoading && !isFetchingProductsRef.current ? (
             <View style={styles.emptyState}>
               <View style={styles.emptyStateIconContainer}>
                 <Package color="#9CA3AF" size={isSmallScreen ? 48 : 56} />
@@ -2819,7 +2835,7 @@ const SelfCartSystem = () => {
                 No products found in the catalog. Please check back later.
               </Text>
             </View>
-          ) : availableProducts.length === 0 && !isLoading && hasInitialLoadRef.current && !isFetchingProductsRef.current ? (
+          ) : availableProducts.length === 0 && !isLoading && !isFetchingProductsRef.current ? (
             <View style={styles.emptyState}>
               <View style={styles.emptyStateIconContainer}>
                 <Search color="#9CA3AF" size={isSmallScreen ? 48 : 56} />

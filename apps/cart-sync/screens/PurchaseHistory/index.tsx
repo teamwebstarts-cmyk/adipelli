@@ -347,7 +347,7 @@ export default function PurchaseHistory() {
           {/* Title */}
           <Text style={[styles.emptyTitle, { 
             marginTop: 0,
-            fontSize: isSmallScreen ? 28 : 32,
+            fontSize: f.emptyBigTitle,
             fontWeight: '800',
             color: '#1F2937',
             marginBottom: 12,
@@ -357,9 +357,9 @@ export default function PurchaseHistory() {
 
           {/* Subtitle */}
           <Text style={[styles.emptySubtitle, {
-            fontSize: isSmallScreen ? 15 : 17,
+            fontSize: f.emptyBigSubtitle,
             color: '#6B7280',
-            lineHeight: isSmallScreen ? 22 : 26,
+            lineHeight: f.emptyBigSubtitleLine,
             maxWidth: 320,
             marginBottom: 40,
           }]}>
@@ -397,7 +397,7 @@ export default function PurchaseHistory() {
             >
               <Store color="#FFFFFF" size={20} strokeWidth={2.5} />
               <Text style={{
-                fontSize: isSmallScreen ? 16 : 17,
+                fontSize: f.cardTitle,
                 fontWeight: '700',
                 color: '#FFFFFF',
                 letterSpacing: 0.3,
@@ -437,7 +437,7 @@ export default function PurchaseHistory() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={{
-                  fontSize: 14,
+                  fontSize: f.body,
                   fontWeight: '600',
                   color: '#1F2937',
                   marginBottom: 6,
@@ -445,9 +445,9 @@ export default function PurchaseHistory() {
                   Quick Setup
                 </Text>
                 <Text style={{
-                  fontSize: 13,
+                  fontSize: f.modalValue,
                   color: '#6B7280',
-                  lineHeight: 18,
+                  lineHeight: f.emptySubtitleLine,
                 }}>
                   Setting up your store takes just a few minutes. You'll be able to view purchase history and track orders right away.
                 </Text>
@@ -881,6 +881,36 @@ export default function PurchaseHistory() {
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const isSmallScreen = SCREEN_WIDTH < 375;
 
+// Responsive font scale aligned with Inventory/Dashboard
+const f = {
+  headerTitle: isSmallScreen ? 22 : 26,
+  headerSubtitle: isSmallScreen ? 12 : 13,
+  statValue: isSmallScreen ? 20 : 22,
+  statLabel: isSmallScreen ? 10 : 11,
+  searchInput: isSmallScreen ? 14 : 15,
+  filterTab: isSmallScreen ? 12 : 13,
+  listTitle: isSmallScreen ? 16 : 18,
+  listCount: isSmallScreen ? 12 : 13,
+  emptyTitle: isSmallScreen ? 20 : 22,
+  emptySubtitle: isSmallScreen ? 14 : 15,
+  emptySubtitleLine: isSmallScreen ? 20 : 22,
+  button: isSmallScreen ? 14 : 15,
+  cardTitle: isSmallScreen ? 15 : 16,
+  secondary: isSmallScreen ? 11 : 12,
+  body: isSmallScreen ? 13 : 14,
+  caption: isSmallScreen ? 10 : 11,
+  modalTitle: isSmallScreen ? 18 : 20,
+  modalSubtitle: isSmallScreen ? 12 : 13,
+  modalLabel: isSmallScreen ? 10 : 11,
+  modalValue: isSmallScreen ? 12 : 13,
+  sectionTitle: isSmallScreen ? 15 : 16,
+  productName: isSmallScreen ? 13 : 14,
+  productMeta: isSmallScreen ? 11 : 12,
+  emptyBigTitle: isSmallScreen ? 24 : 28,
+  emptyBigSubtitle: isSmallScreen ? 15 : 17,
+  emptyBigSubtitleLine: isSmallScreen ? 22 : 26,
+} as const;
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -939,14 +969,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   headerTitle: {
-    fontSize: isSmallScreen ? 22 : 26,
+    fontSize: f.headerTitle,
     fontWeight: '900',
     color: '#FFFFFF',
     marginBottom: 4,
     letterSpacing: -0.6,
   },
   headerSubtitle: {
-    fontSize: isSmallScreen ? 12 : 13,
+    fontSize: f.headerSubtitle,
     color: 'rgba(255, 255, 255, 0.92)',
     fontWeight: '600',
     opacity: 0.95,
@@ -992,12 +1022,12 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   statValue: {
-    fontSize: 22,
+    fontSize: f.statValue,
     fontWeight: 'bold',
     marginBottom: 3,
   },
   statLabel: {
-    fontSize: 11,
+    fontSize: f.statLabel,
     color: '#6B7280',
     textAlign: 'center',
     fontWeight: '600',
@@ -1023,7 +1053,7 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    fontSize: 14,
+    fontSize: f.searchInput,
     color: '#1F2937',
     fontWeight: '400',
   },
@@ -1044,7 +1074,7 @@ const styles = StyleSheet.create({
     borderColor: '#7C3AED',
   },
   filterTabText: {
-    fontSize: 12,
+    fontSize: f.filterTab,
     color: '#6B7280',
     fontWeight: '600',
   },
@@ -1058,12 +1088,12 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   listTitle: {
-    fontSize: 18,
+    fontSize: f.listTitle,
     fontWeight: 'bold',
     color: '#1F2937',
   },
   listCount: {
-    fontSize: 13,
+    fontSize: f.listCount,
     color: '#7C3AED',
     fontWeight: '600',
   },
@@ -1083,16 +1113,16 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   emptyTitle: {
-    fontSize: 22,
+    fontSize: f.emptyTitle,
     fontWeight: 'bold',
     color: '#1F2937',
     marginBottom: 8,
   },
   emptySubtitle: {
-    fontSize: 15,
+    fontSize: f.emptySubtitle,
     color: '#6B7280',
     textAlign: 'center',
-    lineHeight: 22,
+    lineHeight: f.emptySubtitleLine,
     marginBottom: 32,
   },
   emptyButton: {
@@ -1110,7 +1140,7 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   emptyButtonText: {
-    fontSize: 16,
+    fontSize: f.button,
     fontWeight: '700',
     color: '#fff',
   },
@@ -1146,7 +1176,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   warehouseName: {
-    fontSize: 16,
+    fontSize: f.cardTitle,
     fontWeight: 'bold',
     color: '#1F2937',
     marginBottom: 8,
@@ -1169,7 +1199,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 8,
   },
   dateTimeText: {
-    fontSize: 12,
+    fontSize: f.secondary,
     color: '#6B7280',
     fontWeight: '500',
   },
@@ -1216,7 +1246,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   infoLabel: {
-    fontSize: 11,
+    fontSize: f.caption,
     color: '#6B7280',
     marginBottom: 5,
     fontWeight: '500',
@@ -1231,7 +1261,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   infoValue: {
-    fontSize: 13,
+    fontSize: f.modalValue,
     fontWeight: '700',
     color: '#1F2937',
   },
@@ -1242,7 +1272,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
   },
   amountText: {
-    fontSize: 22,
+    fontSize: f.statValue,
     fontWeight: 'bold',
     color: '#10B981',
     letterSpacing: -0.5,
@@ -1255,7 +1285,7 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   viewDetailsText: {
-    fontSize: 13,
+    fontSize: f.body,
     color: '#7C3AED',
     fontWeight: '600',
   },
@@ -1280,12 +1310,12 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
   modalTitle: {
-    fontSize: 20,
+    fontSize: f.modalTitle,
     fontWeight: 'bold',
     color: '#1F2937',
   },
   modalSubtitle: {
-    fontSize: 13,
+    fontSize: f.modalSubtitle,
     color: '#6B7280',
     marginTop: 3,
   },
@@ -1310,17 +1340,17 @@ const styles = StyleSheet.create({
     borderColor: '#E5E7EB',
   },
   modalInfoLabel: {
-    fontSize: 10,
+    fontSize: f.modalLabel,
     color: '#6B7280',
     marginBottom: 2,
   },
   modalInfoValue: {
-    fontSize: 12,
+    fontSize: f.modalValue,
     fontWeight: '600',
     color: '#1F2937',
   },
   productsHeader: {
-    fontSize: 16,
+    fontSize: f.sectionTitle,
     fontWeight: 'bold',
     color: '#1F2937',
     marginBottom: 12,
@@ -1356,19 +1386,19 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   productName: {
-    fontSize: 14,
+    fontSize: f.productName,
     fontWeight: '700',
     color: '#1F2937',
     marginBottom: 4,
     letterSpacing: 0.1,
   },
   productQty: {
-    fontSize: 12,
+    fontSize: f.productMeta,
     color: '#6B7280',
     fontWeight: '500',
   },
   productSku: {
-    fontSize: 11,
+    fontSize: f.caption,
     color: '#9CA3AF',
     marginTop: 2,
   },
@@ -1376,13 +1406,13 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   productPrice: {
-    fontSize: 18,
+    fontSize: f.listTitle,
     fontWeight: 'bold',
     color: '#7C3AED',
     letterSpacing: -0.3,
   },
   productUnitPrice: {
-    fontSize: 12,
+    fontSize: f.secondary,
     color: '#6B7280',
     marginTop: 2,
   },
@@ -1394,15 +1424,15 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   notesLabel: {
-    fontSize: 13,
+    fontSize: f.body,
     fontWeight: '600',
     color: '#6B7280',
     marginBottom: 6,
   },
   notesText: {
-    fontSize: 14,
+    fontSize: f.body,
     color: '#374151',
-    lineHeight: 20,
+    lineHeight: f.emptySubtitleLine,
   },
   totalsSection: {
     backgroundColor: '#F9FAFB',
@@ -1419,12 +1449,12 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   totalLabel: {
-    fontSize: 14,
+    fontSize: f.body,
     color: '#6B7280',
     fontWeight: '500',
   },
   totalValue: {
-    fontSize: 14,
+    fontSize: f.body,
     color: '#374151',
     fontWeight: '600',
   },
@@ -1436,12 +1466,12 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
   grandTotalLabel: {
-    fontSize: 16,
+    fontSize: f.sectionTitle,
     color: '#1F2937',
     fontWeight: '700',
   },
   grandTotalValue: {
-    fontSize: 18,
+    fontSize: f.listTitle,
     color: '#10B981',
     fontWeight: 'bold',
   },
@@ -1453,7 +1483,7 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     marginTop: 12,
-    fontSize: 14,
+    fontSize: f.body,
     color: '#6B7280',
   },
 });

@@ -76,6 +76,8 @@ export const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.3)",
+    marginTop: 6,
+    alignSelf: "flex-start",
   },
   unreadBadgeText: {
     fontSize: 11,

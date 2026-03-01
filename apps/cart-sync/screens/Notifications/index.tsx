@@ -605,31 +605,13 @@ const NotificationsScreen = () => {
             <ChevronLeft size={28} color="#FFFFFF" strokeWidth={2.5} />
           </TouchableOpacity>
           <View style={styles.headerLeft}>
-            <View style={styles.titleRow}>
-              <Text style={styles.headerTitle}>Notifications</Text>
-            </View>
-            <View style={styles.headerBadgeRow}>
-              {unreadCount > 0 && (
-                <View style={styles.unreadBadge}>
-                  <Text style={styles.unreadBadgeText}>{unreadCount} New</Text>
-                </View>
-              )}
-              <Text style={styles.headerSubtitle}>
-                {notifications.length} total
-              </Text>
-            </View>
-          </View>
-          <LinearGradient
-            colors={['rgba(255, 255, 255, 0.25)', 'rgba(255, 255, 255, 0.15)']}
-            style={styles.bellContainer}
-          >
-            <Bell size={24} color="#fff" strokeWidth={2.5} />
+            <Text style={styles.headerTitle}>Notifications</Text>
             {unreadCount > 0 && (
-              <View style={styles.bellBadge}>
-                <Text style={styles.bellBadgeText}>{unreadCount}</Text>
+              <View style={styles.unreadBadge}>
+                <Text style={styles.unreadBadgeText}>{unreadCount} new</Text>
               </View>
             )}
-          </LinearGradient>
+          </View>
         </View>
       </LinearGradient>
 

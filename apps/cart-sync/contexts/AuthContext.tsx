@@ -49,37 +49,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      let userToUse: IUser | null = currentUser;
-      try {
-        const fullUser = await userService.get(currentUser._id);
-        userToUse = fullUser || currentUser;
-        setUser(userToUse);
-      } catch {
-        setUser(currentUser);
-      }
+      const userId = String(currentUser._id);
+      // Fetch user and store in parallel to reduce login wait time
+      const [userResult, storeResult] = await Promise.allSettled([
+        userService.get(currentUser._id),
+        currentUser.role === UserRole.OWNER
+          ? storeService.find({ ownerId: userId }).then((stores) => (stores && stores.length > 0 ? stores[0] : null))
+          : currentUser.role === UserRole.STORE_MANAGER
+            ? storeService.find().then((allStores) =>
+                allStores?.find((s: IStore) =>
+                  s.storeManagers?.some((managerId: any) => String(managerId) === userId)
+                ) ?? null
+              )
+            : Promise.resolve(null),
+      ]);
 
-      const userId = String((userToUse || currentUser)._id);
+      const userToUse =
+        userResult.status === 'fulfilled' && userResult.value ? userResult.value : currentUser;
+      setUser(userToUse);
 
-      try {
-        let storeData: IStore | null = null;
-
-        if (currentUser.role === UserRole.OWNER) {
-          const stores = await storeService.find({ ownerId: userId });
-          if (stores && stores.length > 0) {
-            storeData = stores[0];
-          }
-        } else if (currentUser.role === UserRole.STORE_MANAGER) {
-          const allStores = await storeService.find();
-          storeData = allStores.find((s: IStore) =>
-            s.storeManagers && s.storeManagers.some((managerId: any) =>
-              managerId.toString() === userId
-            )
-          ) || null;
+      if (storeResult.status === 'fulfilled') {
+        setStore(storeResult.value ?? null);
+      } else {
+        if (storeResult.reason) {
+          console.warn('[AuthContext] Error fetching store:', storeResult.reason);
         }
-
-        setStore(storeData);
-      } catch (storeErr: any) {
-        console.warn('[AuthContext] Error fetching store:', storeErr);
         setStore(null);
       }
     } catch (err: any) {

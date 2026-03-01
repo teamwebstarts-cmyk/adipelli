@@ -544,7 +544,7 @@ export const styles = StyleSheet.create({
     borderTopLeftRadius: isSmallScreen ? 20 : 24,
     borderTopRightRadius: isSmallScreen ? 20 : 24,
     padding: isSmallScreen ? 14 : 18,
-    paddingBottom: isSmallScreen ? Platform.OS === 'ios' ? 32 : 24 : 28,
+    paddingBottom: isSmallScreen ? Platform.OS === 'ios' ? 24 : 18 : 22,
     maxHeight: SCREEN_HEIGHT * 0.85,
     minHeight: isSmallScreen ? 200 : 240,
     flexDirection: 'column',
@@ -683,6 +683,18 @@ export const styles = StyleSheet.create({
     padding: 4,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  quickAddModalScrollWrapper: {
+    flex: 1,
+    minHeight: 0,
+    paddingHorizontal: 10,
+  },
+  quickAddScrollView: {
+    flex: 1,
+  },
+  quickAddScrollContent: {
+    paddingTop: 16,
+    paddingBottom: 16,
   },
 
   quickAddContent: {

@@ -7,6 +7,8 @@ interface SessionContextType {
   isLoggedIn: boolean | null;
   isCheckingSession: boolean;
   refreshSession: () => Promise<void>;
+  /** Call right after login/session.start() to set logged-in state without an extra server round-trip */
+  setLoggedInFromLogin: () => void;
 }
 
 const SessionContext = createContext<SessionContextType | undefined>(undefined);
@@ -18,6 +20,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const checkSessionTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hasInitializedRef = useRef(false);
   const lastAppStateRef = useRef<string>('active');
+
+  const setLoggedInFromLogin = useCallback(() => {
+    isCheckingRef.current = false;
+    hasInitializedRef.current = true;
+    setIsCheckingSession(false);
+    setIsLoggedIn(true);
+  }, []);
 
   const checkSession = useCallback(async (showLoading: boolean = true) => {
     // Prevent multiple simultaneous checks
@@ -150,7 +159,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, [checkSession]);
 
   return (
-    <SessionContext.Provider value={{ isLoggedIn, isCheckingSession, refreshSession: checkSession }}>
+    <SessionContext.Provider value={{ isLoggedIn, isCheckingSession, refreshSession: checkSession, setLoggedInFromLogin }}>
       {children}
     </SessionContext.Provider>
   );

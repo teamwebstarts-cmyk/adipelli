@@ -1292,15 +1292,52 @@ export default function SellerDashboard() {
   ];
 
 
-  // Show error state when user is not available
+  // While auth/session is still loading, show a single clean loader (no skeleton + loader combo)
+  if (!user && authLoading) {
+    return (
+      <View style={styles.container}>
+        <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+        <View style={styles.header}>
+          <View style={styles.headerPattern}>
+            <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+            <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+            <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
+          </View>
+          <View style={styles.headerContent}>
+            <View style={styles.headerLeft}>
+              <Text style={styles.headerTitle}>Dashboard</Text>
+              <Text style={styles.headerSubtitle}>Loading...</Text>
+            </View>
+            <View style={styles.headerRight} />
+          </View>
+        </View>
+        <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+          <ActivityIndicator size="large" color="#7C3AED" />
+          <Text style={[styles.emptyStateSubtitle, { marginTop: 16, color: '#6B7280', fontSize: 14 }]}>
+            Loading your dashboard
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
+  // Show error state only when we're sure user is not logged in (auth finished, no user)
   if (!user) {
     return (
       <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
         <View style={styles.header}>
-          <View style={styles.headerLeft}>
-            <Text style={styles.headerTitle}>Dashboard</Text>
-            <Text style={styles.headerSubtitle}>Authentication required</Text>
+          <View style={styles.headerPattern}>
+            <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+            <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+            <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
+          </View>
+          <View style={styles.headerContent}>
+            <View style={styles.headerLeft}>
+              <Text style={styles.headerTitle}>Dashboard</Text>
+              <Text style={styles.headerSubtitle}>Authentication required</Text>
+            </View>
+            <View style={styles.headerRight} />
           </View>
         </View>
         <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>

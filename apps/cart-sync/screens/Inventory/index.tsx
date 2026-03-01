@@ -175,6 +175,42 @@ const ProductStockInput = React.memo(({
 
 ProductStockInput.displayName = 'ProductStockInput';
 
+// Memoized row for Quick Add category list (virtualized) - avoids re-renders when list scrolls
+const QuickAddCategoryRow = React.memo(({
+  category,
+  categoryProductCount,
+  onPress,
+  disabled,
+}: {
+  category: string;
+  categoryProductCount: number;
+  onPress: () => void;
+  disabled: boolean;
+}) => (
+  <View style={styles.categoryCard}>
+    <View style={styles.categoryCardLeft}>
+      <View style={styles.categoryIcon}>
+        <Package color="#7C3AED" size={24} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.categoryCardTitle}>{category}</Text>
+        <Text style={styles.categoryCardCount}>
+          {categoryProductCount} product{categoryProductCount !== 1 ? 's' : ''} available
+        </Text>
+      </View>
+    </View>
+    <TouchableOpacity
+      style={styles.eyeIconButton}
+      onPress={onPress}
+      activeOpacity={0.7}
+      disabled={disabled}
+    >
+      <Eye color="#7C3AED" size={20} />
+    </TouchableOpacity>
+  </View>
+));
+QuickAddCategoryRow.displayName = 'QuickAddCategoryRow';
+
 const VALID_STATUS_FILTERS = ['In Stock', 'Low Stock', 'Out of Stock'];
 
 const InventoryManagement = () => {
@@ -529,20 +565,22 @@ const InventoryManagement = () => {
     };
   }, [searchQuery, store?._id]);
 
-  // Fetch Quick Add products and real category counts when modal opens
+  // Fetch Quick Add products and category counts after modal open animation (smoother navigation)
   useEffect(() => {
     if (!(quickAddVisible || autoPopulateVisible) || !store?._id) return;
-    if (quickAddProducts.length === 0 && !isLoadingQuickAddProducts) {
-      hasFetchedProductsRef.current = true;
-      fetchQuickAddProducts();
-    }
-    // Fetch actual product count per category so "X products available" is correct (not from limited 200)
-    productService.getCategoryCounts()
-      .then((counts) => setCategoryCountsFromServer(counts || {}))
-      .catch(() => setCategoryCountsFromServer({}));
+    const task = InteractionManager.runAfterInteractions(() => {
+      if (quickAddProducts.length === 0 && !isLoadingQuickAddProducts) {
+        hasFetchedProductsRef.current = true;
+        fetchQuickAddProducts();
+      }
+      productService.getCategoryCounts()
+        .then((counts) => setCategoryCountsFromServer(counts || {}))
+        .catch(() => setCategoryCountsFromServer({}));
+    });
+    return () => task.cancel();
   }, [quickAddVisible, autoPopulateVisible, store?._id, fetchQuickAddProducts, quickAddProducts.length, isLoadingQuickAddProducts]);
 
-  // Debounced server-side search for Quick Add
+  // Debounced server-side search for Quick Add (400ms for fewer API calls with thousands of products)
   useEffect(() => {
     if (quickAddSearchDebounceRef.current) {
       clearTimeout(quickAddSearchDebounceRef.current);
@@ -553,7 +591,7 @@ const InventoryManagement = () => {
     quickAddSearchDebounceRef.current = setTimeout(() => {
       fetchQuickAddProducts(q || undefined);
       quickAddSearchDebounceRef.current = null;
-    }, 300);
+    }, 400);
     return () => {
       if (quickAddSearchDebounceRef.current) clearTimeout(quickAddSearchDebounceRef.current);
     };
@@ -715,21 +753,22 @@ const InventoryManagement = () => {
     [categoryCountsFromServer]
   );
 
-  // Filter Quick Add categories by product search (category name or product name match)
+  // Filter Quick Add categories by search: O(categories + products) - one pass over products for matching categories
   const filteredQuickAddCategories = useMemo(() => {
     if (!quickAddSearchQuery.trim()) return quickAddCategories;
     const q = quickAddSearchQuery.trim().toLowerCase();
-    return quickAddCategories.filter(cat => {
-      const categoryMatches = cat.toLowerCase().includes(q);
-      const hasMatchingProduct = allProducts.some(
-        p => p.category === cat && (
-          formatProductName(p).toLowerCase().includes(q) ||
-          (p.name && String(p.name).toLowerCase().includes(q)) ||
-          (p.brand && String(p.brand).toLowerCase().includes(q))
-        )
-      );
-      return categoryMatches || hasMatchingProduct;
-    });
+    const categoriesWithMatches = new Set<string>();
+    for (let i = 0; i < allProducts.length; i++) {
+      const p = allProducts[i];
+      if (!p.category) continue;
+      const nameMatch = formatProductName(p).toLowerCase().includes(q) ||
+        (p.name && String(p.name).toLowerCase().includes(q)) ||
+        (p.brand && String(p.brand).toLowerCase().includes(q));
+      if (nameMatch) categoriesWithMatches.add(p.category);
+    }
+    return quickAddCategories.filter(cat =>
+      cat.toLowerCase().includes(q) || categoriesWithMatches.has(cat)
+    );
   }, [quickAddCategories, allProducts, quickAddSearchQuery]);
 
   // Category products list (search is applied server-side via effect below)
@@ -763,13 +802,13 @@ const InventoryManagement = () => {
           if (!q) hasUserTypedCategorySearchRef.current = false;
         });
       categoryProductsSearchDebounceRef.current = null;
-    }, 300);
+    }, 400);
     return () => {
       if (categoryProductsSearchDebounceRef.current) clearTimeout(categoryProductsSearchDebounceRef.current);
     };
   }, [categoryProductsSearchQuery, categoryProductsVisible, selectedCategoryForView]);
 
-  // View products by category - server-side fetch
+  // View products by category - defer fetch until after modal transition for smooth navigation
   const handleViewCategoryProducts = useCallback((category: string) => {
     hasUserTypedCategorySearchRef.current = false;
     setSelectedCategoryForView(category);
@@ -778,18 +817,50 @@ const InventoryManagement = () => {
     setCategoryProductsVisible(true);
     setAutoPopulateVisible(false);
     setIsLoadingCategoryProducts(true);
-    productService.find({ category, limit: 200 })
-      .then((products: IProduct[] | any) => {
-        const arr = Array.isArray(products) ? products : products?.data ?? products?.products ?? [];
-        setCategoryProducts(arr);
-      })
-      .catch((err) => {
-        console.error('[Inventory] Error viewing category products:', err);
-        feedback.error(getUserFriendlyErrorMessage(err) || 'Failed to load products for this category');
-        setCategoryProducts([]);
-      })
-      .finally(() => setIsLoadingCategoryProducts(false));
+    InteractionManager.runAfterInteractions(() => {
+      productService.find({ category, limit: 200 })
+        .then((products: IProduct[] | any) => {
+          const arr = Array.isArray(products) ? products : products?.data ?? products?.products ?? [];
+          setCategoryProducts(arr);
+        })
+        .catch((err) => {
+          console.error('[Inventory] Error viewing category products:', err);
+          feedback.error(getUserFriendlyErrorMessage(err) || 'Failed to load products for this category');
+          setCategoryProducts([]);
+        })
+        .finally(() => setIsLoadingCategoryProducts(false));
+    });
   }, [feedback]);
+
+  // Stable callbacks for category product list (FlatList) - avoid per-row function creation
+  const handleCategoryProductStockChange = useCallback((productId: string, value: string) => {
+    setProductStockInputs(prev => {
+      const newInputs = { ...prev };
+      if (value === '' || value === '0') {
+        delete newInputs[productId];
+      } else {
+        newInputs[productId] = value;
+      }
+      return newInputs;
+    });
+  }, []);
+  const handleCategoryProductToggleSelect = useCallback((productId: string) => {
+    setSelectedProducts(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(productId)) {
+        newSet.delete(productId);
+        setProductStockInputs(prevInputs => {
+          const newInputs = { ...prevInputs };
+          delete newInputs[productId];
+          return newInputs;
+        });
+      } else {
+        newSet.add(productId);
+        setProductStockInputs(prevInputs => ({ ...prevInputs, [productId]: '1' }));
+      }
+      return newSet;
+    });
+  }, []);
 
   // Add products to inventory from category view - Optimistic Update
   const handleAddProductsToInventory = useCallback(async () => {
@@ -2406,7 +2477,7 @@ const InventoryManagement = () => {
       }}
     />
     
-    <View style={[styles.autoPopulateModal, { height: '85%', maxHeight: 700 }]}>
+    <View style={[styles.autoPopulateModal, { height: '72%', maxHeight: 560 }]}>
       <View style={styles.modalHeader}>
         <View style={styles.modalHeaderLeft}>
           <View style={styles.modalHeaderIconContainer}>
@@ -2462,7 +2533,7 @@ const InventoryManagement = () => {
         </View>
       )}
 
-      <View style={{ flex: 1, paddingHorizontal: 10 }}>
+      <View style={styles.quickAddModalScrollWrapper}>
         {(isLoadingProducts || isLoadingProductCategories) ? (
           <View style={[styles.loadingContainer, { minHeight: 200, paddingVertical: 40 }]}>
             <ActivityIndicator size="large" color="#7C3AED" />
@@ -2497,13 +2568,30 @@ const InventoryManagement = () => {
             </TouchableOpacity>
           </View>
         ) : (
-          <ScrollView 
-            style={{ flex: 1 }}
-            contentContainerStyle={{ paddingTop: 20, paddingBottom: 20 }}
+          <FlatList
+            data={filteredQuickAddCategories}
+            keyExtractor={(item) => item}
+            renderItem={({ item: category }) => (
+              <QuickAddCategoryRow
+                category={category}
+                categoryProductCount={categoryProductCounts[category] || 0}
+                onPress={() => {
+                  if (!isLoadingProducts && !fetchingProductsRef.current && !categoryProductsVisible) {
+                    handleViewCategoryProducts(category);
+                  }
+                }}
+                disabled={isLoadingProducts || categoryProductsVisible}
+              />
+            )}
+            style={styles.quickAddScrollView}
+            contentContainerStyle={styles.quickAddScrollContent}
             showsVerticalScrollIndicator={true}
             keyboardShouldPersistTaps="handled"
-          >
-            {filteredQuickAddCategories.length === 0 ? (
+            initialNumToRender={14}
+            maxToRenderPerBatch={12}
+            windowSize={6}
+            removeClippedSubviews={Platform.OS === 'android'}
+            ListEmptyComponent={
               <View style={[styles.emptyState, { minHeight: 160, paddingVertical: 24 }]}>
                 <Search color="#9CA3AF" size={48} strokeWidth={1.5} />
                 <Text style={styles.emptyStateTitle}>No matches</Text>
@@ -2517,39 +2605,8 @@ const InventoryManagement = () => {
                   <Text style={styles.emptyStateButtonText}>Clear search</Text>
                 </TouchableOpacity>
               </View>
-            ) : (
-              filteredQuickAddCategories.map((category, index) => {
-                const categoryProductCount = categoryProductCounts[category] || 0;
-                return (
-                  <View key={`category-${category}-${index}`} style={styles.categoryCard}>
-                    <View style={styles.categoryCardLeft}>
-                      <View style={styles.categoryIcon}>
-                        <Package color="#7C3AED" size={24} />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.categoryCardTitle}>{category}</Text>
-                        <Text style={styles.categoryCardCount}>
-                          {categoryProductCount} product{categoryProductCount !== 1 ? 's' : ''} available
-                        </Text>
-                      </View>
-                    </View>
-                    <TouchableOpacity
-                      style={styles.eyeIconButton}
-                      onPress={() => {
-                        if (!isLoadingProducts && !fetchingProductsRef.current && !categoryProductsVisible) {
-                          handleViewCategoryProducts(category);
-                        }
-                      }}
-                      activeOpacity={0.7}
-                      disabled={isLoadingProducts || categoryProductsVisible}
-                    >
-                      <Eye color="#7C3AED" size={20} />
-                    </TouchableOpacity>
-                  </View>
-                );
-              })
-            )}
-          </ScrollView>
+            }
+          />
         )}
       </View>
     </View>
@@ -2671,7 +2728,7 @@ const InventoryManagement = () => {
         </View>
       )}
 
-      <View style={{ flex: 1, paddingHorizontal: 10 }}>
+      <View style={styles.quickAddModalScrollWrapper}>
         {isLoadingCategoryProducts ? (
           <View style={[styles.loadingContainer, { minHeight: 200, paddingVertical: 40 }]}>
             <ActivityIndicator size="large" color="#7C3AED" />
@@ -2700,7 +2757,7 @@ const InventoryManagement = () => {
             </TouchableOpacity>
           </View>
         ) : (
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, minHeight: 0 }}>
             {/* Select All Button */}
             <View style={styles.selectAllContainer}>
               <TouchableOpacity
@@ -2738,61 +2795,34 @@ const InventoryManagement = () => {
                 </Text>
               </TouchableOpacity>
             </View>
-            <ScrollView 
-              style={{ flex: 1 }}
-              showsVerticalScrollIndicator={true}
-              contentContainerStyle={{ paddingTop: 20, paddingBottom: 20 }}
-              keyboardShouldPersistTaps="handled"
-            >
-              {filteredCategoryProducts.map((product, index) => {
+            <FlatList
+              data={filteredCategoryProducts}
+              keyExtractor={(item) => (item._id as string) || String(Math.random())}
+              renderItem={({ item: product }) => {
                 const productId = product._id as string;
                 const isSelected = selectedProducts.has(productId);
                 const stockValue = productStockInputs[productId] || (isSelected ? '1' : '');
                 return (
                   <ProductStockInput
-                    key={`product-${productId}-${index}`}
                     product={product}
                     productId={productId}
                     stockValue={stockValue}
                     isLoading={isLoading}
                     isSelected={isSelected}
-                    onStockChange={(value) => {
-                      setProductStockInputs(prev => {
-                        const newInputs = { ...prev };
-                        if (value === '' || value === '0') {
-                          delete newInputs[productId];
-                        } else {
-                          newInputs[productId] = value;
-                        }
-                        return newInputs;
-                      });
-                    }}
-                    onToggleSelect={() => {
-                      setSelectedProducts(prev => {
-                        const newSet = new Set(prev);
-                        if (newSet.has(productId)) {
-                          newSet.delete(productId);
-                          // Remove quantity when deselected
-                          setProductStockInputs(prevInputs => {
-                            const newInputs = { ...prevInputs };
-                            delete newInputs[productId];
-                            return newInputs;
-                          });
-                        } else {
-                          newSet.add(productId);
-                          // Set default quantity of 1 when selected
-                          setProductStockInputs(prevInputs => ({
-                            ...prevInputs,
-                            [productId]: '1'
-                          }));
-                        }
-                        return newSet;
-                      });
-                    }}
+                    onStockChange={(value) => handleCategoryProductStockChange(productId, value)}
+                    onToggleSelect={() => handleCategoryProductToggleSelect(productId)}
                   />
                 );
-              })}
-            </ScrollView>
+              }}
+              style={{ flex: 1 }}
+              contentContainerStyle={{ paddingTop: 20, paddingBottom: 20 }}
+              showsVerticalScrollIndicator={true}
+              keyboardShouldPersistTaps="handled"
+              initialNumToRender={12}
+              maxToRenderPerBatch={10}
+              windowSize={6}
+              removeClippedSubviews={Platform.OS === 'android'}
+            />
 
             <View style={[styles.modalActions, { paddingTop: 16, paddingHorizontal: 0 }]}>
               <TouchableOpacity 

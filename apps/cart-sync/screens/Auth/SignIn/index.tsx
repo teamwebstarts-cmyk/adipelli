@@ -88,7 +88,7 @@ const SignIn = () => {
   
   const navigation = useNavigation<NavProp>();
   const feedback = useFeedback();
-  const { refreshSession } = useSession();
+  const { setLoggedInFromLogin } = useSession();
 
   // Toast State
   const [toast, setToast] = useState<{
@@ -211,15 +211,8 @@ const SignIn = () => {
     try {
       // Start session with force flag
       await session.start(authToken, forceLogin);
-      
-      // Refresh SessionContext to update isLoggedIn state
-      // This ensures App.tsx knows user is logged in before navigation
-      try {
-        await refreshSession();
-      } catch (refreshError) {
-        console.warn('[SignIn] Error refreshing session context:', refreshError);
-        // Continue anyway - session is started, context will catch up
-      }
+      // Update SessionContext immediately without an extra server round-trip
+      setLoggedInFromLogin();
       
       const hasLoggedInKey = `user_${user._id}_has_logged_in`;
       const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));
@@ -232,22 +225,19 @@ const SignIn = () => {
       setUserName(user.name || email);
       setShowSuccessScreen(true);
 
-      // Navigate after showing success screen - keep success visible during navigation
+      // Navigate after a short success display (faster perceived login)
       setTimeout(() => {
         try {
           navigation.reset({
             index: 0,
             routes: [{ name: "AppTabs", params: { screen: "home" } }],
           });
-          // Hide success screen only after navigation completes
-          setTimeout(() => {
-            setShowSuccessScreen(false);
-          }, 500);
+          setTimeout(() => setShowSuccessScreen(false), 400);
         } catch (navError) {
           console.log('[SignIn] Navigation error handled silently:', navError);
           setShowSuccessScreen(false);
         }
-      }, 2000);
+      }, 1200);
     } catch (sessionErr: any) {
       
       
@@ -320,14 +310,8 @@ const SignIn = () => {
 
       // Start session with force=true to invalidate other sessions
       await session.start(authToken, true);
-      
-      // Refresh SessionContext to update isLoggedIn state
-      try {
-        await refreshSession();
-      } catch (refreshError) {
-        console.warn('[SignIn] Error refreshing session context:', refreshError);
-      }
-      
+      setLoggedInFromLogin();
+
       const hasLoggedInKey = `user_${user._id}_has_logged_in`;
       const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));
 
@@ -351,16 +335,13 @@ const SignIn = () => {
             index: 0,
             routes: [{ name: "AppTabs", params: { screen: "home" } }],
           });
-          setTimeout(() => {
-            setShowSuccessScreen(false);
-          }, 500);
+          setTimeout(() => setShowSuccessScreen(false), 400);
         } catch (navError) {
           console.log('[SignIn] Navigation error handled silently:', navError);
           setShowSuccessScreen(false);
         }
-      }, 2000);
+      }, 1200);
     } catch (err: any) {
-      
       // If the authToken expired,  re-authenticate and try again
       if (err?.response?.status === 401 || err?.message?.includes('expired')) {
         try {
@@ -383,14 +364,8 @@ const SignIn = () => {
           }
           
           await session.start(authResponse.authToken, true);
-          
-          // Refresh SessionContext to update isLoggedIn state
-          try {
-            await refreshSession();
-          } catch (refreshError) {
-            console.warn('[SignIn] Error refreshing session context:', refreshError);
-          }
-          
+          setLoggedInFromLogin();
+
           setShowSessionConflict(false);
           setPendingAuthToken(null);
           setPendingUser(null);
@@ -406,15 +381,13 @@ const SignIn = () => {
                 index: 0,
                 routes: [{ name: "AppTabs", params: { screen: "home" } }],
               });
-              setTimeout(() => {
-                setShowSuccessScreen(false);
-              }, 500);
-            } catch (navError) {
-              console.log('[SignIn] Navigation error handled silently:', navError);
-              setShowSuccessScreen(false);
-            }
-          }, 2000);
-          return;
+          setTimeout(() => setShowSuccessScreen(false), 400);
+        } catch (navError) {
+          console.log('[SignIn] Navigation error handled silently:', navError);
+          setShowSuccessScreen(false);
+        }
+      }, 1200);
+      return;
         } catch (retryErr) {
           console.error('[SignIn] Retry also failed:', retryErr);
         }
@@ -444,9 +417,12 @@ const SignIn = () => {
 
       setIsLoading(true);
 
-      // Clear any existing local session before signing in
+      // Clear existing session only if user was logged in (avoids unnecessary API call)
       try {
-        await session.end();
+        const existingUser = await session.getUser();
+        if (existingUser) {
+          await session.end();
+        }
       } catch (sessionError: any) {
         // Ignore session errors - might not have an active session
         console.log("[SignIn] No existing session to clear or error clearing:", sessionError?.message);

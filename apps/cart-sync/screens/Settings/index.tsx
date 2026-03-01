@@ -227,8 +227,6 @@ import { useSession } from '../../contexts/SessionContext';
 import { Alert, ActivityIndicator } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { userService } from '../../services';
-import { SettingsSkeleton } from '../../components/SkeletonLoader';
-import { useSmoothLoader } from '../../hooks/useSmoothLoader';
 import { UserRole } from '@adipeli/shared-types/src/user';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -290,12 +288,6 @@ const SettingsScreen = () => {
     useRef<TextInput>(null),
   ];
 
-  // Use smooth loader to prevent flickering
-  const displayLoader = useSmoothLoader(authLoading, {
-    minDisplayDuration: 300,
-    showDelay: 100,
-  });
-  
   // OTP Modal State
   const [showOtpModal, setShowOtpModal] = useState(false);
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
@@ -326,11 +318,6 @@ const SettingsScreen = () => {
       return () => clearTimeout(timer);
     }
   }, [changeEmailCountdown]);
-
-  // Show skeleton while auth is being checked (consistent with Dashboard/Inventory)
-  if (displayLoader) {
-    return <SettingsSkeleton />;
-  }
 
   const handleLogout = async () => {
     // Show platform-native confirmation alert

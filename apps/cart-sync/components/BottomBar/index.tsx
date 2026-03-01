@@ -190,7 +190,8 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
   const navItems = allNavItems;
 
   const handleTabPress = (tabId: string) => {
-    // Navigate to the screen
+    setActiveTab(tabId);
+
     const event = navigation.emit({
       type: 'tabPress',
       target: state.routes.find((r: any) => r.name === tabId)?.key,
@@ -198,11 +199,11 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
     });
 
     if (!event.defaultPrevented) {
-      (navigation as any).navigate(tabId);
+      requestAnimationFrame(() => {
+        (navigation as any).navigate(tabId);
+      });
     }
 
-    setActiveTab(tabId);
-    
     // Animate all tabs
     Object.keys(scaleAnims).forEach((key: string) => {
       Animated.sequence([

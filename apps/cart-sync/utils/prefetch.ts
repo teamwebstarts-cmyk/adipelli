@@ -4,6 +4,9 @@
  */
 import { cartService, productService, inventoryService } from '../services';
 import { prefetchCache } from './prefetchCache';
+import { queryClient } from '../lib/queryClient';
+import { inventoryQueryKeys } from '../hooks/useInventoryQuery';
+import { cartQueryKeys } from '../hooks/useCartQuery';
 
 function mapCartItems(cart: any): { mappedItems: any[]; cartId: string | null } {
   if (!cart || !cart.items || !Array.isArray(cart.items)) {
@@ -80,6 +83,7 @@ export async function runPrefetch(storeId: string, userId: string): Promise<void
     if (cart && !cart.metadata?.completed) {
       const { mappedItems, cartId } = mapCartItems(cart);
       prefetchCache.setCart(storeId, userId, cart, mappedItems, cartId);
+      queryClient.setQueryData(cartQueryKeys.byStoreAndUser(storeId, userId), cart);
     }
 
     const products = Array.isArray(productsRes) ? productsRes : [];
@@ -91,6 +95,7 @@ export async function runPrefetch(storeId: string, userId: string): Promise<void
 
     if (inventoryRes) {
       prefetchCache.setInventory(storeId, inventoryRes);
+      queryClient.setQueryData(inventoryQueryKeys.byStore(storeId), inventoryRes);
     }
   } catch (err) {
     if (__DEV__) {

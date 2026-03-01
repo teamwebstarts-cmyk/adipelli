@@ -64,6 +64,9 @@ class Session {
     private lastSessionCheck: { result: boolean; timestamp: number } | null = null;
     private readonly SESSION_CHECK_CACHE_MS = 2000; // Cache session check for 2 seconds
 
+    // In-memory cache for authInfo to avoid AsyncStorage read on every API request
+    private _authInfoCache: { token?: string; user?: any } | null = null;
+
     // Register callback for session invalidation
     onInvalidation(callback: SessionInvalidationCallback) {
         this.invalidationCallbacks.add(callback);
@@ -85,9 +88,16 @@ class Session {
     }
 
     private async getAuthInfo() {
-        logger.debug('[Session] Reading authInfo from storage');
+        if (this._authInfoCache !== null) {
+            return this._authInfoCache;
+        }
+        if (__DEV__) {
+            logger.debug('[Session] Reading authInfo from storage');
+        }
         const json = await AsyncStorage.getItem(AUTHINFO_KEY);
-        return json ? JSON.parse(json) : null;
+        const parsed = json ? JSON.parse(json) : null;
+        this._authInfoCache = parsed;
+        return parsed;
     }
 
     get active() {
@@ -98,13 +108,17 @@ class Session {
 
     async getUser() {
         const authInfo = await this.getAuthInfo();
-        logger.debug('[Session] Get user', { hasUser: !!authInfo?.user });
+        if (__DEV__) {
+            logger.debug('[Session] Get user', { hasUser: !!authInfo?.user });
+        }
         return authInfo?.user;
     }
 
     async getToken() {
         const authInfo = await this.getAuthInfo();
-        logger.debug('[Session] Get token', { hasToken: !!authInfo?.token });
+        if (__DEV__) {
+            logger.debug('[Session] Get token', { hasToken: !!authInfo?.token });
+        }
         return authInfo?.token;
     }
 
@@ -187,9 +201,9 @@ class Session {
      */
     private async clearSession() {
         logger.info('[Session] Clearing session due to invalidation');
+        this._authInfoCache = null;
         try {
             await AsyncStorage.removeItem(AUTHINFO_KEY);
-            // Clear cache when session is cleared
             this.clearSessionCache();
             logger.info('[Session] Session cleared from storage');
             this.triggerInvalidation();
@@ -201,11 +215,11 @@ class Session {
     async start(authToken: string, force: boolean = false) {
         logger.info(`[Session] Starting session`, { force });
         try {
-            // Dynamic import to avoid circular dependency
             const { sessionService } = await import('./index');
             const { token, user } = await sessionService.add(authToken, force);
-            await AsyncStorage.setItem(AUTHINFO_KEY, JSON.stringify({ token, user }));
-            // Clear cache when session starts
+            const authInfo = { token, user };
+            await AsyncStorage.setItem(AUTHINFO_KEY, JSON.stringify(authInfo));
+            this._authInfoCache = authInfo;
             this.clearSessionCache();
             logger.info('[Session] Session started successfully', { hasToken: !!token, hasUser: !!user });
             return { token, user };
@@ -247,7 +261,7 @@ class Session {
                     }
                 }
                 await AsyncStorage.removeItem(AUTHINFO_KEY);
-                // Clear cache when session ends
+                this._authInfoCache = null;
                 this.clearSessionCache();
                 logger.info('[Session] Session removed from storage');
                 

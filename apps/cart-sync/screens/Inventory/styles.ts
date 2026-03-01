@@ -214,10 +214,11 @@ export const styles = StyleSheet.create({
   },
   productListContent: {
     paddingHorizontal: getResponsivePadding(),
+    paddingTop: isSmallScreen ? 8 : 12,
     paddingBottom: isSmallScreen ? 90 : 110,
     backgroundColor: '#F8F9FB',
   },
-  
+
   gridContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -397,6 +398,7 @@ export const styles = StyleSheet.create({
     elevation: 4,
     borderWidth: 1.5,
     borderColor: '#F3F4F6',
+    marginBottom: isSmallScreen ? 10 : 12,
   },
   listCardMain: {
     flexDirection: 'row',
@@ -1646,6 +1648,7 @@ export const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    minHeight: 280,
     paddingVertical: isSmallScreen ? 60 : 80,
     paddingHorizontal: getResponsivePadding(),
     backgroundColor: '#F8F9FB',

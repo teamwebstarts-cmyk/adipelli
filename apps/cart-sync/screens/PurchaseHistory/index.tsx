@@ -21,8 +21,6 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { purchaseService } from '../../services';
 import { IPurchase, PurchaseStatus } from '@adipeli/shared-types/src/purchase';
 import { useAuth } from '../../hooks/useAuth';
-import { InlineSkeleton, PurchaseHistorySkeleton } from '../../components/SkeletonLoader';
-import { useSmoothLoader } from '../../hooks/useSmoothLoader';
 import { Package, AlertCircle, Store, ArrowRight, Info } from 'lucide-react-native';
 import { useFeedback } from '../../components/FeedbackSystem';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
@@ -74,12 +72,6 @@ export default function PurchaseHistory() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
-
-  // Use smooth loader to prevent flickering
-  const displayLoader = useSmoothLoader(authLoading || isInitialLoading, {
-    minDisplayDuration: 300,
-    showDelay: 150,
-  });
 
   // Fetch purchases from backend
   const fetchPurchases = useCallback(async (isRefresh: boolean = false, isInitial: boolean = false) => {
@@ -268,11 +260,6 @@ export default function PurchaseHistory() {
       ]
     );
   }, [fetchPurchases]);
-
-  // Loading state - show skeleton while auth is loading or initial data is being fetched
-  if (displayLoader) {
-    return <PurchaseHistorySkeleton />;
-  }
 
   // Store not setup: show empty state with CTA to setup store
   if (user && (!store || !store.verified)) {

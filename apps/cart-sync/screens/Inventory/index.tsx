@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { 
-  View, 
-  Text, 
-  TextInput, 
-  TouchableOpacity, 
-  ScrollView, 
+import React, { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from 'react';
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  ScrollView,
+  FlatList,
   Modal,
   StyleSheet,
   StatusBar,
@@ -12,7 +13,8 @@ import {
   ActivityIndicator,
   RefreshControl,
   Dimensions,
-  Platform
+  Platform,
+  InteractionManager,
 } from 'react-native';
 import { 
   Search, 
@@ -51,8 +53,6 @@ import { IProduct } from '@adipeli/shared-types/src/product';
 import { useAuth } from '../../hooks/useAuth';
 import { useInventoryQuery } from '../../hooks/useInventoryQuery';
 import { prefetchCache } from '../../utils/prefetchCache';
-import { InlineSkeleton, InventorySkeleton, Skeleton } from '../../components/SkeletonLoader';
-import { useSmoothLoader } from '../../hooks/useSmoothLoader';
 import { pickImage, validateFileSize } from '../../utils/imagePickerHelper';
 import { Image } from 'react-native';
 import { useFeedback } from '../../components/FeedbackSystem';
@@ -174,66 +174,6 @@ const ProductStockInput = React.memo(({
 
 ProductStockInput.displayName = 'ProductStockInput';
 
-// Product Card Skeleton Component for Grid View
-const ProductCardSkeleton = () => (
-  <View style={styles.gridCard}>
-    <View style={styles.cardImageContainer}>
-      <Skeleton width="100%" height={isSmallScreen ? 120 : 140} borderRadius={isSmallScreen ? 12 : 14} />
-      <View style={[styles.statusBadge, { position: 'absolute', top: 8, right: 8, backgroundColor: 'transparent' }]}>
-        <Skeleton width={60} height={20} borderRadius={10} />
-      </View>
-    </View>
-    <View style={styles.cardContent}>
-      <Skeleton width="90%" height={isSmallScreen ? 14 : 16} borderRadius={4} style={{ marginBottom: 6 }} />
-      <Skeleton width="70%" height={isSmallScreen ? 11 : 12} borderRadius={4} style={{ marginBottom: 8 }} />
-      <Skeleton width="40%" height={isSmallScreen ? 10 : 12} borderRadius={4} />
-    </View>
-    <View style={styles.quickControls}>
-      <View style={[styles.quickControlButton, { backgroundColor: 'transparent' }]}>
-        <Skeleton width={16} height={16} borderRadius={8} />
-      </View>
-      <View style={styles.quickControlDivider} />
-      <View style={[styles.quickControlButton, { backgroundColor: 'transparent' }]}>
-        <Skeleton width={16} height={16} borderRadius={8} />
-      </View>
-      <View style={styles.quickControlDivider} />
-      <View style={[styles.quickControlButton, { backgroundColor: 'transparent' }]}>
-        <Skeleton width={16} height={16} borderRadius={8} />
-      </View>
-    </View>
-  </View>
-);
-
-// Product Card Skeleton Component for List View
-const ProductListCardSkeleton = () => (
-  <View style={styles.listCard}>
-    <View style={styles.listCardMain}>
-      <Skeleton width={isSmallScreen ? 50 : 56} height={isSmallScreen ? 50 : 56} borderRadius={isSmallScreen ? 12 : 14} />
-      <View style={styles.listCardContent}>
-        <Skeleton width="80%" height={isSmallScreen ? 14 : 15} borderRadius={4} style={{ marginBottom: 6 }} />
-        <Skeleton width="60%" height={isSmallScreen ? 11 : 12} borderRadius={4} />
-      </View>
-      <View style={styles.listCardRight}>
-        <Skeleton width={70} height={24} borderRadius={12} style={{ marginBottom: 8 }} />
-        <Skeleton width={50} height={11} borderRadius={4} />
-      </View>
-    </View>
-    <View style={styles.listQuickControls}>
-      <View style={[styles.listQuickButton, { backgroundColor: 'transparent' }]}>
-        <Skeleton width={18} height={18} borderRadius={9} />
-        <Skeleton width={20} height={12} borderRadius={4} style={{ marginTop: 4 }} />
-      </View>
-      <View style={[styles.listQuickButton, { backgroundColor: 'transparent' }]}>
-        <Skeleton width={18} height={18} borderRadius={9} />
-        <Skeleton width={20} height={12} borderRadius={4} style={{ marginTop: 4 }} />
-      </View>
-      <View style={[styles.listQuickButton, styles.listQuickButtonPrimary, { backgroundColor: 'transparent' }]}>
-        <Skeleton width={16} height={16} borderRadius={8} />
-      </View>
-    </View>
-  </View>
-);
-
 const VALID_STATUS_FILTERS = ['In Stock', 'Low Stock', 'Out of Stock'];
 
 const InventoryManagement = () => {
@@ -280,16 +220,8 @@ const InventoryManagement = () => {
   const feedback = useFeedback();
 
   // Use smooth loader to prevent flickering
-  const displayAuthLoader = useSmoothLoader(authLoading, {
-    minDisplayDuration: 300,
-    showDelay: 100,
-  });
   const inventoryQuery = useInventoryQuery(store?._id);
   const hasCachedInventory = Boolean(inventoryQuery.data);
-  const displayInitialLoader = useSmoothLoader(isInitialLoading && !authLoading && !hasCachedInventory, {
-    minDisplayDuration: 200,
-    showDelay: 100,
-  });
   
   // Store inventory items from API
   const [inventoryItems, setInventoryItems] = useState<IInventory[]>([]);
@@ -379,9 +311,7 @@ const InventoryManagement = () => {
           productId = String(invProduct.productId || '');
           product = {};
         }
-        
-        console.log('[InventoryToProducts] Extracted productId:', productId, 'from', typeof invProduct.productId === 'object' ? 'populated object' : 'string');
-        
+
         // Check if product data is incomplete (when productId is a string, data hasn't loaded yet)
         const isDataIncomplete = typeof invProduct.productId === 'string' || 
                                  !product.name || 
@@ -432,17 +362,14 @@ const InventoryManagement = () => {
       } else if (!hasFetchedInventoryRef.current) {
         setIsInitialLoading(true); // Show loading on initial fetch
       }
-      
-      console.log('[Inventory] Fetching inventory for storeId:', store._id);
+
       // Get inventory by storeId (returns single inventory with products array)
       const inventory = await inventoryService.getByStore(store._id);
-      
+
       if (inventory) {
-        console.log('[Inventory] Found inventory with', inventory.products?.length || 0, 'products');
         // Store as array for compatibility with existing code
         setInventoryItems([inventory]);
       } else {
-        console.log('[Inventory] No inventory found for store');
         // No inventory exists yet - set empty array
         setInventoryItems([]);
       }
@@ -508,8 +435,8 @@ const InventoryManagement = () => {
   // Legacy fetch all products (used by Refresh button in modal - now query-based)
   const fetchAllProducts = useCallback(() => fetchQuickAddProducts(), [fetchQuickAddProducts]);
 
-  // Sync React Query cache to state so revisits show instantly
-  useEffect(() => {
+  // Sync React Query cache to state before paint so tab switch shows data instantly
+  useLayoutEffect(() => {
     if (inventoryQuery.data) {
       setInventoryItems([inventoryQuery.data]);
       hasFetchedInventoryRef.current = true;
@@ -548,8 +475,14 @@ const InventoryManagement = () => {
         setInventoryItems([cached]);
         hasFetchedInventoryRef.current = true;
         setIsInitialLoading(false);
+        const t = setTimeout(() => fetchInventory(false), 150);
+        return () => clearTimeout(t);
       }
-      fetchInventory(false);
+      // Defer fetch until after tab switch animation so Inventory tab feels instant
+      const task = InteractionManager.runAfterInteractions(() => {
+        fetchInventory(false);
+      });
+      return () => task.cancel();
     }
 
     // Cleanup function
@@ -1394,9 +1327,14 @@ const InventoryManagement = () => {
     setSelectedProduct(null);
   };
 
-  // ScrollView ref to preserve scroll position
-  const scrollViewRef = useRef<ScrollView>(null);
+  const listRef = useRef<FlatList>(null);
   const scrollPositionRef = useRef(0);
+
+  // Stable style for grid rows to avoid re-render loops when switching view mode
+  const gridColumnWrapperStyle = useMemo(
+    () => (viewMode === 'grid' ? { marginBottom: isSmallScreen ? 10 : 12, gap: isSmallScreen ? 10 : 12 } : undefined),
+    [viewMode, isSmallScreen]
+  );
 
   // Track scroll position
   const handleScroll = useCallback((event: any) => {
@@ -1617,16 +1555,7 @@ const InventoryManagement = () => {
 
   // Main render - using conditional rendering instead of function components
   if (currentScreen === 'list') {
-    // Show skeleton loader while auth is being checked
-    if (displayAuthLoader) {
-      return (
-        <View style={styles.app}>
-          <InventorySkeleton />
-        </View>
-      );
-    }
-
-    // Show error state if user or store is not available (check this BEFORE showing initial loader)
+    // Show error state if user or store is not available
     if (!user || !store) {
       return (
         <View style={styles.app}>
@@ -1836,15 +1765,6 @@ const InventoryManagement = () => {
       );
     }
 
-    // Show skeleton loader while initial data is being fetched (only if store exists)
-    if (displayInitialLoader) {
-      return (
-        <View style={styles.app}>
-          <InventorySkeleton />
-        </View>
-      );
-    }
-
     // Show setup message if store is not verified
      if (!store.verified) {
       return (
@@ -1985,13 +1905,13 @@ const InventoryManagement = () => {
           <View ref={viewToggleRef} collapsable={false} style={styles.viewToggle}>
             <TouchableOpacity 
               style={[styles.viewButton, viewMode === 'grid' && styles.viewButtonActive]}
-              onPress={() => setViewMode('grid')}
+              onPress={() => requestAnimationFrame(() => setViewMode('grid'))}
             >
               <Grid3x3 color={viewMode === 'grid' ? '#FFFFFF' : '#6B7280'} size={20} />
             </TouchableOpacity>
             <TouchableOpacity 
               style={[styles.viewButton, viewMode === 'list' && styles.viewButtonActive]}
-              onPress={() => setViewMode('list')}
+              onPress={() => requestAnimationFrame(() => setViewMode('list'))}
             >
               <List color={viewMode === 'list' ? '#FFFFFF' : '#6B7280'} size={20} />
             </TouchableOpacity>
@@ -2009,8 +1929,16 @@ const InventoryManagement = () => {
       />
 
       <View ref={productListRef} collapsable={false} style={{ flex: 1 }}>
-        <ScrollView 
-          ref={scrollViewRef}
+        <FlatList
+          ref={listRef}
+          data={filteredProducts}
+          keyExtractor={(item) => item.id || item.productId || String(item.productId)}
+          numColumns={viewMode === 'grid' ? 2 : 1}
+          key={viewMode}
+          initialNumToRender={14}
+          maxToRenderPerBatch={10}
+          windowSize={6}
+          removeClippedSubviews={true}
           style={styles.productList}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.productListContent}
@@ -2025,8 +1953,9 @@ const InventoryManagement = () => {
               tintColor="#7C3AED"
             />
           }
-        >
-        {filteredProducts.length === 0 && !isLoading && hasFetchedInventoryRef.current && !isRefreshing ? (
+          columnWrapperStyle={gridColumnWrapperStyle}
+          ListEmptyComponent={
+            filteredProducts.length === 0 && !isLoading && hasFetchedInventoryRef.current && !isRefreshing ? (
           <View style={styles.emptyState}>
             <View style={styles.emptyStateIcon}>
               <Package color="#9CA3AF" size={64} strokeWidth={1.5} />
@@ -2066,13 +1995,19 @@ const InventoryManagement = () => {
               </View>
             )}
           </View>
-        ) : viewMode === 'grid' ? (
-          <View style={styles.gridContainer}>
-            {filteredProducts.map(product => (
-              product.isDataIncomplete ? (
-                <ProductCardSkeleton key={product.id} />
+            ) : null
+          }
+          renderItem={({ item: product }) => {
+            if (product.isDataIncomplete) {
+              return viewMode === 'grid' ? (
+                <View style={[styles.gridCard, { flex: 1, minWidth: 0, marginBottom: 0, backgroundColor: '#f3f4f6', minHeight: isSmallScreen ? 180 : 200 }]} />
               ) : (
-              <View key={product.id} style={styles.gridCard}>
+                <View style={[styles.listCard, { backgroundColor: '#f3f4f6', minHeight: 88 }]} />
+              );
+            }
+            if (viewMode === 'grid') {
+              return (
+              <View style={[styles.gridCard, { flex: 1, minWidth: 0, marginBottom: 0 }]}>
                 <TouchableOpacity 
                   activeOpacity={0.7}
                   onPress={() => {
@@ -2165,16 +2100,10 @@ const InventoryManagement = () => {
                   </TouchableOpacity>
                 </View>
               </View>
-              )
-            ))}
-          </View>
-        ) : (
-          <View style={styles.listContainer}>
-            {filteredProducts.map(product => (
-              product.isDataIncomplete ? (
-                <ProductListCardSkeleton key={product.id} />
-              ) : (
-              <View key={product.id} style={styles.listCard}>
+              );
+            }
+            return (
+              <View style={styles.listCard}>
                 <TouchableOpacity 
                   activeOpacity={0.7}
                   style={styles.listCardMain}
@@ -2267,11 +2196,9 @@ const InventoryManagement = () => {
                   </TouchableOpacity>
                 </View>
               </View>
-              )
-            ))}
-          </View>
-        )}
-      </ScrollView>
+            );
+          }}
+        />
       </View>
 
       <TouchableOpacity 
@@ -3651,15 +3578,13 @@ const InventoryManagement = () => {
     );
   }
 
-  // Default fallback
+  // Default fallback - show list screen
   return (
     <View style={styles.app}>
-      <InventorySkeleton />
+      <View style={styles.container} />
     </View>
   );
 };
-
-
 
 export default InventoryManagement;
 

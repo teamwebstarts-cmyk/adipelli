@@ -20,8 +20,6 @@ import { SessionProvider, useSession } from "./contexts/SessionContext";
 import { AuthProvider } from "./contexts/AuthContext";
 import { FeedbackProvider } from "./components/FeedbackSystem";
 import { ErrorBoundary } from "./components/ErrorBoundary";
-import { AppSkeleton } from "./components/SkeletonLoader";
-import { useSmoothLoader } from "./hooks/useSmoothLoader";
 import { pushNotificationService } from "./services/pushNotification";
 import { triggerAuthRefresh } from "./utils/authRefreshRegistry";
 
@@ -98,15 +96,6 @@ function AppContent() {
   const hasInitializedRef = useRef(false);
   const notificationListenersCleanupRef = useRef<(() => void) | null>(null);
 
-  // Use smooth loader to prevent flickering
-  const shouldShowLoader = (isCheckingSession && !hasInitializedRef.current) || 
-    (!initialRouteDetermined && !hasInitializedRef.current) || 
-    (isLoggedIn === null && !hasInitializedRef.current);
-  const displayLoader = useSmoothLoader(shouldShowLoader, {
-    minDisplayDuration: 200,
-    showDelay: 80,
-  });
-
   // Determine initial route only once when we have auth state
   useEffect(() => {
     if (!isCheckingSession && isLoggedIn !== null && !initialRouteDetermined) {
@@ -143,7 +132,12 @@ function AppContent() {
           try {
             const screenName = data.screen as string;
             const params = data.params;
-            navigationRef.current.navigate(screenName, params);
+            const tabScreens = ['home', 'inventory', 'cart', 'purchase-history', 'profile', 'store-setup', 'alerts'];
+            if (tabScreens.includes(screenName)) {
+              navigationRef.current.navigate('AppTabs', { screen: screenName, params });
+            } else {
+              navigationRef.current.navigate(screenName, params);
+            }
           } catch (error) {
             console.error('[App] Error navigating from notification:', error);
           }
@@ -201,13 +195,8 @@ function AppContent() {
     prevIsLoggedInRef.current = isLoggedIn;
   }, [isLoggedIn, isNavigationReady]);
 
-  // Show skeleton only on initial load, not when app comes back from background
-  if (displayLoader) {
-    return <AppSkeleton />;
-  }
-
-  // Determine initial route name
-  const initialRouteName = isLoggedIn ? "AppTabs" : "Onboarding";
+  // Determine initial route name (show Onboarding when auth unknown so no blocking skeleton)
+  const initialRouteName = isLoggedIn === true ? "AppTabs" : "Onboarding";
 
   return (
     <NavigationContainer

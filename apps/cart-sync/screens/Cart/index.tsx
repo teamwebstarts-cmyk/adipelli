@@ -12,8 +12,6 @@ import { IPurchaseItem, PaymentType, PurchaseStatus } from '@adipeli/shared-type
 import { useAuth } from '../../hooks/useAuth';
 import { useCartQuery } from '../../hooks/useCartQuery';
 import { prefetchCache } from '../../utils/prefetchCache';
-import { CartSkeleton, InlineSkeleton } from '../../components/SkeletonLoader';
-import { useSmoothLoader } from '../../hooks/useSmoothLoader';
 import { useFeedback } from '../../components/FeedbackSystem';
 import { cartEvents } from '../../utils/cartEvents';
 import { UPCScannerModal } from '../../components/UPCScannerModal';
@@ -142,11 +140,6 @@ const SelfCartSystem = () => {
   
   const cartQuery = useCartQuery(store?._id, user?._id);
   const hasCachedCart = Boolean(cartQuery.data);
-  const displayLoader = useSmoothLoader(authLoading, {
-    minDisplayDuration: 200,
-    showDelay: 80,
-  });
-
   const [currentScreen, setCurrentScreen] = useState('create');
   const [cartItems, setCartItems] = useState<any[]>([]);
   const [shoppingItems, setShoppingItems] = useState<any[]>([]);
@@ -2435,9 +2428,7 @@ const SelfCartSystem = () => {
       ) : (
         <>
           {currentScreen === 'create' && (
-            displayLoader ? (
-              <CartSkeleton />
-            ) : !user || !store ? (
+            !user || !store ? (
               <View style={styles.container}>
                 <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
                 <View style={styles.header}>
@@ -2706,10 +2697,7 @@ const SelfCartSystem = () => {
           </View>
         </View>
 
-        {/* Show skeleton only when no cached data and still loading */}
-        {(isLoading || (!hasInitialLoadRef.current && allProducts.length === 0)) && !isRefreshing && !displayLoader && !hasCachedCart ? (
-          <CartSkeleton />
-        ) : (
+        {/* Main content - no skeleton; show UI immediately */}
           <>
       {/* Search and Filter Bar - Consistent with Inventory */}
       <View style={styles.searchSection} collapsable={false}>
@@ -2893,7 +2881,6 @@ const SelfCartSystem = () => {
               )}
             </>
           )}
-
         </View>
       </ScrollView>
 
@@ -2911,7 +2898,6 @@ const SelfCartSystem = () => {
         </TouchableOpacity>
       )}
             </>
-          )}
           </View>
           )
           )}
@@ -3400,6 +3386,34 @@ const SelfCartSystem = () => {
   );
 };
 
+const CartShell = () => (
+  <View style={styles.container}>
+    <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+    <View style={styles.header}>
+      <View style={styles.headerPattern}>
+        <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+        <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+        <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
+      </View>
+      <View style={styles.headerContent}>
+        <View style={styles.headerLeft}>
+          <Text style={styles.headerTitle}>Self Cart</Text>
+          <Text style={styles.headerSubtitle}>Loading…</Text>
+        </View>
+      </View>
+    </View>
+    <View style={{ flex: 1, backgroundColor: '#F8F9FB' }} />
+  </View>
+);
 
+function CartScreenWithFastShell() {
+  const [showFull, setShowFull] = useState(false);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setShowFull(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
+  if (!showFull) return <CartShell />;
+  return <SelfCartSystem />;
+}
 
-export default SelfCartSystem;
+export default CartScreenWithFastShell;

@@ -53,8 +53,6 @@ import { prefetchCache } from '../../utils/prefetchCache';
 import { useDashboardQuery } from '../../hooks/useDashboardQuery';
 import { useFeedback, handleApiError, FeedbackProvider } from '../../components/FeedbackSystem';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
-import { InlineSkeleton, DashboardSkeleton } from '../../components/SkeletonLoader';
-import { useSmoothLoader } from '../../hooks/useSmoothLoader';
 import { cartEvents } from '../../utils/cartEvents';
 import { styles } from './styles';
 
@@ -527,17 +525,8 @@ export default function SellerDashboard() {
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  // Use smooth loader to prevent flickering
-  const displayAuthLoader = useSmoothLoader(authLoading, {
-    minDisplayDuration: 300,
-    showDelay: 100,
-  });
   const dashboardQuery = useDashboardQuery(authStore?._id, user?._id);
   const hasCachedData = Boolean(dashboardQuery.data);
-  const displayDataLoader = useSmoothLoader(isLoading && !isRefreshing && !hasCachedData, {
-    minDisplayDuration: 200,
-    showDelay: 100,
-  });
 
   // Sync React Query cache to state so revisits show instantly (iOS + Android)
   useEffect(() => {
@@ -1294,12 +1283,7 @@ export default function SellerDashboard() {
   ];
 
 
-  // Show skeleton while auth is loading OR when we have no user but auth is still loading (prevents "Please log in" flash)
-  if (displayAuthLoader || (!user && authLoading)) {
-    return <DashboardSkeleton />;
-  }
-
-  // Show error state only when auth is done and user is not available
+  // Show error state when user is not available (no skeleton - show content immediately)
   if (!user) {
     return (
       <View style={styles.container}>
@@ -1319,11 +1303,6 @@ export default function SellerDashboard() {
         </View>
       </View>
     );
-  }
-
-  // Show skeleton as full page replacement when loading (like Cart/Inventory)
-  if (displayDataLoader) {
-    return <DashboardSkeleton />;
   }
 
   return (

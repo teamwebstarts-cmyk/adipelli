@@ -46,8 +46,6 @@ import { pickPhotoForStore, pickDocument, validateFileSize } from "../../utils/i
 import { getCurrentLocation, reverseGeocode, reverseGeocodeStructured } from "../../utils/locationHelper";
 import MapView, { Marker, PROVIDER_GOOGLE, PROVIDER_DEFAULT } from "react-native-maps";
 import { LocationPicker } from "../../components/LocationPicker";
-import { StoreSetupSkeleton } from "../../components/SkeletonLoader";
-import { useSmoothLoader } from "../../hooks/useSmoothLoader";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFeedback } from "../../components/FeedbackSystem";
 import { handleError } from "../../utils/errorHandler";
@@ -136,11 +134,6 @@ const StoreSetupWizard = () => {
   const { user, store: existingStore, isLoading: authLoading, refreshAuthInfo } = useAuth();
   const feedback = useFeedback();
 
-  // Use smooth loader to prevent flickering
-  const displayLoader = useSmoothLoader(authLoading, {
-    minDisplayDuration: 300,
-    showDelay: 100,
-  });
   const [currentStep, setCurrentStep] = useState(1);
   const [formData, setFormData] = useState<FormData>({
     storeName: "",
@@ -1725,11 +1718,6 @@ const StoreSetupWizard = () => {
       </TouchableOpacity>
     </>
   );
-
-  // Show skeleton while checking auth
-  if (displayLoader) {
-    return <StoreSetupSkeleton />;
-  }
 
   // Show message if store already exists
   if (existingStore || isSubmitted) {

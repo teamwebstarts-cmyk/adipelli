@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Dimensions, ActivityIndicator, Alert, StatusBar, Platform, Modal, SafeAreaView } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Dimensions, ActivityIndicator, Alert, StatusBar, Platform, Modal, SafeAreaView, ScrollView } from 'react-native';
 import MapView, { Marker, Polyline, PROVIDER_DEFAULT, PROVIDER_GOOGLE } from 'react-native-maps';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { Ionicons, FontAwesome5, MaterialCommunityIcons, MaterialIcons, Feather } from '@expo/vector-icons';
@@ -580,7 +580,7 @@ const NavigationScreen = () => {
                     <ActivityIndicator size="large" color="#7C3AED" />
                 </View>
             )}
-            {/* Arrival Modal - Enhanced */}
+            {/* Arrival Modal – previous style with proper formatting and no cut-off */}
             <Modal
                 animationType="slide"
                 transparent={true}
@@ -600,16 +600,24 @@ const NavigationScreen = () => {
                             </View>
                         </LinearGradient>
 
-                        <View style={styles.arrivalContent}>
+                        <ScrollView
+                            style={styles.arrivalScroll}
+                            contentContainerStyle={styles.arrivalScrollContent}
+                            showsVerticalScrollIndicator={false}
+                        >
                             <Text style={styles.arrivalTitle}>You have arrived!</Text>
-                            <Text style={styles.arrivalSub}>You've reached your destination.</Text>
+                            {destination?.name ? (
+                                <Text style={styles.arrivalDestinationName} numberOfLines={2}>{destination.name}</Text>
+                            ) : (
+                                <Text style={styles.arrivalSub}>You've reached your destination.</Text>
+                            )}
 
                             <View style={styles.arrivalStatsRow}>
                                 <View style={styles.arrivalStat}>
                                     <View style={styles.arrivalStatIcon}>
                                         <MaterialCommunityIcons name="clock-outline" size={24} color="#7C3AED" />
                                     </View>
-                                    <Text style={styles.arrivalStatValue}>{duration}</Text>
+                                    <Text style={styles.arrivalStatValue} numberOfLines={1}>{duration}</Text>
                                     <Text style={styles.arrivalStatLabel}>Time</Text>
                                 </View>
                                 <View style={styles.verticalDivider} />
@@ -617,7 +625,7 @@ const NavigationScreen = () => {
                                     <View style={styles.arrivalStatIcon}>
                                         <MaterialCommunityIcons name="map-marker-distance" size={24} color="#7C3AED" />
                                     </View>
-                                    <Text style={styles.arrivalStatValue}>{distance}</Text>
+                                    <Text style={styles.arrivalStatValue} numberOfLines={1}>{distance}</Text>
                                     <Text style={styles.arrivalStatLabel}>Distance</Text>
                                 </View>
                             </View>
@@ -640,7 +648,7 @@ const NavigationScreen = () => {
                                     <Feather name="check" size={20} color="#FFFFFF" style={{ marginLeft: 8 }} />
                                 </LinearGradient>
                             </TouchableOpacity>
-                        </View>
+                        </ScrollView>
                     </View>
                 </View>
             </Modal>
@@ -1086,7 +1094,7 @@ const styles = StyleSheet.create({
 
     loadingOverlay: { ...StyleSheet.absoluteFillObject, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.7)' },
 
-    // Arrival Modal - Enhanced
+    // Arrival Modal – previous style, proper formatting, no cut-off
     arrivalOverlay: {
         flex: 1,
         backgroundColor: 'rgba(0,0,0,0.6)',
@@ -1102,10 +1110,11 @@ const styles = StyleSheet.create({
         shadowOpacity: 0.3,
         shadowRadius: 20,
         elevation: 20,
+        maxHeight: '90%',
     },
     arrivalHeader: {
-        paddingTop: 40,
-        paddingBottom: 20,
+        paddingTop: 60,
+        paddingBottom: 24,
         alignItems: 'center',
         paddingHorizontal: 24,
     },
@@ -1120,9 +1129,13 @@ const styles = StyleSheet.create({
         borderColor: '#FFFFFF',
         marginTop: -48,
     },
-    arrivalContent: {
+    arrivalScroll: {
+        flexGrow: 0,
+    },
+    arrivalScrollContent: {
         padding: 24,
         paddingTop: 32,
+        paddingBottom: Platform.OS === 'ios' ? 40 : 24,
         alignItems: 'center',
     },
     arrivalTitle: {
@@ -1130,6 +1143,15 @@ const styles = StyleSheet.create({
         fontWeight: '900',
         color: '#0F172A',
         marginBottom: 8,
+        textAlign: 'center',
+    },
+    arrivalDestinationName: {
+        fontSize: 16,
+        color: '#7C3AED',
+        fontWeight: '600',
+        marginBottom: 32,
+        textAlign: 'center',
+        paddingHorizontal: 16,
     },
     arrivalSub: {
         fontSize: 16,
@@ -1137,6 +1159,7 @@ const styles = StyleSheet.create({
         marginBottom: 32,
         textAlign: 'center',
         fontWeight: '500',
+        paddingHorizontal: 16,
     },
     arrivalStatsRow: {
         flexDirection: 'row',
@@ -1152,6 +1175,7 @@ const styles = StyleSheet.create({
     arrivalStat: {
         alignItems: 'center',
         flex: 1,
+        minWidth: 0,
     },
     arrivalStatIcon: {
         width: 48,
@@ -1167,6 +1191,7 @@ const styles = StyleSheet.create({
         fontWeight: '900',
         color: '#0F172A',
         marginBottom: 4,
+        textAlign: 'center',
     },
     arrivalStatLabel: {
         fontSize: 12,

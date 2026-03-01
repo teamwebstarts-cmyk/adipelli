@@ -2,11 +2,12 @@ import React, { useEffect, useState, useRef } from "react";
 import { View, Text, FlatList, TouchableOpacity, Animated, Easing, Image, Alert, DeviceEventEmitter } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation } from "@react-navigation/native";
-import { MapPin, Star, Clock, Navigation, Heart } from "lucide-react-native";
+import { MapPin, Star, Clock, Navigation, Heart, Map } from "lucide-react-native";
 import * as Location from "expo-location";
 import { styles } from "./styles";
 import { favoriteService, locationService } from "../../services";
 import { Header } from "../../components/Header";
+import StandaloneBottomBar from "../../components/StandaloneBottomBar";
 import { resolveImageUrl } from "../../services/utils";
 import { formatDuration } from "../../utils/formatters";
 
@@ -216,51 +217,8 @@ const FavoritesScreen: React.FC = () => {
                     </View>
                 </View>
 
-                {/* Bottom Metrics Section */}
+                {/* Bottom Metrics Section: Duration & Rating only */}
                 <View style={styles.metricsContainer}>
-                    {/* Distance Column */}
-                    <View style={styles.metricCol}>
-                        <View style={[styles.metricIconBoxDistance, styles.skeletonMetricIcon]}>
-                            <Animated.View
-                                style={[
-                                    styles.shimmerOverlay,
-                                    {
-                                        transform: [{ translateX: shimmerTranslateX }],
-                                        opacity: shimmerOpacity,
-                                    },
-                                ]}
-                            />
-                        </View>
-                        <View>
-                            <View style={styles.skeletonLineContainer}>
-                                <View style={[styles.skeletonLine, styles.skeletonMetricValue]} />
-                                <Animated.View
-                                    style={[
-                                        styles.shimmerOverlay,
-                                        {
-                                            transform: [{ translateX: shimmerTranslateX }],
-                                            opacity: shimmerOpacity,
-                                        },
-                                    ]}
-                                />
-                            </View>
-                            <View style={styles.skeletonLineContainer}>
-                                <View style={[styles.skeletonLine, styles.skeletonMetricLabel]} />
-                                <Animated.View
-                                    style={[
-                                        styles.shimmerOverlay,
-                                        {
-                                            transform: [{ translateX: shimmerTranslateX }],
-                                            opacity: shimmerOpacity,
-                                        },
-                                    ]}
-                                />
-                            </View>
-                        </View>
-                    </View>
-
-                    <View style={styles.vertLine} />
-
                     {/* Duration Column */}
                     <View style={styles.metricCol}>
                         <View style={[styles.metricIconBoxDuration, styles.skeletonMetricIcon]}>
@@ -353,8 +311,6 @@ const FavoritesScreen: React.FC = () => {
         const station = item.station;
         if (!station) return null;
 
-        // Map data to match Dashboard format exactly (same as Dashboard line 310-311)
-        const distance = station._distanceText || station.distanceText || station.distance || "-";
         const time = station._durationText ? formatDuration(station._durationText) : (station.durationText ? formatDuration(station.durationText) : (station.time ? formatDuration(station.time) : "-"));
         
         // Rating handling - match Dashboard format
@@ -496,21 +452,8 @@ const FavoritesScreen: React.FC = () => {
                     </View>
                 </View>
 
-                {/* Bottom Metrics Section */}
+                {/* Bottom Metrics Section: Duration & Rating only (no Distance) */}
                 <View style={styles.metricsContainer}>
-                    {/* Distance Column */}
-                    <View style={styles.metricCol}>
-                        <View style={styles.metricIconBoxDistance}>
-                            <MapPin size={16} color="#7C3AED" />
-                        </View>
-                        <View>
-                            <Text style={styles.metricValue}>{distance}</Text>
-                            <Text style={styles.metricLabel}>Distance</Text>
-                        </View>
-                    </View>
-
-                    <View style={styles.vertLine} />
-
                     {/* Duration Column */}
                     <View style={styles.metricCol}>
                         <View style={styles.metricIconBoxDuration}>
@@ -543,6 +486,27 @@ const FavoritesScreen: React.FC = () => {
         );
     };
 
+    const ListHeader = () => (
+        <View style={styles.sectionHeader}>
+            <View style={styles.sectionTitleContainer}>
+                <Text style={styles.sectionTitle}>Favorites</Text>
+                {favorites.length > 0 && (
+                    <View style={styles.storeCountBadge}>
+                        <Text style={styles.storeCountText}>{favorites.length}</Text>
+                    </View>
+                )}
+            </View>
+            <TouchableOpacity
+                style={styles.seeAllButton}
+                onPress={() => (navigation as any).navigate("map-location", { mode: "stores" })}
+                activeOpacity={0.8}
+            >
+                <Text style={styles.seeAllText}>View on Map</Text>
+                <Map size={16} color="#7C3AED" />
+            </TouchableOpacity>
+        </View>
+    );
+
     return (
         <View style={styles.container}>
             <Header title="My Favorites" icon={Heart} />
@@ -553,6 +517,7 @@ const FavoritesScreen: React.FC = () => {
                     renderItem={() => <SkeletonCard />}
                     keyExtractor={(item) => item.toString()}
                     contentContainerStyle={styles.contentContainer}
+                    ListHeaderComponent={<ListHeader />}
                 />
             ) : (
                 <FlatList
@@ -560,6 +525,7 @@ const FavoritesScreen: React.FC = () => {
                     renderItem={renderItem}
                     keyExtractor={(item) => item._id}
                     contentContainerStyle={styles.contentContainer}
+                    ListHeaderComponent={<ListHeader />}
                     ListEmptyComponent={
                         <View style={styles.emptyState}>
                             <LinearGradient
@@ -579,6 +545,8 @@ const FavoritesScreen: React.FC = () => {
                     }
                 />
             )}
+
+            <StandaloneBottomBar />
         </View>
     );
 };

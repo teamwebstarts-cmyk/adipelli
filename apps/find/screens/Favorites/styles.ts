@@ -28,8 +28,56 @@ export const styles = StyleSheet.create({
         color: "#FFFFFF",
     },
     contentContainer: {
-        padding: 20,
-        paddingBottom: 40,
+        paddingHorizontal: 20,
+        paddingTop: 20,
+        paddingBottom: 100,
+    },
+    // Section header – same as Dashboard "Nearby Stores"
+    sectionHeader: {
+        flexDirection: "row",
+        justifyContent: "space-between",
+        alignItems: "center",
+        marginBottom: 16,
+    },
+    sectionTitleContainer: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+    },
+    sectionTitle: {
+        fontSize: 20,
+        fontWeight: "700",
+        color: "#1E293B",
+        letterSpacing: -0.4,
+    },
+    storeCountBadge: {
+        backgroundColor: "#7C3AED",
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 12,
+        minWidth: 24,
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    storeCountText: {
+        fontSize: 11,
+        fontWeight: "800",
+        color: "#FFFFFF",
+    },
+    seeAllButton: {
+        flexDirection: "row",
+        alignItems: "center",
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 12,
+        backgroundColor: "#F3E8FF",
+    },
+    seeAllText: {
+        fontSize: 13,
+        fontWeight: "700",
+        color: "#7C3AED",
+        marginRight: 6,
+        letterSpacing: 0.2,
     },
     loadingContainer: {
         flex: 1,
@@ -94,7 +142,7 @@ export const styles = StyleSheet.create({
         elevation: 5,
         overflow: "hidden",
         padding: 20,
-        marginBottom: 4,
+        marginBottom: 16,
     },
     cardHeader: {
         flexDirection: "row",

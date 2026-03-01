@@ -1,7 +1,7 @@
 import { StyleSheet, Dimensions, Platform, StatusBar } from 'react-native';
 
 const { width, height } = Dimensions.get("window");
-const CARD_WIDTH = (width - 48 - 12) / 2; // (Screen - Padding - Gap) / 2
+const CARD_WIDTH = (width - 44 - 12) / 2; // 22*2 padding + 12 gap
 
 export const styles = StyleSheet.create({
   container: {
@@ -94,10 +94,10 @@ export const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    height: 120, // To make back/like buttons visible
+    height: 140,
   },
 
-  // Floating Header Bar (Sticky on Scroll)
+  // Floating Header Bar (Sticky on Scroll) – matches app headers (rounded bottom)
   stickyHeaderBar: {
     position: 'absolute',
     top: 0,
@@ -105,10 +105,15 @@ export const styles = StyleSheet.create({
     right: 0,
     zIndex: 1000,
     height: Platform.OS === 'ios' ? 100 : (StatusBar.currentHeight || 20) + 70,
+    overflow: 'hidden',
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
   },
   stickyHeaderBackground: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: '#7C3AED', // Theme Purple
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
@@ -143,15 +148,19 @@ export const styles = StyleSheet.create({
   floatingButton: {
     width: 44,
     height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.9)',
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.95)',
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 6,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#1E293B',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.12,
+        shadowRadius: 12,
+      },
+      android: { elevation: 6 },
+    }),
   },
 
   // Spacer for scrollable drawer
@@ -160,23 +169,38 @@ export const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
 
-  // Header Card (Zomato-like Drawer/Overlap)
+  // Header Card – no shadow so it blends with content below (one continuous sheet)
   headerContainer: {
     backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 40,
-    borderTopRightRadius: 40,
-    marginTop: 0, // Overlap handled by spacer
-    paddingHorizontal: 20, // Reduced from 24 to match search padding
-    paddingTop: 32,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    marginTop: 0,
+    paddingHorizontal: 22,
+    paddingTop: 28,
     paddingBottom: 24,
     zIndex: 1,
+    elevation: 0,
+    shadowOpacity: 0,
+    shadowRadius: 0,
   },
 
   // Global drawer wrapper (for FlatList content)
   drawerContent: {
-    backgroundColor: 'transparent', // Make transparent to see background image
-    minHeight: height * 0.4, // Enough space for header part
+    backgroundColor: 'transparent',
+    minHeight: height * 0.4,
     marginTop: 0,
+  },
+  drawerBaseBg: {
+    position: 'absolute',
+    top: 270,
+    left: 0,
+    right: 0,
+    bottom: -5000,
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    zIndex: -1,
+    elevation: 0,
   },
 
   // Header Top: Name & Address
@@ -193,11 +217,12 @@ export const styles = StyleSheet.create({
     flex: 1,
   },
   stationTitle: {
-    fontSize: 26,
-    fontWeight: '900',
-    color: '#0F172A',
-    marginBottom: 6,
-    letterSpacing: -0.8,
+    fontSize: 24,
+    fontWeight: '800',
+    color: '#1E293B',
+    marginBottom: 8,
+    letterSpacing: -0.5,
+    lineHeight: 32,
   },
 
   addressRow: {
@@ -341,10 +366,42 @@ export const styles = StyleSheet.create({
     marginLeft: 2,
   },
 
-  // Hours dropdown modal
+  // Store categories row
+  storeCategoriesRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    marginTop: 14,
+    gap: 8,
+  },
+  storeCategoriesLabel: {
+    fontSize: 13,
+    color: '#64748B',
+    fontWeight: '600',
+  },
+  storeCategoriesPills: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  storeCategoryPill: {
+    backgroundColor: '#F3E8FF',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#E9D5FF',
+  },
+  storeCategoryPillText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#7C3AED',
+  },
+
+  // Hours dropdown modal (theme-matched)
   hoursDropdownBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: 'rgba(0,0,0,0.45)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
@@ -352,37 +409,46 @@ export const styles = StyleSheet.create({
   hoursDropdownCard: {
     width: '100%',
     maxWidth: 320,
-    backgroundColor: '#334155',
-    borderRadius: 16,
-    padding: 20,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 24,
+    borderWidth: 1,
+    borderColor: '#EDE9FE',
+    ...Platform.select({
+      ios: { shadowColor: '#7C3AED', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.15, shadowRadius: 20 },
+      android: { elevation: 8 },
+    }),
   },
   hoursDropdownTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#7C3AED',
     marginBottom: 16,
+    letterSpacing: -0.3,
   },
   hoursDropdownRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 10,
+    paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'rgba(255,255,255,0.1)',
+    borderBottomColor: '#E2E8F0',
   },
   hoursDropdownRowCurrent: {
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    marginHorizontal: -20,
-    paddingHorizontal: 20,
-    borderBottomColor: 'rgba(255,255,255,0.15)',
+    backgroundColor: '#F5F3FF',
+    marginHorizontal: -24,
+    paddingHorizontal: 24,
+    borderBottomColor: '#EDE9FE',
+    borderLeftWidth: 3,
+    borderLeftColor: '#7C3AED',
   },
   hoursDropdownRowDay: {
     fontSize: 14,
-    fontWeight: '500',
-    color: '#94A3B8',
+    fontWeight: '600',
+    color: '#64748B',
   },
   hoursDropdownRowDayCurrent: {
-    color: '#FFFFFF',
+    color: '#1E293B',
     fontWeight: '700',
   },
   hoursDropdownRowHours: {
@@ -391,7 +457,7 @@ export const styles = StyleSheet.create({
     color: '#94A3B8',
   },
   hoursDropdownRowHoursCurrent: {
-    color: '#FFFFFF',
+    color: '#7C3AED',
     fontWeight: '700',
   },
 
@@ -463,17 +529,18 @@ export const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  // Metrics Row (Cleaner)
+  // Metrics Row – card-style with clear hierarchy
   metricsRow: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: '#F8FAFC',
-    borderRadius: 20,
-    padding: 16,
+    borderRadius: 18,
+    paddingVertical: 18,
+    paddingHorizontal: 12,
     borderWidth: 1,
     borderColor: '#F1F5F9',
-    marginBottom: 24,
+    marginBottom: 22,
   },
   metricCard: {
     flex: 1,
@@ -481,9 +548,9 @@ export const styles = StyleSheet.create({
   },
   metricDivider: {
     width: 1,
-    height: 30,
+    height: 28,
     backgroundColor: '#E2E8F0',
-    marginHorizontal: 4,
+    marginHorizontal: 6,
   },
   metricIconRow: {
     flexDirection: 'row',
@@ -492,94 +559,93 @@ export const styles = StyleSheet.create({
     marginBottom: 4,
   },
   metricValue: {
-    fontSize: 16,
-    fontWeight: "800",
-    color: "#0F172A",
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#1E293B',
   },
   metricLabel: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: "#94A3B8",
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#64748B',
     textTransform: 'uppercase',
-    letterSpacing: 1,
+    letterSpacing: 0.8,
   },
 
-  // Actions Row (Just Directions)
+  // Primary CTA – Get Directions
   actionRow: {
     flexDirection: 'row',
-    marginBottom: 8,
+    marginBottom: 4,
   },
   actionBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#7C3AED',
-    paddingVertical: 16,
+    paddingVertical: 18,
     borderRadius: 16,
     gap: 10,
-    shadowColor: "#7C3AED",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.25,
-    shadowRadius: 15,
-    elevation: 8,
+    overflow: 'hidden',
+    position: 'relative',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#7C3AED',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.3,
+        shadowRadius: 12,
+      },
+      android: { elevation: 6 },
+    }),
   },
   actionBtnText: {
-    fontSize: 15,
-    fontWeight: '800',
+    fontSize: 16,
+    fontWeight: '700',
     color: '#FFFFFF',
-    letterSpacing: 0.5,
+    letterSpacing: 0.3,
   },
 
-  // --- SEARCH SECTION ---
+  // --- SEARCH SECTION – match header padding (22) ---
   searchContainer: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 22,
     backgroundColor: '#FFFFFF',
-    paddingTop: 8,
-    paddingBottom: 20,
-    borderColor: '#F1F5F9',
+    paddingTop: 12,
+    paddingBottom: 18,
   },
   searchHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    marginBottom: 16,
+    marginBottom: 14,
   },
   searchBar: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#F8FAFC',
-    height: 52,
+    height: 50,
     borderRadius: 14,
     paddingHorizontal: 16,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: '#E2E8F0',
     gap: 10,
   },
   searchInput: {
     flex: 1,
-    fontSize: 16,
+    fontSize: 15,
     color: '#1E293B',
-    fontWeight: '600',
+    fontWeight: '500',
   },
   viewToggleContainer: {
     flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 5,
-    borderWidth: 2,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 14,
+    padding: 4,
+    borderWidth: 1.5,
     borderColor: '#E2E8F0',
     gap: 4,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
   },
   viewToggleBtn: {
-    width: 46,
-    height: 46,
+    width: 44,
+    height: 44,
     borderRadius: 12,
     backgroundColor: 'transparent',
     alignItems: 'center',
@@ -587,29 +653,33 @@ export const styles = StyleSheet.create({
   },
   viewToggleBtnActive: {
     backgroundColor: '#7C3AED',
-    shadowColor: "#7C3AED",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 3,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#7C3AED',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.25,
+        shadowRadius: 4,
+      },
+      android: { elevation: 3 },
+    }),
   },
 
-  // --- CATEGORIES (Pills) ---
+  // --- CATEGORIES (Pills) – pill style ---
   tabScroll: {
     paddingHorizontal: 0,
-    paddingBottom: 4,
+    paddingBottom: 6,
   },
   tabItem: {
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 20,
-    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 18,
+    paddingVertical: 11,
+    borderRadius: 22,
+    backgroundColor: '#F8FAFC',
     marginRight: 10,
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: '#E2E8F0',
   },
   tabItemSelected: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#EDE9FE',
     borderColor: '#7C3AED',
   },
   tabText: {
@@ -618,35 +688,37 @@ export const styles = StyleSheet.create({
     color: '#64748B',
   },
   tabTextSelected: {
-    color: '#FFFFFF',
-    fontWeight: '800',
+    color: '#5B21B6',
+    fontWeight: '700',
   },
 
-  // --- PRODUCT SECTION ---
+  // --- PRODUCT SECTION – match header padding (22) ---
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
+    paddingHorizontal: 22,
     backgroundColor: '#FFFFFF',
-    paddingTop: 16,
-    paddingBottom: 16,
+    paddingTop: 18,
+    paddingBottom: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
   },
   sectionTitleContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
   },
   sectionIconContainer: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
+    width: 36,
+    height: 36,
+    borderRadius: 12,
     backgroundColor: '#F3E8FF',
     justifyContent: 'center',
     alignItems: 'center',
   },
   sectionTitle: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '800',
     color: '#1E293B',
     letterSpacing: -0.4,
@@ -655,14 +727,10 @@ export const styles = StyleSheet.create({
     backgroundColor: '#7C3AED',
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 16,
-    minWidth: 40,
+    borderRadius: 14,
+    minWidth: 36,
     alignItems: 'center',
-    shadowColor: "#7C3AED",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 3,
+    justifyContent: 'center',
   },
   productCountText: {
     fontSize: 13,
@@ -671,22 +739,27 @@ export const styles = StyleSheet.create({
   },
 
   productsGrid: {
-    paddingBottom: 150, // Extra space at bottom
+    paddingBottom: 150,
+    // No backgroundColor here – hero image shows through the transparent spacer in ListHeader
   },
-  // Product Cards
+  // Product Cards – refined
   productCard: {
     width: CARD_WIDTH,
     backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    marginBottom: 20,
+    borderRadius: 20,
+    marginBottom: 18,
     overflow: 'hidden',
-    shadowColor: "#7C3AED",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    elevation: 5,
     borderWidth: 1,
     borderColor: '#F1F5F9',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#1E293B',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.06,
+        shadowRadius: 14,
+      },
+      android: { elevation: 4 },
+    }),
   },
   prodImageContainer: {
     width: '100%',
@@ -768,13 +841,14 @@ export const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   prodContent: {
-    padding: 16,
+    padding: 14,
   },
   prodName: {
     fontSize: 15,
     fontWeight: '700',
     color: '#1E293B',
     marginBottom: 4,
+    letterSpacing: -0.2,
   },
   prodCategory: {
     fontSize: 12,
@@ -815,21 +889,25 @@ export const styles = StyleSheet.create({
 
   // --- PRODUCT LIST VIEW ---
   productListCard: {
-    width: width - 40,
+    width: width - 44,
     alignSelf: 'center',
     backgroundColor: '#FFFFFF',
-    borderRadius: 18,
+    borderRadius: 20,
     marginBottom: 14,
     padding: 16,
     flexDirection: 'row',
     alignItems: 'center',
-    shadowColor: "#7C3AED",
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    elevation: 4,
     borderWidth: 1,
     borderColor: '#F1F5F9',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#1E293B',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.06,
+        shadowRadius: 12,
+      },
+      android: { elevation: 4 },
+    }),
   },
   prodListImageContainer: {
     width: 100,
@@ -1202,37 +1280,41 @@ export const styles = StyleSheet.create({
   emptyState: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 30,
-    paddingHorizontal: 40,
+    paddingVertical: 48,
+    paddingHorizontal: 32,
     marginTop: 0,
   },
   emptyIconBg: {
-    width: 120,
-    height: 120,
-    borderRadius: 60,
+    width: 88,
+    height: 88,
+    borderRadius: 44,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 24,
-    position: 'relative',
+    marginBottom: 20,
     overflow: 'hidden',
+    position: 'relative',
   },
   emptyIconGlow: {
-    position: 'absolute',
-    width: 70,
-    height: 70,
-    borderRadius: 35,
+    ...StyleSheet.absoluteFillObject,
     backgroundColor: '#7C3AED',
-    opacity: 0.2,
-    top: 25,
-    left: 25,
+    opacity: 0.12,
+    borderRadius: 44,
+  },
+  emptyIconInner: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+    position: 'absolute',
   },
   emptyStateText: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: '800',
     color: '#1E293B',
-    marginBottom: 12,
+    marginBottom: 10,
     textAlign: 'center',
-    letterSpacing: -0.5,
+    letterSpacing: -0.4,
   },
   emptyStateSubtext: {
     fontSize: 15,
@@ -1240,10 +1322,72 @@ export const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 22,
     fontWeight: '500',
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
   },
 
-  // Skeleton Loader Styles
+  // Error state – store not found
+  errorStateCard: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 32,
+  },
+  errorStateIconWrap: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 24,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  errorStateTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#1E293B',
+    marginBottom: 12,
+    textAlign: 'center',
+    letterSpacing: -0.4,
+  },
+  errorStateMessage: {
+    fontSize: 15,
+    color: '#64748B',
+    textAlign: 'center',
+    lineHeight: 22,
+    marginBottom: 28,
+    paddingHorizontal: 16,
+  },
+  errorStateButton: {
+    borderRadius: 14,
+    overflow: 'hidden',
+    minWidth: 160,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#7C3AED',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.25,
+        shadowRadius: 8,
+      },
+      android: { elevation: 4 },
+    }),
+  },
+  errorStateButtonGradient: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 24,
+    gap: 8,
+  },
+  errorStateButtonText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+
+  // Skeleton Loader – premium look
   shimmerOverlay: {
     position: 'absolute',
     top: 0,
@@ -1251,8 +1395,117 @@ export const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     backgroundColor: '#FFFFFF',
-    opacity: 0.6,
+    opacity: 0.45,
+    width: '60%',
+  },
+  skeletonBase: {
+    backgroundColor: '#F1F5F9',
+    overflow: 'hidden',
+  },
+  skeletonHeroGradient: {
+    height: 300,
+    width: '100%',
+    overflow: 'hidden',
+  },
+  skeletonHeroBlock: {
+    height: 300,
+    width: '100%',
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  skeletonHeroIconWrap: {
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    marginTop: -40,
+    marginLeft: -40,
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: 'rgba(255,255,255,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  skeletonCard: {
+    marginHorizontal: 20,
+    marginTop: 24,
+    borderRadius: 24,
+    padding: 24,
+    backgroundColor: '#FFFFFF',
+    overflow: 'hidden',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#7C3AED',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.08,
+        shadowRadius: 16,
+      },
+      android: { elevation: 6 },
+    }),
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+  },
+  skeletonLineLarge: {
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#F1F5F9',
+    marginBottom: 14,
+    width: '70%',
+  },
+  skeletonLineMedium: {
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: '#F1F5F9',
+    marginBottom: 20,
     width: '50%',
+  },
+  skeletonPillsRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  skeletonPill: {
+    height: 36,
+    flex: 1,
+    borderRadius: 12,
+    backgroundColor: '#F1F5F9',
+    overflow: 'hidden',
+  },
+  skeletonProductCardOuter: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#7C3AED',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.06,
+        shadowRadius: 12,
+      },
+      android: { elevation: 4 },
+    }),
+  },
+  skeletonProductImage: {
+    width: '100%',
+    height: 150,
+    overflow: 'hidden',
+  },
+  skeletonProductLine1: {
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: '#F1F5F9',
+    marginBottom: 10,
+    width: '88%',
+  },
+  skeletonProductLine2: {
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: '#F1F5F9',
+    width: '55%',
+  },
+  skeletonProductContent: {
+    padding: 14,
   },
 
   // --- WRITE REVIEW MODAL ---

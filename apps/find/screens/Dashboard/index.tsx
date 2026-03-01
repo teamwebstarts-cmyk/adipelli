@@ -473,6 +473,18 @@ export default function CustomerHomeScreen() {
     }
   };
 
+  // Button text/icon color: use campaign's buttonTextColor, or contrast with button background so it's always visible
+  const getButtonLabelColor = (accentColor: string, configButtonTextColor?: string) => {
+    if (configButtonTextColor) return configButtonTextColor;
+    const hex = (accentColor || "").replace(/^#/, "");
+    if (hex.length !== 6 && hex.length !== 3) return "#FFFFFF";
+    const r = hex.length === 6 ? parseInt(hex.slice(0, 2), 16) : parseInt(hex[0] + hex[0], 16);
+    const g = hex.length === 6 ? parseInt(hex.slice(2, 4), 16) : parseInt(hex[1] + hex[1], 16);
+    const b = hex.length === 6 ? parseInt(hex.slice(4, 6), 16) : parseInt(hex[2] + hex[2], 16);
+    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return luminance > 0.6 ? "#1E293B" : "#FFFFFF";
+  };
+
   const AdBanner = () => {
     const [currentIndex, setCurrentIndex] = useState(0);
     const scrollViewRef = useRef<ScrollView>(null);
@@ -530,8 +542,18 @@ export default function CustomerHomeScreen() {
                   ]}
                   activeOpacity={0.9}
                 >
-                  <Text style={styles.adButtonText}>Shop Now</Text>
-                  <ArrowRight size={18} color="#FFFFFF" />
+                  <Text
+                    style={[
+                      styles.adButtonText,
+                      { color: getButtonLabelColor(banner.accentColor, banner.config?.buttonTextColor) },
+                    ]}
+                  >
+                    {banner.config?.buttonText ?? "Shop Now"}
+                  </Text>
+                  <ArrowRight
+                    size={18}
+                    color={getButtonLabelColor(banner.accentColor, banner.config?.buttonTextColor)}
+                  />
                 </TouchableOpacity>
               </View>
 
@@ -1101,7 +1123,7 @@ export default function CustomerHomeScreen() {
                   <Fuel size={16} color="#7C3AED" />
                 </View>
                 <View>
-                  <Text style={styles.metricValue}>₹{Number(station.gasStationPrice)}</Text>
+                  <Text style={styles.metricValue}>${Number(station.gasStationPrice)}</Text>
                   <Text style={styles.metricLabel}>Gas price</Text>
                 </View>
               </View>

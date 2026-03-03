@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Cart Sync",
-    "slug": "Cart-Sync",
+    "name": "Link Store",
+    "slug": "Link-Store",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/cart-sync.png",
@@ -10,7 +10,7 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#00ffffff"
+      "backgroundColor": "#ffffff"
     },
     "plugins": [
       [

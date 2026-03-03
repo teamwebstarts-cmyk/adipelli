@@ -16,8 +16,8 @@ export class Inventory {
     return await apiWithAuth.get(this.mountPath, { params: queryParams }) as IInventory[];
   }
 
-  // Get inventory by storeId (convenience method). Optional params.search for server-side search.
-  async getByStore(storeId: string, params?: { search?: string }): Promise<IInventory | undefined> {
+  // Get inventory by storeId. Optional params: search, category, status (server-side filters).
+  async getByStore(storeId: string, params?: { search?: string; category?: string; status?: string }): Promise<IInventory | undefined> {
     try {
       return await apiWithAuth.get(`${this.mountPath}/store/${storeId}`, { params }) as IInventory;
     } catch (err: any) {

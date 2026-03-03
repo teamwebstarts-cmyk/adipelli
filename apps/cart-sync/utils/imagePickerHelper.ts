@@ -215,6 +215,47 @@ export const pickMultipleImages = async (maxFiles: number = 10): Promise<PickedF
 };
 
 /**
+ * Pick a document only (no gallery, no camera). For GST and business license uploads.
+ * Opens the system document picker for PDF, JPG, or PNG.
+ */
+export const pickDocumentOnly = async (): Promise<PickedFile | null> => {
+  try {
+    const result = await DocumentPicker.getDocumentAsync({
+      type: [
+        'application/pdf',
+        'image/jpeg',
+        'image/png',
+      ],
+      copyToCacheDirectory: true,
+      multiple: false,
+    });
+
+    if (result.canceled || !result.assets || result.assets.length === 0) {
+      return null;
+    }
+
+    const doc = result.assets[0];
+    if (!doc.uri || !doc.name) {
+      return null;
+    }
+
+    return {
+      uri: doc.uri,
+      name: doc.name,
+      type: doc.mimeType || 'application/pdf',
+      size: doc.size,
+    };
+  } catch (error: any) {
+    if (error?.code === 'DOCUMENT_PICKER_CANCELED') {
+      return null;
+    }
+    console.error('Document picker error:', error);
+    Alert.alert('Error', error?.message || 'Failed to pick document. Please try again.');
+    return null;
+  }
+};
+
+/**
  * Pick a document (PDF, DOC, etc.) or image
  * For images, uses ImagePicker (same as photo upload) to ensure consistent behavior
  * For documents, uses DocumentPicker

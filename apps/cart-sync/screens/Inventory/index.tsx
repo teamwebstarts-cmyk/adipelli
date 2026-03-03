@@ -53,7 +53,7 @@ import { IProduct } from '@adipeli/shared-types/src/product';
 import { useAuth } from '../../hooks/useAuth';
 import { useInventoryQuery } from '../../hooks/useInventoryQuery';
 import { prefetchCache } from '../../utils/prefetchCache';
-import { pickImage, validateFileSize } from '../../utils/imagePickerHelper';
+import { pickPhotoForStore, validateFileSize } from '../../utils/imagePickerHelper';
 import { Image } from 'react-native';
 import { useFeedback } from '../../components/FeedbackSystem';
 import { Skeleton, SkeletonCard, ProductCardSkeleton } from '../../components/SkeletonLoader';
@@ -64,6 +64,41 @@ import { userService } from '../../services';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { UPCScannerModal } from '../../components/UPCScannerModal';
+
+const categoryDropdownStyles = StyleSheet.create({
+  dropdownPanel: {
+    marginTop: 4,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
+  },
+  optionRow: {
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  optionText: {
+    fontSize: 14,
+    color: '#111827',
+  },
+  optionSubText: {
+    fontSize: 12,
+    color: '#6B7280',
+  },
+  divider: {
+    height: 1,
+    backgroundColor: '#F3F4F6',
+    marginHorizontal: 12,
+  },
+});
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const isSmallScreen = SCREEN_WIDTH < 375;
@@ -260,10 +295,8 @@ const InventoryManagement = () => {
   const inventoryQuery = useInventoryQuery(store?._id);
   const hasCachedInventory = Boolean(inventoryQuery.data);
   
-  // Store inventory items from API
+  // Store inventory items from API (server-filtered by search, category, status)
   const [inventoryItems, setInventoryItems] = useState<IInventory[]>([]);
-  // Server-side search result (when searchQuery is non-empty)
-  const [inventorySearchResult, setInventorySearchResult] = useState<IInventory[]>([]);
   const [isSearchingInventory, setIsSearchingInventory] = useState(false);
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -272,7 +305,9 @@ const InventoryManagement = () => {
   const [quickAddProducts, setQuickAddProducts] = useState<IProduct[]>([]);
   const [isLoadingQuickAddProducts, setIsLoadingQuickAddProducts] = useState(false);
   const [categoryCountsFromServer, setCategoryCountsFromServer] = useState<Record<string, number>>({});
+  const [categoryCountsFiltered, setCategoryCountsFiltered] = useState<Record<string, number>>({});
   const quickAddSearchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const quickAddCategorySearchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const categoryProductsSearchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [categories, setCategories] = useState<string[]>([]);
   const [productCategories, setProductCategories] = useState<string[]>([]);
@@ -287,6 +322,7 @@ const InventoryManagement = () => {
   const [isLoadingProducts, setIsLoadingProducts] = useState(false);
   const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
   
   // Tour guide state and refs
   const [showTourGuide, setShowTourGuide] = useState(false);
@@ -398,16 +434,21 @@ const InventoryManagement = () => {
         setIsRefreshing(true);
       } else if (!hasFetchedInventoryRef.current) {
         setIsInitialLoading(true); // Show loading on initial fetch
+      } else {
+        setIsSearchingInventory(true); // Loading when refetching due to filter change
       }
 
-      // Get inventory by storeId (returns single inventory with products array)
-      const inventory = await inventoryService.getByStore(store._id);
+      // Get inventory by storeId with server-side filters (search, category, status)
+      const statusBackend = selectedStatus === 'All' ? undefined : selectedStatus === 'In Stock' ? 'in_stock' : selectedStatus === 'Low Stock' ? 'low_stock' : 'out_of_stock';
+      const inventory = await inventoryService.getByStore(store._id, {
+        search: searchQuery.trim() || undefined,
+        category: selectedCategory === 'All' ? undefined : selectedCategory,
+        status: statusBackend,
+      });
 
       if (inventory) {
-        // Store as array for compatibility with existing code
         setInventoryItems([inventory]);
       } else {
-        // No inventory exists yet - set empty array
         setInventoryItems([]);
       }
       hasFetchedInventoryRef.current = true; // Mark as fetched after successful API call
@@ -424,8 +465,9 @@ const InventoryManagement = () => {
       if (isRefresh) {
         setIsRefreshing(false);
       }
+      setIsSearchingInventory(false);
     }
-  }, [store?._id, feedback]);
+  }, [store?._id, feedback, searchQuery, selectedCategory, selectedStatus]);
 
   // Pull-to-refresh handler
   const onRefresh = useCallback(() => {
@@ -531,39 +573,23 @@ const InventoryManagement = () => {
     };
   }, [store?._id, fetchInventory, authLoading]);
 
-  // Server-side search: debounced fetch when searchQuery changes
+  // Server-side filters (search, category, status): debounced refetch when any filter changes
   useEffect(() => {
     if (searchDebounceRef.current) {
       clearTimeout(searchDebounceRef.current);
       searchDebounceRef.current = null;
     }
-    const q = searchQuery.trim();
-    if (!store?._id) {
-      setInventorySearchResult([]);
-      return;
-    }
-    if (!q) {
-      setInventorySearchResult([]);
-      setIsSearchingInventory(false);
-      return;
-    }
-    searchDebounceRef.current = setTimeout(async () => {
-      setIsSearchingInventory(true);
-      try {
-        const inventory = await inventoryService.getByStore(store._id, { search: q });
-        setInventorySearchResult(inventory ? [inventory] : []);
-      } catch (err) {
-        console.error('[Inventory] Search error:', err);
-        setInventorySearchResult([]);
-      } finally {
-        setIsSearchingInventory(false);
-      }
+    if (!store?._id) return;
+    const hasFilters = searchQuery.trim() || selectedCategory !== 'All' || selectedStatus !== 'All';
+    const delay = hasFilters ? 300 : 0;
+    searchDebounceRef.current = setTimeout(() => {
+      fetchInventory(false);
       searchDebounceRef.current = null;
-    }, 300);
+    }, delay);
     return () => {
       if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
     };
-  }, [searchQuery, store?._id]);
+  }, [store?._id, searchQuery, selectedCategory, selectedStatus, fetchInventory]);
 
   // Fetch Quick Add products and category counts after modal open animation (smoother navigation)
   useEffect(() => {
@@ -573,14 +599,17 @@ const InventoryManagement = () => {
         hasFetchedProductsRef.current = true;
         fetchQuickAddProducts();
       }
-      productService.getCategoryCounts()
-        .then((counts) => setCategoryCountsFromServer(counts || {}))
-        .catch(() => setCategoryCountsFromServer({}));
+      // Only fetch category counts once per session; reuse cached values on subsequent opens
+      if (Object.keys(categoryCountsFromServer).length === 0) {
+        productService.getCategoryCounts()
+          .then((counts) => setCategoryCountsFromServer(counts || {}))
+          .catch(() => setCategoryCountsFromServer({}));
+      }
     });
     return () => task.cancel();
-  }, [quickAddVisible, autoPopulateVisible, store?._id, fetchQuickAddProducts, quickAddProducts.length, isLoadingQuickAddProducts]);
+  }, [quickAddVisible, autoPopulateVisible, store?._id, fetchQuickAddProducts, quickAddProducts.length, isLoadingQuickAddProducts, categoryCountsFromServer]);
 
-  // Debounced server-side search for Quick Add (400ms for fewer API calls with thousands of products)
+  // Debounced server-side search for Quick Add products (400ms)
   useEffect(() => {
     if (quickAddSearchDebounceRef.current) {
       clearTimeout(quickAddSearchDebounceRef.current);
@@ -588,14 +617,38 @@ const InventoryManagement = () => {
     }
     if (!(quickAddVisible || autoPopulateVisible) || !store?._id) return;
     const q = quickAddSearchQuery.trim();
+    if (!q) return;
     quickAddSearchDebounceRef.current = setTimeout(() => {
-      fetchQuickAddProducts(q || undefined);
+      fetchQuickAddProducts(q);
       quickAddSearchDebounceRef.current = null;
     }, 400);
     return () => {
       if (quickAddSearchDebounceRef.current) clearTimeout(quickAddSearchDebounceRef.current);
     };
   }, [quickAddSearchQuery, quickAddVisible, autoPopulateVisible, store?._id, fetchQuickAddProducts]);
+
+  // Server-side Quick Add category list filter: fetch category counts with search param
+  useEffect(() => {
+    if (quickAddCategorySearchDebounceRef.current) {
+      clearTimeout(quickAddCategorySearchDebounceRef.current);
+      quickAddCategorySearchDebounceRef.current = null;
+    }
+    if (!(quickAddVisible || autoPopulateVisible)) return;
+    const q = quickAddSearchQuery.trim();
+    if (!q) {
+      setCategoryCountsFiltered({});
+      return;
+    }
+    quickAddCategorySearchDebounceRef.current = setTimeout(() => {
+      productService.getCategoryCounts({ search: q })
+        .then((counts) => setCategoryCountsFiltered(counts || {}))
+        .catch(() => setCategoryCountsFiltered({}));
+      quickAddCategorySearchDebounceRef.current = null;
+    }, 400);
+    return () => {
+      if (quickAddCategorySearchDebounceRef.current) clearTimeout(quickAddCategorySearchDebounceRef.current);
+    };
+  }, [quickAddSearchQuery, quickAddVisible, autoPopulateVisible]);
 
   // Fetch product-type categories for Quick Add and product form
   useEffect(() => {
@@ -620,7 +673,7 @@ const InventoryManagement = () => {
     fetchProductCategories();
   }, [authLoading]);
 
-  // Tour guide logic - check if tour should be shown when screen is focused
+  // Tour guide logic - only on Inventory screen when store is verified (never on Manage Store)
   useFocusEffect(
     useCallback(() => {
       const checkAndShowTour = async () => {
@@ -631,6 +684,11 @@ const InventoryManagement = () => {
 
         if (!user?._id || authLoading || isInitialLoading) {
           return; // Wait for auth and initial load to complete
+        }
+
+        // Only show quick tour after store is verified; never on Manage Store or before verification
+        if (!store?.verified) {
+          return;
         }
 
         // Don't show tour if modals are open
@@ -658,7 +716,11 @@ const InventoryManagement = () => {
       };
 
       checkAndShowTour();
-    }, [user?._id, (user as { inventoryTourViewed?: boolean } | null)?.inventoryTourViewed, authLoading, isInitialLoading, currentScreen, filterVisible, quickAddVisible, autoPopulateVisible, categoryProductsVisible])
+      // When user leaves Inventory (e.g. to Manage Store), hide tour so it never appears on other screens
+      return () => {
+        setShowTourGuide(false);
+      };
+    }, [user?._id, store?.verified, (user as { inventoryTourViewed?: boolean } | null)?.inventoryTourViewed, authLoading, isInitialLoading, currentScreen, filterVisible, quickAddVisible, autoPopulateVisible, categoryProductsVisible])
   );
 
   // Handle tour guide completion – persist on server; fallback to local if API fails (e.g. timeout)
@@ -733,8 +795,11 @@ const InventoryManagement = () => {
     return categories;
   }, [productCategories, categories]);
 
-  // Category product counts: use server counts when available (accurate); else fallback to counts from current product list
+  // Category product counts: server-side; when Quick Add search is active use filtered counts
   const categoryProductCounts = useMemo(() => {
+    if (quickAddSearchQuery.trim() && Object.keys(categoryCountsFiltered).length > 0) {
+      return categoryCountsFiltered;
+    }
     if (Object.keys(categoryCountsFromServer).length > 0) return categoryCountsFromServer;
     if (allProducts.length === 0) return {};
     const counts: { [key: string]: number } = {};
@@ -744,7 +809,7 @@ const InventoryManagement = () => {
       }
     });
     return counts;
-  }, [categoryCountsFromServer, allProducts]);
+  }, [categoryCountsFromServer, categoryCountsFiltered, quickAddSearchQuery, allProducts]);
 
   const totalProductsFromServer = useMemo(
     () => (Object.keys(categoryCountsFromServer).length > 0
@@ -753,23 +818,14 @@ const InventoryManagement = () => {
     [categoryCountsFromServer]
   );
 
-  // Filter Quick Add categories by search: O(categories + products) - one pass over products for matching categories
+  // Quick Add categories: server-side filtered when user types (getCategoryCounts with search)
   const filteredQuickAddCategories = useMemo(() => {
     if (!quickAddSearchQuery.trim()) return quickAddCategories;
-    const q = quickAddSearchQuery.trim().toLowerCase();
-    const categoriesWithMatches = new Set<string>();
-    for (let i = 0; i < allProducts.length; i++) {
-      const p = allProducts[i];
-      if (!p.category) continue;
-      const nameMatch = formatProductName(p).toLowerCase().includes(q) ||
-        (p.name && String(p.name).toLowerCase().includes(q)) ||
-        (p.brand && String(p.brand).toLowerCase().includes(q));
-      if (nameMatch) categoriesWithMatches.add(p.category);
+    if (Object.keys(categoryCountsFiltered).length > 0) {
+      return Object.keys(categoryCountsFiltered).sort();
     }
-    return quickAddCategories.filter(cat =>
-      cat.toLowerCase().includes(q) || categoriesWithMatches.has(cat)
-    );
-  }, [quickAddCategories, allProducts, quickAddSearchQuery]);
+    return quickAddCategories;
+  }, [quickAddCategories, quickAddSearchQuery, categoryCountsFiltered]);
 
   // Category products list (search is applied server-side via effect below)
   const filteredCategoryProducts = categoryProducts;
@@ -1008,12 +1064,8 @@ const InventoryManagement = () => {
     }
   }, [store?._id, selectedProducts, productStockInputs, categoryProducts, inventoryItems, fetchInventory, feedback]);
 
-  // Convert inventory to products for UI. When user has typed search, use server-side search result; otherwise full inventory.
-  const displayInventoryItems = useMemo(
-    () => (searchQuery.trim() ? inventorySearchResult : inventoryItems),
-    [searchQuery, inventorySearchResult, inventoryItems]
-  );
-  const products = useMemo(() => inventoryToProducts(displayInventoryItems), [displayInventoryItems]);
+  // Inventory list is always server-filtered (search, category, status)
+  const products = useMemo(() => inventoryToProducts(inventoryItems), [inventoryItems]);
 
   const [formData, setFormData] = useState({
     name: '',
@@ -1043,13 +1095,28 @@ const InventoryManagement = () => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   }, []);
 
+  const availableCategoryOptions = useMemo(() => {
+    const allCats = productCategories || [];
+    const input = (formData.category || '').trim().toLowerCase();
+    if (!input) return allCats;
+    return allCats.filter((cat) => cat.toLowerCase().includes(input));
+  }, [productCategories, formData.category]);
+
+  const showCreateCategoryOption = useMemo(() => {
+    const input = (formData.category || '').trim();
+    if (!input) return false;
+    return !productCategories.some(
+      (cat) => cat.toLowerCase() === input.toLowerCase()
+    );
+  }, [productCategories, formData.category]);
+
   // Handle image upload
   const handleImageUpload = useCallback(async () => {
     try {
       setIsUploadingImage(true);
 
       // Pick image
-      const pickedFile = await pickImage();
+      const pickedFile = await pickPhotoForStore();
       if (!pickedFile) {
         setIsUploadingImage(false);
         return;
@@ -1083,14 +1150,8 @@ const InventoryManagement = () => {
     return cats.sort();
   }, [products]);
 
-  // Filter by category and status only (search is done server-side)
-  const filteredProducts = useMemo(() => {
-    return products.filter(product => {
-      const matchesCategory = selectedCategory === 'All' || product.category === selectedCategory;
-      const matchesStatus = selectedStatus === 'All' || product.status === selectedStatus;
-      return matchesCategory && matchesStatus;
-    });
-  }, [products, selectedCategory, selectedStatus]);
+  // List is already filtered server-side by search, category, and status
+  const filteredProducts = products;
 
   const handleSaveProduct = async () => {
     try {
@@ -1099,6 +1160,11 @@ const InventoryManagement = () => {
       // Validate required fields
       if (!formData.name) {
         Alert.alert('Error', 'Product name is required');
+        setIsLoading(false);
+        return;
+      }
+      if (!formData.sku) {
+        Alert.alert('Error', 'UPC is required');
         setIsLoading(false);
         return;
       }
@@ -1463,26 +1529,28 @@ const InventoryManagement = () => {
           {
             text: 'Remove',
             style: 'destructive',
-            onPress: () => {
+          onPress: () => {
               // Remove product from UI immediately (optimistic update)
-              const updatedInventoryItems = inventoryItems.map(inv => {
-                if (inv._id === inventoryId && inv.products) {
-                  const updatedProducts = (inv as any).products.filter((invProduct: any) => {
-                    const prodId = typeof invProduct.productId === 'string' 
-                      ? invProduct.productId 
-                      : invProduct.productId?._id || invProduct.productId;
-                    return String(prodId) !== String(productId);
-                  });
-                  
-                  return {
-                    ...inv,
-                    products: updatedProducts
-                  };
-                }
-                return inv;
-              });
+              const updateInventoriesForRemoval = (inventories: IInventory[]) =>
+                inventories.map(inv => {
+                  if (inv._id === inventoryId && inv.products) {
+                    const updatedProducts = (inv as any).products.filter((invProduct: any) => {
+                      const prodId = typeof invProduct.productId === 'string' 
+                        ? invProduct.productId 
+                        : invProduct.productId?._id || invProduct.productId;
+                      return String(prodId) !== String(productId);
+                    });
+                    
+                    return {
+                      ...inv,
+                      products: updatedProducts
+                    };
+                  }
+                  return inv;
+                });
 
               // Update UI immediately
+              const updatedInventoryItems = updateInventoriesForRemoval(inventoryItems);
               setInventoryItems(updatedInventoryItems);
 
               // If we're on the detail screen for this product, go back to list
@@ -1516,37 +1584,40 @@ const InventoryManagement = () => {
 
     // Find the product and calculate new stock optimistically
     // IMPORTANT: Preserve the full productId structure to prevent "Unknown Unknown" display
-    const updatedInventoryItems = inventoryItems.map(inv => {
-      if (inv._id === inventoryId && inv.products) {
-        const updatedProducts = (inv as any).products.map((invProduct: any) => {
-          const prodId = typeof invProduct.productId === 'string' 
-            ? invProduct.productId 
-            : invProduct.productId?._id || invProduct.productId;
+    const updateInventoriesForQuantity = (inventories: IInventory[]) =>
+      inventories.map(inv => {
+        if (inv._id === inventoryId && inv.products) {
+          const updatedProducts = (inv as any).products.map((invProduct: any) => {
+            const prodId = typeof invProduct.productId === 'string' 
+              ? invProduct.productId 
+              : invProduct.productId?._id || invProduct.productId;
+            
+            if (String(prodId) === String(productId)) {
+              const currentQty = invProduct.quantity || 0;
+              const newQty = Math.max(0, currentQty + adjustment);
+              return {
+                ...invProduct,
+                // Preserve the original productId structure (populated object or string)
+                // This ensures product name/brand data is available during optimistic update
+                productId: originalProductData !== null ? originalProductData : invProduct.productId,
+                quantity: newQty,
+                status: newQty === 0 ? InventoryStatus.OUT_OF_STOCK 
+                       : newQty <= (invProduct.thresholdLow || 5) ? InventoryStatus.LOW_STOCK 
+                       : InventoryStatus.IN_STOCK
+              };
+            }
+            return invProduct;
+          });
           
-          if (String(prodId) === String(productId)) {
-            const currentQty = invProduct.quantity || 0;
-            const newQty = Math.max(0, currentQty + adjustment);
-            return {
-              ...invProduct,
-              // Preserve the original productId structure (populated object or string)
-              // This ensures product name/brand data is available during optimistic update
-              productId: originalProductData !== null ? originalProductData : invProduct.productId,
-              quantity: newQty,
-              status: newQty === 0 ? InventoryStatus.OUT_OF_STOCK 
-                     : newQty <= (invProduct.thresholdLow || 5) ? InventoryStatus.LOW_STOCK 
-                     : InventoryStatus.IN_STOCK
-            };
-          }
-          return invProduct;
-        });
-        
-        return {
-          ...inv,
-          products: updatedProducts
-        };
-      }
-      return inv;
-    });
+          return {
+            ...inv,
+            products: updatedProducts
+          };
+        }
+        return inv;
+      });
+
+    const updatedInventoryItems = updateInventoriesForQuantity(inventoryItems);
 
     // Update UI immediately (optimistic update) - THIS IS INSTANT
     setInventoryItems(updatedInventoryItems);
@@ -1627,7 +1698,32 @@ const InventoryManagement = () => {
 
   // Main render - using conditional rendering instead of function components
   if (currentScreen === 'list') {
-    // Show error state if user or store is not available
+    // While auth is loading, show loader instead of "Please log in" (avoids flash after store setup)
+    if (authLoading && !user) {
+      return (
+        <View style={styles.app}>
+          <View style={styles.container}>
+            <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+            <View style={styles.header}>
+              <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+              <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+              <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
+              <View style={styles.headerContent}>
+                <View>
+                  <Text style={styles.headerTitle}>Inventory</Text>
+                  <Text style={styles.headerSubtitle}>Loading...</Text>
+                </View>
+              </View>
+            </View>
+            <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+              <ActivityIndicator size="large" color="#7C3AED" />
+              <Text style={[styles.emptyStateSubtitle, { marginTop: 16, color: '#6B7280', fontSize: 14 }]}>Loading…</Text>
+            </View>
+          </View>
+        </View>
+      );
+    }
+    // Show error state only when auth finished and user or store is not available
     if (!user || !store) {
       return (
         <View style={styles.app}>
@@ -3055,45 +3151,72 @@ const InventoryManagement = () => {
           </View>
 
           <View style={styles.formRow}>
-            <View style={[styles.formHalf, { flex: 1 }]}>
-              <Text style={styles.inputLabel}>Category *</Text>
-              {productCategories.length > 0 ? (
+          <View style={[styles.formHalf, { flex: 1 }]}>
+            <Text style={styles.inputLabel}>Category *</Text>
+            <TextInput
+              style={styles.formInput}
+              placeholder="Select or type category (e.g., Electronics)"
+              value={formData.category}
+              onChangeText={(text) => {
+                updateField("category", text);
+                if (!isCategoryDropdownOpen) {
+                  setIsCategoryDropdownOpen(true);
+                }
+              }}
+              onFocus={() => setIsCategoryDropdownOpen(true)}
+              placeholderTextColor="#9CA3AF"
+              blurOnSubmit={false}
+              returnKeyType="next"
+            />
+            {isCategoryDropdownOpen && (availableCategoryOptions.length > 0 || showCreateCategoryOption) && (
+              <View style={categoryDropdownStyles.dropdownPanel}>
                 <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  style={{ marginBottom: 8 }}
-                  contentContainerStyle={{ flexDirection: "row", gap: 8, paddingRight: 16 }}
+                  style={{ maxHeight: 220 }}
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator={true}
                 >
-                  {productCategories.map((cat) => {
-                    const isSelected = formData.category === cat;
-                    return (
-                      <TouchableOpacity
-                        key={cat}
-                        style={[
-                          styles.chip,
-                          isSelected && styles.chipActive,
-                        ]}
-                        onPress={() => updateField("category", cat)}
-                        activeOpacity={0.7}
-                      >
-                        <Text style={[styles.chipText, isSelected && styles.chipTextActive]}>
-                          {cat.replace(/_/g, " ")}
+                  {availableCategoryOptions.map((cat) => (
+                    <TouchableOpacity
+                      key={cat}
+                      style={categoryDropdownStyles.optionRow}
+                      onPress={() => {
+                        updateField("category", cat);
+                        setIsCategoryDropdownOpen(false);
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={categoryDropdownStyles.optionText}>
+                        {cat.replace(/_/g, " ")}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                  {availableCategoryOptions.length > 0 && showCreateCategoryOption && (
+                    <View style={categoryDropdownStyles.divider} />
+                  )}
+                  {showCreateCategoryOption && (
+                    <TouchableOpacity
+                      style={categoryDropdownStyles.optionRow}
+                      onPress={() => {
+                        const trimmed = (formData.category || '').trim();
+                        updateField("category", trimmed);
+                        setIsCategoryDropdownOpen(false);
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <View>
+                        <Text style={categoryDropdownStyles.optionText}>
+                          {formData.category.trim()}
                         </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
+                        <Text style={categoryDropdownStyles.optionSubText}>
+                          Use this as a new category
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  )}
                 </ScrollView>
-              ) : null}
-              <TextInput
-                style={styles.formInput}
-                placeholder="e.g., Electronics (or select above)"
-                value={formData.category}
-                onChangeText={(text) => updateField("category", text)}
-                placeholderTextColor="#9CA3AF"
-                blurOnSubmit={false}
-                returnKeyType="next"
-              />
-            </View>
+              </View>
+            )}
+          </View>
 
             <View style={styles.formHalf}>
               <Text style={styles.inputLabel}>Brand *</Text>
@@ -3237,33 +3360,34 @@ const InventoryManagement = () => {
           </View>
 
           <View style={styles.formRow}>
-            <View style={styles.formHalf}>
-              <Text style={styles.inputLabel}>SKU *</Text>
-              <TextInput
-                value={formData.sku}
-                onChangeText={(text) => updateField("sku", text)}
-                placeholder="e.g., WH-001"
-                style={styles.formInput}
-                placeholderTextColor="#9CA3AF"
-                blurOnSubmit={false}
-                returnKeyType="next"
-              />
-            </View>
-
-            <View style={styles.formHalf}>
-              <Text style={styles.inputLabel}>Barcode/EAN</Text>
-              <TextInput
-                value={formData.barcode}
-                onChangeText={(text) => updateField("barcode", text)}
-                placeholder="Enter barcode"
-                keyboardType="number-pad"
-                style={styles.formInput}
-                placeholderTextColor="#9CA3AF"
-                blurOnSubmit={false}
-                returnKeyType="next"
-              />
-            </View>
+          <View style={styles.formHalf}>
+            <Text style={styles.inputLabel}>UPC *</Text>
+            <TextInput
+              value={formData.sku}
+              onChangeText={(text) => updateField("sku", text)}
+              placeholder="Scan or enter UPC"
+              style={styles.formInput}
+              placeholderTextColor="#9CA3AF"
+              blurOnSubmit={false}
+              returnKeyType="next"
+              keyboardType="number-pad"
+            />
           </View>
+
+          <View style={styles.formHalf}>
+            <Text style={styles.inputLabel}>Barcode/EAN</Text>
+            <TextInput
+              value={formData.barcode}
+              onChangeText={(text) => updateField("barcode", text)}
+              placeholder="Optional secondary barcode"
+              keyboardType="number-pad"
+              style={styles.formInput}
+              placeholderTextColor="#9CA3AF"
+              blurOnSubmit={false}
+              returnKeyType="next"
+            />
+          </View>
+        </View>
 
           <View style={styles.formGroup}>
             <Text style={styles.inputLabel}>Variants</Text>

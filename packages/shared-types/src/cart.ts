@@ -31,6 +31,7 @@ export interface ICart<_Id = string> {
   metadata?: {
     lastSyncedAt?: Date;
     deviceIds?: string[];
+    completed?: boolean;
   };
   createdAt?: Date;
   updatedAt?: Date;

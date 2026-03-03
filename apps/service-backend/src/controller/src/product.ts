@@ -548,23 +548,12 @@ const count = async (req: Request) => {
 };
 
 // Get product counts per category (for Quick Add UI). Same visibility as find (non-admin: verified only).
-// Get product counts per category (Quick Add). Optional query param: search (filters categories by product name, category, brand).
 const getCategoryCounts = async (req: Request) => {
   const Product = (req as any).models.product;
   const user = (req as any).user;
-  const search = (req.query.search as string)?.trim();
   const isAdmin = user && (user.role === UserRole.ADMIN || user.role === UserRole.OWNER);
   const match: any = {};
   if (!isAdmin) match.isVerified = true;
-  if (search && search.length > 0) {
-    const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const regex = new RegExp(escapeRegex(search), 'i');
-    match.$or = [
-      { name: regex },
-      { category: regex },
-      { brand: regex },
-    ];
-  }
   const pipeline: any[] = [];
   if (Object.keys(match).length) pipeline.push({ $match: match });
   pipeline.push(

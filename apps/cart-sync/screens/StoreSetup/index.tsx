@@ -42,7 +42,7 @@ import { storeService, uploadService, userService, categoryService } from "../..
 import { useAuth } from "../../hooks/useAuth";
 import { UserRole } from "@adipeli/shared-types/src/user";
 import { useEffect } from "react";
-import { pickPhotoForStore, pickDocumentOnly, validateFileSize } from "../../utils/imagePickerHelper";
+import { pickPhotoForStore, pickDocument, validateFileSize } from "../../utils/imagePickerHelper";
 import { getCurrentLocation, reverseGeocode, reverseGeocodeStructured } from "../../utils/locationHelper";
 import MapView, { Marker, PROVIDER_GOOGLE, PROVIDER_DEFAULT } from "react-native-maps";
 import { LocationPicker } from "../../components/LocationPicker";
@@ -102,13 +102,10 @@ function isGasStationCategory(cat: string): boolean {
   return String(cat).toLowerCase().replace(/_/g, " ") === "gas station";
 }
 
-export type GasPriceUnit = "LTR" | "GALLON";
-
 interface FormData {
   storeName: string;
   categories: string[];
   gasStationPrice: string;
-  gasStationPriceUnit: GasPriceUnit;
   description: string;
   storeHoursType: StoreHoursType;
   openingHours: OpeningHoursEntry[];
@@ -125,8 +122,6 @@ interface FormData {
 }
 
 interface ValidationErrors {
-  storeName?: string;
-  description?: string;
   addressLine1?: string;
   city?: string;
   state?: string;
@@ -145,7 +140,6 @@ const StoreSetupWizard = () => {
     storeName: "",
     categories: [],
     gasStationPrice: "",
-    gasStationPriceUnit: "LTR",
     description: "",
     storeHoursType: "byDay",
     openingHours: defaultOpeningHours(),
@@ -220,8 +214,7 @@ const StoreSetupWizard = () => {
                 : (parsedData.category != null && parsedData.category !== ""
                   ? [parsedData.category]
                   : []);
-              const gasUnit = parsedData.gasStationPriceUnit === "GALLON" ? "GALLON" : "LTR";
-              const normalized = { ...parsedData, categories, gasStationPrice: parsedData.gasStationPrice ?? "", gasStationPriceUnit: gasUnit };
+              const normalized = { ...parsedData, categories, gasStationPrice: parsedData.gasStationPrice ?? "" };
               if (normalized.category != null) delete normalized.category;
               if (!Array.isArray(normalized.openingHours) || normalized.openingHours.length === 0) {
                 normalized.openingHours = defaultOpeningHours();
@@ -374,23 +367,9 @@ const StoreSetupWizard = () => {
     }));
   }, []);
 
-  const validateStep1 = useCallback((): boolean => {
-    const errors: ValidationErrors = {};
-
-    if (!formData.storeName.trim()) {
-      errors.storeName = "Please enter your store name";
-    }
-    if (!formData.description.trim()) {
-      errors.description = "Please enter a description for your store";
-    }
-
-    setValidationErrors((prev) => ({ ...prev, ...errors }));
-    return Object.keys(errors).length === 0;
-  }, [formData.storeName, formData.description]);
-
   const validateStep2 = useCallback((): boolean => {
     const errors: ValidationErrors = {};
-
+    
     if (!formData.addressLine1.trim()) {
       errors.addressLine1 = "Please enter address line 1";
     }
@@ -414,7 +393,7 @@ const StoreSetupWizard = () => {
       }
     }
 
-    setValidationErrors((prev) => ({ ...prev, ...errors }));
+    setValidationErrors(errors);
     return Object.keys(errors).length === 0;
   }, [formData]);
 
@@ -476,7 +455,7 @@ const StoreSetupWizard = () => {
         await AsyncStorage.setItem(STORE_SETUP_STORAGE_KEY, JSON.stringify(formData));
         await AsyncStorage.setItem(STORE_SETUP_STEP_KEY, currentStep.toString());
         
-        const file = await pickDocumentOnly();
+        const file = await pickDocument();
         if (!file) {
           // User cancelled - don't do anything, just return
           // Ensure state is still saved
@@ -487,8 +466,8 @@ const StoreSetupWizard = () => {
           return;
         }
 
-        // Validate file size (10MB for documents)
-        if (!validateFileSize(file, 10)) {
+        // Validate file size
+        if (!validateFileSize(file, 5)) {
           // Ensure state is saved even if validation fails
           await AsyncStorage.setItem(STORE_SETUP_STORAGE_KEY, JSON.stringify(formData));
           await AsyncStorage.setItem(STORE_SETUP_STEP_KEY, currentStep.toString());
@@ -593,15 +572,11 @@ const StoreSetupWizard = () => {
   };
 
   const nextStep = () => {
-    // Validate Step 1 before proceeding
-    if (currentStep === 1 && !validateStep1()) {
-      return;
-    }
     // Validate Step 2 before proceeding
     if (currentStep === 2 && !validateStep2()) {
       return;
     }
-
+    
     if (currentStep < 4) {
       setCurrentStep(currentStep + 1);
     }
@@ -732,7 +707,7 @@ const StoreSetupWizard = () => {
       }
       const priceNum = parseFloat(priceStr);
       if (isNaN(priceNum) || priceNum < 0) {
-        feedback.error(`Please enter a valid gas station price (per ${formData.gasStationPriceUnit === "GALLON" ? "gallon" : "liter"})`);
+        feedback.error("Please enter a valid gas station price (e.g. per liter)");
         return;
       }
     }
@@ -794,7 +769,7 @@ const StoreSetupWizard = () => {
         ownerId: user._id, // Use authenticated user's ID
         name: formData.storeName,
         categories: formData.categories,
-        ...(hasGasStation && gasStationPriceNum != null && !isNaN(gasStationPriceNum) ? { gasStationPrice: gasStationPriceNum, gasStationPriceUnit: formData.gasStationPriceUnit } : {}),
+        ...(hasGasStation && gasStationPriceNum != null && !isNaN(gasStationPriceNum) ? { gasStationPrice: gasStationPriceNum } : {}),
         description: formData.description || undefined,
         openingHours: (formData.openingHours || []).length > 0 ? formData.openingHours : undefined,
         location: Object.keys(location).length > 0 ? location : undefined,
@@ -813,8 +788,8 @@ const StoreSetupWizard = () => {
       await AsyncStorage.removeItem(STORE_SETUP_STORAGE_KEY);
       await AsyncStorage.removeItem(STORE_SETUP_STEP_KEY);
       
-      // Silent refresh so Dashboard/other screens don't flash "Please log in" before state updates
-      await refreshAuthInfo({ silent: true });
+      // Refresh auth info to get the newly created store
+      await refreshAuthInfo();
       
       setIsSubmitted(true);
     } catch (err: any) {
@@ -866,29 +841,16 @@ const StoreSetupWizard = () => {
 
       <View style={styles.inputGroup}>
         <Text style={styles.label}>Store Name *</Text>
-        <View style={[
-          styles.inputWrapper,
-          validationErrors.storeName && styles.inputError
-        ]}>
-          <TextInput
-            style={[styles.input, styles.inputInWrapper]}
-            placeholder="Enter your store name"
-            value={formData.storeName}
-            onChangeText={(text) => updateField("storeName", text)}
-            placeholderTextColor="#9CA3AF"
-            autoCapitalize="words"
-            blurOnSubmit={false}
-            returnKeyType="next"
-          />
-          {validationErrors.storeName && (
-            <View style={styles.errorIconContainer}>
-              <AlertTriangle size={16} color="#EF4444" />
-            </View>
-          )}
-        </View>
-        {validationErrors.storeName && (
-          <Text style={styles.errorText}>{validationErrors.storeName}</Text>
-        )}
+        <TextInput
+          style={styles.input}
+          placeholder="Enter your store name"
+          value={formData.storeName}
+          onChangeText={(text) => updateField("storeName", text)}
+          placeholderTextColor="#9CA3AF"
+          autoCapitalize="words"
+          blurOnSubmit={false}
+          returnKeyType="next"
+        />
       </View>
 
       <View style={styles.inputGroup}>
@@ -934,40 +896,10 @@ const StoreSetupWizard = () => {
       {formData.categories?.some(isGasStationCategory) && (
         <View style={styles.inputGroup}>
           <Text style={styles.label}>Gas station price *</Text>
-          <Text style={styles.categoryHint}>Select unit, then enter fuel price</Text>
-          <View style={(styles as Record<string, object>).storeHoursTypeRow}>
-            <TouchableOpacity
-              style={[
-                (styles as Record<string, object>).storeHoursTypeChip,
-                formData.gasStationPriceUnit === "LTR" && (styles as Record<string, object>).storeHoursTypeChipActive,
-              ]}
-              onPress={() => setFormData((prev) => ({ ...prev, gasStationPriceUnit: "LTR" }))}
-            >
-              <Text style={[
-                (styles as Record<string, object>).storeHoursTypeChipText,
-                formData.gasStationPriceUnit === "LTR" && (styles as Record<string, object>).storeHoursTypeChipTextActive,
-              ]}>
-                Per liter (LTR)
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[
-                (styles as Record<string, object>).storeHoursTypeChip,
-                formData.gasStationPriceUnit === "GALLON" && (styles as Record<string, object>).storeHoursTypeChipActive,
-              ]}
-              onPress={() => setFormData((prev) => ({ ...prev, gasStationPriceUnit: "GALLON" }))}
-            >
-              <Text style={[
-                (styles as Record<string, object>).storeHoursTypeChipText,
-                formData.gasStationPriceUnit === "GALLON" && (styles as Record<string, object>).storeHoursTypeChipTextActive,
-              ]}>
-                Per gallon
-              </Text>
-            </TouchableOpacity>
-          </View>
+          <Text style={styles.categoryHint}>Enter fuel price (e.g. per liter or per gallon)</Text>
           <TextInput
-            style={[styles.input, { marginTop: 12 }]}
-            placeholder={formData.gasStationPriceUnit === "LTR" ? "e.g. 98.50" : "e.g. 3.72"}
+            style={styles.input}
+            placeholder="e.g. 98.50"
             value={formData.gasStationPrice}
             onChangeText={(text) => setFormData((prev) => ({ ...prev, gasStationPrice: text }))}
             placeholderTextColor="#9CA3AF"
@@ -979,30 +911,17 @@ const StoreSetupWizard = () => {
 
       <View style={styles.inputGroup}>
         <Text style={styles.label}>Description *</Text>
-        <View style={[
-          styles.inputWrapper,
-          validationErrors.description && styles.inputError
-        ]}>
-          <TextInput
-            style={[styles.input, styles.inputInWrapper, styles.textArea]}
-            placeholder="Describe your store and what you offer"
-            value={formData.description}
-            onChangeText={(text) => updateField("description", text)}
-            multiline
-            numberOfLines={4}
-            placeholderTextColor="#9CA3AF"
-            autoCapitalize="sentences"
-            blurOnSubmit={false}
-          />
-          {validationErrors.description && (
-            <View style={styles.errorIconContainer}>
-              <AlertTriangle size={16} color="#EF4444" />
-            </View>
-          )}
-        </View>
-        {validationErrors.description && (
-          <Text style={styles.errorText}>{validationErrors.description}</Text>
-        )}
+        <TextInput
+          style={[styles.input, styles.textArea]}
+          placeholder="Describe your store and what you offer"
+          value={formData.description}
+          onChangeText={(text) => updateField("description", text)}
+          multiline
+          numberOfLines={4}
+          placeholderTextColor="#9CA3AF"
+          autoCapitalize="sentences"
+          blurOnSubmit={false}
+        />
       </View>
 
       <View style={styles.inputGroup}>
@@ -1098,7 +1017,7 @@ const StoreSetupWizard = () => {
         )}
       </View>
     </View>
-  ), [formData.storeName, formData.categories, formData.gasStationPrice, formData.gasStationPriceUnit, formData.description, formData.storeHoursType, formData.openingHours, updateField, toggleCategory, setStoreHoursType, updateOpeningHoursDay, categories, isLoadingCategories, validationErrors.storeName, validationErrors.description]);
+  ), [formData.storeName, formData.categories, formData.gasStationPrice, formData.description, formData.storeHoursType, formData.openingHours, updateField, toggleCategory, setStoreHoursType, updateOpeningHoursDay, categories, isLoadingCategories]);
 
   const Step2 = useMemo(() => (
     <View style={styles.stepContainer}>
@@ -1410,7 +1329,7 @@ const StoreSetupWizard = () => {
                 : "Upload GST Certificate"}
             </Text>
             <Text style={styles.documentSubtext}>
-              PDF, JPG or PNG (Max 10MB)
+              PDF, JPG or PNG (Max 5MB)
             </Text>
           </View>
           {formData.gstDocument ? (
@@ -1444,7 +1363,7 @@ const StoreSetupWizard = () => {
                 : "Upload Business License"}
             </Text>
             <Text style={styles.documentSubtext}>
-              PDF, JPG or PNG (Max 10MB)
+              PDF, JPG or PNG (Max 5MB)
             </Text>
           </View>
           {formData.licenseDocument ? (

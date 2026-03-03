@@ -86,7 +86,7 @@ export const ProductStationCard = ({
                         <View style={styles.metricItem}>
                           <Fuel color="#8B5CF6" size={14} strokeWidth={2.5} />
                           <Text style={styles.metricItemText}>
-                            ${Number(station.gasStationPrice)}/{station.gasStationPriceUnit === "GALLON" ? "gal" : "L"}
+                            ${Number(station.gasStationPrice)}
                           </Text>
                         </View>
                         <View style={styles.metricDivider} />

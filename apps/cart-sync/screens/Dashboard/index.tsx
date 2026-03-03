@@ -218,8 +218,6 @@ const AllNewProductsModalContent = ({
         style={allNewProductsStyles.scrollView}
         contentContainerStyle={allNewProductsStyles.productsContainer}
         showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        nestedScrollEnabled={true}
       >
         {products.length === 0 ? (
           <View style={allNewProductsStyles.emptyState}>
@@ -342,7 +340,6 @@ const allNewProductsStyles = StyleSheet.create({
     flex: 1,
   },
   productsContainer: {
-    flexGrow: 1,
     padding: isSmallScreen ? 12 : 16,
     paddingTop: 20,
     paddingBottom: 28,
@@ -1324,8 +1321,8 @@ export default function SellerDashboard() {
     );
   }
 
-  // Show error state only when auth has finished and user is not logged in (avoids flash after store setup)
-  if (!user && !authLoading) {
+  // Show error state only when we're sure user is not logged in (auth finished, no user)
+  if (!user) {
     return (
       <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />

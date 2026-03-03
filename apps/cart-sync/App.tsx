@@ -162,10 +162,8 @@ function AppContent() {
     if (isLoggedIn === null) return; // Don't navigate if auth state is unknown
 
     try {
-      const prev = prevIsLoggedInRef.current;
-
-      // Any transition to "logged out" (including initial null -> false)
-      if (isLoggedIn === false && prev !== false) {
+      // User just logged out
+      if (prevIsLoggedInRef.current === true && isLoggedIn === false) {
         const currentRoute = navigationRef.current?.getCurrentRoute?.();
         // Only navigate if we're not already on the sign-in screen
         if (!currentRoute || currentRoute.name !== "sign-in") {
@@ -176,8 +174,8 @@ function AppContent() {
         }
       }
 
-      // Any transition to "logged in" (including initial null -> true when a saved session exists)
-      if (isLoggedIn === true && prev !== true) {
+      // User just logged in
+      if (prevIsLoggedInRef.current === false && isLoggedIn === true) {
         const currentRoute = navigationRef.current?.getCurrentRoute?.();
         // Only navigate if we're not already on the AppTabs screen
         if (!currentRoute || currentRoute.name !== "AppTabs") {

@@ -670,11 +670,10 @@ const StationProfile: React.FC = () => {
                 const cats = raw?.categories || (raw?.category ? [raw.category] : []);
                 const isGasStation = cats.some(isGasStationCategory);
                 const displayPrice = raw?.effectiveGasStationPrice ?? raw?.gasStationPrice;
-                const priceUnit = raw?.gasStationPriceUnit === "GALLON" ? "gal" : "L";
                 if (!isGasStation) return null;
                 return (
                   <View style={styles.gasPriceRow}>
-                    <Text style={styles.gasPriceLabel}>Fuel price (per {priceUnit}):</Text>
+                    <Text style={styles.gasPriceLabel}>Fuel price:</Text>
                     <Text style={styles.gasPriceValue}>
                       {displayPrice != null && Number.isFinite(Number(displayPrice))
                         ? `$${Number(displayPrice)}`
@@ -1426,12 +1425,12 @@ const StationProfile: React.FC = () => {
         >
           <View style={styles.gasPriceModalCard} onStartShouldSetResponder={() => true}>
             <Text style={styles.gasPriceModalTitle}>Edit fuel price</Text>
-            <Text style={styles.gasPriceModalHint}>Price per {stationData?.raw?.gasStationPriceUnit === "GALLON" ? "gallon" : "liter"}. When 3+ users report the same price, it becomes the displayed price for everyone.</Text>
+            <Text style={styles.gasPriceModalHint}>Price (e.g. per liter). When 3+ users report the same price, it becomes the displayed price for everyone.</Text>
             <TextInput
               style={styles.gasPriceInput}
               value={gasPriceInput}
               onChangeText={setGasPriceInput}
-              placeholder={stationData?.raw?.gasStationPriceUnit === "GALLON" ? "e.g. 3.72" : "e.g. 100"}
+              placeholder="e.g. 100"
               placeholderTextColor="#94A3B8"
               keyboardType="decimal-pad"
             />

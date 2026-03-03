@@ -148,7 +148,7 @@ const matchGooglePlacesToMongoStores = (googlePlaces: any[], mongoStores: any[])
 // --- CRUD HANDLERS ---
 
 const add = async (req: Request) => {
-  const { ownerId, name, category, categories, gasStationPrice, gasStationPriceUnit, description, location, photos, gstDocument, licenseDocument, metadata, openingHours } = req.body;
+  const { ownerId, name, category, categories, gasStationPrice, description, location, photos, gstDocument, licenseDocument, metadata, openingHours } = req.body;
   const Store = (req as any).models.store;
 
   if (!ownerId) throw new Exception("Owner ID is required", Exception.Type.InvalidParam);
@@ -172,7 +172,7 @@ const add = async (req: Request) => {
     ownerId, name,
     category: primaryCategory,
     categories: cats,
-    ...(isGasStation && gasStationPrice != null && !isNaN(Number(gasStationPrice)) ? { gasStationPrice: Number(gasStationPrice), gasStationPriceUnit: gasStationPriceUnit === "GALLON" ? "GALLON" : "LTR" } : {}),
+    ...(isGasStation && gasStationPrice != null && !isNaN(Number(gasStationPrice)) ? { gasStationPrice: Number(gasStationPrice) } : {}),
     description, location: sanitizedLocation, photos: photos || [],
     gstDocument, licenseDocument, verified: false, status: StoreStatus.ACTIVE,
     openingHours: Array.isArray(openingHours) ? openingHours : undefined,
@@ -281,7 +281,7 @@ const get = async (req: Request) => {
 
 const update = async (req: Request) => {
   const { id } = req.params;
-  const { name, category, categories, gasStationPrice, gasStationPriceUnit, description, location, photos, gstDocument, licenseDocument, metadata, openingHours } = req.body;
+  const { name, category, categories, gasStationPrice, description, location, photos, gstDocument, licenseDocument, metadata, openingHours } = req.body;
   const Store = (req as any).models.store;
   const store = await Store.findById(id);
   if (!store) throw new Exception("Store not found", Exception.Type.NotFound);
@@ -299,8 +299,6 @@ const update = async (req: Request) => {
     if (isGasStation && gasStationPrice != null && !isNaN(Number(gasStationPrice))) (store as any).gasStationPrice = Number(gasStationPrice);
     else if (!isGasStation) (store as any).gasStationPrice = undefined;
   }
-  if (gasStationPriceUnit !== undefined && isGasStation) (store as any).gasStationPriceUnit = gasStationPriceUnit === "GALLON" ? "GALLON" : "LTR";
-  if (!isGasStation && (store as any).gasStationPriceUnit !== undefined) (store as any).gasStationPriceUnit = undefined;
   if (description !== undefined) store.description = description;
   if (openingHours !== undefined) store.openingHours = Array.isArray(openingHours) ? openingHours : store.openingHours;
   if (location !== undefined) {

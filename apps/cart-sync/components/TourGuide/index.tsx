@@ -45,7 +45,6 @@ export const TourGuide: React.FC<TourGuideProps> = ({
     width: number;
     height: number;
   } | null>(null);
-  const [tooltipSize, setTooltipSize] = useState<{ width: number; height: number } | null>(null);
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const scaleAnim = useRef(new Animated.Value(0.9)).current;
 
@@ -272,47 +271,36 @@ export const TourGuide: React.FC<TourGuideProps> = ({
     }
   }
 
-  // Ensure tooltip stays within screen bounds horizontally
+  // Ensure tooltip stays within screen bounds
   const tooltipWidth = SCREEN_WIDTH - 40;
-  const tooltipLeft = Math.max(
-    20,
-    Math.min(tooltipX - tooltipWidth / 2, SCREEN_WIDTH - tooltipWidth - 20),
-  );
-
-  // Position tooltip vertically and keep it fully on-screen
+  const tooltipLeft = Math.max(20, Math.min(tooltipX - tooltipWidth / 2, SCREEN_WIDTH - tooltipWidth - 20));
+  
+  // Position tooltip - ensure it's below the highlighted element
   let finalTooltipTop = tooltipY;
-  const measuredTooltipHeight = tooltipSize?.height ?? 220; // Fallback height for first render
-
-  if (targetLayout) {
-    const elementTop = targetLayout.y;
+  
+  // For bottom position, ensure tooltip is definitely below the element
+  if (targetLayout && position === 'bottom') {
+    // Calculate the bottom of the highlighted element
     const elementBottom = targetLayout.y + targetLayout.height;
-
-    if (position === 'bottom') {
-      // Prefer placing just below the element
-      finalTooltipTop = elementBottom + 15;
-      // If that would push it off the bottom, clamp upwards but never above the element
-      const maxTop = SCREEN_HEIGHT - measuredTooltipHeight - 20;
-      finalTooltipTop = Math.min(finalTooltipTop, Math.max(elementBottom + 8, maxTop));
-    } else if (position === 'top') {
-      // Prefer placing just above the element
-      finalTooltipTop = elementTop - measuredTooltipHeight - 15;
-      // If that would go off the top, clamp down but never overlap the element
-      const minTop = 20;
-      const maxTop = elementTop - measuredTooltipHeight - 8;
-      finalTooltipTop = Math.max(minTop, Math.min(finalTooltipTop, maxTop));
-    } else {
-      // Center/left/right positions: clamp within safe vertical bounds
-      const minTop = 20;
-      const maxTop = SCREEN_HEIGHT - measuredTooltipHeight - 20;
-      finalTooltipTop = Math.max(minTop, Math.min(finalTooltipTop, maxTop));
-    }
-  } else {
-    // No target: center within safe bounds
-    const minTop = 20;
-    const maxTop = SCREEN_HEIGHT - measuredTooltipHeight - 20;
-    finalTooltipTop = Math.max(minTop, Math.min(finalTooltipTop, maxTop));
+    // Position tooltip 15px below the element
+    finalTooltipTop = elementBottom + 15;
+    
+    console.log('[TourGuide] Bottom positioning:', {
+      elementTop: targetLayout.y,
+      elementHeight: targetLayout.height,
+      elementBottom,
+      finalTooltipTop,
+      screenHeight: SCREEN_HEIGHT,
+    });
   }
-
+  
+  // If tooltip would go off screen at bottom, adjust it
+  const estimatedTooltipHeight = 220; // Approximate tooltip height
+  if (finalTooltipTop + estimatedTooltipHeight > SCREEN_HEIGHT - 20) {
+    finalTooltipTop = SCREEN_HEIGHT - estimatedTooltipHeight - 20;
+  }
+  
+  // Use the calculated position directly
   const tooltipTop = finalTooltipTop;
 
   return (
@@ -387,12 +375,6 @@ export const TourGuide: React.FC<TourGuideProps> = ({
               transform: [{ scale: scaleAnim }],
             },
           ]}
-          onLayout={(event) => {
-            const { width, height } = event.nativeEvent.layout;
-            if (width && height) {
-              setTooltipSize({ width, height });
-            }
-          }}
         >
           <View style={styles.tooltipContent}>
             <View style={styles.tooltipHeader}>

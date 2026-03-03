@@ -237,9 +237,8 @@ const add = async (req: Request) => {
     inventory.lastUpdatedAt = new Date();
     const savedInventory = await inventory.save();
 
-    // Send stock alert if status changed – fire-and-forget so inventory
-    // updates return instantly and UI is not blocked by push notifications.
-    sendStockAlertIfNeeded(
+    // Send stock alert if status changed
+    await sendStockAlertIfNeeded(
       previousStatus,
       status,
       storeId,
@@ -247,7 +246,7 @@ const add = async (req: Request) => {
       quantity,
       thresholdValue,
       req
-    ).catch((err) => console.error('[Inventory Add] Error sending stock alert:', err));
+    );
 
     // Populate product and store for the response like you had
     await savedInventory.populate('products.productId', 'name productId price category brand description barcode variants images tag');
@@ -356,28 +355,17 @@ const get = async (req: Request) => {
   return await signInventoryProductImages(inventory);
 };
 
-// Map UI status to inventory status enum (accept both for flexibility)
-const normalizeStatus = (s: string | undefined): string | undefined => {
-  if (!s || typeof s !== 'string') return undefined;
-  const t = s.trim().toLowerCase();
-  if (t === 'in stock' || t === 'in_stock') return 'in_stock';
-  if (t === 'low stock' || t === 'low_stock') return 'low_stock';
-  if (t === 'out of stock' || t === 'out_of_stock') return 'out_of_stock';
-  return undefined;
-};
-
-// Get inventory by storeId. Optional query: search, category, status (server-side filters).
+// Get inventory by storeId (convenience method). Optional query param: search (filters products by name, sku, upc, barcode).
 const getByStore = async (req: Request) => {
   const { storeId } = req.params;
   const search = (req.query.search as string)?.trim();
-  const category = (req.query.category as string)?.trim();
-  const statusFilter = normalizeStatus(req.query.status as string);
   const Inventory = (req as any).models.inventory;
   const inventory = await Inventory.findOne({ storeId })
     .populate('storeId', 'name ownerId verified location metadata rating')
     .populate('products.productId', 'name productId price category brand description barcode sku upc skuOrUPC variants images tag');
 
   if (!inventory) {
+    // Return empty inventory structure if not found
     return {
       storeId,
       products: [],
@@ -385,17 +373,12 @@ const getByStore = async (req: Request) => {
     };
   }
 
-  if (!inventory.products || !Array.isArray(inventory.products)) {
-    return await signInventoryProductImages(inventory);
-  }
-
-  let products = inventory.products;
-
-  // Server-side search: filter by name, sku, upc, skuOrUPC, barcode
-  if (search && search.length > 0) {
+  // Server-side search: filter products by name, sku, upc, skuOrUPC, barcode
+  if (search && search.length > 0 && inventory.products && Array.isArray(inventory.products)) {
+    const q = search.toLowerCase();
     const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const term = new RegExp(escapeRegex(search), 'i');
-    products = products.filter((p: any) => {
+    const term = new RegExp(escapeRegex(q), 'i');
+    (inventory as any).products = inventory.products.filter((p: any) => {
       const prod = p.productId;
       if (!prod) return false;
       const name = (typeof prod === 'object' && prod.name) ? String(prod.name) : '';
@@ -406,24 +389,7 @@ const getByStore = async (req: Request) => {
     });
   }
 
-  // Server-side category filter (product category from populated productId)
-  if (category && category.length > 0) {
-    products = products.filter((p: any) => {
-      const prod = p.productId;
-      const cat = (typeof prod === 'object' && prod && prod.category) ? String(prod.category).trim() : '';
-      return cat === category;
-    });
-  }
-
-  // Server-side status filter (inventory product status: in_stock, low_stock, out_of_stock)
-  if (statusFilter) {
-    products = products.filter((p: any) => {
-      const s = p.status != null ? String(p.status).toLowerCase() : '';
-      return s === statusFilter;
-    });
-  }
-
-  (inventory as any).products = products;
+  // Sign product images before returning
   return await signInventoryProductImages(inventory);
 };
 

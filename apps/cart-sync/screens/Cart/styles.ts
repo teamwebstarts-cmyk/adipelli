@@ -224,12 +224,6 @@ export const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: '#F3F4F6',
   },
-  searchContainerFocused: {
-    borderColor: '#7C3AED',
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#7C3AED',
-    shadowOpacity: 0.15,
-  },
   searchBar: {
     flex: 1,
     flexDirection: 'row',
@@ -252,10 +246,8 @@ export const styles = StyleSheet.create({
     marginLeft: isSmallScreen ? 8 : 12,
     fontSize: isSmallScreen ? 14 : 15,
     color: '#111827',
-    backgroundColor: '#FFFFFF',
     fontWeight: '500',
     letterSpacing: -0.2,
-    paddingVertical: 0,
   },
   searchScanButton: {
     marginLeft: 8,

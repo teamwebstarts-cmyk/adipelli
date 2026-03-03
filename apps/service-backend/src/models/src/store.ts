@@ -39,7 +39,6 @@ const StoreSchema: Schema<_Store> = new Schema<_Store>(
     category: { type: String },
     categories: [{ type: String }],
     gasStationPrice: { type: Number },
-    gasStationPriceUnit: { type: String, enum: ["LTR", "GALLON"] },
     description: { type: String },
     location: { type: LocationSchema },
     photos: [{ type: String }], // Array of photo URLs

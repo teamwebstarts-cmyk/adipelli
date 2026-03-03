@@ -15,8 +15,7 @@ export interface AuthInfo {
   store: IStore | null;
   isLoading: boolean;
   error: string | null;
-  /** Refresh user and store. Use silent=true after store setup so screens don't flash "Please log in". */
-  refreshAuthInfo: (options?: { silent?: boolean }) => Promise<void>;
+  refreshAuthInfo: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthInfo | undefined>(undefined);
@@ -87,9 +86,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const refreshAuthInfo = useCallback(async (options?: { silent?: boolean }) => {
-    const silent = options?.silent === true;
-    await loadAuthInfo(!silent, true);
+  const refreshAuthInfo = useCallback(async () => {
+    await loadAuthInfo(true, true);
   }, [loadAuthInfo]);
 
   // Load auth when session says we're logged in (including right after login)

@@ -19,6 +19,7 @@ import { Review } from "./review"; // <-- newly added
 
 export * from "./utils";
 export { session } from "./sessionManager";
+export * from "./ageRestriction";
 export { pushNotificationService } from "./pushNotification";
 
 // Define mount paths

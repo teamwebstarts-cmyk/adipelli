@@ -34,7 +34,6 @@ export default function AgeVerificationScreen() {
     const navigation = useNavigation<any>();
     const { width } = useWindowDimensions();
     const [selectedAge, setSelectedAge] = useState(19);
-    const [blocked, setBlocked] = useState(false);
 
     // Create animated value for scroll position
     const scrollY = useRef(new Animated.Value(0)).current;
@@ -98,11 +97,24 @@ export default function AgeVerificationScreen() {
 
     const handleContinue = async () => {
         if (selectedAge < 18) {
-            setBlocked(true);
+            // Under 18: save age and continue (age-restricted categories/products hidden later in app)
+            try {
+                const user = await session.getUser();
+                if (user) {
+                    await api.put(`/users/${user._id}`, { age: selectedAge });
+                    await session.refreshUser();
+                    navigation.navigate('InterestSelection');
+                } else {
+                    Alert.alert("Error", "User session not found.");
+                }
+            } catch (error) {
+                console.error("Failed to update age", error);
+                Alert.alert("Error", "Failed to save age. Please try again.");
+            }
             return;
         }
 
-        // Show warning for 18+ before proceeding
+        // 18+: Show confirmation before proceeding
         Alert.alert(
             'Age confirmation',
             'You must be 18 years or older to use this platform. By continuing, you confirm that the age you provided is accurate and that you meet this requirement. Providing false information may result in account restriction.',
@@ -121,6 +133,7 @@ export default function AgeVerificationScreen() {
             const user = await session.getUser();
             if (user) {
                 await api.put(`/users/${user._id}`, { age: selectedAge });
+                await session.refreshUser();
                 navigation.navigate('InterestSelection');
             } else {
                 Alert.alert("Error", "User session not found.");
@@ -137,62 +150,6 @@ export default function AgeVerificationScreen() {
             flatListRef.current?.scrollToIndex({ index: info.index, animated: false });
         });
     };
-
-    if (blocked) {
-        return (
-            <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-                <View style={styles.header}>
-                    <TouchableOpacity
-                        onPress={() => {
-                            setBlocked(false);
-                            if (navigation.canGoBack()) {
-                                navigation.goBack();
-                            }
-                        }}
-                        style={styles.iconButton}
-                        activeOpacity={0.7}
-                    >
-                        <View style={styles.backButtonContainer}>
-                            <MaterialIcons name="chevron-left" size={28} color="#1A1A1A" />
-                        </View>
-                    </TouchableOpacity>
-                </View>
-                
-                <View style={styles.blockedContent}>
-                    <View style={styles.errorIconContainer}>
-                        <View style={styles.errorIconCircle}>
-                            <MaterialIcons name="block" size={48} color="#FF6B6B" />
-                        </View>
-                    </View>
-                    
-                    <Text style={styles.blockedTitle}>Access restricted</Text>
-                    
-                    <View style={styles.blockedMessageContainer}>
-                        <MaterialIcons name="info-outline" size={20} color="#666666" style={styles.infoIcon} />
-                        <Text style={styles.blockedSubtitle}>
-                            You must be 18 years or older to use this platform. Users under 18 cannot create an account or access the app. We're committed to responsible access and a safe environment for all users.
-                        </Text>
-                    </View>
-                    
-                    <TouchableOpacity
-                        style={styles.blockedButton}
-                        onPress={() => {
-                            setBlocked(false);
-                            if (navigation.canGoBack()) {
-                                navigation.goBack();
-                            } else {
-                                console.warn("Cannot go back: History empty.");
-                            }
-                        }}
-                        activeOpacity={0.8}
-                    >
-                        <MaterialIcons name="arrow-back" size={20} color="#FFFFFF" style={{ marginRight: 8 }} />
-                        <Text style={styles.blockedButtonText}>Go Back</Text>
-                    </TouchableOpacity>
-                </View>
-            </SafeAreaView>
-        )
-    }
 
     const renderItem = ({ item, index }: { item: number; index: number }) => {
         const inputRange = [
@@ -306,19 +263,19 @@ export default function AgeVerificationScreen() {
                     </View>
 
                     <View style={styles.footer}>
-                        <TouchableOpacity 
-                            activeOpacity={0.85} 
-                            style={styles.button} 
+                        <TouchableOpacity
+                            activeOpacity={0.9}
+                            style={styles.button}
                             onPress={handleContinue}
                         >
                             <LinearGradient
-                                colors={[PURPLE_PRIMARY, PURPLE_SECONDARY]}
+                                colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
                                 start={{ x: 0, y: 0 }}
                                 end={{ x: 1, y: 0 }}
                                 style={styles.buttonGradient}
                             >
                                 <Text style={styles.buttonText}>Continue</Text>
-                                <MaterialIcons name="arrow-forward" size={22} color="#FFFFFF" style={{ marginLeft: 8 }} />
+                                <MaterialIcons name="arrow-forward" size={20} color="#FFFFFF" style={{ marginLeft: 8 }} />
                             </LinearGradient>
                         </TouchableOpacity>
                     </View>
@@ -456,14 +413,14 @@ const styles = StyleSheet.create({
         alignItems: 'stretch',
     },
     button: {
-        borderRadius: 30,
+        borderRadius: 18,
         width: '100%',
         overflow: 'hidden',
-        shadowColor: PURPLE_PRIMARY,
-        shadowOffset: { width: 0, height: 12 },
+        shadowColor: '#8B5CF6',
+        shadowOffset: { width: 0, height: 8 },
         shadowOpacity: 0.4,
-        shadowRadius: 16,
-        elevation: 12,
+        shadowRadius: 20,
+        elevation: 10,
     },
     buttonGradient: {
         paddingVertical: 18,
@@ -473,7 +430,7 @@ const styles = StyleSheet.create({
     },
     buttonText: {
         color: '#FFFFFF',
-        fontSize: 18,
+        fontSize: 17,
         fontWeight: '700',
         letterSpacing: 0.5,
     },
@@ -539,23 +496,24 @@ const styles = StyleSheet.create({
         fontWeight: '400',
     },
     blockedButton: {
+        borderRadius: 18,
+        width: '100%',
+        overflow: 'hidden',
+        shadowColor: '#8B5CF6',
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.4,
+        shadowRadius: 20,
+        elevation: 10,
+    },
+    blockedButtonGradient: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: PURPLE_PRIMARY,
-        paddingVertical: 16,
-        paddingHorizontal: 32,
-        borderRadius: 30,
-        width: '100%',
-        shadowColor: PURPLE_PRIMARY,
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.3,
-        shadowRadius: 12,
-        elevation: 8,
+        paddingVertical: 18,
     },
     blockedButtonText: {
         color: '#FFFFFF',
-        fontSize: 16,
+        fontSize: 17,
         fontWeight: '700',
         letterSpacing: 0.5,
     },

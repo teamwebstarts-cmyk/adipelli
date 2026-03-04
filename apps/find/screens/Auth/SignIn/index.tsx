@@ -258,7 +258,9 @@ const SignIn = () => {
         }, 500);
       }, 2000);
     } catch (err: any) {
-      console.error('Login error:', err);
+      // Log for debugging only; never expose raw error to user
+      const status = err?.response?.status;
+      if (__DEV__) console.warn('Login failed:', status, err?.response?.data?.message ?? err?.message);
 
       // Handle session conflict (another active session exists)
       if (err.response && err.response.status === 409 && err.response.data.code === 'SESSION_CONFLICT') {
@@ -315,30 +317,20 @@ const SignIn = () => {
         return; // Don't show the credentials error message
       }
 
-      // Check for authentication errors (401, 403, or specific error messages)
-      const status = err?.response?.status;
-      const errorMessage = err?.response?.data?.message || err?.message || '';
+      // Use only server message or friendly fallback; never show raw Axios/network error to user
+      const errorMessage = err?.response?.data?.message ?? '';
+      const isAuthError =
+        status === 401 ||
+        status === 403 ||
+        /invalid|incorrect|wrong|password|email|credentials|authentication|username/i.test(errorMessage);
 
-      let errorText1 = "Sign In Failed";
-      let errorText2 = "Invalid credentials";
+      const userMessage = isAuthError
+        ? 'Invalid email or password. Please check and try again.'
+        : (errorMessage && !/request failed|status code|network error/i.test(errorMessage))
+          ? errorMessage
+          : 'Unable to sign in. Please check your connection and try again.';
 
-      // Check if it's an authentication error (wrong email/password)
-      if (status === 401 || status === 403 ||
-        errorMessage.toLowerCase().includes('invalid') ||
-        errorMessage.toLowerCase().includes('incorrect') ||
-        errorMessage.toLowerCase().includes('wrong') ||
-        errorMessage.toLowerCase().includes('password') ||
-        errorMessage.toLowerCase().includes('email') ||
-        errorMessage.toLowerCase().includes('credentials') ||
-        errorMessage.toLowerCase().includes('authentication failed') ||
-        errorMessage.toLowerCase().includes('username')) {
-        errorText1 = "Invalid Credentials";
-        errorText2 = "You have entered wrong email/mobile or password. Please verify and try again.";
-      } else if (errorMessage) {
-        errorText2 = errorMessage;
-      }
-
-      showFeedback('error', `${errorText1}: ${errorText2}`);
+      showFeedback('error', userMessage);
     } finally {
       setIsLoading(false);
     }

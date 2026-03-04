@@ -74,9 +74,9 @@ export default function App() {
     let isMounted = true;
     const timeoutId = setTimeout(() => {
       if (isMounted && !isReady) {
-        console.warn("Auth check timeout, defaulting to sign-in");
+        console.warn("Auth check timeout, defaulting to onboarding");
         setIsLoggedIn(false);
-        setInitialRoute("sign-in");
+        setInitialRoute("Onboarding");
         setIsReady(true);
       }
     }, 5000); // 5 second timeout
@@ -84,17 +84,13 @@ export default function App() {
     const checkAuthAndOnboarding = async () => {
       try {
         const hasSeen = await AsyncStorage.getItem("hasSeenOnboarding");
-        if (hasSeen === "true" && isMounted) {
-          setInitialRoute("sign-in");
-        }
 
         try {
           const hasActiveSession = await session.hasActiveSession(false);
           if (!isMounted) return;
-          
+
           setIsLoggedIn(hasActiveSession);
 
-          // If logged in, register push token for rewards/coupon notifications and check onboarding
           if (hasActiveSession) {
             try {
               const user = await session.getUser();
@@ -110,25 +106,32 @@ export default function App() {
                 setInitialRoute("AgeVerification");
               }
             } catch (userError) {
-              console.warn("Failed to get user, defaulting to sign-in", userError);
+              console.warn("Failed to get user, defaulting to onboarding", userError);
               if (isMounted) {
                 setIsLoggedIn(false);
-                setInitialRoute("sign-in");
+                setInitialRoute("Onboarding");
               }
+            }
+          } else {
+            // Not logged in: show onboarding for first-time users, sign-in if they've already seen onboarding.
+            // In Expo Go, always show Onboarding when not logged in so first-time flow can be tested without clearing storage.
+            const isExpoGo = Constants.appOwnership === "expo";
+            if (isMounted) {
+              setInitialRoute(isExpoGo ? "Onboarding" : (hasSeen === "true" ? "sign-in" : "Onboarding"));
             }
           }
         } catch (sessionError) {
-          console.warn("Failed to check session, defaulting to sign-in", sessionError);
+          console.warn("Failed to check session, defaulting to onboarding", sessionError);
           if (isMounted) {
             setIsLoggedIn(false);
-            setInitialRoute("sign-in");
+            setInitialRoute("Onboarding");
           }
         }
       } catch (e) {
         console.error("Failed to load auth/onboarding status", e);
         if (isMounted) {
           setIsLoggedIn(false);
-          setInitialRoute("sign-in");
+          setInitialRoute("Onboarding");
         }
       } finally {
         if (isMounted) {
@@ -137,9 +140,9 @@ export default function App() {
         }
       }
     };
-    
+
     checkAuthAndOnboarding();
-    
+
     return () => {
       isMounted = false;
       clearTimeout(timeoutId);

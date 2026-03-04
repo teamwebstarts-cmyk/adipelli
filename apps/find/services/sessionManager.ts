@@ -186,6 +186,23 @@ class Session {
     }
 
     /**
+     * Refetch current user from server and update stored authInfo (e.g. after updating age or profile).
+     */
+    async refreshUser(): Promise<void> {
+        const authInfo = await this.getAuthInfo();
+        if (!authInfo?.token || !authInfo?.user?._id) return;
+        try {
+            const freshUser = await userService.get(authInfo.user._id);
+            if (freshUser?._id) {
+                await AsyncStorage.setItem(AUTHINFO_KEY, JSON.stringify({ token: authInfo.token, user: freshUser }));
+                this.clearSessionCache();
+            }
+        } catch (err) {
+            logger.warn('[Session] refreshUser failed', { error: err });
+        }
+    }
+
+    /**
      * Clear session without making API call (for 401 errors)
      */
     private async clearSession() {

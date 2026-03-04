@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState, useRef, useMemo } from "react";
 import { useRoute, useNavigation } from "@react-navigation/native";
 import {
   View,
@@ -52,6 +52,7 @@ import { storeService, inventoryService, favoriteService, locationService, revie
 import { session } from "../../services/sessionManager";
 import { formatDuration } from "../../utils/formatters";
 import { resolveImageUrl, calculateStockStatus } from "../../services/utils";
+import { filterProductsForUser } from "../../services/ageRestriction";
 
 const AnimatedIonicons = Animated.createAnimatedComponent(Ionicons);
 
@@ -340,9 +341,11 @@ const StationProfile: React.FC = () => {
     fetchUserProfile();
   }, []);
 
+  const displayedItems = useMemo(() => filterProductsForUser(items, userProfile), [items, userProfile]);
+
   const dynamicCategories = [
     { id: "all", name: "All" },
-    ...Array.from(new Set(items.map((i) => i.category || "other"))).map(
+    ...Array.from(new Set(displayedItems.map((i) => i.category || "other"))).map(
       (cat) => ({
         id: cat,
         name: String(cat).charAt(0).toUpperCase() + String(cat).slice(1),
@@ -350,7 +353,7 @@ const StationProfile: React.FC = () => {
     ),
   ];
 
-  const filteredItems = items.filter((item) => {
+  const filteredItems = displayedItems.filter((item) => {
     const matchesSearch = String(item.name ?? "").toLowerCase().includes(searchQuery.toLowerCase());
     const matchesCategory = selectedCategory === "all" || item.category === selectedCategory;
     return matchesSearch && matchesCategory;

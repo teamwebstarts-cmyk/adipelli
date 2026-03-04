@@ -229,7 +229,7 @@ const find = async (req: Request) => {
 };
 
 const get = async (req: Request) => {
-  const { id } = req.params;
+  const id = typeof req.params.id === 'string' ? req.params.id : req.params.id?.[0] ?? '';
   const lat = req.query.lat ? parseFloat(req.query.lat as string) : NaN;
   const lng = req.query.lng ? parseFloat(req.query.lng as string) : NaN;
 
@@ -798,7 +798,7 @@ const getPopularStores = async (req: Request) => {
 const CONSENSUS_THRESHOLD = 3;
 
 const reportGasPrice = async (req: Request) => {
-  const { id: storeId } = req.params;
+  const storeId = typeof req.params.id === 'string' ? req.params.id : req.params.id?.[0] ?? '';
   const { price: priceBody } = req.body;
   const user = (req as any).user;
   if (!user || !user._id) throw new Exception("Unauthorized", Exception.Type.AuthFailed);

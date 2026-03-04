@@ -1,11 +1,12 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState, useRef, useMemo } from "react";
 import { View, Text, FlatList, TouchableOpacity, Animated, Easing, Image, Alert, DeviceEventEmitter } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation } from "@react-navigation/native";
 import { MapPin, Star, Clock, Navigation, Heart, Map } from "lucide-react-native";
 import * as Location from "expo-location";
 import { styles } from "./styles";
-import { favoriteService, locationService } from "../../services";
+import { favoriteService, locationService, session } from "../../services";
+import { filterStationsForUser } from "../../services/ageRestriction";
 import { Header } from "../../components/Header";
 import StandaloneBottomBar from "../../components/StandaloneBottomBar";
 import { resolveImageUrl } from "../../services/utils";
@@ -14,8 +15,22 @@ import { formatDuration } from "../../utils/formatters";
 const FavoritesScreen: React.FC = () => {
     const navigation = useNavigation();
     const [favorites, setFavorites] = useState<any[]>([]);
+    const [user, setUser] = useState<any>(null);
     const [loading, setLoading] = useState(true);
     const [location, setLocation] = useState<{ lat: number, lng: number } | null>(null);
+
+    useEffect(() => {
+        let mounted = true;
+        session.getUser().then((u) => { if (mounted) setUser(u); });
+        return () => { mounted = false; };
+    }, []);
+
+    const displayedFavorites = useMemo(() => {
+        const stationList = favorites.map((f) => f.station).filter(Boolean);
+        const filtered = filterStationsForUser(stationList, user);
+        const set = new Set(filtered);
+        return favorites.filter((f) => f.station && set.has(f.station));
+    }, [favorites, user]);
 
     // Get location from locationService (same as Dashboard)
     useEffect(() => {
@@ -86,22 +101,15 @@ const FavoritesScreen: React.FC = () => {
         }
     };
 
-    // Load favorites when location changes
+    // Load favorites only when lat/lng change (not on every focus or new location object ref)
+    const lastFavoritesCoordsRef = useRef<string | null>(null);
     useEffect(() => {
-        if (location) {
-            loadFavorites();
-        }
-    }, [location]);
-
-    // Also reload on focus
-    useEffect(() => {
-        const unsubscribe = navigation.addListener('focus', () => {
-            if (location) {
-                loadFavorites();
-            }
-        });
-        return unsubscribe;
-    }, [navigation, location]);
+        if (!location?.lat || !location?.lng) return;
+        const key = `${location.lat.toFixed(6)}_${location.lng.toFixed(6)}`;
+        if (lastFavoritesCoordsRef.current === key) return;
+        lastFavoritesCoordsRef.current = key;
+        loadFavorites();
+    }, [location?.lat, location?.lng]);
 
     const handleUnlike = async (stationId: string) => {
         try {
@@ -490,9 +498,9 @@ const FavoritesScreen: React.FC = () => {
         <View style={styles.sectionHeader}>
             <View style={styles.sectionTitleContainer}>
                 <Text style={styles.sectionTitle}>Favorites</Text>
-                {favorites.length > 0 && (
+                {displayedFavorites.length > 0 && (
                     <View style={styles.storeCountBadge}>
-                        <Text style={styles.storeCountText}>{favorites.length}</Text>
+                        <Text style={styles.storeCountText}>{displayedFavorites.length}</Text>
                     </View>
                 )}
             </View>
@@ -521,7 +529,7 @@ const FavoritesScreen: React.FC = () => {
                 />
             ) : (
                 <FlatList
-                    data={favorites}
+                    data={displayedFavorites}
                     renderItem={renderItem}
                     keyExtractor={(item) => item._id}
                     contentContainerStyle={styles.contentContainer}

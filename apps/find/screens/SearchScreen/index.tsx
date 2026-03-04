@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import {
     View,
     Text,
@@ -32,8 +32,9 @@ import {
 import { DeviceEventEmitter } from "react-native";
 
 import { styles } from "./styles";
-import { searchService, locationService, storeService, productService } from "../../services";
+import { searchService, locationService, storeService, productService, session } from "../../services";
 import { resolveImageUrl, calculateStockStatus } from "../../services/utils";
+import { filterStationsForUser, filterProductsForUser } from "../../services/ageRestriction";
 import { StationSuggestion, ProductSuggestion } from "../../services/search";
 
 // Enable animations
@@ -51,6 +52,7 @@ export default function SearchScreen() {
     const [query, setQuery] = useState("");
     const [loading, setLoading] = useState(false);
     const [history, setHistory] = useState<any[]>([]);
+    const [user, setUser] = useState<any>(null);
 
     // Results
     const [stations, setStations] = useState<StationSuggestion[]>([]);
@@ -64,6 +66,18 @@ export default function SearchScreen() {
     // Animation values
     const fadeAnim = useRef(new Animated.Value(0)).current;
     const slideAnim = useRef(new Animated.Value(20)).current;
+
+    // Load user for age-based filtering (minors: hide alcohol, cigarettes, vape, smoke shop)
+    useEffect(() => {
+        let mounted = true;
+        session.getUser().then((u) => { if (mounted) setUser(u); });
+        return () => { mounted = false; };
+    }, []);
+
+    const displayedStations = useMemo(() => filterStationsForUser(stations, user), [stations, user]);
+    const displayedProducts = useMemo(() => filterProductsForUser(products, user), [products, user]);
+    const displayedPopularStores = useMemo(() => filterStationsForUser(popularStores, user), [popularStores, user]);
+    const displayedPopularProducts = useMemo(() => filterProductsForUser(popularProducts, user), [popularProducts, user]);
 
     // Initial Setup: Focus input, Load History, Get Location
     useEffect(() => {
@@ -210,15 +224,17 @@ export default function SearchScreen() {
         }, 300); // 300ms debounce
 
         return () => clearTimeout(timeoutId);
-        return () => clearTimeout(timeoutId);
     }, [query, location]);
 
-    // Popular Items Logic
+    // Popular Items Logic – only when lat/lng change (not on every focus/new object ref)
+    const lastPopularCoordsRef = useRef<string | null>(null);
     useEffect(() => {
-        if (location?.lat && location?.lng) {
-            loadPopularItems(location.lat, location.lng);
-        }
-    }, [location]);
+        if (!location?.lat || !location?.lng) return;
+        const key = `${location.lat.toFixed(6)}_${location.lng.toFixed(6)}`;
+        if (lastPopularCoordsRef.current === key) return;
+        lastPopularCoordsRef.current = key;
+        loadPopularItems(location.lat, location.lng);
+    }, [location?.lat, location?.lng]);
 
     const loadPopularItems = async (lat: number, lng: number) => {
         try {
@@ -435,7 +451,7 @@ export default function SearchScreen() {
     };
 
     const renderProducts = () => {
-        if (products.length === 0) return null;
+        if (displayedProducts.length === 0) return null;
 
         return (
             <View style={styles.section}>
@@ -445,7 +461,7 @@ export default function SearchScreen() {
                         <Text style={[styles.sectionTitle, { color: '#0EA5E9' }]}>Products</Text>
                     </View>
                 </View>
-                {products.map((p, i) => {
+                {displayedProducts.map((p, i) => {
                     // Normalize image logic - handle both single image and images array
                     let rawImg = p.image || (p as any).images?.[0];
                     if (rawImg && typeof rawImg === 'object' && rawImg.url) {
@@ -533,7 +549,7 @@ export default function SearchScreen() {
     };
 
     const renderStations = () => {
-        if (stations.length === 0) return null;
+        if (displayedStations.length === 0) return null;
 
         return (
             <View style={[styles.section, styles.lastSection]}>
@@ -543,7 +559,7 @@ export default function SearchScreen() {
                         <Text style={[styles.sectionTitle, { color: '#7C3AED' }]}>Stores</Text>
                     </View>
                 </View>
-                {stations.map((s, i) => {
+                {displayedStations.map((s, i) => {
                     // Normalize image logic
                     let rawImg = (s as any).image || (s as any).imageUrl || (s as any).photos?.[0];
                     if (rawImg && typeof rawImg === 'object' && rawImg.url) {
@@ -602,7 +618,7 @@ export default function SearchScreen() {
     };
 
     const renderPopularStores = () => {
-        if (popularStores.length === 0) return null;
+        if (displayedPopularStores.length === 0) return null;
         return (
             <View style={[styles.horizontalSection, { marginTop: 24 }]}>
                 <View style={styles.horizontalSectionHeader}>
@@ -624,7 +640,7 @@ export default function SearchScreen() {
                     snapToInterval={152}
                     snapToAlignment="start"
                 >
-                    {popularStores.map((s, i) => {
+                    {displayedPopularStores.map((s, i) => {
                         // Normalize image logic
                         let rawImg = (s as any).photos?.[0] || (s as any).image || (s as any).imageUrl;
                         if (rawImg && typeof rawImg === 'object' && rawImg.url) {
@@ -703,7 +719,7 @@ export default function SearchScreen() {
     };
 
     const renderPopularProducts = () => {
-        if (popularProducts.length === 0) return null;
+        if (displayedPopularProducts.length === 0) return null;
         return (
             <View style={styles.horizontalSection}>
                 <View style={styles.horizontalSectionHeader}>
@@ -725,7 +741,7 @@ export default function SearchScreen() {
                     snapToInterval={132}
                     snapToAlignment="start"
                 >
-                    {popularProducts.map((p, i) => {
+                    {displayedPopularProducts.map((p, i) => {
                         // Normalize image logic
                         let rawImg = p.image || (p.images && p.images.length > 0 ? p.images[0] : null);
                         if (rawImg && typeof rawImg === 'object' && rawImg.url) {
@@ -808,7 +824,7 @@ export default function SearchScreen() {
         );
     };
 
-    const hasResults = products.length > 0 || stations.length > 0;
+    const hasResults = displayedProducts.length > 0 || displayedStations.length > 0;
     const isTyping = query.length > 0;
 
     return (

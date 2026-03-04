@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, memo } from 'react';
+import React, { useState, useEffect, useRef, memo, useMemo } from 'react';
 import {
     View,
     Text,
@@ -24,7 +24,8 @@ import {
 } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRoute, useNavigation } from '@react-navigation/native';
-import { storeService, locationService } from '../../../services';
+import { storeService, locationService, session } from '../../../services';
+import { filterStationsForUser } from '../../../services/ageRestriction';
 import { formatDuration } from '../../../utils/formatters';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Header } from '../../../components/Header';
@@ -234,9 +235,18 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
     const [isMoving, setIsMoving] = useState(false);
     const [showSearchAreaBtn, setShowSearchAreaBtn] = useState(false);
     const [stores, setStores] = useState<StoreData[]>([]);
+    const [user, setUser] = useState<any>(null);
     const [selectedStore, setSelectedStore] = useState<StoreData | null>(null);
     const [showStoreModal, setShowStoreModal] = useState(false);
     const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
+
+    useEffect(() => {
+        let mounted = true;
+        session.getUser().then((u) => { if (mounted) setUser(u); });
+        return () => { mounted = false; };
+    }, []);
+
+    const displayedStores = useMemo(() => filterStationsForUser(stores, user), [stores, user]);
     const slideAnim = useRef(new Animated.Value(height)).current;
     const hasFetchedWithUserLocation = useRef(false);
 
@@ -669,7 +679,7 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
                 rotateEnabled={false}
                 customMapStyle={mapStyle} // Hide POIs
             >
-                {mode === 'stores' && stores.map((store) => (
+                {mode === 'stores' && displayedStores.map((store) => (
                     <StoreMarker
                         key={store.id}
                         store={store}

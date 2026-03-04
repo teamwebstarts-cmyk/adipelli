@@ -258,8 +258,18 @@ const ProfileScreen = () => {
       setOtp(['', '', '', '', '', '']);
       showDeleteConfirmation();
     } catch (error: any) {
-      const msg = error?.response?.data?.message || error?.message || 'Invalid verification code. Please try again.';
+      const msg =
+        error?.response?.data?.message ||
+        (typeof error?.message === 'string' && !/request failed|status code/i.test(error.message) ? error.message : null) ||
+        'Invalid or expired verification code. Please request a new code and try again.';
       setOtpError(msg);
+      setAlertConfig({
+        visible: true,
+        title: 'Verification Failed',
+        message: msg,
+        type: 'error',
+        onClose: () => setAlertConfig((p) => ({ ...p, visible: false })),
+      });
       setOtp(['', '', '', '', '', '']);
       otpRefs[0].current?.focus();
     } finally {

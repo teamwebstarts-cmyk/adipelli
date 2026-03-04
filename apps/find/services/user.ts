@@ -73,7 +73,16 @@ export class User {
         (enhancedError as any).config = error.config;
         throw enhancedError;
       }
-      
+
+      // Attach user-facing message for 400 (invalid/expired code) so callers can show it reliably
+      const apiMessage = errorData?.message;
+      if (status === 400 && apiMessage) {
+        const userError = new Error(apiMessage) as Error & { response?: any; config?: any };
+        userError.response = error.response;
+        userError.config = error.config;
+        throw userError;
+      }
+
       throw error;
     }
   }

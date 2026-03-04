@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, memo } from "react";
+import React, { useState, useRef, useEffect, memo, useMemo } from "react";
 import {
   Text,
   View,
@@ -13,6 +13,7 @@ import {
   Alert,
   DeviceEventEmitter,
   RefreshControl,
+  Linking,
 } from "react-native";
 import Constants from "expo-constants";
 
@@ -47,12 +48,13 @@ import {
   FilterX, // For filtered empty state
   Fuel, // Gas station price
 } from "lucide-react-native";
-import { useNavigation, useFocusEffect } from "@react-navigation/native";
+import { useNavigation } from "@react-navigation/native";
 import * as Location from "expo-location";
 import { styles } from "./styles";
 import { LocationModal } from "./LocationModal";
-import { categoryService, storeService, locationService, adCampaignService } from "../../services";
+import { categoryService, storeService, locationService, adCampaignService, session } from "../../services";
 import { formatDuration } from "../../utils/formatters";
+import { filterCategoriesForUser, filterStationsForUser } from "../../services/ageRestriction";
 import { ICategory } from "@adipeli/shared-types/src/category";
 import { StationSuggestion } from "../../services/search";
 import { Image } from "react-native";
@@ -100,13 +102,8 @@ function AdMobBannerSlot() {
 
   if (!AdContent) return null;
   return (
-    <View
-      style={{
-        alignItems: "center",
-        paddingVertical: 8,
-        backgroundColor: "#FFFFFF",
-      }}
-    >
+    <View style={styles.adMobWrapper}>
+      <Text style={styles.adMobLabel}>Sponsored</Text>
       {AdContent}
     </View>
   );
@@ -141,6 +138,7 @@ export default function CustomerHomeScreen() {
 
   // Dynamic Data State
   const [categories, setCategories] = useState<ICategory[]>([]);
+  const [user, setUser] = useState<any>(null);
   const [adBanners, setAdBanners] = useState<any[]>([]);
 
   const [stations, setStations] = useState<StationSuggestion[]>([]);
@@ -165,6 +163,15 @@ export default function CustomerHomeScreen() {
   // Animation values
   const scrollY = useRef(new Animated.Value(0)).current;
 
+  // --- Load user for age-based filtering ---
+  useEffect(() => {
+    let mounted = true;
+    session.getUser().then((u) => {
+      if (mounted) setUser(u);
+    });
+    return () => { mounted = false; };
+  }, []);
+
   // --- Fetch Categories ---
   useEffect(() => {
     const fetchCategories = async () => {
@@ -178,6 +185,10 @@ export default function CustomerHomeScreen() {
     };
     fetchCategories();
   }, []);
+
+  // For minors: hide age-restricted categories and stations (alcohol, cigarettes, vape, smoke shop, etc.)
+  const displayedCategories = useMemo(() => filterCategoriesForUser(categories, user), [categories, user]);
+  const displayedStations = useMemo(() => filterStationsForUser(stations, user), [stations, user]);
 
   // --- 1. Subscribe to Location Changes ---
   useEffect(() => {
@@ -333,15 +344,8 @@ export default function CustomerHomeScreen() {
   const fetchingStationsRef = useRef(false);
   const lastCoordinatesRef = useRef<string | null>(null);
   const fetchTimeoutRef = useRef<any | null>(null);
-  const [refreshStationsOnFocus, setRefreshStationsOnFocus] = useState(0);
 
-  // Refetch stations when screen gains focus (e.g. returning from station profile after updating gas price)
-  useFocusEffect(
-    React.useCallback(() => {
-      if (coordinates) setRefreshStationsOnFocus((r) => r + 1);
-    }, [coordinates?.lat, coordinates?.lng])
-  );
-
+  // Only fetch when coordinates change (or initial load). Use pull-to-refresh to refresh manually.
   useEffect(() => {
     if (!coordinates) return;
 
@@ -353,15 +357,14 @@ export default function CustomerHomeScreen() {
     // Create a stable key from coordinates to prevent unnecessary re-fetches
     const coordKey = `${coordinates.lat.toFixed(6)}_${coordinates.lng.toFixed(6)}`;
 
-    // Skip if already fetching, or same coordinates and this is not a focus-triggered refresh
-    if (fetchingStationsRef.current || (lastCoordinatesRef.current === coordKey && refreshStationsOnFocus === 0)) {
+    // Skip if already fetching or same coordinates (avoid refetch on every navigation/focus)
+    if (fetchingStationsRef.current || lastCoordinatesRef.current === coordKey) {
       return;
     }
 
     // Debounce the fetch to prevent rapid successive calls
     fetchTimeoutRef.current = setTimeout(async () => {
-      // Double-check after debounce delay (allow refetch when refreshStationsOnFocus > 0)
-      if (fetchingStationsRef.current || (lastCoordinatesRef.current === coordKey && refreshStationsOnFocus === 0)) {
+      if (fetchingStationsRef.current || lastCoordinatesRef.current === coordKey) {
         return;
       }
 
@@ -426,7 +429,7 @@ export default function CustomerHomeScreen() {
         clearTimeout(fetchTimeoutRef.current);
       }
     };
-  }, [coordinates?.lat, coordinates?.lng, refreshStationsOnFocus]);
+  }, [coordinates?.lat, coordinates?.lng]);
 
 
   // Helper to update location state
@@ -486,6 +489,19 @@ export default function CustomerHomeScreen() {
     return luminance > 0.6 ? "#1E293B" : "#FFFFFF";
   };
 
+  // Darken hex color by a factor (0–1) for gradient end
+  const darkenHex = (hex: string, factor: number) => {
+    const h = (hex || "").replace(/^#/, "");
+    if (h.length !== 6 && h.length !== 3) return hex;
+    const r = h.length === 6 ? parseInt(h.slice(0, 2), 16) : parseInt(h[0] + h[0], 16);
+    const g = h.length === 6 ? parseInt(h.slice(2, 4), 16) : parseInt(h[1] + h[1], 16);
+    const b = h.length === 6 ? parseInt(h.slice(4, 6), 16) : parseInt(h[2] + h[2], 16);
+    const dr = Math.max(0, Math.round(r * (1 - factor)));
+    const dg = Math.max(0, Math.round(g * (1 - factor)));
+    const db = Math.max(0, Math.round(b * (1 - factor)));
+    return `#${dr.toString(16).padStart(2, "0")}${dg.toString(16).padStart(2, "0")}${db.toString(16).padStart(2, "0")}`;
+  };
+
   const AdBanner = () => {
     const [currentIndex, setCurrentIndex] = useState(0);
     const scrollViewRef = useRef<ScrollView>(null);
@@ -514,74 +530,90 @@ export default function CustomerHomeScreen() {
           snapToInterval={snapInterval}
           decelerationRate="fast"
         >
-          {adBanners.map((banner) => (
-            <View
-              key={banner.id}
-              style={[styles.adBanner, { backgroundColor: banner.color }]}
-            >
-              <View style={styles.adContent}>
-                <View style={styles.adTextContainer}>
-                  <Text style={[styles.adTitle, { color: banner.textColor }]}>
-                    {banner.title}
-                  </Text>
-                  <Text style={[styles.adDescription, { color: banner.textColor }]}>
-                    {banner.description}
-                  </Text>
-                  {banner.subDescription ? (
-                    <Text
-                      style={[styles.adSubDescription, { color: banner.textColor }]}
-                    >
-                      {banner.subDescription}
-                    </Text>
-                  ) : null}
-                </View>
-
-                <TouchableOpacity
-                  style={[
-                    styles.adButton,
-                    { backgroundColor: banner.accentColor },
-                  ]}
-                  activeOpacity={0.9}
+          {adBanners.map((banner) => {
+            const gradientEnd = darkenHex(banner.color, 0.14);
+            return (
+              <View key={banner.id} style={styles.adBannerOuter}>
+                <LinearGradient
+                  colors={[banner.color, gradientEnd]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.adBanner}
                 >
-                  <Text
-                    style={[
-                      styles.adButtonText,
-                      { color: getButtonLabelColor(banner.accentColor, banner.config?.buttonTextColor) },
-                    ]}
-                  >
-                    {banner.config?.buttonText ?? "Shop Now"}
-                  </Text>
-                  <ArrowRight
-                    size={18}
-                    color={getButtonLabelColor(banner.accentColor, banner.config?.buttonTextColor)}
-                  />
-                </TouchableOpacity>
-              </View>
+                  <View style={styles.adContent}>
+                    <View style={styles.adTextContainer}>
+                      <Text
+                        style={[styles.adTitle, { color: banner.textColor }]}
+                        numberOfLines={2}
+                        ellipsizeMode="tail"
+                      >
+                        {banner.title}
+                      </Text>
+                      {banner.description ? (
+                        <Text
+                          style={[styles.adDescription, { color: banner.textColor }]}
+                          numberOfLines={2}
+                          ellipsizeMode="tail"
+                        >
+                          {banner.description}
+                        </Text>
+                      ) : null}
+                    </View>
 
-              {/* Decorative Elements */}
-              <View style={styles.adDecoration}>
-                <View style={[styles.glassCircleSmall, { backgroundColor: banner.accentColor }]} />
-                <View style={[styles.glassCircleLarge, { backgroundColor: banner.accentColor }]} />
+                    <TouchableOpacity
+                      style={[styles.adButton, { backgroundColor: banner.accentColor }]}
+                      activeOpacity={0.88}
+                      onPress={() => {
+                        const url = banner.config?.buttonLink;
+                        if (url && typeof url === "string" && (url.startsWith("http://") || url.startsWith("https://"))) {
+                          Linking.openURL(url).catch(() => {});
+                        }
+                      }}
+                    >
+                      <View style={styles.adButtonTextWrap}>
+                        <Text
+                          style={[
+                            styles.adButtonText,
+                            { color: getButtonLabelColor(banner.accentColor, banner.config?.buttonTextColor) },
+                          ]}
+                        >
+                          {banner.config?.buttonText ?? "Shop Now"}
+                        </Text>
+                      </View>
+                      <ArrowRight
+                        size={16}
+                        color={getButtonLabelColor(banner.accentColor, banner.config?.buttonTextColor)}
+                      />
+                    </TouchableOpacity>
+                  </View>
+
+                  {/* Decorative glass orbs */}
+                  <View style={styles.adDecoration} pointerEvents="none">
+                    <View style={[styles.glassCircleSmall, { backgroundColor: banner.accentColor }]} />
+                    <View style={[styles.glassCircleLarge, { backgroundColor: banner.accentColor }]} />
+                    <View style={[styles.glassCircleAccent, { backgroundColor: banner.textColor }]} />
+                    <View style={[styles.glassCircleTiny, { backgroundColor: banner.textColor }]} />
+                  </View>
+                </LinearGradient>
               </View>
-            </View>
-          ))}
+            );
+          })}
         </ScrollView>
 
-        {/* Scroll Indicators */}
+        {/* Page indicators */}
         {adBanners.length > 1 && (
           <View style={styles.bannerIndicators}>
             {adBanners.map((_, index) => (
               <TouchableOpacity
                 key={index}
                 onPress={() => {
-                  const bannerWidth = width - 40;
-                  const bannerSpacing = 16;
                   scrollViewRef.current?.scrollTo({
                     x: index * (bannerWidth + bannerSpacing),
                     animated: true,
                   });
                 }}
                 activeOpacity={0.7}
+                style={styles.bannerDotTouchable}
               >
                 <View
                   style={[
@@ -1307,10 +1339,10 @@ export default function CustomerHomeScreen() {
               <Text style={styles.sectionTitle}>Nearby Stores</Text>
               {(() => {
                 const filteredStations = selectedCategories.length > 0
-                  ? stations.filter(station => {
+                  ? displayedStations.filter(station => {
                     const stationCategoryId = (station as any).categoryId;
                     return selectedCategories.some(catId => {
-                      const catName = categories.find(c => c._id === catId)?.name;
+                      const catName = displayedCategories.find(c => c._id === catId)?.name;
                       return (
                         stationCategoryId === catId ||
                         station.category === catName ||
@@ -1318,7 +1350,7 @@ export default function CustomerHomeScreen() {
                       );
                     });
                   })
-                  : stations;
+                  : displayedStations;
                 return selectedCategories.length > 0 && filteredStations.length > 0 ? (
                   <View style={styles.storeCountBadge}>
                     <Text style={styles.storeCountText}>{filteredStations.length}</Text>
@@ -1333,7 +1365,7 @@ export default function CustomerHomeScreen() {
           </View>
 
           {/* Category Filter */}
-          {categories.length > 0 && (
+          {displayedCategories.length > 0 && (
             <View style={styles.categoryFilterContainer}>
               <ScrollView
                 horizontal
@@ -1347,7 +1379,7 @@ export default function CustomerHomeScreen() {
                   onPress={() => setSelectedCategories([])}
                 />
 
-                {categories.map((category) => {
+                {displayedCategories.map((category) => {
                   if (!category._id) return null;
                   const isSelected = selectedCategories.includes(category._id);
                   return (
@@ -1391,10 +1423,10 @@ export default function CustomerHomeScreen() {
           ) : (() => {
             // Filter stations based on selected categories
             const filteredStations = selectedCategories.length > 0
-              ? stations.filter(station => {
+              ? displayedStations.filter(station => {
                 const stationCategoryId = (station as any).categoryId;
                 return selectedCategories.some(catId => {
-                  const catName = categories.find(c => c._id === catId)?.name;
+                  const catName = displayedCategories.find(c => c._id === catId)?.name;
                   return (
                     stationCategoryId === catId ||
                     station.category === catName ||
@@ -1402,13 +1434,13 @@ export default function CustomerHomeScreen() {
                   );
                 });
               })
-              : stations;
+              : displayedStations;
 
             if (filteredStations.length > 0) {
               return filteredStations.map((station) => (
                 <StationCard key={station.id} station={station} />
               ));
-            } else if (stations.length > 0) {
+            } else if (displayedStations.length > 0) {
               return (
                 <View style={styles.emptyState}>
                   <View style={styles.emptyStateIconContainer}>

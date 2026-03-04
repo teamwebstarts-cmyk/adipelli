@@ -22,7 +22,8 @@ export class OTPManager {
   private readonly OTP_EXPIRY_MINUTES = 5;
   private readonly MAX_ATTEMPTS = 3;
   private readonly RATE_LIMIT_WINDOW = 60 * 60 * 1000; // 1 hour
-  private readonly MAX_OTP_REQUESTS = 3;
+  // Relaxed for now; can be reduced (e.g. to 3) when strict rate limiting is required
+  private readonly MAX_OTP_REQUESTS = 15;
 
   private constructor() {}
 

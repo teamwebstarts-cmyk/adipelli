@@ -14,6 +14,7 @@ import { useNavigation } from '@react-navigation/native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { session } from '../../services/sessionManager';
 import { apiWithAuth as api, categoryService } from '../../services';
+import { filterCategoriesForUser } from '../../services/ageRestriction';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ICategory } from "@adipeli/shared-types/src/category";
@@ -147,9 +148,18 @@ export default function InterestSelectionScreen() {
     const navigation = useNavigation<any>();
     const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
     const [categories, setCategories] = useState<CategoryWithImage[]>([]);
+    const [user, setUser] = useState<any>(null);
     const [loading, setLoading] = useState(false);
     const [fetching, setFetching] = useState(true);
     const [error, setError] = useState<string | null>(null);
+
+    useEffect(() => {
+        let mounted = true;
+        session.getUser().then((u) => {
+            if (mounted) setUser(u);
+        });
+        return () => { mounted = false; };
+    }, []);
 
     useEffect(() => {
         fetchCategories();
@@ -218,17 +228,18 @@ export default function InterestSelectionScreen() {
         }
     }, [selectedInterests, navigation]);
 
-    const storeCategories = categories.filter((c) => c.type === 'store');
-    const productCategories = categories.filter((c) => c.type !== 'store');
-    const hasCategories = categories.length > 0;
+    const filteredCategories = filterCategoriesForUser(categories, user);
+    const storeCategories = filteredCategories.filter((c) => c.type === 'store');
+    const productCategories = filteredCategories.filter((c) => c.type !== 'store');
+    const hasCategories = filteredCategories.length > 0;
 
     return (
         <View style={styles.container}>
-            <StatusBar barStyle="light-content" backgroundColor={COLORS.PRIMARY} />
+            <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
 
-            {/* Header with Gradient */}
+            {/* Header with Gradient - matches Auth theme */}
             <LinearGradient
-                colors={[COLORS.PRIMARY, COLORS.PRIMARY_LIGHT, COLORS.PRIMARY_LIGHTER]}
+                colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.header}
@@ -273,9 +284,16 @@ export default function InterestSelectionScreen() {
                             <TouchableOpacity
                                 style={styles.retryButton}
                                 onPress={fetchCategories}
-                                activeOpacity={0.7}
+                                activeOpacity={0.9}
                             >
-                                <Text style={styles.retryButtonText}>Try Again</Text>
+                                <LinearGradient
+                                    colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
+                                    start={{ x: 0, y: 0 }}
+                                    end={{ x: 1, y: 0 }}
+                                    style={styles.retryButtonGradient}
+                                >
+                                    <Text style={styles.retryButtonText}>Try Again</Text>
+                                </LinearGradient>
                             </TouchableOpacity>
                         </View>
                     ) : !hasCategories ? (
@@ -315,12 +333,12 @@ export default function InterestSelectionScreen() {
                         style={[styles.primaryButton, (loading || selectedInterests.length === 0) && styles.buttonDisabled]}
                         onPress={handleContinue}
                         disabled={loading || selectedInterests.length === 0}
-                        activeOpacity={0.85}
+                        activeOpacity={0.9}
                     >
                         <LinearGradient
                             colors={
                                 selectedInterests.length > 0
-                                    ? [COLORS.PRIMARY, COLORS.PRIMARY_LIGHT]
+                                    ? ['#8B5CF6', '#7C3AED', '#6D28D9']
                                     : [COLORS.DISABLED, COLORS.DISABLED_DARK]
                             }
                             start={{ x: 0, y: 0 }}
@@ -339,7 +357,7 @@ export default function InterestSelectionScreen() {
                                     {selectedInterests.length > 0 && (
                                         <MaterialIcons
                                             name="arrow-forward"
-                                            size={22}
+                                            size={20}
                                             color={COLORS.WHITE}
                                             style={styles.buttonIcon}
                                         />
@@ -460,16 +478,26 @@ const styles = StyleSheet.create({
         textAlign: 'center',
     },
     retryButton: {
-        paddingHorizontal: SPACING.XL,
-        paddingVertical: SPACING.MD,
-        backgroundColor: COLORS.PRIMARY,
-        borderRadius: 12,
+        borderRadius: 18,
+        overflow: 'hidden',
         marginTop: SPACING.MD,
+        shadowColor: '#8B5CF6',
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.4,
+        shadowRadius: 20,
+        elevation: 10,
+    },
+    retryButtonGradient: {
+        paddingHorizontal: SPACING.XL,
+        paddingVertical: 16,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     retryButtonText: {
         color: COLORS.WHITE,
-        fontSize: 16,
-        fontWeight: '600',
+        fontSize: 17,
+        fontWeight: '700',
+        letterSpacing: 0.5,
     },
     emptyContainer: {
         padding: SPACING.XXL * 2,
@@ -628,12 +656,12 @@ const styles = StyleSheet.create({
         elevation: 8,
     },
     primaryButton: {
-        borderRadius: 30,
+        borderRadius: 18,
         overflow: 'hidden',
-        shadowColor: COLORS.PRIMARY,
+        shadowColor: '#8B5CF6',
         shadowOffset: { width: 0, height: 8 },
         shadowOpacity: 0.4,
-        shadowRadius: 12,
+        shadowRadius: 20,
         elevation: 10,
     },
     buttonDisabled: {

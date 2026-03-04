@@ -26,6 +26,7 @@ import { useFeedback } from "../../../components/FeedbackSystem";
 import { authenticateWithGoogle } from "../../../utils/googleAuth";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Toast, { ToastType } from "../../../components/Toast";
+import { useSession } from "../../../contexts/SessionContext";
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 type SignUpRouteProp = RouteProp<RootStackParamList, "sign-up">;
@@ -74,6 +75,7 @@ const SignUp = () => {
   const [passwordFocused, setPasswordFocused] = useState(false);
   const [nameFocused, setNameFocused] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const { setLoggedInFromLogin } = useSession();
 
   // OTP State
   const [step, setStep] = useState<'form' | 'otp'>('form');
@@ -332,6 +334,8 @@ const SignUp = () => {
 
         if (authResponse.authToken) {
           await session.start(authResponse.authToken);
+          // Immediately mark session as logged-in so AuthContext can load user/store
+          setLoggedInFromLogin();
           if (authResponse.user?._id) {
             pushNotificationService.registerPushToken(authResponse.user._id).catch((err) =>
               console.warn("[SignUp] Push token registration failed:", err)
@@ -419,6 +423,8 @@ const SignUp = () => {
         if (authToken && user) {
           // Use force=true for new user signups to avoid any session conflicts
           await session.start(authToken, true);
+          // Immediately mark session as logged-in so AuthContext can load user/store
+          setLoggedInFromLogin();
           
           const hasLoggedInKey = `user_${user._id}_has_logged_in`;
           const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));

@@ -199,6 +199,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Dimensions,
+  StyleSheet,
 } from 'react-native';
 import {
   ChevronLeft,
@@ -262,7 +263,7 @@ interface ToggleItemProps {
 // ----------------------
 const SettingsScreen = () => {
   const navigation = useNavigation<NavigationProp<any>>();
-  const { user, isLoading: authLoading } = useAuth();
+  const { user, isLoading: authLoading, refreshAuthInfo } = useAuth();
   const { refreshSession } = useSession();
   const [pushNotifications, setPushNotifications] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -521,12 +522,28 @@ const SettingsScreen = () => {
       // Now show the delete confirmation
       showDeleteConfirmation();
     } catch (error: any) {
-      const errorMessage =
-        error?.response?.data?.message ||
-        error?.message ||
-        'Invalid verification code. Please try again.';
-      setOtpError(errorMessage);
-      // Clear OTP on error
+      const status = error?.response?.status;
+      const serverMessage: string =
+        (error?.response?.data?.message || error?.message || '').toString();
+
+      let uiMessage = 'Invalid verification code. Please try again.';
+
+      // OTP expired or not found (backend returns 404 for "OTP expired or not found")
+      if (status === 404 || /expired|not found/i.test(serverMessage)) {
+        uiMessage = 'This verification code has expired. Please request a new code.';
+        setCountdown(0);
+      } else if (/maximum.*attempts exceeded|too many.*attempts/i.test(serverMessage)) {
+        uiMessage = 'Too many incorrect attempts. Please request a new code.';
+        setCountdown(0);
+      } else if (status === 400 && serverMessage) {
+        // Wrong code (backend: "Invalid or expired verification code")
+        uiMessage = serverMessage.includes('expired')
+          ? 'This verification code has expired. Please request a new code.'
+          : 'Incorrect verification code. Please check and try again, or request a new code.';
+        if (serverMessage.includes('expired')) setCountdown(0);
+      }
+
+      setOtpError(uiMessage);
       setOtp(['', '', '', '', '', '']);
       otpRefs[0].current?.focus();
     } finally {
@@ -759,10 +776,11 @@ const SettingsScreen = () => {
     setIsUpdatingEmail(true);
     try {
       await userService.updateEmail(pendingNewEmail, pendingOtp);
+      // Refresh auth so profile name/email update immediately in Settings
+      await refreshAuthInfo({ silent: true });
       setShowChangeEmailConfirmModal(false);
       setPendingNewEmail('');
       setPendingOtp('');
-      await refreshSession();
       Alert.alert(
         'Email updated',
         `Your email has been updated to ${pendingNewEmail}.`,
@@ -883,7 +901,12 @@ const SettingsScreen = () => {
         {authLoading ? (
           <View style={{ paddingHorizontal: 18, paddingTop: 24 }}>
             <Skeleton width={60} height={14} borderRadius={4} style={{ marginBottom: 12 }} />
-            <SkeletonCard style={[styles.profileCard, { flexDirection: 'row', alignItems: 'center' }]}>
+            <SkeletonCard
+              style={StyleSheet.flatten([
+                styles.profileCard,
+                { flexDirection: 'row', alignItems: 'center' },
+              ])}
+            >
               <Skeleton width={56} height={56} borderRadius={28} />
               <View style={{ flex: 1, marginLeft: 14 }}>
                 <Skeleton width={120} height={16} borderRadius={4} />
@@ -892,7 +915,13 @@ const SettingsScreen = () => {
             </SkeletonCard>
             <Skeleton width={90} height={14} borderRadius={4} style={{ marginTop: 24, marginBottom: 12 }} />
             {[1, 2].map((i) => (
-              <SkeletonCard key={i} style={[styles.settingsItem, { flexDirection: 'row', alignItems: 'center' }]}>
+              <SkeletonCard
+                key={i}
+                style={StyleSheet.flatten([
+                  styles.settingsItem,
+                  { flexDirection: 'row', alignItems: 'center' },
+                ])}
+              >
                 <Skeleton width={40} height={40} borderRadius={12} />
                 <View style={{ flex: 1, marginLeft: 14 }}>
                   <Skeleton width={100} height={16} borderRadius={4} />

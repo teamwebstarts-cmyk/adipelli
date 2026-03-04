@@ -37,46 +37,79 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     try {
       isCheckingRef.current = true;
       console.log('[SessionContext] Checking for existing session...');
-      
+
       // Only show loading state on initial check, not when app comes back from background
       if (showLoading && !hasInitializedRef.current) {
         setIsCheckingSession(true);
       }
 
-      // Use cached result if available to prevent excessive API calls
+      // Trust local storage first (like find app / Swiggy-Zomato): if we have token+user, show app immediately
+      const token = await session.getToken();
+      const user = await session.getUser();
+      const hasStoredSession = !!(token && user);
+
+      if (hasStoredSession) {
+        console.log('[SessionContext] Stored session found, restoring login state');
+        setIsLoggedIn(true);
+        if (showLoading && !hasInitializedRef.current) {
+          setIsCheckingSession(false);
+        }
+        hasInitializedRef.current = true;
+        isCheckingRef.current = false;
+
+        // Validate with server in background; only clear if server says session is invalid (401/403)
+        session.hasActiveSession(true).then((valid) => {
+          if (!valid) {
+            console.log('[SessionContext] Server rejected stored session, logging out');
+            setIsLoggedIn(false);
+          } else {
+            // Defer push token registration to avoid 401 at startup
+            session.getUser().then((u) => {
+              if (u?._id) {
+                const userId = u._id;
+                let retried = false;
+                const registerPush = async () => {
+                  try {
+                    const t = await session.getToken();
+                    if (!t) return;
+                    await pushNotificationService.registerPushToken(userId);
+                  } catch (pushError: any) {
+                    if (pushError?.response?.status === 401 && !retried) {
+                      retried = true;
+                      setTimeout(registerPush, 2000);
+                    }
+                  }
+                };
+                setTimeout(registerPush, 800);
+              }
+            });
+          }
+        }).catch(() => {
+          // On network error keep user logged in (token still in storage)
+        });
+        return;
+      }
+
+      // No stored session: validate with server (e.g. for cache-only path) then set state
       const hasActiveSession = await session.hasActiveSession(false);
-      
+
       if (hasActiveSession) {
         console.log('[SessionContext] Active session found and validated');
         setIsLoggedIn(true);
-        
-        // Defer push token registration to avoid 401 at startup (auth token must be ready)
-        const user = await session.getUser();
-        if (user?._id) {
-          const userId = user._id;
+        const userForPush = await session.getUser();
+        if (userForPush?._id) {
+          const userId = userForPush._id;
           let retried = false;
           const registerPush = async () => {
             try {
-              const token = await session.getToken();
-              if (!token) {
-                console.warn('[SessionContext] Skipping push registration: no auth token');
-                return;
-              }
-              console.log('[SessionContext] Initializing push notifications for user:', userId);
-              const registered = await pushNotificationService.registerPushToken(userId);
-              if (registered) {
-                console.log('[SessionContext] Push notifications initialized successfully');
-              } else {
-                console.warn('[SessionContext] Failed to initialize push notifications (permissions may be denied)');
-              }
+              const t = await session.getToken();
+              if (!t) return;
+              await pushNotificationService.registerPushToken(userId);
             } catch (pushError: any) {
               if (pushError?.response?.status === 401 && !retried) {
                 retried = true;
-                console.warn('[SessionContext] Push registration got 401 (auth not ready), retrying in 2s');
                 setTimeout(registerPush, 2000);
-                return;
               }
-              console.error('[SessionContext] Error initializing push notifications:', pushError);
             }
           };
           setTimeout(registerPush, 800);
@@ -84,12 +117,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       } else {
         console.log('[SessionContext] No active session found or session invalid');
         setIsLoggedIn(false);
-        
-        // Unregister push token when user logs out
         try {
-          const user = await session.getUser();
-          if (user?._id) {
-            await pushNotificationService.unregisterPushToken(user._id);
+          const u = await session.getUser();
+          if (u?._id) {
+            await pushNotificationService.unregisterPushToken(u._id);
           }
         } catch (pushError) {
           console.error('[SessionContext] Error unregistering push token:', pushError);
@@ -99,7 +130,6 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       console.error('[SessionContext] Error checking session:', error);
       setIsLoggedIn(false);
     } finally {
-      // Add a small delay before hiding loading to prevent flash - only on initial load
       if (checkSessionTimeoutRef.current) {
         clearTimeout(checkSessionTimeoutRef.current);
       }
@@ -108,7 +138,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
           setIsCheckingSession(false);
         }
         isCheckingRef.current = false;
-        hasInitializedRef.current = true; // Mark as initialized after first check
+        hasInitializedRef.current = true;
       }, 0);
     }
   }, []);

@@ -15,6 +15,8 @@ export interface IStore<_Id = string> {
   categories?: string[];
   /** Fuel/gas price (e.g. per liter). Only used when store category includes gas station. */
   gasStationPrice?: number;
+  /** Unit for gas price: LTR (liter) or GALLON. Only used when gasStationPrice is set. */
+  gasStationPriceUnit?: "LTR" | "GALLON";
   description?: string;
   location?: {
     address?: string;

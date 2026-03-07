@@ -36,7 +36,7 @@
         "expo-notifications",
         {
           "icon": "./assets/cart-sync.png",
-          "color": "#7C3AED",
+          "color": "#166534",
           "mode": "production"
         }
       ]

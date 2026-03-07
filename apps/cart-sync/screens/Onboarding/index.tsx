@@ -301,7 +301,7 @@ const OnboardingScreen = () => {
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#F5F3FF" />
+      <StatusBar barStyle="dark-content" backgroundColor="#f0fdf4" />
 
       {/* Scrollable Content */}
       <ScrollView
@@ -433,7 +433,7 @@ const OnboardingScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F5F3FF",
+    backgroundColor: "#f0fdf4",
   },
   scrollView: {
     flex: 1,

@@ -144,7 +144,7 @@ const CouponRedemptionsScreen = () => {
       >
         {/* Card Header with Gradient */}
         <LinearGradient
-          colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
+          colors={['#15803d', '#166534', '#14532d']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.cardHeaderGradient}
@@ -171,28 +171,28 @@ const CouponRedemptionsScreen = () => {
         <View style={styles.cardBody}>
           <View style={styles.infoRow}>
             <View style={styles.infoIconContainer}>
-              <User size={14} color="#7C3AED" />
+              <User size={14} color="#166534" />
             </View>
             <Text style={styles.infoText} numberOfLines={1}>{customer.name}</Text>
           </View>
           {getMaskedContact(customer) && (
             <View style={styles.infoRow}>
               <View style={styles.infoIconContainer}>
-                {customer.email ? <Mail size={14} color="#7C3AED" /> : <Phone size={14} color="#7C3AED" />}
+                {customer.email ? <Mail size={14} color="#166534" /> : <Phone size={14} color="#166534" />}
               </View>
               <Text style={styles.infoText} numberOfLines={1}>{getMaskedContact(customer)}</Text>
             </View>
           )}
           <View style={styles.infoRow}>
             <View style={styles.infoIconContainer}>
-              <Calendar size={14} color="#7C3AED" />
+              <Calendar size={14} color="#166534" />
             </View>
             <Text style={styles.infoText}>{formatDate(item.redeemedAt)}</Text>
           </View>
           {item.orderAmount !== undefined && (
             <View style={styles.infoRow}>
               <View style={styles.infoIconContainer}>
-                <DollarSign size={14} color="#7C3AED" />
+                <DollarSign size={14} color="#166534" />
               </View>
               <Text style={styles.infoText}>Order: {formatCurrency(item.orderAmount)}</Text>
             </View>
@@ -230,7 +230,7 @@ const CouponRedemptionsScreen = () => {
           width: 200,
           height: 200,
           borderRadius: 100,
-          backgroundColor: 'rgba(124, 58, 237, 0.05)',
+          backgroundColor: 'rgba(22, 101, 52, 0.05)',
           top: -50,
           right: -50,
         }} />
@@ -239,7 +239,7 @@ const CouponRedemptionsScreen = () => {
           width: 150,
           height: 150,
           borderRadius: 75,
-          backgroundColor: 'rgba(124, 58, 237, 0.03)',
+          backgroundColor: 'rgba(22, 101, 52, 0.03)',
           bottom: -30,
           left: -30,
         }} />
@@ -248,7 +248,7 @@ const CouponRedemptionsScreen = () => {
       {/* Icon Container with Gradient */}
       <View style={styles.emptyIconContainer}>
         <LinearGradient
-          colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
+          colors={['#15803d', '#166534', '#14532d']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.emptyIconGradient}
@@ -383,7 +383,7 @@ const CouponRedemptionsScreen = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+      <StatusBar barStyle="light-content" backgroundColor="#166534" />
       
       {/* Header */}
       <View style={styles.header}>
@@ -425,7 +425,7 @@ const CouponRedemptionsScreen = () => {
       {/* Content */}
       {loading ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#7C3AED" />
+          <ActivityIndicator size="large" color="#166534" />
           <Text style={styles.loadingText}>Loading redemptions...</Text>
         </View>
       ) : (
@@ -439,8 +439,8 @@ const CouponRedemptionsScreen = () => {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              colors={['#7C3AED']}
-              tintColor="#7C3AED"
+              colors={['#166534']}
+              tintColor="#166534"
             />
           }
           showsVerticalScrollIndicator={false}

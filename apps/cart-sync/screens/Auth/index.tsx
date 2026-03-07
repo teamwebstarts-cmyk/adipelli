@@ -99,7 +99,7 @@
 //         showsVerticalScrollIndicator={false}
 //       >
 //         <LinearGradient
-//           colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+//           colors={["#15803d", "#166534", "#14532d"]}
 //           start={{ x: 0, y: 0 }}
 //           end={{ x: 1, y: 1 }}
 //           style={styles.gradientHeader}
@@ -108,7 +108,7 @@
 //           <View style={styles.headerContent}>
 //             <View style={styles.logoCircle}>
 //               <View style={styles.logoInner}>
-//                 <Ionicons name="flash" size={40} color="#8B5CF6" />
+//                 <Ionicons name="flash" size={40} color="#15803d" />
 //               </View>
 //             </View>
 //             <Text style={styles.headerTitle}>Welcome Back</Text>
@@ -125,7 +125,7 @@
 //                 <Ionicons
 //                   name="mail-outline"
 //                   size={20}
-//                   color={emailFocused ? "#8B5CF6" : "#94a3b8"}
+//                   color={emailFocused ? "#15803d" : "#94a3b8"}
 //                 />
 //               </View>
 //               <TextInput
@@ -151,7 +151,7 @@
 //                 <Ionicons
 //                   name="lock-closed-outline"
 //                   size={20}
-//                   color={passwordFocused ? "#8B5CF6" : "#94a3b8"}
+//                   color={passwordFocused ? "#15803d" : "#94a3b8"}
 //                 />
 //               </View>
 //               <TextInput
@@ -189,7 +189,7 @@
 //               activeOpacity={0.9}
 //             >
 //               <LinearGradient
-//                 colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+//                 colors={["#15803d", "#166534", "#14532d"]}
 //                 start={{ x: 0, y: 0 }}
 //                 end={{ x: 1, y: 0 }}
 //                 style={styles.gradientButton}
@@ -237,7 +237,7 @@
 //         showsVerticalScrollIndicator={false}
 //       >
 //         <LinearGradient
-//           colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+//           colors={["#15803d", "#166534", "#14532d"]}
 //           start={{ x: 0, y: 0 }}
 //           end={{ x: 1, y: 1 }}
 //           style={styles.gradientHeader}
@@ -246,7 +246,7 @@
 //           <View style={styles.headerContent}>
 //             <View style={styles.logoCircle}>
 //               <View style={styles.logoInner}>
-//                 <Ionicons name="person-add" size={40} color="#8B5CF6" />
+//                 <Ionicons name="person-add" size={40} color="#15803d" />
 //               </View>
 //             </View>
 //             <Text style={styles.headerTitle}>Create Account</Text>
@@ -263,7 +263,7 @@
 //                 <Ionicons
 //                   name="person-outline"
 //                   size={20}
-//                   color={nameFocused ? "#8B5CF6" : "#94a3b8"}
+//                   color={nameFocused ? "#15803d" : "#94a3b8"}
 //                 />
 //               </View>
 //               <TextInput
@@ -285,7 +285,7 @@
 //                 <Ionicons
 //                   name="mail-outline"
 //                   size={20}
-//                   color={emailFocused ? "#8B5CF6" : "#94a3b8"}
+//                   color={emailFocused ? "#15803d" : "#94a3b8"}
 //                 />
 //               </View>
 //               <TextInput
@@ -311,7 +311,7 @@
 //                 <Ionicons
 //                   name="lock-closed-outline"
 //                   size={20}
-//                   color={passwordFocused ? "#8B5CF6" : "#94a3b8"}
+//                   color={passwordFocused ? "#15803d" : "#94a3b8"}
 //                 />
 //               </View>
 //               <TextInput
@@ -342,7 +342,7 @@
 //               activeOpacity={0.9}
 //             >
 //               <LinearGradient
-//                 colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+//                 colors={["#15803d", "#166534", "#14532d"]}
 //                 start={{ x: 0, y: 0 }}
 //                 end={{ x: 1, y: 0 }}
 //                 style={styles.gradientButton}
@@ -386,7 +386,7 @@
 //       showsVerticalScrollIndicator={false}
 //     >
 //       <LinearGradient
-//         colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+//         colors={["#15803d", "#166534", "#14532d"]}
 //         start={{ x: 0, y: 0 }}
 //         end={{ x: 1, y: 1 }}
 //         style={styles.gradientHeader}
@@ -396,13 +396,13 @@
 //           style={styles.backButtonHeader}
 //           onPress={() => setScreen("login")}
 //         >
-//           <Ionicons name="arrow-back" size={22} color="#8B5CF6" />
+//           <Ionicons name="arrow-back" size={22} color="#15803d" />
 //         </TouchableOpacity>
 
 //         <View style={styles.headerContent}>
 //           <View style={styles.logoCircle}>
 //             <View style={styles.logoInner}>
-//               <Ionicons name="key" size={40} color="#8B5CF6" />
+//               <Ionicons name="key" size={40} color="#15803d" />
 //             </View>
 //           </View>
 //           <Text style={styles.headerTitle}>Reset Password</Text>
@@ -419,7 +419,7 @@
 //               <Ionicons
 //                 name="mail-outline"
 //                 size={20}
-//                 color={emailFocused ? "#8B5CF6" : "#94a3b8"}
+//                 color={emailFocused ? "#15803d" : "#94a3b8"}
 //               />
 //             </View>
 //             <TextInput
@@ -441,7 +441,7 @@
 //             activeOpacity={0.9}
 //           >
 //             <LinearGradient
-//               colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+//               colors={["#15803d", "#166534", "#14532d"]}
 //               start={{ x: 0, y: 0 }}
 //               end={{ x: 1, y: 0 }}
 //               style={styles.gradientButton}
@@ -468,7 +468,7 @@
 //       showsVerticalScrollIndicator={false}
 //     >
 //       <LinearGradient
-//         colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+//         colors={["#15803d", "#166534", "#14532d"]}
 //         start={{ x: 0, y: 0 }}
 //         end={{ x: 1, y: 1 }}
 //         style={styles.gradientHeader}
@@ -478,13 +478,13 @@
 //           style={styles.backButtonHeader}
 //           onPress={() => setScreen("forgot")}
 //         >
-//           <Ionicons name="arrow-back" size={22} color="#8B5CF6" />
+//           <Ionicons name="arrow-back" size={22} color="#15803d" />
 //         </TouchableOpacity>
 
 //         <View style={styles.headerContent}>
 //           <View style={styles.logoCircle}>
 //             <View style={styles.logoInner}>
-//               <Ionicons name="shield-checkmark" size={40} color="#8B5CF6" />
+//               <Ionicons name="shield-checkmark" size={40} color="#15803d" />
 //             </View>
 //           </View>
 //           <Text style={styles.headerTitle}>Verification</Text>
@@ -516,7 +516,7 @@
 //             activeOpacity={0.9}
 //           >
 //             <LinearGradient
-//               colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+//               colors={["#15803d", "#166534", "#14532d"]}
 //               start={{ x: 0, y: 0 }}
 //               end={{ x: 1, y: 0 }}
 //               style={styles.gradientButton}
@@ -538,7 +538,7 @@
 
 //   return (
 //     <SafeAreaView style={styles.container}>
-//       <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
+//       <StatusBar barStyle="light-content" backgroundColor="#15803d" />
 
 //       {screen === "login" && renderLoginScreen()}
 //       {screen === "signup" && renderSignUpScreen()}

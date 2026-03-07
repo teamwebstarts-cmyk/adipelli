@@ -92,13 +92,13 @@ const ProductCard = ({
       </View>
     ) : (
       <LinearGradient
-        colors={['#F5F3FF', '#EDE9FE', '#DDD6FE']}
+        colors={['#f0fdf4', '#dcfce7', '#bbf7d0']}
         style={allNewProductsStyles.productIconContainer}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
       >
         <View style={allNewProductsStyles.productIconGlow} />
-        <Feather name="box" size={isSmallScreen ? 28 : 32} color="#8B5CF6" strokeWidth={2} />
+        <Feather name="box" size={isSmallScreen ? 28 : 32} color="#15803d" strokeWidth={2} />
       </LinearGradient>
     )}
     
@@ -108,7 +108,7 @@ const ProductCard = ({
       </Text>
       <View style={allNewProductsStyles.productMeta}>
         <View style={allNewProductsStyles.categoryBadge}>
-          <Tag size={10} color="#8B5CF6" strokeWidth={2.5} />
+          <Tag size={10} color="#15803d" strokeWidth={2.5} />
           <Text style={allNewProductsStyles.categoryText} numberOfLines={1}>
             {(product.category || 'Uncategorized').replace(/_/g, ' ')}
           </Text>
@@ -183,7 +183,7 @@ const AllNewProductsModalContent = ({
   
   return (
     <View style={allNewProductsStyles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+      <StatusBar barStyle="light-content" backgroundColor="#166534" />
       
       {/* Header with Pattern */}
       <View style={allNewProductsStyles.header}>
@@ -225,12 +225,12 @@ const AllNewProductsModalContent = ({
         {products.length === 0 ? (
           <View style={allNewProductsStyles.emptyState}>
             <LinearGradient
-              colors={['#F3E8FF', '#E9D5FF']}
+              colors={['#dcfce7', '#bbf7d0']}
               style={allNewProductsStyles.emptyIconContainer}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
             >
-              <Package size={40} color="#8B5CF6" strokeWidth={1.5} />
+              <Package size={40} color="#15803d" strokeWidth={1.5} />
             </LinearGradient>
             <Text style={allNewProductsStyles.emptyStateTitle}>No new products available</Text>
             <Text style={allNewProductsStyles.emptyStateText}>
@@ -273,16 +273,16 @@ const AllNewProductsModal = (props: {
 const allNewProductsStyles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8F9FB',
+    backgroundColor: '#F8FAFC',
   },
   header: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingTop: 40,
     paddingBottom: 20,
     paddingHorizontal: isSmallScreen ? 14 : 18,
     borderBottomLeftRadius: 28,
     borderBottomRightRadius: 28,
-    shadowColor: '#7C3AED',
+    shadowColor: '#166534',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.25,
     shadowRadius: 16,
@@ -358,7 +358,7 @@ const allNewProductsStyles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
     padding: isSmallScreen ? 12 : 15,
-    shadowColor: '#8B5CF6',
+    shadowColor: '#15803d',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.12,
     shadowRadius: 12,
@@ -432,17 +432,17 @@ const allNewProductsStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    backgroundColor: '#F3E8FF',
+    backgroundColor: '#dcfce7',
     paddingHorizontal: isSmallScreen ? 8 : 10,
     paddingVertical: isSmallScreen ? 4 : 6,
     borderRadius: 8,
     gap: 5,
     borderWidth: 1,
-    borderColor: '#E9D5FF',
+    borderColor: '#bbf7d0',
   },
   categoryText: {
     fontSize: isSmallScreen ? 10 : 11,
-    color: '#8B5CF6',
+    color: '#15803d',
     fontWeight: '700',
   },
   productBrand: {
@@ -454,12 +454,12 @@ const allNewProductsStyles = StyleSheet.create({
     gap: isSmallScreen ? 7 : 9,
   },
   inventoryButton: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingVertical: isSmallScreen ? 9 : 11,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#7C3AED',
+    shadowColor: '#166534',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 4,
@@ -499,7 +499,7 @@ const allNewProductsStyles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 20,
-    shadowColor: '#8B5CF6',
+    shadowColor: '#15803d',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.15,
     shadowRadius: 12,
@@ -1291,8 +1291,8 @@ export default function SellerDashboard() {
         ? (stats.inStock > 0 ? `${stats.inStock} In Stock` : `${stats.totalProducts} Total`)
         : 'No Products',
       icon: 'package', 
-      color: '#8B5CF6',
-      lightBg: '#EDE9FE',
+      color: '#15803d',
+      lightBg: '#dcfce7',
       badgeColor: '#DCFCE7',
       badgeTextColor: '#16A34A',
     },
@@ -1339,7 +1339,7 @@ export default function SellerDashboard() {
   if (!user && (authLoading || isLoggedIn === null)) {
     return (
       <View style={styles.container}>
-        <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+        <StatusBar barStyle="light-content" backgroundColor="#166534" />
         <View style={styles.header}>
           <View style={styles.headerPattern}>
             <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
@@ -1355,7 +1355,7 @@ export default function SellerDashboard() {
           </View>
         </View>
         <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
-          <ActivityIndicator size="large" color="#7C3AED" />
+          <ActivityIndicator size="large" color="#166534" />
           <Text style={[styles.emptyStateSubtitle, { marginTop: 16, color: '#6B7280', fontSize: 14 }]}>
             Loading your dashboard
           </Text>
@@ -1368,7 +1368,7 @@ export default function SellerDashboard() {
   if (!user && isLoggedIn === false) {
     return (
       <View style={styles.container}>
-        <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+        <StatusBar barStyle="light-content" backgroundColor="#166534" />
         <View style={styles.header}>
           <View style={styles.headerPattern}>
             <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
@@ -1396,9 +1396,9 @@ export default function SellerDashboard() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+      <StatusBar barStyle="light-content" backgroundColor="#166534" />
       
-      {/* Purple Header with Rounded Bottom */}
+      {/* Green Header with Rounded Bottom */}
       <View style={styles.header}>
         {/* Decorative Pattern Circles */}
         <View style={styles.headerPattern}>
@@ -1429,7 +1429,7 @@ export default function SellerDashboard() {
               )}
             </TouchableOpacity>
             <TouchableOpacity style={styles.profileBtn} onPress={() => navigation.navigate("AppTabs", { screen: "profile" })}>
-              <User size={18} color="#7C3AED" strokeWidth={2} />
+              <User size={18} color="#166534" strokeWidth={2} />
             </TouchableOpacity>
           </View>
         </View>
@@ -1443,8 +1443,8 @@ export default function SellerDashboard() {
             <RefreshControl 
               refreshing={isRefreshing} 
               onRefresh={onRefresh} 
-              colors={['#8B5CF6']}
-              tintColor="#8B5CF6"
+              colors={['#15803d']}
+              tintColor="#15803d"
               progressBackgroundColor="#FFFFFF"
             />
           }
@@ -1466,7 +1466,7 @@ export default function SellerDashboard() {
                   ]}
                 >
                   <View style={styles.ultraCompactStatContent}>
-                    <View style={[styles.ultraCompactIconWrapper, { backgroundColor: '#F5F3FF' }]}>
+                    <View style={[styles.ultraCompactIconWrapper, { backgroundColor: '#f0fdf4' }]}>
                       <Skeleton width={40} height={40} borderRadius={12} />
                     </View>
                     <View style={styles.ultraCompactStatInfo}>
@@ -1522,7 +1522,7 @@ export default function SellerDashboard() {
           <View style={styles.sectionHeader}>
             <View style={styles.sectionTitleRow}>
               <LinearGradient
-                colors={['#8B5CF6', '#7C3AED']}
+                colors={['#15803d', '#166534']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.sectionTitleGradient}
@@ -1541,7 +1541,7 @@ export default function SellerDashboard() {
                 activeOpacity={0.7}
               >
                 <Text style={styles.viewAllText}>View All</Text>
-                <Feather name="arrow-right" size={14} color="#8B5CF6" />
+                <Feather name="arrow-right" size={14} color="#15803d" />
               </TouchableOpacity>
             )}
           </View>
@@ -1550,22 +1550,22 @@ export default function SellerDashboard() {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.productsContainer} snapToInterval={isSmallScreen ? 196 : SCREEN_WIDTH < 390 ? 220 : 240} decelerationRate="fast" snapToAlignment="start">
               {[1, 2, 3, 4].map((i) => (
                 <View key={i} style={styles.productCard}>
-                  <View style={[styles.productImageContainer, { backgroundColor: '#F5F3FF' }]} />
+                  <View style={[styles.productImageContainer, { backgroundColor: '#f0fdf4' }]} />
                   <View style={styles.productInfo}>
                     <Skeleton width="90%" height={isSmallScreen ? 14 : 15} borderRadius={4} style={{ marginBottom: 8 }} />
                     <Skeleton width="75%" height={isSmallScreen ? 14 : 15} borderRadius={4} style={{ marginBottom: 6 }} />
                     <View style={styles.productMeta}>
-                      <View style={[styles.categoryBadge, { backgroundColor: '#EDE9FE', borderColor: '#E9D5FF' }]}>
+                      <View style={[styles.categoryBadge, { backgroundColor: '#dcfce7', borderColor: '#bbf7d0' }]}>
                         <Skeleton width={40} height={isSmallScreen ? 10 : 11} borderRadius={7} />
                       </View>
                       <Skeleton width={48} height={isSmallScreen ? 11 : 12} borderRadius={4} />
                     </View>
                   </View>
                   <View style={styles.productActions}>
-                    <View style={[styles.primaryActionButton, { backgroundColor: '#EDE9FE' }]}>
+                    <View style={[styles.primaryActionButton, { backgroundColor: '#dcfce7' }]}>
                       <Skeleton width={72} height={isSmallScreen ? 12 : 13} borderRadius={6} />
                     </View>
-                    <View style={[styles.secondaryActionButton, { backgroundColor: '#EDE9FE' }]}>
+                    <View style={[styles.secondaryActionButton, { backgroundColor: '#dcfce7' }]}>
                       <Skeleton width={isSmallScreen ? 14 : 16} height={isSmallScreen ? 14 : 16} borderRadius={4} />
                     </View>
                   </View>
@@ -1605,13 +1605,13 @@ export default function SellerDashboard() {
                     </View>
                   ) : (
                     <LinearGradient
-                      colors={['#F5F3FF', '#EDE9FE', '#DDD6FE']}
+                      colors={['#f0fdf4', '#dcfce7', '#bbf7d0']}
                       style={styles.productImageContainer}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 1 }}
                     >
                       <View style={styles.productIconGlow} />
-                      <Feather name="box" size={isSmallScreen ? 28 : 32} color="#8B5CF6" strokeWidth={2} />
+                      <Feather name="box" size={isSmallScreen ? 28 : 32} color="#15803d" strokeWidth={2} />
                     </LinearGradient>
                   )}
                   
@@ -1621,7 +1621,7 @@ export default function SellerDashboard() {
                     </Text>
                     <View style={styles.productMeta}>
                       <View style={styles.categoryBadge}>
-                        <Feather name="tag" size={10} color="#8B5CF6" />
+                        <Feather name="tag" size={10} color="#15803d" />
                         <Text style={styles.productCategory} numberOfLines={1}>
                           {(product.category || 'Uncategorized').replace(/_/g, ' ')}
                         </Text>
@@ -1648,7 +1648,7 @@ export default function SellerDashboard() {
                       disabled={isAddingProduct}
                       activeOpacity={0.7}
                     >
-                      <Feather name="shopping-cart" size={isSmallScreen ? 14 : 16} color="#8B5CF6" />
+                      <Feather name="shopping-cart" size={isSmallScreen ? 14 : 16} color="#15803d" />
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -1661,9 +1661,9 @@ export default function SellerDashboard() {
         {isLoadingAdCampaigns ? (
           <View style={styles.section}>
             <View style={styles.offerWrapper}>
-              <View style={[styles.offerCard, { backgroundColor: '#F5F3FF', padding: isSmallScreen ? 16 : 20 }]}>
+              <View style={[styles.offerCard, { backgroundColor: '#f0fdf4', padding: isSmallScreen ? 16 : 20 }]}>
                 <View style={styles.offerContent}>
-                  <View style={[styles.offerBadge, { backgroundColor: '#EDE9FE' }]}>
+                  <View style={[styles.offerBadge, { backgroundColor: '#dcfce7' }]}>
                     <Skeleton width={72} height={isSmallScreen ? 10 : 11} borderRadius={6} />
                   </View>
                   <Skeleton width="70%" height={isSmallScreen ? 18 : 21} borderRadius={6} style={{ marginBottom: 8 }} />
@@ -1704,7 +1704,7 @@ export default function SellerDashboard() {
                   >
                     <View style={styles.offerWrapper}>
                       <LinearGradient
-                        colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
+                        colors={['#15803d', '#166534', '#14532d']}
                         start={{ x: 0, y: 0 }}
                         end={{ x: 1, y: 1 }}
                         style={styles.offerCard}
@@ -1746,7 +1746,7 @@ export default function SellerDashboard() {
                                     onPress={handleBannerPress}
                                   >
                                     <Text style={styles.learnMoreText}>Learn More</Text>
-                                    <Feather name="arrow-right" size={13} color="#8B5CF6" />
+                                    <Feather name="arrow-right" size={13} color="#15803d" />
                                   </TouchableOpacity>
                                 </View>
                               )}
@@ -1773,19 +1773,19 @@ export default function SellerDashboard() {
             activeOpacity={0.7}
           >
             <LinearGradient
-              colors={['#F5F3FF', '#EDE9FE']}
+              colors={['#f0fdf4', '#dcfce7']}
               style={styles.actionIcon}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
             >
-              <Feather name="package" size={isSmallScreen ? 17 : 20} color="#8B5CF6" strokeWidth={2.5} />
+              <Feather name="package" size={isSmallScreen ? 17 : 20} color="#15803d" strokeWidth={2.5} />
             </LinearGradient>
             <View style={styles.actionContent}>
               <Text style={styles.actionTitle}>Manage Inventory</Text>
               <Text style={styles.actionSubtitle}>Update stock levels</Text>
             </View>
             <View style={styles.actionChevron}>
-              <Feather name="chevron-right" size={18} color="#8B5CF6" />
+              <Feather name="chevron-right" size={18} color="#15803d" />
             </View>
           </TouchableOpacity>
 

@@ -197,7 +197,7 @@ const CouponScannerScreen = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+      <StatusBar barStyle="light-content" backgroundColor="#166534" />
 
       {/* Header - Consistent with Settings/Inventory/Dashboard */}
       <View style={styles.header}>

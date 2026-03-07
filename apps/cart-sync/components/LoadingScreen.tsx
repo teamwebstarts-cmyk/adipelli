@@ -18,7 +18,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
       <View style={styles.content}>
         <View style={styles.loaderContainer}>
           <LinearGradient
-            colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
+            colors={['#15803d', '#166534', '#14532d']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.gradientCircle}
@@ -43,7 +43,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8F9FB',
+    backgroundColor: '#F8FAFC',
   },
   content: {
     flex: 1,
@@ -63,7 +63,7 @@ const styles = StyleSheet.create({
     borderRadius: isSmallScreen ? 32 : 36,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#7C3AED',
+    shadowColor: '#166534',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.3,
     shadowRadius: 12,
@@ -96,7 +96,7 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#8B5CF6',
+    backgroundColor: '#15803d',
   },
   dot1: {
     opacity: 0.4,

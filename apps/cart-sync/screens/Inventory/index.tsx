@@ -319,7 +319,7 @@ const QuickAddCategoryRow = React.memo(({
   <View style={styles.categoryCard}>
     <View style={styles.categoryCardLeft}>
       <View style={styles.categoryIcon}>
-        <Package color="#7C3AED" size={24} />
+        <Package color="#166534" size={24} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.categoryCardTitle}>{category}</Text>
@@ -334,7 +334,7 @@ const QuickAddCategoryRow = React.memo(({
       activeOpacity={0.7}
       disabled={disabled}
     >
-      <Eye color="#7C3AED" size={20} />
+      <Eye color="#166534" size={20} />
     </TouchableOpacity>
   </View>
 ));
@@ -1821,7 +1821,7 @@ const InventoryManagement = () => {
       return (
         <View style={styles.app}>
           <View style={styles.container}>
-            <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+            <StatusBar barStyle="light-content" backgroundColor="#166534" />
             <View style={styles.header}>
               <View style={styles.headerContent}>
                 <View>
@@ -1831,7 +1831,7 @@ const InventoryManagement = () => {
               </View>
             </View>
             <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
-              <ActivityIndicator size="large" color="#7C3AED" />
+              <ActivityIndicator size="large" color="#166534" />
               <Text style={[styles.emptyStateSubtitle, { marginTop: 16, color: '#6B7280', fontSize: 14 }]}>
                 Loading your inventory
               </Text>
@@ -1846,7 +1846,7 @@ const InventoryManagement = () => {
       return (
         <View style={styles.app}>
           <View style={styles.container}>
-            <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+            <StatusBar barStyle="light-content" backgroundColor="#166534" />
             <View style={styles.header}>
               {/* Decorative Pattern Circles */}
               <View style={styles.headerPattern}>
@@ -1869,7 +1869,7 @@ const InventoryManagement = () => {
                   width: 200,
                   height: 200,
                   borderRadius: 100,
-                  backgroundColor: 'rgba(124, 58, 237, 0.05)',
+                  backgroundColor: 'rgba(22, 101, 52, 0.05)',
                   top: -50,
                   right: -50,
                 }} />
@@ -1878,7 +1878,7 @@ const InventoryManagement = () => {
                   width: 150,
                   height: 150,
                   borderRadius: 75,
-                  backgroundColor: 'rgba(124, 58, 237, 0.03)',
+                  backgroundColor: 'rgba(22, 101, 52, 0.03)',
                   bottom: -30,
                   left: -30,
                 }} />
@@ -1892,14 +1892,14 @@ const InventoryManagement = () => {
                 marginBottom: 32,
                 justifyContent: 'center',
                 alignItems: 'center',
-                shadowColor: '#7C3AED',
+                shadowColor: '#166534',
                 shadowOffset: { width: 0, height: 12 },
                 shadowOpacity: 0.25,
                 shadowRadius: 24,
                 elevation: 12,
               }}>
                 <LinearGradient
-                  colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
+                  colors={['#15803d', '#166534', '#14532d']}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                   style={{
@@ -1965,7 +1965,7 @@ const InventoryManagement = () => {
                   activeOpacity={0.9}
                 >
                   <LinearGradient
-                    colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
+                    colors={['#15803d', '#166534', '#14532d']}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
                     style={{
@@ -1976,7 +1976,7 @@ const InventoryManagement = () => {
                       paddingHorizontal: 24,
                       borderRadius: 18,
                       gap: 10,
-                      shadowColor: '#7C3AED',
+                      shadowColor: '#166534',
                       shadowOffset: { width: 0, height: 8 },
                       shadowOpacity: 0.4,
                       shadowRadius: 16,
@@ -2019,11 +2019,11 @@ const InventoryManagement = () => {
                       width: 40,
                       height: 40,
                       borderRadius: 20,
-                      backgroundColor: '#F3E8FF',
+                      backgroundColor: '#dcfce7',
                       justifyContent: 'center',
                       alignItems: 'center',
                     }}>
-                      <Info color="#8B5CF6" size={20} />
+                      <Info color="#15803d" size={20} />
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={{
@@ -2055,7 +2055,7 @@ const InventoryManagement = () => {
      if (store && !store.verified) {
       return (
         <View style={styles.container}>
-          <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+          <StatusBar barStyle="light-content" backgroundColor="#166534" />
           <View style={styles.header}>
             {/* Decorative Pattern Circles */}
             <View style={styles.headerPattern}>
@@ -2084,7 +2084,7 @@ const InventoryManagement = () => {
               activeOpacity={0.85}
             >
               <LinearGradient
-                colors={['#7C3AED', '#6D28D9']}
+                colors={['#166534', '#14532d']}
                 style={StyleSheet.absoluteFillObject}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
@@ -2099,7 +2099,7 @@ const InventoryManagement = () => {
     return (
       <View style={styles.app}>
       <View style={styles.container}>
-        <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+        <StatusBar barStyle="light-content" backgroundColor="#166534" />
         
         <View style={styles.header}>
           {/* Decorative Pattern Circles */}
@@ -2168,7 +2168,7 @@ const InventoryManagement = () => {
             onPress={() => setShowUpcScanner(true)}
             activeOpacity={0.7}
           >
-            <ScanBarcode color="#6C2BD9" size={22} strokeWidth={2} />
+            <ScanBarcode color="#14532d" size={22} strokeWidth={2} />
           </TouchableOpacity>
         </View>
 
@@ -2178,7 +2178,7 @@ const InventoryManagement = () => {
               style={styles.filterButton}
               onPress={() => setFilterVisible(true)}
             >
-              <Filter color="#6C2BD9" size={20} />
+              <Filter color="#14532d" size={20} />
               <Text style={styles.filterButtonText}>Filters</Text>
               {(selectedCategory !== 'All' || selectedStatus !== 'All') && (
                 <View style={styles.filterBadge}>
@@ -2235,8 +2235,8 @@ const InventoryManagement = () => {
             <RefreshControl 
               refreshing={isRefreshing} 
               onRefresh={onRefresh} 
-              colors={['#7C3AED']}
-              tintColor="#7C3AED"
+              colors={['#166534']}
+              tintColor="#166534"
             />
           }
           columnWrapperStyle={gridColumnWrapperStyle}
@@ -2283,7 +2283,7 @@ const InventoryManagement = () => {
                     }
                   }}
                 >
-                  <Zap color="#6C2BD9" size={20} strokeWidth={2.5} />
+                  <Zap color="#14532d" size={20} strokeWidth={2.5} />
                   <Text style={styles.emptyStateButtonSecondaryText}>Quick Add</Text>
                 </TouchableOpacity>
               </View>
@@ -2376,7 +2376,7 @@ const InventoryManagement = () => {
                       setQuickAddVisible(true);
                     }}
                   >
-                    <PackagePlus color="#6C2BD9" size={16} strokeWidth={2.5} />
+                    <PackagePlus color="#14532d" size={16} strokeWidth={2.5} />
                   </TouchableOpacity>
                 </View>
               </View>
@@ -2509,7 +2509,7 @@ const InventoryManagement = () => {
                 {/* Product Info Card */}
                 <View style={styles.quickAddProductCard}>
                   <View style={styles.quickAddProductIcon}>
-                    <Package color="#7C3AED" size={24} strokeWidth={2} />
+                    <Package color="#166534" size={24} strokeWidth={2} />
                   </View>
                   <View style={styles.quickAddProductInfo}>
                     <Text style={styles.quickAddProductName} numberOfLines={2}>{selectedProduct.name}</Text>
@@ -2524,7 +2524,7 @@ const InventoryManagement = () => {
                 {/* Input Section */}
                 <View style={styles.quickAddInputSection}>
                   <View style={styles.quickAddLabelRow}>
-                    <PackagePlus color="#6C2BD9" size={18} strokeWidth={2} />
+                    <PackagePlus color="#14532d" size={18} strokeWidth={2} />
                     <Text style={styles.quickAddLabel}>Adjust Stock Quantity</Text>
                   </View>
                   
@@ -2676,7 +2676,7 @@ const InventoryManagement = () => {
       <View style={styles.modalHeader}>
         <View style={styles.modalHeaderLeft}>
           <View style={styles.modalHeaderIconContainer}>
-            <Layers color="#7C3AED" size={28} />
+            <Layers color="#166534" size={28} />
           </View>
           <View style={styles.modalHeaderText}>
             <Text style={styles.modalTitle}>Quick Add</Text>
@@ -2731,7 +2731,7 @@ const InventoryManagement = () => {
       <View style={styles.quickAddModalScrollWrapper}>
         {(isLoadingProducts || isLoadingProductCategories) ? (
           <View style={[styles.loadingContainer, { minHeight: 200, paddingVertical: 40 }]}>
-            <ActivityIndicator size="large" color="#7C3AED" />
+            <ActivityIndicator size="large" color="#166534" />
             <Text style={styles.loadingText}>Loading categories...</Text>
           </View>
         ) : quickAddCategories.length === 0 ? (
@@ -2876,7 +2876,7 @@ const InventoryManagement = () => {
             style={styles.modalHeaderActionButton}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
-            <Info color="#7C3AED" size={20} />
+            <Info color="#166534" size={20} />
           </TouchableOpacity>
           <TouchableOpacity 
             onPress={() => {
@@ -2926,7 +2926,7 @@ const InventoryManagement = () => {
       <View style={styles.quickAddModalScrollWrapper}>
         {isLoadingCategoryProducts ? (
           <View style={[styles.loadingContainer, { minHeight: 200, paddingVertical: 40 }]}>
-            <ActivityIndicator size="large" color="#7C3AED" />
+            <ActivityIndicator size="large" color="#166534" />
             <Text style={styles.loadingText}>Loading products...</Text>
           </View>
         ) : categoryProducts.length === 0 ? (
@@ -3143,7 +3143,7 @@ const InventoryManagement = () => {
     return (
       <View style={styles.app}>
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+      <StatusBar barStyle="light-content" backgroundColor="#166534" />
       
       <View style={styles.formHeader}>
         {/* Decorative Pattern Circles */}
@@ -3199,11 +3199,11 @@ const InventoryManagement = () => {
               disabled={isUploadingImage}
             >
               {isUploadingImage ? (
-                <ActivityIndicator size="large" color="#6C2BD9" />
+                <ActivityIndicator size="large" color="#14532d" />
               ) : (
                 <>
                   <View style={styles.imageUploadIcon}>
-                    <Camera color="#6C2BD9" size={32} />
+                    <Camera color="#14532d" size={32} />
                   </View>
                   <Text style={styles.imageUploadTitle}>Upload Product Image</Text>
                   <Text style={styles.imageUploadSubtitle}>JPG, PNG or WEBP (Max 5MB)</Text>
@@ -3217,7 +3217,7 @@ const InventoryManagement = () => {
         {/* Basic Information */}
         <View style={styles.formCard}>
           <View style={styles.formSectionHeader}>
-            <Package color="#6C2BD9" size={20} />
+            <Package color="#14532d" size={20} />
             <Text style={styles.formSectionTitle}>Basic Information</Text>
           </View>
 
@@ -3348,7 +3348,7 @@ const InventoryManagement = () => {
         {/* Pricing Information */}
         <View style={styles.formCard}>
           <View style={styles.formSectionHeader}>
-            <TrendingUp color="#6C2BD9" size={20} />
+            <TrendingUp color="#14532d" size={20} />
             <Text style={styles.formSectionTitle}>Pricing Information</Text>
           </View>
 
@@ -3401,7 +3401,7 @@ const InventoryManagement = () => {
         {/* Inventory Management */}
         <View style={styles.formCard}>
           <View style={styles.formSectionHeader}>
-            <Package color="#6C2BD9" size={20} />
+            <Package color="#14532d" size={20} />
             <Text style={styles.formSectionTitle}>Inventory Management</Text>
           </View>
 
@@ -3453,7 +3453,7 @@ const InventoryManagement = () => {
         {/* Product Identification */}
         <View style={styles.formCard}>
           <View style={styles.formSectionHeader}>
-            <Filter color="#6C2BD9" size={20} />
+            <Filter color="#14532d" size={20} />
             <Text style={styles.formSectionTitle}>Product Identification</Text>
           </View>
 
@@ -3505,7 +3505,7 @@ const InventoryManagement = () => {
         {/* Physical Properties */}
         <View style={styles.formCard}>
           <View style={styles.formSectionHeader}>
-            <Layers color="#6C2BD9" size={20} />
+            <Layers color="#14532d" size={20} />
             <Text style={styles.formSectionTitle}>Physical Properties</Text>
           </View>
 
@@ -3539,7 +3539,7 @@ const InventoryManagement = () => {
         {/* Supplier & Manufacturer */}
         <View style={styles.formCard}>
           <View style={styles.formSectionHeader}>
-            <ShoppingCart color="#6C2BD9" size={20} />
+            <ShoppingCart color="#14532d" size={20} />
             <Text style={styles.formSectionTitle}>Supplier & Manufacturer</Text>
           </View>
 
@@ -3586,7 +3586,7 @@ const InventoryManagement = () => {
         {/* Additional Notes */}
         <View style={styles.formCard}>
           <View style={styles.formSectionHeader}>
-            <Edit2 color="#6C2BD9" size={20} />
+            <Edit2 color="#14532d" size={20} />
             <Text style={styles.formSectionTitle}>Additional Notes</Text>
           </View>
 
@@ -3641,7 +3641,7 @@ const InventoryManagement = () => {
       return (
         <View style={styles.app}>
           <View style={styles.container}>
-            <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+            <StatusBar barStyle="light-content" backgroundColor="#166534" />
           </View>
         </View>
       );
@@ -3650,7 +3650,7 @@ const InventoryManagement = () => {
     return (
       <View style={styles.app}>
       <View style={styles.container}>
-        <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+        <StatusBar barStyle="light-content" backgroundColor="#166534" />
         
         <View style={styles.detailHeader}>
           {/* Decorative Pattern Circles */}
@@ -3724,7 +3724,7 @@ const InventoryManagement = () => {
             <View style={styles.statsContainer}>
               {/* <View style={styles.statBox}>
                 <View style={styles.statIcon}>
-                  <TrendingUp color="#6C2BD9" size={24} />
+                  <TrendingUp color="#14532d" size={24} />
                 </View>
                 <Text style={styles.statLabel}>Price</Text>
                 <Text style={styles.statValue}>${selectedProduct.price}</Text>
@@ -3732,7 +3732,7 @@ const InventoryManagement = () => {
               
               <View style={styles.statBox}>
                 <View style={styles.statIcon}>
-                  <Package color="#6C2BD9" size={24} />
+                  <Package color="#14532d" size={24} />
                 </View>
                 <Text style={styles.statLabel}>In Stock</Text>
                 <Text style={styles.statValue}>{selectedProduct.stock}</Text>

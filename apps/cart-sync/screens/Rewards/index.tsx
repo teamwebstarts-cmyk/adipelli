@@ -143,7 +143,7 @@ const RewardsScreen = () => {
           <Image source={{ uri: coupon.image }} style={styles.cardImage} />
         ) : (
           <View style={styles.cardImagePlaceholder}>
-            <Gift size={48} color="#9D6CFF" />
+            <Gift size={48} color="#15803d" />
           </View>
         )}
         
@@ -209,7 +209,7 @@ const RewardsScreen = () => {
 
         <View style={styles.couponFooter}>
           <View style={styles.couponCode}>
-            <Ticket size={16} color="#7C3AED" />
+            <Ticket size={16} color="#166534" />
             <Text style={styles.couponCodeText}>{coupon.code}</Text>
           </View>
           {coupon.endDate && (
@@ -236,7 +236,7 @@ const RewardsScreen = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+      <StatusBar barStyle="light-content" backgroundColor="#166534" />
 
       {/* Header */}
       <View style={styles.header}>

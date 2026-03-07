@@ -364,7 +364,7 @@ const styles = StyleSheet.create({
    marginRight: 12,
  },
  timelineDotActive: {
-   backgroundColor: '#7C3AED',
+   backgroundColor: '#166534',
  },
  timelineContent: {
    flex: 1,
@@ -396,7 +396,7 @@ const styles = StyleSheet.create({
    borderTopColor: '#F0F0F0',
  },
  resubmitButton: {
-   backgroundColor: '#7C3AED',
+   backgroundColor: '#166534',
    paddingVertical: 16,
    borderRadius: 12,
    flexDirection: 'row',

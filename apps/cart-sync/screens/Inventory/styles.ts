@@ -21,22 +21,22 @@ const getResponsivePadding = () => {
 export const styles = StyleSheet.create({
   app: {
     flex: 1,
-    backgroundColor: '#F8F9FB',
+    backgroundColor: '#F8FAFC',
     paddingBottom: isSmallScreen ? 70 : 80,
   },
   container: {
     flex: 1,
-    backgroundColor: '#F8F9FB',
+    backgroundColor: '#F8FAFC',
   },
   
   header: {
     paddingTop: 50,
     paddingBottom: 20,
     paddingHorizontal: isSmallScreen ? 14 : 18,
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     borderBottomLeftRadius: 28,
     borderBottomRightRadius: 28,
-    shadowColor: '#7C3AED',
+    shadowColor: '#166534',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.25,
     shadowRadius: 16,
@@ -119,9 +119,9 @@ export const styles = StyleSheet.create({
     borderColor: '#F3F4F6',
   },
   searchContainerFocused: {
-    borderColor: '#7C3AED',
+    borderColor: '#166534',
     backgroundColor: '#FFFFFF',
-    shadowColor: '#7C3AED',
+    shadowColor: '#166534',
     shadowOpacity: 0.15,
   },
   searchInput: {
@@ -199,8 +199,8 @@ export const styles = StyleSheet.create({
     borderRadius: isSmallScreen ? 8 : 9,
   },
   viewButtonActive: {
-    backgroundColor: '#8B5CF6',
-    shadowColor: '#8B5CF6',
+    backgroundColor: '#15803d',
+    shadowColor: '#15803d',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 4,
@@ -210,13 +210,13 @@ export const styles = StyleSheet.create({
   productList: {
     flex: 1,
     marginTop: isSmallScreen ? 12 : 16,
-    backgroundColor: '#F8F9FB',
+    backgroundColor: '#F8FAFC',
   },
   productListContent: {
     paddingHorizontal: getResponsivePadding(),
     paddingTop: isSmallScreen ? 8 : 12,
     paddingBottom: isSmallScreen ? 90 : 110,
-    backgroundColor: '#F8F9FB',
+    backgroundColor: '#F8FAFC',
   },
 
   gridContainer: {
@@ -359,7 +359,7 @@ export const styles = StyleSheet.create({
   cardPrice: {
     fontSize: isSmallScreen ? 15 : 16,
     fontWeight: '700',
-    color: '#8B5CF6',
+    color: '#15803d',
     letterSpacing: -0.3,
   },
   cardStock: {
@@ -439,7 +439,7 @@ export const styles = StyleSheet.create({
   listCardPrice: {
     fontSize: isSmallScreen ? 15 : 16,
     fontWeight: '700',
-    color: '#8B5CF6',
+    color: '#15803d',
     letterSpacing: -0.3,
   },
   listCardRight: {
@@ -472,7 +472,7 @@ export const styles = StyleSheet.create({
     borderColor: '#F3F4F6',
   },
   listQuickButtonPrimary: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     flex: 0.6,
   },
   listQuickButtonDelete: {
@@ -541,10 +541,10 @@ export const styles = StyleSheet.create({
     width: isSmallScreen ? 58 : 64,
     height: isSmallScreen ? 58 : 64,
     borderRadius: isSmallScreen ? 29 : 32,
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#7C3AED',
+    shadowColor: '#166534',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.4,
     shadowRadius: 20,
@@ -757,7 +757,7 @@ export const styles = StyleSheet.create({
     width: isSmallScreen ? 52 : 60,
     height: isSmallScreen ? 52 : 60,
     borderRadius: isSmallScreen ? 14 : 16,
-    backgroundColor: '#EDE9FE',
+    backgroundColor: '#dcfce7',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: isSmallScreen ? 14 : 16,
@@ -787,7 +787,7 @@ export const styles = StyleSheet.create({
   },
   quickAddStockValue: {
     fontWeight: '700',
-    color: '#7C3AED',
+    color: '#166534',
     fontSize: isSmallScreen ? 14 : 15,
   },
   quickAddInputSection: {
@@ -870,11 +870,11 @@ export const styles = StyleSheet.create({
     fontSize: isSmallScreen ? 18 : 20,
     color: '#111827',
     borderWidth: 2.5,
-    borderColor: '#7C3AED',
+    borderColor: '#166534',
     textAlign: 'center',
     fontWeight: '800',
     letterSpacing: -0.5,
-    shadowColor: '#7C3AED',
+    shadowColor: '#166534',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.12,
     shadowRadius: 6,
@@ -933,13 +933,13 @@ export const styles = StyleSheet.create({
   quickAddConfirm: {
     flex: 2,
     flexDirection: 'row',
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingVertical: isSmallScreen ? 14 : 16,
     borderRadius: isSmallScreen ? 12 : 14,
     alignItems: 'center',
     justifyContent: 'center',
     gap: isSmallScreen ? 8 : 10,
-    shadowColor: '#7C3AED',
+    shadowColor: '#166534',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
@@ -1011,7 +1011,7 @@ export const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 9,
-    backgroundColor: '#EDE9FE',
+    backgroundColor: '#dcfce7',
     justifyContent: 'center',
     alignItems: 'center',
     marginLeft: 10,
@@ -1033,10 +1033,10 @@ export const styles = StyleSheet.create({
     elevation: 3,
   },
   productCardSelected: {
-    backgroundColor: '#EDE9FE',
-    borderColor: '#7C3AED',
+    backgroundColor: '#dcfce7',
+    borderColor: '#166534',
     borderWidth: 2,
-    shadowColor: '#7C3AED',
+    shadowColor: '#166534',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.12,
     shadowRadius: 8,
@@ -1054,8 +1054,8 @@ export const styles = StyleSheet.create({
     marginRight: 10,
   },
   selectCheckboxSelected: {
-    backgroundColor: '#7C3AED',
-    borderColor: '#7C3AED',
+    backgroundColor: '#166534',
+    borderColor: '#166534',
   },
   productCardLeft: {
     flexDirection: 'row',
@@ -1073,7 +1073,7 @@ export const styles = StyleSheet.create({
     marginRight: 11,
   },
   productCardImageSelected: {
-    backgroundColor: '#DDD6FE',
+    backgroundColor: '#bbf7d0',
   },
   productCardTitle: {
     fontSize: 14,
@@ -1083,7 +1083,7 @@ export const styles = StyleSheet.create({
     lineHeight: 16,
   },
   productCardTitleSelected: {
-    color: '#5B21B6',
+    color: '#14532d',
     fontWeight: '700',
   },
   productCardBrand: {
@@ -1093,15 +1093,15 @@ export const styles = StyleSheet.create({
     lineHeight: 13,
   },
   productCardBrandSelected: {
-    color: '#7C3AED',
+    color: '#166534',
   },
   productCardPrice: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#7C3AED',
+    color: '#166534',
   },
   productCardPriceSelected: {
-    color: '#5B21B6',
+    color: '#14532d',
   },
   productStockInput: {
     width: 80,
@@ -1122,8 +1122,8 @@ export const styles = StyleSheet.create({
     minHeight: 38,
   },
   stockInputSelected: {
-    backgroundColor: '#7C3AED',
-    borderColor: '#6D28D9',
+    backgroundColor: '#166534',
+    borderColor: '#14532d',
     color: '#FFFFFF',
   },
   
@@ -1150,8 +1150,8 @@ export const styles = StyleSheet.create({
     borderColor: '#E5E7EB',
   },
   chipActive: {
-    backgroundColor: '#EDE9FE',
-    borderColor: '#7C3AED',
+    backgroundColor: '#dcfce7',
+    borderColor: '#166534',
   },
   chipText: {
     fontSize: 13,
@@ -1159,7 +1159,7 @@ export const styles = StyleSheet.create({
     color: '#6B7280',
   },
   chipTextActive: {
-    color: '#7C3AED',
+    color: '#166534',
   },
   modalActions: {
     flexDirection: 'row',
@@ -1182,11 +1182,11 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     paddingVertical: 12,
     borderRadius: 12,
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    shadowColor: '#7C3AED',
+    shadowColor: '#166534',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
@@ -1202,7 +1202,7 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingTop: Platform.OS === 'ios' ? 50 : 44,
     paddingBottom: isSmallScreen ? 20 : 24,
     paddingHorizontal: getResponsivePadding(),
@@ -1264,7 +1264,7 @@ export const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: '#EDE9FE',
+    backgroundColor: '#dcfce7',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 16,
@@ -1385,7 +1385,7 @@ export const styles = StyleSheet.create({
     fontStyle: 'italic',
   },
   profitMarginCard: {
-    backgroundColor: '#EDE9FE',
+    backgroundColor: '#dcfce7',
     borderRadius: 11,
     padding: 13,
     marginTop: 10,
@@ -1396,12 +1396,12 @@ export const styles = StyleSheet.create({
   profitMarginLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#7C3AED',
+    color: '#166534',
   },
   profitMarginValue: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#7C3AED',
+    color: '#166534',
   },
   inputWithIcon: {
     position: 'relative',
@@ -1439,13 +1439,13 @@ export const styles = StyleSheet.create({
   saveButton: {
     flex: 1,
     flexDirection: 'row',
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingVertical: 12,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    shadowColor: '#7C3AED',
+    shadowColor: '#166534',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.25,
     shadowRadius: 6,
@@ -1461,7 +1461,7 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingTop: Platform.OS === 'ios' ? 50 : 44,
     paddingBottom: isSmallScreen ? 20 : 24,
     paddingHorizontal: getResponsivePadding(),
@@ -1568,7 +1568,7 @@ export const styles = StyleSheet.create({
   detailProductCategory: {
     fontSize: isSmallScreen ? 13 : 15,
     fontWeight: '600',
-    color: '#7C3AED',
+    color: '#166534',
   },
   detailStatusBadge: {
     position: 'relative',
@@ -1705,7 +1705,7 @@ export const styles = StyleSheet.create({
     minHeight: 280,
     paddingVertical: isSmallScreen ? 60 : 80,
     paddingHorizontal: getResponsivePadding(),
-    backgroundColor: '#F8F9FB',
+    backgroundColor: '#F8FAFC',
   },
   emptyStateIcon: {
     width: isSmallScreen ? 100 : 120,
@@ -1748,14 +1748,14 @@ export const styles = StyleSheet.create({
   emptyStateButton: {
     flex: 1,
     flexDirection: 'row',
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingVertical: isSmallScreen ? 12 : 14,
     paddingHorizontal: isSmallScreen ? 16 : 20,
     borderRadius: isSmallScreen ? 12 : 14,
     alignItems: 'center',
     justifyContent: 'center',
     gap: isSmallScreen ? 6 : 8,
-    shadowColor: '#7C3AED',
+    shadowColor: '#166534',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 10,
@@ -1772,7 +1772,7 @@ export const styles = StyleSheet.create({
     gap: isSmallScreen ? 6 : 8,
     borderWidth: 4,
     borderColor: '#FFFFFF',
-    shadowColor: '#7C3AED',
+    shadowColor: '#166534',
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.45,
     shadowRadius: 20,
@@ -1796,7 +1796,7 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: isSmallScreen ? 6 : 8,
     borderWidth: 2,
-    borderColor: '#7C3AED',
+    borderColor: '#166534',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
@@ -1806,7 +1806,7 @@ export const styles = StyleSheet.create({
   emptyStateButtonSecondaryText: {
     fontSize: isSmallScreen ? 14 : 16,
     fontWeight: '700',
-    color: '#7C3AED',
+    color: '#166534',
     letterSpacing: -0.2,
   },
   selectAllContainer: {
@@ -1828,6 +1828,6 @@ export const styles = StyleSheet.create({
   selectAllButtonText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#7C3AED',
+    color: '#166534',
   },
 });

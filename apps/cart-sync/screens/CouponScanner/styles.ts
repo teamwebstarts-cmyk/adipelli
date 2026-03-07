@@ -9,13 +9,13 @@ export const styles = StyleSheet.create({
     backgroundColor: '#000000',
   },
   header: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingTop: 50,
     paddingBottom: isSmallScreen ? 16 : 20,
     paddingHorizontal: isSmallScreen ? 14 : 18,
     borderBottomLeftRadius: 28,
     borderBottomRightRadius: 28,
-    shadowColor: '#7C3AED',
+    shadowColor: '#166534',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.25,
     shadowRadius: 16,
@@ -111,7 +111,7 @@ export const styles = StyleSheet.create({
     position: 'absolute',
     width: 40,
     height: 40,
-    borderColor: '#7C3AED',
+    borderColor: '#166534',
   },
   cornerTopLeft: {
     top: 0,
@@ -175,7 +175,7 @@ export const styles = StyleSheet.create({
     marginBottom: 20,
   },
   permissionButton: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingVertical: 14,
     paddingHorizontal: 32,
     borderRadius: 12,
@@ -256,7 +256,7 @@ export const styles = StyleSheet.create({
     marginBottom: 16,
   },
   couponDiscount: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 10,
@@ -342,7 +342,7 @@ export const styles = StyleSheet.create({
   },
   redeemButton: {
     flex: 1,
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingVertical: 16,
     borderRadius: 12,
     alignItems: 'center',
@@ -415,7 +415,7 @@ export const styles = StyleSheet.create({
   },
   manualEntrySubmitButton: {
     flex: 1,
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingVertical: 14,
     borderRadius: 12,
     alignItems: 'center',

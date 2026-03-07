@@ -7,13 +7,13 @@ export const styles = StyleSheet.create({
     paddingBottom:80
   },
   globalHeader: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingTop: 50,
     paddingBottom: 18,
     paddingHorizontal: 16,
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,
-    shadowColor: '#7C3AED',
+    shadowColor: '#166534',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.2,
     shadowRadius: 12,
@@ -22,13 +22,13 @@ export const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   header: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingTop: 50,
     paddingBottom: 18,
     paddingHorizontal: 16,
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,
-    shadowColor: '#7C3AED',
+    shadowColor: '#166534',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.2,
     shadowRadius: 12,
@@ -125,7 +125,7 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
   },
   progressCircleActive: {
-    backgroundColor: "#7C3AED",
+    backgroundColor: "#166534",
   },
   progressNumber: {
     color: "#fff",
@@ -139,7 +139,7 @@ export const styles = StyleSheet.create({
     marginHorizontal: 4,
   },
   progressLineActive: {
-    backgroundColor: "#7C3AED",
+    backgroundColor: "#166534",
   },
   scrollView: {
     flex: 1,
@@ -162,7 +162,7 @@ export const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: "#EDE9FE",
+    backgroundColor: "#dcfce7",
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 16,
@@ -299,7 +299,7 @@ export const styles = StyleSheet.create({
     color: "#111827",
   },
   statePickerItemTextSelected: {
-    color: "#7C3AED",
+    color: "#166534",
     fontWeight: "600",
   },
   textArea: {
@@ -319,8 +319,8 @@ export const styles = StyleSheet.create({
     marginRight: 12,
   },
   categoryChipActive: {
-    backgroundColor: "#7C3AED",
-    borderColor: "#7C3AED",
+    backgroundColor: "#166534",
+    borderColor: "#166534",
   },
   categoryText: {
     fontSize: 14,
@@ -358,12 +358,12 @@ export const styles = StyleSheet.create({
     alignSelf: "flex-start",
     paddingVertical: 8,
     paddingHorizontal: 16,
-    backgroundColor: "#EDE9FE",
+    backgroundColor: "#dcfce7",
     borderRadius: 8,
   },
   categoryRetryText: {
     fontSize: 14,
-    color: "#7C3AED",
+    color: "#166534",
     fontWeight: "600",
   },
   categoryEmptyContainer: {
@@ -396,8 +396,8 @@ export const styles = StyleSheet.create({
     borderColor: "#E5E7EB",
   },
   storeHoursTypeChipActive: {
-    backgroundColor: "#EDE9FE",
-    borderColor: "#7C3AED",
+    backgroundColor: "#dcfce7",
+    borderColor: "#166534",
   },
   storeHoursTypeIcon: {
     marginRight: 8,
@@ -408,7 +408,7 @@ export const styles = StyleSheet.create({
     color: "#6B7280",
   },
   storeHoursTypeChipTextActive: {
-    color: "#7C3AED",
+    color: "#166534",
   },
   storeHours24x7Note: {
     fontSize: 14,
@@ -457,8 +457,8 @@ export const styles = StyleSheet.create({
     borderColor: "#E5E7EB",
   },
   storeHoursChipActive: {
-    backgroundColor: "#EDE9FE",
-    borderColor: "#7C3AED",
+    backgroundColor: "#dcfce7",
+    borderColor: "#166534",
   },
   storeHoursChipText: {
     fontSize: 13,
@@ -466,7 +466,7 @@ export const styles = StyleSheet.create({
     fontWeight: "500",
   },
   storeHoursChipTextActive: {
-    color: "#7C3AED",
+    color: "#166534",
   },
   storeHoursTimeRow: {
     flexDirection: "row",
@@ -500,7 +500,7 @@ export const styles = StyleSheet.create({
     borderRadius: 12,
     overflow: "hidden",
     borderWidth: 2,
-    borderColor: "#7C3AED",
+    borderColor: "#166534",
   },
   embeddedMap: {
     width: "100%",
@@ -524,7 +524,7 @@ export const styles = StyleSheet.create({
   },
   locationButtonText: {
     fontSize: 12,
-    color: "#7C3AED",
+    color: "#166534",
     fontWeight: "600",
   },
   coordinatesRow: {
@@ -547,7 +547,7 @@ export const styles = StyleSheet.create({
   photoItem: {
     width: 100,
     height: 100,
-    backgroundColor: "#EDE9FE",
+    backgroundColor: "#dcfce7",
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
@@ -567,7 +567,7 @@ export const styles = StyleSheet.create({
   photoName: {
     marginTop: 8,
     fontSize: 12,
-    color: "#7C3AED",
+    color: "#166534",
   },
   uploadButton: {
     width: 100,
@@ -575,7 +575,7 @@ export const styles = StyleSheet.create({
     backgroundColor: "#fff",
     borderRadius: 12,
     borderWidth: 2,
-    borderColor: "#7C3AED",
+    borderColor: "#166534",
     borderStyle: "dashed",
     alignItems: "center",
     justifyContent: "center",
@@ -583,7 +583,7 @@ export const styles = StyleSheet.create({
   uploadButtonText: {
     marginTop: 8,
     fontSize: 12,
-    color: "#7C3AED",
+    color: "#166534",
     fontWeight: "500",
   },
   progressBarContainer: {
@@ -597,7 +597,7 @@ export const styles = StyleSheet.create({
   },
   progressBarFill: {
     height: "100%",
-    backgroundColor: "#7C3AED",
+    backgroundColor: "#166534",
   },
   progressText: {
     textAlign: "right",
@@ -693,7 +693,7 @@ export const styles = StyleSheet.create({
   },
   nextButton: {
     flex: 2,
-    backgroundColor: "#7C3AED",
+    backgroundColor: "#166534",
     borderRadius: 12,
     padding: 16,
     flexDirection: "row",
@@ -788,7 +788,7 @@ export const styles = StyleSheet.create({
     lineHeight: 20,
   },
   approvalButton: {
-    backgroundColor: "#7C3AED",
+    backgroundColor: "#166534",
     borderRadius: 14,
     padding: 18,
     flexDirection: "row",
@@ -797,7 +797,7 @@ export const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 480,
     marginTop: 24,
-    shadowColor: "#7C3AED",
+    shadowColor: "#166534",
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
     shadowRadius: 2,
@@ -946,7 +946,7 @@ export const styles = StyleSheet.create({
   },
   gasPriceRowValue: {
     fontSize: 14,
-    color: '#7C3AED',
+    color: '#166534',
     fontWeight: '600',
   },
   // Store Managers Styles
@@ -1004,14 +1004,14 @@ export const styles = StyleSheet.create({
     marginTop: 2,
   },
   addButton: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 12,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    shadowColor: '#7C3AED',
+    shadowColor: '#166534',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
     shadowRadius: 2,
@@ -1039,7 +1039,7 @@ export const styles = StyleSheet.create({
     color: "#111827",
   },
   addManagerButton: {
-    backgroundColor: "#7C3AED",
+    backgroundColor: "#166534",
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 8,
@@ -1115,17 +1115,17 @@ export const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#DDD6FE',
+    backgroundColor: '#bbf7d0',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
     borderWidth: 2,
-    borderColor: '#7C3AED',
+    borderColor: '#166534',
   },
   managerAvatarText: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#7C3AED',
+    color: '#166534',
   },
   managerDetails: {
     flex: 1,
@@ -1279,11 +1279,11 @@ export const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 12,
     alignItems: 'center',
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     flexDirection: 'row',
     justifyContent: 'center',
     gap: 6,
-    shadowColor: '#7C3AED',
+    shadowColor: '#166534',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
     shadowRadius: 2,
@@ -1311,7 +1311,7 @@ export const styles = StyleSheet.create({
     flex: 1,
     padding: 14,
     borderRadius: 12,
-    backgroundColor: "#7C3AED",
+    backgroundColor: "#166534",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",

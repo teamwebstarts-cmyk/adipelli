@@ -285,7 +285,7 @@ export const CartSkeleton: React.FC = () => {
   return (
     <View style={skeletonStyles.container}>
       {/* StatusBar - Matches actual screen */}
-      <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+      <StatusBar barStyle="light-content" backgroundColor="#166534" />
       
       {/* Header Skeleton - Matches actual header with pattern */}
       <View style={skeletonStyles.cartHeader}>
@@ -878,7 +878,7 @@ export const ProductCardSkeleton: React.FC<{ variant?: 'grid' | 'list' }> = ({ v
 const skeletonStyles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8F9FB',
+    backgroundColor: '#F8FAFC',
   },
   
   // Card Styles
@@ -886,7 +886,7 @@ const skeletonStyles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
     padding: 16,
-    shadowColor: '#8B5CF6',
+    shadowColor: '#15803d',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
@@ -895,7 +895,7 @@ const skeletonStyles = StyleSheet.create({
   
   // Dashboard Header
   dashboardHeader: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingTop: 50,
     paddingBottom: 20,
     paddingHorizontal: isSmallScreen ? 14 : 18,
@@ -994,7 +994,7 @@ const skeletonStyles = StyleSheet.create({
   offerCard: {
     padding: 20,
     borderRadius: 20,
-    backgroundColor: '#8B5CF6',
+    backgroundColor: '#15803d',
   },
   
   // Action Cards
@@ -1010,7 +1010,7 @@ const skeletonStyles = StyleSheet.create({
   
   // Inventory Header
   inventoryHeader: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingTop: 50,
     paddingBottom: 20,
     paddingHorizontal: isSmallScreen ? 14 : 18,
@@ -1141,7 +1141,7 @@ const skeletonStyles = StyleSheet.create({
   
   // Cart Header
   cartHeader: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingTop: 50,
     paddingBottom: 20,
     paddingHorizontal: isSmallScreen ? 14 : 18,
@@ -1266,7 +1266,7 @@ const skeletonStyles = StyleSheet.create({
     flex: 1,
   },
   notificationsHeader: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingTop: 50,
     paddingBottom: 20,
     paddingHorizontal: isSmallScreen ? 14 : 18,
@@ -1290,7 +1290,7 @@ const skeletonStyles = StyleSheet.create({
 
   // Purchase History Header
   purchaseHeader: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingTop: 50,
     paddingBottom: 14,
     paddingHorizontal: isSmallScreen ? 14 : 16,
@@ -1360,7 +1360,7 @@ const skeletonStyles = StyleSheet.create({
   
   // Settings Header
   settingsHeader: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingTop: 50,
     paddingBottom: 20,
     paddingHorizontal: isSmallScreen ? 14 : 18,
@@ -1452,7 +1452,7 @@ const skeletonStyles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: '#8B5CF6',
+    backgroundColor: '#15803d',
   },
   
   // Product Card Skeletons
@@ -1476,7 +1476,7 @@ const skeletonStyles = StyleSheet.create({
     padding: 24,
   },
   appLogoContainer: {
-    shadowColor: '#8B5CF6',
+    shadowColor: '#15803d',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.2,
     shadowRadius: 16,
@@ -1492,12 +1492,12 @@ const skeletonStyles = StyleSheet.create({
     width: 12,
     height: 12,
     borderRadius: 6,
-    backgroundColor: '#8B5CF6',
+    backgroundColor: '#15803d',
   },
   
   // Store Setup Skeleton
   storeSetupHeader: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingTop: 20,
     paddingBottom: 24,
     paddingHorizontal: isSmallScreen ? 16 : 20,

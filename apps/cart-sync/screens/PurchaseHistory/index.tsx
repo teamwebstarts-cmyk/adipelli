@@ -160,8 +160,8 @@ export default function PurchaseHistory() {
       label: 'Total Purchases', 
       value: purchases.length.toString(), 
       icon: 'cart' as keyof typeof Ionicons.glyphMap, 
-      color: '#7C3AED', 
-      bgColor: '#EDE9FE' 
+      color: '#166534', 
+      bgColor: '#dcfce7' 
     },
     { 
       label: 'This Month', 
@@ -256,7 +256,7 @@ export default function PurchaseHistory() {
   if (user && (!store || !store.verified)) {
     return (
       <View style={styles.container}>
-        <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+        <StatusBar barStyle="light-content" backgroundColor="#166534" />
         <View style={styles.header}>
           <View style={styles.headerPattern}>
             <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
@@ -278,7 +278,7 @@ export default function PurchaseHistory() {
               width: 200,
               height: 200,
               borderRadius: 100,
-              backgroundColor: 'rgba(124, 58, 237, 0.05)',
+              backgroundColor: 'rgba(22, 101, 52, 0.05)',
               top: -50,
               right: -50,
             }} />
@@ -287,7 +287,7 @@ export default function PurchaseHistory() {
               width: 150,
               height: 150,
               borderRadius: 75,
-              backgroundColor: 'rgba(124, 58, 237, 0.03)',
+              backgroundColor: 'rgba(22, 101, 52, 0.03)',
               bottom: -30,
               left: -30,
             }} />
@@ -301,14 +301,14 @@ export default function PurchaseHistory() {
             marginBottom: 32,
             justifyContent: 'center',
             alignItems: 'center',
-            shadowColor: '#7C3AED',
+            shadowColor: '#166534',
             shadowOffset: { width: 0, height: 12 },
             shadowOpacity: 0.25,
             shadowRadius: 24,
             elevation: 12,
           }}>
             <LinearGradient
-              colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
+              colors={['#15803d', '#166534', '#14532d']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={{
@@ -367,7 +367,7 @@ export default function PurchaseHistory() {
             activeOpacity={0.9}
           >
             <LinearGradient
-              colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
+              colors={['#15803d', '#166534', '#14532d']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={{
@@ -378,7 +378,7 @@ export default function PurchaseHistory() {
                 paddingHorizontal: 24,
                 borderRadius: 18,
                 gap: 10,
-                shadowColor: '#7C3AED',
+                shadowColor: '#166534',
                 shadowOffset: { width: 0, height: 8 },
                 shadowOpacity: 0.4,
                 shadowRadius: 16,
@@ -419,11 +419,11 @@ export default function PurchaseHistory() {
                 width: 40,
                 height: 40,
                 borderRadius: 20,
-                backgroundColor: '#F3E8FF',
+                backgroundColor: '#dcfce7',
                 justifyContent: 'center',
                 alignItems: 'center',
               }}>
-                <Info color="#8B5CF6" size={20} />
+                <Info color="#15803d" size={20} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={{
@@ -451,7 +451,7 @@ export default function PurchaseHistory() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+      <StatusBar barStyle="light-content" backgroundColor="#166534" />
       
       {/* Header */}
       <View style={styles.header}>
@@ -484,8 +484,8 @@ export default function PurchaseHistory() {
           <RefreshControl 
             refreshing={isRefreshing} 
             onRefresh={onRefresh} 
-            colors={['#7C3AED']}
-            tintColor="#7C3AED"
+            colors={['#166534']}
+            tintColor="#166534"
           />
         }
       >
@@ -563,9 +563,9 @@ export default function PurchaseHistory() {
         {isLoading && purchases.length === 0 ? (
           <View style={{ paddingHorizontal: 16, paddingBottom: 24 }}>
             {[1, 2, 3, 4].map((i) => (
-              <View key={i} style={StyleSheet.flatten([styles.purchaseCard, { marginBottom: 16, borderColor: '#EDE9FE' }])}>
+              <View key={i} style={StyleSheet.flatten([styles.purchaseCard, { marginBottom: 16, borderColor: '#dcfce7' }])}>
                 <View style={styles.cardHeader}>
-                  <View style={[styles.warehouseIconContainer, { backgroundColor: '#F5F3FF', borderRadius: 12, padding: 2, alignSelf: 'flex-start' }]}>
+                  <View style={[styles.warehouseIconContainer, { backgroundColor: '#f0fdf4', borderRadius: 12, padding: 2, alignSelf: 'flex-start' }]}>
                     <Skeleton width={40} height={40} borderRadius={12} />
                   </View>
                   <View style={[styles.purchaseInfo, { flex: 1 }]}>
@@ -575,15 +575,15 @@ export default function PurchaseHistory() {
                       <Skeleton width={48} height={12} borderRadius={4} style={{ marginLeft: 8 }} />
                     </View>
                   </View>
-                  <View style={{ backgroundColor: '#F5F3FF', borderRadius: 8, padding: 2 }}>
+                  <View style={{ backgroundColor: '#f0fdf4', borderRadius: 8, padding: 2 }}>
                     <Skeleton width={36} height={36} borderRadius={8} />
                   </View>
                 </View>
-                <View style={[styles.cardBody, { borderColor: '#EDE9FE' }]}>
-                  <View style={{ borderTopWidth: 1, borderTopColor: '#EDE9FE', paddingTop: 12 }}>
+                <View style={[styles.cardBody, { borderColor: '#dcfce7' }]}>
+                  <View style={{ borderTopWidth: 1, borderTopColor: '#dcfce7', paddingTop: 12 }}>
                     {[1, 2].map((j) => (
                       <View key={j} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
-                        <View style={{ backgroundColor: '#F5F3FF', borderRadius: 10, padding: 1 }}>
+                        <View style={{ backgroundColor: '#f0fdf4', borderRadius: 10, padding: 1 }}>
                           <Skeleton width={44} height={44} borderRadius={10} />
                         </View>
                         <View style={{ flex: 1, marginLeft: 12 }}>
@@ -594,7 +594,7 @@ export default function PurchaseHistory() {
                       </View>
                     ))}
                   </View>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#EDE9FE' }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#dcfce7' }}>
                     <Skeleton width={80} height={14} borderRadius={4} />
                     <Skeleton width={100} height={18} borderRadius={4} />
                   </View>
@@ -636,12 +636,12 @@ export default function PurchaseHistory() {
                     <View style={styles.cardHeader}>
                       <View style={styles.warehouseIconContainer}>
                         <View style={[styles.warehouseIcon, { 
-                          backgroundColor: displayStatus === 'completed' ? '#EDE9FE' : '#FEF3C7' 
+                          backgroundColor: displayStatus === 'completed' ? '#dcfce7' : '#FEF3C7' 
                         }]}>
                           <Ionicons 
                             name="business" 
                             size={20} 
-                            color={displayStatus === 'completed' ? '#7C3AED' : '#F59E0B'} 
+                            color={displayStatus === 'completed' ? '#166534' : '#F59E0B'} 
                           />
                         </View>
                       </View>
@@ -649,12 +649,12 @@ export default function PurchaseHistory() {
                         <Text style={styles.warehouseName}>{storeName}</Text>
                         <View style={styles.dateTimeRow}>
                           <View style={styles.dateTimeItem}>
-                            <Ionicons name="calendar" size={12} color="#7C3AED" />
+                            <Ionicons name="calendar" size={12} color="#166534" />
                             <Text style={styles.dateTimeText}>{formatDate(item.createdAt)}</Text>
                           </View>
                           <View style={styles.dateTimeDivider} />
                           <View style={styles.dateTimeItem}>
-                            <Ionicons name="time" size={12} color="#7C3AED" />
+                            <Ionicons name="time" size={12} color="#166534" />
                             <Text style={styles.dateTimeText}>{formatTime(item.createdAt)}</Text>
                           </View>
                         </View>
@@ -676,7 +676,7 @@ export default function PurchaseHistory() {
                         <View style={styles.infoItem}>
                           <Text style={styles.infoLabel}>Total Products</Text>
                           <View style={styles.infoBadge}>
-                            <Ionicons name="cube" size={14} color="#7C3AED" />
+                            <Ionicons name="cube" size={14} color="#166534" />
                             <Text style={styles.infoValue}>{itemCount} Items</Text>
                           </View>
                         </View>
@@ -691,7 +691,7 @@ export default function PurchaseHistory() {
                     {/* Card Footer */}
                     <View style={styles.cardFooter}>
                       <Text style={styles.viewDetailsText}>Tap to view products</Text>
-                      <Ionicons name="chevron-forward" size={16} color="#7C3AED" />
+                      <Ionicons name="chevron-forward" size={16} color="#166534" />
                     </View>
                   </TouchableOpacity>
                 );
@@ -731,14 +731,14 @@ export default function PurchaseHistory() {
               <>
                 <View style={styles.modalInfoSection}>
                   <View style={styles.modalInfoCard}>
-                    <Ionicons name="calendar" size={18} color="#7C3AED" />
+                    <Ionicons name="calendar" size={18} color="#166534" />
                     <View>
                       <Text style={styles.modalInfoLabel}>Date</Text>
                       <Text style={styles.modalInfoValue}>{formatDate(selectedPurchase.createdAt)}</Text>
                     </View>
                   </View>
                   <View style={styles.modalInfoCard}>
-                    <Ionicons name="time" size={18} color="#7C3AED" />
+                    <Ionicons name="time" size={18} color="#166534" />
                     <View>
                       <Text style={styles.modalInfoLabel}>Time</Text>
                       <Text style={styles.modalInfoValue}>{formatTime(selectedPurchase.createdAt)}</Text>
@@ -758,7 +758,7 @@ export default function PurchaseHistory() {
                 {/* Status and Payment Info */}
                 <View style={styles.modalInfoSection}>
                   <View style={styles.modalInfoCard}>
-                    <Ionicons name="information-circle" size={18} color="#7C3AED" />
+                    <Ionicons name="information-circle" size={18} color="#166534" />
                     <View>
                       <Text style={styles.modalInfoLabel}>Status</Text>
                       <Text style={styles.modalInfoValue}>
@@ -806,7 +806,7 @@ export default function PurchaseHistory() {
                             resizeMode="contain"
                           />
                         ) : (
-                          <Ionicons name="cube-outline" size={20} color="#7C3AED" />
+                          <Ionicons name="cube-outline" size={20} color="#166534" />
                         )}
                       </View>
                       <View style={styles.productDetails}>
@@ -906,10 +906,10 @@ const styles = StyleSheet.create({
     paddingTop: 50,
     paddingBottom: 20,
     paddingHorizontal: isSmallScreen ? 14 : 18,
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     borderBottomLeftRadius: 28,
     borderBottomRightRadius: 28,
-    shadowColor: '#7C3AED',
+    shadowColor: '#166534',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.25,
     shadowRadius: 16,
@@ -1055,8 +1055,8 @@ const styles = StyleSheet.create({
     borderColor: '#E5E7EB',
   },
   filterTabActive: {
-    backgroundColor: '#7C3AED',
-    borderColor: '#7C3AED',
+    backgroundColor: '#166534',
+    borderColor: '#166534',
   },
   filterTabText: {
     fontSize: f.filterTab,
@@ -1079,7 +1079,7 @@ const styles = StyleSheet.create({
   },
   listCount: {
     fontSize: f.listCount,
-    color: '#7C3AED',
+    color: '#166534',
     fontWeight: '600',
   },
   emptyContainer: {
@@ -1113,12 +1113,12 @@ const styles = StyleSheet.create({
   emptyButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingHorizontal: 24,
     paddingVertical: 14,
     borderRadius: 12,
     gap: 8,
-    shadowColor: '#7C3AED',
+    shadowColor: '#166534',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
@@ -1240,7 +1240,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#EDE9FE',
+    backgroundColor: '#dcfce7',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
@@ -1271,7 +1271,7 @@ const styles = StyleSheet.create({
   },
   viewDetailsText: {
     fontSize: f.body,
-    color: '#7C3AED',
+    color: '#166534',
     fontWeight: '600',
   },
   modalOverlay: {
@@ -1393,7 +1393,7 @@ const styles = StyleSheet.create({
   productPrice: {
     fontSize: f.listTitle,
     fontWeight: 'bold',
-    color: '#7C3AED',
+    color: '#166534',
     letterSpacing: -0.3,
   },
   productUnitPrice: {

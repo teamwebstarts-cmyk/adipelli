@@ -3,7 +3,7 @@ import { StyleSheet,Platform } from "react-native";
 export const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F8F9FB",
+    backgroundColor: "#F8FAFC",
     paddingBottom: 80,
   },
   header: {
@@ -12,7 +12,7 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderBottomLeftRadius: 28,
     borderBottomRightRadius: 28,
-    shadowColor: '#7C3AED',
+    shadowColor: '#166534',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.25,
     shadowRadius: 16,
@@ -111,7 +111,7 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 2,
-    borderColor: "#7C3AED",
+    borderColor: "#166534",
   },
   bellBadgeText: {
     color: "#fff",
@@ -129,7 +129,7 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 2.5,
-    borderColor: "#7C3AED",
+    borderColor: "#166534",
   },
   badgeText: {
     color: "#fff",
@@ -292,7 +292,7 @@ export const styles = StyleSheet.create({
     marginBottom: 28,
     position: "relative",
     overflow: "hidden",
-    shadowColor: "#8B5CF6",
+    shadowColor: "#15803d",
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.15,
     shadowRadius: 16,
@@ -340,8 +340,8 @@ export const styles = StyleSheet.create({
     elevation: 3,
     borderLeftWidth: 4,
   },
-  purpleSuggestion: {
-    borderLeftColor: "#6C2BD9",
+  primarySuggestion: {
+    borderLeftColor: "#14532d",
     backgroundColor: "#FFFFFF",
   },
   blueSuggestion: {
@@ -359,7 +359,7 @@ export const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 12,
-    backgroundColor: "#EDE9FE",
+    backgroundColor: "#dcfce7",
     justifyContent: "center",
     alignItems: "center",
   },

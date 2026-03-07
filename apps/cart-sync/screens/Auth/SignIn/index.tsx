@@ -638,7 +638,7 @@ const SignIn = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
+      <StatusBar barStyle="light-content" backgroundColor="#15803d" />
       <Toast
         visible={toast.visible}
         message={toast.message}
@@ -656,7 +656,7 @@ const SignIn = () => {
           keyboardShouldPersistTaps="handled"
         >
           <LinearGradient
-            colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+            colors={["#15803d", "#166534", "#14532d"]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.gradientHeader}
@@ -686,7 +686,7 @@ const SignIn = () => {
                   <Ionicons
                     name="mail-outline"
                     size={20}
-                    color={emailFocused ? "#8B5CF6" : "#94a3b8"}
+                    color={emailFocused ? "#15803d" : "#94a3b8"}
                   />
                 </View>
                 <TextInput
@@ -712,7 +712,7 @@ const SignIn = () => {
                   <Ionicons
                     name="lock-closed-outline"
                     size={20}
-                    color={passwordFocused ? "#8B5CF6" : "#94a3b8"}
+                    color={passwordFocused ? "#15803d" : "#94a3b8"}
                   />
                 </View>
                 <TextInput
@@ -751,7 +751,7 @@ const SignIn = () => {
                 disabled={isLoading}
               >
                 <LinearGradient
-                  colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+                  colors={["#15803d", "#166534", "#14532d"]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
                   style={styles.gradientButton}
@@ -828,7 +828,7 @@ const SignIn = () => {
       >
         <View style={successStyles.overlay}>
           <LinearGradient
-            colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+            colors={["#15803d", "#166534", "#14532d"]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={successStyles.gradientBackground}
@@ -896,7 +896,7 @@ const successStyles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#8B5CF6',
+    backgroundColor: '#15803d',
   },
   gradientBackground: {
     width: '100%',

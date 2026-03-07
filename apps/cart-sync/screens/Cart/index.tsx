@@ -2065,7 +2065,7 @@ const SelfCartSystem = () => {
     <>
       {showCartView ? (
         <View style={styles.cartContainer}>
-          <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+          <StatusBar barStyle="light-content" backgroundColor="#166534" />
           
           {/* Header - Matching Dashboard/Inventory style */}
           <View style={styles.header}>
@@ -2109,8 +2109,8 @@ const SelfCartSystem = () => {
               {/* Cart Summary Cards - Enhanced */}
               <View style={styles.cartSummaryContainer}>
                 <View style={styles.cartSummaryCard}>
-                  <View style={[styles.cartSummaryIcon, { backgroundColor: '#EDE9FE' }]}>
-                    <Package color="#8B5CF6" size={isSmallScreen ? 18 : 20} strokeWidth={2.5} />
+                  <View style={[styles.cartSummaryIcon, { backgroundColor: '#dcfce7' }]}>
+                    <Package color="#15803d" size={isSmallScreen ? 18 : 20} strokeWidth={2.5} />
                   </View>
                   <Text style={styles.cartSummaryNumber}>{cartViewTotalItems}</Text>
                   <Text style={styles.cartSummaryLabel}>Total Items</Text>
@@ -2169,8 +2169,8 @@ const SelfCartSystem = () => {
                       setItemsToShow(1000);
                       fetchAllProducts(true);
                     }} 
-                    colors={['#7C3AED']}
-                    tintColor="#7C3AED"
+                    colors={['#166534']}
+                    tintColor="#166534"
                   />
                 }
               >
@@ -2206,7 +2206,7 @@ const SelfCartSystem = () => {
                                   resizeMode="contain"
                                 />
                               ) : (
-                                <Package color="#8B5CF6" size={isSmallScreen ? 20 : 22} strokeWidth={2.5} />
+                                <Package color="#15803d" size={isSmallScreen ? 20 : 22} strokeWidth={2.5} />
                               )}
                             </View>
                             
@@ -2244,7 +2244,7 @@ const SelfCartSystem = () => {
                                 style={styles.cartQuantityButton}
                                 activeOpacity={0.7}
                               >
-                                <Minus color="#7C3AED" size={isSmallScreen ? 14 : 16} strokeWidth={2.5} />
+                                <Minus color="#166534" size={isSmallScreen ? 14 : 16} strokeWidth={2.5} />
                               </TouchableOpacity>
                               {editingQuantityId === (item.productId || item.id) ? (
                                 <TextInput
@@ -2271,7 +2271,7 @@ const SelfCartSystem = () => {
                                 style={styles.cartQuantityButton}
                                 activeOpacity={0.7}
                               >
-                                <Plus color="#7C3AED" size={isSmallScreen ? 14 : 16} strokeWidth={2.5} />
+                                <Plus color="#166534" size={isSmallScreen ? 14 : 16} strokeWidth={2.5} />
                               </TouchableOpacity>
                             </View>
                             {item.quantity > 0 && (
@@ -2316,7 +2316,7 @@ const SelfCartSystem = () => {
                                 resizeMode="contain"
                               />
                             ) : (
-                              <Package color="#8B5CF6" size={isSmallScreen ? 20 : 22} strokeWidth={2.5} />
+                              <Package color="#15803d" size={isSmallScreen ? 20 : 22} strokeWidth={2.5} />
                             )}
                           </View>
                           
@@ -2354,7 +2354,7 @@ const SelfCartSystem = () => {
                               style={styles.cartQuantityButton}
                               activeOpacity={0.7}
                             >
-                              <Minus color="#7C3AED" size={isSmallScreen ? 14 : 16} strokeWidth={2.5} />
+                              <Minus color="#166534" size={isSmallScreen ? 14 : 16} strokeWidth={2.5} />
                             </TouchableOpacity>
                             {editingQuantityId === (item.productId || item.id) ? (
                               <TextInput
@@ -2381,7 +2381,7 @@ const SelfCartSystem = () => {
                               style={styles.cartQuantityButton}
                               activeOpacity={0.7}
                             >
-                              <Plus color="#7C3AED" size={isSmallScreen ? 14 : 16} strokeWidth={2.5} />
+                              <Plus color="#166534" size={isSmallScreen ? 14 : 16} strokeWidth={2.5} />
                             </TouchableOpacity>
                           </View>
                           {item.quantity > 0 && (
@@ -2417,12 +2417,12 @@ const SelfCartSystem = () => {
             <View style={styles.emptyCartContainer}>
               <View style={styles.emptyCartIconContainer}>
                 <View style={styles.emptyCartIconCircle}>
-                  <ShoppingCart color="#7C3AED" size={48} />
+                  <ShoppingCart color="#166534" size={48} />
                 </View>
                 <View style={styles.emptyCartDots}>
-                  <View style={[styles.emptyCartDot, { backgroundColor: '#7C3AED' }]} />
-                  <View style={[styles.emptyCartDot, { backgroundColor: '#A78BFA' }]} />
-                  <View style={[styles.emptyCartDot, { backgroundColor: '#C4B5FD' }]} />
+                  <View style={[styles.emptyCartDot, { backgroundColor: '#166534' }]} />
+                  <View style={[styles.emptyCartDot, { backgroundColor: '#4ade80' }]} />
+                  <View style={[styles.emptyCartDot, { backgroundColor: '#86efac' }]} />
                 </View>
               </View>
               <Text style={styles.emptyCartTitle}>Your cart is empty</Text>
@@ -2465,9 +2465,9 @@ const SelfCartSystem = () => {
             // While auth/session is resolving, avoid flashing the login empty state
             (!user && (authLoading || isLoggedIn !== false)) ? (
               <View style={styles.container}>
-                <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+                <StatusBar barStyle="light-content" backgroundColor="#166534" />
                 <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
-                  <ActivityIndicator size="large" color="#7C3AED" />
+                  <ActivityIndicator size="large" color="#166534" />
                   <Text style={[styles.emptyStateSubtitle, { marginTop: 16, color: '#6B7280', fontSize: 14 }]}>
                     Loading your cart
                   </Text>
@@ -2475,7 +2475,7 @@ const SelfCartSystem = () => {
               </View>
             ) : (!user || !store) ? (
               <View style={styles.container}>
-                <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+                <StatusBar barStyle="light-content" backgroundColor="#166534" />
                 <View style={styles.header}>
                   {/* Decorative Pattern Circles */}
                   <View style={styles.headerPattern}>
@@ -2498,7 +2498,7 @@ const SelfCartSystem = () => {
                       width: 200,
                       height: 200,
                       borderRadius: 100,
-                      backgroundColor: 'rgba(124, 58, 237, 0.05)',
+                      backgroundColor: 'rgba(22, 101, 52, 0.05)',
                       top: -50,
                       right: -50,
                     }} />
@@ -2507,7 +2507,7 @@ const SelfCartSystem = () => {
                       width: 150,
                       height: 150,
                       borderRadius: 75,
-                      backgroundColor: 'rgba(124, 58, 237, 0.03)',
+                      backgroundColor: 'rgba(22, 101, 52, 0.03)',
                       bottom: -30,
                       left: -30,
                     }} />
@@ -2521,14 +2521,14 @@ const SelfCartSystem = () => {
                     marginBottom: 32,
                     justifyContent: 'center',
                     alignItems: 'center',
-                    shadowColor: '#7C3AED',
+                    shadowColor: '#166534',
                     shadowOffset: { width: 0, height: 12 },
                     shadowOpacity: 0.25,
                     shadowRadius: 24,
                     elevation: 12,
                   }}>
                     <LinearGradient
-                      colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
+                      colors={['#15803d', '#166534', '#14532d']}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 1 }}
                       style={{
@@ -2594,7 +2594,7 @@ const SelfCartSystem = () => {
                       activeOpacity={0.9}
                     >
                       <LinearGradient
-                        colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
+                        colors={['#15803d', '#166534', '#14532d']}
                         start={{ x: 0, y: 0 }}
                         end={{ x: 1, y: 1 }}
                         style={{
@@ -2605,7 +2605,7 @@ const SelfCartSystem = () => {
                           paddingHorizontal: 24,
                           borderRadius: 18,
                           gap: 10,
-                          shadowColor: '#7C3AED',
+                          shadowColor: '#166534',
                           shadowOffset: { width: 0, height: 8 },
                           shadowOpacity: 0.4,
                           shadowRadius: 16,
@@ -2648,11 +2648,11 @@ const SelfCartSystem = () => {
                           width: 40,
                           height: 40,
                           borderRadius: 20,
-                          backgroundColor: '#F3E8FF',
+                          backgroundColor: '#dcfce7',
                           justifyContent: 'center',
                           alignItems: 'center',
                         }}>
-                          <Info color="#8B5CF6" size={20} />
+                          <Info color="#15803d" size={20} />
                         </View>
                         <View style={{ flex: 1 }}>
                           <Text style={{
@@ -2678,7 +2678,7 @@ const SelfCartSystem = () => {
               </View>
             ) : user && store && !store.verified ? (
               <View style={styles.container}>
-                <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+                <StatusBar barStyle="light-content" backgroundColor="#166534" />
                 <View style={styles.header}>
                   <View style={styles.headerPattern}>
                     <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
@@ -2710,7 +2710,7 @@ const SelfCartSystem = () => {
               </View>
             ) : (
       <View style={styles.container}>
-        <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+        <StatusBar barStyle="light-content" backgroundColor="#166534" />
         
         {/* Header - Consistent with Dashboard/Inventory */}
         <View style={styles.header}>
@@ -2764,7 +2764,7 @@ const SelfCartSystem = () => {
             onPress={() => setShowUpcScanner(true)}
             activeOpacity={0.7}
           >
-            <ScanBarcode color="#7C3AED" size={isSmallScreen ? 20 : 22} strokeWidth={2} />
+            <ScanBarcode color="#166534" size={isSmallScreen ? 20 : 22} strokeWidth={2} />
           </TouchableOpacity>
         </View>
 
@@ -2773,7 +2773,7 @@ const SelfCartSystem = () => {
             style={styles.filterButton}
             onPress={() => setFilterVisible(true)}
           >
-            <Filter color="#7C3AED" size={isSmallScreen ? 18 : 20} />
+            <Filter color="#166534" size={isSmallScreen ? 18 : 20} />
             <Text style={styles.filterButtonText}>Filters</Text>
             {(selectedCategory !== 'All' || selectedStatus !== 'All') && (
               <View style={styles.filterBadge}>
@@ -2837,8 +2837,8 @@ const SelfCartSystem = () => {
               fetchProductsCount();
               fetchAllProducts(true);
             }} 
-            colors={['#7C3AED']}
-            tintColor="#7C3AED"
+            colors={['#166534']}
+            tintColor="#166534"
           />
         }
       >
@@ -2928,7 +2928,7 @@ const SelfCartSystem = () => {
               {/* Loading indicator for loading more products */}
               {isLoadingMoreProducts && (
                 <View style={{ padding: 20, alignItems: 'center' }}>
-                  <ActivityIndicator size="small" color="#7C3AED" />
+                  <ActivityIndicator size="small" color="#166534" />
                   <Text style={{ marginTop: 8, color: '#6B7280', fontSize: 12 }}>Loading more products...</Text>
                 </View>
               )}
@@ -2963,7 +2963,7 @@ const SelfCartSystem = () => {
           )}
           {currentScreen === 'shopping' && (
       <View style={styles.container}>
-        <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+        <StatusBar barStyle="light-content" backgroundColor="#166534" />
         
         {/* Header */}
         <View style={styles.header}>
@@ -3019,7 +3019,7 @@ const SelfCartSystem = () => {
                         resizeMode="contain"
                       />
                     ) : (
-                      <Package color="#7C3AED" size={isSmallScreen ? 18 : 20} />
+                      <Package color="#166534" size={isSmallScreen ? 18 : 20} />
                     )}
                   </View>
                   <View style={styles.shoppingItemInfo}>
@@ -3072,7 +3072,7 @@ const SelfCartSystem = () => {
                       style={styles.quantityBtn}
                       onPress={() => updateTakenQuantity(item.id, -1)}
                     >
-                      <Minus color="#7C3AED" size={isSmallScreen ? 14 : 16} />
+                      <Minus color="#166534" size={isSmallScreen ? 14 : 16} />
                     </TouchableOpacity>
                     {editingTakenQuantityId === item.id ? (
                       <TextInput
@@ -3097,7 +3097,7 @@ const SelfCartSystem = () => {
                       style={styles.quantityBtn}
                       onPress={() => updateTakenQuantity(item.id, 1)}
                     >
-                      <Plus color="#7C3AED" size={isSmallScreen ? 14 : 16} />
+                      <Plus color="#166534" size={isSmallScreen ? 14 : 16} />
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -3112,7 +3112,7 @@ const SelfCartSystem = () => {
         <View style={styles.bottomPanel}>
           <View style={styles.summaryStats}>
             <View style={styles.statItem}>
-              <Package color="#7C3AED" size={isSmallScreen ? 16 : 18} />
+              <Package color="#166534" size={isSmallScreen ? 16 : 18} />
               <Text style={styles.statValue}>{shoppingModeStats.totalItems}</Text>
               <Text style={styles.statLabel}>Collected</Text>
             </View>
@@ -3135,7 +3135,7 @@ const SelfCartSystem = () => {
           )}
           {currentScreen === 'checkout' && (
             <View style={styles.container}>
-                <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+                <StatusBar barStyle="light-content" backgroundColor="#166534" />
                 
                 {/* Header */}
                 <View style={styles.header}>
@@ -3312,9 +3312,9 @@ const SelfCartSystem = () => {
           >
             <View style={styles.actionBtnIcon}>
               {isLoading ? (
-                <ActivityIndicator color="#7C3AED" size="small" />
+                <ActivityIndicator color="#166534" size="small" />
               ) : (
-                <Package color="#7C3AED" size={20} />
+                <Package color="#166534" size={20} />
               )}
             </View>
             <Text style={[styles.actionBtnText, isLoading && styles.actionBtnTextLoading]}>
@@ -3327,7 +3327,7 @@ const SelfCartSystem = () => {
             onPress={reorder}
           >
             <View style={styles.actionBtnIcon}>
-              <ShoppingCart color="#7C3AED" size={20} />
+              <ShoppingCart color="#166534" size={20} />
             </View>
             <Text style={styles.actionBtnText}>Reorder</Text>
           </TouchableOpacity>
@@ -3337,7 +3337,7 @@ const SelfCartSystem = () => {
             onPress={retryLater}
           >
             <View style={styles.actionBtnIcon}>
-              <Clock color="#7C3AED" size={20} />
+              <Clock color="#166534" size={20} />
             </View>
             <Text style={styles.actionBtnText}>Retry Later</Text>
           </TouchableOpacity> */}
@@ -3448,7 +3448,7 @@ const SelfCartSystem = () => {
 
 const CartShell = () => (
   <View style={styles.container}>
-    <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+    <StatusBar barStyle="light-content" backgroundColor="#166534" />
     <View style={styles.header}>
       <View style={styles.headerPattern}>
         <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
@@ -3462,7 +3462,7 @@ const CartShell = () => (
         </View>
       </View>
     </View>
-    <View style={{ flex: 1, backgroundColor: '#F8F9FB' }} />
+    <View style={{ flex: 1, backgroundColor: '#F8FAFC' }} />
   </View>
 );
 

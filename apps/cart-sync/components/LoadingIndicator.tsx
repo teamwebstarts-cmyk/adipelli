@@ -18,7 +18,7 @@ export const LoadingIndicator: React.FC<LoadingIndicatorProps> = ({
       <View style={styles.overlayContainer}>
         <View style={styles.overlayContent}>
           <LinearGradient
-            colors={['#8B5CF6', '#7C3AED']}
+            colors={['#15803d', '#166534']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.gradientCircle}
@@ -34,7 +34,7 @@ export const LoadingIndicator: React.FC<LoadingIndicatorProps> = ({
   return (
     <View style={styles.container}>
       <LinearGradient
-        colors={['#8B5CF6', '#7C3AED']}
+        colors={['#15803d', '#166534']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.gradientCircle}
@@ -51,7 +51,7 @@ export const InlineLoader: React.FC<{ message?: string }> = ({ message }) => {
   return (
     <View style={styles.inlineContainer}>
       <View style={styles.inlineLoaderWrapper}>
-        <ActivityIndicator size="small" color="#8B5CF6" />
+        <ActivityIndicator size="small" color="#15803d" />
       </View>
       {message && <Text style={styles.inlineMessage}>{message}</Text>}
     </View>
@@ -93,7 +93,7 @@ const styles = StyleSheet.create({
     borderRadius: 36,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#7C3AED',
+    shadowColor: '#166534',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 12,

@@ -101,7 +101,7 @@ const CustomAlert: React.FC<CustomAlertProps> = ({
             case 'confirm':
                 return {
                     name: 'help',
-                    colors: ['#A78BFA', '#8B5CF6'],
+                    colors: ['#4ade80', '#15803d'],
                     iconColor: '#FFFFFF'
                 };
             default:
@@ -135,7 +135,7 @@ const CustomAlert: React.FC<CustomAlertProps> = ({
                         activeOpacity={0.9}
                     >
                         <LinearGradient
-                            colors={['#8B5CF6', '#7C3AED']}
+                            colors={['#15803d', '#166534']}
                             style={styles.gradientButton}
                             start={{ x: 0, y: 0 }}
                             end={{ x: 1, y: 1 }}
@@ -157,7 +157,7 @@ const CustomAlert: React.FC<CustomAlertProps> = ({
                     colors={
                         type === 'error' ? ['#EF4444', '#DC2626'] :
                             type === 'success' ? ['#10B981', '#059669'] :
-                                ['#8B5CF6', '#7C3AED']
+                                ['#15803d', '#166534']
                     }
                     style={styles.gradientButton}
                     start={{ x: 0, y: 0 }}
@@ -294,7 +294,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     confirmButtonWrapper: {
-        shadowColor: '#7C3AED',
+        shadowColor: '#166534',
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.3,
         shadowRadius: 10,

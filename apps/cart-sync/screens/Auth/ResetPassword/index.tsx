@@ -196,7 +196,7 @@ const ResetPassword = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
+      <StatusBar barStyle="light-content" backgroundColor="#15803d" />
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={styles.flex1}
@@ -207,7 +207,7 @@ const ResetPassword = () => {
           keyboardShouldPersistTaps="handled"
         >
           <LinearGradient
-            colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+            colors={["#15803d", "#166534", "#14532d"]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.gradientHeader}
@@ -217,12 +217,12 @@ const ResetPassword = () => {
               style={styles.backButtonHeader}
               onPress={() => navigation.goBack()}
             >
-              <Ionicons name="arrow-back" size={22} color="#8B5CF6" />
+              <Ionicons name="arrow-back" size={22} color="#15803d" />
             </TouchableOpacity>
             <View style={styles.headerContent}>
               <View style={styles.logoCircle}>
                 <View style={styles.logoInner}>
-                  <Ionicons name="key" size={40} color="#8B5CF6" />
+                  <Ionicons name="key" size={40} color="#15803d" />
                 </View>
               </View>
               <Text style={styles.headerTitle}>Reset Password</Text>
@@ -273,7 +273,7 @@ const ResetPassword = () => {
                   <Ionicons
                     name="lock-closed-outline"
                     size={20}
-                    color={passwordFocused ? "#8B5CF6" : "#94a3b8"}
+                    color={passwordFocused ? "#15803d" : "#94a3b8"}
                   />
                 </View>
                 <TextInput
@@ -311,7 +311,7 @@ const ResetPassword = () => {
                   <Ionicons
                     name="lock-closed-outline"
                     size={20}
-                    color={confirmPasswordFocused ? "#8B5CF6" : "#94a3b8"}
+                    color={confirmPasswordFocused ? "#15803d" : "#94a3b8"}
                   />
                 </View>
                 <TextInput
@@ -349,7 +349,7 @@ const ResetPassword = () => {
                 disabled={isLoading || otp.some((digit) => !digit) || !newPassword || !confirmPassword}
               >
                 <LinearGradient
-                  colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+                  colors={["#15803d", "#166534", "#14532d"]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
                   style={styles.gradientButton}

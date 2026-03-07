@@ -505,7 +505,7 @@ const SignUp = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
+      <StatusBar barStyle="light-content" backgroundColor="#15803d" />
       <Toast
         visible={toast.visible}
         message={toast.message}
@@ -523,7 +523,7 @@ const SignUp = () => {
           keyboardShouldPersistTaps="handled"
         >
           <LinearGradient
-            colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+            colors={["#15803d", "#166534", "#14532d"]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.gradientHeader}
@@ -550,13 +550,13 @@ const SignUp = () => {
                   >
                     <View style={styles.logoInner}>
                       <LinearGradient
-                        colors={["#FFFFFF", "#F3E8FF"]}
+                        colors={["#FFFFFF", "#dcfce7"]}
                         start={{ x: 0, y: 0 }}
                         end={{ x: 1, y: 1 }}
                         style={styles.iconGradient}
                       >
                         <View style={styles.iconBackground}>
-                          <Ionicons name="mail" size={40} color="#8B5CF6" />
+                          <Ionicons name="mail" size={40} color="#15803d" />
                         </View>
                       </LinearGradient>
                     </View>
@@ -591,7 +591,7 @@ const SignUp = () => {
                       <Ionicons
                         name="person-outline"
                         size={20}
-                        color={nameFocused ? "#8B5CF6" : "#94a3b8"}
+                        color={nameFocused ? "#15803d" : "#94a3b8"}
                       />
                     </View>
                     <TextInput
@@ -613,7 +613,7 @@ const SignUp = () => {
                       <Ionicons
                         name="mail-outline"
                         size={20}
-                        color={emailFocused ? "#8B5CF6" : "#94a3b8"}
+                        color={emailFocused ? "#15803d" : "#94a3b8"}
                       />
                     </View>
                     <TextInput
@@ -639,7 +639,7 @@ const SignUp = () => {
                       <Ionicons
                         name="lock-closed-outline"
                         size={20}
-                        color={passwordFocused ? "#8B5CF6" : "#94a3b8"}
+                        color={passwordFocused ? "#15803d" : "#94a3b8"}
                       />
                     </View>
                     <TextInput
@@ -671,7 +671,7 @@ const SignUp = () => {
                     disabled={isLoading}
                   >
                     <LinearGradient
-                      colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+                      colors={["#15803d", "#166534", "#14532d"]}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 0 }}
                       style={styles.gradientButton}
@@ -718,7 +718,7 @@ const SignUp = () => {
                   <View style={styles.otpHeader}>
                     <View style={styles.otpTitleContainer}>
                       <View style={styles.otpTitleIcon}>
-                        <Ionicons name="shield-checkmark" size={24} color="#8B5CF6" />
+                        <Ionicons name="shield-checkmark" size={24} color="#15803d" />
                       </View>
                       <Text style={styles.otpTitle}>Enter Verification Code</Text>
                     </View>
@@ -793,10 +793,10 @@ const SignUp = () => {
                           activeOpacity={0.7}
                         >
                           {isResending ? (
-                            <ActivityIndicator size="small" color="#8B5CF6" />
+                            <ActivityIndicator size="small" color="#15803d" />
                           ) : (
                             <View style={styles.resendButton}>
-                              <Ionicons name="refresh" size={16} color="#8B5CF6" />
+                              <Ionicons name="refresh" size={16} color="#15803d" />
                               <Text style={styles.resendLinkText}> Resend Code</Text>
                             </View>
                           )}

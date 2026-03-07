@@ -14,7 +14,7 @@ export const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 16,
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     elevation: 4,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
@@ -55,7 +55,7 @@ export const styles = StyleSheet.create({
     borderBottomColor: 'transparent',
   },
   tabActive: {
-    borderBottomColor: '#7C3AED',
+    borderBottomColor: '#166534',
   },
   tabText: {
     fontSize: 15,
@@ -63,7 +63,7 @@ export const styles = StyleSheet.create({
     color: '#9CA3AF',
   },
   tabTextActive: {
-    color: '#7C3AED',
+    color: '#166534',
   },
   myCouponsSubTabContainer: {
     flexDirection: 'row',
@@ -80,7 +80,7 @@ export const styles = StyleSheet.create({
     borderRadius: 8,
   },
   myCouponsSubTabActive: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
   },
   myCouponsSubTabText: {
     fontSize: 14,
@@ -135,7 +135,7 @@ export const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(124, 58, 237, 0.95)',
+    backgroundColor: 'rgba(22, 101, 52, 0.95)',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
@@ -149,7 +149,7 @@ export const styles = StyleSheet.create({
   scratchSubtext: {
     fontSize: 13,
     fontWeight: '500',
-    color: '#E9D5FF',
+    color: '#bbf7d0',
   },
   cardContent: {
     position: 'absolute',
@@ -183,7 +183,7 @@ export const styles = StyleSheet.create({
     shadowOpacity: 0.08,
     shadowRadius: 4,
     borderWidth: 2,
-    borderColor: '#7C3AED',
+    borderColor: '#166534',
   },
   couponCardRedeemed: {
     borderColor: '#E5E7EB',
@@ -200,7 +200,7 @@ export const styles = StyleSheet.create({
     marginBottom: 12,
   },
   couponBadge: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
@@ -272,7 +272,7 @@ export const styles = StyleSheet.create({
   couponCodeText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#7C3AED',
+    color: '#166534',
     fontFamily: 'monospace',
   },
   couponExpiry: {
@@ -286,7 +286,7 @@ export const styles = StyleSheet.create({
   },
   showQrButton: {
     marginTop: 12,
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingVertical: 12,
     borderRadius: 10,
     alignItems: 'center',
@@ -338,7 +338,7 @@ export const styles = StyleSheet.create({
   qrModalCouponName: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#7C3AED',
+    color: '#166534',
     marginBottom: 20,
     textAlign: 'center',
   },
@@ -368,7 +368,7 @@ export const styles = StyleSheet.create({
   qrModalDiscount: {
     fontSize: 24,
     fontWeight: '700',
-    color: '#7C3AED',
+    color: '#166534',
     marginBottom: 8,
   },
   qrModalCondition: {
@@ -377,7 +377,7 @@ export const styles = StyleSheet.create({
     marginBottom: 20,
   },
   qrModalCloseButton: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingVertical: 14,
     paddingHorizontal: 32,
     borderRadius: 12,

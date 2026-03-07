@@ -868,7 +868,7 @@ const StoreSetupWizard = () => {
     <View style={styles.stepContainer}>
       <View style={styles.iconHeader}>
         <View style={styles.iconCircle}>
-          <Store size={32} color="#7C3AED" />
+          <Store size={32} color="#166534" />
         </View>
         <Text style={styles.stepTitle}>Store Information</Text>
         <Text style={styles.stepSubtitle}>Tell us about your store</Text>
@@ -906,7 +906,7 @@ const StoreSetupWizard = () => {
         <Text style={styles.categoryHint}>Select one or more categories for your store</Text>
         {isLoadingCategories ? (
           <View style={styles.categoryLoadingContainer}>
-            <ActivityIndicator size="small" color="#7C3AED" />
+            <ActivityIndicator size="small" color="#166534" />
             <Text style={styles.categoryLoadingText}>Loading categories...</Text>
           </View>
         ) : (
@@ -1030,7 +1030,7 @@ const StoreSetupWizard = () => {
             ]}
             onPress={() => setStoreHoursType("24x7")}
           >
-            <Clock size={18} color={formData.storeHoursType === "24x7" ? "#7C3AED" : "#6B7280"} style={(styles as Record<string, object>).storeHoursTypeIcon} />
+            <Clock size={18} color={formData.storeHoursType === "24x7" ? "#166534" : "#6B7280"} style={(styles as Record<string, object>).storeHoursTypeIcon} />
             <Text style={[
               (styles as Record<string, object>).storeHoursTypeChipText,
               formData.storeHoursType === "24x7" && (styles as Record<string, object>).storeHoursTypeChipTextActive,
@@ -1150,7 +1150,7 @@ const StoreSetupWizard = () => {
     <View style={styles.stepContainer}>
       <View style={styles.iconHeader}>
         <View style={styles.iconCircle}>
-          <MapPin size={32} color="#7C3AED" />
+          <MapPin size={32} color="#166534" />
         </View>
         <Text style={styles.stepTitle}>Address Location Details</Text>
         <Text style={styles.stepSubtitle}>Where is your store located?</Text>
@@ -1311,7 +1311,7 @@ const StoreSetupWizard = () => {
                   latitude: parseFloat(formData.latitude),
                   longitude: parseFloat(formData.longitude),
                 }}
-                pinColor="#7C3AED"
+                pinColor="#166534"
               />
             )}
           </MapView>
@@ -1322,7 +1322,7 @@ const StoreSetupWizard = () => {
             onPress={handleUseCurrentLocation}
             disabled={isGettingLocation}
           >
-            <MapPin size={16} color="#7C3AED" />
+            <MapPin size={16} color="#166534" />
             <Text style={styles.locationButtonText}>Use Current Location</Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -1330,7 +1330,7 @@ const StoreSetupWizard = () => {
             onPress={handleOpenLocationPicker}
             disabled={isGettingLocation}
           >
-            <MapPin size={16} color="#7C3AED" />
+            <MapPin size={16} color="#166534" />
             <Text style={styles.locationButtonText}>Set location on map</Text>
           </TouchableOpacity>
         </View>
@@ -1381,7 +1381,7 @@ const StoreSetupWizard = () => {
     <View style={styles.stepContainer}>
       <View style={styles.iconHeader}>
         <View style={styles.iconCircle}>
-          <Upload size={32} color="#7C3AED" />
+          <Upload size={32} color="#166534" />
         </View>
         <Text style={styles.stepTitle}>Upload Documents</Text>
         <Text style={styles.stepSubtitle}>
@@ -1398,7 +1398,7 @@ const StoreSetupWizard = () => {
         <View style={styles.photoGrid}>
           {formData.storePhotos.map((photo, index) => (
             <View key={photo.url} style={styles.photoItem}>
-              <Camera size={24} color="#7C3AED" />
+              <Camera size={24} color="#166534" />
               <Text style={styles.photoName}>Photo {index + 1}</Text>
               <TouchableOpacity
                 style={styles.removePhotoBtn}
@@ -1414,10 +1414,10 @@ const StoreSetupWizard = () => {
             disabled={uploadingType === "photo" && uploadProgress > 0 && uploadProgress < 100}
           >
             {uploadingType === "photo" && uploadProgress > 0 && uploadProgress < 100 ? (
-              <ActivityIndicator size="small" color="#7C3AED" />
+              <ActivityIndicator size="small" color="#166534" />
             ) : (
               <>
-                <Upload size={24} color="#7C3AED" />
+                <Upload size={24} color="#166534" />
                 <Text style={styles.uploadButtonText}>Add Photo</Text>
               </>
             )}
@@ -1447,7 +1447,7 @@ const StoreSetupWizard = () => {
         >
           <FileText
             size={24}
-            color={formData.gstDocument ? "#10B981" : "#7C3AED"}
+            color={formData.gstDocument ? "#10B981" : "#166534"}
           />
           <View style={styles.documentInfo}>
             <Text style={styles.documentText}>
@@ -1467,7 +1467,7 @@ const StoreSetupWizard = () => {
               </TouchableOpacity>
             </View>
           ) : uploadingType === "gst" && uploadProgress > 0 && uploadProgress < 100 ? (
-            <ActivityIndicator size="small" color="#7C3AED" />
+            <ActivityIndicator size="small" color="#166534" />
           ) : null}
         </TouchableOpacity>
       </View>
@@ -1481,7 +1481,7 @@ const StoreSetupWizard = () => {
         >
           <FileText
             size={24}
-            color={formData.licenseDocument ? "#10B981" : "#7C3AED"}
+            color={formData.licenseDocument ? "#10B981" : "#166534"}
           />
           <View style={styles.documentInfo}>
             <Text style={styles.documentText}>
@@ -1501,7 +1501,7 @@ const StoreSetupWizard = () => {
               </TouchableOpacity>
             </View>
           ) : uploadingType === "license" && uploadProgress > 0 && uploadProgress < 100 ? (
-            <ActivityIndicator size="small" color="#7C3AED" />
+            <ActivityIndicator size="small" color="#166534" />
           ) : null}
         </TouchableOpacity>
       </View>
@@ -1512,7 +1512,7 @@ const StoreSetupWizard = () => {
     <View style={styles.stepContainer}>
       <View style={styles.iconHeader}>
         <View style={styles.iconCircle}>
-          <CheckCircle size={32} color="#7C3AED" />
+          <CheckCircle size={32} color="#166534" />
         </View>
         <Text style={styles.stepTitle}>Review & Submit</Text>
         <Text style={styles.stepSubtitle}>Please review your information</Text>
@@ -1808,7 +1808,7 @@ const StoreSetupWizard = () => {
                       ? `$${Number(existingStore.gasStationPrice)}/${existingStore?.gasStationPriceUnit === "GALLON" ? "gal" : "L"}`
                       : "Set price"}
                   </Text>
-                  <ChevronRight size={18} color="#7C3AED" strokeWidth={2.5} />
+                  <ChevronRight size={18} color="#166534" strokeWidth={2.5} />
                 </View>
               </TouchableOpacity>
             </>
@@ -1822,7 +1822,7 @@ const StoreSetupWizard = () => {
           <View style={styles.managersHeader}>
             <View style={styles.managersHeaderLeft}>
               <View style={styles.iconBox}>
-                <UserCircle2 color="#7C3AED" size={20} strokeWidth={2.5} />
+                <UserCircle2 color="#166534" size={20} strokeWidth={2.5} />
               </View>
               <View>
                 <Text style={styles.managersTitle}>Store Managers</Text>
@@ -1842,7 +1842,7 @@ const StoreSetupWizard = () => {
           {/* Manager List */}
           {isLoadingManagers ? (
             <View style={styles.loadingContainer}>
-              <ActivityIndicator size="small" color="#7C3AED" />
+              <ActivityIndicator size="small" color="#166534" />
               <Text style={styles.loadingText}>Loading managers...</Text>
             </View>
           ) : storeManagers.length === 0 ? (
@@ -1946,7 +1946,7 @@ const StoreSetupWizard = () => {
               {/* Modal Header */}
               <View style={styles.modalHeader}>
                 <View style={styles.modalIconBox}>
-                  <UserCircle2 color="#7C3AED" size={20} strokeWidth={2.5} />
+                  <UserCircle2 color="#166534" size={20} strokeWidth={2.5} />
                 </View>
                 <Text style={styles.modalTitle}>Add Store Manager</Text>
                 <TouchableOpacity
@@ -2066,7 +2066,7 @@ const StoreSetupWizard = () => {
               <View style={styles.modalContent}>
                 <View style={styles.modalHeader}>
                   <View style={styles.modalIconBox}>
-                    <Store color="#7C3AED" size={20} strokeWidth={2.5} />
+                    <Store color="#166534" size={20} strokeWidth={2.5} />
                   </View>
                   <Text style={styles.modalTitle}>Change gas prices</Text>
                   <TouchableOpacity onPress={() => setShowGasPriceModal(false)} style={styles.closeButton} activeOpacity={0.7}>

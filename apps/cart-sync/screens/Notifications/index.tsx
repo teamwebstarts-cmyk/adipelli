@@ -127,9 +127,9 @@ const NotificationsScreen = () => {
     if (title.includes("reorder") || title.includes("restock") || body.includes("reorder")) {
       return {
         icon: "package",
-        color: "#7C3AED",
-        bgColor: "#F3E8FF",
-        accentColor: "#9333EA",
+        color: "#166534",
+        bgColor: "#dcfce7",
+        accentColor: "#166534",
       };
     }
 
@@ -146,9 +146,9 @@ const NotificationsScreen = () => {
     // Default
     return {
       icon: "bell",
-      color: "#7C3AED",
-      bgColor: "#F3E8FF",
-      accentColor: "#9333EA",
+      color: "#166534",
+      bgColor: "#dcfce7",
+      accentColor: "#166534",
     };
   };
 
@@ -349,11 +349,11 @@ const NotificationsScreen = () => {
           ? ["#FEF2F2", "#FEE2E2", "#FECACA"] as [string, string, string]
           : ["#FFFBEB", "#FEF3C7", "#FDE68A"] as [string, string, string];
       } else if (item.icon === "package") {
-        return ["#F5F3FF", "#EDE9FE", "#DDD6FE"] as [string, string, string];
+        return ["#f0fdf4", "#dcfce7", "#bbf7d0"] as [string, string, string];
       } else if (item.icon === "trending") {
         return ["#F0FDF4", "#DCFCE7", "#BBF7D0"] as [string, string, string];
       }
-      return ["#F5F3FF", "#EDE9FE", "#DDD6FE"] as [string, string, string];
+      return ["#f0fdf4", "#dcfce7", "#bbf7d0"] as [string, string, string];
     };
 
     return (
@@ -463,11 +463,11 @@ const NotificationsScreen = () => {
           ? ["#FEF2F2", "#FEE2E2", "#FECACA"] as [string, string, string]
           : ["#FFFBEB", "#FEF3C7", "#FDE68A"] as [string, string, string];
       } else if (selectedNotification.icon === "package") {
-        return ["#F5F3FF", "#EDE9FE", "#DDD6FE"] as [string, string, string];
+        return ["#f0fdf4", "#dcfce7", "#bbf7d0"] as [string, string, string];
       } else if (selectedNotification.icon === "trending") {
         return ["#F0FDF4", "#DCFCE7", "#BBF7D0"] as [string, string, string];
       }
-      return ["#F5F3FF", "#EDE9FE", "#DDD6FE"] as [string, string, string];
+      return ["#f0fdf4", "#dcfce7", "#bbf7d0"] as [string, string, string];
     };
 
     return (
@@ -580,10 +580,10 @@ const NotificationsScreen = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+      <StatusBar barStyle="light-content" backgroundColor="#166534" />
 
       <LinearGradient
-        colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
+        colors={['#15803d', '#166534', '#14532d']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.header}
@@ -642,21 +642,21 @@ const NotificationsScreen = () => {
             <RefreshControl 
               refreshing={isRefreshing} 
               onRefresh={onRefresh} 
-              colors={['#7C3AED']}
-              tintColor="#7C3AED"
+              colors={['#166534']}
+              tintColor="#166534"
             />
           }
         >
           {notifications.length === 0 ? (
             <View style={styles.emptyState}>
               <LinearGradient
-                colors={['#F5F3FF', '#EDE9FE', '#DDD6FE']}
+                colors={['#f0fdf4', '#dcfce7', '#bbf7d0']}
                 style={styles.emptyIconBg}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
               >
                 <View style={styles.emptyIconGlow} />
-                <Bell size={64} color="#8B5CF6" strokeWidth={2} />
+                <Bell size={64} color="#15803d" strokeWidth={2} />
               </LinearGradient>
               <Text style={styles.emptyText}>All Clear!</Text>
               <Text style={styles.emptySubtext}>

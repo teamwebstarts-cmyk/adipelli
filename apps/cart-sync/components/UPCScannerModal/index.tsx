@@ -63,7 +63,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: 32,
     height: 32,
-    borderColor: '#7C3AED',
+    borderColor: '#166534',
   },
   cornerTopLeft: { top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4 },
   cornerTopRight: { top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4 },
@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   permissionButton: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingVertical: 12,
     paddingHorizontal: 24,
     borderRadius: 12,
@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
   manualCancelText: { fontSize: 16, fontWeight: '600', color: '#374151' },
   manualSubmit: {
     flex: 1,
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingVertical: 14,
     borderRadius: 12,
     alignItems: 'center',

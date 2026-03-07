@@ -169,7 +169,7 @@ const EmailVerification = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
+      <StatusBar barStyle="light-content" backgroundColor="#15803d" />
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={styles.flex1}
@@ -180,7 +180,7 @@ const EmailVerification = () => {
           keyboardShouldPersistTaps="handled"
         >
           <LinearGradient
-            colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+            colors={["#15803d", "#166534", "#14532d"]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.gradientHeader}
@@ -190,12 +190,12 @@ const EmailVerification = () => {
               style={styles.backButtonHeader}
               onPress={() => navigation.goBack()}
             >
-              <Ionicons name="arrow-back" size={22} color="#8B5CF6" />
+              <Ionicons name="arrow-back" size={22} color="#15803d" />
             </TouchableOpacity>
             <View style={styles.headerContent}>
               <View style={styles.logoCircle}>
                 <View style={styles.logoInner}>
-                  <Ionicons name="mail" size={40} color="#8B5CF6" />
+                  <Ionicons name="mail" size={40} color="#15803d" />
                 </View>
               </View>
               <Text style={styles.headerTitle}>Verify Email</Text>
@@ -237,7 +237,7 @@ const EmailVerification = () => {
                 disabled={isLoading || otp.some((digit) => !digit)}
               >
                 <LinearGradient
-                  colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+                  colors={["#15803d", "#166534", "#14532d"]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
                   style={styles.gradientButton}

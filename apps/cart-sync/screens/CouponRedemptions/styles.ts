@@ -5,18 +5,18 @@ const { width } = Dimensions.get('window');
 export const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8F9FB',
+    backgroundColor: '#F8FAFC',
   },
   
   // Header
   header: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingTop: 50,
     paddingBottom: 20,
     paddingHorizontal: 18,
     borderBottomLeftRadius: 28,
     borderBottomRightRadius: 28,
-    shadowColor: '#7C3AED',
+    shadowColor: '#166534',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.25,
     shadowRadius: 16,
@@ -71,7 +71,7 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 8,
-    backgroundColor: '#F8F9FB',
+    backgroundColor: '#F8FAFC',
   },
   searchInputWrapper: {
     flexDirection: 'row',
@@ -133,7 +133,7 @@ export const styles = StyleSheet.create({
     marginBottom: 32,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#7C3AED',
+    shadowColor: '#166534',
     shadowOffset: { width: 0, height: 12 },
     shadowOpacity: 0.25,
     shadowRadius: 24,
@@ -179,7 +179,7 @@ export const styles = StyleSheet.create({
     borderRadius: 14,
     marginBottom: 10,
     overflow: 'hidden',
-    shadowColor: '#7C3AED',
+    shadowColor: '#166534',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
     shadowRadius: 8,
@@ -256,7 +256,7 @@ export const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 6,
-    backgroundColor: '#F3E8FF',
+    backgroundColor: '#dcfce7',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -327,7 +327,7 @@ export const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#7C3AED',
+    color: '#166534',
     textTransform: 'uppercase',
     letterSpacing: 1,
     marginBottom: 12,

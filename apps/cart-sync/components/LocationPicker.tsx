@@ -208,7 +208,7 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
   return (
     <Modal visible={visible} animationType="slide" transparent={false}>
       <View style={styles.container}>
-        <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+        <StatusBar barStyle="light-content" backgroundColor="#166534" />
         <View style={styles.headerBg}>
           {/* Decorative Pattern Circles */}
           <View style={styles.headerPattern}>
@@ -280,7 +280,7 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
                 draggable={true}
                 onDragEnd={handleMarkerDragEnd}
                 title="Selected Location"
-                pinColor="#7C3AED"
+                pinColor="#166534"
               >
                 <View style={styles.markerContainer}>
                   <View style={styles.markerPin}>
@@ -294,7 +294,7 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
 
         {isLoading && (
           <View style={styles.loadingOverlay}>
-            <ActivityIndicator size="large" color="#7C3AED" />
+            <ActivityIndicator size="large" color="#166534" />
             <Text style={styles.loadingText}>Getting location...</Text>
           </View>
         )}
@@ -322,7 +322,7 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
             onPress={handleUseCurrentLocation}
             disabled={isLoading}
           >
-            <Navigation size={20} color="#7C3AED" />
+            <Navigation size={20} color="#166534" />
             <Text style={styles.currentLocationText}>Use Current Location</Text>
           </TouchableOpacity>
 
@@ -348,10 +348,10 @@ const styles = StyleSheet.create({
     paddingTop: Platform.OS === "android" ? 40 : 50,
     paddingBottom: 20,
     paddingHorizontal: 18,
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     borderBottomLeftRadius: 28,
     borderBottomRightRadius: 28,
-    shadowColor: '#7C3AED',
+    shadowColor: '#166534',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.25,
     shadowRadius: 16,
@@ -435,7 +435,7 @@ const styles = StyleSheet.create({
     color: '#111827',
   },
   searchButton: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: 8,
@@ -462,7 +462,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 3,
@@ -544,12 +544,12 @@ const styles = StyleSheet.create({
   },
   currentLocationText: {
     fontSize: 14,
-    color: '#7C3AED',
+    color: '#166534',
     fontWeight: '600',
   },
   confirmButton: {
     flex: 1,
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     padding: 12,
     borderRadius: 8,
     alignItems: 'center',

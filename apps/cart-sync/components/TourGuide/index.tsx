@@ -410,7 +410,7 @@ export const TourGuide: React.FC<TourGuideProps> = ({
                   onPress={handlePrevious}
                   style={styles.navButton}
                 >
-                  <ChevronLeft color="#7C3AED" size={20} />
+                  <ChevronLeft color="#166534" size={20} />
                   <Text style={styles.navButtonText}>Previous</Text>
                 </TouchableOpacity>
               )}
@@ -420,7 +420,7 @@ export const TourGuide: React.FC<TourGuideProps> = ({
                 activeOpacity={0.9}
               >
                 <LinearGradient
-                  colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
+                  colors={['#15803d', '#166534', '#14532d']}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                   style={styles.nextButton}

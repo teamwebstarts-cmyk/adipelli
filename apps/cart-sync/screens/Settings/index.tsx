@@ -45,7 +45,7 @@
 //       activeOpacity={0.7}>
 //       <View style={styles.itemLeft}>
 //         <View style={styles.iconContainer}>
-//           <IconComponent size={22} color="#7C3AED" strokeWidth={2} />
+//           <IconComponent size={22} color="#166534" strokeWidth={2} />
 //         </View>
 //         <View style={styles.itemTextContainer}>
 //           <Text style={styles.itemTitle}>{title}</Text>
@@ -62,7 +62,7 @@
 //     <View style={styles.settingsItem}>
 //       <View style={styles.itemLeft}>
 //         <View style={styles.iconContainer}>
-//           <IconComponent size={22} color="#7C3AED" strokeWidth={2} />
+//           <IconComponent size={22} color="#166534" strokeWidth={2} />
 //         </View>
 //         <View style={styles.itemTextContainer}>
 //           <Text style={styles.itemTitle}>{title}</Text>
@@ -72,7 +72,7 @@
 //       <Switch
 //         value={value}
 //         onValueChange={onValueChange}
-//         trackColor={{ false: '#E0E0E0', true: '#9D6CFF' }}
+//         trackColor={{ false: '#E0E0E0', true: '#15803d' }}
 //         thumbColor={value ? '#FFFFFF' : '#F4F4F4'}
 //         ios_backgroundColor="#E0E0E0"
 //       />
@@ -81,7 +81,7 @@
 
 //   return (
 //     <View style={styles.container}>
-//       <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+//       <StatusBar barStyle="light-content" backgroundColor="#166534" />
       
 //       {/* Header */}
 //       <View style={styles.header}>
@@ -911,7 +911,7 @@ const SettingsScreen = () => {
     >
       <View style={styles.itemLeft}>
         <View style={styles.iconContainer}>
-          <IconComponent size={isSmallScreen ? 20 : 22} color="#7C3AED" strokeWidth={2} />
+          <IconComponent size={isSmallScreen ? 20 : 22} color="#166534" strokeWidth={2} />
         </View>
         <View style={styles.itemTextContainer}>
           <Text style={styles.itemTitle}>{title}</Text>
@@ -934,7 +934,7 @@ const SettingsScreen = () => {
     <View style={styles.settingsItem}>
       <View style={styles.itemLeft}>
         <View style={styles.iconContainer}>
-          <IconComponent size={isSmallScreen ? 20 : 22} color="#7C3AED" strokeWidth={2} />
+          <IconComponent size={isSmallScreen ? 20 : 22} color="#166534" strokeWidth={2} />
         </View>
         <View style={styles.itemTextContainer}>
           <Text style={styles.itemTitle}>{title}</Text>
@@ -944,7 +944,7 @@ const SettingsScreen = () => {
       <Switch
         value={value}
         onValueChange={onValueChange}
-        trackColor={{ false: '#E5E7EB', true: '#8B5CF6' }}
+        trackColor={{ false: '#E5E7EB', true: '#15803d' }}
         thumbColor={value ? '#FFFFFF' : '#F9FAFB'}
         ios_backgroundColor="#E5E7EB"
       />
@@ -953,7 +953,7 @@ const SettingsScreen = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+      <StatusBar barStyle="light-content" backgroundColor="#166534" />
 
       {/* Header - Consistent with Dashboard/Inventory/Cart */}
       <View style={styles.header}>
@@ -1163,7 +1163,7 @@ const SettingsScreen = () => {
               </View>
               <View style={styles.changeEmailModalHeader}>
                 <View style={styles.changeEmailModalIconWrap}>
-                  <User size={28} color="#7C3AED" strokeWidth={2} />
+                  <User size={28} color="#166534" strokeWidth={2} />
                 </View>
                 <Text style={styles.changeEmailModalTitle}>Account</Text>
                 <Text style={styles.changeEmailModalSubtitle}>
@@ -1176,7 +1176,7 @@ const SettingsScreen = () => {
                 activeOpacity={0.7}
               >
                 <View style={styles.profileActionOptionIcon}>
-                  <Mail size={22} color="#7C3AED" strokeWidth={2} />
+                  <Mail size={22} color="#166534" strokeWidth={2} />
                 </View>
                 <View style={{ flex: 1, marginRight: 8 }}>
                   <Text style={styles.profileActionOptionTitle}>Change Email</Text>
@@ -1417,7 +1417,7 @@ const SettingsScreen = () => {
               </View>
               <View style={styles.changeEmailModalHeader}>
                 <View style={styles.changeEmailModalIconWrap}>
-                  <Mail size={28} color="#7C3AED" strokeWidth={2} />
+                  <Mail size={28} color="#166534" strokeWidth={2} />
                 </View>
                 <Text style={styles.changeEmailModalTitle}>
                   {changeEmailStep === 'email' ? 'Change Email' : 'Verify New Email'}
@@ -1550,7 +1550,7 @@ const SettingsScreen = () => {
             <View style={[styles.changeEmailModalInner, styles.changeEmailConfirmContent]}>
               <View style={styles.changeEmailModalHeader}>
                 <View style={styles.changeEmailModalIconWrap}>
-                  <Mail size={28} color="#7C3AED" strokeWidth={2} />
+                  <Mail size={28} color="#166534" strokeWidth={2} />
                 </View>
                 <Text style={styles.changeEmailModalTitle}>Update email?</Text>
                 <Text style={styles.changeEmailModalSubtitle}>

@@ -135,7 +135,7 @@ const Toast: React.FC<{
       case 'info':
         return { icon: 'ℹ', color: '#3B82F6', bg: '#DBEAFE' };
       default:
-        return { icon: 'ℹ', color: '#8B5CF6', bg: '#EDE9FE' };
+        return { icon: 'ℹ', color: '#15803d', bg: '#dcfce7' };
     }
   };
 
@@ -305,7 +305,7 @@ const Loading: React.FC<{
         style={styles.modalOverlay}
       >
         <Animated.View style={[styles.loadingContainer, { opacity: fadeAnim }]}>
-          <ActivityIndicator size="large" color="#8B5CF6" />
+          <ActivityIndicator size="large" color="#15803d" />
           {config.message && (
             <Text style={styles.loadingText}>{config.message}</Text>
           )}
@@ -512,7 +512,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   primaryButton: {
-    backgroundColor: '#8B5CF6',
+    backgroundColor: '#15803d',
   },
   dangerButton: {
     backgroundColor: '#EF4444',

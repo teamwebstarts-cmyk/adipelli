@@ -265,7 +265,7 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
                   // Special Floating Button for Middle Item
                   <View style={styles.floatingButtonWrapper}>
                     <LinearGradient
-                      colors={isActive ? ['#7C3AED', '#6D28D9'] : ['#8B5CF6', '#7C3AED']}
+                      colors={isActive ? ['#166534', '#14532d'] : ['#15803d', '#166534']}
                       style={styles.floatingButton}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 1 }}
@@ -289,7 +289,7 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
                     {isActive && (
                       <View style={styles.activeBackground}>
                         <LinearGradient
-                          colors={['rgba(124, 58, 237, 0.15)', 'rgba(109, 40, 217, 0.15)']}
+                          colors={['rgba(22, 101, 52, 0.15)', 'rgba(20, 83, 45, 0.15)']}
                           style={styles.activeBackgroundGradient}
                           start={{ x: 0, y: 0 }}
                           end={{ x: 1, y: 1 }}
@@ -301,7 +301,7 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
                       <Ionicons
                         name={(isActive ? item.icon : item.iconOutline) as any}
                         size={24}
-                        color={isActive ? '#7C3AED' : '#9CA3AF'}
+                        color={isActive ? '#166534' : '#9CA3AF'}
                       />
                       {item.badge && !isMiddle && (
                         <LinearGradient

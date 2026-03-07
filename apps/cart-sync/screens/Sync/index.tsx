@@ -80,7 +80,7 @@ const OfflineSyncScreen: React.FC = () => {
       case 'completed':
         return <Ionicons name="checkmark-circle" size={24} color="#10B981" />;
       case 'syncing':
-        return <Ionicons name="sync" size={24} color="#7C3AED" />;
+        return <Ionicons name="sync" size={24} color="#166534" />;
       case 'error':
         return <Ionicons name="alert-circle" size={24} color="#EF4444" />;
       default:
@@ -103,8 +103,8 @@ const OfflineSyncScreen: React.FC = () => {
           <RefreshControl 
             refreshing={isRefreshing} 
             onRefresh={onRefresh} 
-            colors={['#7C3AED']}
-            tintColor="#7C3AED"
+            colors={['#166534']}
+            tintColor="#166534"
           />
         }
       >
@@ -174,7 +174,7 @@ const OfflineSyncScreen: React.FC = () => {
                 onPress={handleGoOffline}
                 disabled={isSyncing}
               >
-                <Ionicons name="cloud-offline-outline" size={20} color="#7C3AED" />
+                <Ionicons name="cloud-offline-outline" size={20} color="#166534" />
                 <Text style={styles.outlineButtonText}>Go Offline</Text>
               </TouchableOpacity>
               
@@ -192,7 +192,7 @@ const OfflineSyncScreen: React.FC = () => {
 
         {/* Info Section */}
         <View style={styles.infoCard}>
-          <Ionicons name="information-circle-outline" size={24} color="#7C3AED" />
+          <Ionicons name="information-circle-outline" size={24} color="#166534" />
           <View style={styles.infoText}>
             <Text style={styles.infoTitle}>About Offline Mode</Text>
             <Text style={styles.infoDescription}>

@@ -178,7 +178,7 @@ const SessionConflictDialog: React.FC<SessionConflictDialogProps> = ({
           {deviceInfo && (
             <View style={styles.deviceCard}>
               <View style={styles.deviceIconContainer}>
-                <Ionicons name="phone-portrait-outline" size={24} color="#8B5CF6" />
+                <Ionicons name="phone-portrait-outline" size={24} color="#15803d" />
               </View>
               <View style={styles.deviceInfo}>
                 <Text style={styles.deviceName}>{deviceInfo.deviceName}</Text>
@@ -207,7 +207,7 @@ const SessionConflictDialog: React.FC<SessionConflictDialogProps> = ({
               disabled={isLoading}
             >
               <LinearGradient
-                colors={['#8B5CF6', '#7C3AED']}
+                colors={['#15803d', '#166534']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.primaryButtonGradient}
@@ -293,7 +293,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#EDE9FE',
+    backgroundColor: '#dcfce7',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,

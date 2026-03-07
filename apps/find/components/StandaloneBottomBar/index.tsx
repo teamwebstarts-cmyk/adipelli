@@ -288,7 +288,7 @@ const StandaloneBottomBar = () => {
                     {isActive && (
                       <View style={styles.activeBackground}>
                         <LinearGradient
-                          colors={['rgba(124, 58, 237, 0.15)', 'rgba(109, 40, 217, 0.15)']}
+                          colors={['rgba(22, 101, 52, 0.15)', 'rgba(21, 128, 61, 0.15)']}
                           style={styles.activeBackgroundGradient}
                           start={{ x: 0, y: 0 }}
                           end={{ x: 1, y: 1 }}

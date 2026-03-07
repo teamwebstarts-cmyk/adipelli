@@ -51,6 +51,7 @@ export default function SearchScreen() {
 
     const [query, setQuery] = useState("");
     const [loading, setLoading] = useState(false);
+    const [initialLoading, setInitialLoading] = useState(true);
     const [history, setHistory] = useState<any[]>([]);
     const [user, setUser] = useState<any>(null);
 
@@ -192,6 +193,8 @@ export default function SearchScreen() {
             }
         } catch (e) {
             console.log("Error loading history", e);
+        } finally {
+            setInitialLoading(false);
         }
     };
 
@@ -317,16 +320,19 @@ export default function SearchScreen() {
 
     const renderHistory = () => {
         if (history.length === 0) {
+            if (initialLoading) {
+                return null;
+            }
             return (
                 <View style={styles.emptyState}>
                     <View style={styles.emptyIconContainer}>
                         <View style={styles.emptyIconCircle}>
-                            <Clock size={32} color="#166534" strokeWidth={1.5} />
+                            <Clock size={36} color="#166534" strokeWidth={1.5} />
                         </View>
                     </View>
                     <Text style={styles.emptyTitle}>No recent searches</Text>
                     <Text style={styles.emptyText}>
-                        Start searching to see your recent searches here
+                        Your search history will appear here. Start exploring to find products and stores nearby!
                     </Text>
                 </View>
             );
@@ -336,12 +342,18 @@ export default function SearchScreen() {
             <View style={styles.section}>
                 <View style={styles.sectionHeader}>
                     <View style={styles.sectionTitleContainer}>
-                        <Clock size={16} color="#166534" />
-                        <Text style={styles.sectionTitle}>Recent Searches</Text>
+                        <View style={styles.iconBadge}>
+                            <Clock size={18} color="#166534" strokeWidth={2} />
+                        </View>
+                        <View>
+                            <Text style={styles.sectionTitle}>Recent Searches</Text>
+                            <Text style={styles.sectionSubtitle}>{history.length} item{history.length !== 1 ? 's' : ''}</Text>
+                        </View>
                     </View>
                     <TouchableOpacity
                         onPress={handleClearHistory}
                         style={styles.clearAllButton}
+                        activeOpacity={0.7}
                     >
                         <Text style={styles.clearAllText}>Clear All</Text>
                     </TouchableOpacity>
@@ -364,19 +376,22 @@ export default function SearchScreen() {
                     const isEmojiOrText = isProduct && finalImageUrl && !isValidImageUrl;
 
                     let Icon = Clock;
-                    let iconBg = "#F1F5F9";
+                    let iconBg = "#F8FAFC";
                     let iconColor = "#94A3B8";
+                    let iconBorder = "#E2E8F0";
                     let typeLabel = "Search";
 
                     if (isProduct) {
                         Icon = Package;
-                        iconBg = "#E0F2FE"; // Light Blue
-                        iconColor = "#0EA5E9"; // Blue
+                        iconBg = "#EFF6FF";
+                        iconColor = "#0EA5E9";
+                        iconBorder = "#BFDBFE";
                         typeLabel = "Product";
                     } else if (isStation) {
                         Icon = Store;
-                        iconBg = "#dcfce7"; // Light Purple
-                        iconColor = "#166534"; // Purple
+                        iconBg = "#ECFDF5";
+                        iconColor = "#166534";
+                        iconBorder = "#A7F3D0";
                         typeLabel = "Store";
                     }
 
@@ -385,7 +400,7 @@ export default function SearchScreen() {
                             <TouchableOpacity
                                 style={styles.historyRow}
                                 onPress={() => handleSelectHistory(item)}
-                                activeOpacity={0.7}
+                                activeOpacity={0.6}
                             >
                                 {isValidImageUrl ? (
                                     <View style={styles.historyProductImageContainer}>
@@ -400,22 +415,23 @@ export default function SearchScreen() {
                                         <Text style={styles.productEmoji}>{finalImageUrl}</Text>
                                     </View>
                                 ) : (
-                                    <View style={[styles.iconBox, { backgroundColor: iconBg }]}>
-                                        <Icon size={20} color={iconColor} strokeWidth={2} />
+                                    <View style={[styles.iconBox, { backgroundColor: iconBg, borderWidth: 1, borderColor: iconBorder }]}>
+                                        <Icon size={22} color={iconColor} strokeWidth={2} />
                                     </View>
                                 )}
                                 <View style={styles.rowContent}>
                                     <Text style={styles.rowTitle} numberOfLines={1}>
                                         {item.term || item}
                                     </Text>
-                                    {/* Meta Row: Type Label + Availability */}
                                     <View style={styles.historyMeta}>
-                                        <View style={[styles.typePill, { backgroundColor: iconBg }]}>
+                                        <View style={[styles.typePill, { backgroundColor: iconBg, borderWidth: 1, borderColor: iconBorder }]}>
                                             <Text style={[styles.typePillText, { color: iconColor }]}>{typeLabel}</Text>
                                         </View>
-                                        {/* Availability Status: Only for Products */}
                                         {isProduct && (
-                                            <View style={styles.availabilityBadge}>
+                                            <View style={[
+                                                styles.availabilityBadge,
+                                                { backgroundColor: item.status === 'unavailable' ? '#FEF2F2' : '#ECFDF5' }
+                                            ]}>
                                                 <View style={[
                                                     styles.availabilityDot,
                                                     item.status === 'unavailable' ? styles.availabilityDotUnavailable : styles.availabilityDotAvailable
@@ -432,16 +448,15 @@ export default function SearchScreen() {
                                         )}
                                     </View>
                                 </View>
-                                <ArrowUpLeft size={18} color="#CBD5E1" />
+                                <ArrowUpLeft size={18} color="#CBD5E1" style={{ marginRight: 4 }} />
                             </TouchableOpacity>
 
-                            {/* Remove Button - Same Row */}
                             <TouchableOpacity
                                 style={styles.removeButton}
                                 onPress={() => handleRemoveHistoryItem(itemId)}
-                                activeOpacity={0.7}
+                                activeOpacity={0.6}
                             >
-                                <X size={18} color="#94A3B8" />
+                                <X size={16} color="#94A3B8" />
                             </TouchableOpacity>
                         </View>
                     );
@@ -457,8 +472,13 @@ export default function SearchScreen() {
             <View style={styles.section}>
                 <View style={styles.sectionHeader}>
                     <View style={styles.sectionTitleContainer}>
-                        <Package size={16} color="#0EA5E9" />
-                        <Text style={[styles.sectionTitle, { color: '#0EA5E9' }]}>Products</Text>
+                        <View style={[styles.iconBadge, { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' }]}>
+                            <Package size={18} color="#0EA5E9" strokeWidth={2} />
+                        </View>
+                        <View>
+                            <Text style={[styles.sectionTitle, { color: '#0369A1' }]}>Products</Text>
+                            <Text style={styles.sectionSubtitle}>{displayedProducts.length} result{displayedProducts.length !== 1 ? 's' : ''}</Text>
+                        </View>
                     </View>
                 </View>
                 {displayedProducts.map((p, i) => {
@@ -467,28 +487,23 @@ export default function SearchScreen() {
                     if (rawImg && typeof rawImg === 'object' && rawImg.url) {
                         rawImg = rawImg.url;
                     } else if (rawImg && typeof rawImg === 'object') {
-                        // final fallback if it's an object but no .url (unlikely but safe)
                         rawImg = null;
                     }
 
-                    // If image is already a full URL (signed URL from backend), use it directly
-                    // Otherwise, resolve it using resolveImageUrl
                     let finalImgUrl: string | null = null;
                     if (rawImg && typeof rawImg === 'string') {
                         if (rawImg.startsWith('http') || rawImg.startsWith('file')) {
-                            finalImgUrl = rawImg; // Already a full URL (signed)
+                            finalImgUrl = rawImg;
                         } else {
                             finalImgUrl = resolveImageUrl(rawImg) || rawImg;
                         }
                     }
 
-                    // Check if finalImgUrl is actually a valid URL (not a short emoji string)
                     const isValidImageUrl = finalImgUrl && (finalImgUrl.startsWith('http') || finalImgUrl.startsWith('file'));
                     const isEmojiOrText = finalImgUrl && !isValidImageUrl;
 
                     const displayName = [p.brand, p.name, p.variant].filter(Boolean).join(" ");
 
-                    // Check if stock information is available (might come from API even if not in type)
                     const productAny = p as any;
                     const hasStockInfo = productAny.quantity !== undefined || productAny.status !== undefined || productAny.inStock !== undefined;
                     let stockInfo = null;
@@ -503,7 +518,7 @@ export default function SearchScreen() {
                             key={p.id || i}
                             style={styles.resultCard}
                             onPress={() => handleSelectProduct(p)}
-                            activeOpacity={0.7}
+                            activeOpacity={0.6}
                         >
                             {isValidImageUrl ? (
                                 <View style={styles.productImageContainer}>
@@ -519,7 +534,7 @@ export default function SearchScreen() {
                                 </View>
                             ) : (
                                 <View style={styles.productImagePlaceholder}>
-                                    <Package size={22} color="#0EA5E9" strokeWidth={2} />
+                                    <Package size={24} color="#0EA5E9" strokeWidth={2} />
                                 </View>
                             )}
                             <View style={styles.rowContent}>
@@ -530,7 +545,7 @@ export default function SearchScreen() {
                                             <Text style={styles.categoryText}>{p.category || "Product"}</Text>
                                         </View>
                                         {stockInfo && (
-                                            <View style={[styles.stockBadgeInline, { backgroundColor: stockInfo.bgColor, marginLeft: 8 }]}>
+                                            <View style={[styles.stockBadgeInline, { backgroundColor: stockInfo.bgColor }]}>
                                                 <View style={[styles.stockDotInline, { backgroundColor: stockInfo.color }]} />
                                                 <Text style={[styles.stockTextInline, { color: stockInfo.color }]}>
                                                     {stockInfo.label}
@@ -544,7 +559,7 @@ export default function SearchScreen() {
                         </TouchableOpacity>
                     );
                 })}
-            </View >
+            </View>
         );
     };
 
@@ -555,12 +570,16 @@ export default function SearchScreen() {
             <View style={[styles.section, styles.lastSection]}>
                 <View style={styles.sectionHeader}>
                     <View style={styles.sectionTitleContainer}>
-                        <Store size={16} color="#166534" />
-                        <Text style={[styles.sectionTitle, { color: '#166534' }]}>Stores</Text>
+                        <View style={styles.iconBadge}>
+                            <Store size={18} color="#166534" strokeWidth={2} />
+                        </View>
+                        <View>
+                            <Text style={[styles.sectionTitle, { color: '#166534' }]}>Stores</Text>
+                            <Text style={styles.sectionSubtitle}>{displayedStations.length} result{displayedStations.length !== 1 ? 's' : ''}</Text>
+                        </View>
                     </View>
                 </View>
                 {displayedStations.map((s, i) => {
-                    // Normalize image logic
                     let rawImg = (s as any).image || (s as any).imageUrl || (s as any).photos?.[0];
                     if (rawImg && typeof rawImg === 'object' && rawImg.url) {
                         rawImg = rawImg.url;
@@ -568,7 +587,6 @@ export default function SearchScreen() {
                         rawImg = null;
                     }
                     const finalImgUrl = resolveImageUrl(rawImg);
-                    // Check if finalImgUrl is actually a valid URL (not a short emoji string)
                     const isValidImageUrl = finalImgUrl && (finalImgUrl.startsWith('http') || finalImgUrl.startsWith('file'));
 
                     return (
@@ -576,7 +594,7 @@ export default function SearchScreen() {
                             key={s.id || i}
                             style={styles.resultCard}
                             onPress={() => handleSelectStation(s)}
-                            activeOpacity={0.7}
+                            activeOpacity={0.6}
                         >
                             <View style={[styles.storeIconBox, isValidImageUrl && { padding: 0, overflow: 'hidden' }]}>
                                 {isValidImageUrl ? (
@@ -585,13 +603,12 @@ export default function SearchScreen() {
                                         style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
                                     />
                                 ) : (
-                                    <Store size={22} color="#166534" strokeWidth={2} />
+                                    <Store size={24} color="#166534" strokeWidth={2} />
                                 )}
                             </View>
                             <View style={styles.rowContent}>
-                                <Text style={styles.rowTitle}>{s.name}</Text>
+                                <Text style={styles.rowTitle} numberOfLines={1}>{s.name}</Text>
                                 <View style={styles.rowMeta}>
-                                    {/* Safe check for rating to avoid rendering number 0 outside Text */}
                                     {!!s.rating && (
                                         <View style={styles.ratingBadge}>
                                             <Star size={12} color="#F59E0B" fill="#F59E0B" />
@@ -604,10 +621,12 @@ export default function SearchScreen() {
                                             <Text style={styles.distanceText}>{s.distance}</Text>
                                         </View>
                                     )}
-                                    <Text style={styles.rowSubtitle} numberOfLines={1}>
-                                        {s.address || s.location || "Nearby"}
-                                    </Text>
                                 </View>
+                                {(s.address || s.location) && (
+                                    <Text style={[styles.rowSubtitle, { marginTop: 4 }]} numberOfLines={1}>
+                                        {s.address || s.location}
+                                    </Text>
+                                )}
                             </View>
                             <ArrowUpLeft size={18} color="#CBD5E1" />
                         </TouchableOpacity>
@@ -620,100 +639,73 @@ export default function SearchScreen() {
     const renderPopularStores = () => {
         if (displayedPopularStores.length === 0) return null;
         return (
-            <View style={[styles.horizontalSection, { marginTop: 24 }]}>
-                <View style={styles.horizontalSectionHeader}>
+            <View style={[styles.section, { marginTop: 20 }]}>
+                <View style={styles.sectionHeader}>
                     <View style={styles.sectionTitleContainer}>
                         <View style={styles.iconBadge}>
                             <Store size={18} color="#166534" strokeWidth={2.5} />
                         </View>
                         <View>
                             <Text style={[styles.sectionTitle, { color: '#1E293B' }]}>Popular Nearby</Text>
-                            <Text style={styles.sectionSubtitle}>Top rated stores</Text>
+                            <Text style={styles.sectionSubtitle}>Top rated stores in your area</Text>
                         </View>
                     </View>
                 </View>
-                <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.horizontalScrollContent}
-                    decelerationRate="fast"
-                    snapToInterval={152}
-                    snapToAlignment="start"
-                >
-                    {displayedPopularStores.map((s, i) => {
-                        // Normalize image logic
-                        let rawImg = (s as any).photos?.[0] || (s as any).image || (s as any).imageUrl;
-                        if (rawImg && typeof rawImg === 'object' && rawImg.url) {
-                            rawImg = rawImg.url;
-                        } else if (rawImg && typeof rawImg === 'object') {
-                            rawImg = null;
-                        }
-                        const finalImgUrl = resolveImageUrl(rawImg);
-                        const hasValidImage = finalImgUrl && typeof finalImgUrl === 'string' && (finalImgUrl.startsWith('http') || finalImgUrl.startsWith('file'));
-                        const rating = (s as any).rating?.avg || 0;
-                        const reviewCount = (s as any).rating?.count || 0;
-                        // Use same distance field as Dashboard for consistency
-                        const distance = (s as any).distance || (s as any)._distanceText || '';
+                {displayedPopularStores.map((s, i) => {
+                    let rawImg = (s as any).photos?.[0] || (s as any).image || (s as any).imageUrl;
+                    if (rawImg && typeof rawImg === 'object' && rawImg.url) {
+                        rawImg = rawImg.url;
+                    } else if (rawImg && typeof rawImg === 'object') {
+                        rawImg = null;
+                    }
+                    const finalImgUrl = resolveImageUrl(rawImg);
+                    const hasValidImage = finalImgUrl && typeof finalImgUrl === 'string' && (finalImgUrl.startsWith('http') || finalImgUrl.startsWith('file'));
+                    const rating = (s as any).rating?.avg || 0;
+                    const distance = (s as any).distance || (s as any)._distanceText || '';
 
-                        return (
-                            <TouchableOpacity
-                                key={s._id || i}
-                                style={styles.popularStoreCard}
-                                onPress={() => handleSelectStation({ ...s, id: s._id })}
-                                activeOpacity={0.8}
-                            >
-                                <View style={styles.storeImageContainer}>
-                                    <View style={styles.storeCardImagePlaceholder}>
-                                        <LinearGradient
-                                            colors={["#166534", "#166534", "#14532d"]}
-                                            start={{ x: 0, y: 0 }}
-                                            end={{ x: 1, y: 1 }}
-                                            style={styles.storeCardGradient}
-                                        >
-                                            <View style={styles.storeIconWrapper}>
-                                                <Store size={28} color="#FFFFFF" strokeWidth={2.5} />
-                                            </View>
-                                        </LinearGradient>
-                                    </View>
-                                    {hasValidImage && (
-                                        <Image
-                                            source={{ uri: finalImgUrl }}
-                                            style={styles.storeCardImage}
-                                            resizeMode="cover"
-                                        />
-                                    )}
+                    return (
+                        <TouchableOpacity
+                            key={s._id || i}
+                            style={styles.resultCard}
+                            onPress={() => handleSelectStation({ ...s, id: s._id })}
+                            activeOpacity={0.6}
+                        >
+                            <View style={[styles.storeIconBox, hasValidImage && { padding: 0, overflow: 'hidden' }]}>
+                                {hasValidImage ? (
+                                    <Image
+                                        source={{ uri: finalImgUrl }}
+                                        style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
+                                    />
+                                ) : (
+                                    <Store size={24} color="#166534" strokeWidth={2} />
+                                )}
+                            </View>
+                            <View style={styles.rowContent}>
+                                <Text style={styles.rowTitle} numberOfLines={1}>{s.name}</Text>
+                                <View style={styles.rowMeta}>
                                     {rating > 0 && (
-                                        <View style={styles.storeRatingBadge}>
-                                            <Star size={11} color="#F59E0B" fill="#F59E0B" />
-                                            <Text style={styles.storeRatingText}>{rating.toFixed(1)}</Text>
+                                        <View style={styles.ratingBadge}>
+                                            <Star size={12} color="#F59E0B" fill="#F59E0B" />
+                                            <Text style={styles.ratingText}>{rating.toFixed(1)}</Text>
+                                        </View>
+                                    )}
+                                    {distance && (
+                                        <View style={styles.distanceBadge}>
+                                            <MapPin size={12} color="#64748B" />
+                                            <Text style={styles.distanceText}>{distance}</Text>
+                                        </View>
+                                    )}
+                                    {s.category && (
+                                        <View style={styles.categoryBadge}>
+                                            <Text style={styles.categoryText}>{s.category}</Text>
                                         </View>
                                     )}
                                 </View>
-                                <View style={styles.storeCardContent}>
-                                    <Text style={styles.storeCardTitle} numberOfLines={1}>{s.name}</Text>
-                                    <View style={styles.storeCardMeta}>
-                                        {s.category && (
-                                            <View style={styles.storeCategoryBadge}>
-                                                <Text style={styles.storeCategoryText}>{s.category}</Text>
-                                            </View>
-                                        )}
-                                        {distance && (
-                                            <View style={styles.storeDistanceBadge}>
-                                                <MapPin size={10} color="#64748B" />
-                                                <Text style={styles.storeDistanceText}>{distance}</Text>
-                                            </View>
-                                        )}
-                                    </View>
-                                    {reviewCount > 0 && (
-                                        <View style={styles.storeReviewRow}>
-                                            <Text style={styles.storeReviewText}>{reviewCount} reviews</Text>
-                                        </View>
-                                    )}
-                                </View>
-                            </TouchableOpacity>
-                        );
-                    })}
-                </ScrollView>
+                            </View>
+                            <ArrowUpLeft size={18} color="#CBD5E1" />
+                        </TouchableOpacity>
+                    );
+                })}
             </View>
         );
     };
@@ -721,106 +713,84 @@ export default function SearchScreen() {
     const renderPopularProducts = () => {
         if (displayedPopularProducts.length === 0) return null;
         return (
-            <View style={styles.horizontalSection}>
-                <View style={styles.horizontalSectionHeader}>
+            <View style={styles.section}>
+                <View style={styles.sectionHeader}>
                     <View style={styles.sectionTitleContainer}>
-                        <View style={styles.iconBadge}>
-                            <Package size={16} color="#166534" strokeWidth={2.5} />
+                        <View style={[styles.iconBadge, { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' }]}>
+                            <Package size={18} color="#0EA5E9" strokeWidth={2.5} />
                         </View>
                         <View>
                             <Text style={[styles.sectionTitle, { color: '#1E293B' }]}>Trending Products</Text>
-                            <Text style={styles.sectionSubtitle}>Hot picks nearby</Text>
+                            <Text style={styles.sectionSubtitle}>Hot picks in your area</Text>
                         </View>
                     </View>
                 </View>
-                <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.horizontalScrollContent}
-                    decelerationRate="fast"
-                    snapToInterval={132}
-                    snapToAlignment="start"
-                >
-                    {displayedPopularProducts.map((p, i) => {
-                        // Normalize image logic
-                        let rawImg = p.image || (p.images && p.images.length > 0 ? p.images[0] : null);
-                        if (rawImg && typeof rawImg === 'object' && rawImg.url) {
-                            rawImg = rawImg.url;
-                        } else if (rawImg && typeof rawImg === 'object') {
-                            rawImg = null;
+                {displayedPopularProducts.map((p, i) => {
+                    let rawImg = p.image || (p.images && p.images.length > 0 ? p.images[0] : null);
+                    if (rawImg && typeof rawImg === 'object' && rawImg.url) {
+                        rawImg = rawImg.url;
+                    } else if (rawImg && typeof rawImg === 'object') {
+                        rawImg = null;
+                    }
+
+                    let finalImgUrl: string | null = null;
+                    if (rawImg && typeof rawImg === 'string') {
+                        if (rawImg.startsWith('http') || rawImg.startsWith('file')) {
+                            finalImgUrl = rawImg;
+                        } else {
+                            finalImgUrl = resolveImageUrl(rawImg) || rawImg;
                         }
+                    }
 
-                        // If image is already a full URL (signed URL from backend), use it directly
-                        // Otherwise, resolve it using resolveImageUrl
-                        let finalImgUrl: string | null = null;
-                        if (rawImg && typeof rawImg === 'string') {
-                            if (rawImg.startsWith('http') || rawImg.startsWith('file')) {
-                                finalImgUrl = rawImg; // Already a full URL (signed)
-                            } else {
-                                finalImgUrl = resolveImageUrl(rawImg) || rawImg;
-                            }
-                        }
+                    const isValidImageUrl = finalImgUrl && (finalImgUrl.startsWith('http') || finalImgUrl.startsWith('file'));
+                    const isEmojiOrText = finalImgUrl && !isValidImageUrl;
 
-                        // Check if finalImgUrl is actually a valid URL (not a short emoji string)
-                        const isValidImageUrl = finalImgUrl && (finalImgUrl.startsWith('http') || finalImgUrl.startsWith('file'));
-                        const isEmojiOrText = finalImgUrl && !isValidImageUrl;
+                    const displayName = [p.brand, p.name, p.variant].filter(Boolean).join(" ") || p.name;
 
-                        const displayName = [p.brand, p.name, p.variant].filter(Boolean).join(" ") || p.name;
-
-                        return (
-                            <TouchableOpacity
-                                key={p._id || i}
-                                style={styles.trendingProductCard}
-                                onPress={() => handleSelectProduct({ ...p, id: p._id })}
-                                activeOpacity={0.8}
-                            >
-                                <View style={styles.productImageWrapper}>
-                                    <View style={styles.productImageBackground}>
-                                        {isValidImageUrl ? (
-                                            <Image
-                                                source={{ uri: finalImgUrl! }}
-                                                style={styles.trendingProductImage}
-                                                resizeMode="contain"
-                                            />
-                                        ) : isEmojiOrText ? (
-                                            <Text style={styles.productEmoji}>{finalImgUrl}</Text>
-                                        ) : (
-                                            <LinearGradient
-                                                colors={["#E0F2FE", "#BAE6FD"]}
-                                                start={{ x: 0, y: 0 }}
-                                                end={{ x: 1, y: 1 }}
-                                                style={styles.trendingProductPlaceholder}
-                                            >
-                                                <View style={styles.productIconWrapper}>
-                                                    <Package size={24} color="#0EA5E9" strokeWidth={2} />
-                                                </View>
-                                            </LinearGradient>
-                                        )}
-                                    </View>
+                    return (
+                        <TouchableOpacity
+                            key={p._id || i}
+                            style={styles.resultCard}
+                            onPress={() => handleSelectProduct({ ...p, id: p._id })}
+                            activeOpacity={0.6}
+                        >
+                            {isValidImageUrl ? (
+                                <View style={styles.productImageContainer}>
+                                    <Image
+                                        source={{ uri: finalImgUrl! }}
+                                        style={styles.productImage}
+                                        resizeMode="contain"
+                                    />
+                                </View>
+                            ) : isEmojiOrText ? (
+                                <View style={styles.productImageContainer}>
+                                    <Text style={styles.productEmoji}>{finalImgUrl}</Text>
+                                </View>
+                            ) : (
+                                <View style={styles.productImagePlaceholder}>
+                                    <Package size={24} color="#0EA5E9" strokeWidth={2} />
+                                </View>
+                            )}
+                            <View style={styles.rowContent}>
+                                <Text style={styles.rowTitle} numberOfLines={2}>{displayName}</Text>
+                                <View style={styles.rowMeta}>
                                     {i < 3 && (
-                                        <View style={styles.trendingBadge}>
-                                            <LinearGradient
-                                                colors={["#166534", "#14532d"]}
-                                                style={styles.trendingBadgeGradient}
-                                            >
-                                                <Text style={styles.trendingBadgeText}>#{i + 1}</Text>
-                                            </LinearGradient>
+                                        <View style={[styles.categoryBadge, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}>
+                                            <Text style={[styles.categoryText, { color: '#166534' }]}>#{i + 1} Trending</Text>
                                         </View>
                                     )}
-                                </View>
-                                <View style={styles.productCardContent}>
-                                    <Text style={styles.productCardTitle} numberOfLines={2}>{displayName}</Text>
                                     {p.category && (
-                                        <View style={styles.productCategoryTag}>
-                                            <Text style={styles.productCategoryTagText}>{p.category}</Text>
+                                        <View style={[styles.categoryBadge, { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' }]}>
+                                            <Text style={[styles.categoryText, { color: '#B45309' }]}>{p.category}</Text>
                                         </View>
                                     )}
                                 </View>
-                            </TouchableOpacity>
-                        );
-                    })}
-                </ScrollView>
-            </View >
+                            </View>
+                            <ArrowUpLeft size={18} color="#CBD5E1" />
+                        </TouchableOpacity>
+                    );
+                })}
+            </View>
         );
     };
 
@@ -891,16 +861,18 @@ export default function SearchScreen() {
                     keyboardShouldPersistTaps="handled"
                     showsVerticalScrollIndicator={false}
                 >
-                    {/* Loading */}
-                    {loading && (
+                    {(loading || (initialLoading && !isTyping)) && (
                         <View style={styles.loadingContainer}>
-                            <ActivityIndicator size="large" color="#166534" />
-                            <Text style={styles.loadingText}>Searching...</Text>
+                            <View style={[styles.emptyIconCircle, { width: 70, height: 70, borderRadius: 35 }]}>
+                                <ActivityIndicator size="large" color="#166534" />
+                            </View>
+                            <Text style={styles.loadingText}>
+                                {loading ? "Searching nearby..." : "Loading..."}
+                            </Text>
                         </View>
                     )}
 
-
-                    {!loading && !isTyping && (
+                    {!loading && !initialLoading && !isTyping && (
                         <>
                             {renderPopularStores()}
                             {renderPopularProducts()}
@@ -916,13 +888,13 @@ export default function SearchScreen() {
                             {!hasResults && (
                                 <View style={styles.emptyState}>
                                     <View style={styles.emptyIconContainer}>
-                                        <View style={styles.emptyIconCircle}>
-                                            <SearchX size={40} color="#166534" strokeWidth={1.5} />
+                                        <View style={[styles.emptyIconCircle, { backgroundColor: '#FEF2F2', borderColor: '#FECACA' }]}>
+                                            <SearchX size={40} color="#DC2626" strokeWidth={1.5} />
                                         </View>
                                     </View>
-                                    <Text style={styles.emptyTitle}>No matches found</Text>
+                                    <Text style={styles.emptyTitle}>No results found</Text>
                                     <Text style={styles.emptyText}>
-                                        We couldn't find any stores or products matching "{query}". Try different keywords or check your spelling.
+                                        We couldn't find anything matching "{query}". Try different keywords or check your spelling.
                                     </Text>
                                 </View>
                             )}

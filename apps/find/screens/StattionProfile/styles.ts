@@ -446,7 +446,7 @@ export const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 24,
     borderWidth: 1,
-    borderColor: '#EDE9FE',
+    borderColor: '#D1FAE5',
     ...Platform.select({
       ios: { shadowColor: '#166534', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.15, shadowRadius: 20 },
       android: { elevation: 8 },
@@ -468,10 +468,10 @@ export const styles = StyleSheet.create({
     borderBottomColor: '#E2E8F0',
   },
   hoursDropdownRowCurrent: {
-    backgroundColor: '#F5F3FF',
+    backgroundColor: '#ECFDF5',
     marginHorizontal: -24,
     paddingHorizontal: 24,
-    borderBottomColor: '#EDE9FE',
+    borderBottomColor: '#D1FAE5',
     borderLeftWidth: 3,
     borderLeftColor: '#166534',
   },

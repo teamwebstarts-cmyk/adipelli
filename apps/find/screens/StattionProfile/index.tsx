@@ -1113,7 +1113,7 @@ const StationProfile: React.FC = () => {
         {/* Hero: normal flow (no absolute) so content below is visible */}
         <View style={styles.skeletonHeroBlock}>
           <LinearGradient
-            colors={['#F5F3FF', '#EDE9FE', '#E9D5FF']}
+            colors={['#ECFDF5', '#DCFCE7', '#BBF7D0']}
             style={StyleSheet.absoluteFillObject}
             start={{ x: 0.5, y: 0 }}
             end={{ x: 0.5, y: 1 }}
@@ -1179,12 +1179,12 @@ const StationProfile: React.FC = () => {
         {[1, 2, 3, 4, 5, 6].map((i) => (
           <View key={i} style={[styles.skeletonProductCardOuter, { width: CARD_WIDTH, marginBottom: 20 }]}>
             <View style={styles.skeletonProductImage}>
-              <LinearGradient
-                colors={['#F5F3FF', '#EDE9FE']}
-                style={StyleSheet.absoluteFillObject}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-              />
+                              <LinearGradient
+                                colors={['#ECFDF5', '#DCFCE7']}
+                                style={StyleSheet.absoluteFillObject}
+                                start={{ x: 0, y: 0 }}
+                                end={{ x: 1, y: 1 }}
+                              />
               <View style={{ position: 'absolute', top: '50%', left: '50%', marginTop: -20, marginLeft: -20, opacity: 0.6 }}>
                 <Package size={40} color="#166534" strokeWidth={1.5} />
               </View>
@@ -1343,11 +1343,11 @@ const StationProfile: React.FC = () => {
               <View style={styles.emptyIconBg}>
                 <View style={styles.emptyIconGlow} />
                 <LinearGradient
-                  colors={['#F5F3FF', '#EDE9FE', '#DDD6FE']}
-                  style={StyleSheet.absoluteFillObject}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                />
+                                  colors={['#ECFDF5', '#DCFCE7', '#BBF7D0']}
+                                  style={StyleSheet.absoluteFillObject}
+                                  start={{ x: 0, y: 0 }}
+                                  end={{ x: 1, y: 1 }}
+                                />
                 <View style={styles.emptyIconInner}>
                   <Package size={44} color="#166534" strokeWidth={2} />
                 </View>

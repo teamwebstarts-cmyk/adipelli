@@ -13,6 +13,7 @@ import {
   Platform,
   Animated,
   DeviceEventEmitter,
+  ActivityIndicator,
 } from 'react-native';
 import {
   ArrowLeft,
@@ -539,7 +540,17 @@ const RewardsScreen = () => {
           />
         }
       >
-        {selectedTab === 'available' ? (
+        {loading ? (
+          <View style={styles.emptyState}>
+            <View style={styles.emptyIconBg}>
+              <ActivityIndicator size="large" color="#166534" />
+            </View>
+            <Text style={styles.emptyTitle}>Loading...</Text>
+            <Text style={styles.emptySubtitle}>
+              Fetching your rewards and offers
+            </Text>
+          </View>
+        ) : selectedTab === 'available' ? (
           availableCoupons.length === 0 ? (
             <View style={styles.emptyState}>
               <View style={styles.emptyIconBg}>

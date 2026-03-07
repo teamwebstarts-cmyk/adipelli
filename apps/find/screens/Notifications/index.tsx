@@ -103,7 +103,6 @@ const NotificationsScreen = () => {
         setIsRefreshing(false);
         return;
       }
-      if (!isRefresh) setIsLoading(true);
 
       const list = await notificationService.find({ userId: user._id, channel: 'inapp' });
       const items: NotificationItem[] = (list || []).map((n) => {
@@ -141,8 +140,10 @@ const NotificationsScreen = () => {
     useCallback(() => {
       if (!hasLoadedRef.current) {
         hasLoadedRef.current = true;
+        setIsLoading(true);
         fetchNotifications();
       } else {
+        setIsRefreshing(true);
         fetchNotifications(true);
       }
     }, [fetchNotifications])
@@ -273,9 +274,13 @@ const NotificationsScreen = () => {
             <Text style={styles.sectionTitle}>Recent Alerts</Text>
           </View>
 
-          {isLoading && !isRefreshing ? (
-            <View style={styles.loadingBox}>
-              <ActivityIndicator size="large" color="#166534" />
+          {isLoading ? (
+            <View style={styles.loadingState}>
+              <View style={styles.loadingIconBg}>
+                <ActivityIndicator size="large" color="#166534" />
+              </View>
+              <Text style={styles.loadingTitle}>Loading...</Text>
+              <Text style={styles.loadingSubtitle}>Fetching your notifications</Text>
             </View>
           ) : notifications.length > 0 ? (
             notifications.map((item, index) => <NotificationCard key={item.id} item={item} index={index} />)
@@ -367,13 +372,38 @@ const styles = StyleSheet.create({
     color: '#1E293B', 
     letterSpacing: -0.5 
   },
-  loadingBox: { 
-    paddingVertical: 60, 
-    alignItems: 'center' 
-  },
   cardTouchable: { 
     flex: 1, 
     flexDirection: 'row' 
+  },
+  loadingState: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 100,
+    paddingHorizontal: 40,
+  },
+  loadingIconBg: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: '#dcfce7',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 20,
+  },
+  loadingTitle: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 12,
+    textAlign: 'center',
+    letterSpacing: -0.3,
+  },
+  loadingSubtitle: {
+    fontSize: 15,
+    color: '#6B7280',
+    textAlign: 'center',
+    lineHeight: 22,
   },
   notificationCard: {
     flexDirection: 'row',

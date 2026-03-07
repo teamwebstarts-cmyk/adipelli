@@ -31,7 +31,7 @@ const OpeningHoursEntrySchema = new Schema({
 }, { _id: false });
 
 // ---- Main Schema ----
-const StoreSchema: Schema<_Store> = new Schema<_Store>(
+const StoreSchema = new Schema<_Store>(
   {
     _id: { type: Schema.Types.ObjectId, auto: true },
     ownerId: { type: Schema.Types.ObjectId, ref: "User", required: true },
@@ -40,6 +40,10 @@ const StoreSchema: Schema<_Store> = new Schema<_Store>(
     categories: [{ type: String }],
     gasStationPrice: { type: Number },
     gasStationPriceUnit: { type: String, enum: ["LTR", "GALLON"] },
+    gasStationPriceRegularCash: { type: Number },
+    gasStationPriceRegularCredit: { type: Number },
+    gasStationPriceMidgradeCash: { type: Number },
+    gasStationPriceMidgradeCredit: { type: Number },
     description: { type: String },
     location: { type: LocationSchema },
     photos: [{ type: String }], // Array of photo URLs

@@ -344,17 +344,45 @@ export const styles = StyleSheet.create({
     marginLeft: 2,
   },
 
-  // Gas station price row
+  // Gas station price section (Regular + Midgrade, Cash + Credit)
+  gasPriceSection: {
+    marginTop: 12,
+  },
+  gasPriceSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  gasPriceGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 16,
+  },
+  gasPriceGradeBlock: {
+    minWidth: 120,
+  },
+  gasPriceGradeLabel: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#1E293B',
+    marginBottom: 6,
+  },
   gasPriceRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginTop: 12,
+    marginTop: 4,
   },
   gasPriceLabel: {
     fontSize: 13,
     color: '#64748B',
     fontWeight: '600',
+  },
+  gasPriceSubLabel: {
+    fontSize: 12,
+    color: '#64748B',
+    width: 48,
   },
   gasPriceValue: {
     fontSize: 14,
@@ -472,6 +500,7 @@ export const styles = StyleSheet.create({
   gasPriceModalCard: {
     width: '100%',
     maxWidth: 340,
+    maxHeight: '85%',
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
     padding: 20,
@@ -480,13 +509,69 @@ export const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '700',
     color: '#1E293B',
+    marginBottom: 4,
+  },
+  gasPriceModalStationName: {
+    fontSize: 14,
+    color: '#64748B',
     marginBottom: 8,
   },
   gasPriceModalHint: {
     fontSize: 13,
     color: '#64748B',
-    marginBottom: 16,
+    marginBottom: 12,
     lineHeight: 18,
+  },
+  reportPricesScroll: {
+    maxHeight: 280,
+    marginBottom: 16,
+  },
+  reportPricesBlock: {
+    marginBottom: 16,
+  },
+  reportPricesGradeLabel: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#1E293B',
+    marginBottom: 8,
+  },
+  reportPriceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  reportPriceLabel: {
+    fontSize: 13,
+    color: '#64748B',
+    fontWeight: '600',
+  },
+  reportPriceInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    minWidth: 100,
+  },
+  reportPricePrefix: {
+    fontSize: 15,
+    color: '#1E293B',
+    fontWeight: '600',
+  },
+  reportPriceInput: {
+    flex: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+    fontSize: 15,
+    color: '#1E293B',
+    minWidth: 56,
+  },
+  reportPriceSuffix: {
+    fontSize: 12,
+    color: '#64748B',
+    fontWeight: '600',
   },
   gasPriceInput: {
     borderWidth: 1,

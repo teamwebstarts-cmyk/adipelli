@@ -491,6 +491,48 @@ export const styles = StyleSheet.create({
     color: '#111827',
     letterSpacing: -0.2,
   },
+
+  swipeableRow: {
+    position: 'relative',
+    marginBottom: isSmallScreen ? 10 : 12,
+  },
+  swipeableDeleteBack: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    width: 88,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#EF4444',
+    borderTopRightRadius: isSmallScreen ? 14 : 16,
+    borderBottomRightRadius: isSmallScreen ? 14 : 16,
+  },
+  swipeableDeleteButton: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    gap: 4,
+  },
+  swipeableDeleteText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    letterSpacing: 0.2,
+  },
+  swipeableFront: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: isSmallScreen ? 14 : 16,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 4,
+    borderWidth: 1.5,
+    borderColor: '#F3F4F6',
+  },
   
   fab: {
     position: 'absolute',

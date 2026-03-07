@@ -828,6 +828,10 @@ export default function SellerDashboard() {
   const hasLoadedDataRef = useRef(false);
   const lastStoreIdRef = useRef<string | null>(null);
   const hasShownStoreSetupToastRef = useRef(false);
+  const fetchDashboardDataRef = useRef(fetchDashboardData);
+  const dashboardQueryRef = useRef(dashboardQuery);
+  fetchDashboardDataRef.current = fetchDashboardData;
+  dashboardQueryRef.current = dashboardQuery;
 
   // Reset toast ref when user logs out so toast can show again after next login
   useEffect(() => {
@@ -880,6 +884,7 @@ export default function SellerDashboard() {
   }, [authStore?._id, user?._id, authLoading]);
 
   // On focus (e.g. back from Inventory after quick add): show cache instantly, then refetch in background (no spinner)
+  // Use refs for fetchDashboardData and dashboardQuery so this callback stays stable and doesn't cause infinite re-runs.
   useFocusEffect(
     useCallback(() => {
       const currentStoreId = authStore?._id || store?._id;
@@ -895,10 +900,10 @@ export default function SellerDashboard() {
         try { (navigation as any).setParams({ cartBadgeCount: count }); } catch (_) {}
       }
 
-      // Single background refetch without loading spinner
-      fetchDashboardData(false, true);
-      dashboardQuery.refetch();
-    }, [authStore?._id, store?._id, user?._id, authLoading, navigation, fetchDashboardData, dashboardQuery])
+      // Single background refetch without loading spinner (via refs to avoid effect re-run loop)
+      fetchDashboardDataRef.current?.(false, true);
+      dashboardQueryRef.current?.refetch();
+    }, [authStore?._id, store?._id, user?._id, authLoading])
   );
 
   const onRefresh = () => {

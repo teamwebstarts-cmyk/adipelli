@@ -939,6 +939,16 @@ export const styles = StyleSheet.create({
     color: '#111827',
     fontWeight: '700',
   },
+  storeInfoRowRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  gasPriceRowValue: {
+    fontSize: 14,
+    color: '#7C3AED',
+    fontWeight: '600',
+  },
   // Store Managers Styles
   storeManagersSection: {
     marginTop: 24,
@@ -1191,6 +1201,12 @@ export const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#111827',
     flex: 1,
+  },
+  gasPriceModalHint: {
+    fontSize: 13,
+    color: '#6B7280',
+    marginBottom: 16,
+    lineHeight: 18,
   },
   closeButton: {
     width: 36,

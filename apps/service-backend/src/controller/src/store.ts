@@ -120,6 +120,61 @@ const computeEffectiveGasStationPrice = async (req: Request, storeId: string, st
   return storeGasPrice;
 };
 
+type GasPriceFields = { regularCash?: number; regularCredit?: number; midgradeCash?: number; midgradeCredit?: number };
+
+/** Compute effective price for one field: 3+ same → consensus; else current user report; else store value. */
+const computeEffectiveOne = (
+  reports: any[],
+  userId: string | undefined,
+  storeVal: number | undefined,
+  getReportVal: (r: any) => number | undefined
+): number | undefined => {
+  const byVal = new Map<number, number>();
+  for (const r of reports) {
+    const v = getReportVal(r);
+    if (v == null || !Number.isFinite(v)) continue;
+    byVal.set(v, (byVal.get(v) ?? 0) + 1);
+  }
+  let consensus: number | undefined;
+  let maxCount = 0;
+  for (const [v, count] of byVal) {
+    if (count >= 3 && count > maxCount) {
+      maxCount = count;
+      consensus = v;
+    }
+  }
+  if (consensus != null) return consensus;
+  const current = userId ? reports.find((r: any) => String(r.userId) === userId) : null;
+  const currentVal = current ? getReportVal(current) : undefined;
+  if (currentVal != null && Number.isFinite(currentVal)) return currentVal;
+  return storeVal;
+};
+
+/** Returns effective gas station prices for US grades (Regular + Midgrade, Cash + Credit). */
+const computeEffectiveGasStationPrices = async (
+  req: Request,
+  storeId: string,
+  store: any
+): Promise<GasPriceFields> => {
+  const Report = (req as any).models?.gasStationPriceReport;
+  if (!Report) {
+    return {
+      regularCash: store?.gasStationPriceRegularCash ?? store?.gasStationPrice,
+      regularCredit: store?.gasStationPriceRegularCredit,
+      midgradeCash: store?.gasStationPriceMidgradeCash,
+      midgradeCredit: store?.gasStationPriceMidgradeCredit,
+    };
+  }
+  const reports = await Report.find({ storeId }).lean();
+  const userId = (req as any).user?._id?.toString?.() ?? (req as any).user?.id?.toString?.();
+  return {
+    regularCash: computeEffectiveOne(reports, userId, store?.gasStationPriceRegularCash ?? store?.gasStationPrice, (r) => r.regularCash ?? r.price),
+    regularCredit: computeEffectiveOne(reports, userId, store?.gasStationPriceRegularCredit, (r) => r.regularCredit),
+    midgradeCash: computeEffectiveOne(reports, userId, store?.gasStationPriceMidgradeCash, (r) => r.midgradeCash),
+    midgradeCredit: computeEffectiveOne(reports, userId, store?.gasStationPriceMidgradeCredit, (r) => r.midgradeCredit),
+  };
+};
+
 // Relaxed Matcher (Consistent with Search Controller)
 const matchGooglePlacesToMongoStores = (googlePlaces: any[], mongoStores: any[]) => {
   const matchedStoreIds: string[] = [];
@@ -279,6 +334,8 @@ const get = async (req: Request) => {
   if (isGasStation(store)) {
     const effective = await computeEffectiveGasStationPrice(req, id, store.gasStationPrice);
     if (effective != null) (store as any).effectiveGasStationPrice = effective;
+    const prices = await computeEffectiveGasStationPrices(req, id, store);
+    (store as any).effectiveGasStationPrices = prices;
   }
 
   return store;
@@ -808,12 +865,20 @@ const CONSENSUS_THRESHOLD = 3;
 
 const reportGasPrice = async (req: Request) => {
   const storeId = typeof req.params.id === 'string' ? req.params.id : req.params.id?.[0] ?? '';
-  const { price: priceBody } = req.body;
+  const { price: priceBody, regularCash: rc, regularCredit: rcred, midgradeCash: mc, midgradeCredit: mcred } = req.body;
   const user = (req as any).user;
   if (!user || !user._id) throw new Exception("Unauthorized", Exception.Type.AuthFailed);
 
-  const price = priceBody != null ? Number(priceBody) : NaN;
-  if (!Number.isFinite(price) || price < 0) throw new Exception("Valid price is required", Exception.Type.InvalidParam);
+  const legacyPrice = priceBody != null ? Number(priceBody) : NaN;
+  const regularCash = rc != null ? Number(rc) : (Number.isFinite(legacyPrice) && legacyPrice >= 0 ? legacyPrice : undefined);
+  const regularCredit = rcred != null ? Number(rcred) : undefined;
+  const midgradeCash = mc != null ? Number(mc) : undefined;
+  const midgradeCredit = mcred != null ? Number(mcred) : undefined;
+
+  const hasAny = [regularCash, regularCredit, midgradeCash, midgradeCredit].some(
+    (v) => v != null && Number.isFinite(v) && v >= 0
+  );
+  if (!hasAny) throw new Exception("At least one valid price is required (e.g. regularCash or price)", Exception.Type.InvalidParam);
 
   const Store = (req as any).models.store;
   const Report = (req as any).models.gasStationPriceReport;
@@ -823,34 +888,57 @@ const reportGasPrice = async (req: Request) => {
   if (!store) throw new Exception("Store not found", Exception.Type.NotFound);
   if (!isGasStation(store)) throw new Exception("Store is not a gas station", Exception.Type.InvalidParam);
 
+  const update: any = {};
+  if (regularCash != null && Number.isFinite(regularCash) && regularCash >= 0) update.regularCash = regularCash;
+  if (regularCredit != null && Number.isFinite(regularCredit) && regularCredit >= 0) update.regularCredit = regularCredit;
+  if (midgradeCash != null && Number.isFinite(midgradeCash) && midgradeCash >= 0) update.midgradeCash = midgradeCash;
+  if (midgradeCredit != null && Number.isFinite(midgradeCredit) && midgradeCredit >= 0) update.midgradeCredit = midgradeCredit;
+  if (Number.isFinite(legacyPrice) && legacyPrice >= 0) update.price = legacyPrice;
+  else if (regularCash != null && Number.isFinite(regularCash)) update.price = regularCash;
+
   await Report.findOneAndUpdate(
     { storeId, userId: user._id },
-    { $set: { price } },
+    { $set: update },
     { upsert: true, new: true }
   );
 
   const reports = await Report.find({ storeId }).lean();
-  const byPrice = new Map<number, number>();
-  for (const r of reports) {
-    const p = Number(r.price);
-    if (!Number.isFinite(p)) continue;
-    byPrice.set(p, (byPrice.get(p) ?? 0) + 1);
-  }
-  let consensusPrice: number | undefined;
-  let maxCount = 0;
-  for (const [p, count] of byPrice) {
-    if (count >= CONSENSUS_THRESHOLD && count > maxCount) {
-      maxCount = count;
-      consensusPrice = p;
+  const fields: { key: keyof GasPriceFields; reportKey: string; storeKey: string }[] = [
+    { key: "regularCash", reportKey: "regularCash", storeKey: "gasStationPriceRegularCash" },
+    { key: "regularCredit", reportKey: "regularCredit", storeKey: "gasStationPriceRegularCredit" },
+    { key: "midgradeCash", reportKey: "midgradeCash", storeKey: "gasStationPriceMidgradeCash" },
+    { key: "midgradeCredit", reportKey: "midgradeCredit", storeKey: "gasStationPriceMidgradeCredit" },
+  ];
+  for (const { reportKey, storeKey } of fields) {
+    const byVal = new Map<number, number>();
+    for (const r of reports) {
+      const v = r[reportKey] ?? (reportKey === "regularCash" ? r.price : undefined);
+      const n = Number(v);
+      if (!Number.isFinite(n) || n < 0) continue;
+      byVal.set(n, (byVal.get(n) ?? 0) + 1);
     }
+    let consensus: number | undefined;
+    let maxCount = 0;
+    for (const [v, count] of byVal) {
+      if (count >= CONSENSUS_THRESHOLD && count > maxCount) {
+        maxCount = count;
+        consensus = v;
+      }
+    }
+    if (consensus != null) (store as any)[storeKey] = consensus;
   }
-  if (consensusPrice != null) {
-    (store as any).gasStationPrice = consensusPrice;
-    await store.save();
-  }
+  const newRegularCash = (store as any).gasStationPriceRegularCash ?? (store as any).gasStationPrice;
+  if (newRegularCash != null) (store as any).gasStationPrice = newRegularCash;
+  await store.save();
 
-  const effective = await computeEffectiveGasStationPrice(req, storeId, store.gasStationPrice);
-  return { success: true, effectiveGasStationPrice: effective ?? price, gasStationPrice: (store as any).gasStationPrice };
+  const effectivePrices = await computeEffectiveGasStationPrices(req, storeId, store);
+  const singleEffective = await computeEffectiveGasStationPrice(req, storeId, store.gasStationPrice);
+  return {
+    success: true,
+    effectiveGasStationPrice: singleEffective ?? regularCash ?? legacyPrice,
+    gasStationPrice: (store as any).gasStationPrice,
+    effectiveGasStationPrices: effectivePrices,
+  };
 };
 
 router.post("/nearby-stores", json(getNearestStores));

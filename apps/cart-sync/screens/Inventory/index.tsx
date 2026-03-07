@@ -15,6 +15,8 @@ import {
   Dimensions,
   Platform,
   InteractionManager,
+  Animated,
+  PanResponder,
 } from 'react-native';
 import { 
   Search, 
@@ -112,6 +114,95 @@ const formatProductName = (product: any): string => {
   const name = product.name || 'Unknown Product';
   return brand ? `${brand} ${name}` : name;
 };
+
+const SWIPE_DELETE_WIDTH = 88;
+const SWIPE_DELETE_THRESHOLD = 60;
+
+// Swipeable list row: swipe left to reveal delete; release past threshold or tap delete to trigger onDelete
+const SwipeableListCard = React.memo(({
+  children,
+  onDelete,
+  disabled,
+}: {
+  children: React.ReactNode;
+  onDelete: () => void;
+  disabled?: boolean;
+}) => {
+  const translateX = useRef(new Animated.Value(0)).current;
+  const currentOffset = useRef(0);
+  const gestureStartRef = useRef(0);
+  const disabledRef = useRef(disabled);
+  disabledRef.current = disabled;
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => !disabledRef.current,
+      onMoveShouldSetPanResponder: (_, gestureState) => {
+        if (disabledRef.current) return false;
+        const { dx, dy } = gestureState;
+        return Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 8;
+      },
+      onPanResponderGrant: () => {
+        gestureStartRef.current = currentOffset.current;
+      },
+      onPanResponderMove: (_, gestureState) => {
+        if (disabledRef.current) return;
+        const { dx } = gestureState;
+        const value = Math.max(-SWIPE_DELETE_WIDTH, Math.min(0, gestureStartRef.current + dx));
+        translateX.setValue(value);
+      },
+      onPanResponderRelease: (_, gestureState) => {
+        if (disabledRef.current) return;
+        const { dx, vx } = gestureState;
+        const endPosition = gestureStartRef.current + dx;
+        const shouldOpen = endPosition < -SWIPE_DELETE_THRESHOLD || vx < -0.25;
+        if (shouldOpen) {
+          currentOffset.current = -SWIPE_DELETE_WIDTH;
+          Animated.spring(translateX, {
+            toValue: -SWIPE_DELETE_WIDTH,
+            useNativeDriver: true,
+            friction: 8,
+            tension: 80,
+          }).start();
+        } else {
+          currentOffset.current = 0;
+          Animated.spring(translateX, {
+            toValue: 0,
+            useNativeDriver: true,
+            friction: 8,
+            tension: 80,
+          }).start();
+        }
+      },
+    })
+  ).current;
+
+  const handleDeletePress = useCallback(() => {
+    onDelete();
+  }, [onDelete]);
+
+  return (
+    <View style={styles.swipeableRow}>
+      <View style={styles.swipeableDeleteBack} pointerEvents="box-none">
+        <TouchableOpacity
+          style={styles.swipeableDeleteButton}
+          onPress={handleDeletePress}
+          activeOpacity={0.8}
+          disabled={disabled}
+        >
+          <Trash2 color="#FFFFFF" size={22} strokeWidth={2.5} />
+          <Text style={styles.swipeableDeleteText}>Delete</Text>
+        </TouchableOpacity>
+      </View>
+      <Animated.View
+        style={[styles.swipeableFront, { transform: [{ translateX }] }]}
+        {...panResponder.panHandlers}
+      >
+        {children}
+      </Animated.View>
+    </View>
+  );
+});
 
 // Product Stock Input Component with internal state to prevent keyboard closing
 const ProductStockInput = React.memo(({ 
@@ -778,7 +869,7 @@ const InventoryManagement = () => {
     {
       id: 'products',
       title: 'Manage Your Products',
-      description: 'View all your inventory items here. Tap any product to see details, adjust stock levels, or make changes. Use quick actions (+/-) to update quantities directly.',
+      description: 'View all your inventory items here. Tap any product to see details or use quick actions (+/-) to update quantities. Swipe left on a product to delete it from your inventory.',
       targetRef: productListRef as React.RefObject<View | null>,
       position: 'top',
       offset: { x: 0, y: -10 },
@@ -2228,20 +2319,6 @@ const InventoryManagement = () => {
                     ) : (
                       <Text style={styles.productEmoji}>{product.image || '📦'}</Text>
                     )}
-                    {/* Delete Button */}
-                    <TouchableOpacity
-                      style={styles.deleteButton}
-                      onPress={(e) => {
-                        e.stopPropagation();
-                        if (product.inventoryId && (product.productInventoryId || product.productId)) {
-                          handleDeleteProduct(product.inventoryId, product.productInventoryId || product.productId);
-                        }
-                      }}
-                      disabled={isLoading || !product.inventoryId || !(product.productInventoryId || product.productId)}
-                      activeOpacity={0.7}
-                    >
-                      <Trash2 color="#FFFFFF" size={isSmallScreen ? 14 : 16} strokeWidth={2.5} />
-                    </TouchableOpacity>
                     <View style={[styles.statusBadge, 
                       product.status === 'In Stock' && styles.statusInStock,
                       product.status === 'Low Stock' && styles.statusLowStock,
@@ -2306,7 +2383,14 @@ const InventoryManagement = () => {
               );
             }
             return (
-              <View style={styles.listCard}>
+              <SwipeableListCard
+                onDelete={() => {
+                  if (product.inventoryId && (product.productInventoryId || product.productId)) {
+                    handleDeleteProduct(product.inventoryId, product.productInventoryId || product.productId);
+                  }
+                }}
+                disabled={isLoading || !product.inventoryId || !(product.productInventoryId || product.productId)}
+              >
                 <TouchableOpacity 
                   activeOpacity={0.7}
                   style={styles.listCardMain}
@@ -2350,7 +2434,7 @@ const InventoryManagement = () => {
                   </View>
                 </TouchableOpacity>
 
-                {/* Quick Stock Controls for List View */}
+                {/* Quick Stock Controls for List View (delete via swipe left) */}
                 <View style={styles.listQuickControls}>
                   <TouchableOpacity 
                     style={styles.listQuickButton}
@@ -2385,20 +2469,8 @@ const InventoryManagement = () => {
                   >
                     <Edit2 color="#FFFFFF" size={16} />
                   </TouchableOpacity>
-                  <TouchableOpacity 
-                    style={[styles.listQuickButton, styles.listQuickButtonDelete]}
-                    onPress={() => {
-                      if (product.inventoryId && (product.productInventoryId || product.productId)) {
-                        handleDeleteProduct(product.inventoryId, product.productInventoryId || product.productId);
-                      }
-                    }}
-                    disabled={isLoading || !product.inventoryId || !(product.productInventoryId || product.productId)}
-                    activeOpacity={0.7}
-                  >
-                    <Trash2 color="#FFFFFF" size={isSmallScreen ? 15 : 16} strokeWidth={2.5} />
-                  </TouchableOpacity>
                 </View>
-              </View>
+              </SwipeableListCard>
             );
           }}
         />

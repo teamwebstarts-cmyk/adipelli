@@ -10,7 +10,7 @@ const getApiBaseUrl = (): string => {
     }
 
     // Default to local development
-    return "https://api.adipelli.com/api/v1/"
+    return "http://192.168.1.7:8000/api/v1/"
 };
 
 export const apiBaseUrl = getApiBaseUrl();

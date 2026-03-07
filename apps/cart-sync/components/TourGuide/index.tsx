@@ -45,6 +45,7 @@ export const TourGuide: React.FC<TourGuideProps> = ({
     width: number;
     height: number;
   } | null>(null);
+  const [tooltipSize, setTooltipSize] = useState<{ width: number; height: number } | null>(null);
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const scaleAnim = useRef(new Animated.Value(0.9)).current;
 
@@ -105,7 +106,6 @@ export const TourGuide: React.FC<TourGuideProps> = ({
         currentStepData.targetRef.current.measureInWindow((x, y, width, height) => {
           // Ensure valid measurements
           if (width > 0 && height > 0 && x >= 0 && y >= 0) {
-            console.log('[TourGuide] Measured target:', { x, y, width, height });
             setTargetLayout({ x, y, width, height });
           } else {
             // Retry measurement if invalid
@@ -113,7 +113,6 @@ export const TourGuide: React.FC<TourGuideProps> = ({
               if (currentStepData?.targetRef?.current) {
                 currentStepData.targetRef.current.measureInWindow((x2, y2, width2, height2) => {
                   if (width2 > 0 && height2 > 0) {
-                    console.log('[TourGuide] Retry measured target:', { x: x2, y: y2, width: width2, height: height2 });
                     setTargetLayout({ x: x2, y: y2, width: width2, height: height2 });
                   }
                 });
@@ -271,36 +270,40 @@ export const TourGuide: React.FC<TourGuideProps> = ({
     }
   }
 
-  // Ensure tooltip stays within screen bounds
+  // Ensure tooltip stays within screen bounds horizontally
   const tooltipWidth = SCREEN_WIDTH - 40;
-  const tooltipLeft = Math.max(20, Math.min(tooltipX - tooltipWidth / 2, SCREEN_WIDTH - tooltipWidth - 20));
-  
-  // Position tooltip - ensure it's below the highlighted element
+  const tooltipLeft = Math.max(
+    20,
+    Math.min(tooltipX - tooltipWidth / 2, SCREEN_WIDTH - tooltipWidth - 20),
+  );
+
+  // Position tooltip vertically so it stays on-screen on all devices (including Android)
+  const measuredTooltipHeight = tooltipSize?.height ?? 220;
   let finalTooltipTop = tooltipY;
-  
-  // For bottom position, ensure tooltip is definitely below the element
-  if (targetLayout && position === 'bottom') {
-    // Calculate the bottom of the highlighted element
+
+  if (targetLayout) {
+    const elementTop = targetLayout.y;
     const elementBottom = targetLayout.y + targetLayout.height;
-    // Position tooltip 15px below the element
-    finalTooltipTop = elementBottom + 15;
-    
-    console.log('[TourGuide] Bottom positioning:', {
-      elementTop: targetLayout.y,
-      elementHeight: targetLayout.height,
-      elementBottom,
-      finalTooltipTop,
-      screenHeight: SCREEN_HEIGHT,
-    });
+    if (position === 'bottom') {
+      finalTooltipTop = elementBottom + 15;
+      const maxTop = SCREEN_HEIGHT - measuredTooltipHeight - 20;
+      finalTooltipTop = Math.min(finalTooltipTop, Math.max(elementBottom + 8, maxTop));
+    } else if (position === 'top') {
+      finalTooltipTop = elementTop - measuredTooltipHeight - 15;
+      const minTop = 20;
+      const maxTop = elementTop - measuredTooltipHeight - 8;
+      finalTooltipTop = Math.max(minTop, Math.min(finalTooltipTop, maxTop));
+    } else {
+      const minTop = 20;
+      const maxTop = SCREEN_HEIGHT - measuredTooltipHeight - 20;
+      finalTooltipTop = Math.max(minTop, Math.min(finalTooltipTop, maxTop));
+    }
+  } else {
+    const minTop = 20;
+    const maxTop = SCREEN_HEIGHT - measuredTooltipHeight - 20;
+    finalTooltipTop = Math.max(minTop, Math.min(finalTooltipTop, maxTop));
   }
-  
-  // If tooltip would go off screen at bottom, adjust it
-  const estimatedTooltipHeight = 220; // Approximate tooltip height
-  if (finalTooltipTop + estimatedTooltipHeight > SCREEN_HEIGHT - 20) {
-    finalTooltipTop = SCREEN_HEIGHT - estimatedTooltipHeight - 20;
-  }
-  
-  // Use the calculated position directly
+
   const tooltipTop = finalTooltipTop;
 
   return (
@@ -375,6 +378,10 @@ export const TourGuide: React.FC<TourGuideProps> = ({
               transform: [{ scale: scaleAnim }],
             },
           ]}
+          onLayout={(e) => {
+            const { width, height } = e.nativeEvent.layout;
+            if (width && height) setTooltipSize({ width, height });
+          }}
         >
           <View style={styles.tooltipContent}>
             <View style={styles.tooltipHeader}>

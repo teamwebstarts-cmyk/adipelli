@@ -157,15 +157,17 @@ function AppContent() {
   }, []);
 
   // Navigate based on auth state changes (only after navigation is ready)
+  // Handles: cold start with saved session (null→true), login (false→true), logout (true→false)
   useEffect(() => {
     if (!isNavigationReady || !navigationRef.current?.isReady()) return;
     if (isLoggedIn === null) return; // Don't navigate if auth state is unknown
 
+    const prev = prevIsLoggedInRef.current;
+
     try {
-      // User just logged out
-      if (prevIsLoggedInRef.current === true && isLoggedIn === false) {
+      // Transition to logged out → go to sign-in (including initial null→false)
+      if (isLoggedIn === false && prev !== false) {
         const currentRoute = navigationRef.current?.getCurrentRoute?.();
-        // Only navigate if we're not already on the sign-in screen
         if (!currentRoute || currentRoute.name !== "sign-in") {
           navigationRef.current?.reset({
             index: 0,
@@ -174,12 +176,10 @@ function AppContent() {
         }
       }
 
-      // User just logged in
-      if (prevIsLoggedInRef.current === false && isLoggedIn === true) {
+      // Transition to logged in → go to AppTabs (including cold start null→true when session restored)
+      if (isLoggedIn === true && prev !== true) {
         const currentRoute = navigationRef.current?.getCurrentRoute?.();
-        // Only navigate if we're not already on the AppTabs screen
         if (!currentRoute || currentRoute.name !== "AppTabs") {
-          // AppTabs will handle which screen to show based on user role
           navigationRef.current?.reset({
             index: 0,
             routes: [{ name: "AppTabs" }],

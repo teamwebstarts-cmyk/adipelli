@@ -460,6 +460,7 @@ export default function CustomerHomeScreen() {
             categories: s.categories || [],
             image: (Array.isArray((s as any).photos) && (s as any).photos.length > 0 ? (s as any).photos[0] : ((s as any).imageUrl || (s as any).image)),
             gasStationPrice: (s as any).effectiveGasStationPrice ?? (s as any).gasStationPrice,
+            gasStationPriceUnit: (s as any).gasStationPriceUnit === "GALLON" ? "GALLON" : "LTR",
           }));
           setStations(mapped);
         } catch (err: any) {
@@ -1210,7 +1211,9 @@ export default function CustomerHomeScreen() {
                 </View>
                 <View>
                   <Text style={styles.metricValue}>${Number(station.gasStationPrice)}</Text>
-                  <Text style={styles.metricLabel}>Gas price</Text>
+                  <Text style={styles.metricLabel}>
+                    Gas price (per {station.gasStationPriceUnit === "GALLON" ? "gal" : "L"})
+                  </Text>
                 </View>
               </View>
               <View style={styles.vertLine} />

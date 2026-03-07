@@ -42,7 +42,7 @@ import { storeService, uploadService, userService, categoryService } from "../..
 import { useAuth } from "../../hooks/useAuth";
 import { UserRole } from "@adipeli/shared-types/src/user";
 import { useEffect } from "react";
-import { pickPhotoForStore, pickDocument, validateFileSize } from "../../utils/imagePickerHelper";
+import { pickPhotoForStore, pickDocumentOnly, validateFileSize } from "../../utils/imagePickerHelper";
 import { getCurrentLocation, reverseGeocode, reverseGeocodeStructured } from "../../utils/locationHelper";
 import MapView, { Marker, PROVIDER_GOOGLE, PROVIDER_DEFAULT } from "react-native-maps";
 import { LocationPicker } from "../../components/LocationPicker";
@@ -102,10 +102,13 @@ function isGasStationCategory(cat: string): boolean {
   return String(cat).toLowerCase().replace(/_/g, " ") === "gas station";
 }
 
+export type GasPriceUnit = "LTR" | "GALLON";
+
 interface FormData {
   storeName: string;
   categories: string[];
   gasStationPrice: string;
+  gasStationPriceUnit: GasPriceUnit;
   description: string;
   storeHoursType: StoreHoursType;
   openingHours: OpeningHoursEntry[];
@@ -122,6 +125,8 @@ interface FormData {
 }
 
 interface ValidationErrors {
+  storeName?: string;
+  description?: string;
   addressLine1?: string;
   city?: string;
   state?: string;
@@ -140,6 +145,7 @@ const StoreSetupWizard = () => {
     storeName: "",
     categories: [],
     gasStationPrice: "",
+    gasStationPriceUnit: "LTR",
     description: "",
     storeHoursType: "byDay",
     openingHours: defaultOpeningHours(),
@@ -167,13 +173,21 @@ const StoreSetupWizard = () => {
   const [showAddManagerModal, setShowAddManagerModal] = useState(false);
   const [newManagerData, setNewManagerData] = useState({ name: '', email: '', password: '' });
   const [isAddingManager, setIsAddingManager] = useState(false);
+  const [showGasPriceModal, setShowGasPriceModal] = useState(false);
+  const [gasPriceEdit, setGasPriceEdit] = useState("");
+  const [gasPriceUnitEdit, setGasPriceUnitEdit] = useState<GasPriceUnit>("GALLON");
+  const [savingGasPrice, setSavingGasPrice] = useState(false);
   const [categories, setCategories] = useState<string[]>([]);
   const [isLoadingCategories, setIsLoadingCategories] = useState(false);
+  /** Local raw strings for store hours time inputs to avoid flicker while typing (commit on blur). */
+  const [localTimeInputs, setLocalTimeInputs] = useState<Record<string, string>>({});
   const navigation = useNavigation();
   const isInitialMount = useRef(true);
   const isRestoringState = useRef(false);
   const isUploading = useRef(false); // Flag to prevent navigation during uploads
   const isLocationPickerOpen = useRef(false); // Flag to prevent navigation when location picker is open
+  /** Ref holding latest typed value per time input so onBlur sees current text (avoids stale closure). */
+  const localTimeInputsRef = useRef<Record<string, string>>({});
 
   // Save form data to AsyncStorage whenever it changes
   useEffect(() => {
@@ -214,7 +228,8 @@ const StoreSetupWizard = () => {
                 : (parsedData.category != null && parsedData.category !== ""
                   ? [parsedData.category]
                   : []);
-              const normalized = { ...parsedData, categories, gasStationPrice: parsedData.gasStationPrice ?? "" };
+              const gasUnit: GasPriceUnit = parsedData.gasStationPriceUnit === "GALLON" ? "GALLON" : "LTR";
+              const normalized = { ...parsedData, categories, gasStationPrice: parsedData.gasStationPrice ?? "", gasStationPriceUnit: gasUnit };
               if (normalized.category != null) delete normalized.category;
               if (!Array.isArray(normalized.openingHours) || normalized.openingHours.length === 0) {
                 normalized.openingHours = defaultOpeningHours();
@@ -367,9 +382,23 @@ const StoreSetupWizard = () => {
     }));
   }, []);
 
+  const validateStep1 = useCallback((): boolean => {
+    const errors: ValidationErrors = {};
+
+    if (!formData.storeName.trim()) {
+      errors.storeName = "Please enter your store name";
+    }
+    if (!formData.description.trim()) {
+      errors.description = "Please enter a description for your store";
+    }
+
+    setValidationErrors((prev) => ({ ...prev, ...errors }));
+    return Object.keys(errors).length === 0;
+  }, [formData.storeName, formData.description]);
+
   const validateStep2 = useCallback((): boolean => {
     const errors: ValidationErrors = {};
-    
+
     if (!formData.addressLine1.trim()) {
       errors.addressLine1 = "Please enter address line 1";
     }
@@ -393,7 +422,7 @@ const StoreSetupWizard = () => {
       }
     }
 
-    setValidationErrors(errors);
+    setValidationErrors((prev) => ({ ...prev, ...errors }));
     return Object.keys(errors).length === 0;
   }, [formData]);
 
@@ -455,7 +484,7 @@ const StoreSetupWizard = () => {
         await AsyncStorage.setItem(STORE_SETUP_STORAGE_KEY, JSON.stringify(formData));
         await AsyncStorage.setItem(STORE_SETUP_STEP_KEY, currentStep.toString());
         
-        const file = await pickDocument();
+        const file = await pickDocumentOnly();
         if (!file) {
           // User cancelled - don't do anything, just return
           // Ensure state is still saved
@@ -466,8 +495,8 @@ const StoreSetupWizard = () => {
           return;
         }
 
-        // Validate file size
-        if (!validateFileSize(file, 5)) {
+        // Validate file size (10MB for documents)
+        if (!validateFileSize(file, 10)) {
           // Ensure state is saved even if validation fails
           await AsyncStorage.setItem(STORE_SETUP_STORAGE_KEY, JSON.stringify(formData));
           await AsyncStorage.setItem(STORE_SETUP_STEP_KEY, currentStep.toString());
@@ -572,11 +601,15 @@ const StoreSetupWizard = () => {
   };
 
   const nextStep = () => {
+    // Validate Step 1 before proceeding
+    if (currentStep === 1 && !validateStep1()) {
+      return;
+    }
     // Validate Step 2 before proceeding
     if (currentStep === 2 && !validateStep2()) {
       return;
     }
-    
+
     if (currentStep < 4) {
       setCurrentStep(currentStep + 1);
     }
@@ -707,7 +740,7 @@ const StoreSetupWizard = () => {
       }
       const priceNum = parseFloat(priceStr);
       if (isNaN(priceNum) || priceNum < 0) {
-        feedback.error("Please enter a valid gas station price (e.g. per liter)");
+        feedback.error(`Please enter a valid gas station price (per ${formData.gasStationPriceUnit === "GALLON" ? "gallon" : "liter"})`);
         return;
       }
     }
@@ -769,7 +802,9 @@ const StoreSetupWizard = () => {
         ownerId: user._id, // Use authenticated user's ID
         name: formData.storeName,
         categories: formData.categories,
-        ...(hasGasStation && gasStationPriceNum != null && !isNaN(gasStationPriceNum) ? { gasStationPrice: gasStationPriceNum } : {}),
+        ...(hasGasStation && gasStationPriceNum != null && !isNaN(gasStationPriceNum)
+          ? { gasStationPrice: gasStationPriceNum, gasStationPriceUnit: formData.gasStationPriceUnit }
+          : {}),
         description: formData.description || undefined,
         openingHours: (formData.openingHours || []).length > 0 ? formData.openingHours : undefined,
         location: Object.keys(location).length > 0 ? location : undefined,
@@ -841,16 +876,29 @@ const StoreSetupWizard = () => {
 
       <View style={styles.inputGroup}>
         <Text style={styles.label}>Store Name *</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Enter your store name"
-          value={formData.storeName}
-          onChangeText={(text) => updateField("storeName", text)}
-          placeholderTextColor="#9CA3AF"
-          autoCapitalize="words"
-          blurOnSubmit={false}
-          returnKeyType="next"
-        />
+        <View style={[
+          styles.inputWrapper,
+          validationErrors.storeName && styles.inputError
+        ]}>
+          <TextInput
+            style={[styles.input, styles.inputInWrapper]}
+            placeholder="Enter your store name"
+            value={formData.storeName}
+            onChangeText={(text) => updateField("storeName", text)}
+            placeholderTextColor="#9CA3AF"
+            autoCapitalize="words"
+            blurOnSubmit={false}
+            returnKeyType="next"
+          />
+          {validationErrors.storeName && (
+            <View style={styles.errorIconContainer}>
+              <AlertTriangle size={16} color="#EF4444" />
+            </View>
+          )}
+        </View>
+        {validationErrors.storeName && (
+          <Text style={styles.errorText}>{validationErrors.storeName}</Text>
+        )}
       </View>
 
       <View style={styles.inputGroup}>
@@ -896,10 +944,44 @@ const StoreSetupWizard = () => {
       {formData.categories?.some(isGasStationCategory) && (
         <View style={styles.inputGroup}>
           <Text style={styles.label}>Gas station price *</Text>
-          <Text style={styles.categoryHint}>Enter fuel price (e.g. per liter or per gallon)</Text>
+          <Text style={styles.categoryHint}>Select unit, then enter fuel price</Text>
+          <View style={(styles as Record<string, object>).storeHoursTypeRow}>
+            <TouchableOpacity
+              style={[
+                (styles as Record<string, object>).storeHoursTypeChip,
+                formData.gasStationPriceUnit === "LTR" && (styles as Record<string, object>).storeHoursTypeChipActive,
+              ]}
+              onPress={() => setFormData((prev) => ({ ...prev, gasStationPriceUnit: "LTR" }))}
+            >
+              <Text
+                style={[
+                  (styles as Record<string, object>).storeHoursTypeChipText,
+                  formData.gasStationPriceUnit === "LTR" && (styles as Record<string, object>).storeHoursTypeChipTextActive,
+                ]}
+              >
+                Per liter (LTR)
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[
+                (styles as Record<string, object>).storeHoursTypeChip,
+                formData.gasStationPriceUnit === "GALLON" && (styles as Record<string, object>).storeHoursTypeChipActive,
+              ]}
+              onPress={() => setFormData((prev) => ({ ...prev, gasStationPriceUnit: "GALLON" }))}
+            >
+              <Text
+                style={[
+                  (styles as Record<string, object>).storeHoursTypeChipText,
+                  formData.gasStationPriceUnit === "GALLON" && (styles as Record<string, object>).storeHoursTypeChipTextActive,
+                ]}
+              >
+                Per gallon
+              </Text>
+            </TouchableOpacity>
+          </View>
           <TextInput
-            style={styles.input}
-            placeholder="e.g. 98.50"
+            style={[styles.input, { marginTop: 12 }]}
+            placeholder={formData.gasStationPriceUnit === "GALLON" ? "e.g. 3.72" : "e.g. 98.50"}
             value={formData.gasStationPrice}
             onChangeText={(text) => setFormData((prev) => ({ ...prev, gasStationPrice: text }))}
             placeholderTextColor="#9CA3AF"
@@ -911,17 +993,30 @@ const StoreSetupWizard = () => {
 
       <View style={styles.inputGroup}>
         <Text style={styles.label}>Description *</Text>
-        <TextInput
-          style={[styles.input, styles.textArea]}
-          placeholder="Describe your store and what you offer"
-          value={formData.description}
-          onChangeText={(text) => updateField("description", text)}
-          multiline
-          numberOfLines={4}
-          placeholderTextColor="#9CA3AF"
-          autoCapitalize="sentences"
-          blurOnSubmit={false}
-        />
+        <View style={[
+          styles.inputWrapper,
+          validationErrors.description && styles.inputError
+        ]}>
+          <TextInput
+            style={[styles.input, styles.inputInWrapper, styles.textArea]}
+            placeholder="Describe your store and what you offer"
+            value={formData.description}
+            onChangeText={(text) => updateField("description", text)}
+            multiline
+            numberOfLines={4}
+            placeholderTextColor="#9CA3AF"
+            autoCapitalize="sentences"
+            blurOnSubmit={false}
+          />
+          {validationErrors.description && (
+            <View style={styles.errorIconContainer}>
+              <AlertTriangle size={16} color="#EF4444" />
+            </View>
+          )}
+        </View>
+        {validationErrors.description && (
+          <Text style={styles.errorText}>{validationErrors.description}</Text>
+        )}
       </View>
 
       <View style={styles.inputGroup}>
@@ -991,10 +1086,26 @@ const StoreSetupWizard = () => {
                         style={styles.storeHoursTimeInput}
                         placeholder="10:30 am"
                         placeholderTextColor="#9CA3AF"
-                        value={entry.open ? formatTime24to12(entry.open) : ""}
+                        value={
+                          `${entry.day}-open` in localTimeInputs
+                            ? localTimeInputs[`${entry.day}-open`]
+                            : (entry.open ? formatTime24to12(entry.open) : "")
+                        }
                         onChangeText={(text) => {
-                          const hhmm = parseTime12to24(text);
-                          updateOpeningHoursDay(entry.day, { open: hhmm || (text ? entry.open : undefined) });
+                          const key = `${entry.day}-open`;
+                          localTimeInputsRef.current = { ...localTimeInputsRef.current, [key]: text };
+                          setLocalTimeInputs((prev) => ({ ...prev, [key]: text }));
+                        }}
+                        onBlur={() => {
+                          const key = `${entry.day}-open`;
+                          const raw = localTimeInputsRef.current[key];
+                          const hhmm = raw != null && raw.trim() !== "" ? parseTime12to24(raw) : "";
+                          updateOpeningHoursDay(entry.day, { open: hhmm || undefined });
+                          setLocalTimeInputs((prev) => {
+                            const next = { ...prev };
+                            delete next[key];
+                            return next;
+                          });
                         }}
                       />
                       <Text style={styles.storeHoursTimeDash}>–</Text>
@@ -1002,10 +1113,26 @@ const StoreSetupWizard = () => {
                         style={styles.storeHoursTimeInput}
                         placeholder="10:00 pm"
                         placeholderTextColor="#9CA3AF"
-                        value={entry.close ? formatTime24to12(entry.close) : ""}
+                        value={
+                          `${entry.day}-close` in localTimeInputs
+                            ? localTimeInputs[`${entry.day}-close`]
+                            : (entry.close ? formatTime24to12(entry.close) : "")
+                        }
                         onChangeText={(text) => {
-                          const hhmm = parseTime12to24(text);
-                          updateOpeningHoursDay(entry.day, { close: hhmm || (text ? entry.close : undefined) });
+                          const key = `${entry.day}-close`;
+                          localTimeInputsRef.current = { ...localTimeInputsRef.current, [key]: text };
+                          setLocalTimeInputs((prev) => ({ ...prev, [key]: text }));
+                        }}
+                        onBlur={() => {
+                          const key = `${entry.day}-close`;
+                          const raw = localTimeInputsRef.current[key];
+                          const hhmm = raw != null && raw.trim() !== "" ? parseTime12to24(raw) : "";
+                          updateOpeningHoursDay(entry.day, { close: hhmm || undefined });
+                          setLocalTimeInputs((prev) => {
+                            const next = { ...prev };
+                            delete next[key];
+                            return next;
+                          });
                         }}
                       />
                     </View>
@@ -1017,7 +1144,7 @@ const StoreSetupWizard = () => {
         )}
       </View>
     </View>
-  ), [formData.storeName, formData.categories, formData.gasStationPrice, formData.description, formData.storeHoursType, formData.openingHours, updateField, toggleCategory, setStoreHoursType, updateOpeningHoursDay, categories, isLoadingCategories]);
+  ), [formData.storeName, formData.categories, formData.gasStationPrice, formData.gasStationPriceUnit, formData.description, formData.storeHoursType, formData.openingHours, localTimeInputs, updateField, toggleCategory, setStoreHoursType, updateOpeningHoursDay, categories, isLoadingCategories, validationErrors.storeName, validationErrors.description]);
 
   const Step2 = useMemo(() => (
     <View style={styles.stepContainer}>
@@ -1329,7 +1456,7 @@ const StoreSetupWizard = () => {
                 : "Upload GST Certificate"}
             </Text>
             <Text style={styles.documentSubtext}>
-              PDF, JPG or PNG (Max 5MB)
+              PDF, JPG or PNG (Max 10MB)
             </Text>
           </View>
           {formData.gstDocument ? (
@@ -1363,7 +1490,7 @@ const StoreSetupWizard = () => {
                 : "Upload Business License"}
             </Text>
             <Text style={styles.documentSubtext}>
-              PDF, JPG or PNG (Max 5MB)
+              PDF, JPG or PNG (Max 10MB)
             </Text>
           </View>
           {formData.licenseDocument ? (
@@ -1566,6 +1693,31 @@ const StoreSetupWizard = () => {
     );
   };
 
+  const handleSaveGasPrice = async () => {
+    if (!existingStore?._id) return;
+    const priceStr = (gasPriceEdit ?? "").trim();
+    if (!priceStr) {
+      feedback.error("Enter a fuel price.");
+      return;
+    }
+    const num = parseFloat(priceStr);
+    if (!Number.isFinite(num) || num < 0) {
+      feedback.error(`Enter a valid price (e.g. ${gasPriceUnitEdit === "GALLON" ? "3.72" : "98.50"}).`);
+      return;
+    }
+    setSavingGasPrice(true);
+    try {
+      await storeService.update(existingStore._id, { gasStationPrice: num, gasStationPriceUnit: gasPriceUnitEdit });
+      setShowGasPriceModal(false);
+      await refreshAuthInfo();
+      feedback.success("Gas prices updated.");
+    } catch (err: any) {
+      feedback.error(err?.response?.data?.message || err?.message || "Failed to update gas prices.");
+    } finally {
+      setSavingGasPrice(false);
+    }
+  };
+
   // Inline approval content so ScrollView has stable identity and scroll position is preserved
   // (defining ApprovalPending as inner component caused remount on every re-render and scroll reset)
   const approvalContent = (
@@ -1634,6 +1786,33 @@ const StoreSetupWizard = () => {
             <Text style={styles.infoLabelText}>STORE NAME</Text>
             <Text style={styles.storeName}>{existingStore?.name || formData.storeName || 'Store All'}</Text>
           </View>
+
+          {/* Change gas prices - only for gas stations */}
+          {(existingStore?.categories || (existingStore?.category ? [existingStore.category] : [])).some((c: string) => isGasStationCategory(c)) && (
+            <>
+              <View style={styles.divider} />
+              <TouchableOpacity
+                style={styles.storeInfoRow}
+                onPress={() => {
+                  const price = existingStore?.gasStationPrice;
+                  setGasPriceEdit(price != null && Number.isFinite(Number(price)) ? String(price) : "");
+                  setGasPriceUnitEdit((existingStore?.gasStationPriceUnit === "LTR" ? "LTR" : "GALLON") as GasPriceUnit);
+                  setShowGasPriceModal(true);
+                }}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.infoLabelText}>GAS PRICES</Text>
+                <View style={styles.storeInfoRowRight}>
+                  <Text style={styles.gasPriceRowValue}>
+                    {existingStore?.gasStationPrice != null && Number.isFinite(Number(existingStore.gasStationPrice))
+                      ? `$${Number(existingStore.gasStationPrice)}/${existingStore?.gasStationPriceUnit === "GALLON" ? "gal" : "L"}`
+                      : "Set price"}
+                  </Text>
+                  <ChevronRight size={18} color="#7C3AED" strokeWidth={2.5} />
+                </View>
+              </TouchableOpacity>
+            </>
+          )}
         </View>
       </View>
 
@@ -1866,6 +2045,77 @@ const StoreSetupWizard = () => {
                 </TouchableOpacity>
               </View>
             </View>
+            </View>
+          </KeyboardAvoidingView>
+        </Modal>
+
+        {/* Change gas prices modal - gas stations only */}
+        <Modal
+          visible={showGasPriceModal}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setShowGasPriceModal(false)}
+          statusBarTranslucent
+        >
+          <KeyboardAvoidingView
+            style={styles.modalKeyboardAvoid}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            keyboardVerticalOffset={Platform.OS === 'ios' ? 40 : 0}
+          >
+            <View style={styles.modalOverlay}>
+              <View style={styles.modalContent}>
+                <View style={styles.modalHeader}>
+                  <View style={styles.modalIconBox}>
+                    <Store color="#7C3AED" size={20} strokeWidth={2.5} />
+                  </View>
+                  <Text style={styles.modalTitle}>Change gas prices</Text>
+                  <TouchableOpacity onPress={() => setShowGasPriceModal(false)} style={styles.closeButton} activeOpacity={0.7}>
+                    <X color="#6B7280" size={20} strokeWidth={2.5} />
+                  </TouchableOpacity>
+                </View>
+                <Text style={styles.gasPriceModalHint}>Set your fuel price per unit. Customers may also report prices in the Find app.</Text>
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>Unit</Text>
+                  <View style={(styles as Record<string, object>).storeHoursTypeRow}>
+                    <TouchableOpacity
+                      style={[(styles as Record<string, object>).storeHoursTypeChip, gasPriceUnitEdit === "LTR" && (styles as Record<string, object>).storeHoursTypeChipActive]}
+                      onPress={() => setGasPriceUnitEdit("LTR")}
+                    >
+                      <Text style={[(styles as Record<string, object>).storeHoursTypeChipText, gasPriceUnitEdit === "LTR" && (styles as Record<string, object>).storeHoursTypeChipTextActive]}>Per liter (LTR)</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[(styles as Record<string, object>).storeHoursTypeChip, gasPriceUnitEdit === "GALLON" && (styles as Record<string, object>).storeHoursTypeChipActive]}
+                      onPress={() => setGasPriceUnitEdit("GALLON")}
+                    >
+                      <Text style={[(styles as Record<string, object>).storeHoursTypeChipText, gasPriceUnitEdit === "GALLON" && (styles as Record<string, object>).storeHoursTypeChipTextActive]}>Per gallon</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>Price *</Text>
+                  <TextInput
+                    style={[styles.input, { marginTop: 8 }]}
+                    placeholder={gasPriceUnitEdit === "GALLON" ? "e.g. 3.72" : "e.g. 98.50"}
+                    placeholderTextColor="#9CA3AF"
+                    keyboardType="decimal-pad"
+                    value={gasPriceEdit}
+                    onChangeText={setGasPriceEdit}
+                  />
+                </View>
+                <View style={styles.modalActions}>
+                  <TouchableOpacity onPress={() => setShowGasPriceModal(false)} style={styles.cancelButton} activeOpacity={0.7}>
+                    <Text style={styles.cancelButtonText}>Cancel</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={handleSaveGasPrice}
+                    style={[styles.submitButton, savingGasPrice && { opacity: 0.6 }]}
+                    activeOpacity={0.8}
+                    disabled={savingGasPrice}
+                  >
+                    {savingGasPrice ? <ActivityIndicator size="small" color="#FFFFFF" /> : <><Check color="#FFF" size={18} strokeWidth={3} /><Text style={styles.submitButtonText}>Save</Text></>}
+                  </TouchableOpacity>
+                </View>
+              </View>
             </View>
           </KeyboardAvoidingView>
         </Modal>

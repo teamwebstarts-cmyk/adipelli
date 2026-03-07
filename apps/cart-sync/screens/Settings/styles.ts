@@ -528,6 +528,42 @@ export const styles = StyleSheet.create({
     textAlign: 'center',
   },
 
+  // ----- Profile action (choice) modal -----
+  profileActionOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F9FAFB',
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#E5E7EB',
+    padding: isSmallScreen ? 14 : 16,
+    marginBottom: 12,
+    minHeight: 56,
+  },
+  profileActionOptionIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: '#F3E8FF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 14,
+  },
+  profileActionOptionText: {
+    flex: 1,
+    marginRight: 8,
+  },
+  profileActionOptionTitle: {
+    fontSize: isSmallScreen ? 15 : 16,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 2,
+  },
+  profileActionOptionSubtitle: {
+    fontSize: isSmallScreen ? 12 : 13,
+    color: '#6B7280',
+  },
+
   // ----- Delete Account (OTP) Modal -----
   deleteModalContent: {
     backgroundColor: '#FFFFFF',

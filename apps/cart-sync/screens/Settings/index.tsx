@@ -199,6 +199,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Dimensions,
+  StyleSheet,
 } from 'react-native';
 import {
   ChevronLeft,
@@ -218,6 +219,7 @@ import {
   QrCode,
   Receipt,
   Mail,
+  Lock,
 } from 'lucide-react-native';
 import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { styles } from './styles';
@@ -262,12 +264,23 @@ interface ToggleItemProps {
 // ----------------------
 const SettingsScreen = () => {
   const navigation = useNavigation<NavigationProp<any>>();
-  const { user, isLoading: authLoading } = useAuth();
+  const { user, isLoading: authLoading, refreshAuthInfo } = useAuth();
   const { refreshSession } = useSession();
   const [pushNotifications, setPushNotifications] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   const [isUpdatingEmail, setIsUpdatingEmail] = useState(false);
+
+  // Profile action modal (Change Email / Change Password choice)
+  const [showProfileActionModal, setShowProfileActionModal] = useState(false);
+
+  // Change Password flow
+  const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
+  const [oldPassword, setOldPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [changePasswordError, setChangePasswordError] = useState('');
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
 
   // Change Email flow
   const [showChangeEmailModal, setShowChangeEmailModal] = useState(false);
@@ -521,12 +534,28 @@ const SettingsScreen = () => {
       // Now show the delete confirmation
       showDeleteConfirmation();
     } catch (error: any) {
-      const errorMessage =
-        error?.response?.data?.message ||
-        error?.message ||
-        'Invalid verification code. Please try again.';
-      setOtpError(errorMessage);
-      // Clear OTP on error
+      const status = error?.response?.status;
+      const serverMessage: string =
+        (error?.response?.data?.message || error?.message || '').toString();
+
+      let uiMessage = 'Invalid verification code. Please try again.';
+
+      // OTP expired or not found (backend returns 404 for "OTP expired or not found")
+      if (status === 404 || /expired|not found/i.test(serverMessage)) {
+        uiMessage = 'This verification code has expired. Please request a new code.';
+        setCountdown(0);
+      } else if (/maximum.*attempts exceeded|too many.*attempts/i.test(serverMessage)) {
+        uiMessage = 'Too many incorrect attempts. Please request a new code.';
+        setCountdown(0);
+      } else if (status === 400 && serverMessage) {
+        // Wrong code (backend: "Invalid or expired verification code")
+        uiMessage = serverMessage.includes('expired')
+          ? 'This verification code has expired. Please request a new code.'
+          : 'Incorrect verification code. Please check and try again, or request a new code.';
+        if (serverMessage.includes('expired')) setCountdown(0);
+      }
+
+      setOtpError(uiMessage);
       setOtp(['', '', '', '', '', '']);
       otpRefs[0].current?.focus();
     } finally {
@@ -663,6 +692,80 @@ const SettingsScreen = () => {
     setCountdown(0);
   };
 
+  // ----- Profile action (choice) modal -----
+  const handleOpenProfileActionModal = () => {
+    setShowProfileActionModal(true);
+  };
+
+  const handleCloseProfileActionModal = () => {
+    setShowProfileActionModal(false);
+  };
+
+  const handleChooseChangeEmail = () => {
+    setShowProfileActionModal(false);
+    handleOpenChangeEmail();
+  };
+
+  const handleChooseChangePassword = () => {
+    setShowProfileActionModal(false);
+    setOldPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setChangePasswordError('');
+    setShowChangePasswordModal(true);
+  };
+
+  // ----- Change Password flow -----
+  const handleCloseChangePasswordModal = () => {
+    setShowChangePasswordModal(false);
+    setOldPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setChangePasswordError('');
+  };
+
+  const handleUpdatePassword = async () => {
+    const current = oldPassword.trim();
+    const newP = newPassword.trim();
+    const confirm = confirmPassword.trim();
+    setChangePasswordError('');
+    if (!current) {
+      setChangePasswordError('Please enter your current password');
+      return;
+    }
+    if (!newP) {
+      setChangePasswordError('Please enter a new password');
+      return;
+    }
+    if (newP.length < 6) {
+      setChangePasswordError('New password must be at least 6 characters long');
+      return;
+    }
+    if (newP !== confirm) {
+      setChangePasswordError('New password and confirm password do not match');
+      return;
+    }
+    if (!user?._id) {
+      Alert.alert('Error', 'User information not available');
+      return;
+    }
+    setIsUpdatingPassword(true);
+    try {
+      await userService.updatePassword(user._id, current, newP);
+      handleCloseChangePasswordModal();
+      Alert.alert('Password updated', 'Your password has been updated successfully.', [{ text: 'OK' }]);
+    } catch (error: any) {
+      const msg =
+        error?.response?.data?.message ||
+        error?.message ||
+        'Failed to update password. Please try again.';
+      setChangePasswordError(msg);
+      Alert.alert('Error', msg);
+    } finally {
+      setIsUpdatingPassword(false);
+    }
+  };
+
   // ----- Change Email flow -----
   const handleOpenChangeEmail = () => {
     setChangeEmailStep('email');
@@ -759,10 +862,11 @@ const SettingsScreen = () => {
     setIsUpdatingEmail(true);
     try {
       await userService.updateEmail(pendingNewEmail, pendingOtp);
+      // Refresh auth so profile name/email update immediately in Settings
+      await refreshAuthInfo({ silent: true });
       setShowChangeEmailConfirmModal(false);
       setPendingNewEmail('');
       setPendingOtp('');
-      await refreshSession();
       Alert.alert(
         'Email updated',
         `Your email has been updated to ${pendingNewEmail}.`,
@@ -883,7 +987,12 @@ const SettingsScreen = () => {
         {authLoading ? (
           <View style={{ paddingHorizontal: 18, paddingTop: 24 }}>
             <Skeleton width={60} height={14} borderRadius={4} style={{ marginBottom: 12 }} />
-            <SkeletonCard style={[styles.profileCard, { flexDirection: 'row', alignItems: 'center' }]}>
+            <SkeletonCard
+              style={StyleSheet.flatten([
+                styles.profileCard,
+                { flexDirection: 'row', alignItems: 'center' },
+              ])}
+            >
               <Skeleton width={56} height={56} borderRadius={28} />
               <View style={{ flex: 1, marginLeft: 14 }}>
                 <Skeleton width={120} height={16} borderRadius={4} />
@@ -892,7 +1001,13 @@ const SettingsScreen = () => {
             </SkeletonCard>
             <Skeleton width={90} height={14} borderRadius={4} style={{ marginTop: 24, marginBottom: 12 }} />
             {[1, 2].map((i) => (
-              <SkeletonCard key={i} style={[styles.settingsItem, { flexDirection: 'row', alignItems: 'center' }]}>
+              <SkeletonCard
+                key={i}
+                style={StyleSheet.flatten([
+                  styles.settingsItem,
+                  { flexDirection: 'row', alignItems: 'center' },
+                ])}
+              >
                 <Skeleton width={40} height={40} borderRadius={12} />
                 <View style={{ flex: 1, marginLeft: 14 }}>
                   <Skeleton width={100} height={16} borderRadius={4} />
@@ -904,7 +1019,12 @@ const SettingsScreen = () => {
         ) : (
           <>
         <SettingsSection title="Profile">
-          <TouchableOpacity style={styles.profileCard} activeOpacity={0.8}>
+          <TouchableOpacity
+            style={styles.profileCard}
+            activeOpacity={0.8}
+            onPress={handleOpenProfileActionModal}
+            disabled={isUpdatingEmail || isUpdatingPassword}
+          >
             <View style={styles.avatarContainer}>
               <View style={styles.avatar}>
                 <User size={isSmallScreen ? 28 : 32} color="#FFFFFF" strokeWidth={2} />
@@ -970,12 +1090,6 @@ const SettingsScreen = () => {
         {/* Support */}
         <SettingsSection title="Support">
           <SettingsItem
-            IconComponent={Mail}
-            title="Change Email"
-            subtitle={isUpdatingEmail ? 'Updating email...' : 'Update your account email address'}
-            onPress={isUpdatingEmail ? undefined : handleOpenChangeEmail}
-          />
-          <SettingsItem
             IconComponent={HelpCircle}
             title="Help Center"
             subtitle="FAQs and guides"
@@ -1030,6 +1144,159 @@ const SettingsScreen = () => {
           </>
         )}
       </ScrollView>
+
+      {/* Profile action modal: Change Email or Change Password */}
+      <Modal
+        visible={showProfileActionModal}
+        transparent
+        animationType="fade"
+        onRequestClose={handleCloseProfileActionModal}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.changeEmailModalContent}>
+            <View style={styles.changeEmailModalAccent} />
+            <View style={styles.changeEmailModalInner}>
+              <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 4 }}>
+                <TouchableOpacity onPress={handleCloseProfileActionModal} style={{ padding: 6 }} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+                  <X size={22} color="#9CA3AF" strokeWidth={2} />
+                </TouchableOpacity>
+              </View>
+              <View style={styles.changeEmailModalHeader}>
+                <View style={styles.changeEmailModalIconWrap}>
+                  <User size={28} color="#7C3AED" strokeWidth={2} />
+                </View>
+                <Text style={styles.changeEmailModalTitle}>Account</Text>
+                <Text style={styles.changeEmailModalSubtitle}>
+                  Update your email or password
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.profileActionOption}
+                onPress={handleChooseChangeEmail}
+                activeOpacity={0.7}
+              >
+                <View style={styles.profileActionOptionIcon}>
+                  <Mail size={22} color="#7C3AED" strokeWidth={2} />
+                </View>
+                <View style={{ flex: 1, marginRight: 8 }}>
+                  <Text style={styles.profileActionOptionTitle}>Change Email</Text>
+                  <Text style={styles.profileActionOptionSubtitle}>Update your account email with OTP verification</Text>
+                </View>
+                <ChevronRight size={20} color="#9CA3AF" strokeWidth={2} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.profileActionOption}
+                onPress={handleChooseChangePassword}
+                activeOpacity={0.7}
+              >
+                <View style={[styles.profileActionOptionIcon, { backgroundColor: '#DBEAFE' }]}>
+                  <Lock size={22} color="#2563EB" strokeWidth={2} />
+                </View>
+                <View style={{ flex: 1, marginRight: 8 }}>
+                  <Text style={styles.profileActionOptionTitle}>Change Password</Text>
+                  <Text style={styles.profileActionOptionSubtitle}>Set a new password using your current password</Text>
+                </View>
+                <ChevronRight size={20} color="#9CA3AF" strokeWidth={2} />
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Change Password Modal */}
+      <Modal
+        visible={showChangePasswordModal}
+        transparent
+        animationType="fade"
+        onRequestClose={handleCloseChangePasswordModal}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalOverlay}
+        >
+          <View style={styles.changeEmailModalContent}>
+            <View style={styles.changeEmailModalAccent} />
+            <View style={styles.changeEmailModalInner}>
+              <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 4 }}>
+                <TouchableOpacity onPress={handleCloseChangePasswordModal} style={{ padding: 6 }} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+                  <X size={22} color="#9CA3AF" strokeWidth={2} />
+                </TouchableOpacity>
+              </View>
+              <View style={styles.changeEmailModalHeader}>
+                <View style={[styles.changeEmailModalIconWrap, { backgroundColor: '#DBEAFE' }]}>
+                  <Lock size={28} color="#2563EB" strokeWidth={2} />
+                </View>
+                <Text style={styles.changeEmailModalTitle}>Change Password</Text>
+                <Text style={styles.changeEmailModalSubtitle}>
+                  Enter your current password and choose a new one.
+                </Text>
+              </View>
+              <View style={styles.changeEmailInputWrap}>
+                <Lock size={20} color="#9CA3AF" strokeWidth={2} style={{ marginRight: 10 }} />
+                <TextInput
+                  style={styles.changeEmailInput}
+                  placeholder="Current password"
+                  placeholderTextColor="#9CA3AF"
+                  value={oldPassword}
+                  onChangeText={(t) => { setOldPassword(t); setChangePasswordError(''); }}
+                  secureTextEntry
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+              </View>
+              <View style={styles.changeEmailInputWrap}>
+                <Lock size={20} color="#9CA3AF" strokeWidth={2} style={{ marginRight: 10 }} />
+                <TextInput
+                  style={styles.changeEmailInput}
+                  placeholder="New password (min 6 characters)"
+                  placeholderTextColor="#9CA3AF"
+                  value={newPassword}
+                  onChangeText={(t) => { setNewPassword(t); setChangePasswordError(''); }}
+                  secureTextEntry
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+              </View>
+              <View style={styles.changeEmailInputWrap}>
+                <Lock size={20} color="#9CA3AF" strokeWidth={2} style={{ marginRight: 10 }} />
+                <TextInput
+                  style={styles.changeEmailInput}
+                  placeholder="Confirm new password"
+                  placeholderTextColor="#9CA3AF"
+                  value={confirmPassword}
+                  onChangeText={(t) => { setConfirmPassword(t); setChangePasswordError(''); }}
+                  secureTextEntry
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+              </View>
+              {changePasswordError ? (
+                <Text style={styles.changeEmailErrorText}>{changePasswordError}</Text>
+              ) : null}
+              <View style={styles.changeEmailModalActions}>
+                <TouchableOpacity
+                  style={[styles.modalButton, styles.modalButtonCancel]}
+                  onPress={handleCloseChangePasswordModal}
+                  disabled={isUpdatingPassword}
+                >
+                  <Text style={styles.modalButtonCancelText}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.modalButton, styles.modalButtonConfirmChangeEmail]}
+                  onPress={handleUpdatePassword}
+                  disabled={isUpdatingPassword}
+                >
+                  {isUpdatingPassword ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.modalButtonConfirmText}>Update password</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
 
       {/* Delete Account – OTP Verification Modal */}
       <Modal

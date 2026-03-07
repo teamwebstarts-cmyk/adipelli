@@ -113,6 +113,27 @@ function isGasStationCategory(cat: string): boolean {
   return String(cat).toLowerCase().replace(/_/g, " ") === "gas station";
 }
 
+/** Format US gas price: dollar.cents + fixed ⁹ (9/10 cent). */
+function formatGasPrice(amount: number | undefined | null): string {
+  if (amount == null || !Number.isFinite(Number(amount))) return "$--- --⁹";
+  return `$${Number(amount).toFixed(2)}⁹`;
+}
+
+/** Parse dollar.cents string to number; returns undefined if invalid. */
+function parseDollarCents(s: string): number | undefined {
+  const t = s.trim().replace(/^\$/, "");
+  const n = parseFloat(t);
+  return Number.isFinite(n) && n >= 0 ? n : undefined;
+}
+
+/** Restrict input to dollar.cents (digits and one decimal, max 2 decimals). */
+function restrictDollarCents(text: string): string {
+  const noDollar = text.replace(/^\$/, "").trim();
+  if (noDollar === "" || noDollar === ".") return noDollar;
+  const match = noDollar.match(/^\d*\.?\d{0,2}/);
+  return match ? match[0] : "";
+}
+
 function formatCategoryLabel(cat: string): string {
   return String(cat).trim().replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
@@ -142,7 +163,10 @@ const StationProfile: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [hoursDropdownVisible, setHoursDropdownVisible] = useState(false);
   const [gasPriceEditVisible, setGasPriceEditVisible] = useState(false);
-  const [gasPriceInput, setGasPriceInput] = useState("");
+  const [reportPriceRegularCash, setReportPriceRegularCash] = useState("");
+  const [reportPriceRegularCredit, setReportPriceRegularCredit] = useState("");
+  const [reportPriceMidgradeCash, setReportPriceMidgradeCash] = useState("");
+  const [reportPriceMidgradeCredit, setReportPriceMidgradeCredit] = useState("");
   const [submittingGasPrice, setSubmittingGasPrice] = useState(false);
 
   const [stationData, setStationData] = useState<any | null>(null);
@@ -536,18 +560,27 @@ const StationProfile: React.FC = () => {
 
   const handleSubmitGasPrice = async () => {
     if (!stationId) return;
-    const num = parseFloat(gasPriceInput.trim());
-    if (!Number.isFinite(num) || num < 0) {
-      Alert.alert("Invalid price", "Please enter a valid fuel price (e.g. per liter).");
+    const regularCash = parseDollarCents(reportPriceRegularCash);
+    const regularCredit = parseDollarCents(reportPriceRegularCredit);
+    const midgradeCash = parseDollarCents(reportPriceMidgradeCash);
+    const midgradeCredit = parseDollarCents(reportPriceMidgradeCredit);
+    const hasAny = regularCash != null || regularCredit != null || midgradeCash != null || midgradeCredit != null;
+    if (!hasAny) {
+      Alert.alert("Invalid price", "Enter at least one price (dollar.cents, e.g. 3.19).");
       return;
     }
     setSubmittingGasPrice(true);
     try {
-      await storeService.reportGasStationPrice(stationId, num);
+      await storeService.reportGasStationPrice(stationId, {
+        ...(regularCash != null && { regularCash }),
+        ...(regularCredit != null && { regularCredit }),
+        ...(midgradeCash != null && { midgradeCash }),
+        ...(midgradeCredit != null && { midgradeCredit }),
+      });
       setGasPriceEditVisible(false);
       await loadStoreData();
     } catch (err: any) {
-      const msg = err?.response?.data?.message || err?.message || "Failed to update price.";
+      const msg = err?.response?.data?.message || err?.message || "Failed to update prices.";
       Alert.alert("Error", msg);
     } finally {
       setSubmittingGasPrice(false);
@@ -667,31 +700,61 @@ const StationProfile: React.FC = () => {
                 })()}
               </View>
 
-              {/* Gas station price: show when store category is gas station */}
+              {/* Gas station prices: Regular + Midgrade (Cash & Credit), US format $X.XX⁹ */}
               {(() => {
                 const raw = stationData?.raw;
                 const cats = raw?.categories || (raw?.category ? [raw.category] : []);
                 const isGasStation = cats.some(isGasStationCategory);
-                const displayPrice = raw?.effectiveGasStationPrice ?? raw?.gasStationPrice;
+                const prices = raw?.effectiveGasStationPrices;
+                const fallback = raw?.effectiveGasStationPrice ?? raw?.gasStationPrice;
+                const regularCash = prices?.regularCash ?? (fallback != null ? Number(fallback) : undefined);
+                const regularCredit = prices?.regularCredit;
+                const midgradeCash = prices?.midgradeCash;
+                const midgradeCredit = prices?.midgradeCredit;
+                const priceUnit = raw?.gasStationPriceUnit === "GALLON" ? "gal" : "L";
                 if (!isGasStation) return null;
                 return (
-                  <View style={styles.gasPriceRow}>
-                    <Text style={styles.gasPriceLabel}>Fuel price:</Text>
-                    <Text style={styles.gasPriceValue}>
-                      {displayPrice != null && Number.isFinite(Number(displayPrice))
-                        ? `$${Number(displayPrice)}`
-                        : "—"}
-                    </Text>
-                    <TouchableOpacity
-                      style={styles.gasPriceEditBtn}
-                      onPress={() => {
-                        setGasPriceInput(displayPrice != null ? String(displayPrice) : "");
-                        setGasPriceEditVisible(true);
-                      }}
-                      activeOpacity={0.7}
-                    >
-                      <Pencil size={14} color="#166534" strokeWidth={2} />
-                    </TouchableOpacity>
+                  <View style={styles.gasPriceSection}>
+                    <View style={styles.gasPriceSectionHeader}>
+                      <Text style={styles.gasPriceLabel}>Fuel prices (per {priceUnit})</Text>
+                      <TouchableOpacity
+                        style={styles.gasPriceEditBtn}
+                        onPress={() => {
+                          setReportPriceRegularCash(regularCash != null ? String(regularCash) : "");
+                          setReportPriceRegularCredit(regularCredit != null ? String(regularCredit) : "");
+                          setReportPriceMidgradeCash(midgradeCash != null ? String(midgradeCash) : "");
+                          setReportPriceMidgradeCredit(midgradeCredit != null ? String(midgradeCredit) : "");
+                          setGasPriceEditVisible(true);
+                        }}
+                        activeOpacity={0.7}
+                      >
+                        <Pencil size={14} color="#7C3AED" strokeWidth={2} />
+                      </TouchableOpacity>
+                    </View>
+                    <View style={styles.gasPriceGrid}>
+                      <View style={styles.gasPriceGradeBlock}>
+                        <Text style={styles.gasPriceGradeLabel}>Regular</Text>
+                        <View style={styles.gasPriceRow}>
+                          <Text style={styles.gasPriceSubLabel}>Cash</Text>
+                          <Text style={styles.gasPriceValue}>{formatGasPrice(regularCash)}</Text>
+                        </View>
+                        <View style={styles.gasPriceRow}>
+                          <Text style={styles.gasPriceSubLabel}>Credit</Text>
+                          <Text style={styles.gasPriceValue}>{formatGasPrice(regularCredit)}</Text>
+                        </View>
+                      </View>
+                      <View style={styles.gasPriceGradeBlock}>
+                        <Text style={styles.gasPriceGradeLabel}>Midgrade</Text>
+                        <View style={styles.gasPriceRow}>
+                          <Text style={styles.gasPriceSubLabel}>Cash</Text>
+                          <Text style={styles.gasPriceValue}>{formatGasPrice(midgradeCash)}</Text>
+                        </View>
+                        <View style={styles.gasPriceRow}>
+                          <Text style={styles.gasPriceSubLabel}>Credit</Text>
+                          <Text style={styles.gasPriceValue}>{formatGasPrice(midgradeCredit)}</Text>
+                        </View>
+                      </View>
+                    </View>
                   </View>
                 );
               })()}
@@ -1394,7 +1457,7 @@ const StationProfile: React.FC = () => {
         </View>
       </Modal>
 
-      {/* Gas station price edit modal */}
+      {/* Report Prices modal: Regular + Midgrade, Cash + Credit, $X.XX⁹ */}
       <Modal
         visible={gasPriceEditVisible}
         transparent
@@ -1407,16 +1470,79 @@ const StationProfile: React.FC = () => {
           onPress={() => setGasPriceEditVisible(false)}
         >
           <View style={styles.gasPriceModalCard} onStartShouldSetResponder={() => true}>
-            <Text style={styles.gasPriceModalTitle}>Edit fuel price</Text>
-            <Text style={styles.gasPriceModalHint}>Price (e.g. per liter). When 3+ users report the same price, it becomes the displayed price for everyone.</Text>
-            <TextInput
-              style={styles.gasPriceInput}
-              value={gasPriceInput}
-              onChangeText={setGasPriceInput}
-              placeholder="e.g. 100"
-              placeholderTextColor="#94A3B8"
-              keyboardType="decimal-pad"
-            />
+            <Text style={styles.gasPriceModalTitle}>Report Prices</Text>
+            <Text style={styles.gasPriceModalStationName}>{stationData?.name}</Text>
+            <Text style={styles.gasPriceModalHint}>
+              Enter dollar.cents only; ⁹ is fixed. When 3+ users report the same price, it becomes the displayed price.
+            </Text>
+            <ScrollView style={styles.reportPricesScroll} showsVerticalScrollIndicator={false}>
+              <View style={styles.reportPricesBlock}>
+                <Text style={styles.reportPricesGradeLabel}>Regular</Text>
+                <View style={styles.reportPriceRow}>
+                  <Text style={styles.reportPriceLabel}>Cash Price</Text>
+                  <View style={styles.reportPriceInputRow}>
+                    <Text style={styles.reportPricePrefix}>$</Text>
+                    <TextInput
+                      style={styles.reportPriceInput}
+                      value={reportPriceRegularCash}
+                      onChangeText={(t) => setReportPriceRegularCash(restrictDollarCents(t))}
+                      placeholder="--- --"
+                      placeholderTextColor="#94A3B8"
+                      keyboardType="decimal-pad"
+                    />
+                    <Text style={styles.reportPriceSuffix}>⁹</Text>
+                  </View>
+                </View>
+                <View style={styles.reportPriceRow}>
+                  <Text style={styles.reportPriceLabel}>Credit Price</Text>
+                  <View style={styles.reportPriceInputRow}>
+                    <Text style={styles.reportPricePrefix}>$</Text>
+                    <TextInput
+                      style={styles.reportPriceInput}
+                      value={reportPriceRegularCredit}
+                      onChangeText={(t) => setReportPriceRegularCredit(restrictDollarCents(t))}
+                      placeholder="--- --"
+                      placeholderTextColor="#94A3B8"
+                      keyboardType="decimal-pad"
+                    />
+                    <Text style={styles.reportPriceSuffix}>⁹</Text>
+                  </View>
+                </View>
+              </View>
+              <View style={styles.reportPricesBlock}>
+                <Text style={styles.reportPricesGradeLabel}>Midgrade</Text>
+                <View style={styles.reportPriceRow}>
+                  <Text style={styles.reportPriceLabel}>Cash Price</Text>
+                  <View style={styles.reportPriceInputRow}>
+                    <Text style={styles.reportPricePrefix}>$</Text>
+                    <TextInput
+                      style={styles.reportPriceInput}
+                      value={reportPriceMidgradeCash}
+                      onChangeText={(t) => setReportPriceMidgradeCash(restrictDollarCents(t))}
+                      placeholder="--- --"
+                      placeholderTextColor="#94A3B8"
+                      keyboardType="decimal-pad"
+                    />
+                    <Text style={styles.reportPriceSuffix}>⁹</Text>
+                  </View>
+                </View>
+                <View style={styles.reportPriceRow}>
+                  <Text style={styles.reportPriceLabel}>Credit Price</Text>
+                  <View style={styles.reportPriceInputRow}>
+                    <Text style={styles.reportPricePrefix}>$</Text>
+                    <TextInput
+                      style={styles.reportPriceInput}
+                      value={reportPriceMidgradeCredit}
+                      onChangeText={(t) => setReportPriceMidgradeCredit(restrictDollarCents(t))}
+                      placeholder="--- --"
+                      placeholderTextColor="#94A3B8"
+                      keyboardType="decimal-pad"
+                    />
+                    <Text style={styles.reportPriceSuffix}>⁹</Text>
+                  </View>
+                </View>
+              </View>
+            </ScrollView>
             <View style={styles.gasPriceModalActions}>
               <TouchableOpacity style={styles.gasPriceModalCancelBtn} onPress={() => setGasPriceEditVisible(false)} activeOpacity={0.7}>
                 <Text style={styles.gasPriceModalCancelText}>Cancel</Text>
@@ -1427,7 +1553,7 @@ const StationProfile: React.FC = () => {
                 disabled={submittingGasPrice}
                 activeOpacity={0.7}
               >
-                {submittingGasPrice ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Text style={styles.gasPriceModalSubmitText}>Save</Text>}
+                {submittingGasPrice ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Text style={styles.gasPriceModalSubmitText}>Submit</Text>}
               </TouchableOpacity>
             </View>
           </View>

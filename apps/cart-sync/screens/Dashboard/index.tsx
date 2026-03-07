@@ -52,6 +52,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { prefetchCache } from '../../utils/prefetchCache';
 import { useDashboardQuery } from '../../hooks/useDashboardQuery';
 import { useFeedback, handleApiError, FeedbackProvider } from '../../components/FeedbackSystem';
+import { useSession } from '../../contexts/SessionContext';
 import { Skeleton, SkeletonCard } from '../../components/SkeletonLoader';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 import { cartEvents } from '../../utils/cartEvents';
@@ -218,6 +219,8 @@ const AllNewProductsModalContent = ({
         style={allNewProductsStyles.scrollView}
         contentContainerStyle={allNewProductsStyles.productsContainer}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        nestedScrollEnabled={true}
       >
         {products.length === 0 ? (
           <View style={allNewProductsStyles.emptyState}>
@@ -340,6 +343,7 @@ const allNewProductsStyles = StyleSheet.create({
     flex: 1,
   },
   productsContainer: {
+    flexGrow: 1,
     padding: isSmallScreen ? 12 : 16,
     paddingTop: 20,
     paddingBottom: 28,
@@ -523,13 +527,12 @@ export default function SellerDashboard() {
   const feedback = useFeedback();
   const navigation = useNavigation<NavProp>();
   const { user, store: authStore, isLoading: authLoading } = useAuth();
+  const { isLoggedIn } = useSession();
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const dashboardQuery = useDashboardQuery(authStore?._id, user?._id);
   const hasCachedData = Boolean(dashboardQuery.data);
-  // Show skeleton until we have data: first load (query disabled or not fetched) or while loading
-  const isInitialDashboardLoading = !hasCachedData && (authLoading || dashboardQuery.isLoading || !dashboardQuery.isFetched);
 
   // Sync React Query cache to state so revisits show instantly (iOS + Android)
   useEffect(() => {
@@ -556,6 +559,11 @@ export default function SellerDashboard() {
   const [activeAdCampaigns, setActiveAdCampaigns] = useState<IAdCampaign[]>([]);
   const [isLoadingAdCampaigns, setIsLoadingAdCampaigns] = useState(false);
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
+
+  // Treat prefetch cache or local state as "has data" so focus from Inventory shows content instantly
+  const hasAnyData = hasCachedData || inventoryItems.length > 0 || carts.length > 0;
+  // Show skeleton only when we have no data at all and are still loading
+  const isInitialDashboardLoading = !hasAnyData && (authLoading || dashboardQuery.isLoading || !dashboardQuery.isFetched);
 
   // Extract all region-relevant strings from store (city, state, country, zip) for ad campaign targeting.
   // Campaigns often target "India" or "Madhya Pradesh, India" while store has city "Bhopal" — we need multiple tokens to match.
@@ -680,8 +688,8 @@ export default function SellerDashboard() {
     }
   }, [extractRegionsFromStore]);
 
-  // Fetch dashboard data
-  const fetchDashboardData = async (isRefresh = false) => {
+  // Fetch dashboard data. silentRefetch = true: no loading spinners (background refetch on focus).
+  const fetchDashboardData = async (isRefresh = false, silentRefetch = false) => {
     // Use authStore if available, otherwise use store from API
     const currentStore = authStore || store;
     
@@ -693,10 +701,12 @@ export default function SellerDashboard() {
     }
 
     try {
-      if (isRefresh) {
-        setIsRefreshing(true);
-      } else {
-        setIsLoading(true);
+      if (!silentRefetch) {
+        if (isRefresh) {
+          setIsRefreshing(true);
+        } else {
+          setIsLoading(true);
+        }
       }
 
       console.log('[Dashboard] Fetching data for storeId:', currentStore._id);
@@ -717,6 +727,9 @@ export default function SellerDashboard() {
       try {
         const inventory = await inventoryService.getByStore(currentStore._id);
         setInventoryItems(inventory ? [inventory] : []);
+        if (inventory && user?._id) {
+          prefetchCache.setInventory(currentStore._id, inventory);
+        }
         console.log('[Dashboard] Loaded inventory with', inventory?.products?.length || 0, 'products');
       } catch (inventoryErr: any) {
         // If inventory doesn't exist yet, that's OK - just set empty array
@@ -748,7 +761,10 @@ export default function SellerDashboard() {
           if (shoppingCart) {
             // Calculate total items count
             const totalItems = shoppingCart.items?.reduce((sum, item) => sum + (item.qty || 0), 0) || 0;
-            
+            const mappedItems = (shoppingCart as any).mappedItems ?? shoppingCart.items ?? [];
+            if (user?._id) {
+              prefetchCache.setCart(currentStore._id, user._id, shoppingCart, mappedItems, shoppingCart._id);
+            }
             // Update navigation params to refresh badge count
             try {
               (navigation as any).setParams({ cartBadgeCount: totalItems });
@@ -812,6 +828,10 @@ export default function SellerDashboard() {
   const hasLoadedDataRef = useRef(false);
   const lastStoreIdRef = useRef<string | null>(null);
   const hasShownStoreSetupToastRef = useRef(false);
+  const fetchDashboardDataRef = useRef(fetchDashboardData);
+  const dashboardQueryRef = useRef(dashboardQuery);
+  fetchDashboardDataRef.current = fetchDashboardData;
+  dashboardQueryRef.current = dashboardQuery;
 
   // Reset toast ref when user logs out so toast can show again after next login
   useEffect(() => {
@@ -862,6 +882,29 @@ export default function SellerDashboard() {
       fetchActiveAdCampaigns(storeForAds);
     }
   }, [authStore?._id, user?._id, authLoading]);
+
+  // On focus (e.g. back from Inventory after quick add): show cache instantly, then refetch in background (no spinner)
+  // Use refs for fetchDashboardData and dashboardQuery so this callback stays stable and doesn't cause infinite re-runs.
+  useFocusEffect(
+    useCallback(() => {
+      const currentStoreId = authStore?._id || store?._id;
+      const userId = user?._id;
+      if (!currentStoreId || !userId || authLoading) return;
+
+      // Apply prefetch cache immediately so dashboard paints instantly
+      const cachedInv = prefetchCache.getInventory(currentStoreId);
+      if (cachedInv) setInventoryItems([cachedInv]);
+      const cachedCart = prefetchCache.getCart(currentStoreId, userId);
+      if (cachedCart?.mappedItems?.length) {
+        const count = cachedCart.mappedItems.reduce((s: number, i: any) => s + (i.quantity || 0), 0);
+        try { (navigation as any).setParams({ cartBadgeCount: count }); } catch (_) {}
+      }
+
+      // Single background refetch without loading spinner (via refs to avoid effect re-run loop)
+      fetchDashboardDataRef.current?.(false, true);
+      dashboardQueryRef.current?.refetch();
+    }, [authStore?._id, store?._id, user?._id, authLoading])
+  );
 
   const onRefresh = () => {
     dashboardQuery.refetch();
@@ -1293,7 +1336,7 @@ export default function SellerDashboard() {
 
 
   // While auth/session is still loading, show a single clean loader (no skeleton + loader combo)
-  if (!user && authLoading) {
+  if (!user && (authLoading || isLoggedIn === null)) {
     return (
       <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
@@ -1321,8 +1364,8 @@ export default function SellerDashboard() {
     );
   }
 
-  // Show error state only when we're sure user is not logged in (auth finished, no user)
-  if (!user) {
+  // Show error state only when we're sure user is not logged in (session explicitly logged out)
+  if (!user && isLoggedIn === false) {
     return (
       <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />

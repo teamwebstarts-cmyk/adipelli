@@ -201,27 +201,26 @@ const NotificationsScreen = () => {
     }
   }, [user?._id, feedback]);
 
+  // Keep ref to latest fetch so useFocusEffect doesn't depend on it (avoids loop when feedback identity changes)
+  const fetchNotificationsRef = useRef(fetchNotifications);
+  fetchNotificationsRef.current = fetchNotifications;
+
   // Pull-to-refresh handler
   const onRefresh = useCallback(() => {
     setIsRefreshing(true);
     fetchNotifications(true);
   }, [fetchNotifications]);
 
-  // Load notifications when screen is focused
+  // Load notifications when screen is focused (stable deps: only user?._id to prevent infinite refetch loop)
   useFocusEffect(
     useCallback(() => {
       if (user?._id && !hasLoadedDataRef.current) {
         hasLoadedDataRef.current = true;
-        requestAnimationFrame(() => {
-          fetchNotifications();
-        });
+        requestAnimationFrame(() => fetchNotificationsRef.current?.());
       } else if (user?._id) {
-        // Refresh when returning to screen
-        requestAnimationFrame(() => {
-          fetchNotifications(true);
-        });
+        requestAnimationFrame(() => fetchNotificationsRef.current?.(true));
       }
-    }, [user?._id, fetchNotifications])
+    }, [user?._id])
   );
 
   const getIcon = (type: string) => {

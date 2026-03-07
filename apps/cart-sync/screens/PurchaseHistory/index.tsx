@@ -65,7 +65,7 @@ export default function PurchaseHistory() {
   const navigation = useNavigation();
   const { user, store, isLoading: authLoading } = useAuth();
   const feedback = useFeedback();
-  const [searchQuery, setSearchQuery] = useState('');
+  // const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState<'all' | 'fulfilled' | 'created' | 'partial'>('all');
   const [selectedPurchase, setSelectedPurchase] = useState<any>(null);
   const [modalVisible, setModalVisible] = useState(false);
@@ -131,29 +131,22 @@ export default function PurchaseHistory() {
   const lastStoreIdRef = useRef<string | null>(null);
   const isInitialFetchRef = useRef(true);
 
-  // Fetch purchases immediately when screen is focused (only if needed)
+  // Fetch purchases every time screen is focused so new purchases (e.g. from Save History) show immediately
   useFocusEffect(
     useCallback(() => {
-      if (authLoading) {
-        // Don't fetch if auth is still loading
-        return;
-      }
+      if (authLoading) return;
       const currentStoreId = store?._id;
-      
-      // Only fetch if store changed or data hasn't been loaded yet
-      if (currentStoreId && (currentStoreId !== lastStoreIdRef.current || !hasLoadedDataRef.current)) {
-        // Reset initial fetch flag if store changed
+
+      if (currentStoreId) {
         if (currentStoreId !== lastStoreIdRef.current) {
           isInitialFetchRef.current = true;
         }
         lastStoreIdRef.current = currentStoreId;
         const isInitial = isInitialFetchRef.current;
         isInitialFetchRef.current = false;
-        // Fetch immediately to prevent blank screen
         fetchPurchases(false, isInitial);
         hasLoadedDataRef.current = true;
-      } else if (!currentStoreId) {
-        // If no store, show empty state (no loading) only after auth is loaded
+      } else {
         setPurchases([]);
         setIsLoading(false);
         setIsInitialLoading(false);
@@ -213,11 +206,8 @@ export default function PurchaseHistory() {
   };
 
   const filteredPurchases = purchases.filter(purchase => {
-    const storeName = (purchase.storeId as any)?.name || store?.name || 'Store';
-    const matchesSearch = storeName.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          (purchase.notes || '').toLowerCase().includes(searchQuery.toLowerCase());
     const matchesFilter = selectedFilter === 'all' || purchase.status === selectedFilter;
-    return matchesSearch && matchesFilter;
+    return matchesFilter;
   });
 
   const handlePurchaseClick = (purchase: IPurchase) => {
@@ -482,12 +472,7 @@ export default function PurchaseHistory() {
             <Text style={styles.headerTitle}>Purchase History</Text>
             <Text style={styles.headerSubtitle}>Track all your purchases</Text>
           </View>
-          <TouchableOpacity 
-            style={styles.quickActionButton}
-            onPress={() => setSearchQuery('')}
-          >
-            <Package color="#FFF" size={20} />
-          </TouchableOpacity>
+          {/* Quick action (search clear) disabled - search commented out */}
         </View>
       </View>
 
@@ -517,10 +502,11 @@ export default function PurchaseHistory() {
           ))}
         </View>
 
-        {/* Search */}
+        {/* Search - commented out for now */}
+        {/*
         <View style={styles.searchSection}>
           <View style={styles.searchBar}>
-                <Ionicons name="search" size={18} color="#9CA3AF" />
+            <Ionicons name="search" size={18} color="#9CA3AF" />
             <SearchInput
               value={searchQuery}
               onChangeText={setSearchQuery}
@@ -528,6 +514,7 @@ export default function PurchaseHistory() {
             />
           </View>
         </View>
+        */}
 
         {/* Filter Tabs */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterContainer}>
@@ -622,9 +609,7 @@ export default function PurchaseHistory() {
             </View>
             <Text style={styles.emptyTitle}>No Purchases Found</Text>
             <Text style={styles.emptySubtitle}>
-              {searchQuery 
-                ? `No results found for "${searchQuery}"`
-                : selectedFilter === 'created'
+              {selectedFilter === 'created'
                 ? 'You have no pending purchases'
                 : selectedFilter === 'fulfilled'
                 ? 'No completed purchases yet'

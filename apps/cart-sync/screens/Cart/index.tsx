@@ -16,6 +16,7 @@ import { useFeedback } from '../../components/FeedbackSystem';
 import { Skeleton } from '../../components/SkeletonLoader';
 import { cartEvents } from '../../utils/cartEvents';
 import { UPCScannerModal } from '../../components/UPCScannerModal';
+import { useSession } from '../../contexts/SessionContext';
 
 const STATUSBAR_HEIGHT = Platform.OS === 'ios' ? 44 : StatusBar.currentHeight || 0;
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -137,7 +138,26 @@ ProductCardList.displayName = 'ProductCardList';
 const SelfCartSystem = () => {
   const navigation = useNavigation();
   const { user, store, isLoading: authLoading } = useAuth();
+  const { isLoggedIn } = useSession();
   const feedback = useFeedback();
+  
+  // Some cart operations can legitimately race (e.g. rapid add/remove across screens)
+  // and the backend may respond with "item not found" even though the UI is already updated.
+  // Treat these specific cases as non-fatal and avoid showing an error banner.
+  const isIgnorableCartError = useCallback((err: any) => {
+    if (!err) return false;
+    const status = err?.response?.status;
+    const rawMessage = err?.response?.data?.message || err?.message || '';
+    const message = typeof rawMessage === 'string' ? rawMessage.toLowerCase() : String(rawMessage).toLowerCase();
+    
+    if (status === 404 && (message.includes('item not found') || message.includes('cart item not found'))) {
+      return true;
+    }
+    if (message.includes('item not found') || message.includes('cart item not found')) {
+      return true;
+    }
+    return false;
+  }, []);
   
   const cartQuery = useCartQuery(store?._id, user?._id);
   const hasCachedCart = Boolean(cartQuery.data);
@@ -1233,6 +1253,13 @@ const SelfCartSystem = () => {
           .then(() => saveCartToStorage(filteredItems, currentCartId))
           .catch((err: any) => {
             console.error('Error removing item:', err);
+            if (isIgnorableCartError(err)) {
+              // Item is already missing on the server – keep local state as source of truth
+              saveCartToStorage(filteredItems, currentCartId).catch((storageErr: any) => {
+                console.error('Error saving cart after ignorable removeItem error:', storageErr);
+              });
+              return;
+            }
             setError(err?.response?.data?.message || err?.message || 'Failed to remove item');
             // Revert optimistic update on error
             setCartItems(previousItems);
@@ -1384,6 +1411,13 @@ const SelfCartSystem = () => {
         .then(() => saveCartToStorage(filteredItems, currentCartId))
         .catch((err: any) => {
           console.error('Error removing from cart:', err);
+          if (isIgnorableCartError(err)) {
+            // Item is already missing on the server – keep local state and storage
+            saveCartToStorage(filteredItems, currentCartId).catch((storageErr: any) => {
+              console.error('Error saving cart after ignorable removeFromCart error:', storageErr);
+            });
+            return;
+          }
           setError(err?.response?.data?.message || err?.message || 'Failed to remove item');
           // Revert optimistic update on error
           setCartItems(previousItems);
@@ -1680,62 +1714,56 @@ const SelfCartSystem = () => {
         taxRate: 0,
       });
 
-      // Update cart: Remove only taken items, keep forgotten and not available items
+      // Update cart: Remove only taken items, keep forgotten and not available items (all in parallel)
       if (currentCartId) {
         try {
-          // Get forgotten and not available items to keep in cart
           const forgottenItems = getForgottenItems();
           const notAvailableItems = getNotAvailableItems();
-          
-          // Remove only taken items from backend cart
+
+          const cartUpdatePromises: Promise<unknown>[] = [];
+
           for (const takenItem of takenItems) {
-            if (takenItem.productId) {
-              try {
-                await cartService.removeItem(currentCartId, takenItem.productId);
-              } catch (removeErr) {
+            if (!takenItem.productId) continue;
+            cartUpdatePromises.push(
+              cartService.removeItem(currentCartId, takenItem.productId).catch((removeErr: any) => {
                 console.error('[Cart] Error removing taken item:', removeErr);
-              }
-            }
+              })
+            );
           }
-          
-          // Ensure forgotten items have FORGOTTEN status in cart
           for (const forgottenItem of forgottenItems) {
-            if (forgottenItem.productId) {
-              try {
-                await cartService.updateItem(currentCartId, forgottenItem.productId, {
-                  status: CartItemStatus.FORGOTTEN,
-                  qty: forgottenItem.quantity || forgottenItem.takenQuantity || 0
-                });
-              } catch (updateErr) {
+            if (!forgottenItem.productId) continue;
+            cartUpdatePromises.push(
+              cartService.updateItem(currentCartId, forgottenItem.productId, {
+                status: CartItemStatus.FORGOTTEN,
+                qty: forgottenItem.quantity || forgottenItem.takenQuantity || 0
+              }).catch((updateErr: any) => {
                 console.error('[Cart] Error updating forgotten item:', updateErr);
-              }
-            }
+              })
+            );
           }
-          
-          // Ensure not available items have appropriate status
           for (const notAvailableItem of notAvailableItems) {
-            if (notAvailableItem.productId) {
-              try {
-                await cartService.updateItem(currentCartId, notAvailableItem.productId, {
-                  status: CartItemStatus.PENDING, // Keep as PENDING so they can be retried
-                  qty: notAvailableItem.quantity || 0
-                });
-              } catch (updateErr) {
+            if (!notAvailableItem.productId) continue;
+            cartUpdatePromises.push(
+              cartService.updateItem(currentCartId, notAvailableItem.productId, {
+                status: CartItemStatus.PENDING,
+                qty: notAvailableItem.quantity || 0
+              }).catch((updateErr: any) => {
                 console.error('[Cart] Error updating not available item:', updateErr);
-              }
-            }
+              })
+            );
           }
-          
-          // Update cart metadata
+
+          if (cartUpdatePromises.length > 0) {
+            await Promise.all(cartUpdatePromises);
+          }
+
           await cartService.update(currentCartId, {
             metadata: {
               lastSyncedAt: new Date(),
               purchaseId: purchase._id,
-              // Don't mark as completed - keep cart active for forgotten/not available items
             }
           });
-          
-          // Update local cart items to reflect remaining items (forgotten + not available)
+
           const remainingItems = [...forgottenItems, ...notAvailableItems].map(item => ({
             id: item.id,
             productId: item.productId,
@@ -1746,17 +1774,15 @@ const SelfCartSystem = () => {
             sku: item.sku || '',
             brand: item.brand || '',
           }));
-          
+
           setCartItems(remainingItems);
           await saveCartToStorage(remainingItems, currentCartId);
-          
         } catch (updateErr) {
           console.error('[Cart] Error updating cart after purchase:', updateErr);
-          // Continue even if update fails
         }
       }
 
-      // Add taken items to store inventory with their quantities
+      // Add taken items to store inventory (all in parallel)
       let inventoryUpdateFailed = false;
       try {
         const inventory = await inventoryService.getByStore(store._id);
@@ -1765,6 +1791,7 @@ const SelfCartSystem = () => {
             ? (p.productId as { _id: string })._id
             : (p.productId as string);
 
+        const inventoryPromises: Promise<unknown>[] = [];
         for (const item of takenItems) {
           if (!item.productId || item.takenQuantity == null || item.takenQuantity <= 0) continue;
           const productId = String(item.productId);
@@ -1773,14 +1800,20 @@ const SelfCartSystem = () => {
             p => getProductIdFromInv(p) === productId
           );
           if (inventory?._id && existingProduct) {
-            await inventoryService.updateQuantity(inventory._id, productId, qty, 'add');
+            inventoryPromises.push(inventoryService.updateQuantity(inventory._id, productId, qty, 'add'));
           } else {
-            await inventoryService.add({
+            inventoryPromises.push(inventoryService.add({
               storeId: store._id,
               productId,
               quantity: qty,
               thresholdLow: 5,
-            });
+            }));
+          }
+        }
+        if (inventoryPromises.length > 0) {
+          const results = await Promise.allSettled(inventoryPromises);
+          if (results.some(r => r.status === 'rejected')) {
+            inventoryUpdateFailed = true;
           }
         }
       } catch (invErr: any) {
@@ -2429,7 +2462,18 @@ const SelfCartSystem = () => {
       ) : (
         <>
           {currentScreen === 'create' && (
-            !user || !store ? (
+            // While auth/session is resolving, avoid flashing the login empty state
+            (!user && (authLoading || isLoggedIn !== false)) ? (
+              <View style={styles.container}>
+                <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+                <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+                  <ActivityIndicator size="large" color="#7C3AED" />
+                  <Text style={[styles.emptyStateSubtitle, { marginTop: 16, color: '#6B7280', fontSize: 14 }]}>
+                    Loading your cart
+                  </Text>
+                </View>
+              </View>
+            ) : (!user || !store) ? (
               <View style={styles.container}>
                 <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
                 <View style={styles.header}>

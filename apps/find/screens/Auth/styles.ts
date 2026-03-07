@@ -13,7 +13,7 @@ export const styles = StyleSheet.create({
   },
   gradientHeader: {
     paddingTop: 48,
-    paddingBottom: 28,
+    paddingBottom: 64,
     paddingHorizontal: 24,
     borderBottomLeftRadius: 40,
     borderBottomRightRadius: 40,
@@ -69,11 +69,12 @@ export const styles = StyleSheet.create({
   },
   headerSubtitle: {
     fontSize: 16,
-    color: "rgba(255, 255, 255, 0.95)",
-    fontWeight: "600",
+    color: "rgba(255, 255, 255, 0.9)",
+    fontWeight: "500",
     letterSpacing: 0.3,
     textAlign: "center",
     paddingHorizontal: 8,
+    marginBottom: 8,
   },
   emailContainer: {
     flexDirection: "row",

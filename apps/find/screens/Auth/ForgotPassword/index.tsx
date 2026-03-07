@@ -388,7 +388,7 @@ const ForgotScreen: React.FC = () => {
             )}
 
             <TouchableOpacity
-              style={[sharedStyles.primaryButton, { backgroundColor: '#166534' }, isLoading && sharedStyles.buttonDisabled]}
+              style={[sharedStyles.primaryButton, sharedStyles.gradientButton, { backgroundColor: '#166534' }, isLoading && sharedStyles.buttonDisabled]}
               onPress={step === "contact" ? handleSendCode : handleUpdatePassword}
               activeOpacity={0.9}
               disabled={isLoading}

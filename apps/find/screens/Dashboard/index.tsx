@@ -120,10 +120,31 @@ function HardcodedBanner() {
   const bannerSpacing = 16;
   const snapInterval = bannerWidth + bannerSpacing;
 
+  // Animated values for smooth pill-dot transitions
+  const dotAnims = useRef(
+    Array.from({ length: HARDCODED_BANNER_SLIDES }, (_, i) => new Animated.Value(i === 0 ? 1 : 0))
+  ).current;
+
+  useEffect(() => {
+    dotAnims.forEach((anim, i) => {
+      Animated.spring(anim, {
+        toValue: i === currentIndex ? 1 : 0,
+        useNativeDriver: false,
+        tension: 140,
+        friction: 8,
+      }).start();
+    });
+  }, [currentIndex]);
+
   const onScroll = (e: any) => {
     const x = e.nativeEvent.contentOffset.x;
     const index = Math.round(x / snapInterval);
     if (index >= 0 && index < HARDCODED_BANNER_SLIDES) setCurrentIndex(index);
+  };
+
+  const goToSlide = (i: number) => {
+    scrollRef.current?.scrollTo({ x: i * snapInterval, animated: true });
+    setCurrentIndex(i);
   };
 
   return (
@@ -138,7 +159,7 @@ function HardcodedBanner() {
         scrollEventThrottle={16}
         snapToInterval={snapInterval}
         decelerationRate="fast"
-        pagingEnabled
+        snapToAlignment="start"
       >
         {Array.from({ length: HARDCODED_BANNER_SLIDES }).map((_, i) => (
           <View key={i} style={styles.hardcodedBannerCard}>
@@ -150,20 +171,27 @@ function HardcodedBanner() {
           </View>
         ))}
       </ScrollView>
+
+      {/* Animated pill dots */}
       <View style={styles.hardcodedBannerIndicators}>
-        {Array.from({ length: HARDCODED_BANNER_SLIDES }).map((_, i) => (
+        {dotAnims.map((anim, i) => (
           <TouchableOpacity
             key={i}
-            onPress={() =>
-              scrollRef.current?.scrollTo({ x: i * snapInterval, animated: true })
-            }
-            activeOpacity={0.8}
+            onPress={() => goToSlide(i)}
+            activeOpacity={0.7}
             style={{ padding: 6 }}
           >
-            <View
+            <Animated.View
               style={[
                 styles.hardcodedBannerDot,
-                currentIndex === i && styles.hardcodedBannerDotActive,
+                {
+                  width: anim.interpolate({ inputRange: [0, 1], outputRange: [7, 22] }),
+                  backgroundColor: anim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: ["#CBD5E1", "#166534"],
+                  }),
+                  opacity: anim.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }),
+                },
               ]}
             />
           </TouchableOpacity>

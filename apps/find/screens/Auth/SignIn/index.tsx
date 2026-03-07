@@ -440,7 +440,7 @@ const SignIn = () => {
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.primaryButton, { backgroundColor: '#166534' }, isLoading && styles.buttonDisabled]}
+                style={[styles.primaryButton, styles.gradientButton, { backgroundColor: '#166534' }, isLoading && styles.buttonDisabled]}
                 onPress={handleSubmit}
                 activeOpacity={0.9}
                 disabled={isLoading}

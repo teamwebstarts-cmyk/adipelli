@@ -568,7 +568,7 @@ const SignUp = () => {
                   </View>
 
                   <TouchableOpacity
-                    style={[styles.primaryButton, { backgroundColor: '#166534' }, isLoading && styles.buttonDisabled]}
+                    style={[styles.primaryButton, styles.gradientButton, { backgroundColor: '#166534' }, isLoading && styles.buttonDisabled]}
                     onPress={handleRegisterInitiate}
                     activeOpacity={0.9}
                     disabled={isLoading}
@@ -646,7 +646,7 @@ const SignUp = () => {
                   </View>
 
                   <TouchableOpacity
-                    style={[styles.primaryButton, styles.verifyButton, { backgroundColor: '#166534' }, isLoading && styles.buttonDisabled]}
+                    style={[styles.primaryButton, styles.gradientButton, styles.verifyButton, { backgroundColor: '#166534' }, isLoading && styles.buttonDisabled]}
                     onPress={handleVerifyAndRegister}
                     activeOpacity={0.85}
                     disabled={isLoading}

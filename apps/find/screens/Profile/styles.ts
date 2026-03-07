@@ -103,7 +103,7 @@ export const styles = StyleSheet.create({
     width: 100,
     height: 100,
     borderRadius: 50,
-    backgroundColor: '#FCE7F3',
+    backgroundColor: '#BBF7D0',
     bottom: -30,
     left: -30,
     opacity: 0.5,
@@ -303,7 +303,7 @@ export const styles = StyleSheet.create({
     padding: 18,
     gap: 10,
     borderWidth: 1.5,
-    borderColor: '#E9D5FF',
+    borderColor: '#BBF7D0',
     shadowColor: '#64748B',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.06,
@@ -374,7 +374,7 @@ export const styles = StyleSheet.create({
   },
   changeContactStepPill: {
     alignSelf: 'center',
-    backgroundColor: '#E0E7FF',
+    backgroundColor: '#DCFCE7',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 20,
@@ -383,7 +383,7 @@ export const styles = StyleSheet.create({
   changeContactStepPillText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#4F46E5',
+    color: '#166534',
     letterSpacing: 0.3,
   },
   changeContactTypeRow: {
@@ -405,7 +405,7 @@ export const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   changeContactTypeBtnActive: {
-    backgroundColor: '#EDE9FE',
+    backgroundColor: '#DCFCE7',
     borderColor: '#166534',
   },
   changeContactTypeBtnText: {
@@ -414,7 +414,7 @@ export const styles = StyleSheet.create({
     color: '#64748B',
   },
   changeContactTypeBtnTextActive: {
-    color: '#5B21B6',
+    color: '#166534',
   },
   changeContactInput: {
     borderWidth: 2,
@@ -437,7 +437,7 @@ export const styles = StyleSheet.create({
     marginTop: 4,
   },
   changeContactPrimaryBtnDisabled: {
-    backgroundColor: '#A78BFA',
+    backgroundColor: '#86EFAC',
     opacity: 0.85,
   },
   changeContactPrimaryBtnText: {
@@ -724,7 +724,7 @@ export const styles = StyleSheet.create({
     backgroundColor: '#166534',
   },
   otpModalBtnDisabled: {
-    backgroundColor: '#A78BFA',
+    backgroundColor: '#86EFAC',
     opacity: 0.8,
   },
   otpModalBtnVerifyText: {

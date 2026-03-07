@@ -621,7 +621,7 @@ const ProfileScreen = () => {
           <Text style={styles.logoutText}>Log Out</Text>
         </TouchableOpacity>
 
-        <Text style={styles.version}>v1.0.0 • Made with 💜 (Adipelli)</Text>
+        <Text style={styles.version}>v1.0.0 • Made with 💚 (Adipelli)</Text>
       </ScrollView>
 
       {/* Delete Account – OTP Verification Modal (professional card UI) */}

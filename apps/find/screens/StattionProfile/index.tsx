@@ -619,11 +619,42 @@ const StationProfile: React.FC = () => {
 
       {/* 2. OVERLAPPING DETAILS CARD */}
       <View style={styles.headerContainer}>
+        {/* Pull handle indicator */}
+        <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: '#E2E8F0', alignSelf: 'center', marginBottom: 20 }} />
+
         {/* Name & Basic Info */}
         <View style={styles.headerTopSection}>
           <View style={styles.titleRow}>
             <View style={styles.titleContainer}>
               <Text style={styles.stationTitle}>{stationData?.name}</Text>
+
+              {/* Inline star rating */}
+              {(stationData?.rating > 0 || stationData?.reviewsCount > 0) && (
+                <TouchableOpacity
+                  style={styles.inlineRatingRow}
+                  onPress={() => setReviewsVisible(true)}
+                  activeOpacity={0.7}
+                >
+                  {[1, 2, 3, 4, 5].map((s) => (
+                    <LucideStar
+                      key={s}
+                      size={15}
+                      color={s <= Math.floor(stationData?.rating || 0) ? '#FBBF24' : '#E2E8F0'}
+                      fill={s <= Math.floor(stationData?.rating || 0) ? '#FBBF24' : 'none'}
+                      strokeWidth={2}
+                    />
+                  ))}
+                  <Text style={styles.inlineRatingText}>
+                    {stationData?.rating > 0 ? stationData.rating.toFixed(1) : 'New'}
+                  </Text>
+                  {stationData?.reviewsCount > 0 && (
+                    <Text style={styles.inlineRatingCount}>
+                      ({stationData.reviewsCount})
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              )}
+
               <View style={styles.addressRow}>
                 <MapPin size={14} color="#64748B" />
                 <Text style={styles.stationAddress}>
@@ -728,7 +759,7 @@ const StationProfile: React.FC = () => {
                         }}
                         activeOpacity={0.7}
                       >
-                        <Pencil size={14} color="#7C3AED" strokeWidth={2} />
+                        <Pencil size={14} color="#166534" strokeWidth={2} />
                       </TouchableOpacity>
                     </View>
                     <View style={styles.gasPriceGrid}>
@@ -787,21 +818,21 @@ const StationProfile: React.FC = () => {
         {/* Metrics Row */}
         <View style={styles.metricsRow}>
           <View style={styles.metricCard}>
-            <View style={styles.metricIconRow}>
-              <MapPin size={16} color="#166534" strokeWidth={2.5} />
-              <Text style={styles.metricValue}>{stationData?.distance || "—"}</Text>
+            <View style={[styles.metricIconBg, styles.metricIconBgGreen]}>
+              <MapPin size={18} color="#166534" strokeWidth={2.5} />
             </View>
+            <Text style={styles.metricValue}>{stationData?.distance || "—"}</Text>
             <Text style={styles.metricLabel}>Distance</Text>
           </View>
 
           <View style={styles.metricDivider} />
 
           <View style={styles.metricCard}>
-            <View style={styles.metricIconRow}>
-              <Clock size={16} color="#06B6D4" strokeWidth={2.5} />
-              <Text style={styles.metricValue}>{stationData?.eta || "—"}</Text>
+            <View style={[styles.metricIconBg, styles.metricIconBgBlue]}>
+              <Clock size={18} color="#0284C7" strokeWidth={2.5} />
             </View>
-            <Text style={styles.metricLabel}>Duration</Text>
+            <Text style={styles.metricValue}>{stationData?.eta || "—"}</Text>
+            <Text style={styles.metricLabel}>ETA</Text>
           </View>
 
           <View style={styles.metricDivider} />
@@ -811,15 +842,15 @@ const StationProfile: React.FC = () => {
             onPress={() => setReviewsVisible(true)}
             activeOpacity={0.7}
           >
-            <View style={styles.metricIconRow}>
-              <LucideStar size={16} color="#FBBF24" fill="#FBBF24" strokeWidth={2.5} />
-              <Text style={styles.metricValue}>{stationData?.rating?.toFixed(1) || "New"}</Text>
+            <View style={[styles.metricIconBg, styles.metricIconBgYellow]}>
+              <LucideStar size={18} color="#D97706" fill="#D97706" strokeWidth={2} />
             </View>
-            <Text style={styles.metricLabel}>{reviews.length || stationData?.reviewsCount || 0} reviews</Text>
+            <Text style={styles.metricValue}>{stationData?.rating?.toFixed(1) || "—"}</Text>
+            <Text style={styles.metricLabel}>{(reviews.length || stationData?.reviewsCount || 0)} Reviews</Text>
           </TouchableOpacity>
         </View>
 
-        {/* Primary Action Button */}
+        {/* Primary Action Buttons */}
         <View style={styles.actionRow}>
           <TouchableOpacity
             style={[styles.actionBtn, { backgroundColor: '#166534' }]}
@@ -828,6 +859,14 @@ const StationProfile: React.FC = () => {
           >
             <Navigation size={20} color="#FFFFFF" strokeWidth={2.5} />
             <Text style={styles.actionBtnText}>Get Directions</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.actionBtnOutline}
+            onPress={() => setReviewsVisible(true)}
+            activeOpacity={0.85}
+          >
+            <LucideStar size={18} color="#166534" strokeWidth={2.5} />
+            <Text style={styles.actionBtnOutlineText}>Reviews</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -1209,14 +1248,31 @@ const StationProfile: React.FC = () => {
             />
           </Animated.View>
         ) : (
-          <View style={[styles.imageHeader, { backgroundColor: '#dcfce7', justifyContent: 'center', alignItems: 'center' }]}>
+          <View style={[styles.imageHeader, { backgroundColor: '#DCFCE7', justifyContent: 'center', alignItems: 'center' }]}>
+            <LinearGradient
+              colors={['#DCFCE7', '#BBF7D0']}
+              style={StyleSheet.absoluteFillObject}
+            />
             <Store size={80} color="#166534" strokeWidth={1} />
           </View>
         )}
         <LinearGradient
-          colors={['rgba(0,0,0,0.4)', 'transparent']}
+          colors={['rgba(0,0,0,0.45)', 'transparent', 'transparent', 'rgba(0,0,0,0.2)']}
           style={styles.imageHeaderOverlay}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
         />
+        {/* Carousel dot indicators */}
+        {stationData?.images && stationData.images.length > 1 && (
+          <View style={styles.carouselDotsContainer}>
+            {stationData.images.map((_: any, i: number) => (
+              <View
+                key={i}
+                style={[styles.carouselDot, i === currentImageIndex && styles.carouselDotActive]}
+              />
+            ))}
+          </View>
+        )}
       </View>
 
       <Animated.View

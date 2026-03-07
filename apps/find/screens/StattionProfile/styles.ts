@@ -94,7 +94,7 @@ export const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    height: 140,
+    bottom: 0,
   },
 
   // Floating Header Bar (Sticky on Scroll) – matches app headers (rounded bottom)
@@ -176,8 +176,8 @@ export const styles = StyleSheet.create({
     borderTopRightRadius: 32,
     marginTop: 0,
     paddingHorizontal: 22,
-    paddingTop: 28,
-    paddingBottom: 24,
+    paddingTop: 24,
+    paddingBottom: 20,
     zIndex: 1,
     elevation: 0,
     shadowOpacity: 0,
@@ -217,12 +217,12 @@ export const styles = StyleSheet.create({
     flex: 1,
   },
   stationTitle: {
-    fontSize: 24,
+    fontSize: 26,
     fontWeight: '800',
     color: '#1E293B',
-    marginBottom: 8,
-    letterSpacing: -0.5,
-    lineHeight: 32,
+    marginBottom: 6,
+    letterSpacing: -0.6,
+    lineHeight: 34,
   },
 
   addressRow: {
@@ -244,6 +244,8 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    flexWrap: 'wrap',
+    rowGap: 8,
   },
   statusBadgeOpen: {
     flexDirection: 'row',
@@ -399,8 +401,11 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
-    marginTop: 14,
+    marginTop: 16,
     gap: 8,
+    paddingTop: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#F1F5F9',
   },
   storeCategoriesLabel: {
     fontSize: 13,
@@ -413,12 +418,12 @@ export const styles = StyleSheet.create({
     gap: 8,
   },
   storeCategoryPill: {
-    backgroundColor: '#dcfce7',
+    backgroundColor: '#DCFCE7',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#E9D5FF',
+    borderColor: '#BBF7D0',
   },
   storeCategoryPillText: {
     fontSize: 12,
@@ -620,22 +625,31 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: '#F8FAFC',
-    borderRadius: 18,
-    paddingVertical: 18,
-    paddingHorizontal: 12,
+    borderRadius: 20,
+    paddingVertical: 16,
+    paddingHorizontal: 8,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
-    marginBottom: 22,
+    borderColor: '#E8F5E9',
+    marginBottom: 18,
   },
   metricCard: {
     flex: 1,
     alignItems: 'center',
+    gap: 6,
+  },
+  metricIconBg: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 2,
   },
   metricDivider: {
     width: 1,
-    height: 28,
+    height: 40,
     backgroundColor: '#E2E8F0',
-    marginHorizontal: 6,
+    marginHorizontal: 4,
   },
   metricIconRow: {
     flexDirection: 'row',
@@ -651,7 +665,7 @@ export const styles = StyleSheet.create({
   metricLabel: {
     fontSize: 10,
     fontWeight: '600',
-    color: '#64748B',
+    color: '#94A3B8',
     textTransform: 'uppercase',
     letterSpacing: 0.8,
   },
@@ -660,13 +674,14 @@ export const styles = StyleSheet.create({
   actionRow: {
     flexDirection: 'row',
     marginBottom: 4,
+    gap: 12,
   },
   actionBtn: {
-    flex: 1,
+    flex: 2,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 18,
+    paddingVertical: 17,
     borderRadius: 16,
     gap: 10,
     overflow: 'hidden',
@@ -687,13 +702,42 @@ export const styles = StyleSheet.create({
     color: '#FFFFFF',
     letterSpacing: 0.3,
   },
+  actionBtnOutline: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 17,
+    borderRadius: 16,
+    gap: 8,
+    borderWidth: 2,
+    borderColor: '#166534',
+    backgroundColor: '#F0FDF4',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#166534',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 6,
+      },
+      android: { elevation: 2 },
+    }),
+  },
+  actionBtnOutlineText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#166534',
+    letterSpacing: 0.2,
+  },
 
   // --- SEARCH SECTION – match header padding (22) ---
   searchContainer: {
     paddingHorizontal: 22,
     backgroundColor: '#FFFFFF',
-    paddingTop: 12,
+    paddingTop: 16,
     paddingBottom: 18,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#F1F5F9',
   },
   searchHeaderRow: {
     flexDirection: 'row',
@@ -764,7 +808,7 @@ export const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   tabItemSelected: {
-    backgroundColor: '#EDE9FE',
+    backgroundColor: '#DCFCE7',
     borderColor: '#166534',
   },
   tabText: {
@@ -773,7 +817,7 @@ export const styles = StyleSheet.create({
     color: '#64748B',
   },
   tabTextSelected: {
-    color: '#5B21B6',
+    color: '#166534',
     fontWeight: '700',
   },
 
@@ -798,7 +842,7 @@ export const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 12,
-    backgroundColor: '#dcfce7',
+    backgroundColor: '#DCFCE7',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1087,7 +1131,7 @@ export const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#dcfce7',
+    backgroundColor: '#DCFCE7',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1632,7 +1676,7 @@ export const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: '#dcfce7',
+    backgroundColor: '#DCFCE7',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
@@ -1831,5 +1875,69 @@ export const styles = StyleSheet.create({
     color: '#64748B',
     fontWeight: '600',
     marginTop: 8,
+  },
+
+  // --- CAROUSEL DOTS ---
+  carouselDotsContainer: {
+    position: 'absolute',
+    bottom: 40,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 6,
+    zIndex: 20,
+  },
+  carouselDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: 'rgba(255,255,255,0.5)',
+  },
+  carouselDotActive: {
+    width: 22,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#FFFFFF',
+  },
+
+  // --- INLINE RATING ROW (under store title) ---
+  inlineRatingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    marginBottom: 12,
+  },
+  inlineRatingText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#1E293B',
+    marginLeft: 4,
+  },
+  inlineRatingCount: {
+    fontSize: 13,
+    color: '#64748B',
+    fontWeight: '500',
+  },
+
+  // --- METRIC ICON BACKGROUNDS ---
+  metricIconBgGreen: {
+    backgroundColor: '#DCFCE7',
+  },
+  metricIconBgBlue: {
+    backgroundColor: '#E0F2FE',
+  },
+  metricIconBgYellow: {
+    backgroundColor: '#FEF9C3',
+  },
+
+  // --- SECTION DIVIDER ---
+  sectionDivider: {
+    height: 8,
+    backgroundColor: '#F8FAFC',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: '#F1F5F9',
   },
 });

@@ -34,6 +34,7 @@ import {
   Home,
   Coffee,
   Navigation,
+  ChevronDown,
   // New imports for API icons
   AArrowDown,
   Cigarette,
@@ -220,6 +221,161 @@ const ICON_MAP: Record<string, any> = {
   "Tech": Smartphone,
   "Fashion": Shirt,
 };
+
+const getGreeting = () => {
+  const h = new Date().getHours();
+  if (h >= 5 && h < 12) return 'Good Morning';
+  if (h >= 12 && h < 17) return 'Good Afternoon';
+  if (h >= 17 && h < 21) return 'Good Evening';
+  return 'Good Night';
+};
+
+// Defined outside the parent so React never treats it as a new component type on re-render
+const StationCard = memo(({ station, navigation }: { station: StationSuggestion; navigation: any }) => {
+  return (
+    <TouchableOpacity
+      style={styles.stationCard}
+      activeOpacity={0.95}
+      onPress={() => navigation.navigate("station-profile", { stationId: station.id })}
+    >
+      {/* Top Section: Icon | Info | Actions */}
+      <View style={styles.cardHeader}>
+        {/* Left Icon Box with Status Dot Overlay */}
+        <View style={styles.iconBoxContainer}>
+          <View style={[styles.iconBox, station.image && { padding: 0, overflow: 'hidden' }]}>
+            {(() => {
+              const imageUrl = station.image ? resolveImageUrl(station.image) : null;
+              const isValidImageUrl = imageUrl && (imageUrl.startsWith('http') || imageUrl.startsWith('file'));
+              return isValidImageUrl ? (
+                <Image source={{ uri: imageUrl }} style={{ width: '100%', height: '100%', resizeMode: 'cover' }} />
+              ) : (
+                <MapPin size={28} color="#166534" strokeWidth={2.5} />
+              );
+            })()}
+          </View>
+          <View style={[styles.statusDotOverlay, { backgroundColor: station.openNow ? "#10B981" : "#EF4444" }]} />
+        </View>
+
+        {/* Middle Info */}
+        <View style={styles.cardInfo}>
+          <View style={styles.cardTitleRow}>
+            <Text style={styles.cardTitle} numberOfLines={1}>{station.name}</Text>
+          </View>
+          <View style={styles.badgeRow}>
+            {(() => {
+              const maxCategories = 2;
+              const categoriesToShow = station.categories && station.categories.length > 0
+                ? station.categories.slice(0, maxCategories)
+                : station.category ? [station.category] : [];
+              const remainingCount = station.categories && station.categories.length > maxCategories
+                ? station.categories.length - maxCategories : 0;
+              return (
+                <>
+                  {categoriesToShow.map((cat, index) => (
+                    <View key={index} style={styles.categoryBadge}>
+                      <Text style={styles.categoryText} numberOfLines={1}>{cat}</Text>
+                    </View>
+                  ))}
+                  {remainingCount > 0 && (
+                    <View style={styles.categoryBadgeMore}>
+                      <Text style={styles.categoryTextMore}>+{remainingCount}</Text>
+                    </View>
+                  )}
+                </>
+              );
+            })()}
+          </View>
+        </View>
+
+        {/* Right Actions */}
+        <View style={styles.cardActions}>
+          <TouchableOpacity
+            style={styles.actionBtnNav}
+            onPress={async (e) => {
+              e.stopPropagation();
+              if (station.location?.geo?.coordinates) {
+                const [lng, lat] = station.location.geo.coordinates;
+                const userLoc = locationService.getCurrentLocation();
+                if (userLoc) {
+                  navigation.navigate("navigation-screen", {
+                    origin: { lat: userLoc.lat, lng: userLoc.lng, isCurrentLocation: true },
+                    destination: { lat: lat, lng: lng, name: station.name }
+                  });
+                } else {
+                  try {
+                    const { status } = await Location.requestForegroundPermissionsAsync();
+                    if (status === 'granted') {
+                      const location = await Location.getCurrentPositionAsync({});
+                      navigation.navigate("navigation-screen", {
+                        origin: { lat: location.coords.latitude, lng: location.coords.longitude, isCurrentLocation: true },
+                        destination: { lat: lat, lng: lng, name: station.name }
+                      });
+                    } else {
+                      Alert.alert("Location Permission", "Please enable location permissions to get directions");
+                    }
+                  } catch (error) {
+                    console.error("Failed to get current location:", error);
+                    Alert.alert("Error", "Unable to get your current location");
+                  }
+                }
+              }
+            }}
+          >
+            <Navigation size={20} color="#FFFFFF" />
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Bottom Metrics */}
+      <View style={styles.metricsContainer}>
+        {station.gasStationPrice != null && !isNaN(Number(station.gasStationPrice)) ? (
+          <>
+            <View style={styles.metricCol}>
+              <View style={styles.metricIconBoxDistance}>
+                <Fuel size={15} color="#166534" />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.metricValue} numberOfLines={1}>
+                  ${Number(station.gasStationPrice).toFixed(2)}
+                </Text>
+                <Text style={styles.metricLabel} numberOfLines={1}>
+                  {station.gasStationPriceUnit === "GALLON" ? "per gal" : "per L"}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.vertLine} />
+          </>
+        ) : null}
+
+        <View style={styles.metricCol}>
+          <View style={styles.metricIconBoxDuration}>
+            <Clock size={15} color="#06B6D4" />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.metricValue} numberOfLines={1}>{station.time || "–"}</Text>
+            <Text style={styles.metricLabel} numberOfLines={1}>Drive</Text>
+          </View>
+        </View>
+
+        <View style={styles.vertLine} />
+
+        <View style={styles.metricCol}>
+          <View style={styles.metricIconBoxRating}>
+            <Star size={15} color="#F59E0B" fill="#F59E0B" />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.metricValue} numberOfLines={1}>
+              {station.rating ? station.rating : "–"}
+            </Text>
+            <Text style={styles.metricLabel} numberOfLines={1}>
+              {station.reviews ? `${station.reviews} reviews` : "No reviews"}
+            </Text>
+          </View>
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+});
 
 export default function CustomerHomeScreen() {
   const navigation = useNavigation<any>();
@@ -1112,170 +1268,6 @@ export default function CustomerHomeScreen() {
     );
   };
 
-  const StationCard = ({ station }: { station: StationSuggestion }) => {
-    return (
-      <TouchableOpacity
-        style={styles.stationCard}
-        activeOpacity={0.95}
-        onPress={() =>
-          navigation.navigate("station-profile", { stationId: station.id })
-        }
-      >
-        {/* Top Section: Icon | Info | Actions */}
-        <View style={styles.cardHeader}>
-          {/* Left Icon Box with Status Dot Overlay */}
-          <View style={styles.iconBoxContainer}>
-            <View style={[styles.iconBox, station.image && { padding: 0, overflow: 'hidden' }]}>
-              {(() => {
-                const imageUrl = station.image ? resolveImageUrl(station.image) : null;
-                const isValidImageUrl = imageUrl && (imageUrl.startsWith('http') || imageUrl.startsWith('file'));
-                return isValidImageUrl ? (
-                  <Image
-                    source={{ uri: imageUrl }}
-                    style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
-                  />
-                ) : (
-                  <MapPin size={28} color="#166534" strokeWidth={2.5} />
-                );
-              })()}
-            </View>
-            {/* Status Dot - Green for Open, Red for Closed - Overlay on Icon */}
-            <View style={[
-              styles.statusDotOverlay,
-              { backgroundColor: station.openNow ? "#10B981" : "#EF4444" }
-            ]} />
-          </View>
-
-          {/* Middle Info */}
-          <View style={styles.cardInfo}>
-            <View style={styles.cardTitleRow}>
-              <Text style={styles.cardTitle} numberOfLines={1}>{station.name}</Text>
-            </View>
-
-            <View style={styles.badgeRow}>
-              {(() => {
-                // Limit categories to max 2 to prevent UI break
-                const maxCategories = 2;
-                const categoriesToShow = station.categories && station.categories.length > 0
-                  ? station.categories.slice(0, maxCategories)
-                  : station.category
-                    ? [station.category]
-                    : [];
-                const remainingCount = station.categories && station.categories.length > maxCategories
-                  ? station.categories.length - maxCategories
-                  : 0;
-
-                return (
-                  <>
-                    {categoriesToShow.map((cat, index) => (
-                      <View key={index} style={styles.categoryBadge}>
-                        <Text style={styles.categoryText} numberOfLines={1}>
-                          {cat}
-                        </Text>
-                      </View>
-                    ))}
-                    {remainingCount > 0 && (
-                      <View style={styles.categoryBadgeMore}>
-                        <Text style={styles.categoryTextMore}>
-                          +{remainingCount}
-                        </Text>
-                      </View>
-                    )}
-                  </>
-                );
-              })()}
-            </View>
-          </View>
-
-          {/* Right Actions */}
-          <View style={styles.cardActions}>
-            <TouchableOpacity
-              style={styles.actionBtnNav}
-              onPress={async (e) => {
-                e.stopPropagation();
-                if (station.location?.geo?.coordinates) {
-                  const [lng, lat] = station.location.geo.coordinates;
-                  // Get current user location for origin
-                  const userLoc = locationService.getCurrentLocation();
-
-                  if (userLoc) {
-                    navigation.navigate("navigation-screen", {
-                      origin: { lat: userLoc.lat, lng: userLoc.lng, isCurrentLocation: true },
-                      destination: { lat: lat, lng: lng, name: station.name }
-                    });
-                  } else {
-                    // Fallback: try to get current location from GPS
-                    try {
-                      const { status } = await Location.requestForegroundPermissionsAsync();
-                      if (status === 'granted') {
-                        const location = await Location.getCurrentPositionAsync({});
-                        navigation.navigate("navigation-screen", {
-                          origin: { lat: location.coords.latitude, lng: location.coords.longitude, isCurrentLocation: true },
-                          destination: { lat: lat, lng: lng, name: station.name }
-                        });
-                      } else {
-                        Alert.alert("Location Permission", "Please enable location permissions to get directions");
-                      }
-                    } catch (error) {
-                      console.error("Failed to get current location:", error);
-                      Alert.alert("Error", "Unable to get your current location");
-                    }
-                  }
-                }
-              }}
-            >
-              <Navigation size={20} color="#FFFFFF" />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Bottom Metrics Section: Gas price (when available), Duration, Rating; if no gas price show only Duration & Rating */}
-        <View style={styles.metricsContainer}>
-          {station.gasStationPrice != null && !isNaN(Number(station.gasStationPrice)) ? (
-            <>
-              <View style={styles.metricCol}>
-                <View style={styles.metricIconBoxDistance}>
-                  <Fuel size={16} color="#166534" />
-                </View>
-                <View>
-                  <Text style={styles.metricValue}>${Number(station.gasStationPrice)}</Text>
-                  <Text style={styles.metricLabel}>
-                    Gas price (per {station.gasStationPriceUnit === "GALLON" ? "gal" : "L"})
-                  </Text>
-                </View>
-              </View>
-              <View style={styles.vertLine} />
-            </>
-          ) : null}
-
-          {/* Duration Column */}
-          <View style={styles.metricCol}>
-            <View style={styles.metricIconBoxDuration}>
-              <Clock size={16} color="#06B6D4" />
-            </View>
-            <View>
-              <Text style={styles.metricValue}>{station.time || "-"}</Text>
-              <Text style={styles.metricLabel}>Duration</Text>
-            </View>
-          </View>
-
-          <View style={styles.vertLine} />
-
-          {/* Rating Column */}
-          <View style={styles.metricCol}>
-            <View style={styles.metricIconBoxRating}>
-              <Star size={16} color="#F59E0B" fill="#F59E0B" />
-            </View>
-            <View>
-              <Text style={styles.metricValue}>{station.rating || "New"}</Text>
-              <Text style={styles.metricLabel}>{station.reviews || 0} reviews</Text>
-            </View>
-          </View>
-        </View>
-      </TouchableOpacity>
-    );
-  };
-
   const rotate = rotateAnim.interpolate({
     inputRange: [0, 1],
     outputRange: ['0deg', '360deg'],
@@ -1307,26 +1299,22 @@ export default function CustomerHomeScreen() {
 
       {/* No overlay - skeleton loaders show in place */}
 
-      {/* Header - plain green */}
+      {/* Header - personalized */}
       <View style={[styles.header, { backgroundColor: '#166534' }]}>
-        <View style={styles.headerLeft}>
-          <TouchableOpacity
-            style={styles.locationSelector}
-            onPress={() => navigation.navigate("location-select")}
-          >
-            <View style={styles.locationIconBg}>
-              <MapPin size={22} color="#FFFFFF" />
-            </View>
-            <View>
-              <Text style={styles.locationLabel}>{locationLabel}</Text>
-              <Text style={styles.locationValue} numberOfLines={1}>
-                {locationName}
-              </Text>
-            </View>
-          </TouchableOpacity>
+        {/* Decorative background circles */}
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' }} pointerEvents="none">
+          <View style={styles.headerDecorCircle1} />
+          <View style={styles.headerDecorCircle2} />
         </View>
 
-        <View style={styles.headerRight}>
+        {/* Top row: greeting + profile */}
+        <View style={styles.headerTopRow}>
+          <View style={styles.headerGreetingBlock}>
+            <Text style={styles.greetingName} numberOfLines={1}>
+              {getGreeting()}{user?.name ? `, ${user.name.split(' ')[0]}` : '!'}
+            </Text>
+            <Text style={styles.greetingLabel}>Discover stores around you</Text>
+          </View>
           <TouchableOpacity
             style={styles.profileButton}
             onPress={() => (navigation as any).navigate("profile")}
@@ -1334,6 +1322,23 @@ export default function CustomerHomeScreen() {
             <User size={22} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
+
+        {/* Bottom row: location selector pill */}
+        <TouchableOpacity
+          style={styles.locationSelector}
+          onPress={() => navigation.navigate("location-select")}
+        >
+          <View style={styles.locationIconBg}>
+            <MapPin size={20} color="#FFFFFF" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.locationLabel}>{locationLabel}</Text>
+            <Text style={styles.locationValue} numberOfLines={1}>
+              {locationName}
+            </Text>
+          </View>
+          <ChevronDown size={16} color="rgba(255,255,255,0.7)" />
+        </TouchableOpacity>
       </View>
 
       {/* Search Bar - Fixed at top */}
@@ -1515,7 +1520,7 @@ export default function CustomerHomeScreen() {
 
             if (filteredStations.length > 0) {
               return filteredStations.map((station) => (
-                <StationCard key={station.id} station={station} />
+                <StationCard key={station.id} station={station} navigation={navigation} />
               ));
             } else if (displayedStations.length > 0) {
               return (

@@ -14,14 +14,14 @@ export const styles = StyleSheet.create({
   // --- HEADER GRADIENT (Purple Top) ---
   headerGradient: {
     width: '100%',
-    paddingTop: Platform.OS === 'ios' ? 60 : 50,
-    paddingBottom: 32,
+    paddingTop: Platform.OS === 'ios' ? 48 : 44,
+    paddingBottom: 20,
     paddingHorizontal: 20,
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,
     ...Platform.select({
       ios: {
-        shadowColor: "#7C3AED",
+        shadowColor: "#166534",
         shadowOffset: { width: 0, height: 8 },
         shadowOpacity: 0.3,
         shadowRadius: 16,
@@ -112,7 +112,7 @@ export const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.2)',
   },
   paginationDotActive: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     width: 24,
   },
   prodImagePlaceholder: {
@@ -198,7 +198,7 @@ export const styles = StyleSheet.create({
   categoryTag: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F3E8FF',
+    backgroundColor: '#dcfce7',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 10,
@@ -209,7 +209,7 @@ export const styles = StyleSheet.create({
   categoryTagText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#7C3AED',
+    color: '#166534',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
@@ -305,7 +305,7 @@ export const styles = StyleSheet.create({
     color: '#D97706',
   },
   priceContainer: {
-    backgroundColor: '#F3E8FF',
+    backgroundColor: '#dcfce7',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 10,
@@ -315,7 +315,7 @@ export const styles = StyleSheet.create({
   priceText: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#7C3AED',
+    color: '#166534',
   },
 
   // --- STORE CARD (Redesigned) ---
@@ -326,7 +326,7 @@ export const styles = StyleSheet.create({
     padding: 14,
     borderRadius: 16,
     marginBottom: 20,
-    shadowColor: "#7C3AED",
+    shadowColor: "#166534",
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.1,
     shadowRadius: 10,
@@ -339,13 +339,13 @@ export const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 14,
-    backgroundColor: '#F3E8FF',
+    backgroundColor: '#dcfce7',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 14,
     borderWidth: 1,
     borderColor: '#E9D5FF',
-    shadowColor: "#7C3AED",
+    shadowColor: "#166534",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
@@ -355,7 +355,7 @@ export const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F3E8FF',
+    backgroundColor: '#dcfce7',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -413,7 +413,7 @@ export const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 16,
     gap: 12,
-    shadowColor: "#7C3AED",
+    shadowColor: "#166534",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
     shadowRadius: 8,
@@ -441,7 +441,7 @@ export const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 8,
-    backgroundColor: '#F3E8FF',
+    backgroundColor: '#dcfce7',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -495,7 +495,7 @@ export const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: '#F3E8FF',
+    backgroundColor: '#dcfce7',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 8,
@@ -542,7 +542,7 @@ export const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
   },
   featureText: {
     fontSize: 14,

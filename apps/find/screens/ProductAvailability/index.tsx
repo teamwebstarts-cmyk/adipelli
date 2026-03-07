@@ -288,7 +288,7 @@ export default function ProductAvailabilityScreen() {
                         <View style={styles.emptyState}>
                             <View style={styles.emptyIconContainer}>
                                 <View style={styles.emptyIconCircle}>
-                                    <Package size={40} color="#7C3AED" strokeWidth={1.5} />
+                                    <Package size={40} color="#166534" strokeWidth={1.5} />
                                 </View>
                             </View>
                             <Text style={styles.emptyTitle}>Not available nearby</Text>
@@ -328,7 +328,7 @@ export default function ProductAvailabilityScreen() {
                                                         style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
                                                     />
                                                 ) : (
-                                                    <Store size={24} color="#7C3AED" strokeWidth={2} />
+                                                    <Store size={24} color="#166534" strokeWidth={2} />
                                                 );
                                             })()}
                                         </View>

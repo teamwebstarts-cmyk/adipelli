@@ -23,8 +23,8 @@ const ITEM_HEIGHT = 80;
 const CONTAINER_HEIGHT = 400;
 
 // Theme Colors
-const PURPLE_PRIMARY = '#7C3AED';
-const PURPLE_SECONDARY = '#8B5CF6';
+const PURPLE_PRIMARY = '#166534';
+const PURPLE_SECONDARY = '#15803d';
 const PURPLE_LIGHT_TINT = 'rgba(124, 58, 237, 0.18)';
 const PURPLE_MEDIUM_TINT = 'rgba(124, 58, 237, 0.25)';
 const PURPLE_ULTRA_LIGHT = 'rgba(124, 58, 237, 0.05)';
@@ -268,15 +268,10 @@ export default function AgeVerificationScreen() {
                             style={styles.button}
                             onPress={handleContinue}
                         >
-                            <LinearGradient
-                                colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
-                                start={{ x: 0, y: 0 }}
-                                end={{ x: 1, y: 0 }}
-                                style={styles.buttonGradient}
-                            >
+                            <View style={[styles.buttonGradient, { backgroundColor: '#166534' }]}>
                                 <Text style={styles.buttonText}>Continue</Text>
                                 <MaterialIcons name="arrow-forward" size={20} color="#FFFFFF" style={{ marginLeft: 8 }} />
-                            </LinearGradient>
+                            </View>
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -416,7 +411,7 @@ const styles = StyleSheet.create({
         borderRadius: 18,
         width: '100%',
         overflow: 'hidden',
-        shadowColor: '#8B5CF6',
+        shadowColor: '#166534',
         shadowOffset: { width: 0, height: 8 },
         shadowOpacity: 0.4,
         shadowRadius: 20,
@@ -499,7 +494,7 @@ const styles = StyleSheet.create({
         borderRadius: 18,
         width: '100%',
         overflow: 'hidden',
-        shadowColor: '#8B5CF6',
+        shadowColor: '#166534',
         shadowOffset: { width: 0, height: 8 },
         shadowOpacity: 0.4,
         shadowRadius: 20,

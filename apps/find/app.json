@@ -24,7 +24,7 @@
         "expo-notifications",
         {
           "icon": "./assets/icon.png",
-          "color": "#7C3AED",
+          "color": "#166534",
           "mode": "production"
         }
       ],

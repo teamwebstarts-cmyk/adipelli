@@ -78,7 +78,7 @@ export const LocationModal = ({
               >
                 <Search
                   size={20}
-                  color={isFocused ? "#7C3AED" : "#94A3B8"}
+                  color={isFocused ? "#166534" : "#94A3B8"}
                 />
                 <TextInput
                   style={styles.input}
@@ -97,7 +97,7 @@ export const LocationModal = ({
                   onClose();
                 }}
               >
-                <Navigation size={20} color="#7C3AED" />
+                <Navigation size={20} color="#166534" />
                 <Text style={styles.currentLocationText}>Use Current</Text>
               </TouchableOpacity>
             </View>
@@ -118,7 +118,7 @@ export const LocationModal = ({
                   }}
                 >
                   <View style={styles.iconBox}>
-                    <MapPin size={20} color="#7C3AED" />
+                    <MapPin size={20} color="#166534" />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.itemName} numberOfLines={1}>
@@ -208,7 +208,7 @@ const styles = StyleSheet.create({
     borderColor: "#E2E8F0",
   },
   inputContainerFocused: {
-    borderColor: "#7C3AED",
+    borderColor: "#166534",
     backgroundColor: "#FFFFFF",
   },
   input: {
@@ -225,14 +225,14 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingVertical: 14,
     borderRadius: 16,
-    backgroundColor: "#F3E8FF",
+    backgroundColor: "#dcfce7",
     borderWidth: 1,
     borderColor: "rgba(124, 58, 237, 0.1)",
   },
   currentLocationText: {
     fontSize: 14,
     fontWeight: "700",
-    color: "#7C3AED",
+    color: "#166534",
   },
   list: {
     flex: 1,

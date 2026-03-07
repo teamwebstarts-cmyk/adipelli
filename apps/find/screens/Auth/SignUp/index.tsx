@@ -416,7 +416,7 @@ const SignUp = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
+      <StatusBar barStyle="light-content" backgroundColor="#166534" />
       <Toast
         visible={toast.visible}
         message={toast.message}
@@ -433,12 +433,7 @@ const SignUp = () => {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          <LinearGradient
-            colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.gradientHeader}
-          >
+          <View style={[styles.gradientHeader, { backgroundColor: '#166534' }]}>
             <StaticDecoration />
             <View style={styles.headerContent}>
               <TouchableOpacity
@@ -460,16 +455,11 @@ const SignUp = () => {
                     ]}
                   >
                     <View style={styles.logoInner}>
-                      <LinearGradient
-                        colors={["#FFFFFF", "#F3E8FF"]}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 1 }}
-                        style={styles.iconGradient}
-                      >
+                      <View style={[styles.iconGradient, { backgroundColor: '#dcfce7' }]}>
                         <View style={styles.iconBackground}>
-                          <Ionicons name="mail" size={40} color="#8B5CF6" />
+                          <Ionicons name="mail" size={40} color="#166534" />
                         </View>
-                      </LinearGradient>
+                      </View>
                     </View>
                   </Animated.View>
                   <Text style={styles.headerTitle}>{contactType === 'email' ? 'Email' : 'Mobile'} Verification</Text>
@@ -490,7 +480,7 @@ const SignUp = () => {
                 </>
               )}
             </View>
-          </LinearGradient>
+          </View>
 
           <View style={styles.formContainer}>
             <View style={styles.formCard}>
@@ -504,7 +494,7 @@ const SignUp = () => {
                       <Ionicons
                         name="person-outline"
                         size={20}
-                        color={nameFocused ? "#8B5CF6" : "#94a3b8"}
+                        color={nameFocused ? "#166534" : "#94a3b8"}
                       />
                     </View>
                     <TextInput
@@ -526,7 +516,7 @@ const SignUp = () => {
                       <Ionicons
                         name="mail-outline"
                         size={20}
-                        color={emailOrPhoneFocused ? "#8B5CF6" : "#94a3b8"}
+                        color={emailOrPhoneFocused ? "#166534" : "#94a3b8"}
                       />
                     </View>
                     <TextInput
@@ -552,7 +542,7 @@ const SignUp = () => {
                       <Ionicons
                         name="lock-closed-outline"
                         size={20}
-                        color={passwordFocused ? "#8B5CF6" : "#94a3b8"}
+                        color={passwordFocused ? "#166534" : "#94a3b8"}
                       />
                     </View>
                     <TextInput
@@ -578,23 +568,16 @@ const SignUp = () => {
                   </View>
 
                   <TouchableOpacity
-                    style={[styles.primaryButton, isLoading && styles.buttonDisabled]}
+                    style={[styles.primaryButton, { backgroundColor: '#166534' }, isLoading && styles.buttonDisabled]}
                     onPress={handleRegisterInitiate}
                     activeOpacity={0.9}
                     disabled={isLoading}
                   >
-                    <LinearGradient
-                      colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 0 }}
-                      style={styles.gradientButton}
-                    >
-                      {isLoading ? (
-                        <ActivityIndicator size="small" color="#FFFFFF" />
-                      ) : (
-                        <Text style={styles.primaryButtonText}>Create Account</Text>
-                      )}
-                    </LinearGradient>
+                    {isLoading ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <Text style={styles.primaryButtonText}>Create Account</Text>
+                    )}
                   </TouchableOpacity>
 
                   <View style={styles.divider}>
@@ -626,7 +609,7 @@ const SignUp = () => {
                   <View style={styles.otpHeader}>
                     <View style={styles.otpTitleContainer}>
                       <View style={styles.otpTitleIcon}>
-                        <Ionicons name="shield-checkmark" size={24} color="#8B5CF6" />
+                        <Ionicons name="shield-checkmark" size={24} color="#166534" />
                       </View>
                       <Text style={styles.otpTitle}>Enter Verification Code</Text>
                     </View>
@@ -663,26 +646,19 @@ const SignUp = () => {
                   </View>
 
                   <TouchableOpacity
-                    style={[styles.primaryButton, styles.verifyButton, isLoading && styles.buttonDisabled]}
+                    style={[styles.primaryButton, styles.verifyButton, { backgroundColor: '#166534' }, isLoading && styles.buttonDisabled]}
                     onPress={handleVerifyAndRegister}
                     activeOpacity={0.85}
                     disabled={isLoading}
                   >
-                    <LinearGradient
-                      colors={["#10B981", "#059669", "#047857"]}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 0 }}
-                      style={styles.gradientButton}
-                    >
-                      {isLoading ? (
-                        <ActivityIndicator size="small" color="#FFFFFF" />
-                      ) : (
-                        <>
-                          <Ionicons name="checkmark-circle" size={22} color="#FFFFFF" style={styles.buttonIcon} />
-                          <Text style={styles.primaryButtonText}>Verify & Complete</Text>
-                        </>
-                      )}
-                    </LinearGradient>
+                    {isLoading ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <>
+                        <Ionicons name="checkmark-circle" size={22} color="#FFFFFF" style={styles.buttonIcon} />
+                        <Text style={styles.primaryButtonText}>Verify & Complete</Text>
+                      </>
+                    )}
                   </TouchableOpacity>
 
                   <View style={styles.resendSection}>
@@ -701,10 +677,10 @@ const SignUp = () => {
                           activeOpacity={0.7}
                         >
                           {isResending ? (
-                            <ActivityIndicator size="small" color="#8B5CF6" />
+                            <ActivityIndicator size="small" color="#166534" />
                           ) : (
                             <View style={styles.resendButton}>
-                              <Ionicons name="refresh" size={16} color="#8B5CF6" />
+                              <Ionicons name="refresh" size={16} color="#166534" />
                               <Text style={styles.resendLinkText}> Resend Code</Text>
                             </View>
                           )}

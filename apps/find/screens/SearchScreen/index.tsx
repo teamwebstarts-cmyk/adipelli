@@ -321,7 +321,7 @@ export default function SearchScreen() {
                 <View style={styles.emptyState}>
                     <View style={styles.emptyIconContainer}>
                         <View style={styles.emptyIconCircle}>
-                            <Clock size={32} color="#7C3AED" strokeWidth={1.5} />
+                            <Clock size={32} color="#166534" strokeWidth={1.5} />
                         </View>
                     </View>
                     <Text style={styles.emptyTitle}>No recent searches</Text>
@@ -336,7 +336,7 @@ export default function SearchScreen() {
             <View style={styles.section}>
                 <View style={styles.sectionHeader}>
                     <View style={styles.sectionTitleContainer}>
-                        <Clock size={16} color="#7C3AED" />
+                        <Clock size={16} color="#166534" />
                         <Text style={styles.sectionTitle}>Recent Searches</Text>
                     </View>
                     <TouchableOpacity
@@ -375,8 +375,8 @@ export default function SearchScreen() {
                         typeLabel = "Product";
                     } else if (isStation) {
                         Icon = Store;
-                        iconBg = "#F3E8FF"; // Light Purple
-                        iconColor = "#7C3AED"; // Purple
+                        iconBg = "#dcfce7"; // Light Purple
+                        iconColor = "#166534"; // Purple
                         typeLabel = "Store";
                     }
 
@@ -555,8 +555,8 @@ export default function SearchScreen() {
             <View style={[styles.section, styles.lastSection]}>
                 <View style={styles.sectionHeader}>
                     <View style={styles.sectionTitleContainer}>
-                        <Store size={16} color="#7C3AED" />
-                        <Text style={[styles.sectionTitle, { color: '#7C3AED' }]}>Stores</Text>
+                        <Store size={16} color="#166534" />
+                        <Text style={[styles.sectionTitle, { color: '#166534' }]}>Stores</Text>
                     </View>
                 </View>
                 {displayedStations.map((s, i) => {
@@ -585,7 +585,7 @@ export default function SearchScreen() {
                                         style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
                                     />
                                 ) : (
-                                    <Store size={22} color="#7C3AED" strokeWidth={2} />
+                                    <Store size={22} color="#166534" strokeWidth={2} />
                                 )}
                             </View>
                             <View style={styles.rowContent}>
@@ -624,7 +624,7 @@ export default function SearchScreen() {
                 <View style={styles.horizontalSectionHeader}>
                     <View style={styles.sectionTitleContainer}>
                         <View style={styles.iconBadge}>
-                            <Store size={18} color="#7C3AED" strokeWidth={2.5} />
+                            <Store size={18} color="#166534" strokeWidth={2.5} />
                         </View>
                         <View>
                             <Text style={[styles.sectionTitle, { color: '#1E293B' }]}>Popular Nearby</Text>
@@ -665,7 +665,7 @@ export default function SearchScreen() {
                                 <View style={styles.storeImageContainer}>
                                     <View style={styles.storeCardImagePlaceholder}>
                                         <LinearGradient
-                                            colors={["#7C3AED", "#8B5CF6", "#6D28D9"]}
+                                            colors={["#166534", "#166534", "#14532d"]}
                                             start={{ x: 0, y: 0 }}
                                             end={{ x: 1, y: 1 }}
                                             style={styles.storeCardGradient}
@@ -725,7 +725,7 @@ export default function SearchScreen() {
                 <View style={styles.horizontalSectionHeader}>
                     <View style={styles.sectionTitleContainer}>
                         <View style={styles.iconBadge}>
-                            <Package size={16} color="#7C3AED" strokeWidth={2.5} />
+                            <Package size={16} color="#166534" strokeWidth={2.5} />
                         </View>
                         <View>
                             <Text style={[styles.sectionTitle, { color: '#1E293B' }]}>Trending Products</Text>
@@ -800,7 +800,7 @@ export default function SearchScreen() {
                                     {i < 3 && (
                                         <View style={styles.trendingBadge}>
                                             <LinearGradient
-                                                colors={["#7C3AED", "#6D28D9"]}
+                                                colors={["#166534", "#14532d"]}
                                                 style={styles.trendingBadgeGradient}
                                             >
                                                 <Text style={styles.trendingBadgeText}>#{i + 1}</Text>
@@ -829,15 +829,10 @@ export default function SearchScreen() {
 
     return (
         <View style={styles.container}>
-            <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
+            <StatusBar barStyle="light-content" backgroundColor="#166534" />
 
-            {/* Gradient Header */}
-            <LinearGradient
-                colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.headerGradient}
-            >
+            {/* Header - plain green */}
+            <View style={[styles.headerGradient, { backgroundColor: '#166534' }]}>
                 <View style={styles.header}>
                     <TouchableOpacity
                         style={styles.backButton}
@@ -845,12 +840,12 @@ export default function SearchScreen() {
                         activeOpacity={0.7}
                     >
                         <View style={styles.backButtonCircle}>
-                            <ArrowLeft size={20} color="#7C3AED" />
+                            <ArrowLeft size={20} color="#166534" />
                         </View>
                     </TouchableOpacity>
 
                     <View style={styles.searchBarContainer}>
-                        <Search size={20} color="#7C3AED" style={styles.searchIcon} />
+                        <Search size={20} color="#166534" style={styles.searchIcon} />
                         <TextInput
                             ref={inputRef}
                             style={styles.searchInput}
@@ -865,7 +860,7 @@ export default function SearchScreen() {
                             onPress={() => navigation.navigate("upc-scanner")}
                             activeOpacity={0.7}
                         >
-                            <ScanBarcode size={22} color="#7C3AED" strokeWidth={2} />
+                            <ScanBarcode size={22} color="#166534" strokeWidth={2} />
                         </TouchableOpacity>
                         {query.length > 0 && (
                             <TouchableOpacity
@@ -880,7 +875,7 @@ export default function SearchScreen() {
                         )}
                     </View>
                 </View>
-            </LinearGradient>
+            </View>
 
             <Animated.View
                 style={[
@@ -899,7 +894,7 @@ export default function SearchScreen() {
                     {/* Loading */}
                     {loading && (
                         <View style={styles.loadingContainer}>
-                            <ActivityIndicator size="large" color="#7C3AED" />
+                            <ActivityIndicator size="large" color="#166534" />
                             <Text style={styles.loadingText}>Searching...</Text>
                         </View>
                     )}
@@ -922,7 +917,7 @@ export default function SearchScreen() {
                                 <View style={styles.emptyState}>
                                     <View style={styles.emptyIconContainer}>
                                         <View style={styles.emptyIconCircle}>
-                                            <SearchX size={40} color="#7C3AED" strokeWidth={1.5} />
+                                            <SearchX size={40} color="#166534" strokeWidth={1.5} />
                                         </View>
                                     </View>
                                     <Text style={styles.emptyTitle}>No matches found</Text>

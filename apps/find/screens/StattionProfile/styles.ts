@@ -18,14 +18,14 @@ export const styles = StyleSheet.create({
   // --- HEADER GRADIENT ---
   headerGradient: {
     width: width,
-    paddingTop: Platform.OS === 'ios' ? 60 : 50,
+    paddingTop: Platform.OS === 'ios' ? 48 : 44,
     paddingBottom: 40,
     paddingHorizontal: 20,
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,
     ...Platform.select({
       ios: {
-        shadowColor: "#7C3AED",
+        shadowColor: "#166534",
         shadowOffset: { width: 0, height: 8 },
         shadowOpacity: 0.3,
         shadowRadius: 16,
@@ -111,7 +111,7 @@ export const styles = StyleSheet.create({
   },
   stickyHeaderBackground: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: '#7C3AED', // Theme Purple
+    backgroundColor: '#166534', // Theme Purple
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
     shadowColor: '#000',
@@ -133,11 +133,11 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingTop: Platform.OS === 'ios' ? 40 : (StatusBar.currentHeight || 20),
+    paddingTop: Platform.OS === 'ios' ? 36 : (StatusBar.currentHeight || 18),
   },
   floatingHeader: {
     position: 'absolute',
-    top: Platform.OS === 'ios' ? 50 : (StatusBar.currentHeight || 20) + 10,
+    top: Platform.OS === 'ios' ? 44 : (StatusBar.currentHeight || 20) + 8,
     left: 20,
     right: 20,
     flexDirection: 'row',
@@ -385,7 +385,7 @@ export const styles = StyleSheet.create({
     gap: 8,
   },
   storeCategoryPill: {
-    backgroundColor: '#F3E8FF',
+    backgroundColor: '#dcfce7',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 10,
@@ -395,7 +395,7 @@ export const styles = StyleSheet.create({
   storeCategoryPillText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#7C3AED',
+    color: '#166534',
   },
 
   // Hours dropdown modal (theme-matched)
@@ -415,14 +415,14 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#EDE9FE',
     ...Platform.select({
-      ios: { shadowColor: '#7C3AED', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.15, shadowRadius: 20 },
+      ios: { shadowColor: '#166534', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.15, shadowRadius: 20 },
       android: { elevation: 8 },
     }),
   },
   hoursDropdownTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#7C3AED',
+    color: '#166534',
     marginBottom: 16,
     letterSpacing: -0.3,
   },
@@ -440,7 +440,7 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 24,
     borderBottomColor: '#EDE9FE',
     borderLeftWidth: 3,
-    borderLeftColor: '#7C3AED',
+    borderLeftColor: '#166534',
   },
   hoursDropdownRowDay: {
     fontSize: 14,
@@ -457,7 +457,7 @@ export const styles = StyleSheet.create({
     color: '#94A3B8',
   },
   hoursDropdownRowHoursCurrent: {
-    color: '#7C3AED',
+    color: '#166534',
     fontWeight: '700',
   },
 
@@ -513,7 +513,7 @@ export const styles = StyleSheet.create({
     fontWeight: '600',
   },
   gasPriceModalSubmitBtn: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingVertical: 10,
     paddingHorizontal: 20,
     borderRadius: 12,
@@ -588,7 +588,7 @@ export const styles = StyleSheet.create({
     position: 'relative',
     ...Platform.select({
       ios: {
-        shadowColor: '#7C3AED',
+        shadowColor: '#166534',
         shadowOffset: { width: 0, height: 6 },
         shadowOpacity: 0.3,
         shadowRadius: 12,
@@ -652,10 +652,10 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   viewToggleBtnActive: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     ...Platform.select({
       ios: {
-        shadowColor: '#7C3AED',
+        shadowColor: '#166534',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.25,
         shadowRadius: 4,
@@ -680,7 +680,7 @@ export const styles = StyleSheet.create({
   },
   tabItemSelected: {
     backgroundColor: '#EDE9FE',
-    borderColor: '#7C3AED',
+    borderColor: '#166534',
   },
   tabText: {
     fontSize: 14,
@@ -713,7 +713,7 @@ export const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 12,
-    backgroundColor: '#F3E8FF',
+    backgroundColor: '#dcfce7',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -724,7 +724,7 @@ export const styles = StyleSheet.create({
     letterSpacing: -0.4,
   },
   productCountBadge: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 14,
@@ -808,7 +808,7 @@ export const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: '#F3E8FF',
+    backgroundColor: '#dcfce7',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1002,7 +1002,7 @@ export const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#F3E8FF',
+    backgroundColor: '#dcfce7',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1059,7 +1059,7 @@ export const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 16,
-    backgroundColor: '#F3E8FF',
+    backgroundColor: '#dcfce7',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1117,7 +1117,7 @@ export const styles = StyleSheet.create({
     borderColor: '#F1F5F9',
     ...Platform.select({
       ios: {
-        shadowColor: "#7C3AED",
+        shadowColor: "#166534",
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.08,
         shadowRadius: 12,
@@ -1196,7 +1196,7 @@ export const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 14,
     borderLeftWidth: 3,
-    borderLeftColor: '#7C3AED',
+    borderLeftColor: '#166534',
   },
   reviewText: {
     fontSize: 15,
@@ -1236,20 +1236,15 @@ export const styles = StyleSheet.create({
 
   // Write Review Button
   writeReviewButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 18,
+    paddingHorizontal: 28,
+    gap: 12,
     borderRadius: 18,
     marginTop: 20,
-    overflow: 'hidden',
-    ...Platform.select({
-      ios: {
-        shadowColor: "#7C3AED",
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.35,
-        shadowRadius: 12,
-      },
-      android: {
-        elevation: 6,
-      },
-    }),
+    backgroundColor: '#166534',
   },
   writeReviewButtonGradient: {
     flexDirection: 'row',
@@ -1296,7 +1291,7 @@ export const styles = StyleSheet.create({
   },
   emptyIconGlow: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     opacity: 0.12,
     borderRadius: 44,
   },
@@ -1360,18 +1355,15 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   errorStateButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 24,
+    gap: 8,
     borderRadius: 14,
-    overflow: 'hidden',
     minWidth: 160,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#7C3AED',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.25,
-        shadowRadius: 8,
-      },
-      android: { elevation: 4 },
-    }),
+    backgroundColor: '#166534',
   },
   errorStateButtonGradient: {
     flexDirection: 'row',
@@ -1435,7 +1427,7 @@ export const styles = StyleSheet.create({
     overflow: 'hidden',
     ...Platform.select({
       ios: {
-        shadowColor: '#7C3AED',
+        shadowColor: '#166534',
         shadowOffset: { width: 0, height: 6 },
         shadowOpacity: 0.08,
         shadowRadius: 16,
@@ -1478,7 +1470,7 @@ export const styles = StyleSheet.create({
     borderColor: '#F1F5F9',
     ...Platform.select({
       ios: {
-        shadowColor: '#7C3AED',
+        shadowColor: '#166534',
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.06,
         shadowRadius: 12,
@@ -1555,7 +1547,7 @@ export const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: '#F3E8FF',
+    backgroundColor: '#dcfce7',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
@@ -1617,7 +1609,7 @@ export const styles = StyleSheet.create({
     letterSpacing: -0.3,
   },
   writeReviewRatingBadge: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: 12,
@@ -1719,10 +1711,10 @@ export const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     ...Platform.select({
       ios: {
-        shadowColor: "#7C3AED",
+        shadowColor: "#166534",
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.3,
         shadowRadius: 8,

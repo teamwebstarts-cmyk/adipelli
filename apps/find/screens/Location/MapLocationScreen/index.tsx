@@ -154,7 +154,7 @@ const StoreMarker = memo(({ store, onPress, isSelected }: { store: StoreData, on
                 {/* PROMINENT STORE NAME LABEL - ALWAYS VISIBLE */}
                 <View style={styles.markerLabelContainer}>
                     <LinearGradient
-                        colors={isSelected ? ['#8B5CF6', '#7C3AED', '#6D28D9'] : ['#FFFFFF', '#F8FAFC', '#FFFFFF']}
+                        colors={isSelected ? ['#166534', '#166534', '#14532d'] : ['#FFFFFF', '#F8FAFC', '#FFFFFF']}
                         start={{ x: 0, y: 0 }}
                         end={{ x: 1, y: 1 }}
                         style={styles.labelGradient}
@@ -164,7 +164,7 @@ const StoreMarker = memo(({ store, onPress, isSelected }: { store: StoreData, on
                             <MaterialCommunityIcons
                                 name="store"
                                 size={14}
-                                color={isSelected ? "#FFFFFF" : "#7C3AED"}
+                                color={isSelected ? "#FFFFFF" : "#166534"}
                                 style={styles.storeNameIcon}
                             />
                             <Text
@@ -180,7 +180,7 @@ const StoreMarker = memo(({ store, onPress, isSelected }: { store: StoreData, on
                         <View style={styles.labelInfoRow}>
                             {store.distance && (
                                 <View style={[styles.distanceBadge, isSelected && styles.distanceBadgeSelected]}>
-                                    <Feather name="navigation" size={9} color={isSelected ? "#FFFFFF" : "#7C3AED"} />
+                                    <Feather name="navigation" size={9} color={isSelected ? "#FFFFFF" : "#166534"} />
                                     <Text style={[styles.distanceText, isSelected && styles.distanceTextSelected]}>
                                         {store.distance}
                                     </Text>
@@ -205,7 +205,7 @@ const StoreMarker = memo(({ store, onPress, isSelected }: { store: StoreData, on
                         { transform: [{ scale: pulseAnim }] }
                     ]} />
                     <LinearGradient
-                        colors={isSelected ? ['#A78BFA', '#8B5CF6', '#7C3AED'] : ['#8B5CF6', '#7C3AED', '#6D28D9']}
+                        colors={isSelected ? ['#15803d', '#166534', '#166534'] : ['#166534', '#166534', '#14532d']}
                         start={{ x: 0, y: 0 }}
                         end={{ x: 1, y: 1 }}
                         style={styles.pinCircle}
@@ -776,7 +776,7 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
                                     {/* Store Header */}
                                     <View style={styles.storeHeader}>
                                         <LinearGradient
-                                            colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
+                                            colors={['#166534', '#166534', '#14532d']}
                                             start={{ x: 0, y: 0 }}
                                             end={{ x: 1, y: 1 }}
                                             style={styles.storeHeaderGradient}
@@ -812,7 +812,7 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
                                         {selectedStore.time && (
                                             <View style={styles.detailRow}>
                                                 <View style={styles.detailIcon}>
-                                                    <Feather name="clock" size={20} color="#7C3AED" />
+                                                    <Feather name="clock" size={20} color="#166534" />
                                                 </View>
                                                 <View style={styles.detailContent}>
                                                     <Text style={styles.detailLabel}>Duration</Text>
@@ -824,7 +824,7 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
                                         {selectedStore.distance && (
                                             <View style={styles.detailRow}>
                                                 <View style={styles.detailIcon}>
-                                                    <Feather name="navigation" size={20} color="#7C3AED" />
+                                                    <Feather name="navigation" size={20} color="#166534" />
                                                 </View>
                                                 <View style={styles.detailContent}>
                                                     <Text style={styles.detailLabel}>Distance</Text>
@@ -836,7 +836,7 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
                                         {selectedStore.address && (
                                             <View style={styles.detailRow}>
                                                 <View style={styles.detailIcon}>
-                                                    <Ionicons name="location-outline" size={20} color="#7C3AED" />
+                                                    <Ionicons name="location-outline" size={20} color="#166534" />
                                                 </View>
                                                 <View style={styles.detailContent}>
                                                     <Text style={styles.detailLabel}>Address</Text>
@@ -856,7 +856,7 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
                                             }}
                                         >
                                             <LinearGradient
-                                                colors={['#8B5CF6', '#7C3AED']}
+                                                colors={['#166534', '#166534']}
                                                 start={{ x: 0, y: 0 }}
                                                 end={{ x: 1, y: 0 }}
                                                 style={styles.actionButtonGradient}
@@ -917,7 +917,7 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
                                                 }
                                             }}
                                         >
-                                            <Feather name="navigation" size={18} color="#7C3AED" />
+                                            <Feather name="navigation" size={18} color="#166534" />
                                             <Text style={styles.directionsButtonText}>Directions</Text>
                                         </TouchableOpacity>
                                     </View>
@@ -950,7 +950,7 @@ const styles = StyleSheet.create({
         borderBottomRightRadius: 24,
         ...Platform.select({
             ios: {
-                shadowColor: '#7C3AED',
+                shadowColor: '#166534',
                 shadowOffset: { width: 0, height: 8 },
                 shadowOpacity: 0.3,
                 shadowRadius: 16,
@@ -1053,11 +1053,11 @@ const styles = StyleSheet.create({
     searchButton: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#7C3AED',
+        backgroundColor: '#166534',
         paddingHorizontal: 24,
         paddingVertical: 12,
         borderRadius: 9999,
-        shadowColor: '#7C3AED',
+        shadowColor: '#166534',
         shadowOffset: { width: 0, height: 8 },
         shadowOpacity: 0.4,
         shadowRadius: 12,
@@ -1081,7 +1081,7 @@ const styles = StyleSheet.create({
         marginBottom: 12,
         borderRadius: 16,
         overflow: 'hidden',
-        shadowColor: '#7C3AED',
+        shadowColor: '#166534',
         shadowOffset: { width: 0, height: 8 },
         shadowOpacity: 0.5,
         shadowRadius: 16,
@@ -1139,7 +1139,7 @@ const styles = StyleSheet.create({
     distanceText: {
         fontSize: 9,
         fontWeight: '800',
-        color: '#7C3AED',
+        color: '#166534',
     },
     distanceTextSelected: {
         color: '#FFFFFF',
@@ -1188,7 +1188,7 @@ const styles = StyleSheet.create({
         borderColor: '#FFFFFF',
         alignItems: 'center',
         justifyContent: 'center',
-        shadowColor: '#7C3AED',
+        shadowColor: '#166534',
         shadowOffset: { width: 0, height: 6 },
         shadowOpacity: 0.4,
         shadowRadius: 10,
@@ -1231,7 +1231,7 @@ const styles = StyleSheet.create({
         borderTopWidth: 14,
         borderLeftColor: 'transparent',
         borderRightColor: 'transparent',
-        borderTopColor: '#7C3AED',
+        borderTopColor: '#166534',
         marginTop: -4,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
@@ -1368,7 +1368,7 @@ const styles = StyleSheet.create({
         borderRadius: 24,
         borderWidth: 3,
         borderColor: '#E5E7EB',
-        borderTopColor: '#7C3AED',
+        borderTopColor: '#166534',
     },
     loadingText: {
         fontSize: 15,
@@ -1419,7 +1419,7 @@ const styles = StyleSheet.create({
         borderRadius: 20,
         alignItems: 'center',
         justifyContent: 'center',
-        shadowColor: '#7C3AED',
+        shadowColor: '#166534',
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.3,
         shadowRadius: 8,
@@ -1484,7 +1484,7 @@ const styles = StyleSheet.create({
     actionButton: {
         borderRadius: 16,
         overflow: 'hidden',
-        shadowColor: '#7C3AED',
+        shadowColor: '#166534',
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.3,
         shadowRadius: 8,
@@ -1518,7 +1518,7 @@ const styles = StyleSheet.create({
     directionsButtonText: {
         fontSize: 16,
         fontWeight: '800',
-        color: '#7C3AED',
+        color: '#166534',
         textTransform: 'uppercase',
         letterSpacing: 1,
     },

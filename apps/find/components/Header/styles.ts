@@ -2,7 +2,7 @@ import { StyleSheet, Platform } from 'react-native';
 
 export const styles = StyleSheet.create({
   headerBg: {
-    paddingBottom: 32,
+    paddingBottom: 20,
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
     zIndex: 1,

@@ -109,6 +109,70 @@ function AdMobBannerSlot() {
   );
 }
 
+// Banner image – Everyday Essentials (local asset)
+const HARDCODED_BANNER_IMAGE = require("../../assets/banner-everyday.png");
+const HARDCODED_BANNER_SLIDES = 2;
+
+function HardcodedBanner() {
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const scrollRef = useRef<ScrollView>(null);
+  const bannerWidth = width - 40;
+  const bannerSpacing = 16;
+  const snapInterval = bannerWidth + bannerSpacing;
+
+  const onScroll = (e: any) => {
+    const x = e.nativeEvent.contentOffset.x;
+    const index = Math.round(x / snapInterval);
+    if (index >= 0 && index < HARDCODED_BANNER_SLIDES) setCurrentIndex(index);
+  };
+
+  return (
+    <View style={styles.hardcodedBannerWrapper}>
+      <ScrollView
+        ref={scrollRef}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.hardcodedBannerScroll}
+        contentContainerStyle={styles.hardcodedBannerContent}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        snapToInterval={snapInterval}
+        decelerationRate="fast"
+        pagingEnabled
+      >
+        {Array.from({ length: HARDCODED_BANNER_SLIDES }).map((_, i) => (
+          <View key={i} style={styles.hardcodedBannerCard}>
+            <Image
+              source={HARDCODED_BANNER_IMAGE}
+              style={styles.hardcodedBannerImage}
+              resizeMode="contain"
+            />
+          </View>
+        ))}
+      </ScrollView>
+      <View style={styles.hardcodedBannerIndicators}>
+        {Array.from({ length: HARDCODED_BANNER_SLIDES }).map((_, i) => (
+          <TouchableOpacity
+            key={i}
+            onPress={() =>
+              scrollRef.current?.scrollTo({ x: i * snapInterval, animated: true })
+            }
+            activeOpacity={0.8}
+            style={{ padding: 6 }}
+          >
+            <View
+              style={[
+                styles.hardcodedBannerDot,
+                currentIndex === i && styles.hardcodedBannerDotActive,
+              ]}
+            />
+          </TouchableOpacity>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 // Map API icon strings to components
 const ICON_MAP: Record<string, any> = {
   "AArrowDown": AArrowDown,
@@ -224,59 +288,56 @@ export default function CustomerHomeScreen() {
     };
   }, [navigation]);
 
-  // --- Fetch Ad Banners by location (same as cart-sync: dynamic by region, hide when no ads) ---
-  // Use audience "customers" (plural) to match shared-types AUDIENCE and backend targeting
-  useEffect(() => {
-    const fetchBanners = async () => {
-      try {
-        const raw = await adCampaignService.getActive({ audience: "customers" });
-        const campaigns = Array.isArray(raw) ? raw : (raw as any)?.data ?? [];
-        if (!campaigns.length) {
-          setAdBanners([]);
-          return;
-        }
-        const current = locationService.getCurrentLocation();
-        const address = current?.address || locationName;
-        const hasLocation = address && address !== "Select Location" && address !== "Unknown Address";
-        const locationTokens = hasLocation
-          ? address.split(",").map((s: string) => s.trim()).filter(Boolean)
-          : [];
-
-        const matchingCampaigns = campaigns.filter((c: any) => {
-          const campaignRegions = c.target?.regions || [];
-          const regionsHasAll = campaignRegions.some((reg: string) =>
-            typeof reg === "string" && reg.toUpperCase() === "ALL"
-          );
-          if (campaignRegions.length === 0 || regionsHasAll) return true;
-          if (!hasLocation || locationTokens.length === 0) return false;
-          return campaignRegions.some((reg: string) => {
-            if (typeof reg !== "string") return false;
-            const regLower = reg.toLowerCase();
-            return locationTokens.some((token: string) => {
-              const t = token.toLowerCase();
-              return regLower === t || regLower.includes(t) || t.includes(regLower);
-            });
-          });
-        });
-
-        const mapped = matchingCampaigns.map((c: any) => ({
-          id: c._id,
-          title: c.bannerConfig?.title || c.name,
-          description: c.bannerConfig?.description || "",
-          subDescription: c.bannerConfig?.longDescription || "",
-          color: c.bannerConfig?.backgroundColor || "#F3E8FF",
-          textColor: c.bannerConfig?.titleColor || "#5B21B6",
-          accentColor: c.bannerConfig?.buttonColor || "#7C3AED",
-          config: c.bannerConfig,
-        }));
-        setAdBanners(mapped);
-      } catch (e) {
-        console.warn("Failed to fetch ad banners", e);
-        setAdBanners([]);
-      }
-    };
-    fetchBanners();
-  }, [coordinates?.lat, coordinates?.lng, locationName]);
+  // --- Dynamic Ad Banners (commented out: using hardcoded banner below) ---
+  // useEffect(() => {
+  //   const fetchBanners = async () => {
+  //     try {
+  //       const raw = await adCampaignService.getActive({ audience: "customers" });
+  //       const campaigns = Array.isArray(raw) ? raw : (raw as any)?.data ?? [];
+  //       if (!campaigns.length) {
+  //         setAdBanners([]);
+  //         return;
+  //       }
+  //       const current = locationService.getCurrentLocation();
+  //       const address = current?.address || locationName;
+  //       const hasLocation = address && address !== "Select Location" && address !== "Unknown Address";
+  //       const locationTokens = hasLocation
+  //         ? address.split(",").map((s: string) => s.trim()).filter(Boolean)
+  //         : [];
+  //       const matchingCampaigns = campaigns.filter((c: any) => {
+  //         const campaignRegions = c.target?.regions || [];
+  //         const regionsHasAll = campaignRegions.some((reg: string) =>
+  //           typeof reg === "string" && reg.toUpperCase() === "ALL"
+  //         );
+  //         if (campaignRegions.length === 0 || regionsHasAll) return true;
+  //         if (!hasLocation || locationTokens.length === 0) return false;
+  //         return campaignRegions.some((reg: string) => {
+  //           if (typeof reg !== "string") return false;
+  //           const regLower = reg.toLowerCase();
+  //           return locationTokens.some((token: string) => {
+  //             const t = token.toLowerCase();
+  //             return regLower === t || regLower.includes(t) || t.includes(regLower);
+  //           });
+  //         });
+  //       });
+  //       const mapped = matchingCampaigns.map((c: any) => ({
+  //         id: c._id,
+  //         title: c.bannerConfig?.title || c.name,
+  //         description: c.bannerConfig?.description || "",
+  //         subDescription: c.bannerConfig?.longDescription || "",
+  //         color: c.bannerConfig?.backgroundColor || "#dcfce7",
+  //         textColor: c.bannerConfig?.titleColor || "#5B21B6",
+  //         accentColor: c.bannerConfig?.buttonColor || "#ea580c",
+  //         config: c.bannerConfig,
+  //       }));
+  //       setAdBanners(mapped);
+  //     } catch (e) {
+  //       console.warn("Failed to fetch ad banners", e);
+  //       setAdBanners([]);
+  //     }
+  //   };
+  //   fetchBanners();
+  // }, [coordinates?.lat, coordinates?.lng, locationName]);
 
   // --- 2. Initial Location logic (Fallback if no saved location) ---
   // --- 2. Initial Location logic (Priority: Last Selected -> Last Known -> Current) ---
@@ -667,25 +728,20 @@ export default function CustomerHomeScreen() {
       <TouchableOpacity
         style={[
           styles.categoryPill,
-          // Use backend color if available, else default rules
-          item.bgGradient ? { backgroundColor: item.bgGradient } : (isSelected && styles.categoryPillSelected),
-          // Add a border if selected AND using a custom color to indicate selection
-          (isSelected && item.bgGradient) && { borderWidth: 2, borderColor: "#1E293B" }
+          isSelected && styles.categoryPillSelected,
         ]}
         onPress={onPress}
         activeOpacity={0.8}
       >
         <IconComponent
           size={20}
-          // White icon if selected OR if using a custom background color (assuming they are dark/vibrant)
-          color={(isSelected || item.bgGradient) ? "#FFFFFF" : "#64748B"}
+          color={isSelected ? "#FFFFFF" : "#64748B"}
           strokeWidth={2}
         />
         <Text
           style={[
             styles.categoryPillText,
-            // White text if selected OR if using a custom background color
-            (isSelected || item.bgGradient) && { color: "#FFFFFF" }
+            isSelected && { color: "#FFFFFF" }
           ]}
         >
           {item.name}
@@ -723,21 +779,19 @@ export default function CustomerHomeScreen() {
           style={[
             styles.categoryFilterPill,
             isSelected && styles.categoryFilterPillSelected,
-            category.bgGradient && !isSelected && { backgroundColor: category.bgGradient },
-            isSelected && category.bgGradient && { borderWidth: 2, borderColor: "#7C3AED" }
           ]}
           onPress={handlePress}
           activeOpacity={0.8}
         >
           <IconComponent
             size={18}
-            color={(isSelected || (category.bgGradient && !isSelected)) ? "#FFFFFF" : "#64748B"}
+            color={isSelected ? "#FFFFFF" : "#64748B"}
             strokeWidth={2}
           />
           <Text
             style={[
               styles.categoryFilterText,
-              (isSelected || (category.bgGradient && !isSelected)) && { color: "#FFFFFF" }
+              isSelected && { color: "#FFFFFF" }
             ]}
           >
             {category.name}
@@ -1052,7 +1106,7 @@ export default function CustomerHomeScreen() {
                     style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
                   />
                 ) : (
-                  <MapPin size={28} color="#7C3AED" strokeWidth={2.5} />
+                  <MapPin size={28} color="#166534" strokeWidth={2.5} />
                 );
               })()}
             </View>
@@ -1141,7 +1195,7 @@ export default function CustomerHomeScreen() {
                 }
               }}
             >
-              <Navigation size={20} color="#FFFFFF" fill="#FFFFFF" />
+              <Navigation size={20} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
         </View>
@@ -1152,7 +1206,7 @@ export default function CustomerHomeScreen() {
             <>
               <View style={styles.metricCol}>
                 <View style={styles.metricIconBoxDistance}>
-                  <Fuel size={16} color="#7C3AED" />
+                  <Fuel size={16} color="#166534" />
                 </View>
                 <View>
                   <Text style={styles.metricValue}>${Number(station.gasStationPrice)}</Text>
@@ -1218,17 +1272,12 @@ export default function CustomerHomeScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
+      <StatusBar barStyle="light-content" backgroundColor="#166534" />
 
       {/* No overlay - skeleton loaders show in place */}
 
-      {/* Modern Gradient Header */}
-      <LinearGradient
-        colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.header}
-      >
+      {/* Header - plain green */}
+      <View style={[styles.header, { backgroundColor: '#166534' }]}>
         <View style={styles.headerLeft}>
           <TouchableOpacity
             style={styles.locationSelector}
@@ -1254,7 +1303,7 @@ export default function CustomerHomeScreen() {
             <User size={22} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
-      </LinearGradient>
+      </View>
 
       {/* Search Bar - Fixed at top */}
       <View style={styles.searchWrapper}>
@@ -1263,7 +1312,7 @@ export default function CustomerHomeScreen() {
           activeOpacity={0.95}
           onPress={() => navigation.navigate("search-screen")}
         >
-          <SearchIcon size={22} color="#7C3AED" />
+          <SearchIcon size={22} color="#166534" />
           <Text style={styles.searchPlaceholder}>Search for store, products...</Text>
         </TouchableOpacity>
       </View>
@@ -1320,14 +1369,14 @@ export default function CustomerHomeScreen() {
               }
               setRefreshing(false);
             }}
-            colors={["#7C3AED"]}
-            tintColor="#7C3AED"
+            colors={["#166534"]}
+            tintColor="#166534"
             progressBackgroundColor="#FFFFFF"
           />
         }
       >
-        {/* Ad Banner - dynamic by location; if no ads, show nothing (same as cart-sync) */}
-        {adBanners.length > 0 && <AdBanner />}
+        {/* Hardcoded banner carousel (2 slides, proper resolution) */}
+        <HardcodedBanner />
 
         {/* Nearby Stores Section */}
         <View style={styles.stationsGrid}>
@@ -1357,7 +1406,7 @@ export default function CustomerHomeScreen() {
             </View>
             <TouchableOpacity style={styles.seeAllButton} onPress={() => navigation.navigate("map-location", { mode: 'stores' })}>
               <Text style={styles.seeAllText}>View on Map</Text>
-              <Map size={16} color="#7C3AED" />
+              <Map size={16} color="#166534" />
             </TouchableOpacity>
           </View>
 
@@ -1403,7 +1452,7 @@ export default function CustomerHomeScreen() {
                     onPress={() => setSelectedCategories([])}
                     activeOpacity={0.8}
                   >
-                    <X size={16} color="#7C3AED" />
+                    <X size={16} color="#166534" />
                     <Text style={styles.clearFilterText}>Clear</Text>
                     <View style={styles.filterBadge}>
                       <Text style={styles.filterBadgeText}>{selectedCategories.length}</Text>
@@ -1441,7 +1490,7 @@ export default function CustomerHomeScreen() {
               return (
                 <View style={styles.emptyState}>
                   <View style={styles.emptyStateIconContainer}>
-                    <FilterX size={64} color="#7C3AED" strokeWidth={1.5} />
+                    <FilterX size={64} color="#166534" strokeWidth={1.5} />
                   </View>
                   <Text style={styles.emptyStateTitle}>No matches found</Text>
                   <Text style={styles.emptyStateText}>
@@ -1460,7 +1509,7 @@ export default function CustomerHomeScreen() {
               return (
                 <View style={styles.emptyState}>
                   <View style={styles.emptyStateIconContainer}>
-                    <Store size={64} color="#7C3AED" strokeWidth={1.5} />
+                    <Store size={64} color="#166534" strokeWidth={1.5} />
                   </View>
                   <Text style={styles.emptyStateTitle}>No stores nearby</Text>
                   <Text style={styles.emptyStateText}>

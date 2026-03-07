@@ -254,7 +254,7 @@ const StandaloneBottomBar = () => {
                 {isMiddle ? (
                   <View style={styles.floatingButtonWrapper}>
                     <LinearGradient
-                      colors={isActive ? ['#7C3AED', '#6D28D9'] : ['#8B5CF6', '#7C3AED']}
+                      colors={isActive ? ['#166534', '#14532d'] : ['#15803d', '#166534']}
                       style={styles.floatingButton}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 1 }}
@@ -300,7 +300,7 @@ const StandaloneBottomBar = () => {
                       <Ionicons
                         name={(isActive ? item.icon : item.iconOutline) as any}
                         size={24}
-                        color={isActive ? '#7C3AED' : '#9CA3AF'}
+                        color={isActive ? '#166534' : '#9CA3AF'}
                       />
                       {item.badge && !isMiddle && (
                         <View style={[

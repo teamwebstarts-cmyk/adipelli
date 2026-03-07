@@ -8,8 +8,8 @@ export const styles = StyleSheet.create({
     backgroundColor: '#F8FAFC', // Dashboard bg
   },
   headerBg: {
-    paddingTop: Platform.OS === "android" ? 50 : 60,
-    paddingBottom: 32,
+    paddingTop: Platform.OS === "android" ? 44 : 48,
+    paddingBottom: 20,
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
     zIndex: 1,
@@ -93,7 +93,7 @@ export const styles = StyleSheet.create({
     width: 150,
     height: 150,
     borderRadius: 75,
-    backgroundColor: '#F3E8FF',
+    backgroundColor: '#dcfce7',
     top: -50,
     right: -50,
     opacity: 0.6,
@@ -118,7 +118,7 @@ export const styles = StyleSheet.create({
     borderRadius: 60,
     borderWidth: 4,
     borderColor: '#fff',
-    shadowColor: '#8B5CF6',
+    shadowColor: '#166534',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.25,
     shadowRadius: 16,
@@ -193,7 +193,7 @@ export const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 14,
-    backgroundColor: '#F3E8FF',
+    backgroundColor: '#dcfce7',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -228,7 +228,7 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   toggleActive: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
   },
   toggleKnob: {
     width: 20,
@@ -313,7 +313,7 @@ export const styles = StyleSheet.create({
   changeContactText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#7C3AED',
+    color: '#166534',
     letterSpacing: -0.2,
   },
   // Change contact modal – professional card-style UI
@@ -330,7 +330,7 @@ export const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 400,
     overflow: 'hidden',
-    shadowColor: '#7C3AED',
+    shadowColor: '#166534',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.15,
     shadowRadius: 24,
@@ -350,7 +350,7 @@ export const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: '#F3E8FF',
+    backgroundColor: '#dcfce7',
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'center',
@@ -406,7 +406,7 @@ export const styles = StyleSheet.create({
   },
   changeContactTypeBtnActive: {
     backgroundColor: '#EDE9FE',
-    borderColor: '#7C3AED',
+    borderColor: '#166534',
   },
   changeContactTypeBtnText: {
     fontSize: 15,
@@ -428,7 +428,7 @@ export const styles = StyleSheet.create({
     marginBottom: 20,
   },
   changeContactPrimaryBtn: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     borderRadius: 14,
     minHeight: 54,
     paddingVertical: 16,
@@ -467,7 +467,7 @@ export const styles = StyleSheet.create({
   },
   changeContactOtpSentToValue: {
     fontWeight: '700',
-    color: '#7C3AED',
+    color: '#166534',
   },
   deleteAccountBtn: {
     marginTop: 12,
@@ -676,7 +676,7 @@ export const styles = StyleSheet.create({
     borderColor: '#EF4444',
   },
   otpInputFilled: {
-    borderColor: '#7C3AED',
+    borderColor: '#166534',
   },
   otpErrorText: {
     color: '#EF4444',
@@ -697,7 +697,7 @@ export const styles = StyleSheet.create({
   otpResendLink: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#7C3AED',
+    color: '#166534',
   },
   otpModalButtons: {
     flexDirection: 'row',
@@ -721,7 +721,7 @@ export const styles = StyleSheet.create({
     color: '#64748B',
   },
   otpModalBtnVerify: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
   },
   otpModalBtnDisabled: {
     backgroundColor: '#A78BFA',

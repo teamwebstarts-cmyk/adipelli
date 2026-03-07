@@ -67,7 +67,7 @@ export const ProductStationCard = ({
                                     style={[
                                         styles.stationColorDot,
                                         {
-                                            backgroundColor: station.color || "#8B5CF6",
+                                            backgroundColor: "#166534",
                                             width: 12,
                                             height: 12,
                                             marginRight: 0
@@ -84,7 +84,7 @@ export const ProductStationCard = ({
                     {station.gasStationPrice != null && !isNaN(Number(station.gasStationPrice)) ? (
                       <>
                         <View style={styles.metricItem}>
-                          <Fuel color="#8B5CF6" size={14} strokeWidth={2.5} />
+                          <Fuel color="#166534" size={14} strokeWidth={2.5} />
                           <Text style={styles.metricItemText}>
                             ${Number(station.gasStationPrice)}
                           </Text>
@@ -152,7 +152,7 @@ export const ProductStationCard = ({
                                 })
                             }
                         >
-                            <Info color="#8B5CF6" size={18} strokeWidth={2.5} />
+                            <Info color="#166534" size={18} strokeWidth={2.5} />
                             <Text style={styles.detailsButtonText}>Details</Text>
                         </TouchableOpacity>
 
@@ -319,7 +319,7 @@ const styles = StyleSheet.create({
     detailsButton: {
         flexDirection: "row",
         alignItems: "center",
-        backgroundColor: "#F3E8FF",
+        backgroundColor: "#dcfce7",
         paddingHorizontal: 12,
         paddingVertical: 8,
         borderRadius: 10,
@@ -328,19 +328,14 @@ const styles = StyleSheet.create({
     detailsButtonText: {
         fontSize: 12,
         fontWeight: "700",
-        color: "#7C3AED",
+        color: "#166534",
     },
     directionButton: {
         width: 36,
         height: 36,
         borderRadius: 10,
-        backgroundColor: "#7C3AED",
+        backgroundColor: "#166534",
         alignItems: "center",
         justifyContent: "center",
-        shadowColor: "#7C3AED",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.3,
-        shadowRadius: 4,
-        elevation: 2,
     },
 });

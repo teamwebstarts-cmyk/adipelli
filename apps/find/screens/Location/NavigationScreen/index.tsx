@@ -312,7 +312,7 @@ const NavigationScreen = () => {
             <View style={styles.navTopContainer}>
                 <SafeAreaView edges={['top']} style={styles.safeAreaNav}>
                     <LinearGradient
-                        colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+                        colors={["#166534", "#166534", "#14532d"]}
                         start={{ x: 0, y: 0 }}
                         end={{ x: 1, y: 1 }}
                         style={styles.navPrimaryCard}
@@ -337,7 +337,7 @@ const NavigationScreen = () => {
 
                     {/* Secondary "Then" Card */}
                     <LinearGradient
-                        colors={["#7C3AED", "#6D28D9", "#5B21B6"]}
+                        colors={["#166534", "#14532d", "#14532d"]}
                         start={{ x: 0, y: 0 }}
                         end={{ x: 1, y: 1 }}
                         style={styles.navThenCard}
@@ -384,7 +384,7 @@ const NavigationScreen = () => {
                                     activeOpacity={0.7}
                                 >
                                     <LinearGradient
-                                        colors={isSelected ? ['#8B5CF6', '#7C3AED'] : ['#F1F5F9', '#FFFFFF']}
+                                        colors={isSelected ? ['#166534', '#166534'] : ['#F1F5F9', '#FFFFFF']}
                                         start={{ x: 0, y: 0 }}
                                         end={{ x: 1, y: 1 }}
                                         style={styles.modeCard}
@@ -412,7 +412,7 @@ const NavigationScreen = () => {
                     <View style={styles.summaryContainer}>
                         <View style={styles.summaryCard}>
                             <View style={styles.summaryIconContainer}>
-                                <MaterialCommunityIcons name="clock-outline" size={20} color="#7C3AED" />
+                                <MaterialCommunityIcons name="clock-outline" size={20} color="#166534" />
                             </View>
                             <View style={styles.summaryInfo}>
                                 <Text style={styles.summaryTime}>{duration}</Text>
@@ -439,7 +439,7 @@ const NavigationScreen = () => {
                         activeOpacity={0.8}
                     >
                         <LinearGradient
-                            colors={isPreviewOnly ? ['#64748B', '#475569'] : ['#8B5CF6', '#7C3AED', '#6D28D9']}
+                            colors={isPreviewOnly ? ['#64748B', '#475569'] : ['#166534', '#166534', '#14532d']}
                             style={styles.btnGradient}
                             start={{ x: 0, y: 0 }}
                             end={{ x: 1, y: 0 }}
@@ -474,7 +474,7 @@ const NavigationScreen = () => {
                         <View style={styles.navStats}>
                             <View style={styles.navStatsCard}>
                                 <View style={styles.navStatsIconContainer}>
-                                    <MaterialCommunityIcons name="clock-outline" size={22} color="#7C3AED" />
+                                    <MaterialCommunityIcons name="clock-outline" size={22} color="#166534" />
                                 </View>
                                 <View style={styles.navStatsText}>
                                     <Text style={styles.navTime}>{duration || '--'}</Text>
@@ -482,7 +482,7 @@ const NavigationScreen = () => {
                                 </View>
                                 <View style={styles.navStatsDivider} />
                                 <View style={styles.navStatsDistanceContainer}>
-                                    <MaterialCommunityIcons name="map-marker-distance" size={18} color="#7C3AED" style={{ marginRight: 6 }} />
+                                    <MaterialCommunityIcons name="map-marker-distance" size={18} color="#166534" style={{ marginRight: 6 }} />
                                     <View>
                                         <Text style={styles.navDistanceValue}>{distance || '--'}</Text>
                                         <Text style={styles.navDistanceLabel}>Remaining</Text>
@@ -498,7 +498,7 @@ const NavigationScreen = () => {
 
     return (
         <View style={styles.container}>
-            <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
+            <StatusBar barStyle="light-content" backgroundColor="#166534" />
 
             <MapView
                 ref={mapRef}
@@ -559,7 +559,7 @@ const NavigationScreen = () => {
                         mapRef.current?.animateCamera({ heading: 0 }, { duration: 500 });
                     }}
                 >
-                    <FontAwesome5 name="compass" size={20} color="#7C3AED" />
+                    <FontAwesome5 name="compass" size={20} color="#166534" />
                 </TouchableOpacity>
             </View>
 
@@ -577,7 +577,7 @@ const NavigationScreen = () => {
             {/* Loading Indicator - Non-blocking (e.g. over map or integrated) */}
             {loading && routeCoords.length === 0 && (
                 <View style={styles.loadingOverlay}>
-                    <ActivityIndicator size="large" color="#7C3AED" />
+                    <ActivityIndicator size="large" color="#166534" />
                 </View>
             )}
             {/* Arrival Modal – previous style with proper formatting and no cut-off */}
@@ -590,7 +590,7 @@ const NavigationScreen = () => {
                 <View style={styles.arrivalOverlay}>
                     <View style={styles.arrivalCard}>
                         <LinearGradient
-                            colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+                            colors={["#166534", "#166534", "#14532d"]}
                             start={{ x: 0, y: 0 }}
                             end={{ x: 1, y: 1 }}
                             style={styles.arrivalHeader}
@@ -615,7 +615,7 @@ const NavigationScreen = () => {
                             <View style={styles.arrivalStatsRow}>
                                 <View style={styles.arrivalStat}>
                                     <View style={styles.arrivalStatIcon}>
-                                        <MaterialCommunityIcons name="clock-outline" size={24} color="#7C3AED" />
+                                        <MaterialCommunityIcons name="clock-outline" size={24} color="#166534" />
                                     </View>
                                     <Text style={styles.arrivalStatValue} numberOfLines={1}>{duration}</Text>
                                     <Text style={styles.arrivalStatLabel}>Time</Text>
@@ -623,7 +623,7 @@ const NavigationScreen = () => {
                                 <View style={styles.verticalDivider} />
                                 <View style={styles.arrivalStat}>
                                     <View style={styles.arrivalStatIcon}>
-                                        <MaterialCommunityIcons name="map-marker-distance" size={24} color="#7C3AED" />
+                                        <MaterialCommunityIcons name="map-marker-distance" size={24} color="#166534" />
                                     </View>
                                     <Text style={styles.arrivalStatValue} numberOfLines={1}>{distance}</Text>
                                     <Text style={styles.arrivalStatLabel}>Distance</Text>
@@ -639,7 +639,7 @@ const NavigationScreen = () => {
                                 activeOpacity={0.8}
                             >
                                 <LinearGradient
-                                    colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+                                    colors={["#166534", "#166534", "#14532d"]}
                                     start={{ x: 0, y: 0 }}
                                     end={{ x: 1, y: 0 }}
                                     style={styles.doneBtnGradient}
@@ -680,7 +680,7 @@ const styles = StyleSheet.create({
         borderRadius: 20,
         padding: 0,
         minHeight: 88,
-        shadowColor: '#7C3AED',
+        shadowColor: '#166534',
         shadowOffset: { width: 0, height: 8 },
         shadowOpacity: 0.4,
         shadowRadius: 20,
@@ -734,7 +734,7 @@ const styles = StyleSheet.create({
         borderRadius: 16,
         padding: 0,
         overflow: 'hidden',
-        shadowColor: '#6D28D9',
+        shadowColor: '#14532d',
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.3,
         shadowRadius: 12,
@@ -773,7 +773,7 @@ const styles = StyleSheet.create({
         padding: 24,
         paddingBottom: Platform.OS === 'ios' ? 34 : 24,
         elevation: 20,
-        shadowColor: '#7C3AED',
+        shadowColor: '#166534',
         shadowOffset: { width: 0, height: -8 },
         shadowOpacity: 0.2,
         shadowRadius: 24,
@@ -826,7 +826,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         borderWidth: 2,
         borderColor: 'transparent',
-        shadowColor: '#7C3AED',
+        shadowColor: '#166534',
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.15,
         shadowRadius: 8,
@@ -876,7 +876,7 @@ const styles = StyleSheet.create({
         padding: 16,
         borderWidth: 1,
         borderColor: '#E2E8F0',
-        shadowColor: '#7C3AED',
+        shadowColor: '#166534',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.08,
         shadowRadius: 8,
@@ -886,7 +886,7 @@ const styles = StyleSheet.create({
         width: 40,
         height: 40,
         borderRadius: 10,
-        backgroundColor: '#F3E8FF',
+        backgroundColor: '#dcfce7',
         justifyContent: 'center',
         alignItems: 'center',
         marginRight: 12,
@@ -897,13 +897,13 @@ const styles = StyleSheet.create({
     summaryTime: {
         fontSize: 20,
         fontWeight: '900',
-        color: '#7C3AED',
+        color: '#166534',
         marginBottom: 2,
     },
     summaryDistance: {
         fontSize: 18,
         fontWeight: '800',
-        color: '#7C3AED',
+        color: '#166534',
         marginBottom: 2,
     },
     summaryTag: {
@@ -927,7 +927,7 @@ const styles = StyleSheet.create({
         overflow: 'hidden',
         marginTop: 12,
         elevation: 8,
-        shadowColor: '#7C3AED',
+        shadowColor: '#166534',
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.35,
         shadowRadius: 12,
@@ -959,7 +959,7 @@ const styles = StyleSheet.create({
         borderTopLeftRadius: 28,
         borderTopRightRadius: 28,
         overflow: 'hidden',
-        shadowColor: '#7C3AED',
+        shadowColor: '#166534',
         shadowOffset: { width: 0, height: -8 },
         shadowOpacity: 0.2,
         shadowRadius: 24,
@@ -986,7 +986,7 @@ const styles = StyleSheet.create({
         padding: 16,
         borderWidth: 2,
         borderColor: '#E9D5FF',
-        shadowColor: '#7C3AED',
+        shadowColor: '#166534',
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.15,
         shadowRadius: 8,
@@ -997,7 +997,7 @@ const styles = StyleSheet.create({
         width: 44,
         height: 44,
         borderRadius: 12,
-        backgroundColor: '#F3E8FF',
+        backgroundColor: '#dcfce7',
         justifyContent: 'center',
         alignItems: 'center',
         marginRight: 12,
@@ -1007,7 +1007,7 @@ const styles = StyleSheet.create({
     },
     navTime: {
         fontSize: 24,
-        color: '#7C3AED',
+        color: '#166534',
         fontWeight: '900',
         marginBottom: 2,
         letterSpacing: -0.5,
@@ -1032,7 +1032,7 @@ const styles = StyleSheet.create({
     },
     navDistanceValue: {
         fontSize: 20,
-        color: '#7C3AED',
+        color: '#166534',
         fontWeight: '900',
         marginBottom: 2,
         letterSpacing: -0.3,
@@ -1068,14 +1068,14 @@ const styles = StyleSheet.create({
         position: 'absolute',
         bottom: 150,
         left: 16,
-        backgroundColor: '#7C3AED',
+        backgroundColor: '#166534',
         paddingVertical: 12,
         paddingHorizontal: 20,
         borderRadius: 28,
         flexDirection: 'row',
         alignItems: 'center',
         elevation: 8,
-        shadowColor: '#7C3AED',
+        shadowColor: '#166534',
         shadowOpacity: 0.4,
         shadowRadius: 12,
         borderWidth: 2,
@@ -1089,8 +1089,8 @@ const styles = StyleSheet.create({
     },
 
     // Puck
-    puckOuter: { width: 22, height: 22, borderRadius: 11, backgroundColor: 'white', borderWidth: 2, borderColor: '#7C3AED', justifyContent: 'center', alignItems: 'center', elevation: 2 },
-    puckInner: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#7C3AED' },
+    puckOuter: { width: 22, height: 22, borderRadius: 11, backgroundColor: 'white', borderWidth: 2, borderColor: '#166534', justifyContent: 'center', alignItems: 'center', elevation: 2 },
+    puckInner: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#166534' },
 
     loadingOverlay: { ...StyleSheet.absoluteFillObject, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.7)' },
 
@@ -1105,7 +1105,7 @@ const styles = StyleSheet.create({
         borderTopLeftRadius: 32,
         borderTopRightRadius: 32,
         overflow: 'hidden',
-        shadowColor: '#7C3AED',
+        shadowColor: '#166534',
         shadowOffset: { width: 0, height: -8 },
         shadowOpacity: 0.3,
         shadowRadius: 20,
@@ -1147,7 +1147,7 @@ const styles = StyleSheet.create({
     },
     arrivalDestinationName: {
         fontSize: 16,
-        color: '#7C3AED',
+        color: '#166534',
         fontWeight: '600',
         marginBottom: 32,
         textAlign: 'center',
@@ -1181,7 +1181,7 @@ const styles = StyleSheet.create({
         width: 48,
         height: 48,
         borderRadius: 12,
-        backgroundColor: '#F3E8FF',
+        backgroundColor: '#dcfce7',
         justifyContent: 'center',
         alignItems: 'center',
         marginBottom: 12,
@@ -1210,7 +1210,7 @@ const styles = StyleSheet.create({
         height: 56,
         borderRadius: 16,
         overflow: 'hidden',
-        shadowColor: '#7C3AED',
+        shadowColor: '#166534',
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.3,
         shadowRadius: 8,

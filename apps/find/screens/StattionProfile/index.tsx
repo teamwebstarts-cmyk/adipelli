@@ -572,8 +572,8 @@ const StationProfile: React.FC = () => {
 
   const getAvatarColor = (initials: string): string => {
     const colors = [
-      '#7C3AED', '#EF4444', '#10B981', '#F59E0B', '#3B82F6',
-      '#8B5CF6', '#EC4899', '#14B8A6', '#F97316', '#6366F1'
+      '#166534', '#EF4444', '#10B981', '#F59E0B', '#3B82F6',
+      '#166534', '#EC4899', '#14B8A6', '#F97316', '#6366F1'
     ];
     const index = initials.charCodeAt(0) % colors.length;
     return colors[index];
@@ -628,7 +628,7 @@ const StationProfile: React.FC = () => {
                         <Text style={styles.hoursSummaryLabel}>Hours: </Text>
                         <Text style={statusIsOpen ? styles.hoursSummaryStatusOpen : styles.hoursSummaryStatusClosed}>{status}</Text>
                         {detail ? <Text style={styles.hoursSummaryDetail}>{detail}</Text> : null}
-                        <ChevronDown size={14} color="#7C3AED" style={styles.hoursSummaryChevron} />
+                        <ChevronDown size={14} color="#166534" style={styles.hoursSummaryChevron} />
                       </TouchableOpacity>
                       <Modal
                         visible={hoursDropdownVisible}
@@ -690,7 +690,7 @@ const StationProfile: React.FC = () => {
                       }}
                       activeOpacity={0.7}
                     >
-                      <Pencil size={14} color="#7C3AED" strokeWidth={2} />
+                      <Pencil size={14} color="#166534" strokeWidth={2} />
                     </TouchableOpacity>
                   </View>
                 );
@@ -707,7 +707,7 @@ const StationProfile: React.FC = () => {
             if (unique.length === 0) return null;
             return (
               <View style={styles.storeCategoriesRow}>
-                <Store size={14} color="#7C3AED" strokeWidth={2} />
+                <Store size={14} color="#166534" strokeWidth={2} />
                 <Text style={styles.storeCategoriesLabel}>Categories: </Text>
                 <View style={styles.storeCategoriesPills}>
                   {unique.map((cat, idx) => (
@@ -725,7 +725,7 @@ const StationProfile: React.FC = () => {
         <View style={styles.metricsRow}>
           <View style={styles.metricCard}>
             <View style={styles.metricIconRow}>
-              <MapPin size={16} color="#7C3AED" strokeWidth={2.5} />
+              <MapPin size={16} color="#166534" strokeWidth={2.5} />
               <Text style={styles.metricValue}>{stationData?.distance || "—"}</Text>
             </View>
             <Text style={styles.metricLabel}>Distance</Text>
@@ -759,16 +759,10 @@ const StationProfile: React.FC = () => {
         {/* Primary Action Button */}
         <View style={styles.actionRow}>
           <TouchableOpacity
-            style={styles.actionBtn}
+            style={[styles.actionBtn, { backgroundColor: '#166534' }]}
             onPress={openGoogleMaps}
             activeOpacity={0.85}
           >
-            <LinearGradient
-              colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={StyleSheet.absoluteFillObject}
-            />
             <Navigation size={20} color="#FFFFFF" strokeWidth={2.5} />
             <Text style={styles.actionBtnText}>Get Directions</Text>
           </TouchableOpacity>
@@ -779,7 +773,7 @@ const StationProfile: React.FC = () => {
       <View style={styles.searchContainer}>
         <View style={styles.searchHeaderRow}>
           <View style={styles.searchBar}>
-            <SearchIcon size={18} color="#7C3AED" />
+            <SearchIcon size={18} color="#166534" />
             <TextInput
               style={styles.searchInput}
               placeholder="Search products..."
@@ -800,14 +794,14 @@ const StationProfile: React.FC = () => {
               onPress={() => setViewMode('grid')}
               activeOpacity={0.7}
             >
-              <LayoutGrid size={16} color={viewMode === 'grid' ? '#FFFFFF' : '#7C3AED'} />
+              <LayoutGrid size={16} color={viewMode === 'grid' ? '#FFFFFF' : '#166534'} />
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.viewToggleBtn, viewMode === 'list' && styles.viewToggleBtnActive]}
               onPress={() => setViewMode('list')}
               activeOpacity={0.7}
             >
-              <List size={16} color={viewMode === 'list' ? '#FFFFFF' : '#7C3AED'} />
+              <List size={16} color={viewMode === 'list' ? '#FFFFFF' : '#166534'} />
             </TouchableOpacity>
           </View>
         </View>
@@ -838,7 +832,7 @@ const StationProfile: React.FC = () => {
         <View style={styles.sectionHeader}>
           <View style={styles.sectionTitleContainer}>
             <View style={styles.sectionIconContainer}>
-              <Package size={18} color="#7C3AED" />
+              <Package size={18} color="#166534" />
             </View>
             <Text style={styles.sectionTitle}>Products</Text>
           </View>
@@ -890,7 +884,7 @@ const StationProfile: React.FC = () => {
                 <Text style={styles.prodEmojiText}>{imageUrl}</Text>
               ) : (
                 <View style={styles.prodImagePlaceholderBg}>
-                  <Package size={32} color="#7C3AED" strokeWidth={1.5} />
+                  <Package size={32} color="#166534" strokeWidth={1.5} />
                 </View>
               )}
             </View>
@@ -975,7 +969,7 @@ const StationProfile: React.FC = () => {
           </View>
           <View style={styles.prodListArrow}>
             <View style={styles.arrowContainer}>
-              <Ionicons name="chevron-forward" size={18} color="#7C3AED" />
+              <Ionicons name="chevron-forward" size={18} color="#166534" />
             </View>
           </View>
         </TouchableOpacity>
@@ -1024,7 +1018,7 @@ const StationProfile: React.FC = () => {
           />
           <View style={styles.skeletonHeroIconWrap}>
             <View style={{ opacity: 0.7 }}>
-              <Store size={36} color="#7C3AED" strokeWidth={1.5} />
+              <Store size={36} color="#166534" strokeWidth={1.5} />
             </View>
           </View>
         </View>
@@ -1090,7 +1084,7 @@ const StationProfile: React.FC = () => {
                 end={{ x: 1, y: 1 }}
               />
               <View style={{ position: 'absolute', top: '50%', left: '50%', marginTop: -20, marginLeft: -20, opacity: 0.6 }}>
-                <Package size={40} color="#7C3AED" strokeWidth={1.5} />
+                <Package size={40} color="#166534" strokeWidth={1.5} />
               </View>
               <Animated.View
                 pointerEvents="none"
@@ -1131,15 +1125,8 @@ const StationProfile: React.FC = () => {
             onPress={() => navigation.goBack()}
             activeOpacity={0.85}
           >
-            <LinearGradient
-              colors={['#8B5CF6', '#7C3AED']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={styles.errorStateButtonGradient}
-            >
-              <Ionicons name="arrow-back" size={20} color="#FFFFFF" />
-              <Text style={styles.errorStateButtonText}>Go back</Text>
-            </LinearGradient>
+            <Ionicons name="arrow-back" size={20} color="#FFFFFF" />
+            <Text style={styles.errorStateButtonText}>Go back</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -1159,8 +1146,8 @@ const StationProfile: React.FC = () => {
             />
           </Animated.View>
         ) : (
-          <View style={[styles.imageHeader, { backgroundColor: '#F3E8FF', justifyContent: 'center', alignItems: 'center' }]}>
-            <Store size={80} color="#7C3AED" strokeWidth={1} />
+          <View style={[styles.imageHeader, { backgroundColor: '#dcfce7', justifyContent: 'center', alignItems: 'center' }]}>
+            <Store size={80} color="#166534" strokeWidth={1} />
           </View>
         )}
         <LinearGradient
@@ -1243,7 +1230,7 @@ const StationProfile: React.FC = () => {
                   end={{ x: 1, y: 1 }}
                 />
                 <View style={styles.emptyIconInner}>
-                  <Package size={44} color="#7C3AED" strokeWidth={2} />
+                  <Package size={44} color="#166534" strokeWidth={2} />
                 </View>
               </View>
               <Text style={styles.emptyStateText}>
@@ -1271,7 +1258,7 @@ const StationProfile: React.FC = () => {
             <View style={styles.modalHeader}>
               <View style={styles.modalTitleContainer}>
                 <View style={styles.modalTitleIconContainer}>
-                  <LucideStar size={24} color="#7C3AED" fill="#7C3AED" strokeWidth={2} />
+                  <LucideStar size={24} color="#166534" fill="#166534" strokeWidth={2} />
                 </View>
                 <View style={styles.modalTitleTextContainer}>
                   <Text style={styles.modalTitle}>Customer Reviews</Text>
@@ -1378,7 +1365,7 @@ const StationProfile: React.FC = () => {
               ListFooterComponent={
                 loadingMoreReviews ? (
                   <View style={styles.loadingMoreContainer}>
-                    <ActivityIndicator size="small" color="#7C3AED" />
+                    <ActivityIndicator size="small" color="#166534" />
                   </View>
                 ) : null
               }
@@ -1397,18 +1384,11 @@ const StationProfile: React.FC = () => {
               onPress={handleOpenWriteReview}
               activeOpacity={0.8}
             >
-              <LinearGradient
-                colors={['#7C3AED', '#8B5CF6', '#A78BFA']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.writeReviewButtonGradient}
-              >
-                <View style={styles.writeReviewButtonIcon}>
-                  <Ionicons name="create" size={22} color="#FFFFFF" />
-                </View>
-                <Text style={styles.writeReviewButtonText}>Write a Review</Text>
-                <Ionicons name="arrow-forward" size={20} color="#FFFFFF" />
-              </LinearGradient>
+              <View style={styles.writeReviewButtonIcon}>
+                <Ionicons name="create" size={22} color="#FFFFFF" />
+              </View>
+              <Text style={styles.writeReviewButtonText}>Write a Review</Text>
+              <Ionicons name="arrow-forward" size={20} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
         </View>
@@ -1489,7 +1469,7 @@ const StationProfile: React.FC = () => {
               <View style={styles.writeReviewHeader}>
                 <View style={styles.writeReviewHeaderLeft}>
                   <View style={styles.writeReviewStoreIconContainer}>
-                    <Store size={20} color="#7C3AED" />
+                    <Store size={20} color="#166534" />
                   </View>
                   <View style={styles.writeReviewStoreInfo}>
                     <Text style={styles.writeReviewStoreName}>
@@ -1517,7 +1497,7 @@ const StationProfile: React.FC = () => {
               {/* Loading Indicator */}
               {loadingExistingReview && (
                 <View style={styles.writeReviewLoadingContainer}>
-                  <ActivityIndicator size="large" color="#7C3AED" />
+                  <ActivityIndicator size="large" color="#166534" />
                   <Text style={styles.writeReviewLoadingText}>Loading your review...</Text>
                 </View>
               )}

@@ -289,7 +289,7 @@ const RewardsScreen = () => {
           activeOpacity={0.95}
         >
           <LinearGradient
-            colors={['#7C3AED', '#8B5CF6', '#7C3AED']}
+            colors={['#166534', '#15803d', '#166534']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.scratchCardGradient}
@@ -347,7 +347,7 @@ const RewardsScreen = () => {
           <LinearGradient
             colors={isMuted
               ? ['#F9FAFB', '#F3F4F6']
-              : ['#F3E8FF', '#E9D5FF', '#DDD6FE']
+              : ['#dcfce7', '#E9D5FF', '#DDD6FE']
             }
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
@@ -358,7 +358,7 @@ const RewardsScreen = () => {
               <LinearGradient
                 colors={isMuted
                   ? ['#9CA3AF', '#6B7280']
-                  : ['#7C3AED', '#6D28D9']
+                  : ['#166534', '#14532d']
                 }
                 start={{ x: 0, y: 0 }}
                 end={{ x: 0, y: 1 }}
@@ -382,7 +382,7 @@ const RewardsScreen = () => {
               <View style={styles.couponCardHeader}>
                 <View style={styles.couponHeaderLeft}>
                   <View style={styles.couponStoreBadge}>
-                    <Star size={12} color="#7C3AED" fill="#7C3AED" />
+                    <Star size={12} color="#166534" fill="#166534" />
                     <Text style={styles.couponStoreText}>SPECIAL OFFER</Text>
                   </View>
                   {isRedeemed && (
@@ -424,7 +424,7 @@ const RewardsScreen = () => {
               {/* Footer with Code and Expiry */}
               <View style={styles.couponCardFooter}>
                 <View style={styles.couponCodeContainer}>
-                  <Ticket size={16} color="#7C3AED" />
+                  <Ticket size={16} color="#166534" />
                   <Text style={styles.couponCodeText}>{redemption.uniqueCode}</Text>
                 </View>
                 {coupon.endDate && (
@@ -441,7 +441,7 @@ const RewardsScreen = () => {
               {!isRedeemed && !isExpired && (
                 <View style={styles.couponUseButton}>
                   <LinearGradient
-                    colors={['#7C3AED', '#6D28D9']}
+                    colors={['#166534', '#14532d']}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 0 }}
                     style={styles.couponUseButtonGradient}
@@ -533,8 +533,8 @@ const RewardsScreen = () => {
               setRefreshing(true);
               fetchCoupons();
             }}
-            colors={["#7C3AED"]}
-            tintColor="#7C3AED"
+            colors={["#166534"]}
+            tintColor="#166534"
             progressBackgroundColor="#FFFFFF"
           />
         }
@@ -543,7 +543,7 @@ const RewardsScreen = () => {
           availableCoupons.length === 0 ? (
             <View style={styles.emptyState}>
               <View style={styles.emptyIconBg}>
-                <Gift size={48} color="#7C3AED" />
+                <Gift size={48} color="#166534" />
               </View>
               <Text style={styles.emptyTitle}>
                 {isCustomerOnly ? 'Rewards for Customers Only' : 'No Rewards Available'}
@@ -566,7 +566,7 @@ const RewardsScreen = () => {
                   </Text>
                 </View>
                 <View style={styles.sectionIconBg}>
-                  <Sparkles size={20} color="#7C3AED" />
+                  <Sparkles size={20} color="#166534" />
                 </View>
               </View>
               <View style={styles.cardsGrid}>
@@ -580,7 +580,7 @@ const RewardsScreen = () => {
           filteredMyCoupons.length === 0 ? (
             <View style={styles.emptyState}>
               <View style={styles.emptyIconBg}>
-                <Ticket size={48} color="#7C3AED" />
+                <Ticket size={48} color="#166534" />
               </View>
               <Text style={styles.emptyTitle}>
                 {errorMessage && isCustomerOnly
@@ -612,7 +612,7 @@ const RewardsScreen = () => {
                   </Text>
                 </View>
                 <View style={styles.sectionIconBg}>
-                  <Ticket size={20} color="#7C3AED" />
+                  <Ticket size={20} color="#166534" />
                 </View>
               </View>
               <View style={styles.couponsList}>
@@ -636,7 +636,7 @@ const RewardsScreen = () => {
         <View style={styles.modalOverlay}>
           <View style={styles.qrModal}>
             <LinearGradient
-              colors={['#F3E8FF', '#E9D5FF']}
+              colors={['#dcfce7', '#E9D5FF']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.qrModalGradient}
@@ -644,7 +644,7 @@ const RewardsScreen = () => {
               {/* Header */}
               <View style={styles.qrModalHeader}>
                 <View style={styles.qrModalHeaderIcon}>
-                  <Ticket size={24} color="#7C3AED" />
+                  <Ticket size={24} color="#166534" />
                 </View>
                 <Text style={styles.qrModalTitle}>Show Barcode to Store</Text>
                 <Text style={styles.qrModalSubtitle}>Scan to redeem your discount</Text>
@@ -655,7 +655,7 @@ const RewardsScreen = () => {
                   {/* Discount Badge */}
                   <View style={styles.qrModalDiscountContainer}>
                     <LinearGradient
-                      colors={['#7C3AED', '#6D28D9']}
+                      colors={['#166534', '#14532d']}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 0, y: 1 }}
                       style={styles.qrModalDiscountBadge}
@@ -694,7 +694,7 @@ const RewardsScreen = () => {
                   <View style={styles.qrCodeInfo}>
                     <Text style={styles.qrCodeLabel}>COUPON CODE</Text>
                     <View style={styles.qrCodeValueContainer}>
-                      <Ticket size={18} color="#7C3AED" />
+                      <Ticket size={18} color="#166534" />
                       <Text style={styles.qrCodeValue}>
                         {qrModal.redemption.uniqueCode || 'Generating...'}
                       </Text>
@@ -718,7 +718,7 @@ const RewardsScreen = () => {
                 onPress={() => setQrModal({ visible: false, redemption: null })}
               >
                 <LinearGradient
-                  colors={['#7C3AED', '#6D28D9']}
+                  colors={['#166534', '#14532d']}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
                   style={styles.qrModalCloseButtonGradient}

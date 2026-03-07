@@ -194,7 +194,7 @@ export default function App() {
   // Show a minimal loading state instead of null to prevent crashes
   if (!isReady || isLoggedIn === null) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#8B5CF6' }} />
+      <View style={{ flex: 1, backgroundColor: '#166534' }} />
     );
   }
 
@@ -211,7 +211,7 @@ export default function App() {
         // Navigation state changed
       }}
       fallback={
-        <View style={{ flex: 1, backgroundColor: '#8B5CF6' }} />
+        <View style={{ flex: 1, backgroundColor: '#166534' }} />
       }
       key={key}
     >

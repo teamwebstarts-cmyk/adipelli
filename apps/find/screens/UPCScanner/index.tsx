@@ -108,7 +108,7 @@ export default function UPCScannerScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+      <StatusBar barStyle="light-content" backgroundColor="#166534" />
 
       <View style={styles.header}>
         <View style={styles.headerPattern}>
@@ -153,7 +153,7 @@ export default function UPCScannerScreen() {
 
         {lookingUp && (
           <View style={styles.loadingOverlay}>
-            <ActivityIndicator size="large" color="#7C3AED" />
+            <ActivityIndicator size="large" color="#166534" />
             <Text style={styles.loadingText}>Looking up product...</Text>
           </View>
         )}

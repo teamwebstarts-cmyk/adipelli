@@ -374,7 +374,7 @@ const FavoritesScreen: React.FC = () => {
                                         style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
                                     />
                                 ) : (
-                                    <MapPin size={28} color="#7C3AED" strokeWidth={2.5} />
+                                    <MapPin size={28} color="#166534" strokeWidth={2.5} />
                                 );
                             })()}
                         </View>
@@ -510,7 +510,7 @@ const FavoritesScreen: React.FC = () => {
                 activeOpacity={0.8}
             >
                 <Text style={styles.seeAllText}>View on Map</Text>
-                <Map size={16} color="#7C3AED" />
+                <Map size={16} color="#166534" />
             </TouchableOpacity>
         </View>
     );

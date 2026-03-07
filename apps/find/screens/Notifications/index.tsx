@@ -72,7 +72,7 @@ function getNotificationStyle(notification: INotification): { icon: string; colo
 
   // Rewards: coupon revealed (customer scratched a coupon)
   if (title.includes('coupon revealed') || title.includes('revealed') || body.includes('revealed') || dataType === 'coupon_revealed') {
-    return { icon: 'package', color: '#7C3AED', bgColor: '#F3E8FF' };
+    return { icon: 'package', color: '#166534', bgColor: '#dcfce7' };
   }
   // Rewards: coupon redeemed
   if (title.includes('coupon redeemed') || title.includes('redeemed') || body.includes('redeemed') || dataType === 'coupon_redeemed') {
@@ -82,7 +82,7 @@ function getNotificationStyle(notification: INotification): { icon: string; colo
   if (title.includes('new coupon') || title.includes('offer') || title.includes('promotion') || title.includes('sale') || body.includes('off') || dataType === 'new_coupon') {
     return { icon: 'trending', color: '#10B981', bgColor: '#D1FAE5' };
   }
-  return { icon: 'bell', color: '#7C3AED', bgColor: '#F3E8FF' };
+  return { icon: 'bell', color: '#166534', bgColor: '#dcfce7' };
 }
 
 const REWARD_DATA_TYPES = ['coupon_revealed', 'coupon_redeemed', 'new_coupon'];
@@ -265,17 +265,17 @@ const NotificationsScreen = () => {
         style={styles.scrollView}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} colors={['#7C3AED']} />}
+        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} colors={['#166534']} />}
       >
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Zap size={18} color="#7C3AED" fill="#7C3AED" />
+            <Zap size={18} color="#166534" fill="#166534" />
             <Text style={styles.sectionTitle}>Recent Alerts</Text>
           </View>
 
           {isLoading && !isRefreshing ? (
             <View style={styles.loadingBox}>
-              <ActivityIndicator size="large" color="#7C3AED" />
+              <ActivityIndicator size="large" color="#166534" />
             </View>
           ) : notifications.length > 0 ? (
             notifications.map((item, index) => <NotificationCard key={item.id} item={item} index={index} />)
@@ -288,7 +288,7 @@ const NotificationsScreen = () => {
                 end={{ x: 1, y: 1 }}
               >
                 <View style={styles.emptyIconGlow} />
-                <Bell size={48} color="#7C3AED" strokeWidth={2} />
+                <Bell size={48} color="#166534" strokeWidth={2} />
               </LinearGradient>
               <Text style={styles.emptyText}>All Clear!</Text>
               <Text style={styles.emptySubtext}>
@@ -304,8 +304,8 @@ const NotificationsScreen = () => {
             <Text style={styles.sectionTitle}>Smart Suggestions</Text>
           </View>
           <View style={styles.suggestionCard}>
-            <View style={[styles.suggestionIconBg, { backgroundColor: '#F3E8FF' }]}>
-              <TrendingUp size={22} color="#7C3AED" />
+            <View style={[styles.suggestionIconBg, { backgroundColor: '#dcfce7' }]}>
+              <TrendingUp size={22} color="#166534" />
             </View>
             <View style={styles.suggestionContent}>
               <Text style={styles.suggestionTitle}>Peak Season</Text>
@@ -393,10 +393,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#FAFBFF',
     borderColor: '#C7D2FE',
     borderWidth: 2,
-    shadowColor: '#7C3AED',
-    shadowOpacity: 0.12,
-    shadowRadius: 16,
-    elevation: 5,
   },
   iconContainer: {
     position: 'relative',
@@ -408,11 +404,6 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 3,
   },
   unreadDot: {
     position: 'absolute',
@@ -424,11 +415,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#EF4444',
     borderWidth: 2.5,
     borderColor: '#FFFFFF',
-    shadowColor: '#EF4444',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.4,
-    shadowRadius: 4,
-    elevation: 4,
   },
   contentContainer: { 
     flex: 1 
@@ -462,11 +448,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 10,
-    shadowColor: '#EF4444',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.3,
-    shadowRadius: 2,
-    elevation: 2,
   },
   unreadBadgeText: {
     color: '#FFFFFF',
@@ -555,7 +536,7 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     opacity: 0.2,
     top: 20,
     left: 20,

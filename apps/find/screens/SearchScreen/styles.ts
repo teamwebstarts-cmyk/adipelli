@@ -8,14 +8,14 @@ export const styles = StyleSheet.create({
         backgroundColor: "#F8F9FA",
     },
     headerGradient: {
-        paddingTop: Platform.OS === "ios" ? 50 : 40,
-        paddingBottom: 16,
+        paddingTop: Platform.OS === "ios" ? 44 : 38,
+        paddingBottom: 14,
         paddingHorizontal: 20,
         borderBottomLeftRadius: 24,
         borderBottomRightRadius: 24,
         ...Platform.select({
             ios: {
-                shadowColor: "#7C3AED",
+                shadowColor: "#166534",
                 shadowOffset: { width: 0, height: 8 },
                 shadowOpacity: 0.3,
                 shadowRadius: 16,
@@ -135,7 +135,7 @@ export const styles = StyleSheet.create({
     },
     sectionAction: {
         fontSize: 13,
-        color: "#7C3AED",
+        color: "#166534",
         fontWeight: "700",
     },
     clearAllButton: {
@@ -224,7 +224,7 @@ export const styles = StyleSheet.create({
         justifyContent: "center",
         alignItems: "center",
         marginRight: 14,
-        backgroundColor: "#F3E8FF",
+        backgroundColor: "#dcfce7",
     },
     productImageContainer: {
         width: 64,
@@ -314,7 +314,7 @@ export const styles = StyleSheet.create({
     },
     categoryBadge: {
         alignSelf: "flex-start",
-        backgroundColor: "#E0F2FE",
+        backgroundColor: "#dcfce7",
         paddingHorizontal: 10,
         paddingVertical: 4,
         borderRadius: 8,
@@ -323,7 +323,7 @@ export const styles = StyleSheet.create({
     categoryText: {
         fontSize: 11,
         fontWeight: "700",
-        color: "#0284C7",
+        color: "#166534",
         textTransform: "uppercase",
         letterSpacing: 0.5,
     },
@@ -410,7 +410,7 @@ export const styles = StyleSheet.create({
         width: 80,
         height: 80,
         borderRadius: 40,
-        backgroundColor: "#F3E8FF",
+        backgroundColor: "#dcfce7",
         justifyContent: "center",
         alignItems: "center",
     },
@@ -437,7 +437,7 @@ export const styles = StyleSheet.create({
     loadingText: {
         marginTop: 16,
         fontSize: 15,
-        color: "#7C3AED",
+        color: "#166534",
         fontWeight: "600",
     },
     // Horizontal Lists
@@ -460,7 +460,7 @@ export const styles = StyleSheet.create({
         width: 36,
         height: 36,
         borderRadius: 10,
-        backgroundColor: "#F3E8FF",
+        backgroundColor: "#dcfce7",
         justifyContent: "center",
         alignItems: "center",
         marginRight: 10,
@@ -496,7 +496,7 @@ export const styles = StyleSheet.create({
         width: "100%",
         height: 90,
         position: "relative",
-        backgroundColor: "#7C3AED",
+        backgroundColor: "#166534",
         overflow: "hidden",
     },
     storeCardImage: {
@@ -514,7 +514,7 @@ export const styles = StyleSheet.create({
         top: 0,
         left: 0,
         zIndex: 1,
-        backgroundColor: "#7C3AED",
+        backgroundColor: "#166534",
     },
     storeCardGradient: {
         width: "100%",
@@ -541,17 +541,6 @@ export const styles = StyleSheet.create({
         paddingVertical: 3,
         borderRadius: 10,
         gap: 3,
-        ...Platform.select({
-            ios: {
-                shadowColor: "#000",
-                shadowOffset: { width: 0, height: 1 },
-                shadowOpacity: 0.1,
-                shadowRadius: 3,
-            },
-            android: {
-                elevation: 2,
-            },
-        }),
     },
     storeRatingText: {
         fontSize: 10,
@@ -577,7 +566,7 @@ export const styles = StyleSheet.create({
         flexWrap: "wrap",
     },
     storeCategoryBadge: {
-        backgroundColor: "#F3E8FF",
+        backgroundColor: "#dcfce7",
         paddingHorizontal: 6,
         paddingVertical: 3,
         borderRadius: 6,
@@ -585,7 +574,7 @@ export const styles = StyleSheet.create({
     storeCategoryText: {
         fontSize: 9,
         fontWeight: "700",
-        color: "#7C3AED",
+        color: "#166534",
         textTransform: "uppercase",
         letterSpacing: 0.3,
     },
@@ -680,17 +669,6 @@ export const styles = StyleSheet.create({
         borderRadius: 12,
         justifyContent: "center",
         alignItems: "center",
-        ...Platform.select({
-            ios: {
-                shadowColor: "#000",
-                shadowOffset: { width: 0, height: 1 },
-                shadowOpacity: 0.15,
-                shadowRadius: 3,
-            },
-            android: {
-                elevation: 3,
-            },
-        }),
     },
     trendingBadgeGradient: {
         width: "100%",

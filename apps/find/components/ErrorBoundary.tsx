@@ -53,7 +53,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
-    backgroundColor: '#8B5CF6',
+    backgroundColor: '#166534',
   },
   title: {
     fontSize: 24,
@@ -74,7 +74,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   buttonText: {
-    color: '#8B5CF6',
+    color: '#166534',
     fontSize: 16,
     fontWeight: '600',
   },

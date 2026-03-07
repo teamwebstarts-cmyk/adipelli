@@ -11,8 +11,8 @@ export const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 24,
-    paddingTop: 60,
-    paddingBottom: 20,
+    paddingTop: 48,
+    paddingBottom: 16,
   },
   pagination: {
     flexDirection: 'row',
@@ -61,7 +61,7 @@ export const styles = StyleSheet.create({
   circle1: {
     width: 180,
     height: 180,
-    backgroundColor: '#F3E8FF',
+    backgroundColor: '#dcfce7',
     top: 20,
     left: 10,
   },

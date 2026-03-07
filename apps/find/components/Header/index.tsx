@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StatusBar, Platform } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { ArrowLeft, LucideIcon } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -31,11 +30,8 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <>
-      <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
-      <LinearGradient
-        colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
-        style={styles.headerBg}
-      >
+      <StatusBar barStyle="light-content" backgroundColor="#166534" />
+      <View style={[styles.headerBg, { backgroundColor: '#166534' }]}>
         <SafeAreaView edges={['top']} style={styles.safeArea}>
           <View style={styles.header}>
             <TouchableOpacity style={styles.backBtn} onPress={handleBackPress}>
@@ -56,7 +52,7 @@ export const Header: React.FC<HeaderProps> = ({
             </View>
           </View>
         </SafeAreaView>
-      </LinearGradient>
+      </View>
     </>
   );
 };

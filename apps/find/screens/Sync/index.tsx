@@ -159,7 +159,7 @@ const OfflineSyncScreen = () => {
           <View style={styles.syncCard}>
             <View style={styles.syncHeader}>
               <Animated.View style={{ transform: [{ rotate: spin }] }}>
-                <RefreshCw color="#7C3AED" size={28} />
+                <RefreshCw color="#166534" size={28} />
               </Animated.View>
               <Text style={styles.syncTitle}>Syncing your data...</Text>
             </View>
@@ -213,7 +213,7 @@ const OfflineSyncScreen = () => {
         {/* Info Card */}
         <View style={styles.infoCard}>
           <View style={styles.infoIconContainer}>
-            <AlertCircle color="#7C3AED" size={24} />
+            <AlertCircle color="#166534" size={24} />
           </View>
           <View style={styles.infoContent}>
             <Text style={styles.infoTitle}>Offline Mode</Text>
@@ -279,7 +279,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8F7FC',
   },
   header: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     paddingTop: 60,
     paddingBottom: 30,
     paddingHorizontal: 20,
@@ -377,7 +377,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 24,
     marginBottom: 20,
-    shadowColor: '#7C3AED',
+    shadowColor: '#166534',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.15,
     shadowRadius: 16,
@@ -409,13 +409,13 @@ const styles = StyleSheet.create({
   },
   progressBar: {
     height: '100%',
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#166534',
     borderRadius: 4,
   },
   progressText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#7C3AED',
+    color: '#166534',
     textAlign: 'center',
     marginBottom: 20,
   },
@@ -460,7 +460,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     marginBottom: 20,
     borderLeftWidth: 4,
-    borderLeftColor: '#7C3AED',
+    borderLeftColor: '#166534',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
@@ -471,7 +471,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#F3E8FF',
+    backgroundColor: '#dcfce7',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,

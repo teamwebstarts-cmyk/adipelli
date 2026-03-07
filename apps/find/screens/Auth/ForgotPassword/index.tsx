@@ -195,18 +195,13 @@ const ForgotScreen: React.FC = () => {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <LinearGradient
-          colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={sharedStyles.gradientHeader}
-        >
+        <View style={[sharedStyles.gradientHeader, { backgroundColor: '#166534' }]}>
           <StaticDecoration />
           <TouchableOpacity
             style={sharedStyles.backButtonHeader}
             onPress={() => (step === "contact" ? navigation.goBack() : setStep("contact"))}
           >
-            <Ionicons name="arrow-back" size={22} color="#8B5CF6" />
+            <Ionicons name="arrow-back" size={22} color="#166534" />
           </TouchableOpacity>
 
           <View style={sharedStyles.headerContent}>
@@ -215,7 +210,7 @@ const ForgotScreen: React.FC = () => {
                 <Ionicons
                   name={step === "contact" ? "key" : "lock-open"}
                   size={40}
-                  color="#8B5CF6"
+                  color="#166534"
                 />
               </View>
             </View>
@@ -228,7 +223,7 @@ const ForgotScreen: React.FC = () => {
                 : "Enter the code and choose a new password"}
             </Text>
           </View>
-        </LinearGradient>
+        </View>
 
         <View style={sharedStyles.formContainer}>
           <View style={sharedStyles.formCard}>
@@ -289,7 +284,7 @@ const ForgotScreen: React.FC = () => {
                     <Ionicons
                       name={contactType === "email" ? "mail-outline" : "call-outline"}
                       size={20}
-                      color={contactFocused ? "#8B5CF6" : "#94a3b8"}
+                      color={contactFocused ? "#166534" : "#94a3b8"}
                     />
                   </View>
                   <TextInput
@@ -339,7 +334,7 @@ const ForgotScreen: React.FC = () => {
                     <Ionicons
                       name="lock-closed-outline"
                       size={20}
-                      color={passwordFocused ? "#8B5CF6" : "#94a3b8"}
+                      color={passwordFocused ? "#166534" : "#94a3b8"}
                     />
                   </View>
                   <TextInput
@@ -375,7 +370,7 @@ const ForgotScreen: React.FC = () => {
                     <Ionicons
                       name="lock-closed-outline"
                       size={20}
-                      color={confirmPasswordFocused ? "#8B5CF6" : "#94a3b8"}
+                      color={confirmPasswordFocused ? "#166534" : "#94a3b8"}
                     />
                   </View>
                   <TextInput
@@ -393,25 +388,18 @@ const ForgotScreen: React.FC = () => {
             )}
 
             <TouchableOpacity
-              style={[sharedStyles.primaryButton, isLoading && sharedStyles.buttonDisabled]}
+              style={[sharedStyles.primaryButton, { backgroundColor: '#166534' }, isLoading && sharedStyles.buttonDisabled]}
               onPress={step === "contact" ? handleSendCode : handleUpdatePassword}
               activeOpacity={0.9}
               disabled={isLoading}
             >
-              <LinearGradient
-                colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={sharedStyles.gradientButton}
-              >
-                {isLoading ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <Text style={sharedStyles.primaryButtonText}>
-                    {step === "contact" ? "Send Code" : "Update Password"}
-                  </Text>
-                )}
-              </LinearGradient>
+              {isLoading ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Text style={sharedStyles.primaryButtonText}>
+                  {step === "contact" ? "Send Code" : "Update Password"}
+                </Text>
+              )}
             </TouchableOpacity>
 
             <View style={sharedStyles.footer}>

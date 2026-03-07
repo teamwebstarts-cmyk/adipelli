@@ -135,7 +135,7 @@ const DropdownContent = ({
         {/* Loading State */}
         {loading && (
             <View style={styles.loadingState}>
-                <ActivityIndicator size="small" color="#7C3AED" />
+                <ActivityIndicator size="small" color="#166534" />
                 <Text style={styles.loadingText}>Searching...</Text>
             </View>
         )}
@@ -190,7 +190,7 @@ const DropdownContent = ({
         {stations.length > 0 && (
             <View style={styles.section}>
                 <View style={styles.sectionHeader}>
-                    <Text style={[styles.sectionTitle, { color: '#7C3AED' }]}>Stores & Stations</Text>
+                    <Text style={[styles.sectionTitle, { color: '#166534' }]}>Stores & Stations</Text>
                 </View>
                 {stations.map((station: any) => (
                     <TouchableOpacity
@@ -198,7 +198,7 @@ const DropdownContent = ({
                         style={styles.row}
                         onPress={() => onSelectStation(station)}
                     >
-                        <View style={[styles.iconBox, { backgroundColor: '#F3E8FF' }, station.image && { padding: 0, overflow: 'hidden' }]}>
+                        <View style={[styles.iconBox, { backgroundColor: '#dcfce7' }, station.image && { padding: 0, overflow: 'hidden' }]}>
                             {(() => {
                                 const imageUrl = station.image ? resolveImageUrl(station.image) : null;
                                 const isValidImageUrl = imageUrl && (imageUrl.startsWith('http') || imageUrl.startsWith('file'));
@@ -208,7 +208,7 @@ const DropdownContent = ({
                                         style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
                                     />
                                 ) : (
-                                    <Store size={20} color="#7C3AED" />
+                                    <Store size={20} color="#166534" />
                                 );
                             })()}
                         </View>
@@ -234,7 +234,7 @@ const DropdownContent = ({
         {products.length > 0 && (
             <View style={styles.section}>
                 <View style={styles.sectionHeader}>
-                    <Text style={[styles.sectionTitle, { color: '#0EA5E9' }]}>Products</Text>
+                    <Text style={[styles.sectionTitle, { color: '#166534' }]}>Products</Text>
                 </View>
                 {products.map((product: any) => (
                     <TouchableOpacity
@@ -251,20 +251,20 @@ const DropdownContent = ({
                             />
                         ) : (
                             <View style={[styles.productImage, {
-                                backgroundColor: '#E0F2FE',
+                                backgroundColor: '#dcfce7',
                                 justifyContent: 'center',
                                 alignItems: 'center',
                                 borderWidth: 0
                             }]}>
-                                <Package size={20} color="#0EA5E9" />
+                                <Package size={20} color="#166534" />
                             </View>
                         )}
 
                         <View style={styles.rowContent}>
                             <Text style={styles.rowTitle}>{product.name}</Text>
                             <View style={styles.rowMeta}>
-                                <View style={[styles.metaBadge, { backgroundColor: '#E0F2FE' }]}>
-                                    <Text style={[styles.metaText, { color: '#0284C7' }]}>
+                                <View style={[styles.metaBadge, { backgroundColor: '#dcfce7' }]}>
+                                    <Text style={[styles.metaText, { color: '#166534' }]}>
                                         {product.category || 'Product'}
                                     </Text>
                                 </View>
@@ -440,7 +440,7 @@ const styles = StyleSheet.create({
     },
     loadingText: {
         marginLeft: 10,
-        color: '#7C3AED',
+        color: '#166534',
         fontSize: 14,
         fontWeight: '600',
     }

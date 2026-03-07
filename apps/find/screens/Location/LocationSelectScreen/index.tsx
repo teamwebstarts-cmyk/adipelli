@@ -221,7 +221,7 @@ export default function LocationSelectScreen() {
     const renderSuggestion = ({ item }: { item: LocationSuggestion }) => (
         <TouchableOpacity style={styles.suggestionCard} onPress={() => handleSelectSuggestion(item)}>
             <View style={styles.suggestionIconContainer}>
-                <MaterialCommunityIcons name="map-marker-outline" size={20} color="#7C3AED" />
+                <MaterialCommunityIcons name="map-marker-outline" size={20} color="#166534" />
             </View>
             <View style={styles.suggestionContent}>
                 <Text style={styles.suggestionTitle} numberOfLines={1}>{item.description}</Text>
@@ -240,7 +240,7 @@ export default function LocationSelectScreen() {
             {/* Search */}
             <View style={styles.searchContainer}>
                 <View style={styles.searchBar}>
-                    <Feather name="search" size={20} color="#7C3AED" />
+                    <Feather name="search" size={20} color="#166534" />
                     <TextInput
                         placeholder="Search for area, street name..."
                         placeholderTextColor="#94A3B8"
@@ -262,7 +262,7 @@ export default function LocationSelectScreen() {
                 <View style={styles.searchResultsContainer}>
                     {isSearching && (
                         <View style={styles.loadingContainer}>
-                            <ActivityIndicator size="small" color="#7C3AED" />
+                            <ActivityIndicator size="small" color="#166534" />
                             <Text style={styles.loadingText}>Searching...</Text>
                         </View>
                     )}
@@ -298,9 +298,9 @@ export default function LocationSelectScreen() {
                         >
                             <View style={styles.actionIconContainer}>
                                 {loading ? (
-                                    <ActivityIndicator size="small" color="#7C3AED" />
+                                    <ActivityIndicator size="small" color="#166534" />
                                 ) : (
-                                    <MaterialCommunityIcons name="crosshairs-gps" size={24} color="#7C3AED" />
+                                    <MaterialCommunityIcons name="crosshairs-gps" size={24} color="#166534" />
                                 )}
                             </View>
                             <View style={styles.actionContent}>
@@ -316,7 +316,7 @@ export default function LocationSelectScreen() {
                             activeOpacity={0.7}
                         >
                             <View style={styles.actionIconContainer}>
-                                <Feather name="map" size={24} color="#7C3AED" />
+                                <Feather name="map" size={24} color="#166534" />
                             </View>
                             <View style={styles.actionContent}>
                                 <Text style={styles.actionTitle}>Select on map</Text>
@@ -342,7 +342,7 @@ export default function LocationSelectScreen() {
                                         activeOpacity={0.7}
                                     >
                                         <View style={styles.recentIconContainer}>
-                                            <Feather name="clock" size={18} color="#7C3AED" />
+                                            <Feather name="clock" size={18} color="#166534" />
                                         </View>
                                         <View style={styles.recentContent}>
                                             <Text style={styles.recentTitle}>{addr.label || "Recent Location"}</Text>

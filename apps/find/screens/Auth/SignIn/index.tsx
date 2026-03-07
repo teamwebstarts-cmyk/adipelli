@@ -338,7 +338,7 @@ const SignIn = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
+      <StatusBar barStyle="light-content" backgroundColor="#166534" />
       <Toast
         visible={toast.visible}
         message={toast.message}
@@ -355,12 +355,7 @@ const SignIn = () => {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          <LinearGradient
-            colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.gradientHeader}
-          >
+          <View style={[styles.gradientHeader, { backgroundColor: '#166534' }]}>
             <StaticDecoration />
             <View style={styles.headerContent}>
               <View style={styles.logoCircle}>
@@ -375,7 +370,7 @@ const SignIn = () => {
               <Text style={styles.headerTitle}>Welcome Back!</Text>
               <Text style={styles.headerSubtitle}>Sign in to your account</Text>
             </View>
-          </LinearGradient>
+          </View>
 
           <View style={styles.formContainer}>
             <View style={styles.formCard}>
@@ -386,7 +381,7 @@ const SignIn = () => {
                   <Ionicons
                     name="mail-outline"
                     size={20}
-                    color={emailOrPhoneFocused ? "#8B5CF6" : "#94a3b8"}
+                    color={emailOrPhoneFocused ? "#166534" : "#94a3b8"}
                   />
                 </View>
                 <TextInput
@@ -412,7 +407,7 @@ const SignIn = () => {
                   <Ionicons
                     name="lock-closed-outline"
                     size={20}
-                    color={passwordFocused ? "#8B5CF6" : "#94a3b8"}
+                    color={passwordFocused ? "#166534" : "#94a3b8"}
                   />
                 </View>
                 <TextInput
@@ -445,23 +440,16 @@ const SignIn = () => {
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.primaryButton, isLoading && styles.buttonDisabled]}
+                style={[styles.primaryButton, { backgroundColor: '#166534' }, isLoading && styles.buttonDisabled]}
                 onPress={handleSubmit}
                 activeOpacity={0.9}
                 disabled={isLoading}
               >
-                <LinearGradient
-                  colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={styles.gradientButton}
-                >
-                  {isLoading ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                  ) : (
-                    <Text style={styles.primaryButtonText}>Sign In</Text>
-                  )}
-                </LinearGradient>
+                {isLoading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.primaryButtonText}>Sign In</Text>
+                )}
               </TouchableOpacity>
 
               <View style={styles.divider}>
@@ -512,12 +500,7 @@ const SignIn = () => {
         hardwareAccelerated={true}
       >
         <View style={successStyles.overlay}>
-          <LinearGradient
-            colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={successStyles.gradientBackground}
-          >
+          <View style={[successStyles.gradientBackground, { backgroundColor: '#166534' }]}>
             <Animated.View
               style={[
                 successStyles.successContainer,
@@ -537,16 +520,11 @@ const SignIn = () => {
                   },
                 ]}
               >
-                <LinearGradient
-                  colors={["#10B981", "#059669"]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={successStyles.checkmarkCircle}
-                >
+                <View style={[successStyles.checkmarkCircle, { backgroundColor: '#10B981' }]}>
                   <View style={successStyles.checkmarkInner}>
                     <Ionicons name="checkmark" size={64} color="#FFFFFF" />
                   </View>
-                </LinearGradient>
+                </View>
               </Animated.View>
 
               {/* Success Content */}
@@ -569,7 +547,7 @@ const SignIn = () => {
                 </View>
               </Animated.View>
             </Animated.View>
-          </LinearGradient>
+          </View>
         </View>
       </Modal>
     </View>
@@ -581,7 +559,7 @@ const successStyles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#8B5CF6',
+    backgroundColor: '#166534',
   },
   gradientBackground: {
     width: '100%',

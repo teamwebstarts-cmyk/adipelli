@@ -288,12 +288,7 @@ const AuthScreens = () => {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <LinearGradient
-          colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.gradientHeader}
-        >
+        <View style={[styles.gradientHeader, { backgroundColor: '#166534' }]}>
           <StaticDecoration />
           <View style={styles.headerContent}>
             <View style={styles.logoCircle}>
@@ -308,7 +303,7 @@ const AuthScreens = () => {
             <Text style={styles.headerTitle}>Welcome Back</Text>
             <Text style={styles.headerSubtitle}>Sign in to continue</Text>
           </View>
-        </LinearGradient>
+        </View>
 
         <View style={styles.formContainer}>
           <View style={styles.formCard}>
@@ -319,7 +314,7 @@ const AuthScreens = () => {
                 <Ionicons
                   name="mail-outline"
                   size={20}
-                  color={emailFocused ? "#8B5CF6" : "#94a3b8"}
+                  color={emailFocused ? "#166534" : "#94a3b8"}
                 />
               </View>
               <TextInput
@@ -345,7 +340,7 @@ const AuthScreens = () => {
                 <Ionicons
                   name="lock-closed-outline"
                   size={20}
-                  color={passwordFocused ? "#8B5CF6" : "#94a3b8"}
+                  color={passwordFocused ? "#166534" : "#94a3b8"}
                 />
               </View>
               <TextInput
@@ -378,23 +373,16 @@ const AuthScreens = () => {
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.primaryButton}
+              style={[styles.primaryButton, { backgroundColor: '#166534' }]}
               onPress={handleLogin}
               activeOpacity={0.9}
               disabled={isLoading}
             >
-              <LinearGradient
-                colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.gradientButton}
-              >
-                {isLoading ? (
-                  <ActivityIndicator color="white" />
-                ) : (
-                  <Text style={styles.primaryButtonText}>Sign In</Text>
-                )}
-              </LinearGradient>
+              {isLoading ? (
+                <ActivityIndicator color="white" />
+              ) : (
+                <Text style={styles.primaryButtonText}>Sign In</Text>
+              )}
             </TouchableOpacity>
 
             <View style={styles.divider}>
@@ -435,23 +423,18 @@ const AuthScreens = () => {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <LinearGradient
-          colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.gradientHeader}
-        >
+        <View style={[styles.gradientHeader, { backgroundColor: '#166534' }]}>
           <StaticDecoration />
           <View style={styles.headerContent}>
             <View style={styles.logoCircle}>
               <View style={styles.logoInner}>
-                <Ionicons name="person-add" size={40} color="#8B5CF6" />
+                <Ionicons name="person-add" size={40} color="#166534" />
               </View>
             </View>
             <Text style={styles.headerTitle}>Create Account</Text>
             <Text style={styles.headerSubtitle}>Join us today</Text>
           </View>
-        </LinearGradient>
+        </View>
 
         <View style={styles.formContainer}>
           <View style={styles.formCard}>
@@ -462,7 +445,7 @@ const AuthScreens = () => {
                 <Ionicons
                   name="person-outline"
                   size={20}
-                  color={nameFocused ? "#8B5CF6" : "#94a3b8"}
+                  color={nameFocused ? "#166534" : "#94a3b8"}
                 />
               </View>
               <TextInput
@@ -484,7 +467,7 @@ const AuthScreens = () => {
                 <Ionicons
                   name="mail-outline"
                   size={20}
-                  color={emailFocused ? "#8B5CF6" : "#94a3b8"}
+                  color={emailFocused ? "#166534" : "#94a3b8"}
                 />
               </View>
               <TextInput
@@ -510,7 +493,7 @@ const AuthScreens = () => {
                 <Ionicons
                   name="lock-closed-outline"
                   size={20}
-                  color={passwordFocused ? "#8B5CF6" : "#94a3b8"}
+                  color={passwordFocused ? "#166534" : "#94a3b8"}
                 />
               </View>
               <TextInput
@@ -536,23 +519,16 @@ const AuthScreens = () => {
             </View>
 
             <TouchableOpacity
-              style={styles.primaryButton}
+              style={[styles.primaryButton, { backgroundColor: '#166534' }]}
               onPress={handleSignUpInitiate}
               activeOpacity={0.9}
               disabled={isLoading}
             >
-              <LinearGradient
-                colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.gradientButton}
-              >
-                {isLoading ? (
-                  <ActivityIndicator color="white" />
-                ) : (
-                  <Text style={styles.primaryButtonText}>Create Account</Text>
-                )}
-              </LinearGradient>
+              {isLoading ? (
+                <ActivityIndicator color="white" />
+              ) : (
+                <Text style={styles.primaryButtonText}>Create Account</Text>
+              )}
             </TouchableOpacity>
 
             <View style={styles.divider}>
@@ -589,30 +565,25 @@ const AuthScreens = () => {
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}
     >
-      <LinearGradient
-        colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.gradientHeader}
-      >
+      <View style={[styles.gradientHeader, { backgroundColor: '#166534' }]}>
         <StaticDecoration />
         <TouchableOpacity
           style={styles.backButtonHeader}
           onPress={() => setScreen("login")}
         >
-          <Ionicons name="arrow-back" size={22} color="#8B5CF6" />
+          <Ionicons name="arrow-back" size={22} color="#166534" />
         </TouchableOpacity>
 
         <View style={styles.headerContent}>
           <View style={styles.logoCircle}>
             <View style={styles.logoInner}>
-              <Ionicons name="key" size={40} color="#8B5CF6" />
+              <Ionicons name="key" size={40} color="#166534" />
             </View>
           </View>
           <Text style={styles.headerTitle}>Reset Password</Text>
           <Text style={styles.headerSubtitle}>Enter your email to reset</Text>
         </View>
-      </LinearGradient>
+      </View>
 
       <View style={styles.formContainer}>
         <View style={styles.formCard}>
@@ -623,7 +594,7 @@ const AuthScreens = () => {
               <Ionicons
                 name="mail-outline"
                 size={20}
-                color={emailFocused ? "#8B5CF6" : "#94a3b8"}
+                color={emailFocused ? "#166534" : "#94a3b8"}
               />
             </View>
             <TextInput
@@ -640,18 +611,11 @@ const AuthScreens = () => {
           </View>
 
           <TouchableOpacity
-            style={styles.primaryButton}
+            style={[styles.primaryButton, { backgroundColor: '#166534' }]}
             onPress={() => setScreen("otp")}
             activeOpacity={0.9}
           >
-            <LinearGradient
-              colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={styles.gradientButton}
-            >
-              <Text style={styles.primaryButtonText}>Send Code</Text>
-            </LinearGradient>
+            <Text style={styles.primaryButtonText}>Send Code</Text>
           </TouchableOpacity>
 
           <View style={styles.footer}>
@@ -675,18 +639,13 @@ const AuthScreens = () => {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <LinearGradient
-          colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.gradientHeader}
-        >
+        <View style={[styles.gradientHeader, { backgroundColor: '#166534' }]}>
           <StaticDecoration />
           <TouchableOpacity
             style={styles.backButtonHeader}
             onPress={() => setScreen("signup")}
           >
-            <Ionicons name="arrow-back" size={22} color="#8B5CF6" />
+            <Ionicons name="arrow-back" size={22} color="#166534" />
           </TouchableOpacity>
 
           <View style={styles.headerContent}>
@@ -698,15 +657,8 @@ const AuthScreens = () => {
                 },
               ]}
             >
-              <View style={styles.logoInner}>
-                <LinearGradient
-                  colors={["#8B5CF6", "#7C3AED"]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.iconGradient}
-                >
-                  <Ionicons name="mail" size={42} color="#FFFFFF" />
-                </LinearGradient>
+              <View style={[styles.logoInner, styles.iconGradient, { backgroundColor: '#166534' }]}>
+                <Ionicons name="mail" size={42} color="#FFFFFF" />
               </View>
             </Animated.View>
             <Text style={styles.headerTitle}>Verify Your Email</Text>
@@ -718,7 +670,7 @@ const AuthScreens = () => {
               <Text style={styles.emailHighlight}>{email || "your email"}</Text>
             </View>
           </View>
-        </LinearGradient>
+        </View>
 
         <View style={styles.formContainer}>
           <View style={styles.formCard}>
@@ -763,26 +715,19 @@ const AuthScreens = () => {
             </View>
 
             <TouchableOpacity
-              style={[styles.primaryButton, isLoading && styles.buttonDisabled]}
+              style={[styles.primaryButton, { backgroundColor: '#166534' }, isLoading && styles.buttonDisabled]}
               onPress={handleVerifyAndRegister}
               activeOpacity={0.9}
               disabled={isLoading}
             >
-              <LinearGradient
-                colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.gradientButton}
-              >
-                {isLoading ? (
-                  <ActivityIndicator color="white" size="small" />
-                ) : (
-                  <>
-                    <Ionicons name="checkmark-circle" size={20} color="#FFFFFF" style={styles.buttonIcon} />
-                    <Text style={styles.primaryButtonText}>Verify & Register</Text>
-                  </>
-                )}
-              </LinearGradient>
+              {isLoading ? (
+                <ActivityIndicator color="white" size="small" />
+              ) : (
+                <>
+                  <Ionicons name="checkmark-circle" size={20} color="#FFFFFF" style={styles.buttonIcon} />
+                  <Text style={styles.primaryButtonText}>Verify & Register</Text>
+                </>
+              )}
             </TouchableOpacity>
 
             <View style={styles.resendContainer}>
@@ -799,10 +744,10 @@ const AuthScreens = () => {
                   activeOpacity={0.7}
                 >
                   {isResending ? (
-                    <ActivityIndicator size="small" color="#8B5CF6" />
+                    <ActivityIndicator size="small" color="#166534" />
                   ) : (
                     <View style={styles.resendButton}>
-                      <Ionicons name="refresh" size={14} color="#8B5CF6" />
+                      <Ionicons name="refresh" size={14} color="#166534" />
                       <Text style={styles.linkText}> Resend Code</Text>
                     </View>
                   )}
@@ -825,7 +770,7 @@ const AuthScreens = () => {
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
+      <StatusBar barStyle="light-content" backgroundColor="#166534" />
       <Toast
         visible={toast.visible}
         message={toast.message}
@@ -943,7 +888,7 @@ const styles = StyleSheet.create({
   },
   backButtonHeader: {
     position: "absolute",
-    top: 60,
+    top: 44,
     left: 24,
     zIndex: 10,
     width: 40,
@@ -984,7 +929,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   inputFocused: {
-    borderColor: "#8B5CF6",
+    borderColor: "#166534",
     backgroundColor: "#FFFFFF",
   },
   inputIconContainer: {
@@ -1011,7 +956,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   forgotText: {
-    color: "#8B5CF6",
+    color: "#166534",
     fontSize: 14,
     fontWeight: "600",
   },
@@ -1019,7 +964,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     borderRadius: 14,
     overflow: "hidden",
-    shadowColor: "#8B5CF6",
+    shadowColor: "#166534",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 12,
@@ -1092,7 +1037,7 @@ const styles = StyleSheet.create({
     fontWeight: "500",
   },
   linkText: {
-    color: "#8B5CF6",
+    color: "#166534",
     fontSize: 14,
     fontWeight: "600",
   },
@@ -1141,9 +1086,9 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   otpInputFilled: {
-    borderColor: "#8B5CF6",
+    borderColor: "#166534",
     backgroundColor: "#FFFFFF",
-    shadowColor: "#8B5CF6",
+    shadowColor: "#166534",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,
     shadowRadius: 8,
@@ -1215,7 +1160,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#cbd5e1",
   },
   navDotActive: {
-    backgroundColor: "#8B5CF6",
+    backgroundColor: "#166534",
     width: 24,
     height: 8,
     borderRadius: 4,

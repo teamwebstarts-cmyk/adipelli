@@ -57,14 +57,14 @@ export const styles = StyleSheet.create({
     },
     // Header
     headerGradient: {
-        paddingTop: Platform.OS === "ios" ? 60 : 50,
-        paddingBottom: 24,
+        paddingTop: Platform.OS === "ios" ? 48 : 44,
+        paddingBottom: 18,
         paddingHorizontal: 20,
         borderBottomLeftRadius: 24,
         borderBottomRightRadius: 24,
         ...Platform.select({
             ios: {
-                shadowColor: "#7C3AED",
+                shadowColor: "#166534",
                 shadowOffset: { width: 0, height: 8 },
                 shadowOpacity: 0.3,
                 shadowRadius: 16,
@@ -173,7 +173,7 @@ export const styles = StyleSheet.create({
         width: 52,
         height: 52,
         borderRadius: 16,
-        backgroundColor: "#F3E8FF",
+        backgroundColor: "#dcfce7",
         justifyContent: "center",
         alignItems: "center",
         marginRight: 14,
@@ -256,7 +256,7 @@ export const styles = StyleSheet.create({
         width: 80,
         height: 80,
         borderRadius: 40,
-        backgroundColor: "#F3E8FF",
+        backgroundColor: "#dcfce7",
         justifyContent: "center",
         alignItems: "center",
     },

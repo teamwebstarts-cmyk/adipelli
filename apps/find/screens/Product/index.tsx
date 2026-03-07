@@ -451,16 +451,11 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
       return (
         <View style={styles.container}>
           <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
-          <LinearGradient
-            colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.headerGradient}
-          >
+          <View style={[styles.headerGradient, { backgroundColor: '#166534' }]}>
             <View style={styles.navBar}>
               <ShimmerView style={styles.navButtonCircle} />
             </View>
-          </LinearGradient>
+          </View>
           {skeletonBody}
         </View>
       );
@@ -482,7 +477,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
       <View style={[styles.container, { justifyContent: "center", alignItems: "center", padding: 20 }]}>
         <Text style={{ marginBottom: 12 }}>{error || "Product not found"}</Text>
         <TouchableOpacity onPress={fetchAll} style={{ padding: 10 }}>
-          <Text style={{ color: "#8B5CF6" }}>Try again</Text>
+          <Text style={{ color: "#166534" }}>Try again</Text>
         </TouchableOpacity>
       </View>
     );
@@ -598,7 +593,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
           {/* Title & Category */}
           <View style={styles.headerTopRow}>
             <View style={styles.categoryTag}>
-              <Package size={10} color="#7C3AED" />
+              <Package size={10} color="#166534" />
               <Text style={styles.categoryTagText}>{product.category || "General"}</Text>
             </View>
             {/* Rating removed as per request */}
@@ -624,7 +619,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
           {/* <View style={styles.section}>
             <View style={styles.sectionHeaderContainer}>
               <View style={styles.sectionIconContainer}>
-                <Feather name="file-text" size={16} color="#7C3AED" />
+                <Feather name="file-text" size={16} color="#166534" />
               </View>
               <Text style={styles.sectionHeader}>Description</Text>
             </View>
@@ -637,7 +632,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
           {/* <View style={styles.section}>
             <View style={styles.sectionHeaderContainer}>
               <View style={styles.sectionIconContainer}>
-                <Feather name="settings" size={16} color="#7C3AED" />
+                <Feather name="settings" size={16} color="#166534" />
               </View>
               <Text style={styles.sectionHeader}>Specifications</Text>
             </View>
@@ -645,7 +640,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
               {product.specifications.map((spec: any, index: number) => (
                 <View key={index} style={styles.specItem}>
                   <View style={styles.specIconContainer}>
-                    <Ionicons name={spec.icon} size={20} color="#7C3AED" />
+                    <Ionicons name={spec.icon} size={20} color="#166534" />
                   </View>
                   <Text style={styles.specLabel}>{spec.label}</Text>
                   <Text style={styles.specValue}>{spec.value}</Text>
@@ -658,7 +653,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
           <View style={styles.section}>
             <View style={styles.sectionHeaderContainer}>
               <View style={styles.sectionIconContainer}>
-                <Feather name="file-text" size={16} color="#7C3AED" />
+                <Feather name="file-text" size={16} color="#166534" />
               </View>
               <Text style={styles.sectionHeader}>Description</Text>
             </View>
@@ -671,7 +666,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
           {/* <View style={styles.section}>
             <View style={styles.sectionHeaderContainer}>
               <View style={styles.sectionIconContainer}>
-                <Feather name="check-circle" size={16} color="#7C3AED" />
+                <Feather name="check-circle" size={16} color="#166534" />
               </View>
               <Text style={styles.sectionHeader}>Key Features</Text>
             </View>

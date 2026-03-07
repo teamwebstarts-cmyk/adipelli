@@ -26,8 +26,8 @@ const OnboardingScreen = () => {
     {
       title: "Discover Products Nearby",
       description: "Browse vapes, drinks, snacks, and more from gas stations in your area. Everything you need in one place.",
-      gradient: ['#7C3AED', '#6D28D9'] as const,
-      accentColor: '#7C3AED',
+      gradient: ['#166534', '#14532d'] as const,
+      accentColor: '#166534',
       illustration: 'search',
     },
     {
@@ -87,7 +87,7 @@ const OnboardingScreen = () => {
 
       <View style={styles.mainIconContainer}>
         <LinearGradient
-          colors={['#7C3AED', '#6D28D9']}
+          colors={['#166534', '#14532d']}
           style={styles.mainIconCircle}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}

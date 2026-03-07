@@ -119,7 +119,7 @@ export const styles = StyleSheet.create({
         color: "#059669", // Green
     },
     confirmButton: {
-        backgroundColor: "#7C3AED", // Purple primary
+        backgroundColor: "#166534", // Purple primary
         height: 50,
         borderRadius: 12,
         justifyContent: "center",
@@ -150,12 +150,12 @@ export const styles = StyleSheet.create({
     currentLocText: {
         fontSize: 13,
         fontWeight: "600",
-        color: "#7C3AED",
+        color: "#166534",
         marginLeft: 8,
     },
     storeMarker: {
         padding: 4,
-        backgroundColor: '#7C3AED',
+        backgroundColor: '#166534',
         borderRadius: 12,
         borderWidth: 1.5,
         borderColor: 'white',
@@ -174,7 +174,7 @@ export const styles = StyleSheet.create({
     storeLabel: {
         fontSize: 12,
         fontWeight: '700',
-        color: '#7C3AED',
+        color: '#166534',
         textAlign: 'center',
         // White text shadow/glow for readability since BG is removed
         textShadowColor: 'rgba(255, 255, 255, 1)',
@@ -201,7 +201,7 @@ export const styles = StyleSheet.create({
         right: 20,
         width: 56, height: 56,
         borderRadius: 28,
-        backgroundColor: '#7C3AED', // Primary Theme Color
+        backgroundColor: '#166534', // Primary Theme Color
         justifyContent: 'center', alignItems: 'center',
         elevation: 6,
         shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 6,

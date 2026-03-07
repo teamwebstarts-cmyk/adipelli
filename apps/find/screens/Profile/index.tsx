@@ -60,7 +60,7 @@ const getInitials = (name?: string, email?: string): string => {
 // Helper function to get avatar color based on initials
 const getAvatarColor = (initials: string): string => {
   const colors = [
-    '#8B5CF6', '#7C3AED', '#6D28D9', '#5B21B6',
+    '#166534', '#166534', '#14532d', '#14532d',
     '#EC4899', '#F43F5E', '#EF4444', '#F59E0B',
     '#10B981', '#06B6D4', '#3B82F6', '#6366F1'
   ];
@@ -494,13 +494,10 @@ const ProfileScreen = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
+      <StatusBar barStyle="light-content" backgroundColor="#166534" />
 
-      {/* Dashboard Gradient Header */}
-      <LinearGradient
-        colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
-        style={styles.headerBg}
-      >
+      {/* Header - plain green */}
+      <View style={[styles.headerBg, { backgroundColor: '#166534' }]}>
         <View style={styles.header}>
           <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
             <ArrowLeft size={22} color="#fff" />
@@ -513,7 +510,7 @@ const ProfileScreen = () => {
             <View style={{ width: 44 }} />
           </View>
         </View>
-      </LinearGradient>
+      </View>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -531,7 +528,7 @@ const ProfileScreen = () => {
               if (!user) {
                 // Show default avatar while loading or if no user
                 return (
-                  <View style={[styles.avatar, styles.avatarInitials, { backgroundColor: '#8B5CF6' }]}>
+                  <View style={[styles.avatar, styles.avatarInitials, { backgroundColor: '#166534' }]}>
                     <Text style={styles.avatarInitialsText}>U</Text>
                   </View>
                 );
@@ -582,7 +579,7 @@ const ProfileScreen = () => {
                 >
                   <View style={styles.menuLeft}>
                     <View style={styles.menuIconBg}>
-                      <Icon size={20} color="#7C3AED" />
+                      <Icon size={20} color="#166534" />
                     </View>
                     <Text style={styles.menuLabel}>{item.label}</Text>
                   </View>
@@ -730,10 +727,7 @@ const ProfileScreen = () => {
           style={styles.changeContactModalOverlay}
         >
           <View style={styles.changeContactModalCard}>
-            <LinearGradient
-              colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
-              style={styles.changeContactModalAccent}
-            />
+            <View style={[styles.changeContactModalAccent, { backgroundColor: '#166534' }]} />
             <View style={styles.changeContactModalBody}>
               <TouchableOpacity onPress={handleCloseChangeContactModal} style={styles.changeContactModalCloseBtn}>
                 <X size={20} color="#64748B" strokeWidth={2} />
@@ -743,9 +737,9 @@ const ProfileScreen = () => {
                 <>
                   <View style={styles.changeContactModalIconWrap}>
                     {changeContactType === 'email' ? (
-                      <Mail size={28} color="#7C3AED" strokeWidth={2} />
+                      <Mail size={28} color="#166534" strokeWidth={2} />
                     ) : (
-                      <Phone size={28} color="#7C3AED" strokeWidth={2} />
+                      <Phone size={28} color="#166534" strokeWidth={2} />
                     )}
                   </View>
                   <Text style={styles.changeContactModalTitle}>Update your contact</Text>
@@ -759,14 +753,14 @@ const ProfileScreen = () => {
                       style={[styles.changeContactTypeBtn, changeContactType === 'email' && styles.changeContactTypeBtnActive]}
                       onPress={() => { setChangeContactType('email'); setChangeContactOtpError(''); setNewContactValue(''); }}
                     >
-                      <Mail size={20} color={changeContactType === 'email' ? '#7C3AED' : '#64748B'} strokeWidth={2} />
+                      <Mail size={20} color={changeContactType === 'email' ? '#166534' : '#64748B'} strokeWidth={2} />
                       <Text style={[styles.changeContactTypeBtnText, changeContactType === 'email' && styles.changeContactTypeBtnTextActive]}>Email</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={[styles.changeContactTypeBtn, changeContactType === 'phone' && styles.changeContactTypeBtnActive]}
                       onPress={() => { setChangeContactType('phone'); setChangeContactOtpError(''); setNewContactValue(''); }}
                     >
-                      <Phone size={20} color={changeContactType === 'phone' ? '#7C3AED' : '#64748B'} strokeWidth={2} />
+                      <Phone size={20} color={changeContactType === 'phone' ? '#166534' : '#64748B'} strokeWidth={2} />
                       <Text style={[styles.changeContactTypeBtnText, changeContactType === 'phone' && styles.changeContactTypeBtnTextActive]}>Phone</Text>
                     </TouchableOpacity>
                   </View>
@@ -801,9 +795,9 @@ const ProfileScreen = () => {
                 <>
                   <View style={styles.changeContactModalIconWrap}>
                     {changeContactType === 'email' ? (
-                      <Mail size={28} color="#7C3AED" strokeWidth={2} />
+                      <Mail size={28} color="#166534" strokeWidth={2} />
                     ) : (
-                      <Phone size={28} color="#7C3AED" strokeWidth={2} />
+                      <Phone size={28} color="#166534" strokeWidth={2} />
                     )}
                   </View>
                   <View style={styles.changeContactStepPill}>

@@ -21,10 +21,10 @@ import { ICategory } from "@adipeli/shared-types/src/category";
 
 // Constants
 const COLORS = {
-    PRIMARY: '#7C3AED',
-    PRIMARY_LIGHT: '#8B5CF6',
-    PRIMARY_LIGHTER: '#9F7AEA',
-    PRIMARY_BG: '#F5F3FF',
+    PRIMARY: '#166534',
+    PRIMARY_LIGHT: '#166534',
+    PRIMARY_LIGHTER: '#15803d',
+    PRIMARY_BG: '#f0fdf4',
     TEXT_PRIMARY: '#1A1A1A',
     TEXT_SECONDARY: '#525252',
     TEXT_MUTED: '#64748B',
@@ -235,15 +235,10 @@ export default function InterestSelectionScreen() {
 
     return (
         <View style={styles.container}>
-            <StatusBar barStyle="light-content" backgroundColor="#8B5CF6" />
+            <StatusBar barStyle="light-content" backgroundColor="#166534" />
 
             {/* Header with Gradient - matches Auth theme */}
-            <LinearGradient
-                colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.header}
-            >
+            <View style={[styles.header, { backgroundColor: '#166534' }]}>
                 <SafeAreaView edges={['top']} style={styles.safeAreaContent}>
                     <View style={styles.headerContent}>
                         <View style={styles.headerTop}>
@@ -264,7 +259,7 @@ export default function InterestSelectionScreen() {
                         </Text>
                     </View>
                 </SafeAreaView>
-            </LinearGradient>
+            </View>
 
             <View style={styles.mainContainer}>
                 <ScrollView
@@ -286,14 +281,9 @@ export default function InterestSelectionScreen() {
                                 onPress={fetchCategories}
                                 activeOpacity={0.9}
                             >
-                                <LinearGradient
-                                    colors={['#8B5CF6', '#7C3AED', '#6D28D9']}
-                                    start={{ x: 0, y: 0 }}
-                                    end={{ x: 1, y: 0 }}
-                                    style={styles.retryButtonGradient}
-                                >
+                                <View style={[styles.retryButtonGradient, { backgroundColor: '#166534' }]}>
                                     <Text style={styles.retryButtonText}>Try Again</Text>
-                                </LinearGradient>
+                                </View>
                             </TouchableOpacity>
                         </View>
                     ) : !hasCategories ? (
@@ -335,15 +325,11 @@ export default function InterestSelectionScreen() {
                         disabled={loading || selectedInterests.length === 0}
                         activeOpacity={0.9}
                     >
-                        <LinearGradient
-                            colors={
-                                selectedInterests.length > 0
-                                    ? ['#8B5CF6', '#7C3AED', '#6D28D9']
-                                    : [COLORS.DISABLED, COLORS.DISABLED_DARK]
-                            }
-                            start={{ x: 0, y: 0 }}
-                            end={{ x: 1, y: 0 }}
-                            style={styles.gradientButton}
+                        <View
+                            style={[
+                                styles.gradientButton,
+                                { backgroundColor: selectedInterests.length > 0 ? '#166534' : COLORS.DISABLED },
+                            ]}
                         >
                             {loading ? (
                                 <ActivityIndicator color={COLORS.WHITE} />
@@ -364,7 +350,7 @@ export default function InterestSelectionScreen() {
                                     )}
                                 </>
                             )}
-                        </LinearGradient>
+                        </View>
                     </TouchableOpacity>
                 </SafeAreaView>
             </View>
@@ -378,10 +364,10 @@ const styles = StyleSheet.create({
         backgroundColor: COLORS.BACKGROUND,
     },
     header: {
-        minHeight: 240,
+        minHeight: 180,
         borderBottomLeftRadius: 32,
         borderBottomRightRadius: 32,
-        paddingBottom: SPACING.XL * 2,
+        paddingBottom: SPACING.LG,
     },
     safeAreaContent: {
         flex: 1,
@@ -481,7 +467,7 @@ const styles = StyleSheet.create({
         borderRadius: 18,
         overflow: 'hidden',
         marginTop: SPACING.MD,
-        shadowColor: '#8B5CF6',
+        shadowColor: '#166534',
         shadowOffset: { width: 0, height: 8 },
         shadowOpacity: 0.4,
         shadowRadius: 20,
@@ -658,7 +644,7 @@ const styles = StyleSheet.create({
     primaryButton: {
         borderRadius: 18,
         overflow: 'hidden',
-        shadowColor: '#8B5CF6',
+        shadowColor: '#166534',
         shadowOffset: { width: 0, height: 8 },
         shadowOpacity: 0.4,
         shadowRadius: 20,

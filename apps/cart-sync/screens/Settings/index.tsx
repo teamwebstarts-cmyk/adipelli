@@ -1104,8 +1104,12 @@ const SettingsScreen = () => {
             title="Rate App"
             subtitle="Share your feedback"
           />
-          <SettingsItem IconComponent={Shield} title="Privacy Policy" />
-          <SettingsItem IconComponent={FileText} title="Terms of Service" />
+          <SettingsItem
+            IconComponent={FileText}
+            title="Terms of Service"
+            subtitle="Terms and conditions"
+            onPress={() => navigation.navigate('TermsService')}
+          />
         </SettingsSection>
 
         {/* Account Actions */}

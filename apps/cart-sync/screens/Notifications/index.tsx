@@ -601,16 +601,19 @@ const NotificationsScreen = () => {
             activeOpacity={0.7}
             accessibilityLabel="Go back"
           >
-            <ChevronLeft size={28} color="#FFFFFF" strokeWidth={2.5} />
+            <ChevronLeft size={24} color="#FFFFFF" strokeWidth={2.5} />
           </TouchableOpacity>
-          <View style={styles.headerLeft}>
+          <View style={styles.headerCenter}>
             <Text style={styles.headerTitle}>Notifications</Text>
-            {unreadCount > 0 && (
-              <View style={styles.unreadBadge}>
-                <Text style={styles.unreadBadgeText}>{unreadCount} new</Text>
-              </View>
-            )}
+            <Text style={styles.headerSubtitle}>Stay updated with alerts</Text>
           </View>
+          {unreadCount > 0 ? (
+            <View style={styles.unreadBadge}>
+              <Text style={styles.unreadBadgeText}>{unreadCount} new</Text>
+            </View>
+          ) : (
+            <View style={styles.placeholder} />
+          )}
         </View>
       </LinearGradient>
 

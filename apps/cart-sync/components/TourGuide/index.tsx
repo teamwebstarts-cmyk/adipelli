@@ -9,12 +9,23 @@ import {
   Animated,
   ScrollView,
   Platform,
+  StatusBar,
 } from 'react-native';
 import { X, ChevronRight, ChevronLeft } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { styles } from './styles';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+
+// On Android with statusBarTranslucent modal, measureInWindow returns coordinates
+// relative to the content area (below status bar), but the modal starts from absolute top.
+// We need to add the status bar height to get accurate positioning.
+const getStatusBarHeight = (): number => {
+  if (Platform.OS === 'android') {
+    return StatusBar.currentHeight || 0;
+  }
+  return 0;
+};
 
 export interface TourStep {
   id: string;
@@ -106,14 +117,19 @@ export const TourGuide: React.FC<TourGuideProps> = ({
         currentStepData.targetRef.current.measureInWindow((x, y, width, height) => {
           // Ensure valid measurements
           if (width > 0 && height > 0 && x >= 0 && y >= 0) {
-            setTargetLayout({ x, y, width, height });
+            // On Android, measureInWindow returns coordinates relative to the content area
+            // (below status bar), but our modal with statusBarTranslucent starts from the
+            // absolute top of the screen. Add status bar height to correct the offset.
+            const statusBarOffset = getStatusBarHeight();
+            setTargetLayout({ x, y: y + statusBarOffset, width, height });
           } else {
             // Retry measurement if invalid
             setTimeout(() => {
               if (currentStepData?.targetRef?.current) {
                 currentStepData.targetRef.current.measureInWindow((x2, y2, width2, height2) => {
                   if (width2 > 0 && height2 > 0) {
-                    setTargetLayout({ x: x2, y: y2, width: width2, height: height2 });
+                    const statusBarOffset = getStatusBarHeight();
+                    setTargetLayout({ x: x2, y: y2 + statusBarOffset, width: width2, height: height2 });
                   }
                 });
               }

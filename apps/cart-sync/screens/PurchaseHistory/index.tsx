@@ -979,15 +979,6 @@ export default function PurchaseHistory() {
                         </View>
                       </View>
                       <View style={styles.cardHeaderRight}>
-                        <View style={[styles.statusPill, {
-                          backgroundColor: displayStatus === 'completed' ? '#f0fdf4' : '#fffbeb',
-                          borderColor: displayStatus === 'completed' ? '#bbf7d0' : '#fde68a',
-                        }]}>
-                          <View style={[styles.statusDotSmall, { backgroundColor: accentColor }]} />
-                          <Text style={[styles.statusPillText, { color: accentColor }]}>
-                            {displayStatus === 'completed' ? 'Done' : 'Pending'}
-                          </Text>
-                        </View>
                         <TouchableOpacity
                           style={styles.downloadButton}
                           onPress={(e) => {
@@ -1389,10 +1380,12 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.3)',
   },
   headerBadge: {
+    width: 44,
+    height: 44,
     backgroundColor: 'rgba(255,255,255,0.25)',
     borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    justifyContent: 'center',
+    alignItems: 'center',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.3)',
   },

@@ -196,7 +196,7 @@ const ResetPassword = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#15803d" />
+      <StatusBar barStyle="light-content" backgroundColor="#061a10" />
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={styles.flex1}
@@ -207,9 +207,10 @@ const ResetPassword = () => {
           keyboardShouldPersistTaps="handled"
         >
           <LinearGradient
-            colors={["#15803d", "#166534", "#14532d"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
+            colors={['#061a10', '#0a3328', '#0d5547']}
+            locations={[0, 0.45, 1]}
+            start={{ x: 0.4, y: 0 }}
+            end={{ x: 0.6, y: 1 }}
             style={styles.gradientHeader}
           >
             <StaticDecoration />
@@ -217,12 +218,12 @@ const ResetPassword = () => {
               style={styles.backButtonHeader}
               onPress={() => navigation.goBack()}
             >
-              <Ionicons name="arrow-back" size={22} color="#15803d" />
+              <Ionicons name="arrow-back" size={22} color="#166534" />
             </TouchableOpacity>
             <View style={styles.headerContent}>
               <View style={styles.logoCircle}>
                 <View style={styles.logoInner}>
-                  <Ionicons name="key" size={40} color="#15803d" />
+                  <Ionicons name="key" size={40} color="#166534" />
                 </View>
               </View>
               <Text style={styles.headerTitle}>Reset Password</Text>
@@ -273,7 +274,7 @@ const ResetPassword = () => {
                   <Ionicons
                     name="lock-closed-outline"
                     size={20}
-                    color={passwordFocused ? "#15803d" : "#94a3b8"}
+                    color={passwordFocused ? "#166534" : "#94a3b8"}
                   />
                 </View>
                 <TextInput
@@ -311,7 +312,7 @@ const ResetPassword = () => {
                   <Ionicons
                     name="lock-closed-outline"
                     size={20}
-                    color={confirmPasswordFocused ? "#15803d" : "#94a3b8"}
+                    color={confirmPasswordFocused ? "#166534" : "#94a3b8"}
                   />
                 </View>
                 <TextInput
@@ -349,7 +350,8 @@ const ResetPassword = () => {
                 disabled={isLoading || otp.some((digit) => !digit) || !newPassword || !confirmPassword}
               >
                 <LinearGradient
-                  colors={["#15803d", "#166534", "#14532d"]}
+                  colors={['#061a10', '#0a3328', '#0d5547']}
+                  locations={[0, 0.45, 1]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
                   style={styles.gradientButton}

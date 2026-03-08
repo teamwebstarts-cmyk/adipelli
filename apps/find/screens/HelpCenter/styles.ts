@@ -12,7 +12,7 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 20,
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
-    zIndex: 1,
+    zIndex: 10,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
@@ -70,12 +70,12 @@ export const styles = StyleSheet.create({
   scrollView: {
     flex: 1,
     marginTop: -24,
-    zIndex: 2,
+    zIndex: 1,
   },
   scrollContent: {
     paddingHorizontal: 20,
-    paddingTop: 24,
-    paddingBottom: 40,
+    paddingTop: 40,
+    paddingBottom: 120,
   },
   sectionTitle: {
     fontSize: 12,

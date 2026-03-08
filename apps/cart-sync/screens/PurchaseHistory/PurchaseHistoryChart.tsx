@@ -30,15 +30,6 @@ function toDateKey(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
-function getWeekStartKey(d: Date): string {
-  const start = new Date(d);
-  start.setUTCHours(0, 0, 0, 0);
-  const day = start.getUTCDay();
-  const diff = start.getUTCDate() - day + (day === 0 ? -6 : 1);
-  start.setUTCDate(diff);
-  return toDateKey(start);
-}
-
 function getMonthKey(d: Date): string {
   const y = d.getUTCFullYear();
   const m = String(d.getUTCMonth() + 1).padStart(2, '0');
@@ -87,25 +78,30 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
     }
 
     if (period === 'month') {
-      const startDate = new Date(Date.UTC(selectedYear, selectedMonth - 1, 1, 0, 0, 0, 0));
-      const endDate = new Date(Date.UTC(selectedYear, selectedMonth, 0, 23, 59, 59, 999));
-      const weekKeys = new Set<string>();
-      for (let d = new Date(startDate); d <= endDate; d.setUTCDate(d.getUTCDate() + 1)) {
-        weekKeys.add(getWeekStartKey(d));
+      // Use in-month date ranges only (1-7, 8-14, 15-21, 22-28, 29-31) so we never include previous month
+      const lastDay = new Date(Date.UTC(selectedYear, selectedMonth, 0)).getUTCDate();
+      const ranges: { start: number; end: number }[] = [
+        { start: 1, end: 7 },
+        { start: 8, end: 14 },
+        { start: 15, end: 21 },
+        { start: 22, end: 28 },
+      ];
+      if (lastDay >= 29) {
+        ranges.push({ start: 29, end: lastDay });
       }
-      const sortedWeeks = Array.from(weekKeys).sort();
       const points: ChartPoint[] = [];
-      sortedWeeks.forEach((key, i) => {
-        const [y, m, day] = key.split('-').map(Number);
-        const weekStart = new Date(Date.UTC(y, m - 1, day));
-        const weekEnd = new Date(weekStart.getTime() + 6 * DAY_MS);
-        weekEnd.setUTCHours(23, 59, 59, 999);
+      ranges.forEach(({ start, end }) => {
+        const endInMonth = Math.min(end, lastDay);
+        if (start > lastDay) return;
+        const monthStart = new Date(Date.UTC(selectedYear, selectedMonth - 1, start, 0, 0, 0, 0));
+        const monthEnd = new Date(Date.UTC(selectedYear, selectedMonth - 1, endInMonth, 23, 59, 59, 999));
         const count = purchases.filter((p) => {
           const created = new Date(p.createdAt || 0).getTime();
-          return created >= weekStart.getTime() && created <= weekEnd.getTime();
+          return created >= monthStart.getTime() && created <= monthEnd.getTime();
         }).length;
-        const label = `W${i + 1} ${MONTH_NAMES[weekStart.getUTCMonth()].slice(0, 1)}${weekStart.getUTCDate()}`;
-        points.push({ date: key, label, count });
+        const label = endInMonth === lastDay && start === 29 ? `${start}-${lastDay}` : `${start}-${endInMonth}`;
+        const dateKey = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(start).padStart(2, '0')}`;
+        points.push({ date: dateKey, label, count });
       });
       return points;
     }
@@ -135,6 +131,8 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
 
   const periodUnit = period === 'week' ? 'days' : period === 'month' ? 'weeks' : 'months';
   const totalInView = data.reduce((sum, d) => sum + d.count, 0);
+  const legendSubtitle =
+    period === 'week' ? 'Past 7 days' : period === 'month' ? undefined : undefined;
 
   return (
     <View style={styles.wrapper}>
@@ -147,7 +145,7 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
             onPress={() => setPeriod(p)}
           >
             <Text style={[styles.tabText, period === p && styles.tabTextActive]}>
-              {p.charAt(0).toUpperCase() + p.slice(1)}
+              {p === 'week' ? 'Past 7 days' : p.charAt(0).toUpperCase() + p.slice(1)}
             </Text>
           </TouchableOpacity>
         ))}
@@ -243,7 +241,17 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
       )}
       <View style={styles.legend}>
         <Text style={styles.legendText}>
-          Total in view: <Text style={styles.legendBold}>{totalInView}</Text> purchases ({data.length} {periodUnit})
+          {legendSubtitle ? (
+            <>
+              <Text style={styles.legendBold}>{legendSubtitle}</Text>
+              {' · '}
+              <Text style={styles.legendBold}>{totalInView}</Text> purchases ({data.length} {periodUnit})
+            </>
+          ) : (
+            <>
+              Total in view: <Text style={styles.legendBold}>{totalInView}</Text> purchases ({data.length} {periodUnit})
+            </>
+          )}
         </Text>
       </View>
       {data.length === 0 ? (

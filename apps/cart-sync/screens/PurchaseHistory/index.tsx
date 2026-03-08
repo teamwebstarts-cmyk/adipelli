@@ -73,6 +73,11 @@ export default function PurchaseHistory() {
   const [selectedPurchase, setSelectedPurchase] = useState<any>(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [graphModalVisible, setGraphModalVisible] = useState(false);
+  const [monthPickerVisible, setMonthPickerVisible] = useState(false);
+  const [yearPickerVisible, setYearPickerVisible] = useState(false);
+  const now = new Date();
+  const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1);
+  const [selectedYear, setSelectedYear] = useState(now.getFullYear());
   const [purchases, setPurchases] = useState<IPurchase[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -211,7 +216,7 @@ export default function PurchaseHistory() {
     return `$${amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   };
 
-  const getPurchasePdfHtml = (purchase: IPurchase, storeName: string): string => {
+  const getPurchasePdfBodyContent = (purchase: IPurchase, storeName: string): string => {
     const date = formatDate(purchase.createdAt);
     const time = formatTime(purchase.createdAt);
     const status = purchase.status ? purchase.status.charAt(0).toUpperCase() + purchase.status.slice(1) : 'N/A';
@@ -222,15 +227,10 @@ export default function PurchaseHistory() {
           <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${escapeHtml(item.snapshot?.name || 'Product')}</td>
           <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${item.qty ?? 0}</td>
           <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${item.snapshot?.sku ? escapeHtml(item.snapshot.sku) : '-'}</td>
-          <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${formatCurrency(item.totalPrice)}</td>
         </tr>`
     ).join('');
-    const grandTotal = formatCurrency(purchase.totals?.grandTotal);
     return `
-<!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"><title>Purchase ${escapeHtml(date)}</title></head>
-<body style="font-family:sans-serif;padding:20px;color:#1f2937;">
+  <div style="font-family:sans-serif;padding:20px;color:#1f2937;">
   <h1 style="color:#166534;margin-bottom:4px;">Purchase Receipt</h1>
   <p style="color:#6b7280;margin-bottom:20px;">${escapeHtml(storeName)}</p>
   <table style="width:100%;margin-bottom:16px;">
@@ -245,12 +245,32 @@ export default function PurchaseHistory() {
       <th style="text-align:left;padding:8px;">Product</th>
       <th style="text-align:left;padding:8px;">Qty</th>
       <th style="text-align:left;padding:8px;">SKU</th>
-      <th style="text-align:right;padding:8px;">Total</th>
     </tr></thead>
     <tbody>${items}</tbody>
   </table>
-  <p style="margin-top:16px;font-weight:bold;font-size:18px;">Grand Total: ${grandTotal}</p>
-</body>
+  </div>`;
+  };
+
+  const getPurchasePdfHtml = (purchase: IPurchase, storeName: string): string => {
+    const date = formatDate(purchase.createdAt);
+    const body = getPurchasePdfBodyContent(purchase, storeName);
+    return `
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Purchase ${escapeHtml(date)}</title></head>
+<body style="font-family:sans-serif;padding:20px;color:#1f2937;">${body}</body>
+</html>`;
+  };
+
+  const getConsolidatedPdfHtml = (purchases: IPurchase[], storeName: string, title: string): string => {
+    const pageBreaks = purchases.map((p, i) =>
+      getPurchasePdfBodyContent(p, storeName) + (i < purchases.length - 1 ? '<div style="page-break-after: always;"></div>' : '')
+    ).join('');
+    return `
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>${escapeHtml(title)}</title></head>
+<body style="font-family:sans-serif;color:#1f2937;">${pageBreaks}</body>
 </html>`;
   };
 
@@ -283,6 +303,78 @@ export default function PurchaseHistory() {
       feedback.error(getUserFriendlyErrorMessage(err) || 'Failed to generate PDF');
     }
   }, [store?.name, feedback]);
+
+  const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const availableYears = React.useMemo(() => {
+    const years = new Set<number>();
+    purchases.forEach(p => {
+      const y = new Date(p.createdAt || 0).getFullYear();
+      years.add(y);
+    });
+    const arr = Array.from(years).sort((a, b) => b - a);
+    return arr.length ? arr : [now.getFullYear()];
+  }, [purchases]);
+
+  const purchasesByMonth = React.useMemo(() => {
+    return purchases.filter(p => {
+      const d = new Date(p.createdAt || 0);
+      return d.getMonth() + 1 === selectedMonth && d.getFullYear() === selectedYear;
+    });
+  }, [purchases, selectedMonth, selectedYear]);
+
+  const purchasesByYear = React.useMemo(() => {
+    return purchases.filter(p => new Date(p.createdAt || 0).getFullYear() === selectedYear);
+  }, [purchases, selectedYear]);
+
+  const handleDownloadMonthPdf = useCallback(async () => {
+    const storeName = store?.name || 'Store';
+    if (purchasesByMonth.length === 0) {
+      feedback.error(`No purchases in ${MONTH_NAMES[selectedMonth - 1]} ${selectedYear}`);
+      return;
+    }
+    try {
+      const title = `Purchases ${MONTH_NAMES[selectedMonth - 1]} ${selectedYear}`;
+      const html = getConsolidatedPdfHtml(purchasesByMonth, storeName, title);
+      const { uri } = await Print.printToFileAsync({ html });
+      const canShare = await Sharing.isAvailableAsync();
+      if (canShare) {
+        await Sharing.shareAsync(uri, {
+          mimeType: 'application/pdf',
+          dialogTitle: title,
+        });
+      } else {
+        feedback.error('Sharing is not available on this device');
+      }
+    } catch (err: any) {
+      console.error('[PurchaseHistory] Month PDF error:', err);
+      feedback.error(getUserFriendlyErrorMessage(err) || 'Failed to generate PDF');
+    }
+  }, [store?.name, purchasesByMonth, selectedMonth, selectedYear, feedback]);
+
+  const handleDownloadYearPdf = useCallback(async () => {
+    const storeName = store?.name || 'Store';
+    if (purchasesByYear.length === 0) {
+      feedback.error(`No purchases in ${selectedYear}`);
+      return;
+    }
+    try {
+      const title = `Purchases ${selectedYear}`;
+      const html = getConsolidatedPdfHtml(purchasesByYear, storeName, title);
+      const { uri } = await Print.printToFileAsync({ html });
+      const canShare = await Sharing.isAvailableAsync();
+      if (canShare) {
+        await Sharing.shareAsync(uri, {
+          mimeType: 'application/pdf',
+          dialogTitle: title,
+        });
+      } else {
+        feedback.error('Sharing is not available on this device');
+      }
+    } catch (err: any) {
+      console.error('[PurchaseHistory] Year PDF error:', err);
+      feedback.error(getUserFriendlyErrorMessage(err) || 'Failed to generate PDF');
+    }
+  }, [store?.name, purchasesByYear, selectedYear, feedback]);
 
   const getStatusForDisplay = (status: PurchaseStatus): 'completed' | 'pending' => {
     return status === PurchaseStatus.FULFILLED ? 'completed' : 'pending';
@@ -736,6 +828,47 @@ export default function PurchaseHistory() {
           ))}
         </ScrollView>
 
+        {/* Download by Month / Year */}
+        {purchases.length > 0 && (
+          <View style={styles.downloadSection}>
+            <Text style={styles.downloadSectionTitle}>Download by period</Text>
+            <View style={styles.downloadRow}>
+              <TouchableOpacity style={styles.downloadDropdown} onPress={() => setMonthPickerVisible(true)}>
+                <Ionicons name="calendar-outline" size={18} color="#166534" />
+                <Text style={styles.downloadDropdownText}>{MONTH_NAMES[selectedMonth - 1]}</Text>
+                <Ionicons name="chevron-down" size={16} color="#6B7280" />
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.downloadDropdown} onPress={() => setYearPickerVisible(true)}>
+                <Ionicons name="today-outline" size={18} color="#166534" />
+                <Text style={styles.downloadDropdownText}>{selectedYear}</Text>
+                <Ionicons name="chevron-down" size={16} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+            <View style={styles.downloadButtonsRow}>
+              <TouchableOpacity
+                style={[styles.downloadPeriodButton, purchasesByMonth.length === 0 && styles.downloadPeriodButtonDisabled]}
+                onPress={handleDownloadMonthPdf}
+                disabled={purchasesByMonth.length === 0}
+              >
+                <Ionicons name="document-text-outline" size={18} color={purchasesByMonth.length === 0 ? '#9CA3AF' : '#166534'} />
+                <Text style={[styles.downloadPeriodButtonText, purchasesByMonth.length === 0 && styles.downloadPeriodButtonTextDisabled]}>
+                  Month PDF ({purchasesByMonth.length})
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.downloadPeriodButton, purchasesByYear.length === 0 && styles.downloadPeriodButtonDisabled]}
+                onPress={handleDownloadYearPdf}
+                disabled={purchasesByYear.length === 0}
+              >
+                <Ionicons name="document-text-outline" size={18} color={purchasesByYear.length === 0 ? '#9CA3AF' : '#166534'} />
+                <Text style={[styles.downloadPeriodButtonText, purchasesByYear.length === 0 && styles.downloadPeriodButtonTextDisabled]}>
+                  Year PDF ({purchasesByYear.length})
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
         {/* Purchase List */}
         {filteredPurchases.length > 0 && (
           <View style={styles.listHeader}>
@@ -925,6 +1058,48 @@ export default function PurchaseHistory() {
             </ScrollView>
           </View>
         </View>
+      </Modal>
+
+      {/* Month Picker Modal */}
+      <Modal visible={monthPickerVisible} transparent animationType="fade">
+        <TouchableOpacity style={styles.pickerOverlay} activeOpacity={1} onPress={() => setMonthPickerVisible(false)}>
+          <TouchableOpacity style={styles.pickerContent} activeOpacity={1} onPress={() => {}}>
+            <Text style={styles.pickerTitle}>Select month</Text>
+            <ScrollView style={styles.pickerScroll} showsVerticalScrollIndicator={false}>
+              {MONTH_NAMES.map((name, i) => (
+                <TouchableOpacity
+                  key={i}
+                  style={[styles.pickerOption, selectedMonth === i + 1 && styles.pickerOptionActive]}
+                  onPress={() => { setSelectedMonth(i + 1); setMonthPickerVisible(false); }}
+                >
+                  <Text style={[styles.pickerOptionText, selectedMonth === i + 1 && styles.pickerOptionTextActive]}>{name}</Text>
+                  {selectedMonth === i + 1 && <Ionicons name="checkmark-circle" size={20} color="#166534" />}
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </TouchableOpacity>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* Year Picker Modal */}
+      <Modal visible={yearPickerVisible} transparent animationType="fade">
+        <TouchableOpacity style={styles.pickerOverlay} activeOpacity={1} onPress={() => setYearPickerVisible(false)}>
+          <TouchableOpacity style={styles.pickerContent} activeOpacity={1} onPress={() => {}}>
+            <Text style={styles.pickerTitle}>Select year</Text>
+            <ScrollView style={styles.pickerScroll} showsVerticalScrollIndicator={false}>
+              {availableYears.map((y) => (
+                <TouchableOpacity
+                  key={y}
+                  style={[styles.pickerOption, selectedYear === y && styles.pickerOptionActive]}
+                  onPress={() => { setSelectedYear(y); setYearPickerVisible(false); }}
+                >
+                  <Text style={[styles.pickerOptionText, selectedYear === y && styles.pickerOptionTextActive]}>{y}</Text>
+                  {selectedYear === y && <Ionicons name="checkmark-circle" size={20} color="#166534" />}
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </TouchableOpacity>
+        </TouchableOpacity>
       </Modal>
 
       {/* Product Details Modal */}
@@ -1359,6 +1534,119 @@ const styles = StyleSheet.create({
   },
   filterTabTextActive: {
     color: '#fff',
+  },
+  downloadSection: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 18,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  downloadSectionTitle: {
+    fontSize: f.listTitle,
+    fontWeight: '700',
+    color: '#1F2937',
+    marginBottom: 12,
+  },
+  downloadRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 12,
+  },
+  downloadDropdown: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#F9FAFB',
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  downloadDropdownText: {
+    flex: 1,
+    fontSize: f.body,
+    fontWeight: '600',
+    color: '#1F2937',
+  },
+  downloadButtonsRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  downloadPeriodButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#dcfce7',
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#bbf7d0',
+  },
+  downloadPeriodButtonDisabled: {
+    backgroundColor: '#F3F4F6',
+    borderColor: '#E5E7EB',
+  },
+  downloadPeriodButtonText: {
+    fontSize: f.body,
+    fontWeight: '700',
+    color: '#166534',
+  },
+  downloadPeriodButtonTextDisabled: {
+    color: '#9CA3AF',
+  },
+  pickerOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  pickerContent: {
+    backgroundColor: '#fff',
+    borderRadius: 20,
+    padding: 16,
+    maxHeight: '70%',
+  },
+  pickerTitle: {
+    fontSize: f.modalTitle,
+    fontWeight: '700',
+    color: '#1F2937',
+    marginBottom: 12,
+    textAlign: 'center',
+  },
+  pickerScroll: {
+    maxHeight: 320,
+  },
+  pickerOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    marginBottom: 4,
+  },
+  pickerOptionActive: {
+    backgroundColor: '#dcfce7',
+  },
+  pickerOptionText: {
+    fontSize: f.body,
+    fontWeight: '500',
+    color: '#1F2937',
+  },
+  pickerOptionTextActive: {
+    fontWeight: '700',
+    color: '#166534',
   },
   listHeader: {
     flexDirection: 'row',

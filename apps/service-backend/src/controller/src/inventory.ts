@@ -787,7 +787,6 @@ const deleteInventory = async (req: Request) => {
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const WEEK_MS = 7 * DAY_MS;
 
 function toDateKey(d: Date): string {
   const y = d.getUTCFullYear();
@@ -796,13 +795,27 @@ function toDateKey(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
-function getWeekKey(d: Date): string {
-  const start = new Date(d);
-  start.setUTCHours(0, 0, 0, 0);
-  const day = start.getUTCDay();
-  const diff = start.getUTCDate() - day + (day === 0 ? -6 : 1);
-  start.setUTCDate(diff);
-  return toDateKey(start);
+/** Local date key so "today" in user's timezone groups correctly (updates now → today's bucket). */
+function toDateKeyLocal(d: Date, tzOffsetMinutes: number): string {
+  const localMs = d.getTime() + tzOffsetMinutes * 60 * 1000;
+  const t = new Date(localMs);
+  const y = t.getUTCFullYear();
+  const m = String(t.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(t.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+/** Day-of-month (1-31) in user's local timezone. */
+function getLocalDayOfMonth(d: Date, tzOffsetMinutes: number): number {
+  const localMs = d.getTime() + tzOffsetMinutes * 60 * 1000;
+  return new Date(localMs).getUTCDate();
+}
+
+/** Local year and month (1-12) for in-month bucket. */
+function getLocalYearMonth(d: Date, tzOffsetMinutes: number): { y: number; m: number } {
+  const localMs = d.getTime() + tzOffsetMinutes * 60 * 1000;
+  const t = new Date(localMs);
+  return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1 };
 }
 
 function getMonthKey(d: Date): string {
@@ -819,6 +832,7 @@ const getProductHistory = async (req: Request) => {
   const period = (req.query.period as string) || "week";
   const month = req.query.month != null ? parseInt(req.query.month as string, 10) : new Date().getUTCMonth() + 1;
   const year = req.query.year != null ? parseInt(req.query.year as string, 10) : new Date().getUTCFullYear();
+  const tzOffsetMinutes = req.query.timezoneOffsetMinutes != null ? parseInt(req.query.timezoneOffsetMinutes as string, 10) : null;
 
   const Inventory = (req as any).models.inventory;
   const InventoryHistory = (req as any).models.inventoryHistory;
@@ -840,10 +854,18 @@ const getProductHistory = async (req: Request) => {
   const now = new Date();
 
   if (period === "week") {
-    endDate = new Date(now);
-    endDate.setUTCHours(23, 59, 59, 999);
-    startDate = new Date(endDate.getTime() - 6 * DAY_MS);
-    startDate.setUTCHours(0, 0, 0, 0);
+    if (tzOffsetMinutes != null) {
+      const localMs = now.getTime() + tzOffsetMinutes * 60 * 1000;
+      const todayLocalStart = Math.floor(localMs / DAY_MS) * DAY_MS;
+      const todayLocalEnd = todayLocalStart + DAY_MS - 1;
+      startDate = new Date(todayLocalStart - 6 * DAY_MS - tzOffsetMinutes * 60 * 1000);
+      endDate = new Date(todayLocalEnd - tzOffsetMinutes * 60 * 1000);
+    } else {
+      endDate = new Date(now);
+      endDate.setUTCHours(23, 59, 59, 999);
+      startDate = new Date(endDate.getTime() - 6 * DAY_MS);
+      startDate.setUTCHours(0, 0, 0, 0);
+    }
   } else if (period === "month") {
     startDate = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0, 0));
     endDate = new Date(Date.UTC(year, month, 0, 23, 59, 59, 999));
@@ -863,38 +885,76 @@ const getProductHistory = async (req: Request) => {
     .lean();
 
   type Point = { date: string; label: string; quantity: number; status: string };
+  const weekDayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  if (period === "month") {
+    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const ranges: { start: number; end: number }[] = [
+      { start: 1, end: 7 },
+      { start: 8, end: 14 },
+      { start: 15, end: 21 },
+      { start: 22, end: 28 },
+    ];
+    if (lastDay >= 29) ranges.push({ start: 29, end: lastDay });
+
+    const tz = tzOffsetMinutes ?? 0;
+    const byKey: Record<string, { quantity: number; status: string; recordedAt: Date }> = {};
+    for (const r of records as any[]) {
+      const { y: ry, m: rm } = getLocalYearMonth(r.recordedAt, tz);
+      if (ry !== year || rm !== month) continue;
+      const day = getLocalDayOfMonth(r.recordedAt, tz);
+      let bucketKey: string | null = null;
+      for (const { start, end } of ranges) {
+        const endInMonth = Math.min(end, lastDay);
+        if (day >= start && day <= endInMonth) {
+          bucketKey = `${start}-${endInMonth}`;
+          break;
+        }
+      }
+      if (!bucketKey) continue;
+      if (!byKey[bucketKey] || new Date(r.recordedAt) > new Date(byKey[bucketKey].recordedAt)) {
+        byKey[bucketKey] = { quantity: r.quantity, status: r.status, recordedAt: r.recordedAt };
+      }
+    }
+
+    const points: Point[] = [];
+    for (const { start, end } of ranges) {
+      const endInMonth = Math.min(end, lastDay);
+      const label = `${start}-${endInMonth}`;
+      const point = byKey[label];
+      if (point) {
+        points.push({ date: label, label, quantity: point.quantity, status: point.status });
+      }
+    }
+    return points;
+  }
+
   const byKey: Record<string, { quantity: number; status: string; recordedAt: Date }> = {};
+  const useLocal = tzOffsetMinutes != null;
   for (const r of records as any[]) {
-    const key = period === "week" ? toDateKey(r.recordedAt) : period === "month" ? getWeekKey(r.recordedAt) : getMonthKey(r.recordedAt);
+    const key =
+      period === "week"
+        ? useLocal
+          ? toDateKeyLocal(r.recordedAt, tzOffsetMinutes)
+          : toDateKey(r.recordedAt)
+        : getMonthKey(r.recordedAt);
     if (!byKey[key] || new Date(r.recordedAt) > new Date(byKey[key].recordedAt)) {
       byKey[key] = { quantity: r.quantity, status: r.status, recordedAt: r.recordedAt };
     }
   }
 
-  const weekDayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-  // Return only points that have actual recorded data — no carry-forward or assumed values
   const sortedKeys = Object.keys(byKey).sort();
   const points: Point[] = [];
 
   if (period === "week") {
-    for (const key of sortedKeys) {
+    sortedKeys.forEach((key, i) => {
       const [y, m, day] = key.split("-").map(Number);
       const d = new Date(Date.UTC(y, m - 1, day));
       const dayName = weekDayNames[d.getUTCDay()];
-      const label = `${dayName} ${d.getUTCDate()}`;
+      const label = i === 0 ? `${dayName} ${d.getUTCDate()}` : dayName;
       points.push({ date: key, label, quantity: byKey[key].quantity, status: byKey[key].status });
-    }
-  } else if (period === "month") {
-    let weekNum = 0;
-    for (const key of sortedKeys) {
-      weekNum += 1;
-      const [y, m, day] = key.split("-").map(Number);
-      const weekStart = new Date(Date.UTC(y, m - 1, day));
-      const label = `W${weekNum} ${monthNames[weekStart.getUTCMonth()].slice(0, 1)}${weekStart.getUTCDate()}`;
-      points.push({ date: key, label, quantity: byKey[key].quantity, status: byKey[key].status });
-    }
+    });
   } else {
     for (const key of sortedKeys) {
       const [, monthPart] = key.split("-");

@@ -76,7 +76,7 @@ export class Inventory {
     return await apiWithAuth.delete(`${this.mountPath}/${inventoryId}/products/${productId}`) as IInventory;
   }
 
-  /** Get product stock history for charts. period: 'week' | 'month' | 'year'; for month/year pass month (1-12) and year. */
+  /** Get product stock history for charts. period: 'week' | 'month' | 'year'; for month/year pass month (1-12) and year. Pass timezone so updates "today" show under today. */
   async getProductHistory(
     inventoryId: string,
     productId: string,
@@ -85,6 +85,8 @@ export class Inventory {
     const query: Record<string, string | number> = { period: params.period };
     if (params.month != null) query.month = params.month;
     if (params.year != null) query.year = params.year;
+    // So "today" in user's timezone groups correctly (updates now → today's bucket)
+    query.timezoneOffsetMinutes = -new Date().getTimezoneOffset();
     return await apiWithAuth.get(
       `${this.mountPath}/${inventoryId}/products/${productId}/history`,
       { params: query }

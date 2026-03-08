@@ -93,6 +93,7 @@ export const ProductStockHistoryChart: React.FC<ProductStockHistoryChartProps> =
   }, [data]);
 
   const periodUnit = period === 'week' ? 'days' : period === 'month' ? 'weeks' : 'months';
+  const legendSubtitle = period === 'week' ? 'Past 7 days' : undefined;
 
   return (
     <View style={styles.wrapper}>
@@ -104,7 +105,9 @@ export const ProductStockHistoryChart: React.FC<ProductStockHistoryChartProps> =
             style={[styles.tab, period === p && styles.tabActive]}
             onPress={() => setPeriod(p)}
           >
-            <Text style={[styles.tabText, period === p && styles.tabTextActive]}>{p.charAt(0).toUpperCase() + p.slice(1)}</Text>
+            <Text style={[styles.tabText, period === p && styles.tabTextActive]}>
+              {p === 'week' ? 'Past 7 days' : p.charAt(0).toUpperCase() + p.slice(1)}
+            </Text>
           </TouchableOpacity>
         ))}
       </View>
@@ -175,6 +178,9 @@ export const ProductStockHistoryChart: React.FC<ProductStockHistoryChartProps> =
         </View>
       )}
       <View style={styles.legend}>
+        {legendSubtitle ? (
+          <Text style={[styles.legendText, styles.legendBold]}>{legendSubtitle}</Text>
+        ) : null}
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: '#10B981' }]} />
           <Text style={styles.legendText}>In stock ({statusCounts.in_stock} {periodUnit})</Text>
@@ -368,6 +374,11 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#6B7280',
     fontWeight: '500',
+  },
+  legendBold: {
+    fontWeight: '700',
+    color: '#166534',
+    marginBottom: 4,
   },
   chartContainer: {
     alignItems: 'center',

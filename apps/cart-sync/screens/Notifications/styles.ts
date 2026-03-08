@@ -1,5 +1,5 @@
 import { StyleSheet, Platform } from "react-native";
-import { responsive, rs, rf } from '../../utils/responsive';
+import { responsive, rs, rf, isSmallScreen } from '../../utils/responsive';
 
 export const styles = StyleSheet.create({
   container: {
@@ -44,25 +44,28 @@ export const styles = StyleSheet.create({
     zIndex: 2,
   },
   headerBackButton: {
-    paddingVertical: 8,
-    paddingRight: 12,
-    marginLeft: -8,
+    width: isSmallScreen ? 44 : 50,
+    height: isSmallScreen ? 44 : 50,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.25)',
     justifyContent: "center",
     alignItems: "center",
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.3)',
   },
-  headerLeft: {
+  headerCenter: {
     flex: 1,
+    alignItems: 'center',
+    marginHorizontal: 12,
   },
-  titleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginBottom: 6,
+  placeholder: {
+    width: isSmallScreen ? 50 : 60,
   },
   headerTitle: {
-    fontSize: responsive.font['4xl'],
+    fontSize: isSmallScreen ? 22 : 26,
     fontWeight: "900",
-    color: "#fff",
+    color: "#FFFFFF",
+    marginBottom: 4,
     letterSpacing: -0.6,
   },
   headerBadgeRow: {
@@ -73,12 +76,12 @@ export const styles = StyleSheet.create({
   unreadBadge: {
     backgroundColor: "rgba(255, 255, 255, 0.25)",
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 6,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.3)",
-    marginTop: 6,
-    alignSelf: "flex-start",
+    minWidth: isSmallScreen ? 50 : 60,
+    alignItems: 'center',
   },
   unreadBadgeText: {
     fontSize: responsive.font.xs,
@@ -87,9 +90,9 @@ export const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   headerSubtitle: {
-    fontSize: responsive.font.sm,
+    fontSize: isSmallScreen ? 12 : 13,
     color: "rgba(255, 255, 255, 0.92)",
-    fontWeight: "600",
+    fontWeight: "500",
   },
   bellContainer: {
     width: responsive.touch.md,

@@ -109,9 +109,10 @@ const ForgetPassword = () => {
       showsVerticalScrollIndicator={false}
     >
       <LinearGradient
-        colors={["#15803d", "#166534", "#14532d"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
+        colors={['#061a10', '#0a3328', '#0d5547']}
+        locations={[0, 0.45, 1]}
+        start={{ x: 0.4, y: 0 }}
+        end={{ x: 0.6, y: 1 }}
         style={styles.gradientHeader}
       >
         <StaticDecoration />
@@ -119,13 +120,13 @@ const ForgetPassword = () => {
           style={styles.backButtonHeader}
           onPress={() => navigation.navigate("sign-in")}
         >
-          <Ionicons name="arrow-back" size={22} color="#15803d" />
+          <Ionicons name="arrow-back" size={22} color="#166534" />
         </TouchableOpacity>
 
         <View style={styles.headerContent}>
           <View style={styles.logoCircle}>
             <View style={styles.logoInner}>
-              <Ionicons name="key" size={40} color="#15803d" />
+              <Ionicons name="key" size={40} color="#166534" />
             </View>
           </View>
           <Text style={styles.headerTitle}>Reset Password</Text>
@@ -142,7 +143,7 @@ const ForgetPassword = () => {
               <Ionicons
                 name="mail-outline"
                 size={20}
-                color={emailFocused ? "#15803d" : "#94a3b8"}
+                color={emailFocused ? "#166534" : "#94a3b8"}
               />
             </View>
             <TextInput
@@ -165,7 +166,8 @@ const ForgetPassword = () => {
             disabled={isLoading}
           >
             <LinearGradient
-              colors={["#15803d", "#166534", "#14532d"]}
+              colors={['#061a10', '#0a3328', '#0d5547']}
+              locations={[0, 0.45, 1]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.gradientButton}

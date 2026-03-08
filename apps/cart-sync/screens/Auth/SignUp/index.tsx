@@ -505,7 +505,7 @@ const SignUp = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#15803d" />
+      <StatusBar barStyle="light-content" backgroundColor="#061a10" />
       <Toast
         visible={toast.visible}
         message={toast.message}
@@ -523,9 +523,10 @@ const SignUp = () => {
           keyboardShouldPersistTaps="handled"
         >
           <LinearGradient
-            colors={["#15803d", "#166534", "#14532d"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
+            colors={['#061a10', '#0a3328', '#0d5547']}
+            locations={[0, 0.45, 1]}
+            start={{ x: 0.4, y: 0 }}
+            end={{ x: 0.6, y: 1 }}
             style={styles.gradientHeader}
           >
             <StaticDecoration />
@@ -556,7 +557,7 @@ const SignUp = () => {
                         style={styles.iconGradient}
                       >
                         <View style={styles.iconBackground}>
-                          <Ionicons name="mail" size={40} color="#15803d" />
+                          <Ionicons name="mail" size={40} color="#166534" />
                         </View>
                       </LinearGradient>
                     </View>
@@ -591,7 +592,7 @@ const SignUp = () => {
                       <Ionicons
                         name="person-outline"
                         size={20}
-                        color={nameFocused ? "#15803d" : "#94a3b8"}
+                        color={nameFocused ? "#166534" : "#94a3b8"}
                       />
                     </View>
                     <TextInput
@@ -613,7 +614,7 @@ const SignUp = () => {
                       <Ionicons
                         name="mail-outline"
                         size={20}
-                        color={emailFocused ? "#15803d" : "#94a3b8"}
+                        color={emailFocused ? "#166534" : "#94a3b8"}
                       />
                     </View>
                     <TextInput
@@ -639,7 +640,7 @@ const SignUp = () => {
                       <Ionicons
                         name="lock-closed-outline"
                         size={20}
-                        color={passwordFocused ? "#15803d" : "#94a3b8"}
+                        color={passwordFocused ? "#166534" : "#94a3b8"}
                       />
                     </View>
                     <TextInput
@@ -671,7 +672,8 @@ const SignUp = () => {
                     disabled={isLoading}
                   >
                     <LinearGradient
-                      colors={["#15803d", "#166534", "#14532d"]}
+                      colors={['#061a10', '#0a3328', '#0d5547']}
+                      locations={[0, 0.45, 1]}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 0 }}
                       style={styles.gradientButton}
@@ -718,7 +720,7 @@ const SignUp = () => {
                   <View style={styles.otpHeader}>
                     <View style={styles.otpTitleContainer}>
                       <View style={styles.otpTitleIcon}>
-                        <Ionicons name="shield-checkmark" size={24} color="#15803d" />
+                        <Ionicons name="shield-checkmark" size={24} color="#166534" />
                       </View>
                       <Text style={styles.otpTitle}>Enter Verification Code</Text>
                     </View>
@@ -793,10 +795,10 @@ const SignUp = () => {
                           activeOpacity={0.7}
                         >
                           {isResending ? (
-                            <ActivityIndicator size="small" color="#15803d" />
+                            <ActivityIndicator size="small" color="#166534" />
                           ) : (
                             <View style={styles.resendButton}>
-                              <Ionicons name="refresh" size={16} color="#15803d" />
+                              <Ionicons name="refresh" size={16} color="#166534" />
                               <Text style={styles.resendLinkText}> Resend Code</Text>
                             </View>
                           )}

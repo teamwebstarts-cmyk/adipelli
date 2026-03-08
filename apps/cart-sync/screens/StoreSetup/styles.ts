@@ -905,6 +905,7 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 12,
   },
   storeInfoLabel: {
     flexDirection: 'row',
@@ -965,11 +966,16 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    flex: 1,
+    flexShrink: 1,
+    justifyContent: 'flex-end',
   },
   gasPriceRowValue: {
     fontSize: 14,
     color: '#166534',
     fontWeight: '600',
+    flexShrink: 1,
+    textAlign: 'right',
   },
   // Store Managers Styles
   storeManagersSection: {

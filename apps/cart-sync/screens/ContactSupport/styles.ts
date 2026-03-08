@@ -103,11 +103,27 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#F9FAFB',
   },
+  cardIconRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  iconContainer: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: '#dcfce7',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  cardTextContainer: {
+    flex: 1,
+  },
   cardTitle: {
     fontSize: isSmallScreen ? 14 : 15,
     fontWeight: '700',
     color: '#111827',
-    marginBottom: 8,
     letterSpacing: -0.2,
     lineHeight: isSmallScreen ? 20 : 22,
   },
@@ -116,6 +132,23 @@ export const styles = StyleSheet.create({
     color: '#6B7280',
     fontWeight: '500',
     lineHeight: isSmallScreen ? 20 : 22,
+  },
+  emailLink: {
+    fontSize: isSmallScreen ? 14 : 15,
+    fontWeight: '600',
+    color: '#166534',
+    marginTop: 8,
+    textDecorationLine: 'underline',
+  },
+  bulletList: {
+    marginTop: 8,
+  },
+  bulletItem: {
+    fontSize: isSmallScreen ? 13 : 14,
+    color: '#6B7280',
+    fontWeight: '500',
+    lineHeight: isSmallScreen ? 22 : 24,
+    paddingLeft: 4,
   },
   bulletRow: {
     marginTop: 4,

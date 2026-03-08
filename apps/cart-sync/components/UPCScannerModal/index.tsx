@@ -7,39 +7,90 @@ import {
   TextInput,
   Dimensions,
   StyleSheet,
+  StatusBar,
+  Platform,
 } from 'react-native';
-import { X } from 'lucide-react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { ChevronLeft } from 'lucide-react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const isSmallScreen = SCREEN_WIDTH < 375;
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#166534',
+  },
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.9)',
-    justifyContent: 'center',
+    backgroundColor: '#000000',
   },
   header: {
+    backgroundColor: '#166534',
+    paddingTop: Platform.OS === 'android' ? 10 : 0,
+    paddingBottom: isSmallScreen ? 16 : 20,
+    paddingHorizontal: isSmallScreen ? 14 : 18,
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
+    shadowColor: '#166534',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.25,
+    shadowRadius: 16,
+    elevation: 8,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  headerPattern: {
+    position: 'absolute',
+    width: '100%',
+    height: '100%',
+    top: 0,
+    left: 0,
+  },
+  headerCircle: {
+    position: 'absolute',
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  headerContent: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 50,
-    paddingBottom: 12,
+    position: 'relative',
+    zIndex: 2,
   },
-  headerTitle: {
-    fontSize: isSmallScreen ? 18 : 20,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  closeButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+  backButton: {
+    width: isSmallScreen ? 44 : 50,
+    height: isSmallScreen ? 44 : 50,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.25)',
     justifyContent: 'center',
     alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.3)',
+  },
+  headerCenter: {
+    flex: 1,
+    alignItems: 'center',
+    marginHorizontal: 12,
+  },
+  headerTitle: {
+    fontSize: isSmallScreen ? 22 : 26,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    marginBottom: 4,
+    letterSpacing: -0.6,
+  },
+  headerSubtitle: {
+    fontSize: isSmallScreen ? 12 : 13,
+    color: 'rgba(255, 255, 255, 0.92)',
+    fontWeight: '500',
+  },
+  placeholder: {
+    width: isSmallScreen ? 44 : 50,
   },
   cameraContainer: {
     flex: 1,
@@ -213,67 +264,87 @@ export function UPCScannerModal({ visible, onClose, onScanned }: Props) {
   return (
     <Modal
       visible={visible}
-      transparent
       animationType="slide"
       onRequestClose={onClose}
+      statusBarTranslucent
     >
-      <View style={styles.overlay}>
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>Scan UPC / Barcode</Text>
-          <TouchableOpacity style={styles.closeButton} onPress={onClose} activeOpacity={0.8}>
-            <X size={22} color="#FFFFFF" strokeWidth={2} />
-          </TouchableOpacity>
-        </View>
-
-        {permission === null ? (
-          <View style={styles.permissionWrap}>
-            <Text style={styles.permissionText}>Requesting camera access...</Text>
-          </View>
-        ) : !permission.granted ? (
-          <View style={styles.permissionWrap}>
-            <Text style={styles.permissionText}>Camera access is needed to scan barcodes</Text>
-            <TouchableOpacity style={styles.permissionButton} onPress={() => requestPermission()}>
-              <Text style={styles.permissionButtonText}>Grant Permission</Text>
-            </TouchableOpacity>
-          </View>
-        ) : (
-          <>
-            <View style={styles.cameraContainer}>
-              <CameraView
-                style={styles.camera}
-                onBarcodeScanned={handleBarcodeScanned}
-                barcodeScannerSettings={{
-                  barcodeTypes: [
-                    'upc_a',
-                    'upc_e',
-                    'ean13',
-                    'ean8',
-                    'codabar',
-                    'code128',
-                    'code39',
-                    'code93',
-                    'itf14',
-                  ],
-                }}
-              />
-              <View style={styles.scanFrame}>
-                <View style={[styles.corner, styles.cornerTopLeft]} />
-                <View style={[styles.corner, styles.cornerTopRight]} />
-                <View style={[styles.corner, styles.cornerBottomLeft]} />
-                <View style={[styles.corner, styles.cornerBottomRight]} />
-              </View>
-              <View style={styles.instruction}>
-                <Text style={styles.instructionText}>Align barcode within the frame</Text>
-              </View>
+      <SafeAreaView style={styles.safeArea} edges={['top']}>
+        <StatusBar barStyle="light-content" backgroundColor="#166534" />
+        <View style={styles.overlay}>
+          {/* Header - Consistent with Settings/Inventory/Dashboard */}
+          <View style={styles.header}>
+            {/* Decorative Pattern Circles */}
+            <View style={styles.headerPattern}>
+              <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+              <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+              <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
             </View>
-            <View style={styles.bottomBar}>
-              <TouchableOpacity style={styles.manualButton} onPress={() => setShowManual(true)}>
-                <Text style={styles.manualButtonText}>Enter UPC manually</Text>
+            <View style={styles.headerContent}>
+              <TouchableOpacity
+                style={styles.backButton}
+                onPress={onClose}
+                activeOpacity={0.7}
+              >
+                <ChevronLeft size={isSmallScreen ? 20 : 24} color="#FFFFFF" strokeWidth={2.5} />
+              </TouchableOpacity>
+              <View style={styles.headerCenter}>
+                <Text style={styles.headerTitle}>Scan Barcode</Text>
+                <Text style={styles.headerSubtitle}>Scan UPC to search inventory</Text>
+              </View>
+              <View style={styles.placeholder} />
+            </View>
+          </View>
+
+          {permission === null ? (
+            <View style={styles.permissionWrap}>
+              <Text style={styles.permissionText}>Requesting camera access...</Text>
+            </View>
+          ) : !permission.granted ? (
+            <View style={styles.permissionWrap}>
+              <Text style={styles.permissionText}>Camera access is needed to scan barcodes</Text>
+              <TouchableOpacity style={styles.permissionButton} onPress={() => requestPermission()}>
+                <Text style={styles.permissionButtonText}>Grant Permission</Text>
               </TouchableOpacity>
             </View>
-          </>
-        )}
-      </View>
+          ) : (
+            <>
+              <View style={styles.cameraContainer}>
+                <CameraView
+                  style={styles.camera}
+                  onBarcodeScanned={handleBarcodeScanned}
+                  barcodeScannerSettings={{
+                    barcodeTypes: [
+                      'upc_a',
+                      'upc_e',
+                      'ean13',
+                      'ean8',
+                      'codabar',
+                      'code128',
+                      'code39',
+                      'code93',
+                      'itf14',
+                    ],
+                  }}
+                />
+                <View style={styles.scanFrame}>
+                  <View style={[styles.corner, styles.cornerTopLeft]} />
+                  <View style={[styles.corner, styles.cornerTopRight]} />
+                  <View style={[styles.corner, styles.cornerBottomLeft]} />
+                  <View style={[styles.corner, styles.cornerBottomRight]} />
+                </View>
+                <View style={styles.instruction}>
+                  <Text style={styles.instructionText}>Align barcode within the frame</Text>
+                </View>
+              </View>
+              <View style={styles.bottomBar}>
+                <TouchableOpacity style={styles.manualButton} onPress={() => setShowManual(true)}>
+                  <Text style={styles.manualButtonText}>Enter UPC manually</Text>
+                </TouchableOpacity>
+              </View>
+            </>
+          )}
+        </View>
+      </SafeAreaView>
 
       <Modal visible={showManual} transparent animationType="fade">
         <TouchableOpacity

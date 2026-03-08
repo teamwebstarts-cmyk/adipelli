@@ -638,7 +638,7 @@ const SignIn = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#15803d" />
+      <StatusBar barStyle="light-content" backgroundColor="#061a10" />
       <Toast
         visible={toast.visible}
         message={toast.message}
@@ -656,9 +656,10 @@ const SignIn = () => {
           keyboardShouldPersistTaps="handled"
         >
           <LinearGradient
-            colors={["#15803d", "#166534", "#14532d"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
+            colors={['#061a10', '#0a3328', '#0d5547']}
+            locations={[0, 0.45, 1]}
+            start={{ x: 0.4, y: 0 }}
+            end={{ x: 0.6, y: 1 }}
             style={styles.gradientHeader}
           >
             <StaticDecoration />
@@ -751,7 +752,8 @@ const SignIn = () => {
                 disabled={isLoading}
               >
                 <LinearGradient
-                  colors={["#15803d", "#166534", "#14532d"]}
+                  colors={['#061a10', '#0a3328', '#0d5547']}
+                  locations={[0, 0.45, 1]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
                   style={styles.gradientButton}
@@ -828,9 +830,10 @@ const SignIn = () => {
       >
         <View style={successStyles.overlay}>
           <LinearGradient
-            colors={["#15803d", "#166534", "#14532d"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
+            colors={['#061a10', '#0a3328', '#0d5547']}
+            locations={[0, 0.45, 1]}
+            start={{ x: 0.4, y: 0 }}
+            end={{ x: 0.6, y: 1 }}
             style={successStyles.gradientBackground}
           >
             <Animated.View
@@ -852,16 +855,12 @@ const SignIn = () => {
                   },
                 ]}
               >
-                <LinearGradient
-                  colors={["#10B981", "#059669"]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={successStyles.checkmarkCircle}
-                >
+                <View style={[successStyles.checkmarkCircle, { backgroundColor: '#10B981' }]}>
+                
                   <View style={successStyles.checkmarkInner}>
                     <Ionicons name="checkmark" size={64} color="#FFFFFF" />
                   </View>
-                </LinearGradient>
+                </View>
               </Animated.View>
 
               {/* Success Content */}
@@ -896,7 +895,7 @@ const successStyles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#15803d',
+    backgroundColor: '#061a10',
   },
   gradientBackground: {
     width: '100%',

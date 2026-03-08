@@ -17,6 +17,7 @@ import CouponScannerScreen from "./screens/CouponScanner";
 import CouponRedemptionsScreen from "./screens/CouponRedemptions";
 import HelpCenterScreen from "./screens/HelpCenter";
 import ContactSupportScreen from "./screens/ContactSupport";
+import TermsServiceScreen from "./screens/TermsService";
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from './lib/queryClient';
 import { SessionProvider, useSession } from "./contexts/SessionContext";
@@ -90,14 +91,23 @@ if (typeof globalThis !== 'undefined' || (typeof global !== 'undefined')) {
   };
 }
 
+const SPLASH_MIN_DURATION = 2500;
+
 function AppContent() {
   const { isLoggedIn, isCheckingSession } = useSession();
   const navigationRef = useRef<NavigationContainerRef<any>>(null);
   const prevIsLoggedInRef = useRef<boolean | null>(null);
   const [isNavigationReady, setIsNavigationReady] = useState(false);
   const [initialRouteDetermined, setInitialRouteDetermined] = useState(false);
+  const [splashMinDone, setSplashMinDone] = useState(false);
   const hasInitializedRef = useRef(false);
   const notificationListenersCleanupRef = useRef<(() => void) | null>(null);
+
+  // Enforce minimum splash screen duration
+  useEffect(() => {
+    const timer = setTimeout(() => setSplashMinDone(true), SPLASH_MIN_DURATION);
+    return () => clearTimeout(timer);
+  }, []);
 
   // Determine initial route only once when we have auth state
   useEffect(() => {
@@ -199,11 +209,11 @@ function AppContent() {
   }, [isLoggedIn, isNavigationReady]);
 
   // Wait until we know the auth state before rendering navigator to prevent screen flash
-  if (!initialRouteDetermined) {
+  if (!initialRouteDetermined || !splashMinDone) {
     return <SplashScreen />;
   }
 
-  const initialRouteName = isLoggedIn === true ? "AppTabs" : "Onboarding";
+  const initialRouteName = isLoggedIn === true ? "AppTabs" : "sign-in";
 
   return (
     <NavigationContainer
@@ -251,6 +261,7 @@ function AppContent() {
           <Stack.Screen name="CouponRedemptions" component={CouponRedemptionsScreen} />
           <Stack.Screen name="HelpCenter" component={HelpCenterScreen} />
           <Stack.Screen name="ContactSupport" component={ContactSupportScreen} />
+          <Stack.Screen name="TermsService" component={TermsServiceScreen} />
         </Stack.Navigator>
       </FeedbackProvider>
       </AuthProvider>

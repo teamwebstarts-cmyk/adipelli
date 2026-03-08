@@ -6,151 +6,23 @@ import {
   TouchableOpacity,
   StatusBar,
   Dimensions,
+  Linking,
 } from 'react-native';
-import { ChevronLeft } from 'lucide-react-native';
+import { ChevronLeft, Mail, Smartphone, Clock, AlertTriangle, Briefcase } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import { styles } from './styles';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const isSmallScreen = SCREEN_WIDTH < 375;
 
-const LAST_UPDATED = 'January 2025';
-
-const TERMS_SECTIONS: { title: string; body: string | string[] }[] = [
-  {
-    title: 'Terms and Conditions',
-    body: `Last Updated: ${LAST_UPDATED}\n\nWelcome to Link Stores. These Terms and Conditions govern your use of our mobile applications, services, and platform. By accessing or using our apps, you agree to be bound by these Terms.\n\nIf you do not agree with any part of these terms, please do not use our apps.`,
-  },
-  {
-    title: '1. Description of Services',
-    body: [
-      'Link Stores App',
-      'Link Stores is a platform designed for store owners to manage inventory, update product availability, promote offers, and connect with customers.',
-    ],
-  },
-  {
-    title: '2. User Accounts',
-    body: [
-      'To access some features, users may need to create an account.',
-      'Users agree to:',
-      'Provide accurate information',
-      'Keep login credentials secure',
-      'Be responsible for all activity under their account',
-      'We reserve the right to suspend or terminate accounts that violate these terms.',
-    ],
-  },
-  {
-    title: '3. Store Owner Responsibilities (Link Stores)',
-    body: [
-      'Store owners using Link Stores agree to:',
-      'Provide accurate store and product information',
-      'Maintain updated inventory data',
-      'Follow all local laws and regulations regarding product sales',
-      'Link Stores is not responsible for incorrect product listings, pricing errors, or inventory inaccuracies provided by store owners.',
-    ],
-  },
-  {
-    title: '4. Product Information',
-    body: [
-      'Product availability, pricing, and stock information shown in the apps are provided by participating stores.',
-      'We do not guarantee that:',
-      'Products will always be available',
-      'Prices will remain accurate',
-      'Stock levels are updated in real time',
-      'Users should confirm product availability directly with the store if necessary.',
-    ],
-  },
-  {
-    title: '5. Location Services',
-    body: 'Link Stores may use your device location to show nearby stores and products. Users may disable location services at any time in their device settings, though some features may not function properly without location access.',
-  },
-  {
-    title: '6. Acceptable Use',
-    body: [
-      'Users agree not to:',
-      'Use the apps for illegal activities',
-      'Attempt to hack, disrupt, or damage the platform',
-      'Upload false or misleading information',
-      'Use automated systems to access the service without permission',
-      'Violation of these rules may result in account suspension or termination.',
-    ],
-  },
-  {
-    title: '7. Intellectual Property',
-    body: [
-      'All content in the apps, including:',
-      'Logos',
-      'Design',
-      'Software',
-      'Branding',
-      'Features',
-      'are the property of FIND / Link Stores and are protected by intellectual property laws. Users may not copy, distribute, or reproduce any part of the apps without permission.',
-    ],
-  },
-  {
-    title: '8. Third-Party Services',
-    body: [
-      'The apps may integrate with third-party services such as:',
-      'Map and navigation services',
-      'Analytics tools',
-      'Cloud infrastructure providers',
-      'We are not responsible for the policies or actions of third-party services.',
-    ],
-  },
-  {
-    title: '9. Limitation of Liability',
-    body: [
-      'Link Stores are provided "as is" without warranties of any kind.',
-      'We are not responsible for:',
-      'Errors in store information',
-      'Product availability issues',
-      'Store transactions between users and stores',
-      'Any damages resulting from the use of the apps',
-    ],
-  },
-  {
-    title: '10. Account Termination',
-    body: [
-      'We may suspend or terminate access to the apps if users:',
-      'Violate these Terms',
-      'Abuse the platform',
-      'Provide fraudulent information',
-      'Users may also request account deletion at any time.',
-    ],
-  },
-  {
-    title: '11. Changes to the Terms',
-    body: 'We may update these Terms from time to time. Updates will be posted in the app or on our website. Continued use of the apps after updates means you accept the revised Terms.',
-  },
-];
+const SUPPORT_EMAIL = 'findsupport@adipelli.com';
+const BUSINESS_EMAIL = 'support@adipelli.com';
 
 const ContactSupportScreen = () => {
   const navigation = useNavigation();
 
-  const renderBody = (body: string | string[]) => {
-    if (typeof body === 'string') {
-      return body.split('\n\n').map((para, i) => (
-        <Text key={i} style={[styles.cardBody, i > 0 && { marginTop: 10 }]}>
-          {para}
-        </Text>
-      ));
-    }
-    return (
-      <View>
-        {body.map((line, index) => {
-          const isIntro =
-            index === 0 &&
-            (line.endsWith(':') || line.endsWith('.') && line.length > 60);
-          const displayLine =
-            line.match(/^[•\-]\s*/) ? line : isIntro ? line : `• ${line}`;
-          return (
-            <View key={index} style={index > 0 ? styles.bulletRow : undefined}>
-              <Text style={styles.cardBody}>{displayLine}</Text>
-            </View>
-          );
-        })}
-      </View>
-    );
+  const handleEmailPress = (email: string) => {
+    Linking.openURL(`mailto:${email}`);
   };
 
   return (
@@ -182,7 +54,7 @@ const ContactSupportScreen = () => {
           </TouchableOpacity>
           <View style={styles.headerCenter}>
             <Text style={styles.headerTitle}>Contact Support</Text>
-            <Text style={styles.headerSubtitle}>Terms and Conditions</Text>
+            <Text style={styles.headerSubtitle}>We're here to help</Text>
           </View>
           <View style={styles.placeholder} />
         </View>
@@ -193,15 +65,124 @@ const ContactSupportScreen = () => {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
+        {/* Intro */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Legal</Text>
-          {TERMS_SECTIONS.map((section, index) => (
-            <View key={index} style={styles.card}>
-              <Text style={styles.cardTitle}>{section.title}</Text>
-              {renderBody(section.body)}
-            </View>
-          ))}
+          <View style={styles.card}>
+            <Text style={styles.cardBody}>
+              If you need help using Link Stores, our support team is here to assist you.
+            </Text>
+          </View>
         </View>
+
+        {/* Email Support */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Email Support</Text>
+          <View style={styles.card}>
+            <View style={styles.cardIconRow}>
+              <View style={styles.iconContainer}>
+                <Mail size={20} color="#166534" strokeWidth={2} />
+              </View>
+              <View style={styles.cardTextContainer}>
+                <Text style={styles.cardTitle}>You can contact us anytime by email</Text>
+              </View>
+            </View>
+            <TouchableOpacity onPress={() => handleEmailPress(SUPPORT_EMAIL)}>
+              <Text style={styles.emailLink}>{SUPPORT_EMAIL}</Text>
+            </TouchableOpacity>
+            <Text style={[styles.cardBody, { marginTop: 12 }]}>
+              Please include the following information when contacting support:
+            </Text>
+            <View style={styles.bulletList}>
+              <Text style={styles.bulletItem}>• Your name</Text>
+              <Text style={styles.bulletItem}>• Email associated with your account</Text>
+              <Text style={styles.bulletItem}>• Description of the issue</Text>
+              <Text style={styles.bulletItem}>• Screenshots (if possible)</Text>
+            </View>
+            <Text style={[styles.cardBody, { marginTop: 8 }]}>
+              This helps us resolve your issue faster.
+            </Text>
+          </View>
+        </View>
+
+        {/* In-App Support */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>In-App Support</Text>
+          <View style={styles.card}>
+            <View style={styles.cardIconRow}>
+              <View style={styles.iconContainer}>
+                <Smartphone size={20} color="#166534" strokeWidth={2} />
+              </View>
+              <View style={styles.cardTextContainer}>
+                <Text style={styles.cardTitle}>Reach support directly inside the app</Text>
+              </View>
+            </View>
+            <View style={styles.bulletList}>
+              <Text style={styles.bulletItem}>1. Open the app</Text>
+              <Text style={styles.bulletItem}>2. Go to Settings</Text>
+              <Text style={styles.bulletItem}>3. Tap Help & Support</Text>
+              <Text style={styles.bulletItem}>4. Select Contact Support</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Response Time */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Response Time</Text>
+          <View style={styles.card}>
+            <View style={styles.cardIconRow}>
+              <View style={styles.iconContainer}>
+                <Clock size={20} color="#166534" strokeWidth={2} />
+              </View>
+              <View style={styles.cardTextContainer}>
+                <Text style={styles.cardBody}>
+                  We usually respond within 24–48 hours.
+                </Text>
+              </View>
+            </View>
+          </View>
+        </View>
+
+        {/* Report a Problem */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Report a Problem</Text>
+          <View style={styles.card}>
+            <View style={styles.cardIconRow}>
+              <View style={styles.iconContainer}>
+                <AlertTriangle size={20} color="#166534" strokeWidth={2} />
+              </View>
+              <View style={styles.cardTextContainer}>
+                <Text style={styles.cardTitle}>Report incorrect information</Text>
+              </View>
+            </View>
+            <Text style={[styles.cardBody, { marginTop: 8 }]}>
+              If you find incorrect product or store information, you can report it directly from the app.
+            </Text>
+            <View style={styles.bulletList}>
+              <Text style={styles.bulletItem}>1. Open the product or store page</Text>
+              <Text style={styles.bulletItem}>2. Tap Report Issue</Text>
+              <Text style={styles.bulletItem}>3. Submit your feedback</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Business & Partnerships */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Business & Partnerships</Text>
+          <View style={styles.card}>
+            <View style={styles.cardIconRow}>
+              <View style={styles.iconContainer}>
+                <Briefcase size={20} color="#166534" strokeWidth={2} />
+              </View>
+              <View style={styles.cardTextContainer}>
+                <Text style={styles.cardTitle}>For business inquiries or partnerships</Text>
+              </View>
+            </View>
+            <TouchableOpacity onPress={() => handleEmailPress(BUSINESS_EMAIL)}>
+              <Text style={styles.emailLink}>{BUSINESS_EMAIL}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
         <View style={styles.bottomSpacer} />
       </ScrollView>
     </View>

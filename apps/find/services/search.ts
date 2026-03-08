@@ -49,6 +49,8 @@ export type StationSuggestion = {
   gasStationPrice?: number;
   /** Unit for gas price: LTR (liter) or GALLON. When set, display price with this unit in Find app. */
   gasStationPriceUnit?: "LTR" | "GALLON";
+  /** Effective gas station prices by grade (Regular/Midgrade/Diesel, Cash/Credit) for list view. */
+  effectiveGasStationPrices?: { regularCash?: number; regularCredit?: number; midgradeCash?: number; midgradeCredit?: number; dieselCash?: number; dieselCredit?: number };
 };
 
 export type SuggestResponse = {

@@ -1717,36 +1717,52 @@ const SelfCartSystem = () => {
       // Update cart: Remove only taken items, keep forgotten and not available items (all in parallel)
       if (currentCartId) {
         try {
+          // Ensure productId is always a string for API calls (backend expects MongoDB ObjectId string)
+          const toProductIdString = (p: unknown): string | null => {
+            if (p == null) return null;
+            if (typeof p === 'string') return p;
+            const o = p as { _id?: unknown };
+            if (o._id != null) return String(o._id);
+            return String(p);
+          };
+
           const forgottenItems = getForgottenItems();
           const notAvailableItems = getNotAvailableItems();
 
           const cartUpdatePromises: Promise<unknown>[] = [];
 
           for (const takenItem of takenItems) {
-            if (!takenItem.productId) continue;
+            const productIdStr = toProductIdString(takenItem.productId);
+            if (!productIdStr) continue;
             cartUpdatePromises.push(
-              cartService.removeItem(currentCartId, takenItem.productId).catch((removeErr: any) => {
+              cartService.removeItem(currentCartId, productIdStr).catch((removeErr: any) => {
                 console.error('[Cart] Error removing taken item:', removeErr);
               })
             );
           }
           for (const forgottenItem of forgottenItems) {
-            if (!forgottenItem.productId) continue;
+            const productIdStr = toProductIdString(forgottenItem.productId);
+            if (!productIdStr) continue;
+            // Backend requires qty > 0; use at least 1 so item stays in cart
+            const qty = Math.max(1, forgottenItem.quantity || forgottenItem.takenQuantity || 0);
             cartUpdatePromises.push(
-              cartService.updateItem(currentCartId, forgottenItem.productId, {
+              cartService.updateItem(currentCartId, productIdStr, {
                 status: CartItemStatus.FORGOTTEN,
-                qty: forgottenItem.quantity || forgottenItem.takenQuantity || 0
+                qty
               }).catch((updateErr: any) => {
                 console.error('[Cart] Error updating forgotten item:', updateErr);
               })
             );
           }
           for (const notAvailableItem of notAvailableItems) {
-            if (!notAvailableItem.productId) continue;
+            const productIdStr = toProductIdString(notAvailableItem.productId);
+            if (!productIdStr) continue;
+            // Backend requires qty > 0; use at least 1 so item stays in cart for retry
+            const qty = Math.max(1, notAvailableItem.quantity || 0);
             cartUpdatePromises.push(
-              cartService.updateItem(currentCartId, notAvailableItem.productId, {
+              cartService.updateItem(currentCartId, productIdStr, {
                 status: CartItemStatus.PENDING,
-                qty: notAvailableItem.quantity || 0
+                qty
               }).catch((updateErr: any) => {
                 console.error('[Cart] Error updating not available item:', updateErr);
               })
@@ -1919,12 +1935,12 @@ const SelfCartSystem = () => {
               const notAvailableItems = getNotAvailableItems();
       
               if (currentCartId) {
-                // Mark forgotten items as FORGOTTEN status
+                // Mark forgotten items as FORGOTTEN status (backend requires qty > 0)
                 for (const item of forgottenItems) {
                   if (item.productId) {
                     await cartService.updateItem(currentCartId, item.productId, {
                       status: CartItemStatus.FORGOTTEN,
-                      qty: item.quantity || item.takenQuantity || 0
+                      qty: Math.max(1, item.quantity || item.takenQuantity || 0)
                     });
                   }
                 }
@@ -1934,7 +1950,7 @@ const SelfCartSystem = () => {
                   if (item.productId) {
                     await cartService.updateItem(currentCartId, item.productId, {
                       status: CartItemStatus.PENDING,
-                      qty: item.quantity || 0
+                      qty: Math.max(1, item.quantity || 0)
                     });
                   }
                 }

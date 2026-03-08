@@ -120,7 +120,7 @@ const computeEffectiveGasStationPrice = async (req: Request, storeId: string, st
   return storeGasPrice;
 };
 
-type GasPriceFields = { regularCash?: number; regularCredit?: number; midgradeCash?: number; midgradeCredit?: number };
+type GasPriceFields = { regularCash?: number; regularCredit?: number; midgradeCash?: number; midgradeCredit?: number; dieselCash?: number; dieselCredit?: number };
 
 /** Compute effective price for one field: 3+ same → consensus; else current user report; else store value. */
 const computeEffectiveOne = (
@@ -163,6 +163,8 @@ const computeEffectiveGasStationPrices = async (
       regularCredit: store?.gasStationPriceRegularCredit,
       midgradeCash: store?.gasStationPriceMidgradeCash,
       midgradeCredit: store?.gasStationPriceMidgradeCredit,
+      dieselCash: store?.gasStationPriceDieselCash,
+      dieselCredit: store?.gasStationPriceDieselCredit,
     };
   }
   const reports = await Report.find({ storeId }).lean();
@@ -172,6 +174,8 @@ const computeEffectiveGasStationPrices = async (
     regularCredit: computeEffectiveOne(reports, userId, store?.gasStationPriceRegularCredit, (r) => r.regularCredit),
     midgradeCash: computeEffectiveOne(reports, userId, store?.gasStationPriceMidgradeCash, (r) => r.midgradeCash),
     midgradeCredit: computeEffectiveOne(reports, userId, store?.gasStationPriceMidgradeCredit, (r) => r.midgradeCredit),
+    dieselCash: computeEffectiveOne(reports, userId, store?.gasStationPriceDieselCash, (r) => r.dieselCash),
+    dieselCredit: computeEffectiveOne(reports, userId, store?.gasStationPriceDieselCredit, (r) => r.dieselCredit),
   };
 };
 
@@ -343,7 +347,7 @@ const get = async (req: Request) => {
 
 const update = async (req: Request) => {
   const { id } = req.params;
-  const { name, category, categories, gasStationPrice, gasStationPriceUnit, description, location, photos, gstDocument, licenseDocument, metadata, openingHours } = req.body;
+  const { name, category, categories, gasStationPrice, gasStationPriceUnit, gasStationPriceRegularCash, gasStationPriceRegularCredit, gasStationPriceMidgradeCash, gasStationPriceMidgradeCredit, gasStationPriceDieselCash, gasStationPriceDieselCredit, description, location, photos, gstDocument, licenseDocument, metadata, openingHours } = req.body;
   const Store = (req as any).models.store;
   const store = await Store.findById(id);
   if (!store) throw new Exception("Store not found", Exception.Type.NotFound);
@@ -365,6 +369,12 @@ const update = async (req: Request) => {
     if (isGasStation) (store as any).gasStationPriceUnit = gasStationPriceUnit === "GALLON" ? "GALLON" : "LTR";
     else (store as any).gasStationPriceUnit = undefined;
   }
+  if (gasStationPriceRegularCash !== undefined && isGasStation) (store as any).gasStationPriceRegularCash = gasStationPriceRegularCash != null && !isNaN(Number(gasStationPriceRegularCash)) ? Number(gasStationPriceRegularCash) : undefined;
+  if (gasStationPriceRegularCredit !== undefined && isGasStation) (store as any).gasStationPriceRegularCredit = gasStationPriceRegularCredit != null && !isNaN(Number(gasStationPriceRegularCredit)) ? Number(gasStationPriceRegularCredit) : undefined;
+  if (gasStationPriceMidgradeCash !== undefined && isGasStation) (store as any).gasStationPriceMidgradeCash = gasStationPriceMidgradeCash != null && !isNaN(Number(gasStationPriceMidgradeCash)) ? Number(gasStationPriceMidgradeCash) : undefined;
+  if (gasStationPriceMidgradeCredit !== undefined && isGasStation) (store as any).gasStationPriceMidgradeCredit = gasStationPriceMidgradeCredit != null && !isNaN(Number(gasStationPriceMidgradeCredit)) ? Number(gasStationPriceMidgradeCredit) : undefined;
+  if (gasStationPriceDieselCash !== undefined && isGasStation) (store as any).gasStationPriceDieselCash = gasStationPriceDieselCash != null && !isNaN(Number(gasStationPriceDieselCash)) ? Number(gasStationPriceDieselCash) : undefined;
+  if (gasStationPriceDieselCredit !== undefined && isGasStation) (store as any).gasStationPriceDieselCredit = gasStationPriceDieselCredit != null && !isNaN(Number(gasStationPriceDieselCredit)) ? Number(gasStationPriceDieselCredit) : undefined;
   if (description !== undefined) store.description = description;
   if (openingHours !== undefined) store.openingHours = Array.isArray(openingHours) ? openingHours : store.openingHours;
   if (location !== undefined) {
@@ -702,11 +712,13 @@ export const getNearestStores = async (req: Request) => {
   // Sort by Distance
   enriched.sort((a: any, b: any) => (a._distanceMeters ?? Infinity) - (b._distanceMeters ?? Infinity));
 
-  // Attach effective gas station price (user-reported / consensus) so dashboard shows updated "inside" price
+  // Attach effective gas station prices (user-reported / consensus) so dashboard shows Regular/Midgrade/Diesel cash and credit
   for (const s of enriched) {
     if (isGasStation(s)) {
       const effective = await computeEffectiveGasStationPrice(req, s._id.toString(), s.gasStationPrice);
       if (effective != null) (s as any).effectiveGasStationPrice = effective;
+      const prices = await computeEffectiveGasStationPrices(req, s._id.toString(), s);
+      (s as any).effectiveGasStationPrices = prices;
     }
   }
 
@@ -850,11 +862,13 @@ const getPopularStores = async (req: Request) => {
     return s;
   });
 
-  // Attach effective gas station price so any list view shows updated "inside" price
+  // Attach effective gas station prices for list view (Regular/Midgrade/Diesel cash and credit)
   for (const s of enriched) {
     if (isGasStation(s)) {
       const effective = await computeEffectiveGasStationPrice(req, s._id.toString(), s.gasStationPrice);
       if (effective != null) (s as any).effectiveGasStationPrice = effective;
+      const prices = await computeEffectiveGasStationPrices(req, s._id.toString(), s);
+      (s as any).effectiveGasStationPrices = prices;
     }
   }
 
@@ -865,7 +879,7 @@ const CONSENSUS_THRESHOLD = 3;
 
 const reportGasPrice = async (req: Request) => {
   const storeId = typeof req.params.id === 'string' ? req.params.id : req.params.id?.[0] ?? '';
-  const { price: priceBody, regularCash: rc, regularCredit: rcred, midgradeCash: mc, midgradeCredit: mcred } = req.body;
+  const { price: priceBody, regularCash: rc, regularCredit: rcred, midgradeCash: mc, midgradeCredit: mcred, dieselCash: dc, dieselCredit: dcred } = req.body;
   const user = (req as any).user;
   if (!user || !user._id) throw new Exception("Unauthorized", Exception.Type.AuthFailed);
 
@@ -874,8 +888,10 @@ const reportGasPrice = async (req: Request) => {
   const regularCredit = rcred != null ? Number(rcred) : undefined;
   const midgradeCash = mc != null ? Number(mc) : undefined;
   const midgradeCredit = mcred != null ? Number(mcred) : undefined;
+  const dieselCash = dc != null ? Number(dc) : undefined;
+  const dieselCredit = dcred != null ? Number(dcred) : undefined;
 
-  const hasAny = [regularCash, regularCredit, midgradeCash, midgradeCredit].some(
+  const hasAny = [regularCash, regularCredit, midgradeCash, midgradeCredit, dieselCash, dieselCredit].some(
     (v) => v != null && Number.isFinite(v) && v >= 0
   );
   if (!hasAny) throw new Exception("At least one valid price is required (e.g. regularCash or price)", Exception.Type.InvalidParam);
@@ -893,6 +909,8 @@ const reportGasPrice = async (req: Request) => {
   if (regularCredit != null && Number.isFinite(regularCredit) && regularCredit >= 0) update.regularCredit = regularCredit;
   if (midgradeCash != null && Number.isFinite(midgradeCash) && midgradeCash >= 0) update.midgradeCash = midgradeCash;
   if (midgradeCredit != null && Number.isFinite(midgradeCredit) && midgradeCredit >= 0) update.midgradeCredit = midgradeCredit;
+  if (dieselCash != null && Number.isFinite(dieselCash) && dieselCash >= 0) update.dieselCash = dieselCash;
+  if (dieselCredit != null && Number.isFinite(dieselCredit) && dieselCredit >= 0) update.dieselCredit = dieselCredit;
   if (Number.isFinite(legacyPrice) && legacyPrice >= 0) update.price = legacyPrice;
   else if (regularCash != null && Number.isFinite(regularCash)) update.price = regularCash;
 
@@ -908,6 +926,8 @@ const reportGasPrice = async (req: Request) => {
     { key: "regularCredit", reportKey: "regularCredit", storeKey: "gasStationPriceRegularCredit" },
     { key: "midgradeCash", reportKey: "midgradeCash", storeKey: "gasStationPriceMidgradeCash" },
     { key: "midgradeCredit", reportKey: "midgradeCredit", storeKey: "gasStationPriceMidgradeCredit" },
+    { key: "dieselCash", reportKey: "dieselCash", storeKey: "gasStationPriceDieselCash" },
+    { key: "dieselCredit", reportKey: "dieselCredit", storeKey: "gasStationPriceDieselCredit" },
   ];
   for (const { reportKey, storeKey } of fields) {
     const byVal = new Map<number, number>();

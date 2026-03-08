@@ -24,7 +24,7 @@ export class Store {
     return await this.mget(entityId);
   }
 
-  async update(entityId: string, properties: { name?: string; category?: string; categories?: string[]; description?: string; location?: { address?: string; zip?: string; geo?: { type?: string; coordinates?: number[] } }; photos?: string[]; gstDocument?: string; metadata?: { [key: string]: any }; gasStationPrice?: number; gasStationPriceUnit?: "LTR" | "GALLON" }): Promise<IStore> {
+  async update(entityId: string, properties: { name?: string; category?: string; categories?: string[]; description?: string; location?: { address?: string; zip?: string; geo?: { type?: string; coordinates?: number[] } }; photos?: string[]; gstDocument?: string; metadata?: { [key: string]: any }; gasStationPrice?: number; gasStationPriceUnit?: "LTR" | "GALLON"; gasStationPriceRegularCash?: number; gasStationPriceRegularCredit?: number; gasStationPriceMidgradeCash?: number; gasStationPriceMidgradeCredit?: number; gasStationPriceDieselCash?: number; gasStationPriceDieselCredit?: number }): Promise<IStore> {
     this.clearCache();
     return await apiWithAuth.put(`${this.mountPath}/${entityId}`, properties) as IStore;
   }

@@ -69,6 +69,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { UPCScannerModal } from '../../components/UPCScannerModal';
 import { useSession } from '../../contexts/SessionContext';
+import { ProductStockHistoryChart } from './ProductStockHistoryChart';
 
 const categoryDropdownStyles = StyleSheet.create({
   dropdownPanel: {
@@ -2218,7 +2219,13 @@ const InventoryManagement = () => {
         <FlatList
           ref={listRef}
           data={filteredProducts}
-          keyExtractor={(item) => item.id || item.productId || String(item.productId)}
+          keyExtractor={(item) => {
+            // Use stable identity per row so deleting one item doesn't reuse a swiped-open row (index-based id would shift)
+            if (item.inventoryId && (item.productInventoryId || item.productId)) {
+              return `${item.inventoryId}-${item.productInventoryId || item.productId}`;
+            }
+            return item.id || item.productId || String(item.productId);
+          }}
           numColumns={viewMode === 'grid' ? 2 : 1}
           key={viewMode}
           initialNumToRender={14}
@@ -3832,6 +3839,15 @@ const InventoryManagement = () => {
               <Text style={styles.infoLabel}>Price</Text>
               <Text style={styles.infoValue}>${selectedProduct.price}</Text>
             </View> */}
+          </View>
+
+          <View style={styles.detailCard}>
+            {selectedProduct.inventoryId && (selectedProduct.productInventoryId || selectedProduct.productId) && (
+              <ProductStockHistoryChart
+                inventoryId={selectedProduct.inventoryId}
+                productId={selectedProduct.productInventoryId || selectedProduct.productId}
+              />
+            )}
           </View>
         </ScrollView>
       </View>

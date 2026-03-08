@@ -34,25 +34,29 @@ const signDocumentUrl = async (url: string | undefined): Promise<string | undefi
   }
 };
 
-// Helper to sign all images in populated cart items
+// Helper to sign all images in populated cart items (never throws - returns cart as-is on error)
 const signCartProductImages = async (cart: any) => {
   if (!cart) return cart;
+  try {
+    // Handle Mongoose document -> Object conversion if needed
+    const cartObj = cart.toObject ? cart.toObject() : { ...cart };
 
-  // Handle Mongoose document -> Object conversion if needed
-  const cartObj = cart.toObject ? cart.toObject() : { ...cart };
-
-  if (cartObj.items && Array.isArray(cartObj.items)) {
-    for (const item of cartObj.items) {
-      // productId is the populated product data
-      if (item.productId && item.productId.images && Array.isArray(item.productId.images)) {
-        item.productId.images = await Promise.all(
-          item.productId.images.map((img: string) => signDocumentUrl(img))
-        );
+    if (cartObj.items && Array.isArray(cartObj.items)) {
+      for (const item of cartObj.items) {
+        // productId is the populated product data
+        if (item.productId && item.productId.images && Array.isArray(item.productId.images)) {
+          item.productId.images = await Promise.all(
+            item.productId.images.map((img: string) => signDocumentUrl(img))
+          );
+        }
       }
     }
+    return cartObj;
+  } catch (err) {
+    console.error("[Cart] signCartProductImages failed:", err);
+    const cartObj = cart.toObject ? cart.toObject() : { ...cart };
+    return cartObj;
   }
-
-  return cartObj;
 };
 
 const add = async (req: Request) => {
@@ -306,14 +310,19 @@ const updateItem = async (req: Request) => {
   const { qty, status } = req.body;
   const Cart = (req as any).models.cart;
 
+  if (!productId || typeof productId !== 'string' || !/^[0-9a-fA-F]{24}$/.test(productId)) {
+    throw new Exception(`Invalid product ID format: ${productId}. Must be a valid MongoDB ObjectId.`, Exception.Type.InvalidParam);
+  }
+
   const cart = await Cart.findById(id);
   if (!cart) {
     throw new Exception("Cart not found", Exception.Type.NotFound);
   }
 
-  // Find the item in cart
+  // Find the item in cart (compare as strings for reliability)
+  const productIdStr = String(productId);
   const itemIndex = cart.items.findIndex(
-    (item: any) => item.productId.toString() === productId
+    (item: any) => String(item.productId && item.productId.toString()) === productIdStr
   );
 
   if (itemIndex === -1) {
@@ -323,9 +332,15 @@ const updateItem = async (req: Request) => {
   // Update item fields
   if (qty !== undefined) {
     if (qty <= 0) {
-      throw new Exception("Quantity must be greater than 0", Exception.Type.InvalidParam);
+      // When only updating status (e.g. PENDING/FORGOTTEN for retry), allow keeping item with qty 1
+      if (status !== undefined) {
+        cart.items[itemIndex].qty = 1;
+      } else {
+        throw new Exception("Quantity must be greater than 0", Exception.Type.InvalidParam);
+      }
+    } else {
+      cart.items[itemIndex].qty = qty;
     }
-    cart.items[itemIndex].qty = qty;
   }
   if (status !== undefined) {
     if (!Object.values(CartItemStatus).includes(status)) {
@@ -351,32 +366,44 @@ const removeItem = async (req: Request) => {
   const { id, productId } = req.params;
   const Cart = (req as any).models.cart;
 
-  const cart = await Cart.findById(id);
-  if (!cart) {
-    throw new Exception("Cart not found", Exception.Type.NotFound);
+  // Validate productId format (MongoDB ObjectId string) so invalid IDs return 400 instead of 500
+  if (!productId || typeof productId !== 'string' || !/^[0-9a-fA-F]{24}$/.test(productId)) {
+    throw new Exception(`Invalid product ID format: ${productId}. Must be a valid MongoDB ObjectId.`, Exception.Type.InvalidParam);
   }
 
-  // Find the item in cart
-  const itemIndex = cart.items.findIndex(
-    (item: any) => item.productId.toString() === productId
-  );
+  try {
+    const cart = await Cart.findById(id);
+    if (!cart) {
+      throw new Exception("Cart not found", Exception.Type.NotFound);
+    }
 
-  if (itemIndex === -1) {
-    throw new Exception("Item not found in cart", Exception.Type.NotFound);
+    // Find the item in cart (compare as strings for reliability)
+    const productIdStr = String(productId);
+    const itemIndex = cart.items.findIndex(
+      (item: any) => String(item.productId && item.productId.toString()) === productIdStr
+    );
+
+    if (itemIndex === -1) {
+      throw new Exception("Item not found in cart", Exception.Type.NotFound);
+    }
+
+    // Remove item from cart
+    cart.items.splice(itemIndex, 1);
+
+    await cart.save();
+
+    // Populate for response
+    await cart.populate('ownerId', 'name email phone');
+    await cart.populate('storeId', 'name ownerId verified');
+    await cart.populate('items.productId', 'name productId price brand category description barcode variants images');
+
+    // Sign product images before returning
+    return await signCartProductImages(cart);
+  } catch (err: any) {
+    if (err instanceof Exception) throw err;
+    console.error("[Cart] removeItem unexpected error:", err);
+    throw new Exception(`Cart remove item failed: ${err.message}`, Exception.Type.InternalError);
   }
-
-  // Remove item from cart
-  cart.items.splice(itemIndex, 1);
-
-  await cart.save();
-  
-  // Populate for response
-  await cart.populate('ownerId', 'name email phone');
-  await cart.populate('storeId', 'name ownerId verified');
-  await cart.populate('items.productId', 'name productId price brand category description barcode variants images');
-  
-  // Sign product images before returning
-  return await signCartProductImages(cart);
 };
 
 const clearItems = async (req: Request) => {

@@ -25,6 +25,10 @@ export interface IStore<_Id = string> {
   gasStationPriceMidgradeCash?: number;
   /** Midgrade fuel price (credit). */
   gasStationPriceMidgradeCredit?: number;
+  /** Diesel fuel price (cash). */
+  gasStationPriceDieselCash?: number;
+  /** Diesel fuel price (credit). */
+  gasStationPriceDieselCredit?: number;
   description?: string;
   location?: {
     address?: string;

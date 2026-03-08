@@ -72,6 +72,21 @@ export class Inventory {
     return await apiWithAuth.delete(`${this.mountPath}/${inventoryId}/products/${productId}`) as IInventory;
   }
 
+  /** Get product stock history for charts. period: 'week' | 'month' | 'year'; for month/year pass month (1-12) and year. */
+  async getProductHistory(
+    inventoryId: string,
+    productId: string,
+    params: { period: 'week' | 'month' | 'year'; month?: number; year?: number }
+  ): Promise<{ date: string; label: string; quantity: number; status: string }[]> {
+    const query: Record<string, string | number> = { period: params.period };
+    if (params.month != null) query.month = params.month;
+    if (params.year != null) query.year = params.year;
+    return await apiWithAuth.get(
+      `${this.mountPath}/${inventoryId}/products/${productId}/history`,
+      { params: query }
+    ) as { date: string; label: string; quantity: number; status: string }[];
+  }
+
   private clearCache() {
     const c1 = this.mfind.cache;
     c1 && typeof c1.clear === "function" && c1.clear();

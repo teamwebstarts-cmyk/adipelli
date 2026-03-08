@@ -176,6 +176,12 @@ const StoreSetupWizard = () => {
   const [showGasPriceModal, setShowGasPriceModal] = useState(false);
   const [gasPriceEdit, setGasPriceEdit] = useState("");
   const [gasPriceUnitEdit, setGasPriceUnitEdit] = useState<GasPriceUnit>("GALLON");
+  const [gasPriceRegularCash, setGasPriceRegularCash] = useState("");
+  const [gasPriceRegularCredit, setGasPriceRegularCredit] = useState("");
+  const [gasPriceMidgradeCash, setGasPriceMidgradeCash] = useState("");
+  const [gasPriceMidgradeCredit, setGasPriceMidgradeCredit] = useState("");
+  const [gasPriceDieselCash, setGasPriceDieselCash] = useState("");
+  const [gasPriceDieselCredit, setGasPriceDieselCredit] = useState("");
   const [savingGasPrice, setSavingGasPrice] = useState(false);
   const [categories, setCategories] = useState<string[]>([]);
   const [isLoadingCategories, setIsLoadingCategories] = useState(false);
@@ -1695,19 +1701,30 @@ const StoreSetupWizard = () => {
 
   const handleSaveGasPrice = async () => {
     if (!existingStore?._id) return;
-    const priceStr = (gasPriceEdit ?? "").trim();
-    if (!priceStr) {
-      feedback.error("Enter a fuel price.");
-      return;
-    }
-    const num = parseFloat(priceStr);
-    if (!Number.isFinite(num) || num < 0) {
-      feedback.error(`Enter a valid price (e.g. ${gasPriceUnitEdit === "GALLON" ? "3.72" : "98.50"}).`);
+    const toNum = (s: string) => { const n = parseFloat((s ?? "").trim()); return Number.isFinite(n) && n >= 0 ? n : undefined; };
+    const regularCash = toNum(gasPriceRegularCash);
+    const regularCredit = toNum(gasPriceRegularCredit);
+    const midgradeCash = toNum(gasPriceMidgradeCash);
+    const midgradeCredit = toNum(gasPriceMidgradeCredit);
+    const dieselCash = toNum(gasPriceDieselCash);
+    const dieselCredit = toNum(gasPriceDieselCredit);
+    const hasAny = regularCash != null || regularCredit != null || midgradeCash != null || midgradeCredit != null || dieselCash != null || dieselCredit != null;
+    if (!hasAny) {
+      feedback.error("Enter at least one fuel price (e.g. Regular cash).");
       return;
     }
     setSavingGasPrice(true);
     try {
-      await storeService.update(existingStore._id, { gasStationPrice: num, gasStationPriceUnit: gasPriceUnitEdit });
+      await storeService.update(existingStore._id, {
+        gasStationPriceUnit: gasPriceUnitEdit,
+        ...(regularCash != null && { gasStationPriceRegularCash: regularCash }),
+        ...(regularCredit != null && { gasStationPriceRegularCredit: regularCredit }),
+        ...(midgradeCash != null && { gasStationPriceMidgradeCash: midgradeCash }),
+        ...(midgradeCredit != null && { gasStationPriceMidgradeCredit: midgradeCredit }),
+        ...(dieselCash != null && { gasStationPriceDieselCash: dieselCash }),
+        ...(dieselCredit != null && { gasStationPriceDieselCredit: dieselCredit }),
+        gasStationPrice: regularCash ?? existingStore?.gasStationPrice,
+      });
       setShowGasPriceModal(false);
       await refreshAuthInfo();
       feedback.success("Gas prices updated.");
@@ -1794,8 +1811,14 @@ const StoreSetupWizard = () => {
               <TouchableOpacity
                 style={styles.storeInfoRow}
                 onPress={() => {
-                  const price = existingStore?.gasStationPrice;
-                  setGasPriceEdit(price != null && Number.isFinite(Number(price)) ? String(price) : "");
+                  const store = existingStore as any;
+                  const fmt = (v: number | undefined) => (v != null && Number.isFinite(Number(v)) ? String(v) : "");
+                  setGasPriceRegularCash(fmt(store?.gasStationPriceRegularCash ?? store?.gasStationPrice));
+                  setGasPriceRegularCredit(fmt(store?.gasStationPriceRegularCredit));
+                  setGasPriceMidgradeCash(fmt(store?.gasStationPriceMidgradeCash));
+                  setGasPriceMidgradeCredit(fmt(store?.gasStationPriceMidgradeCredit));
+                  setGasPriceDieselCash(fmt(store?.gasStationPriceDieselCash));
+                  setGasPriceDieselCredit(fmt(store?.gasStationPriceDieselCredit));
                   setGasPriceUnitEdit((existingStore?.gasStationPriceUnit === "LTR" ? "LTR" : "GALLON") as GasPriceUnit);
                   setShowGasPriceModal(true);
                 }}
@@ -1804,9 +1827,18 @@ const StoreSetupWizard = () => {
                 <Text style={styles.infoLabelText}>GAS PRICES</Text>
                 <View style={styles.storeInfoRowRight}>
                   <Text style={styles.gasPriceRowValue}>
-                    {existingStore?.gasStationPrice != null && Number.isFinite(Number(existingStore.gasStationPrice))
-                      ? `$${Number(existingStore.gasStationPrice)}/${existingStore?.gasStationPriceUnit === "GALLON" ? "gal" : "L"}`
-                      : "Set price"}
+                    {(() => {
+                      const store = existingStore as any;
+                      const r = store?.gasStationPriceRegularCash ?? store?.gasStationPrice;
+                      const m = store?.gasStationPriceMidgradeCash;
+                      const d = store?.gasStationPriceDieselCash;
+                      const unit = existingStore?.gasStationPriceUnit === "GALLON" ? "gal" : "L";
+                      const parts: string[] = [];
+                      if (r != null && Number.isFinite(Number(r))) parts.push(`Regular $${Number(r).toFixed(2)}`);
+                      if (m != null && Number.isFinite(Number(m))) parts.push(`Midgrade $${Number(m).toFixed(2)}`);
+                      if (d != null && Number.isFinite(Number(d))) parts.push(`Diesel $${Number(d).toFixed(2)}`);
+                      return parts.length > 0 ? parts.join(" · ") + `/${unit}` : "Set prices";
+                    })()}
                   </Text>
                   <ChevronRight size={18} color="#166534" strokeWidth={2.5} />
                 </View>
@@ -2073,7 +2105,7 @@ const StoreSetupWizard = () => {
                     <X color="#6B7280" size={20} strokeWidth={2.5} />
                   </TouchableOpacity>
                 </View>
-                <Text style={styles.gasPriceModalHint}>Set your fuel price per unit. Customers may also report prices in the Find app.</Text>
+                <Text style={styles.gasPriceModalHint}>Set fuel prices per unit (Regular, Midgrade, Diesel — Cash and Credit). Customers may also report prices in the Find app.</Text>
                 <View style={styles.inputGroup}>
                   <Text style={styles.inputLabel}>Unit</Text>
                   <View style={(styles as Record<string, object>).storeHoursTypeRow}>
@@ -2091,17 +2123,47 @@ const StoreSetupWizard = () => {
                     </TouchableOpacity>
                   </View>
                 </View>
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Price *</Text>
-                  <TextInput
-                    style={[styles.input, { marginTop: 8 }]}
-                    placeholder={gasPriceUnitEdit === "GALLON" ? "e.g. 3.72" : "e.g. 98.50"}
-                    placeholderTextColor="#9CA3AF"
-                    keyboardType="decimal-pad"
-                    value={gasPriceEdit}
-                    onChangeText={setGasPriceEdit}
-                  />
-                </View>
+                <ScrollView style={{ maxHeight: 320 }} showsVerticalScrollIndicator={false}>
+                  <View style={styles.inputGroup}>
+                    <Text style={styles.inputLabel}>Regular</Text>
+                    <View style={{ flexDirection: "row", gap: 12, marginTop: 6 }}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.inputLabel, { fontSize: 12, marginBottom: 4 }]}>Cash</Text>
+                        <TextInput style={styles.input} placeholder={gasPriceUnitEdit === "GALLON" ? "3.72" : "98.50"} placeholderTextColor="#9CA3AF" keyboardType="decimal-pad" value={gasPriceRegularCash} onChangeText={setGasPriceRegularCash} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.inputLabel, { fontSize: 12, marginBottom: 4 }]}>Credit</Text>
+                        <TextInput style={styles.input} placeholder={gasPriceUnitEdit === "GALLON" ? "3.82" : "99.50"} placeholderTextColor="#9CA3AF" keyboardType="decimal-pad" value={gasPriceRegularCredit} onChangeText={setGasPriceRegularCredit} />
+                      </View>
+                    </View>
+                  </View>
+                  <View style={styles.inputGroup}>
+                    <Text style={styles.inputLabel}>Midgrade</Text>
+                    <View style={{ flexDirection: "row", gap: 12, marginTop: 6 }}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.inputLabel, { fontSize: 12, marginBottom: 4 }]}>Cash</Text>
+                        <TextInput style={styles.input} placeholder={gasPriceUnitEdit === "GALLON" ? "3.92" : "—"} placeholderTextColor="#9CA3AF" keyboardType="decimal-pad" value={gasPriceMidgradeCash} onChangeText={setGasPriceMidgradeCash} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.inputLabel, { fontSize: 12, marginBottom: 4 }]}>Credit</Text>
+                        <TextInput style={styles.input} placeholder={gasPriceUnitEdit === "GALLON" ? "4.02" : "—"} placeholderTextColor="#9CA3AF" keyboardType="decimal-pad" value={gasPriceMidgradeCredit} onChangeText={setGasPriceMidgradeCredit} />
+                      </View>
+                    </View>
+                  </View>
+                  <View style={styles.inputGroup}>
+                    <Text style={styles.inputLabel}>Diesel</Text>
+                    <View style={{ flexDirection: "row", gap: 12, marginTop: 6 }}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.inputLabel, { fontSize: 12, marginBottom: 4 }]}>Cash</Text>
+                        <TextInput style={styles.input} placeholder={gasPriceUnitEdit === "GALLON" ? "3.99" : "—"} placeholderTextColor="#9CA3AF" keyboardType="decimal-pad" value={gasPriceDieselCash} onChangeText={setGasPriceDieselCash} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.inputLabel, { fontSize: 12, marginBottom: 4 }]}>Credit</Text>
+                        <TextInput style={styles.input} placeholder={gasPriceUnitEdit === "GALLON" ? "4.09" : "—"} placeholderTextColor="#9CA3AF" keyboardType="decimal-pad" value={gasPriceDieselCredit} onChangeText={setGasPriceDieselCredit} />
+                      </View>
+                    </View>
+                  </View>
+                </ScrollView>
                 <View style={styles.modalActions}>
                   <TouchableOpacity onPress={() => setShowGasPriceModal(false)} style={styles.cancelButton} activeOpacity={0.7}>
                     <Text style={styles.cancelButtonText}>Cancel</Text>

@@ -14,6 +14,8 @@ import {
   DeviceEventEmitter,
   RefreshControl,
   Linking,
+  TextInput,
+  ActivityIndicator,
 } from "react-native";
 import Constants from "expo-constants";
 
@@ -230,8 +232,52 @@ const getGreeting = () => {
   return 'Good Night';
 };
 
+function isGasStationStation(station: StationSuggestion): boolean {
+  const cats = (station as any).categories || ((station as any).category ? [(station as any).category] : []);
+  return cats.some((c: string) => String(c).toLowerCase().replace(/_/g, " ") === "gas station");
+}
+
 // Defined outside the parent so React never treats it as a new component type on re-render
-const StationCard = memo(({ station, navigation }: { station: StationSuggestion; navigation: any }) => {
+const StationCard = memo(({ station, navigation, onRefreshStations }: { station: StationSuggestion; navigation: any; onRefreshStations?: () => void }) => {
+  const prices = (station as any).effectiveGasStationPrices;
+  const [editRegularCash, setEditRegularCash] = useState(() => (prices?.regularCash != null && Number.isFinite(prices.regularCash)) ? String(prices.regularCash) : "");
+  const [editMidgradeCash, setEditMidgradeCash] = useState(() => (prices?.midgradeCash != null && Number.isFinite(prices.midgradeCash)) ? String(prices.midgradeCash) : "");
+  const [editDieselCash, setEditDieselCash] = useState(() => (prices?.dieselCash != null && Number.isFinite(prices.dieselCash)) ? String(prices.dieselCash) : "");
+  const [submittingPrice, setSubmittingPrice] = useState(false);
+  const unitLabel = (station as any).gasStationPriceUnit === "GALLON" ? "gal" : "L";
+
+  React.useEffect(() => {
+    const p = (station as any).effectiveGasStationPrices;
+    if (p) {
+      setEditRegularCash((p.regularCash != null && Number.isFinite(p.regularCash)) ? String(p.regularCash) : "");
+      setEditMidgradeCash((p.midgradeCash != null && Number.isFinite(p.midgradeCash)) ? String(p.midgradeCash) : "");
+      setEditDieselCash((p.dieselCash != null && Number.isFinite(p.dieselCash)) ? String(p.dieselCash) : "");
+    }
+  }, [(station as any).effectiveGasStationPrices]);
+
+  const handleUpdateGasPrices = async (e: any) => {
+    e?.stopPropagation?.();
+    const r = parseFloat(editRegularCash);
+    const m = parseFloat(editMidgradeCash);
+    const d = parseFloat(editDieselCash);
+    const hasAny = (Number.isFinite(r) && r >= 0) || (Number.isFinite(m) && m >= 0) || (Number.isFinite(d) && d >= 0);
+    if (!hasAny) return;
+    setSubmittingPrice(true);
+    try {
+      await storeService.reportGasStationPrice(station.id, {
+        ...(Number.isFinite(r) && r >= 0 && { regularCash: r }),
+        ...(Number.isFinite(m) && m >= 0 && { midgradeCash: m }),
+        ...(Number.isFinite(d) && d >= 0 && { dieselCash: d }),
+      });
+      onRefreshStations?.();
+    } catch (err: any) {
+      Alert.alert("Error", err?.response?.data?.message || err?.message || "Failed to update prices.");
+    } finally {
+      setSubmittingPrice(false);
+    }
+  };
+
+  const isGas = isGasStationStation(station);
   return (
     <TouchableOpacity
       style={styles.stationCard}
@@ -328,7 +374,54 @@ const StationCard = memo(({ station, navigation }: { station: StationSuggestion;
 
       {/* Bottom Metrics */}
       <View style={styles.metricsContainer}>
-        {station.gasStationPrice != null && !isNaN(Number(station.gasStationPrice)) ? (
+        {isGas ? (
+          <>
+            <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6, paddingVertical: 4 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                <Fuel size={14} color="#166534" />
+                <Text style={[styles.metricLabel, { marginRight: 2 }]}>Regular</Text>
+                <TextInput
+                  style={{ fontSize: 12, fontWeight: "600", color: "#1E293B", borderWidth: 1, borderColor: "#E2E8F0", borderRadius: 6, paddingHorizontal: 6, paddingVertical: 4, minWidth: 48 }}
+                  value={editRegularCash}
+                  onChangeText={setEditRegularCash}
+                  placeholder="—"
+                  placeholderTextColor="#94A3B8"
+                  keyboardType="decimal-pad"
+                  onPressIn={(e) => e.stopPropagation()}
+                />
+              </View>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                <Text style={[styles.metricLabel, { marginRight: 2 }]}>Midgrade</Text>
+                <TextInput
+                  style={{ fontSize: 12, fontWeight: "600", color: "#1E293B", borderWidth: 1, borderColor: "#E2E8F0", borderRadius: 6, paddingHorizontal: 6, paddingVertical: 4, minWidth: 48 }}
+                  value={editMidgradeCash}
+                  onChangeText={setEditMidgradeCash}
+                  placeholder="—"
+                  placeholderTextColor="#94A3B8"
+                  keyboardType="decimal-pad"
+                  onPressIn={(e) => e.stopPropagation()}
+                />
+              </View>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                <Text style={[styles.metricLabel, { marginRight: 2 }]}>Diesel</Text>
+                <TextInput
+                  style={{ fontSize: 12, fontWeight: "600", color: "#1E293B", borderWidth: 1, borderColor: "#E2E8F0", borderRadius: 6, paddingHorizontal: 6, paddingVertical: 4, minWidth: 48 }}
+                  value={editDieselCash}
+                  onChangeText={setEditDieselCash}
+                  placeholder="—"
+                  placeholderTextColor="#94A3B8"
+                  keyboardType="decimal-pad"
+                  onPressIn={(e) => e.stopPropagation()}
+                />
+              </View>
+              <TouchableOpacity onPress={handleUpdateGasPrices} disabled={submittingPrice} style={{ backgroundColor: "#166534", paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }} activeOpacity={0.8}>
+                {submittingPrice ? <ActivityIndicator size="small" color="#FFF" /> : <Text style={{ fontSize: 11, fontWeight: "700", color: "#FFF" }}>Update</Text>}
+              </TouchableOpacity>
+            </View>
+            <Text style={[styles.metricLabel, { marginTop: 2 }]}>Cash price per {unitLabel}</Text>
+            <View style={styles.vertLine} />
+          </>
+        ) : station.gasStationPrice != null && !isNaN(Number(station.gasStationPrice)) ? (
           <>
             <View style={styles.metricCol}>
               <View style={styles.metricIconBoxDistance}>
@@ -394,6 +487,7 @@ export default function CustomerHomeScreen() {
   const [isStationLoading, setIsStationLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [hasInitiallyLoaded, setHasInitiallyLoaded] = useState(false);
+  const fetchStationsRef = useRef<() => Promise<void>>(null);
 
   // Animation values for professional loader
   const rotateAnim = useRef(new Animated.Value(0)).current;
@@ -645,6 +739,7 @@ export default function CustomerHomeScreen() {
             image: (Array.isArray((s as any).photos) && (s as any).photos.length > 0 ? (s as any).photos[0] : ((s as any).imageUrl || (s as any).image)),
             gasStationPrice: (s as any).effectiveGasStationPrice ?? (s as any).gasStationPrice,
             gasStationPriceUnit: (s as any).gasStationPriceUnit === "GALLON" ? "GALLON" : "LTR",
+            effectiveGasStationPrices: (s as any).effectiveGasStationPrices,
           }));
           setStations(mapped);
         } catch (err: any) {
@@ -665,6 +760,7 @@ export default function CustomerHomeScreen() {
           fetchingStationsRef.current = false;
         }
       };
+      fetchStationsRef.current = fetchStations;
 
       await fetchStations();
     }, 500); // 500ms debounce
@@ -1395,6 +1491,8 @@ export default function CustomerHomeScreen() {
                     categories: s.categories || [],
                     image: (Array.isArray((s as any).photos) && (s as any).photos.length > 0 ? (s as any).photos[0] : ((s as any).imageUrl || (s as any).image)),
                     gasStationPrice: (s as any).effectiveGasStationPrice ?? (s as any).gasStationPrice,
+                    gasStationPriceUnit: (s as any).gasStationPriceUnit === "GALLON" ? "GALLON" : "LTR",
+                    effectiveGasStationPrices: (s as any).effectiveGasStationPrices,
                   }));
                   setStations(mapped);
                 } catch (err) {
@@ -1520,7 +1618,7 @@ export default function CustomerHomeScreen() {
 
             if (filteredStations.length > 0) {
               return filteredStations.map((station) => (
-                <StationCard key={station.id} station={station} navigation={navigation} />
+                <StationCard key={station.id} station={station} navigation={navigation} onRefreshStations={() => fetchStationsRef.current?.()} />
               ));
             } else if (displayedStations.length > 0) {
               return (

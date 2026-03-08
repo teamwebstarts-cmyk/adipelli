@@ -44,6 +44,8 @@ const StoreSchema = new Schema<_Store>(
     gasStationPriceRegularCredit: { type: Number },
     gasStationPriceMidgradeCash: { type: Number },
     gasStationPriceMidgradeCredit: { type: Number },
+    gasStationPriceDieselCash: { type: Number },
+    gasStationPriceDieselCredit: { type: Number },
     description: { type: String },
     location: { type: LocationSchema },
     photos: [{ type: String }], // Array of photo URLs

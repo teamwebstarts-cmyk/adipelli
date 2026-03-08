@@ -42,14 +42,16 @@ export class Store {
         return await apiWithAuth.patch(`${this.mountPath}/${entityId}`, properties) as IStore;
     }
 
-    /** Report gas station prices (US: Regular + Midgrade, Cash + Credit). When 3+ users report same price it becomes the store price. */
+    /** Report gas station prices (US: Regular + Midgrade + Diesel, Cash + Credit). When 3+ users report same price it becomes the store price. */
     async reportGasStationPrice(storeId: string, prices: {
         price?: number;
         regularCash?: number;
         regularCredit?: number;
         midgradeCash?: number;
         midgradeCredit?: number;
-    }): Promise<{ effectiveGasStationPrice?: number; gasStationPrice?: number; effectiveGasStationPrices?: { regularCash?: number; regularCredit?: number; midgradeCash?: number; midgradeCredit?: number } }> {
+        dieselCash?: number;
+        dieselCredit?: number;
+    }): Promise<{ effectiveGasStationPrice?: number; gasStationPrice?: number; effectiveGasStationPrices?: { regularCash?: number; regularCredit?: number; midgradeCash?: number; midgradeCredit?: number; dieselCash?: number; dieselCredit?: number } }> {
         this.clearCache();
         const res = await apiWithAuth.put(`${this.mountPath}/${storeId}/gas-price`, prices);
         return res?.data ?? res;

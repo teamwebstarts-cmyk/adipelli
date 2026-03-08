@@ -151,6 +151,33 @@ const normalizeProductId = (productId: string) => {
   return Types.ObjectId.isValid(productId) ? new Types.ObjectId(productId) : productId;
 };
 
+// Record inventory snapshot for history/charts (non-blocking)
+const recordInventoryHistory = async (
+  req: Request,
+  storeId: Types.ObjectId,
+  inventoryId: Types.ObjectId,
+  productId: Types.ObjectId,
+  quantity: number,
+  thresholdLow: number,
+  status: InventoryStatus
+) => {
+  try {
+    const InventoryHistory = (req as any).models.inventoryHistory;
+    if (!InventoryHistory) return;
+    await InventoryHistory.create({
+      storeId,
+      inventoryId,
+      productId,
+      quantity: Math.max(0, quantity),
+      thresholdLow,
+      status,
+      recordedAt: new Date(),
+    });
+  } catch (err) {
+    console.error('[Inventory] Error recording history:', err);
+  }
+};
+
 // Add or update a product in inventory
 const add = async (req: Request) => {
   const { storeId, productId, quantity, thresholdLow } = req.body;
@@ -237,6 +264,21 @@ const add = async (req: Request) => {
     inventory.lastUpdatedAt = new Date();
     const savedInventory = await inventory.save();
 
+    const productEntry = savedInventory.products.find(
+      (p: any) => String(p.productId) === String(product._id) || String(p.productId) === String(productId)
+    );
+    if (productEntry) {
+      await recordInventoryHistory(
+        req,
+        savedInventory.storeId,
+        savedInventory._id,
+        productEntry.productId,
+        productEntry.quantity,
+        productEntry.thresholdLow,
+        productEntry.status
+      );
+    }
+
     // Send stock alert if status changed
     await sendStockAlertIfNeeded(
       previousStatus,
@@ -280,6 +322,21 @@ const add = async (req: Request) => {
 
           existingInventory.lastUpdatedAt = new Date();
           const savedInventory = await existingInventory.save();
+
+          const productEntry = savedInventory.products.find(
+            (p: any) => String(p.productId) === String(productId) || String(p.productId) === String((req.body.productId || ""))
+          );
+          if (productEntry) {
+            await recordInventoryHistory(
+              req,
+              savedInventory.storeId,
+              savedInventory._id,
+              productEntry.productId,
+              productEntry.quantity,
+              productEntry.thresholdLow,
+              productEntry.status
+            );
+          }
 
           await savedInventory.populate('products.productId', 'name productId price category brand description barcode variants images tag');
           await savedInventory.populate('storeId', 'name ownerId verified location metadata rating');
@@ -437,6 +494,19 @@ const update = async (req: Request) => {
   inventory.lastUpdatedAt = new Date();
 
   const updatedInventory = await inventory.save();
+
+  const productEntry = updatedInventory.products[productIndex];
+  if (productEntry) {
+    await recordInventoryHistory(
+      req,
+      updatedInventory.storeId,
+      updatedInventory._id,
+      productEntry.productId,
+      productEntry.quantity,
+      productEntry.thresholdLow,
+      productEntry.status
+    );
+  }
   
   // Populate for response
   await updatedInventory.populate('products.productId', 'name productId price category brand description barcode variants images tag');
@@ -532,6 +602,8 @@ const updateQuantity = async (req: Request) => {
         throw new Exception("Inventory not found during update", Exception.Type.NotFound);
       }
 
+      await recordInventoryHistory(req, updateResult.storeId, updateResult._id, originalProductId, 0, thresholdLow, InventoryStatus.OUT_OF_STOCK);
+
       // Populate for response
       await updateResult.populate('products.productId', 'name productId price category brand description barcode variants images tag');
       await updateResult.populate('storeId', 'name ownerId verified location metadata rating');
@@ -595,6 +667,8 @@ const updateQuantity = async (req: Request) => {
       }
       throw new Exception("Inventory not found", Exception.Type.NotFound);
     }
+
+    await recordInventoryHistory(req, updateResult.storeId, updateResult._id, originalProductId, newQuantity, thresholdLow, newStatus);
 
     // Populate for response
     await updateResult.populate('products.productId', 'name productId price category brand description barcode variants images tag');
@@ -712,9 +786,128 @@ const deleteInventory = async (req: Request) => {
   return inventory;
 };
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const WEEK_MS = 7 * DAY_MS;
+
+function toDateKey(d: Date): string {
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(d.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function getWeekKey(d: Date): string {
+  const start = new Date(d);
+  start.setUTCHours(0, 0, 0, 0);
+  const day = start.getUTCDay();
+  const diff = start.getUTCDate() - day + (day === 0 ? -6 : 1);
+  start.setUTCDate(diff);
+  return toDateKey(start);
+}
+
+function getMonthKey(d: Date): string {
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+  return `${y}-${m}`;
+}
+
+// Get product inventory history for charts (week = by day, month = by week, year = by month)
+const getProductHistory = async (req: Request) => {
+  const { id: inventoryId, productId } = req.params;
+  const period = (req.query.period as string) || "week";
+  const month = req.query.month != null ? parseInt(req.query.month as string, 10) : new Date().getUTCMonth() + 1;
+  const year = req.query.year != null ? parseInt(req.query.year as string, 10) : new Date().getUTCFullYear();
+
+  const Inventory = (req as any).models.inventory;
+  const InventoryHistory = (req as any).models.inventoryHistory;
+  if (!InventoryHistory) {
+    return [];
+  }
+
+  const inventory = await Inventory.findById(inventoryId).lean();
+  if (!inventory) {
+    throw new Exception("Inventory not found", Exception.Type.NotFound);
+  }
+  const productInInv = (inventory as any).products?.find((p: any) => String(p.productId) === String(productId));
+  const currentQuantity = productInInv ? productInInv.quantity : 0;
+  const currentStatus = productInInv ? productInInv.status : InventoryStatus.OUT_OF_STOCK;
+
+  const productIdObj = Types.ObjectId.isValid(productId) ? new Types.ObjectId(productId) : productId;
+  let startDate: Date;
+  let endDate: Date;
+  const now = new Date();
+
+  if (period === "week") {
+    endDate = new Date(now);
+    endDate.setUTCHours(23, 59, 59, 999);
+    startDate = new Date(endDate.getTime() - 6 * DAY_MS);
+    startDate.setUTCHours(0, 0, 0, 0);
+  } else if (period === "month") {
+    startDate = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0, 0));
+    endDate = new Date(Date.UTC(year, month, 0, 23, 59, 59, 999));
+  } else if (period === "year") {
+    startDate = new Date(Date.UTC(year, 0, 1, 0, 0, 0, 0));
+    endDate = new Date(Date.UTC(year, 11, 31, 23, 59, 59, 999));
+  } else {
+    throw new Exception("Invalid period (week|month|year)", Exception.Type.InvalidParam);
+  }
+
+  const records = await InventoryHistory.find({
+    inventoryId: new Types.ObjectId(inventoryId),
+    productId: productIdObj,
+    recordedAt: { $gte: startDate, $lte: endDate },
+  })
+    .sort({ recordedAt: 1 })
+    .lean();
+
+  type Point = { date: string; label: string; quantity: number; status: string };
+  const byKey: Record<string, { quantity: number; status: string; recordedAt: Date }> = {};
+  for (const r of records as any[]) {
+    const key = period === "week" ? toDateKey(r.recordedAt) : period === "month" ? getWeekKey(r.recordedAt) : getMonthKey(r.recordedAt);
+    if (!byKey[key] || new Date(r.recordedAt) > new Date(byKey[key].recordedAt)) {
+      byKey[key] = { quantity: r.quantity, status: r.status, recordedAt: r.recordedAt };
+    }
+  }
+
+  const weekDayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  // Return only points that have actual recorded data — no carry-forward or assumed values
+  const sortedKeys = Object.keys(byKey).sort();
+  const points: Point[] = [];
+
+  if (period === "week") {
+    for (const key of sortedKeys) {
+      const [y, m, day] = key.split("-").map(Number);
+      const d = new Date(Date.UTC(y, m - 1, day));
+      const dayName = weekDayNames[d.getUTCDay()];
+      const label = `${dayName} ${d.getUTCDate()}`;
+      points.push({ date: key, label, quantity: byKey[key].quantity, status: byKey[key].status });
+    }
+  } else if (period === "month") {
+    let weekNum = 0;
+    for (const key of sortedKeys) {
+      weekNum += 1;
+      const [y, m, day] = key.split("-").map(Number);
+      const weekStart = new Date(Date.UTC(y, m - 1, day));
+      const label = `W${weekNum} ${monthNames[weekStart.getUTCMonth()].slice(0, 1)}${weekStart.getUTCDate()}`;
+      points.push({ date: key, label, quantity: byKey[key].quantity, status: byKey[key].status });
+    }
+  } else {
+    for (const key of sortedKeys) {
+      const [, monthPart] = key.split("-");
+      const m = parseInt(monthPart, 10);
+      points.push({ date: key, label: monthNames[m - 1], quantity: byKey[key].quantity, status: byKey[key].status });
+    }
+  }
+
+  return points;
+};
+
 router.post("/", json(add));
 router.get("/", json(find));
 router.get("/store/:storeId", json(getByStore));
+router.get("/:id/products/:productId/history", json(getProductHistory));
 router.get("/:id", json(get));
 router.put("/:id/products/:productId", json(update));
 router.put("/:id/products/:productId/quantity", json(updateQuantity));

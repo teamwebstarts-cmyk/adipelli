@@ -14,6 +14,10 @@ export interface IGasStationPriceReport {
   midgradeCash?: number;
   /** US grades: Midgrade credit price. */
   midgradeCredit?: number;
+  /** US grades: Diesel cash price. */
+  dieselCash?: number;
+  /** US grades: Diesel credit price. */
+  dieselCredit?: number;
   updatedAt: Date;
 }
 
@@ -27,6 +31,8 @@ const GasStationPriceReportSchema = new Schema<IGasStationPriceReport>(
     regularCredit: { type: Number },
     midgradeCash: { type: Number },
     midgradeCredit: { type: Number },
+    dieselCash: { type: Number },
+    dieselCredit: { type: Number },
   },
   { timestamps: { createdAt: "createdAt", updatedAt: "updatedAt" } }
 );

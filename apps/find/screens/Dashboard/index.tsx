@@ -16,6 +16,7 @@ import {
   Linking,
   TextInput,
   ActivityIndicator,
+  Modal,
 } from "react-native";
 import Constants from "expo-constants";
 
@@ -240,23 +241,23 @@ function isGasStationStation(station: StationSuggestion): boolean {
 // Defined outside the parent so React never treats it as a new component type on re-render
 const StationCard = memo(({ station, navigation, onRefreshStations }: { station: StationSuggestion; navigation: any; onRefreshStations?: () => void }) => {
   const prices = (station as any).effectiveGasStationPrices;
-  const [editRegularCash, setEditRegularCash] = useState(() => (prices?.regularCash != null && Number.isFinite(prices.regularCash)) ? String(prices.regularCash) : "");
-  const [editMidgradeCash, setEditMidgradeCash] = useState(() => (prices?.midgradeCash != null && Number.isFinite(prices.midgradeCash)) ? String(prices.midgradeCash) : "");
-  const [editDieselCash, setEditDieselCash] = useState(() => (prices?.dieselCash != null && Number.isFinite(prices.dieselCash)) ? String(prices.dieselCash) : "");
+  const fmt = (v: number | null | undefined) =>
+    (v != null && Number.isFinite(v)) ? Number(v).toFixed(2) : "";
+  const [showGasModal, setShowGasModal] = useState(false);
+  const [editRegularCash, setEditRegularCash] = useState(() => fmt(prices?.regularCash));
+  const [editMidgradeCash, setEditMidgradeCash] = useState(() => fmt(prices?.midgradeCash));
+  const [editDieselCash, setEditDieselCash] = useState(() => fmt(prices?.dieselCash));
   const [submittingPrice, setSubmittingPrice] = useState(false);
   const unitLabel = (station as any).gasStationPriceUnit === "GALLON" ? "gal" : "L";
 
   React.useEffect(() => {
     const p = (station as any).effectiveGasStationPrices;
-    if (p) {
-      setEditRegularCash((p.regularCash != null && Number.isFinite(p.regularCash)) ? String(p.regularCash) : "");
-      setEditMidgradeCash((p.midgradeCash != null && Number.isFinite(p.midgradeCash)) ? String(p.midgradeCash) : "");
-      setEditDieselCash((p.dieselCash != null && Number.isFinite(p.dieselCash)) ? String(p.dieselCash) : "");
-    }
+    setEditRegularCash(fmt(p?.regularCash));
+    setEditMidgradeCash(fmt(p?.midgradeCash));
+    setEditDieselCash(fmt(p?.dieselCash));
   }, [(station as any).effectiveGasStationPrices]);
 
-  const handleUpdateGasPrices = async (e: any) => {
-    e?.stopPropagation?.();
+  const handleUpdateGasPrices = async () => {
     const r = parseFloat(editRegularCash);
     const m = parseFloat(editMidgradeCash);
     const d = parseFloat(editDieselCash);
@@ -264,11 +265,14 @@ const StationCard = memo(({ station, navigation, onRefreshStations }: { station:
     if (!hasAny) return;
     setSubmittingPrice(true);
     try {
+      const bestPrice = (Number.isFinite(r) && r >= 0) ? r : (Number.isFinite(m) && m >= 0) ? m : d;
       await storeService.reportGasStationPrice(station.id, {
+        price: bestPrice,
         ...(Number.isFinite(r) && r >= 0 && { regularCash: r }),
         ...(Number.isFinite(m) && m >= 0 && { midgradeCash: m }),
         ...(Number.isFinite(d) && d >= 0 && { dieselCash: d }),
       });
+      setShowGasModal(false);
       onRefreshStations?.();
     } catch (err: any) {
       Alert.alert("Error", err?.response?.data?.message || err?.message || "Failed to update prices.");
@@ -278,195 +282,252 @@ const StationCard = memo(({ station, navigation, onRefreshStations }: { station:
   };
 
   const isGas = isGasStationStation(station);
+
+  const gasStationFallback = station.gasStationPrice != null && !isNaN(Number(station.gasStationPrice)) ? Number(station.gasStationPrice) : null;
+  // Determine the display price for the card (regular > midgrade > diesel > aggregated fallback)
+  const displayPrice = isGas
+    ? (prices?.regularCash ?? prices?.midgradeCash ?? prices?.dieselCash ?? gasStationFallback)
+    : gasStationFallback;
+
+  const hasGasPrice = displayPrice != null;
+
   return (
-    <TouchableOpacity
-      style={styles.stationCard}
-      activeOpacity={0.95}
-      onPress={() => navigation.navigate("station-profile", { stationId: station.id })}
-    >
-      {/* Top Section: Icon | Info | Actions */}
-      <View style={styles.cardHeader}>
-        {/* Left Icon Box with Status Dot Overlay */}
-        <View style={styles.iconBoxContainer}>
-          <View style={[styles.iconBox, station.image && { padding: 0, overflow: 'hidden' }]}>
-            {(() => {
-              const imageUrl = station.image ? resolveImageUrl(station.image) : null;
-              const isValidImageUrl = imageUrl && (imageUrl.startsWith('http') || imageUrl.startsWith('file'));
-              return isValidImageUrl ? (
-                <Image source={{ uri: imageUrl }} style={{ width: '100%', height: '100%', resizeMode: 'cover' }} />
-              ) : (
-                <MapPin size={28} color="#166534" strokeWidth={2.5} />
-              );
-            })()}
+    <>
+      <TouchableOpacity
+        style={styles.stationCard}
+        activeOpacity={0.95}
+        onPress={() => navigation.navigate("station-profile", { stationId: station.id })}
+      >
+        {/* Top Section: Icon | Info | Actions */}
+        <View style={styles.cardHeader}>
+          {/* Left Icon Box with Status Dot Overlay */}
+          <View style={styles.iconBoxContainer}>
+            <View style={[styles.iconBox, station.image && { padding: 0, overflow: 'hidden' }]}>
+              {(() => {
+                const imageUrl = station.image ? resolveImageUrl(station.image) : null;
+                const isValidImageUrl = imageUrl && (imageUrl.startsWith('http') || imageUrl.startsWith('file'));
+                return isValidImageUrl ? (
+                  <Image source={{ uri: imageUrl }} style={{ width: '100%', height: '100%', resizeMode: 'cover' }} />
+                ) : (
+                  <MapPin size={28} color="#166534" strokeWidth={2.5} />
+                );
+              })()}
+            </View>
+            <View style={[styles.statusDotOverlay, { backgroundColor: station.openNow ? "#10B981" : "#EF4444" }]} />
           </View>
-          <View style={[styles.statusDotOverlay, { backgroundColor: station.openNow ? "#10B981" : "#EF4444" }]} />
-        </View>
 
-        {/* Middle Info */}
-        <View style={styles.cardInfo}>
-          <View style={styles.cardTitleRow}>
-            <Text style={styles.cardTitle} numberOfLines={1}>{station.name}</Text>
+          {/* Middle Info */}
+          <View style={styles.cardInfo}>
+            <View style={styles.cardTitleRow}>
+              <Text style={styles.cardTitle} numberOfLines={1}>{station.name}</Text>
+            </View>
+            <View style={styles.badgeRow}>
+              {(() => {
+                const maxCategories = 2;
+                const categoriesToShow = station.categories && station.categories.length > 0
+                  ? station.categories.slice(0, maxCategories)
+                  : station.category ? [station.category] : [];
+                const remainingCount = station.categories && station.categories.length > maxCategories
+                  ? station.categories.length - maxCategories : 0;
+                return (
+                  <>
+                    {categoriesToShow.map((cat, index) => (
+                      <View key={index} style={styles.categoryBadge}>
+                        <Text style={styles.categoryText} numberOfLines={1}>{cat}</Text>
+                      </View>
+                    ))}
+                    {remainingCount > 0 && (
+                      <View style={styles.categoryBadgeMore}>
+                        <Text style={styles.categoryTextMore}>+{remainingCount}</Text>
+                      </View>
+                    )}
+                  </>
+                );
+              })()}
+            </View>
           </View>
-          <View style={styles.badgeRow}>
-            {(() => {
-              const maxCategories = 2;
-              const categoriesToShow = station.categories && station.categories.length > 0
-                ? station.categories.slice(0, maxCategories)
-                : station.category ? [station.category] : [];
-              const remainingCount = station.categories && station.categories.length > maxCategories
-                ? station.categories.length - maxCategories : 0;
-              return (
-                <>
-                  {categoriesToShow.map((cat, index) => (
-                    <View key={index} style={styles.categoryBadge}>
-                      <Text style={styles.categoryText} numberOfLines={1}>{cat}</Text>
-                    </View>
-                  ))}
-                  {remainingCount > 0 && (
-                    <View style={styles.categoryBadgeMore}>
-                      <Text style={styles.categoryTextMore}>+{remainingCount}</Text>
-                    </View>
-                  )}
-                </>
-              );
-            })()}
-          </View>
-        </View>
 
-        {/* Right Actions */}
-        <View style={styles.cardActions}>
-          <TouchableOpacity
-            style={styles.actionBtnNav}
-            onPress={async (e) => {
-              e.stopPropagation();
-              if (station.location?.geo?.coordinates) {
-                const [lng, lat] = station.location.geo.coordinates;
-                const userLoc = locationService.getCurrentLocation();
-                if (userLoc) {
-                  navigation.navigate("navigation-screen", {
-                    origin: { lat: userLoc.lat, lng: userLoc.lng, isCurrentLocation: true },
-                    destination: { lat: lat, lng: lng, name: station.name }
-                  });
-                } else {
-                  try {
-                    const { status } = await Location.requestForegroundPermissionsAsync();
-                    if (status === 'granted') {
-                      const location = await Location.getCurrentPositionAsync({});
-                      navigation.navigate("navigation-screen", {
-                        origin: { lat: location.coords.latitude, lng: location.coords.longitude, isCurrentLocation: true },
-                        destination: { lat: lat, lng: lng, name: station.name }
-                      });
-                    } else {
-                      Alert.alert("Location Permission", "Please enable location permissions to get directions");
+          {/* Right Actions */}
+          <View style={styles.cardActions}>
+            <TouchableOpacity
+              style={styles.actionBtnNav}
+              onPress={async (e) => {
+                e.stopPropagation();
+                if (station.location?.geo?.coordinates) {
+                  const [lng, lat] = station.location.geo.coordinates;
+                  const userLoc = locationService.getCurrentLocation();
+                  if (userLoc) {
+                    navigation.navigate("navigation-screen", {
+                      origin: { lat: userLoc.lat, lng: userLoc.lng, isCurrentLocation: true },
+                      destination: { lat: lat, lng: lng, name: station.name }
+                    });
+                  } else {
+                    try {
+                      const { status } = await Location.requestForegroundPermissionsAsync();
+                      if (status === 'granted') {
+                        const location = await Location.getCurrentPositionAsync({});
+                        navigation.navigate("navigation-screen", {
+                          origin: { lat: location.coords.latitude, lng: location.coords.longitude, isCurrentLocation: true },
+                          destination: { lat: lat, lng: lng, name: station.name }
+                        });
+                      } else {
+                        Alert.alert("Location Permission", "Please enable location permissions to get directions");
+                      }
+                    } catch (error) {
+                      console.error("Failed to get current location:", error);
+                      Alert.alert("Error", "Unable to get your current location");
                     }
-                  } catch (error) {
-                    console.error("Failed to get current location:", error);
-                    Alert.alert("Error", "Unable to get your current location");
                   }
                 }
-              }
-            }}
-          >
-            <Navigation size={20} color="#FFFFFF" />
-          </TouchableOpacity>
+              }}
+            >
+              <Navigation size={20} color="#FFFFFF" />
+            </TouchableOpacity>
+          </View>
         </View>
-      </View>
 
-      {/* Bottom Metrics */}
-      <View style={styles.metricsContainer}>
-        {isGas ? (
-          <>
-            <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6, paddingVertical: 4 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                <Fuel size={14} color="#166534" />
-                <Text style={[styles.metricLabel, { marginRight: 2 }]}>Regular</Text>
-                <TextInput
-                  style={{ fontSize: 12, fontWeight: "600", color: "#1E293B", borderWidth: 1, borderColor: "#E2E8F0", borderRadius: 6, paddingHorizontal: 6, paddingVertical: 4, minWidth: 48 }}
-                  value={editRegularCash}
-                  onChangeText={setEditRegularCash}
-                  placeholder="—"
-                  placeholderTextColor="#94A3B8"
-                  keyboardType="decimal-pad"
-                  onPressIn={(e) => e.stopPropagation()}
-                />
-              </View>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                <Text style={[styles.metricLabel, { marginRight: 2 }]}>Midgrade</Text>
-                <TextInput
-                  style={{ fontSize: 12, fontWeight: "600", color: "#1E293B", borderWidth: 1, borderColor: "#E2E8F0", borderRadius: 6, paddingHorizontal: 6, paddingVertical: 4, minWidth: 48 }}
-                  value={editMidgradeCash}
-                  onChangeText={setEditMidgradeCash}
-                  placeholder="—"
-                  placeholderTextColor="#94A3B8"
-                  keyboardType="decimal-pad"
-                  onPressIn={(e) => e.stopPropagation()}
-                />
-              </View>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                <Text style={[styles.metricLabel, { marginRight: 2 }]}>Diesel</Text>
-                <TextInput
-                  style={{ fontSize: 12, fontWeight: "600", color: "#1E293B", borderWidth: 1, borderColor: "#E2E8F0", borderRadius: 6, paddingHorizontal: 6, paddingVertical: 4, minWidth: 48 }}
-                  value={editDieselCash}
-                  onChangeText={setEditDieselCash}
-                  placeholder="—"
-                  placeholderTextColor="#94A3B8"
-                  keyboardType="decimal-pad"
-                  onPressIn={(e) => e.stopPropagation()}
-                />
-              </View>
-              <TouchableOpacity onPress={handleUpdateGasPrices} disabled={submittingPrice} style={{ backgroundColor: "#166534", paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }} activeOpacity={0.8}>
-                {submittingPrice ? <ActivityIndicator size="small" color="#FFF" /> : <Text style={{ fontSize: 11, fontWeight: "700", color: "#FFF" }}>Update</Text>}
+        {/* Bottom Metrics */}
+        <View style={styles.metricsContainer}>
+          {(isGas || hasGasPrice) ? (
+            <>
+              <TouchableOpacity
+                style={styles.metricCol}
+                activeOpacity={isGas ? 0.7 : 1}
+                onPress={(e) => {
+                  if (isGas) {
+                    e.stopPropagation();
+                    setShowGasModal(true);
+                  }
+                }}
+              >
+                <View style={[styles.metricIconBoxDistance, { backgroundColor: "#DCFCE7", borderColor: "rgba(22, 101, 52, 0.22)" }]}>
+                  <Fuel size={15} color="#166534" />
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={styles.metricValue} numberOfLines={1}>
+                    {displayPrice != null ? `$${Number(displayPrice).toFixed(2)}` : "—"}
+                  </Text>
+                  <Text style={styles.metricLabel} numberOfLines={1}>
+                    {isGas
+                      ? (prices?.regularCash != null ? `Regular / ${unitLabel}` : `Gas / ${unitLabel}`)
+                      : (station.gasStationPriceUnit === "GALLON" ? "per gal" : "per L")}
+                  </Text>
+                </View>
+                {isGas && (
+                  <Text style={{ fontSize: 14, color: "#94A3B8", marginLeft: 2 }}>›</Text>
+                )}
               </TouchableOpacity>
-            </View>
-            <Text style={[styles.metricLabel, { marginTop: 2 }]}>Cash price per {unitLabel}</Text>
-            <View style={styles.vertLine} />
-          </>
-        ) : station.gasStationPrice != null && !isNaN(Number(station.gasStationPrice)) ? (
-          <>
-            <View style={styles.metricCol}>
-              <View style={styles.metricIconBoxDistance}>
-                <Fuel size={15} color="#166534" />
-              </View>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={styles.metricValue} numberOfLines={1}>
-                  ${Number(station.gasStationPrice).toFixed(2)}
-                </Text>
-                <Text style={styles.metricLabel} numberOfLines={1}>
-                  {station.gasStationPriceUnit === "GALLON" ? "per gal" : "per L"}
-                </Text>
-              </View>
-            </View>
-            <View style={styles.vertLine} />
-          </>
-        ) : null}
+              <View style={styles.vertLine} />
+            </>
+          ) : null}
 
-        <View style={styles.metricCol}>
-          <View style={styles.metricIconBoxDuration}>
-            <Clock size={15} color="#06B6D4" />
+          <View style={styles.metricCol}>
+            <View style={styles.metricIconBoxDuration}>
+              <Clock size={15} color="#06B6D4" />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.metricValue} numberOfLines={1}>{station.time || "–"}</Text>
+              <Text style={styles.metricLabel} numberOfLines={1}>Drive</Text>
+            </View>
           </View>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.metricValue} numberOfLines={1}>{station.time || "–"}</Text>
-            <Text style={styles.metricLabel} numberOfLines={1}>Drive</Text>
+
+          <View style={styles.vertLine} />
+
+          <View style={styles.metricCol}>
+            <View style={styles.metricIconBoxRating}>
+              <Star size={15} color="#F59E0B" fill="#F59E0B" />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.metricValue} numberOfLines={1}>
+                {station.rating ? station.rating : "–"}
+              </Text>
+              <Text style={styles.metricLabel} numberOfLines={1}>
+                {station.reviews ? `${station.reviews} reviews` : "No reviews"}
+              </Text>
+            </View>
           </View>
         </View>
+      </TouchableOpacity>
 
-        <View style={styles.vertLine} />
+      {/* Gas Price Modal */}
+      {isGas && (
+        <Modal
+          visible={showGasModal}
+          transparent
+          animationType="slide"
+          onRequestClose={() => setShowGasModal(false)}
+        >
+          <TouchableOpacity
+            style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" }}
+            activeOpacity={1}
+            onPress={() => setShowGasModal(false)}
+          >
+            <TouchableOpacity activeOpacity={1} onPress={() => {}}>
+              <View style={{ backgroundColor: "#FFFFFF", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 24, paddingTop: 20, paddingBottom: 36 }}>
+                {/* Handle bar */}
+                <View style={{ width: 40, height: 4, backgroundColor: "#E2E8F0", borderRadius: 2, alignSelf: "center", marginBottom: 20 }} />
 
-        <View style={styles.metricCol}>
-          <View style={styles.metricIconBoxRating}>
-            <Star size={15} color="#F59E0B" fill="#F59E0B" />
-          </View>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.metricValue} numberOfLines={1}>
-              {station.rating ? station.rating : "–"}
-            </Text>
-            <Text style={styles.metricLabel} numberOfLines={1}>
-              {station.reviews ? `${station.reviews} reviews` : "No reviews"}
-            </Text>
-          </View>
-        </View>
-      </View>
-    </TouchableOpacity>
+                {/* Header */}
+                <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 6 }}>
+                  <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: "#DCFCE7", alignItems: "center", justifyContent: "center", marginRight: 12 }}>
+                    <Fuel size={18} color="#166534" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 16, fontWeight: "800", color: "#0F172A", letterSpacing: -0.3 }} numberOfLines={1}>{station.name}</Text>
+                    <Text style={{ fontSize: 12, color: "#64748B", fontWeight: "500", marginTop: 1 }}>Cash price per {unitLabel} — tap to edit</Text>
+                  </View>
+                  <TouchableOpacity onPress={() => setShowGasModal(false)} style={{ padding: 4 }}>
+                    <X size={20} color="#94A3B8" />
+                  </TouchableOpacity>
+                </View>
+
+                {/* Divider */}
+                <View style={{ height: 1, backgroundColor: "#F1F5F9", marginBottom: 20 }} />
+
+                {/* Price Inputs */}
+                {[
+                  { label: "Regular", value: editRegularCash, setter: setEditRegularCash, color: "#166534", bg: "#DCFCE7" },
+                  { label: "Midgrade", value: editMidgradeCash, setter: setEditMidgradeCash, color: "#D97706", bg: "#FEF3C7" },
+                  { label: "Diesel", value: editDieselCash, setter: setEditDieselCash, color: "#1D4ED8", bg: "#DBEAFE" },
+                ].map(({ label, value, setter, color, bg }) => (
+                  <View key={label} style={{ flexDirection: "row", alignItems: "center", marginBottom: 14 }}>
+                    <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: bg, alignItems: "center", justifyContent: "center", marginRight: 12 }}>
+                      <Text style={{ fontSize: 11, fontWeight: "800", color }}>{label.slice(0, 1)}</Text>
+                    </View>
+                    <Text style={{ flex: 1, fontSize: 14, fontWeight: "600", color: "#374151" }}>{label}</Text>
+                    <View style={{ flexDirection: "row", alignItems: "center", borderWidth: 1.5, borderColor: "#E2E8F0", borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, minWidth: 90, backgroundColor: "#F8FAFC" }}>
+                      <Text style={{ fontSize: 13, color: "#94A3B8", marginRight: 2 }}>$</Text>
+                      <TextInput
+                        style={{ fontSize: 15, fontWeight: "700", color: "#0F172A", minWidth: 60, padding: 0 }}
+                        value={value}
+                        onChangeText={setter}
+                        placeholder="—"
+                        placeholderTextColor="#CBD5E1"
+                        keyboardType="decimal-pad"
+                      />
+                      <Text style={{ fontSize: 11, color: "#94A3B8", marginLeft: 2 }}>/{unitLabel}</Text>
+                    </View>
+                  </View>
+                ))}
+
+                {/* Update Button */}
+                <TouchableOpacity
+                  onPress={handleUpdateGasPrices}
+                  disabled={submittingPrice}
+                  style={{ backgroundColor: "#166534", borderRadius: 14, paddingVertical: 14, alignItems: "center", marginTop: 6, shadowColor: "#166534", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 4 }}
+                  activeOpacity={0.85}
+                >
+                  {submittingPrice
+                    ? <ActivityIndicator size="small" color="#FFF" />
+                    : <Text style={{ fontSize: 15, fontWeight: "800", color: "#FFF", letterSpacing: 0.2 }}>Update Prices</Text>
+                  }
+                </TouchableOpacity>
+              </View>
+            </TouchableOpacity>
+          </TouchableOpacity>
+        </Modal>
+      )}
+    </>
   );
 });
 

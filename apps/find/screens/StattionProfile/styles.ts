@@ -346,29 +346,38 @@ export const styles = StyleSheet.create({
     marginLeft: 2,
   },
 
-  // Gas station price section (Regular + Midgrade, Cash + Credit)
+  // Gas station price section
   gasPriceSection: {
-    marginTop: 12,
+    marginTop: 14,
+    paddingTop: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#F1F5F9',
   },
   gasPriceSectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    marginBottom: 14,
   },
   gasPriceGrid: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 16,
+    gap: 10,
+  },
+  gasPriceGradeCard: {
+    flex: 1,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    paddingHorizontal: 12,
+    paddingVertical: 14,
+    alignItems: 'flex-start',
   },
   gasPriceGradeBlock: {
-    minWidth: 120,
+    minWidth: 90,
   },
   gasPriceGradeLabel: {
-    fontSize: 14,
+    fontSize: 12,
     fontWeight: '700',
-    color: '#1E293B',
-    marginBottom: 6,
+    marginBottom: 4,
   },
   gasPriceRow: {
     flexDirection: 'row',
@@ -378,8 +387,8 @@ export const styles = StyleSheet.create({
   },
   gasPriceLabel: {
     fontSize: 13,
-    color: '#64748B',
-    fontWeight: '600',
+    color: '#1E293B',
+    fontWeight: '700',
   },
   gasPriceSubLabel: {
     fontSize: 12,
@@ -387,13 +396,18 @@ export const styles = StyleSheet.create({
     width: 48,
   },
   gasPriceValue: {
-    fontSize: 14,
-    color: '#1E293B',
-    fontWeight: '700',
+    fontSize: 15,
+    fontWeight: '800',
   },
   gasPriceEditBtn: {
-    padding: 6,
-    marginLeft: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#DCFCE7',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
   },
 
   // Store categories row

@@ -1,8 +1,5 @@
-import { StyleSheet, Dimensions } from "react-native";
-
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
-const isSmallScreen = SCREEN_WIDTH < 375;
-const isLargeScreen = SCREEN_WIDTH > 414;
+import { StyleSheet } from "react-native";
+import { isSmallScreen, SCREEN_W as SCREEN_WIDTH } from '../../utils/responsive';
 
 export const styles = StyleSheet.create({
   safeArea: {

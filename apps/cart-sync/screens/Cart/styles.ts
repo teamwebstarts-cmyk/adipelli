@@ -1,9 +1,5 @@
-import { StyleSheet, Platform, Dimensions } from "react-native";
-
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
-const isSmallScreen = SCREEN_WIDTH < 375;
-const isMediumScreen = SCREEN_WIDTH >= 375 && SCREEN_WIDTH < 414;
-const isLargeScreen = SCREEN_WIDTH >= 414;
+import { StyleSheet, Platform } from "react-native";
+import { isSmallScreen, isMediumScreen, isLargeScreen, SCREEN_W as SCREEN_WIDTH, SCREEN_H as SCREEN_HEIGHT } from '../../utils/responsive';
 
 // Responsive helpers (consistent with Inventory)
 const getResponsivePadding = () => {

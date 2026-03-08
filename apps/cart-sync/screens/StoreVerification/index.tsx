@@ -7,7 +7,13 @@ import {
  TouchableOpacity,
  ScrollView,
  StatusBar,
+ Dimensions,
 } from 'react-native';
+
+const { width: SW, height: SH } = Dimensions.get('window');
+const isSmallScreen = SW < 375;
+const isLargeScreen = SW >= 414;
+const rs = (s: number, m: number, l?: number): number => isSmallScreen ? s : isLargeScreen ? (l ?? m) : m;
 
 
 const StoreVerificationScreen = () => {
@@ -233,6 +239,8 @@ const StoreVerificationScreen = () => {
 };
 
 
+const iconSize = rs(84, 100, 116);
+
 const styles = StyleSheet.create({
  container: {
    flex: 1,
@@ -242,86 +250,86 @@ const styles = StyleSheet.create({
    flexDirection: 'row',
    alignItems: 'center',
    justifyContent: 'space-between',
-   paddingHorizontal: 20,
-   paddingVertical: 16,
+   paddingHorizontal: rs(16, 20, 24),
+   paddingVertical: rs(12, 16, 18),
    backgroundColor: '#FFFFFF',
  },
  backButton: {
-   width: 40,
-   height: 40,
+   width: rs(36, 40, 44),
+   height: rs(36, 40, 44),
    alignItems: 'center',
    justifyContent: 'center',
  },
  backIcon: {
-   fontSize: 24,
+   fontSize: rs(20, 24, 28),
    color: '#333',
  },
  headerTitle: {
-   fontSize: 26,
+   fontSize: rs(20, 26, 30),
    fontWeight: '900',
-   color: '#FFFFFF',
+   color: '#333',
    letterSpacing: -0.6,
  },
  placeholder: {
-   width: 40,
+   width: rs(36, 40, 44),
  },
  scrollView: {
    flex: 1,
  },
  iconContainer: {
    alignItems: 'center',
-   marginTop: 40,
-   marginBottom: 24,
+   marginTop: rs(28, 40, 48),
+   marginBottom: rs(18, 24, 28),
  },
  pendingIcon: {
-   width: 100,
-   height: 100,
-   borderRadius: 50,
+   width: iconSize,
+   height: iconSize,
+   borderRadius: iconSize / 2,
    backgroundColor: '#FFF4E6',
    alignItems: 'center',
    justifyContent: 'center',
  },
  approvedIcon: {
-   width: 100,
-   height: 100,
-   borderRadius: 50,
+   width: iconSize,
+   height: iconSize,
+   borderRadius: iconSize / 2,
    backgroundColor: '#E8F5E9',
    alignItems: 'center',
    justifyContent: 'center',
  },
  rejectedIcon: {
-   width: 100,
-   height: 100,
-   borderRadius: 50,
+   width: iconSize,
+   height: iconSize,
+   borderRadius: iconSize / 2,
    backgroundColor: '#FFEBEE',
    alignItems: 'center',
    justifyContent: 'center',
  },
  iconText: {
-   fontSize: 48,
+   fontSize: rs(36, 48, 56),
  },
  statusTitle: {
-   fontSize: 28,
+   fontSize: rs(22, 28, 32),
    fontWeight: '700',
    color: '#333',
    textAlign: 'center',
    marginBottom: 12,
-   paddingHorizontal: 20,
+   paddingHorizontal: rs(16, 20, 24),
  },
  statusDescription: {
-   fontSize: 15,
+   fontSize: rs(13, 15, 16),
    color: '#666',
    textAlign: 'center',
-   lineHeight: 22,
-   paddingHorizontal: 32,
-   marginBottom: 32,
+   lineHeight: rs(19, 22, 24),
+   paddingHorizontal: rs(24, 32, 40),
+   marginBottom: rs(24, 32, 40),
  },
  feedbackContainer: {
    backgroundColor: '#FFF3CD',
-   marginHorizontal: 20,
-   padding: 16,
+   marginHorizontal: rs(16, 20, 24),
+   padding: rs(12, 16, 18),
    borderRadius: 12,
-   marginBottom: 32,
+   marginBottom: rs(24, 32, 40),
    borderLeftWidth: 4,
    borderLeftColor: '#FF9800',
  },
@@ -331,25 +339,25 @@ const styles = StyleSheet.create({
    marginBottom: 8,
  },
  feedbackIcon: {
-   fontSize: 20,
+   fontSize: rs(16, 20, 24),
    marginRight: 8,
  },
  feedbackTitle: {
-   fontSize: 16,
+   fontSize: rs(14, 16, 17),
    fontWeight: '600',
    color: '#856404',
  },
  feedbackMessage: {
-   fontSize: 14,
+   fontSize: rs(12, 14, 15),
    color: '#856404',
-   lineHeight: 20,
+   lineHeight: rs(18, 20, 22),
  },
  timelineContainer: {
    backgroundColor: '#FFFFFF',
-   marginHorizontal: 20,
-   padding: 20,
+   marginHorizontal: rs(16, 20, 24),
+   padding: rs(16, 20, 24),
    borderRadius: 16,
-   marginBottom: 24,
+   marginBottom: rs(18, 24, 28),
  },
  timelineItem: {
    flexDirection: 'row',
@@ -370,7 +378,7 @@ const styles = StyleSheet.create({
    flex: 1,
  },
  timelineTitle: {
-   fontSize: 15,
+   fontSize: rs(13, 15, 16),
    fontWeight: '600',
    color: '#333',
    marginBottom: 4,
@@ -379,7 +387,7 @@ const styles = StyleSheet.create({
    color: '#999',
  },
  timelineDate: {
-   fontSize: 13,
+   fontSize: rs(11, 13, 14),
    color: '#999',
  },
  timelineLine: {
@@ -390,14 +398,14 @@ const styles = StyleSheet.create({
    marginVertical: 4,
  },
  buttonContainer: {
-   padding: 20,
+   padding: rs(16, 20, 24),
    backgroundColor: '#FFFFFF',
    borderTopWidth: 1,
    borderTopColor: '#F0F0F0',
  },
  resubmitButton: {
    backgroundColor: '#166534',
-   paddingVertical: 16,
+   paddingVertical: rs(13, 16, 18),
    borderRadius: 12,
    flexDirection: 'row',
    alignItems: 'center',
@@ -405,23 +413,23 @@ const styles = StyleSheet.create({
  },
  resubmitButtonText: {
    color: '#FFFFFF',
-   fontSize: 16,
+   fontSize: rs(14, 16, 17),
    fontWeight: '600',
    marginRight: 8,
  },
  buttonIcon: {
    color: '#FFFFFF',
-   fontSize: 18,
+   fontSize: rs(16, 18, 20),
  },
  demoContainer: {
    backgroundColor: '#FFFFFF',
-   marginHorizontal: 20,
-   padding: 20,
+   marginHorizontal: rs(16, 20, 24),
+   padding: rs(16, 20, 24),
    borderRadius: 16,
-   marginBottom: 24,
+   marginBottom: rs(18, 24, 28),
  },
  demoTitle: {
-   fontSize: 14,
+   fontSize: rs(12, 14, 15),
    fontWeight: '600',
    color: '#666',
    marginBottom: 12,
@@ -432,7 +440,7 @@ const styles = StyleSheet.create({
  },
  demoButton: {
    flex: 1,
-   paddingVertical: 10,
+   paddingVertical: rs(8, 10, 12),
    borderRadius: 8,
    alignItems: 'center',
    marginHorizontal: 4,
@@ -447,7 +455,7 @@ const styles = StyleSheet.create({
    backgroundColor: '#FFEBEE',
  },
  demoButtonText: {
-   fontSize: 13,
+   fontSize: rs(11, 13, 14),
    fontWeight: '600',
    color: '#333',
  },

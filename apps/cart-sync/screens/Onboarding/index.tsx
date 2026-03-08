@@ -13,6 +13,10 @@ import {
 } from "react-native";
 
 const { width, height } = Dimensions.get("window");
+const isSmallScreen = width < 375;
+const isLargeScreen = width >= 414;
+const rs = (s: number, m: number, l?: number) => isSmallScreen ? s : isLargeScreen ? (l ?? m) : m;
+
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
@@ -430,6 +434,9 @@ const OnboardingScreen = () => {
   );
 };
 
+const circleSize = rs(240, 300, 340);
+const iconContainerSize = rs(110, 140, 160);
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -443,51 +450,51 @@ const styles = StyleSheet.create({
   },
   slideContent: {
     flex: 1,
-    paddingHorizontal: 30,
-    paddingTop: 40,
+    paddingHorizontal: rs(22, 30, 36),
+    paddingTop: rs(32, 40, 48),
   },
   illustrationContainer: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 40,
+    marginBottom: rs(28, 40, 48),
   },
   illustrationCircle: {
-    width: 300,
-    height: 300,
-    borderRadius: 150,
+    width: circleSize,
+    height: circleSize,
+    borderRadius: circleSize / 2,
     justifyContent: "center",
     alignItems: "center",
     position: "relative",
   },
   decorCircle1: {
     position: "absolute",
-    top: 20,
-    left: 20,
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    top: rs(14, 20, 24),
+    left: rs(14, 20, 24),
+    width: rs(48, 60, 70),
+    height: rs(48, 60, 70),
+    borderRadius: rs(24, 30, 35),
   },
   decorCircle2: {
     position: "absolute",
-    bottom: 40,
-    right: 30,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    bottom: rs(28, 40, 48),
+    right: rs(22, 30, 36),
+    width: rs(32, 40, 48),
+    height: rs(32, 40, 48),
+    borderRadius: rs(16, 20, 24),
   },
   decorCircle3: {
     position: "absolute",
-    top: 60,
-    right: 40,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+    top: rs(44, 60, 72),
+    right: rs(28, 40, 48),
+    width: rs(16, 20, 24),
+    height: rs(16, 20, 24),
+    borderRadius: rs(8, 10, 12),
   },
   mainIconContainer: {
-    width: 140,
-    height: 140,
-    borderRadius: 70,
+    width: iconContainerSize,
+    height: iconContainerSize,
+    borderRadius: iconContainerSize / 2,
     backgroundColor: "#FFFFFF",
     justifyContent: "center",
     alignItems: "center",
@@ -499,10 +506,10 @@ const styles = StyleSheet.create({
   },
   floatingCard: {
     position: "absolute",
-    top: 30,
-    right: 60,
+    top: rs(22, 30, 36),
+    right: rs(44, 60, 72),
     backgroundColor: "#FFFFFF",
-    padding: 12,
+    padding: rs(9, 12, 14),
     borderRadius: 12,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 4 },
@@ -511,41 +518,41 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   textContent: {
-    paddingBottom: 120,
+    paddingBottom: rs(100, 120, 140),
   },
   progressContainer: {
     flexDirection: "row",
     justifyContent: "center",
     gap: 8,
-    marginBottom: 32,
+    marginBottom: rs(24, 32, 40),
   },
   progressDot: {
-    height: 8,
-    borderRadius: 4,
+    height: rs(6, 8, 10),
+    borderRadius: rs(3, 4, 5),
   },
   title: {
-    fontSize: 28,
+    fontSize: rs(24, 28, 32),
     fontWeight: "700",
     textAlign: "center",
     color: "#1F2937",
-    marginBottom: 16,
+    marginBottom: rs(12, 16, 20),
     letterSpacing: -0.5,
   },
   description: {
-    fontSize: 16,
+    fontSize: rs(14, 16, 17),
     textAlign: "center",
     color: "#6B7280",
-    lineHeight: 24,
-    paddingHorizontal: 10,
+    lineHeight: rs(21, 24, 26),
+    paddingHorizontal: rs(6, 10, 16),
   },
   bottomNav: {
     position: "absolute",
     bottom: 0,
     left: 0,
     right: 0,
-    paddingHorizontal: 30,
-    paddingBottom: 50,
-    paddingTop: 20,
+    paddingHorizontal: rs(22, 30, 36),
+    paddingBottom: rs(36, 50, 60),
+    paddingTop: rs(16, 20, 24),
   },
   navContainer: {
     flexDirection: "row",
@@ -554,17 +561,17 @@ const styles = StyleSheet.create({
   },
   skipButton: {
     paddingVertical: 12,
-    paddingHorizontal: 20,
+    paddingHorizontal: rs(16, 20, 24),
   },
   skipText: {
-    fontSize: 16,
+    fontSize: rs(14, 16, 17),
     fontWeight: "600",
     color: "#6B7280",
   },
   nextButton: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: rs(48, 56, 64),
+    height: rs(48, 56, 64),
+    borderRadius: rs(24, 28, 32),
     justifyContent: "center",
     alignItems: "center",
     shadowColor: "#000",
@@ -574,7 +581,7 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   getStartedButton: {
-    paddingVertical: 18,
+    paddingVertical: rs(15, 18, 20),
     borderRadius: 30,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 8 },
@@ -585,7 +592,7 @@ const styles = StyleSheet.create({
   getStartedText: {
     color: "#FFFFFF",
     textAlign: "center",
-    fontSize: 18,
+    fontSize: rs(16, 18, 20),
     fontWeight: "600",
     letterSpacing: 0.5,
   },

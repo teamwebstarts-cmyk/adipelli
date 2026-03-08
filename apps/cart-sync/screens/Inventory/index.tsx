@@ -564,11 +564,23 @@ const InventoryManagement = () => {
     }
   }, [store?._id, feedback]);
 
-  // Pull-to-refresh handler
+  // Pull-to-refresh handler: single refetch (avoids duplicate request and timeout)
   const onRefresh = useCallback(() => {
-    inventoryQuery.refetch();
-    fetchInventory(false, true);
-  }, [fetchInventory, inventoryQuery]);
+    setIsRefreshing(true);
+    inventoryQuery
+      .refetch()
+      .then((result) => {
+        if (store?._id && result.data) {
+          prefetchCache.setInventory(store._id, result.data);
+          queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.all });
+        }
+      })
+      .catch((err: any) => {
+        const errorMessage = getUserFriendlyErrorMessage(err);
+        feedback.error(errorMessage || 'Failed to load inventory');
+      })
+      .finally(() => setIsRefreshing(false));
+  }, [inventoryQuery, store?._id, feedback]);
 
   // Refs to prevent multiple simultaneous calls and infinite loops
   const fetchingProductsRef = useRef(false);

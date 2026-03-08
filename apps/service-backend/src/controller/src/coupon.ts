@@ -127,8 +127,8 @@ const add = async (req: Request) => {
   const Product = (req as any).models.product;
   const user = (req as any).user;
 
-  // Only admin can create coupons
-  if (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER) {
+  // Admin / owner / store manager can create coupons (store manager same as owner)
+  if (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER && user.role !== UserRole.STORE_MANAGER) {
     throw new Exception("Only admins can create coupons", Exception.Type.AuthFailed);
   }
 
@@ -200,8 +200,8 @@ const find = async (req: Request) => {
   // Build filter object
   const filter: any = {};
 
-  // Only admin can view all coupons, others can only view active ones
-  if (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER) {
+  // Admin / owner / store manager can view all coupons; others can only view active ones
+  if (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER && user.role !== UserRole.STORE_MANAGER) {
     filter.status = "active";
     // Also check date validity
     const now = new Date();
@@ -239,8 +239,8 @@ const get = async (req: Request) => {
     throw new Exception("Coupon not found", Exception.Type.NotFound);
   }
 
-  // Non-admin users can only view active coupons
-  if (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER) {
+  // Non-privileged users can only view active coupons (admin/owner/store manager see all)
+  if (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER && user.role !== UserRole.STORE_MANAGER) {
     if (coupon.status !== "active") {
       throw new Exception("Coupon not available", Exception.Type.NotFound);
     }
@@ -353,8 +353,8 @@ const update = async (req: Request) => {
   const Product = (req as any).models.product;
   const user = (req as any).user;
 
-  // Only admin can update coupons
-  if (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER) {
+  // Admin / owner / store manager can update coupons (store manager same as owner)
+  if (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER && user.role !== UserRole.STORE_MANAGER) {
     throw new Exception("Only admins can update coupons", Exception.Type.AuthFailed);
   }
 
@@ -445,8 +445,8 @@ const updateStatus = async (req: Request) => {
   const Coupon = (req as any).models.coupon;
   const user = (req as any).user;
 
-  // Only admin can update status
-  if (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER) {
+  // Admin / owner / store manager can update status (store manager same as owner)
+  if (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER && user.role !== UserRole.STORE_MANAGER) {
     throw new Exception("Only admins can update coupon status", Exception.Type.AuthFailed);
   }
 
@@ -491,8 +491,8 @@ const remove = async (req: Request) => {
   const Coupon = (req as any).models.coupon;
   const user = (req as any).user;
 
-  // Only admin can delete coupons
-  if (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER) {
+  // Admin / owner / store manager can delete coupons (store manager same as owner)
+  if (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER && user.role !== UserRole.STORE_MANAGER) {
     throw new Exception("Only admins can delete coupons", Exception.Type.AuthFailed);
   }
 

@@ -203,7 +203,7 @@ const SelfCartSystem = () => {
   // Reset itemsToShow only when search is cleared (empty string)
   useEffect(() => {
     if (searchQuery === '') {
-      setItemsToShow(20);
+      setItemsToShow(500);
       isLoadingMoreRef.current = false;
     }
   }, [searchQuery]);
@@ -212,7 +212,7 @@ const SelfCartSystem = () => {
   const handleClearSearch = useCallback(() => {
     setSearchInputValue('');
     setSearchQuery('');
-    setItemsToShow(20);
+    setItemsToShow(500);
     isLoadingMoreRef.current = false;
     if (searchDebounceTimerRef.current) {
       clearTimeout(searchDebounceTimerRef.current);
@@ -224,8 +224,8 @@ const SelfCartSystem = () => {
   const [filterVisible, setFilterVisible] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedStatus, setSelectedStatus] = useState('All');
-  const [itemsToShow, setItemsToShow] = useState(20); // Show 20 products initially
-  const ITEMS_INCREMENT = 20; // Load 20 more items per batch
+  const [itemsToShow, setItemsToShow] = useState(500); // Show many products initially so store manager sees full catalog
+  const ITEMS_INCREMENT = 100; // Load 100 more items per batch
   const [totalProductsCount, setTotalProductsCount] = useState<number | null>(null);
   const [isLoadingMoreProducts, setIsLoadingMoreProducts] = useState(false);
   const [showCartView, setShowCartView] = useState(false);
@@ -332,7 +332,7 @@ const SelfCartSystem = () => {
       }
       setError(null);
       
-      const limit = loadMore ? ITEMS_INCREMENT : 20; // Load 20 initially, then batches of 20
+      const limit = loadMore ? ITEMS_INCREMENT : 500; // Load 500 initially so all products show (e.g. for store manager), then batches of 100
       // Use ref to track actual loaded count (accounts for duplicates being filtered)
       const skip = loadMore ? loadedProductsCountRef.current : 0;
       
@@ -425,7 +425,7 @@ const SelfCartSystem = () => {
             mappedProducts.map(p => p.category).filter(Boolean)
           )).sort();
           setCategories(uniqueCategories);
-          setItemsToShow(20); // Show first 20 products
+          setItemsToShow(500); // Show first 500 products (full catalog for store manager)
         }
         // If not refresh and already loaded, don't reset products
       }
@@ -530,7 +530,7 @@ const SelfCartSystem = () => {
         setTotalProductsCount(cached.totalCount);
         setCategories(Array.from(new Set(cached.products.map((p: any) => p.category).filter(Boolean))).sort());
         loadedProductsCountRef.current = cached.products.length;
-        setItemsToShow(20);
+        setItemsToShow(500);
       }
 
       const shouldLoad = !hasInitialLoadRef.current && !isFetchingProductsRef.current;
@@ -2907,7 +2907,7 @@ const SelfCartSystem = () => {
           <RefreshControl 
             refreshing={isRefreshing} 
             onRefresh={() => {
-              setItemsToShow(20);
+              setItemsToShow(500);
               setAllProducts([]);
               setTotalProductsCount(null);
               // Reset refs on refresh

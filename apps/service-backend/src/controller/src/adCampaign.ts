@@ -120,7 +120,7 @@ const find = async (req: Request) => {
   console.log("DEBUG: User Role:", user.role);
   console.log("DEBUG: User ID:", user._id);
 
-  if (user.role === UserRole.ADMIN || user.role === UserRole.OWNER) {
+  if (user.role === UserRole.ADMIN || user.role === UserRole.OWNER || user.role === UserRole.STORE_MANAGER) {
     if (creatorId) filter.creatorId = creatorId;
   } else {
     filter.creatorId = user._id;
@@ -151,8 +151,8 @@ const get = async (req: Request) => {
     throw new Exception("Ad campaign not found", Exception.Type.NotFound);
   }
 
-  // Permission Check: Only Admin or Owner can view
-  if (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER) {
+  // Permission Check: Admin / Owner / Store manager can view (store manager same as owner)
+  if (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER && user.role !== UserRole.STORE_MANAGER) {
     const creatorId = (adCampaign.creatorId as any)._id || adCampaign.creatorId;
     if (creatorId.toString() !== user._id.toString()) {
       throw new Exception("You do not have permission to view this campaign", Exception.Type.AuthFailed);
@@ -173,8 +173,8 @@ const update = async (req: Request) => {
     throw new Exception("Ad campaign not found", Exception.Type.NotFound);
   }
 
-  // Permissions: Admin/Owner (UserRole) can update any. Creator can update own.
-  let isPrivileged = user.role === UserRole.ADMIN || user.role === UserRole.OWNER;
+  // Permissions: Admin/Owner/Store manager can update any. Creator can update own. (store manager same as owner)
+  let isPrivileged = user.role === UserRole.ADMIN || user.role === UserRole.OWNER || user.role === UserRole.STORE_MANAGER;
 
   if (!isPrivileged) {
     if (adCampaign.creatorId.toString() !== user._id.toString()) {
@@ -318,8 +318,8 @@ const remove = async (req: Request) => {
     throw new Exception("Ad campaign not found", Exception.Type.NotFound);
   }
 
-  // Permissions: Admin/Owner (UserRole) can delete any. Creator can delete own.
-  let isPrivileged = user.role === UserRole.ADMIN || user.role === UserRole.OWNER;
+  // Permissions: Admin/Owner/Store manager can delete any. Creator can delete own. (store manager same as owner)
+  let isPrivileged = user.role === UserRole.ADMIN || user.role === UserRole.OWNER || user.role === UserRole.STORE_MANAGER;
 
   if (!isPrivileged) {
     if (adCampaign.creatorId.toString() !== user._id.toString()) {
@@ -337,7 +337,7 @@ const approve = async (req: Request) => {
   const AdCampaign = (req as any).models.adCampaign;
   const user = (req as any).user;
 
-  if (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER) {
+  if (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER && user.role !== UserRole.STORE_MANAGER) {
     throw new Exception("Only admins can approve campaigns", Exception.Type.AuthFailed);
   }
 
@@ -383,7 +383,7 @@ const reject = async (req: Request) => {
   const AdCampaign = (req as any).models.adCampaign;
   const user = (req as any).user;
 
-  if (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER) {
+  if (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER && user.role !== UserRole.STORE_MANAGER) {
     throw new Exception("Only admins can reject campaigns", Exception.Type.AuthFailed);
   }
 

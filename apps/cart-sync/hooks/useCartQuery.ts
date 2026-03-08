@@ -18,7 +18,7 @@ export function useCartQuery(storeId: string | undefined, userId: string | undef
   });
 }
 
-export function useCartProductsQuery(storeId: string | undefined, userId: string | undefined, skip = 0, limit = 20) {
+export function useCartProductsQuery(storeId: string | undefined, userId: string | undefined, skip = 0, limit = 500) {
   const enabled = Boolean(storeId && userId);
 
   return useQuery({

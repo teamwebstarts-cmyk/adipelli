@@ -4,7 +4,7 @@ import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { campaignService } from '../../services/campaign';
 import { categoryService } from '../../services/category';
 
-import type { IAdCampaign, IBannerConfig } from '@adipeli/shared-types/src/adCampaign';
+import type { IAdCampaign } from '@adipeli/shared-types/src/adCampaign';
 import { AUDIENCE, type AdCampaignStatus } from '@adipeli/shared-types/src/adCampaign';
 import toast from 'react-hot-toast';
 import styles from './CreateCampaign.module.css';
@@ -17,16 +17,15 @@ import { Card } from '../../components/common/Card';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
 import { SearchableSelect } from '../../components/common/SearchableSelect/SearchableSelect';
-import BannerEditor from '../../components/BannerEditor/BannerEditor';
 import BannerPreview from '../../components/BannerPreview/BannerPreview';
-import { BannerTemplateSelector } from '../../components/BannerTemplateSelector/BannerTemplateSelector';
-import type { BannerTemplate } from '../../components/common/BannerTemplatesConfig';
 import { Loader } from '../../components/Loader/Loader';
+import { ImageUpload } from '../../components/common/ImageUpload/ImageUpload';
+import { uploadService } from '../../services/upload';
 import { X } from 'lucide-react';
 
 import { Country, State, City } from 'country-state-city';
 
-const CAMPAIGN_STEPS = ['Details', 'Targeting', 'Banner Design', 'Preview'];
+const CAMPAIGN_STEPS = ['Details', 'Targeting', 'Banner', 'Preview'];
 
 const CreateCampaign: React.FC = () => {
     const navigate = useNavigate();
@@ -196,22 +195,24 @@ const CreateCampaign: React.FC = () => {
         }
     };
 
-    const handleBannerConfigChange = (newConfig: IBannerConfig) => {
-        setForm(prev => ({ ...prev, bannerConfig: newConfig }));
-    };
-
-    const handleTemplateSelect = (template: BannerTemplate) => {
-        setForm(prev => ({
-            ...prev,
-            bannerConfig: {
-                ...prev.bannerConfig,
-                ...template.config,
-                title: prev.bannerConfig?.title || template.config.title || '',
-                description: prev.bannerConfig?.description || template.config.description || '',
-                alignment: template.config.alignment || 'left'
-            } as IBannerConfig
-        }));
-        toast.success(`Selected ${template.name} template`);
+    const handleBannerImageChange = async (file: File | null, _previewUrl: string | null) => {
+        if (!file) {
+            setForm(prev => ({
+                ...prev,
+                bannerConfig: { ...prev.bannerConfig!, backgroundImage: '' }
+            }));
+            return;
+        }
+        try {
+            const { url } = await uploadService.uploadFile(file);
+            setForm(prev => ({
+                ...prev,
+                bannerConfig: { ...prev.bannerConfig!, backgroundImage: url }
+            }));
+            toast.success('Banner image uploaded');
+        } catch (err) {
+            toast.error('Failed to upload image');
+        }
     };
 
     const handleProductCategoryAdd = (category: string) => {
@@ -351,10 +352,9 @@ const CreateCampaign: React.FC = () => {
             if (!hasProductCats && !hasStoreCats) {
                 newErrors['target.productCategories'] = 'Select at least one Product OR Store Category';
             }
-        } else if (step === 2) { // Banner Design
-            if (!form.bannerConfig?.title?.trim()) {
-                newErrors.title = 'Banner Title is required';
-                toast.error('Banner Title is required');
+        } else if (step === 2) { // Banner
+            if (!form.bannerConfig?.backgroundImage?.trim()) {
+                newErrors.bannerImage = 'Banner image is required';
             }
         }
 
@@ -631,28 +631,36 @@ const CreateCampaign: React.FC = () => {
                         )}
                     </div>
                 );
-            case 2: // Banner Design
+            case 2: // Banner
                 return (
                     <div className={styles.formSection}>
                         <div className={styles.row}>
                             <div className={styles.col}>
-                                <div className={styles.formGroup}>
-                                    <label className={styles.fieldLabel}>Choose a Style</label>
-                                    <BannerTemplateSelector
-                                        onSelect={handleTemplateSelect}
-                                    />
-                                </div>
-                                <div style={{ marginTop: '20px' }}>
-                                    <BannerEditor
-                                        config={form.bannerConfig!}
-                                        onChange={handleBannerConfigChange}
-                                    />
-                                </div>
+                                <label className={styles.fieldLabel}>Banner Image <span style={{ color: 'red' }}>*</span></label>
+                                <ImageUpload
+                                    value={form.bannerConfig?.backgroundImage}
+                                    onChange={handleBannerImageChange}
+                                    error={errors.bannerImage}
+                                />
+                                <p className={styles.fieldHint}>Upload an image to use as your campaign banner. Recommended: 1200×400px or similar aspect ratio.</p>
                             </div>
                         </div>
                         <div className={styles.row}>
                             <div className={styles.col}>
-                                <label className={styles.fieldLabel}>Live Preview</label>
+                                <Input
+                                    label="Click-through link (optional)"
+                                    name="bannerConfig.bannerLink"
+                                    value={(form.bannerConfig as { bannerLink?: string } | undefined)?.bannerLink ?? ''}
+                                    onChange={handleChange}
+                                    placeholder="https://example.com/landing-page"
+                                    fullWidth
+                                />
+                                <p className={styles.fieldHint}>When users click the banner image, they will be taken to this URL. Leave empty if the banner should not be clickable.</p>
+                            </div>
+                        </div>
+                        <div className={styles.row}>
+                            <div className={styles.col}>
+                                <label className={styles.fieldLabel}>Preview</label>
                                 <BannerPreview config={form.bannerConfig} />
                             </div>
                         </div>

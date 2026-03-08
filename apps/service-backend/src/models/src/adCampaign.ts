@@ -50,6 +50,7 @@ const AdCampaignSchema = new Schema<_AdCampaign>(
         buttonColor: { type: String },
         buttonTextColor: { type: String },
         buttonLink: { type: String },
+        bannerLink: { type: String },
         alignment: { type: String, enum: ['left', 'center', 'right'], default: 'left' },
         templateId: { type: String }
       })

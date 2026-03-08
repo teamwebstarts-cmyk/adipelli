@@ -210,7 +210,6 @@ export const styles = StyleSheet.create({
     paddingRight: BANNER_H_MARGIN,
     paddingBottom: 4,
   },
-  adBannerHeight: 208,
   adBannerOuter: {
     width: width - 2 * BANNER_H_MARGIN,
     height: 208,
@@ -237,53 +236,9 @@ export const styles = StyleSheet.create({
     overflow: "hidden",
     position: "relative",
   },
-  // Hardcoded banner carousel (2 slides, proper resolution)
-  hardcodedBannerWrapper: {
-    marginBottom: 20,
-    marginTop: 0,
-  },
-  hardcodedBannerScroll: {
-    marginBottom: 0,
-  },
-  hardcodedBannerContent: {
-    paddingHorizontal: BANNER_H_MARGIN,
-    paddingRight: BANNER_H_MARGIN + 16,
-    paddingBottom: 4,
-    alignItems: "center",
-  },
-  hardcodedBannerCard: {
-    width: width - 2 * BANNER_H_MARGIN,
-    marginRight: 16,
-    height: 180,
-    borderRadius: 20,
-    overflow: "hidden",
-    backgroundColor: "#F1F5F9",
-  },
-  hardcodedBannerImage: {
+  adBannerImageOnly: {
     width: "100%",
     height: "100%",
-    borderRadius: 20,
-    // Scale image up inside same container so it appears larger (overflow cropped)
-    transform: [{ scale: 1.2 }],
-  },
-  hardcodedBannerIndicators: {
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 6,
-    paddingTop: 12,
-    paddingBottom: 4,
-  },
-  hardcodedBannerDot: {
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: "#CBD5E1",
-  },
-  hardcodedBannerDotActive: {
-    width: 22,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: "#166534",
   },
   adContent: {
     flex: 1,

@@ -13,7 +13,6 @@ import {
   StyleSheet,
   Image,
   Linking,
-  Animated,
 } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -530,35 +529,18 @@ const allNewProductsStyles = StyleSheet.create({
   },
 });
 
-const BANNER_IMAGE = require('../../assets/banner-everyday.png');
-const BANNER_SLIDES = 2;
+type BannerItem = { id: string; imageUrl: string; link?: string };
 
-function HardcodedBanner() {
+function DynamicBanner({ banners }: { banners: BannerItem[] }) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
   const bannerWidth = SCREEN_WIDTH - 40;
-  const bannerSpacing = 16;
-  const snapInterval = bannerWidth + bannerSpacing;
-
-  const dotAnims = useRef(
-    Array.from({ length: BANNER_SLIDES }, (_, i) => new Animated.Value(i === 0 ? 1 : 0))
-  ).current;
-
-  useEffect(() => {
-    dotAnims.forEach((anim, i) => {
-      Animated.spring(anim, {
-        toValue: i === currentIndex ? 1 : 0,
-        useNativeDriver: false,
-        tension: 140,
-        friction: 8,
-      }).start();
-    });
-  }, [currentIndex]);
+  const snapInterval = bannerWidth + 16;
 
   const onScroll = (e: any) => {
     const x = e.nativeEvent.contentOffset.x;
     const index = Math.round(x / snapInterval);
-    if (index >= 0 && index < BANNER_SLIDES) setCurrentIndex(index);
+    if (index >= 0 && index < banners.length) setCurrentIndex(index);
   };
 
   const goToSlide = (i: number) => {
@@ -579,41 +561,32 @@ function HardcodedBanner() {
         decelerationRate="fast"
         snapToAlignment="start"
       >
-        {Array.from({ length: BANNER_SLIDES }).map((_, i) => (
-          <View key={i} style={[bannerStyles.card, { width: bannerWidth }]}>
-            <Image
-              source={BANNER_IMAGE}
-              style={bannerStyles.image}
-              resizeMode="contain"
-            />
-          </View>
-        ))}
+        {banners.map((banner) => {
+          const uri = banner.imageUrl.startsWith('http') ? banner.imageUrl : banner.imageUrl;
+          const card = (
+            <View style={[bannerStyles.card, { width: bannerWidth }]}>
+              <Image source={{ uri }} style={[bannerStyles.image, { transform: [] }]} resizeMode="cover" />
+            </View>
+          );
+          if (banner.link) {
+            return (
+              <TouchableOpacity key={banner.id} onPress={() => Linking.openURL(banner.link!).catch(() => {})} activeOpacity={0.9} style={{ width: bannerWidth, marginRight: 16 }}>
+                {card}
+              </TouchableOpacity>
+            );
+          }
+          return <View key={banner.id} style={{ width: bannerWidth, marginRight: 16 }}>{card}</View>;
+        })}
       </ScrollView>
-
-      <View style={bannerStyles.indicators}>
-        {dotAnims.map((anim, i) => (
-          <TouchableOpacity
-            key={i}
-            onPress={() => goToSlide(i)}
-            activeOpacity={0.7}
-            style={{ padding: 6 }}
-          >
-            <Animated.View
-              style={[
-                bannerStyles.dot,
-                {
-                  width: anim.interpolate({ inputRange: [0, 1], outputRange: [7, 22] }),
-                  backgroundColor: anim.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: ['#CBD5E1', '#166534'],
-                  }),
-                  opacity: anim.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }),
-                },
-              ]}
-            />
-          </TouchableOpacity>
-        ))}
-      </View>
+      {banners.length > 1 && (
+        <View style={bannerStyles.indicators}>
+          {banners.map((_, i) => (
+            <TouchableOpacity key={i} onPress={() => goToSlide(i)} activeOpacity={0.7} style={{ padding: 6 }}>
+              <View style={[bannerStyles.dot, { width: i === currentIndex ? 22 : 7, backgroundColor: i === currentIndex ? '#166534' : '#CBD5E1', opacity: i === currentIndex ? 1 : 0.5 }]} />
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
     </View>
   );
 }
@@ -697,8 +670,7 @@ export default function SellerDashboard() {
   const [showAllProductsModal, setShowAllProductsModal] = useState(false);
   const [selectedProductDropdown, setSelectedProductDropdown] = useState<string | null>(null);
   const [isAddingProduct, setIsAddingProduct] = useState(false);
-  // const [activeAdCampaigns, setActiveAdCampaigns] = useState<IAdCampaign[]>([]);
-  // const [isLoadingAdCampaigns, setIsLoadingAdCampaigns] = useState(false);
+  const [adBanners, setAdBanners] = useState<BannerItem[]>([]);
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
 
   // Treat prefetch cache or local state as "has data" so focus from Inventory shows content instantly
@@ -706,9 +678,31 @@ export default function SellerDashboard() {
   // Show skeleton only when we have no data at all and are still loading
   const isInitialDashboardLoading = !hasAnyData && (authLoading || dashboardQuery.isLoading || !dashboardQuery.isFetched);
 
-  // --- Dynamic Ad Campaigns (commented out: using HardcodedBanner below) ---
-  // const extractRegionsFromStore = useCallback((store: IStore | null): string[] => { ... }, []);
-  // const fetchActiveAdCampaigns = useCallback(async (currentStore: IStore | null) => { ... }, [extractRegionsFromStore]);
+  // --- Dynamic Ad Banners (audience: owners; show campaigns with banner image + optional link) ---
+  useEffect(() => {
+    let cancelled = false;
+    const fetchBanners = async () => {
+      try {
+        const campaigns = await adCampaignService.getActive({ audience: 'owners' });
+        const list = Array.isArray(campaigns) ? campaigns : [];
+        const withImage = list.filter((c: IAdCampaign) => (c.bannerConfig as any)?.backgroundImage);
+        const mapped: BannerItem[] = withImage.map((c: IAdCampaign) => {
+          const cfg = c.bannerConfig as { backgroundImage?: string; bannerLink?: string; buttonLink?: string } | undefined;
+          const link = cfg?.bannerLink || cfg?.buttonLink;
+          return {
+            id: (c as any)._id,
+            imageUrl: cfg?.backgroundImage || '',
+            link: typeof link === 'string' && (link.startsWith('http://') || link.startsWith('https://')) ? link : undefined,
+          };
+        });
+        if (!cancelled) setAdBanners(mapped);
+      } catch (e) {
+        if (!cancelled) setAdBanners([]);
+      }
+    };
+    fetchBanners();
+    return () => { cancelled = true; };
+  }, [authStore?._id]);
 
   // Fetch dashboard data. silentRefetch = true: no loading spinners (background refetch on focus).
   const fetchDashboardData = async (isRefresh = false, silentRefetch = false) => {
@@ -898,9 +892,6 @@ export default function SellerDashboard() {
       fetchDashboardData();
       hasLoadedDataRef.current = true;
     });
-    // Ad campaigns commented out — using HardcodedBanner
-    // const storeForAds = authStore || store;
-    // if (storeForAds) fetchActiveAdCampaigns(storeForAds);
   }, [authStore?._id, user?._id, authLoading]);
 
   // On focus (e.g. back from Inventory after quick add): show cache instantly, then refetch in background (no spinner)
@@ -929,9 +920,6 @@ export default function SellerDashboard() {
   const onRefresh = () => {
     dashboardQuery.refetch();
     fetchDashboardData(true);
-    // Ad campaigns commented out — using HardcodedBanner
-    // const storeForAds = authStore || store;
-    // if (storeForAds) fetchActiveAdCampaigns(storeForAds);
   };
 
   // Calculate inventory stats from real data
@@ -2062,8 +2050,8 @@ export default function SellerDashboard() {
           )}
         </View>
 
-        {/* Banner Carousel */}
-        <HardcodedBanner />
+        {/* Banner: only when there are active campaigns; no hardcoded fallback */}
+        {adBanners.length > 0 && <DynamicBanner banners={adBanners} />}
 
         {/* Quick Actions */}
         <View style={styles.section}>

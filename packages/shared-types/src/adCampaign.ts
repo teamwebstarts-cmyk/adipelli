@@ -45,6 +45,8 @@ export interface IBannerConfig {
   buttonColor?: string;
   buttonTextColor?: string;
   buttonLink?: string;
+  /** When set, the entire banner image is clickable and navigates to this URL */
+  bannerLink?: string;
   alignment: 'left' | 'center' | 'right';
   templateId?: string; // If based on a saved template
 }

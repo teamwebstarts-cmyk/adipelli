@@ -1,4 +1,5 @@
 import express, { Request, Response } from "express";
+import { Types } from "mongoose";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
 import { ICart, CartItemStatus } from "@adipeli/shared-types/src/cart";
@@ -177,6 +178,7 @@ const find = async (req: Request) => {
   if (storeId) filter.storeId = storeId;
   if (name) filter.name = { $regex: new RegExp(name as string, 'i') };
 
+  // No limit on cart items or populate - return full carts so store manager sees all products
   const carts = await Cart.find(filter)
     .populate('ownerId', 'name email phone')
     .populate('storeId', 'name ownerId verified')
@@ -205,7 +207,8 @@ const get = async (req: Request) => {
   return await signCartProductImages(cart);
 };
 
-// Get cart by storeId and ownerId (convenience method - similar to inventory getByStore)
+// Get cart by storeId and ownerId (convenience method - similar to inventory getByStore).
+// Returns the full cart with ALL items (no limit on items or populate) so store manager and clients see complete cart.
 const getByStoreAndOwner = async (req: Request) => {
   const { storeId, ownerId } = req.params;
   const Cart = (req as any).models.cart;
@@ -213,7 +216,7 @@ const getByStoreAndOwner = async (req: Request) => {
   const cart = await Cart.findOne({ storeId, ownerId })
     .populate('ownerId', 'name email phone')
     .populate('storeId', 'name ownerId verified')
-    .populate('items.productId', 'name productId price brand category description barcode variants images');
+    .populate('items.productId', 'name productId price brand category description barcode variants images'); // no limit - all items
 
   if (!cart) {
     // Return empty cart structure if not found (similar to inventory)
@@ -319,7 +322,6 @@ const updateItem = async (req: Request) => {
     throw new Exception("Cart not found", Exception.Type.NotFound);
   }
 
-  // Find the item in cart (compare as strings for reliability)
   const productIdStr = String(productId);
   const itemIndex = cart.items.findIndex(
     (item: any) => String(item.productId && item.productId.toString()) === productIdStr
@@ -329,37 +331,43 @@ const updateItem = async (req: Request) => {
     throw new Exception("Item not found in cart", Exception.Type.NotFound);
   }
 
-  // Update item fields
+  // Build atomic update: use $set with arrayFilters so we don't rely on document version (avoids conflicts when save history runs many updates in parallel).
+  const now = new Date();
+  const updates: Record<string, unknown> = { "items.$[elem].updatedAt": now };
   if (qty !== undefined) {
     if (qty <= 0) {
-      // When only updating status (e.g. PENDING/FORGOTTEN for retry), allow keeping item with qty 1
       if (status !== undefined) {
-        cart.items[itemIndex].qty = 1;
+        updates["items.$[elem].qty"] = 1;
       } else {
         throw new Exception("Quantity must be greater than 0", Exception.Type.InvalidParam);
       }
     } else {
-      cart.items[itemIndex].qty = qty;
+      updates["items.$[elem].qty"] = qty;
     }
   }
   if (status !== undefined) {
     if (!Object.values(CartItemStatus).includes(status)) {
       throw new Exception("Invalid status", Exception.Type.InvalidParam);
     }
-    cart.items[itemIndex].status = status;
+    updates["items.$[elem].status"] = status;
   }
 
-  cart.items[itemIndex].updatedAt = new Date();
+  const productIdObj = new Types.ObjectId(productIdStr);
+  const updatedCart = await Cart.findOneAndUpdate(
+    { _id: id },
+    { $set: updates },
+    { arrayFilters: [{ "elem.productId": productIdObj }], new: true }
+  );
 
-  await cart.save();
-  
-  // Populate for response
-  await cart.populate('ownerId', 'name email phone');
-  await cart.populate('storeId', 'name ownerId verified');
-  await cart.populate('items.productId', 'name productId price brand category description barcode variants images');
-  
-  // Sign product images before returning
-  return await signCartProductImages(cart);
+  if (!updatedCart) {
+    throw new Exception("Cart not found", Exception.Type.NotFound);
+  }
+
+  await updatedCart.populate('ownerId', 'name email phone');
+  await updatedCart.populate('storeId', 'name ownerId verified');
+  await updatedCart.populate('items.productId', 'name productId price brand category description barcode variants images');
+
+  return await signCartProductImages(updatedCart);
 };
 
 const removeItem = async (req: Request) => {
@@ -377,7 +385,6 @@ const removeItem = async (req: Request) => {
       throw new Exception("Cart not found", Exception.Type.NotFound);
     }
 
-    // Find the item in cart (compare as strings for reliability)
     const productIdStr = String(productId);
     const itemIndex = cart.items.findIndex(
       (item: any) => String(item.productId && item.productId.toString()) === productIdStr
@@ -387,18 +394,24 @@ const removeItem = async (req: Request) => {
       throw new Exception("Item not found in cart", Exception.Type.NotFound);
     }
 
-    // Remove item from cart
-    cart.items.splice(itemIndex, 1);
+    // Atomic update: $pull removes the item without read-modify-write, avoiding version conflicts when multiple updates run in parallel (e.g. save history).
+    const productIdObj = new Types.ObjectId(productIdStr);
+    const updatedCart = await Cart.findOneAndUpdate(
+      { _id: id },
+      { $pull: { items: { productId: productIdObj } } },
+      { new: true }
+    );
 
-    await cart.save();
+    if (!updatedCart) {
+      throw new Exception("Cart not found", Exception.Type.NotFound);
+    }
 
     // Populate for response
-    await cart.populate('ownerId', 'name email phone');
-    await cart.populate('storeId', 'name ownerId verified');
-    await cart.populate('items.productId', 'name productId price brand category description barcode variants images');
+    await updatedCart.populate('ownerId', 'name email phone');
+    await updatedCart.populate('storeId', 'name ownerId verified');
+    await updatedCart.populate('items.productId', 'name productId price brand category description barcode variants images');
 
-    // Sign product images before returning
-    return await signCartProductImages(cart);
+    return await signCartProductImages(updatedCart);
   } catch (err: any) {
     if (err instanceof Exception) throw err;
     console.error("[Cart] removeItem unexpected error:", err);
@@ -410,21 +423,21 @@ const clearItems = async (req: Request) => {
   const { id } = req.params;
   const Cart = (req as any).models.cart;
 
-  const cart = await Cart.findById(id);
-  if (!cart) {
+  const updatedCart = await Cart.findByIdAndUpdate(
+    id,
+    { $set: { items: [] } },
+    { new: true }
+  );
+
+  if (!updatedCart) {
     throw new Exception("Cart not found", Exception.Type.NotFound);
   }
 
-  cart.items = [];
-  await cart.save();
-  
-  // Populate for response
-  await cart.populate('ownerId', 'name email phone');
-  await cart.populate('storeId', 'name ownerId verified');
-  await cart.populate('items.productId', 'name productId price brand category description barcode variants images');
+  await updatedCart.populate('ownerId', 'name email phone');
+  await updatedCart.populate('storeId', 'name ownerId verified');
+  await updatedCart.populate('items.productId', 'name productId price brand category description barcode variants images');
 
-  // Sign product images before returning
-  return await signCartProductImages(cart);
+  return await signCartProductImages(updatedCart);
 };
 
 const remove = async (req: Request) => {

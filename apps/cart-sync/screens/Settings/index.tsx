@@ -1029,12 +1029,10 @@ const SettingsScreen = () => {
               <View style={styles.avatar}>
                 <User size={isSmallScreen ? 28 : 32} color="#FFFFFF" strokeWidth={2} />
               </View>
-              {/* Only show verified badge for non-store-manager users */}
-              {user?.role !== UserRole.STORE_MANAGER && (
-                <View style={styles.onlineBadge}>
-                  <Check size={isSmallScreen ? 8 : 10} color="#FFFFFF" strokeWidth={3} />
-                </View>
-              )}
+              {/* Verified badge - same for owner and store manager */}
+              <View style={styles.onlineBadge}>
+                <Check size={isSmallScreen ? 8 : 10} color="#FFFFFF" strokeWidth={3} />
+              </View>
             </View>
             <View style={styles.profileInfo}>
               <Text style={styles.profileName} numberOfLines={1}>

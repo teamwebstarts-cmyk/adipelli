@@ -1976,7 +1976,7 @@ const StoreSetupWizard = () => {
         </View>
       </View>
 
-      {/* Store Managers Section - Owner only; restricted from store managers */}
+      {/* Store Managers Section - Owner only; hidden from store managers */}
       {user?.role !== UserRole.STORE_MANAGER && (
         <View style={styles.managersCard}>
           <View style={styles.managersHeader}>

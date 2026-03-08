@@ -60,7 +60,7 @@ import { formatDuration } from "../../utils/formatters";
 import { filterCategoriesForUser, filterStationsForUser } from "../../services/ageRestriction";
 import { ICategory } from "@adipeli/shared-types/src/category";
 import { StationSuggestion } from "../../services/search";
-import { Image } from "react-native";
+import { Image, type ImageStyle } from "react-native";
 import { resolveImageUrl } from "../../services/utils";
 
 // Enable LayoutAnimation on Android
@@ -108,98 +108,6 @@ function AdMobBannerSlot() {
     <View style={styles.adMobWrapper}>
       <Text style={styles.adMobLabel}>Sponsored</Text>
       {AdContent}
-    </View>
-  );
-}
-
-// Banner image – Everyday Essentials (local asset)
-const HARDCODED_BANNER_IMAGE = require("../../assets/banner-everyday.png");
-const HARDCODED_BANNER_SLIDES = 2;
-
-function HardcodedBanner() {
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const scrollRef = useRef<ScrollView>(null);
-  const bannerWidth = width - 40;
-  const bannerSpacing = 16;
-  const snapInterval = bannerWidth + bannerSpacing;
-
-  // Animated values for smooth pill-dot transitions
-  const dotAnims = useRef(
-    Array.from({ length: HARDCODED_BANNER_SLIDES }, (_, i) => new Animated.Value(i === 0 ? 1 : 0))
-  ).current;
-
-  useEffect(() => {
-    dotAnims.forEach((anim, i) => {
-      Animated.spring(anim, {
-        toValue: i === currentIndex ? 1 : 0,
-        useNativeDriver: false,
-        tension: 140,
-        friction: 8,
-      }).start();
-    });
-  }, [currentIndex]);
-
-  const onScroll = (e: any) => {
-    const x = e.nativeEvent.contentOffset.x;
-    const index = Math.round(x / snapInterval);
-    if (index >= 0 && index < HARDCODED_BANNER_SLIDES) setCurrentIndex(index);
-  };
-
-  const goToSlide = (i: number) => {
-    scrollRef.current?.scrollTo({ x: i * snapInterval, animated: true });
-    setCurrentIndex(i);
-  };
-
-  return (
-    <View style={styles.hardcodedBannerWrapper}>
-      <ScrollView
-        ref={scrollRef}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.hardcodedBannerScroll}
-        contentContainerStyle={styles.hardcodedBannerContent}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
-        snapToInterval={snapInterval}
-        decelerationRate="fast"
-        snapToAlignment="start"
-      >
-        {Array.from({ length: HARDCODED_BANNER_SLIDES }).map((_, i) => (
-          <View key={i} style={styles.hardcodedBannerCard}>
-            <Image
-              source={HARDCODED_BANNER_IMAGE}
-              style={styles.hardcodedBannerImage}
-              resizeMode="contain"
-            />
-          </View>
-        ))}
-      </ScrollView>
-
-      {/* Animated pill dots */}
-      <View style={styles.hardcodedBannerIndicators}>
-        {dotAnims.map((anim, i) => (
-          <TouchableOpacity
-            key={i}
-            onPress={() => goToSlide(i)}
-            activeOpacity={0.7}
-            style={{ padding: 6 }}
-          >
-            <Animated.View
-              style={[
-                styles.hardcodedBannerDot,
-                {
-                  width: anim.interpolate({ inputRange: [0, 1], outputRange: [7, 22] }),
-                  backgroundColor: anim.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: ["#CBD5E1", "#166534"],
-                  }),
-                  opacity: anim.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }),
-                },
-              ]}
-            />
-          </TouchableOpacity>
-        ))}
-      </View>
     </View>
   );
 }
@@ -566,56 +474,63 @@ export default function CustomerHomeScreen() {
     };
   }, [navigation]);
 
-  // --- Dynamic Ad Banners (commented out: using hardcoded banner below) ---
-  // useEffect(() => {
-  //   const fetchBanners = async () => {
-  //     try {
-  //       const raw = await adCampaignService.getActive({ audience: "customers" });
-  //       const campaigns = Array.isArray(raw) ? raw : (raw as any)?.data ?? [];
-  //       if (!campaigns.length) {
-  //         setAdBanners([]);
-  //         return;
-  //       }
-  //       const current = locationService.getCurrentLocation();
-  //       const address = current?.address || locationName;
-  //       const hasLocation = address && address !== "Select Location" && address !== "Unknown Address";
-  //       const locationTokens = hasLocation
-  //         ? address.split(",").map((s: string) => s.trim()).filter(Boolean)
-  //         : [];
-  //       const matchingCampaigns = campaigns.filter((c: any) => {
-  //         const campaignRegions = c.target?.regions || [];
-  //         const regionsHasAll = campaignRegions.some((reg: string) =>
-  //           typeof reg === "string" && reg.toUpperCase() === "ALL"
-  //         );
-  //         if (campaignRegions.length === 0 || regionsHasAll) return true;
-  //         if (!hasLocation || locationTokens.length === 0) return false;
-  //         return campaignRegions.some((reg: string) => {
-  //           if (typeof reg !== "string") return false;
-  //           const regLower = reg.toLowerCase();
-  //           return locationTokens.some((token: string) => {
-  //             const t = token.toLowerCase();
-  //             return regLower === t || regLower.includes(t) || t.includes(regLower);
-  //           });
-  //         });
-  //       });
-  //       const mapped = matchingCampaigns.map((c: any) => ({
-  //         id: c._id,
-  //         title: c.bannerConfig?.title || c.name,
-  //         description: c.bannerConfig?.description || "",
-  //         subDescription: c.bannerConfig?.longDescription || "",
-  //         color: c.bannerConfig?.backgroundColor || "#dcfce7",
-  //         textColor: c.bannerConfig?.titleColor || "#5B21B6",
-  //         accentColor: c.bannerConfig?.buttonColor || "#ea580c",
-  //         config: c.bannerConfig,
-  //       }));
-  //       setAdBanners(mapped);
-  //     } catch (e) {
-  //       console.warn("Failed to fetch ad banners", e);
-  //       setAdBanners([]);
-  //     }
-  //   };
-  //   fetchBanners();
-  // }, [coordinates?.lat, coordinates?.lng, locationName]);
+  // --- Dynamic Ad Banners (from API; image + optional click-through link) ---
+  useEffect(() => {
+    const fetchBanners = async () => {
+      try {
+        const raw = await adCampaignService.getActive({ audience: "customers" });
+        const campaigns = Array.isArray(raw) ? raw : (raw as any)?.data ?? [];
+        if (!campaigns.length) {
+          setAdBanners([]);
+          return;
+        }
+        const current = locationService.getCurrentLocation();
+        const address = current?.address || locationName;
+        const hasLocation = address && address !== "Select Location" && address !== "Unknown Address";
+        const locationTokens = hasLocation
+          ? address.split(",").map((s: string) => s.trim()).filter(Boolean)
+          : [];
+        const matchingCampaigns = campaigns.filter((c: any) => {
+          const campaignRegions = c.target?.regions || [];
+          const regionsHasAll = campaignRegions.some((reg: string) =>
+            typeof reg === "string" && reg.toUpperCase() === "ALL"
+          );
+          if (campaignRegions.length === 0 || regionsHasAll) return true;
+          if (!hasLocation || locationTokens.length === 0) return false;
+          return campaignRegions.some((reg: string) => {
+            if (typeof reg !== "string") return false;
+            const regLower = reg.toLowerCase();
+            return locationTokens.some((token: string) => {
+              const t = token.toLowerCase();
+              return regLower === t || regLower.includes(t) || t.includes(regLower);
+            });
+          });
+        });
+        // Only show campaigns with a banner image (new format: upload image + optional link)
+        const withImage = matchingCampaigns.filter((c: any) => c.bannerConfig?.backgroundImage);
+        const mapped = withImage.map((c: any) => {
+          const cfg = c.bannerConfig || {};
+          const link = (cfg as { bannerLink?: string }).bannerLink || cfg.buttonLink;
+          return {
+            id: c._id,
+            imageUrl: cfg.backgroundImage,
+            link: typeof link === "string" && (link.startsWith("http://") || link.startsWith("https://")) ? link : undefined,
+            title: cfg.title || c.name,
+            description: cfg.description || "",
+            color: cfg.backgroundColor || "#dcfce7",
+            textColor: cfg.titleColor || "#5B21B6",
+            accentColor: cfg.buttonColor || "#ea580c",
+            config: cfg,
+          };
+        });
+        setAdBanners(mapped);
+      } catch (e) {
+        console.warn("Failed to fetch ad banners", e);
+        setAdBanners([]);
+      }
+    };
+    fetchBanners();
+  }, [coordinates?.lat, coordinates?.lng, locationName]);
 
   // --- 2. Initial Location logic (Fallback if no saved location) ---
   // --- 2. Initial Location logic (Priority: Last Selected -> Last Known -> Current) ---
@@ -872,72 +787,61 @@ export default function CustomerHomeScreen() {
           decelerationRate="fast"
         >
           {adBanners.map((banner) => {
-            const gradientEnd = darkenHex(banner.color, 0.14);
-            return (
-              <View key={banner.id} style={styles.adBannerOuter}>
-                <LinearGradient
-                  colors={[banner.color, gradientEnd]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.adBanner}
-                >
-                  <View style={styles.adContent}>
-                    <View style={styles.adTextContainer}>
-                      <Text
-                        style={[styles.adTitle, { color: banner.textColor }]}
-                        numberOfLines={2}
-                        ellipsizeMode="tail"
+            const imageUrl = banner.imageUrl ? (banner.imageUrl.startsWith("http") ? banner.imageUrl : resolveImageUrl(banner.imageUrl) || banner.imageUrl) : null;
+            const cardContent = (
+              <View style={[styles.adBannerOuter, { width: bannerWidth }]}>
+                {imageUrl ? (
+                  <Image
+                    source={{ uri: imageUrl }}
+                    style={[styles.adBanner as ImageStyle, styles.adBannerImageOnly as ImageStyle]}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  (() => {
+                    const gradientEnd = darkenHex(banner.color, 0.14);
+                    return (
+                      <LinearGradient
+                        colors={[banner.color, gradientEnd]}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 1 }}
+                        style={styles.adBanner}
                       >
-                        {banner.title}
-                      </Text>
-                      {banner.description ? (
-                        <Text
-                          style={[styles.adDescription, { color: banner.textColor }]}
-                          numberOfLines={2}
-                          ellipsizeMode="tail"
-                        >
-                          {banner.description}
-                        </Text>
-                      ) : null}
-                    </View>
-
-                    <TouchableOpacity
-                      style={[styles.adButton, { backgroundColor: banner.accentColor }]}
-                      activeOpacity={0.88}
-                      onPress={() => {
-                        const url = banner.config?.buttonLink;
-                        if (url && typeof url === "string" && (url.startsWith("http://") || url.startsWith("https://"))) {
-                          Linking.openURL(url).catch(() => {});
-                        }
-                      }}
-                    >
-                      <View style={styles.adButtonTextWrap}>
-                        <Text
-                          style={[
-                            styles.adButtonText,
-                            { color: getButtonLabelColor(banner.accentColor, banner.config?.buttonTextColor) },
-                          ]}
-                        >
-                          {banner.config?.buttonText ?? "Shop Now"}
-                        </Text>
-                      </View>
-                      <ArrowRight
-                        size={16}
-                        color={getButtonLabelColor(banner.accentColor, banner.config?.buttonTextColor)}
-                      />
-                    </TouchableOpacity>
-                  </View>
-
-                  {/* Decorative glass orbs */}
-                  <View style={styles.adDecoration} pointerEvents="none">
-                    <View style={[styles.glassCircleSmall, { backgroundColor: banner.accentColor }]} />
-                    <View style={[styles.glassCircleLarge, { backgroundColor: banner.accentColor }]} />
-                    <View style={[styles.glassCircleAccent, { backgroundColor: banner.textColor }]} />
-                    <View style={[styles.glassCircleTiny, { backgroundColor: banner.textColor }]} />
-                  </View>
-                </LinearGradient>
+                        <View style={styles.adContent}>
+                          <View style={styles.adTextContainer}>
+                            <Text style={[styles.adTitle, { color: banner.textColor }]} numberOfLines={2} ellipsizeMode="tail">{banner.title}</Text>
+                            {banner.description ? <Text style={[styles.adDescription, { color: banner.textColor }]} numberOfLines={2} ellipsizeMode="tail">{banner.description}</Text> : null}
+                          </View>
+                          <TouchableOpacity
+                            style={[styles.adButton, { backgroundColor: banner.accentColor }]}
+                            activeOpacity={0.88}
+                            onPress={() => { const url = banner.config?.buttonLink; if (url && typeof url === "string" && (url.startsWith("http://") || url.startsWith("https://"))) Linking.openURL(url).catch(() => {}); }}
+                          >
+                            <View style={styles.adButtonTextWrap}>
+                              <Text style={[styles.adButtonText, { color: getButtonLabelColor(banner.accentColor, banner.config?.buttonTextColor) }]}>{banner.config?.buttonText ?? "Shop Now"}</Text>
+                            </View>
+                            <ArrowRight size={16} color={getButtonLabelColor(banner.accentColor, banner.config?.buttonTextColor)} />
+                          </TouchableOpacity>
+                        </View>
+                        <View style={styles.adDecoration} pointerEvents="none">
+                          <View style={[styles.glassCircleSmall, { backgroundColor: banner.accentColor }]} />
+                          <View style={[styles.glassCircleLarge, { backgroundColor: banner.accentColor }]} />
+                          <View style={[styles.glassCircleAccent, { backgroundColor: banner.textColor }]} />
+                          <View style={[styles.glassCircleTiny, { backgroundColor: banner.textColor }]} />
+                        </View>
+                      </LinearGradient>
+                    );
+                  })()
+                )}
               </View>
             );
+            if (banner.link) {
+              return (
+                <TouchableOpacity key={banner.id} activeOpacity={0.9} onPress={() => Linking.openURL(banner.link).catch(() => {})} style={{ width: bannerWidth, marginRight: 16 }}>
+                  {cardContent}
+                </TouchableOpacity>
+              );
+            }
+            return <View key={banner.id} style={{ width: bannerWidth, marginRight: 16 }}>{cardContent}</View>;
           })}
         </ScrollView>
 
@@ -1509,8 +1413,8 @@ export default function CustomerHomeScreen() {
           />
         }
       >
-        {/* Hardcoded banner carousel (2 slides, proper resolution) */}
-        <HardcodedBanner />
+        {/* Dynamic ad banners from API (image + optional link); show nothing if none */}
+        {adBanners.length > 0 && <AdBanner />}
 
         {/* Nearby Stores Section */}
         <View style={styles.stationsGrid}>
@@ -1617,7 +1521,7 @@ export default function CustomerHomeScreen() {
               : displayedStations;
 
             if (filteredStations.length > 0) {
-              return filteredStations.map((station) => (
+              return (filteredStations as StationSuggestion[]).map((station) => (
                 <StationCard key={station.id} station={station} navigation={navigation} onRefreshStations={() => fetchStationsRef.current?.()} />
               ));
             } else if (displayedStations.length > 0) {

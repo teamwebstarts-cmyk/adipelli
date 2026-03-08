@@ -94,8 +94,8 @@ const add = async (req: Request) => {
 
   // Products require admin approval unless created by admin
   const user = (req as any).user;
-  const isAdmin = user && (user.role === UserRole.ADMIN || user.role === UserRole.OWNER);
-  const isVerified = isAdmin ? true : false; // Auto-approve only for admins, others need approval
+  const isAdmin = user && (user.role === UserRole.ADMIN || user.role === UserRole.OWNER || user.role === UserRole.STORE_MANAGER);
+  const isVerified = isAdmin ? true : false; // Auto-approve only for admins/owner/store manager, others need approval
 
   // Set tag: "new" for admin-created products, "old" for others (will be set to "new" on approval)
   const productTag: "new" | "old" = isAdmin ? "new" : "old";
@@ -172,9 +172,9 @@ const find = async (req: Request) => {
   const Product = (req as any).models.product;
   const { productId, name, category, brand, isCoreCatalog, minPrice, maxPrice, search, includeUnverified, tag, limit, skip } = req.query;
 
-  // Check if user is admin
+  // Check if user is admin / owner / store manager (store manager same as owner)
   const user = (req as any).user;
-  const isAdmin = user && (user.role === UserRole.ADMIN || user.role === UserRole.OWNER);
+  const isAdmin = user && (user.role === UserRole.ADMIN || user.role === UserRole.OWNER || user.role === UserRole.STORE_MANAGER);
 
   // Build filter object
   const filter: any = {};
@@ -349,8 +349,8 @@ const verify = async (req: Request) => {
   const Product = (req as any).models.product;
   const user = (req as any).user;
 
-  // Check if user is admin
-  if (!user || (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER)) {
+  // Check if user is admin / owner / store manager (store manager same as owner)
+  if (!user || (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER && user.role !== UserRole.STORE_MANAGER)) {
     throw new Exception("Only admins can verify products", Exception.Type.AuthFailed);
   }
 
@@ -396,8 +396,8 @@ const findPending = async (req: Request) => {
   const user = (req as any).user;
   const search = (req.query.search as string)?.trim();
 
-  // Check if user is admin
-  if (!user || (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER)) {
+  // Check if user is admin / owner / store manager (store manager same as owner)
+  if (!user || (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER && user.role !== UserRole.STORE_MANAGER)) {
     throw new Exception("Only admins can view pending products", Exception.Type.AuthFailed);
   }
 
@@ -425,8 +425,8 @@ const bulkUpdateStatus = async (req: Request) => {
   const Product = (req as any).models.product;
   const user = (req as any).user;
 
-  // Check if user is admin
-  if (!user || (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER)) {
+  // Check if user is admin / owner / store manager (store manager same as owner)
+  if (!user || (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER && user.role !== UserRole.STORE_MANAGER)) {
     throw new Exception("Only admins can update product status", Exception.Type.AuthFailed);
   }
 
@@ -487,8 +487,8 @@ const bulkAdd = async (req: Request) => {
       upc: upcVal,
       currency: p.currency || "INR",
       images: [], // Images are excluded from bulk upload
-      isVerified: user && (user.role === UserRole.ADMIN || user.role === UserRole.OWNER) ? true : false, // Auto-verify only for admins
-      tag: user && (user.role === UserRole.ADMIN || user.role === UserRole.OWNER) ? "new" : "old",
+      isVerified: user && (user.role === UserRole.ADMIN || user.role === UserRole.OWNER || user.role === UserRole.STORE_MANAGER) ? true : false, // Auto-verify for admins/owner/store manager
+      tag: user && (user.role === UserRole.ADMIN || user.role === UserRole.OWNER || user.role === UserRole.STORE_MANAGER) ? "new" : "old",
       meta: {
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -511,9 +511,9 @@ const count = async (req: Request) => {
   const Product = (req as any).models.product;
   const { productId, name, category, brand, isCoreCatalog, minPrice, maxPrice, search, includeUnverified, tag } = req.query;
 
-  // Check if user is admin
+  // Check if user is admin / owner / store manager (store manager same as owner)
   const user = (req as any).user;
-  const isAdmin = user && (user.role === UserRole.ADMIN || user.role === UserRole.OWNER);
+  const isAdmin = user && (user.role === UserRole.ADMIN || user.role === UserRole.OWNER || user.role === UserRole.STORE_MANAGER);
 
   // Build filter object (same as find)
   const filter: any = {};
@@ -551,7 +551,7 @@ const count = async (req: Request) => {
 const getCategoryCounts = async (req: Request) => {
   const Product = (req as any).models.product;
   const user = (req as any).user;
-  const isAdmin = user && (user.role === UserRole.ADMIN || user.role === UserRole.OWNER);
+  const isAdmin = user && (user.role === UserRole.ADMIN || user.role === UserRole.OWNER || user.role === UserRole.STORE_MANAGER);
   const match: any = {};
   if (!isAdmin) match.isVerified = true;
   const pipeline: any[] = [];

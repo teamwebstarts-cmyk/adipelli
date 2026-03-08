@@ -9,6 +9,12 @@
     border: 1px solid #e5e7eb;
 }
 
+.bannerLink {
+    display: block;
+    text-decoration: none;
+    color: inherit;
+}
+
 .bannerContainer {
     position: relative;
     width: 100%;

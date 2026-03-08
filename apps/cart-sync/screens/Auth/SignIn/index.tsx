@@ -23,6 +23,7 @@ import { styles } from "../styles"
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
 import { authService, session, userService, pushNotificationService } from "../../../services";
+import CartSyncLogo from "../../../components/CartSyncLogo";
 import { AuthType, UserRole } from "@adipeli/shared-types/src/user";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFeedback } from "../../../components/FeedbackSystem";
@@ -664,14 +665,8 @@ const SignIn = () => {
           >
             <StaticDecoration />
             <View style={styles.headerContent}>
-              <View style={styles.logoCircle}>
-                <View style={styles.logoInner}>
-                  <Image 
-                    source={require("../../../assets/cart-sync.png")} 
-                    style={{ width: 120, height: 120 }} 
-                    resizeMode="contain"
-                  />
-                </View>
+              <View style={styles.logoMark}>
+                <CartSyncLogo iconSize={56} titleSize={48} tagSize={13} />
               </View>
               <Text style={styles.headerTitle}>Welcome Back!</Text>
               <Text style={styles.headerSubtitle}>Sign in to your account</Text>

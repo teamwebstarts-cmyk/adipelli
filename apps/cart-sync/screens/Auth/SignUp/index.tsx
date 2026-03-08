@@ -20,6 +20,7 @@ import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
 import { userService, authService, session, pushNotificationService } from "../../../services";
+import CartSyncLogo from "../../../components/CartSyncLogo";
 import {styles} from "../styles"
 import { UserRole, AuthType } from "@adipeli/shared-types/src/user";
 import { useFeedback } from "../../../components/FeedbackSystem";
@@ -530,14 +531,14 @@ const SignUp = () => {
             style={styles.gradientHeader}
           >
             <StaticDecoration />
-            <View style={styles.headerContent}>
-              <TouchableOpacity
-                onPress={() => step === 'otp' ? setStep('form') : navigation.goBack()}
-                style={[styles.logoCircle, { width: 50, height: 50, borderRadius: 25, marginBottom: 10, backgroundColor: 'rgba(255,255,255,0.2)' }]}
-              >
-                <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
-              </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => step === 'otp' ? setStep('form') : navigation.goBack()}
+              style={styles.backButtonHeader}
+            >
+              <Ionicons name="arrow-back" size={22} color="#166534" />
+            </TouchableOpacity>
 
+            <View style={styles.headerContent}>
               {step === 'otp' ? (
                 <>
                   <Animated.View
@@ -573,6 +574,9 @@ const SignUp = () => {
                 </>
               ) : (
                 <>
+                  <View style={styles.logoMark}>
+                    <CartSyncLogo iconSize={56} titleSize={48} tagSize={13} />
+                  </View>
                   <Text style={styles.headerTitle}>Create Account</Text>
                   <Text style={styles.headerSubtitle}>Join us today</Text>
                 </>

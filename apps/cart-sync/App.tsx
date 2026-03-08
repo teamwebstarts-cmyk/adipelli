@@ -91,7 +91,7 @@ if (typeof globalThis !== 'undefined' || (typeof global !== 'undefined')) {
   };
 }
 
-const SPLASH_MIN_DURATION = 2500;
+const SPLASH_MIN_DURATION = 4000;
 
 function AppContent() {
   const { isLoggedIn, isCheckingSession } = useSession();

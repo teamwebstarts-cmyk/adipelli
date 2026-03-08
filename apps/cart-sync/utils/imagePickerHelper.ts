@@ -96,85 +96,36 @@ export const pickImage = async (): Promise<PickedFile | null> => {
  * and "Take photo" — no document option.
  */
 export const pickPhotoForStore = async (): Promise<PickedFile | null> => {
-  return new Promise((resolve) => {
-    Alert.alert(
-      'Upload Photo',
-      'Choose an option',
-      [
-        {
-          text: 'Upload from gallery',
-          onPress: async () => {
-            try {
-              const result = await DocumentPicker.getDocumentAsync({
-                type: 'image/*',
-                copyToCacheDirectory: true,
-                multiple: false,
-              });
+  try {
+    const result = await DocumentPicker.getDocumentAsync({
+      type: 'image/*',
+      copyToCacheDirectory: true,
+      multiple: false,
+    });
 
-              if (result.canceled || !result.assets || result.assets.length === 0) {
-                resolve(null);
-                return;
-              }
+    if (result.canceled || !result.assets || result.assets.length === 0) {
+      return null;
+    }
 
-              const asset = result.assets[0];
-              if (!asset.uri || !asset.name) {
-                resolve(null);
-                return;
-              }
+    const asset = result.assets[0];
+    if (!asset.uri || !asset.name) {
+      return null;
+    }
 
-              resolve({
-                uri: asset.uri,
-                name: asset.name,
-                type: asset.mimeType || 'image/jpeg',
-                size: asset.size,
-              });
-            } catch (error: any) {
-              console.error('Document picker (gallery) error:', error);
-              if (error?.code !== 'DOCUMENT_PICKER_CANCELED') {
-                Alert.alert('Error', error?.message || 'Failed to pick photo');
-              }
-              resolve(null);
-            }
-          },
-        },
-        {
-          text: 'Take photo',
-          onPress: async () => {
-            const { status } = await ImagePicker.requestCameraPermissionsAsync();
-            if (status !== 'granted') {
-              Alert.alert('Permission Denied', 'Camera permission is required');
-              resolve(null);
-              return;
-            }
-
-            const result = await ImagePicker.launchCameraAsync({
-              mediaTypes: ImagePicker.MediaTypeOptions.Images,
-              quality: 0.8,
-              allowsEditing: false,
-            });
-
-            if (!result.canceled && result.assets[0]) {
-              const asset = result.assets[0];
-              resolve({
-                uri: asset.uri,
-                name: asset.fileName || `photo_${Date.now()}.jpg`,
-                type: asset.type || 'image/jpeg',
-                size: asset.fileSize,
-              });
-            } else {
-              resolve(null);
-            }
-          },
-        },
-        {
-          text: 'Cancel',
-          style: 'cancel',
-          onPress: () => resolve(null),
-        },
-      ],
-      { cancelable: true, onDismiss: () => resolve(null) }
-    );
-  });
+    return {
+      uri: asset.uri,
+      name: asset.name,
+      type: asset.mimeType || 'image/jpeg',
+      size: asset.size,
+    };
+  } catch (error: any) {
+    if (error?.code === 'DOCUMENT_PICKER_CANCELED') {
+      return null;
+    }
+    console.error('Document picker error:', error);
+    Alert.alert('Error', error?.message || 'Failed to pick photo. Please try again.');
+    return null;
+  }
 };
 
 /**

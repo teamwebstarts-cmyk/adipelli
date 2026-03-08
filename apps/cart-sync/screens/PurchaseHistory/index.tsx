@@ -21,7 +21,7 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { purchaseService } from '../../services';
 import { IPurchase, PurchaseStatus } from '@adipeli/shared-types/src/purchase';
 import { useAuth } from '../../hooks/useAuth';
-import { Package, AlertCircle, Store, ArrowRight, Info } from 'lucide-react-native';
+import { Package, AlertCircle, Store, ArrowRight, Info, Clock } from 'lucide-react-native';
 import { useFeedback } from '../../components/FeedbackSystem';
 import { Skeleton, SkeletonCard } from '../../components/SkeletonLoader';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
@@ -156,30 +156,36 @@ export default function PurchaseHistory() {
 
   // Calculate stats from real data
   const stats = [
-    { 
-      label: 'Total Purchases', 
-      value: purchases.length.toString(), 
-      icon: 'cart' as keyof typeof Ionicons.glyphMap, 
-      color: '#166534', 
-      bgColor: '#dcfce7' 
+    {
+      label: 'Total Purchases',
+      value: purchases.length.toString(),
+      icon: 'cart' as keyof typeof Ionicons.glyphMap,
+      color: '#166534',
+      bgColor: '#dcfce7',
+      gradient: ['#f0fdf4', '#dcfce7'] as [string, string],
+      shadowColor: '#166534',
     },
-    { 
-      label: 'This Month', 
+    {
+      label: 'This Month',
       value: purchases.filter(p => {
         const purchaseDate = new Date(p.createdAt || '');
         const now = new Date();
         return purchaseDate.getMonth() === now.getMonth() && purchaseDate.getFullYear() === now.getFullYear();
-      }).length.toString(), 
-      icon: 'trending-up' as keyof typeof Ionicons.glyphMap, 
-      color: '#10B981', 
-      bgColor: '#D1FAE5' 
+      }).length.toString(),
+      icon: 'trending-up' as keyof typeof Ionicons.glyphMap,
+      color: '#059669',
+      bgColor: '#D1FAE5',
+      gradient: ['#ecfdf5', '#d1fae5'] as [string, string],
+      shadowColor: '#059669',
     },
-    { 
-      label: 'Pending', 
-      value: purchases.filter(p => p.status === PurchaseStatus.CREATED || p.status === PurchaseStatus.PARTIAL).length.toString(), 
-      icon: 'time' as keyof typeof Ionicons.glyphMap, 
-      color: '#F59E0B', 
-      bgColor: '#FEF3C7' 
+    {
+      label: 'Pending',
+      value: purchases.filter(p => p.status === PurchaseStatus.CREATED || p.status === PurchaseStatus.PARTIAL).length.toString(),
+      icon: 'time' as keyof typeof Ionicons.glyphMap,
+      color: '#D97706',
+      bgColor: '#FEF3C7',
+      gradient: ['#fffbeb', '#fef3c7'] as [string, string],
+      shadowColor: '#D97706',
     },
   ];
 
@@ -253,7 +259,7 @@ export default function PurchaseHistory() {
   }, [fetchPurchases]);
 
   // Store not setup: show empty state with CTA to setup store
-  if (user && (!store || !store.verified)) {
+  if (user && !store) {
     return (
       <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#166534" />
@@ -270,7 +276,12 @@ export default function PurchaseHistory() {
             </View>
           </View>
         </View>
-        <View style={[styles.emptyContainer, { flex: 1, justifyContent: 'center', padding: 24 }]}>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 24, paddingVertical: isShortScreen ? 16 : 24 }}
+          showsVerticalScrollIndicator={false}
+          bounces={false}
+        >
           {/* Decorative Background Circles */}
           <View style={StyleSheet.absoluteFill} pointerEvents="none">
             <View style={{
@@ -294,53 +305,60 @@ export default function PurchaseHistory() {
           </View>
 
           {/* Icon Container with Gradient */}
-          <View style={{
-            width: 140,
-            height: 140,
-            borderRadius: 70,
-            marginBottom: 32,
-            justifyContent: 'center',
-            alignItems: 'center',
-            shadowColor: '#166534',
-            shadowOffset: { width: 0, height: 12 },
-            shadowOpacity: 0.25,
-            shadowRadius: 24,
-            elevation: 12,
-          }}>
-            <LinearGradient
-              colors={['#15803d', '#166534', '#14532d']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={{
-                width: '100%',
-                height: '100%',
-                borderRadius: 70,
-                justifyContent: 'center',
-                alignItems: 'center',
-              }}
-            >
+          {(() => {
+            const iconContainerSize = isSmallScreen || isShortScreen ? 100 : 120;
+            const iconInnerSize = isSmallScreen || isShortScreen ? 84 : 100;
+            const iconSize = isSmallScreen || isShortScreen ? 40 : 48;
+            return (
               <View style={{
-                width: 120,
-                height: 120,
-                borderRadius: 60,
-                backgroundColor: 'rgba(255, 255, 255, 0.15)',
+                width: iconContainerSize,
+                height: iconContainerSize,
+                borderRadius: iconContainerSize / 2,
+                marginBottom: isShortScreen ? 16 : 24,
                 justifyContent: 'center',
                 alignItems: 'center',
-                borderWidth: 3,
-                borderColor: 'rgba(255, 255, 255, 0.3)',
+                shadowColor: '#166534',
+                shadowOffset: { width: 0, height: 8 },
+                shadowOpacity: 0.25,
+                shadowRadius: 16,
+                elevation: 10,
               }}>
-                <Store color="#FFFFFF" size={56} strokeWidth={2.5} />
+                <LinearGradient
+                  colors={['#15803d', '#166534', '#14532d']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    borderRadius: iconContainerSize / 2,
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                  }}
+                >
+                  <View style={{
+                    width: iconInnerSize,
+                    height: iconInnerSize,
+                    borderRadius: iconInnerSize / 2,
+                    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    borderWidth: 2,
+                    borderColor: 'rgba(255, 255, 255, 0.3)',
+                  }}>
+                    <Store color="#FFFFFF" size={iconSize} strokeWidth={2.5} />
+                  </View>
+                </LinearGradient>
               </View>
-            </LinearGradient>
-          </View>
+            );
+          })()}
 
           {/* Title */}
-          <Text style={[styles.emptyTitle, { 
+          <Text style={[styles.emptyTitle, {
             marginTop: 0,
             fontSize: f.emptyBigTitle,
             fontWeight: '800',
             color: '#1F2937',
-            marginBottom: 12,
+            marginBottom: 8,
           }]}>
             Store Not Found
           </Text>
@@ -350,8 +368,9 @@ export default function PurchaseHistory() {
             fontSize: f.emptyBigSubtitle,
             color: '#6B7280',
             lineHeight: f.emptyBigSubtitleLine,
-            maxWidth: 320,
-            marginBottom: 40,
+            maxWidth: 300,
+            marginBottom: isShortScreen ? 20 : 28,
+            textAlign: 'center',
           }]}>
             Set up your store to start viewing purchase history, tracking orders, and managing your business.
           </Text>
@@ -360,8 +379,8 @@ export default function PurchaseHistory() {
           <TouchableOpacity
             style={{
               width: '100%',
-              maxWidth: 320,
-              marginTop: 8,
+              maxWidth: 300,
+              marginTop: 4,
             }}
             onPress={() => (navigation as any).navigate('store-setup')}
             activeOpacity={0.9}
@@ -374,18 +393,18 @@ export default function PurchaseHistory() {
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'center',
-                paddingVertical: isSmallScreen ? 16 : 18,
+                paddingVertical: isSmallScreen || isShortScreen ? 13 : 15,
                 paddingHorizontal: 24,
-                borderRadius: 18,
+                borderRadius: 16,
                 gap: 10,
                 shadowColor: '#166534',
-                shadowOffset: { width: 0, height: 8 },
-                shadowOpacity: 0.4,
-                shadowRadius: 16,
-                elevation: 12,
+                shadowOffset: { width: 0, height: 6 },
+                shadowOpacity: 0.35,
+                shadowRadius: 12,
+                elevation: 8,
               }}
             >
-              <Store color="#FFFFFF" size={20} strokeWidth={2.5} />
+              <Store color="#FFFFFF" size={18} strokeWidth={2.5} />
               <Text style={{
                 fontSize: f.cardTitle,
                 fontWeight: '700',
@@ -394,18 +413,18 @@ export default function PurchaseHistory() {
               }}>
                 Set Up Store
               </Text>
-              <ArrowRight color="#FFFFFF" size={18} strokeWidth={2.5} />
+              <ArrowRight color="#FFFFFF" size={16} strokeWidth={2.5} />
             </LinearGradient>
           </TouchableOpacity>
 
           {/* Additional Info Card */}
           <View style={{
-            marginTop: 32,
+            marginTop: isShortScreen ? 16 : 24,
             width: '100%',
-            maxWidth: 320,
+            maxWidth: 300,
             backgroundColor: '#FFFFFF',
-            borderRadius: 16,
-            padding: 20,
+            borderRadius: 14,
+            padding: isShortScreen ? 14 : 16,
             borderWidth: 1,
             borderColor: '#E5E7EB',
             shadowColor: '#000',
@@ -416,21 +435,21 @@ export default function PurchaseHistory() {
           }}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
               <View style={{
-                width: 40,
-                height: 40,
-                borderRadius: 20,
+                width: 36,
+                height: 36,
+                borderRadius: 18,
                 backgroundColor: '#dcfce7',
                 justifyContent: 'center',
                 alignItems: 'center',
               }}>
-                <Info color="#15803d" size={20} />
+                <Info color="#15803d" size={18} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={{
                   fontSize: f.body,
                   fontWeight: '600',
                   color: '#1F2937',
-                  marginBottom: 6,
+                  marginBottom: 4,
                 }}>
                   Quick Setup
                 </Text>
@@ -444,10 +463,100 @@ export default function PurchaseHistory() {
               </View>
             </View>
           </View>
-        </View>
+        </ScrollView>
       </View>
     );
   }
+
+  // Store pending approval
+  if (user && store && !store.verified) {
+    return (
+      <View style={styles.container}>
+        <StatusBar barStyle="light-content" backgroundColor="#166534" />
+        <View style={styles.header}>
+          <View style={styles.headerPattern}>
+            <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+            <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+            <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
+          </View>
+          <View style={styles.headerContent}>
+            <View style={styles.headerLeft}>
+              <Text style={styles.headerTitle}>Purchase History</Text>
+              <Text style={styles.headerSubtitle}>Pending approval</Text>
+            </View>
+          </View>
+        </View>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 24, paddingVertical: isShortScreen ? 16 : 24 }}
+          showsVerticalScrollIndicator={false}
+          bounces={false}
+        >
+          <View style={StyleSheet.absoluteFill} pointerEvents="none">
+            <View style={{ position: 'absolute', width: 200, height: 200, borderRadius: 100, backgroundColor: 'rgba(22, 101, 52, 0.05)', top: -50, right: -50 }} />
+            <View style={{ position: 'absolute', width: 150, height: 150, borderRadius: 75, backgroundColor: 'rgba(22, 101, 52, 0.03)', bottom: -30, left: -30 }} />
+          </View>
+
+          {(() => {
+            const iconContainerSize = isSmallScreen || isShortScreen ? 100 : 120;
+            const iconInnerSize = isSmallScreen || isShortScreen ? 84 : 100;
+            const iconSize = isSmallScreen || isShortScreen ? 40 : 48;
+            return (
+              <View style={{ width: iconContainerSize, height: iconContainerSize, borderRadius: iconContainerSize / 2, marginBottom: isShortScreen ? 16 : 24, justifyContent: 'center', alignItems: 'center', shadowColor: '#166534', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.25, shadowRadius: 16, elevation: 10 }}>
+                <LinearGradient colors={['#15803d', '#166534', '#14532d']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: '100%', height: '100%', borderRadius: iconContainerSize / 2, justifyContent: 'center', alignItems: 'center' }}>
+                  <View style={{ width: iconInnerSize, height: iconInnerSize, borderRadius: iconInnerSize / 2, backgroundColor: 'rgba(255, 255, 255, 0.15)', justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: 'rgba(255, 255, 255, 0.3)' }}>
+                    <Clock color="#FFFFFF" size={iconSize} strokeWidth={2.5} />
+                  </View>
+                </LinearGradient>
+              </View>
+            );
+          })()}
+
+          <Text style={[styles.emptyTitle, { marginTop: 0, fontSize: f.emptyBigTitle, fontWeight: '800', color: '#1F2937', marginBottom: 8 }]}>
+            Pending Approval
+          </Text>
+
+          <Text style={[styles.emptySubtitle, { fontSize: f.emptyBigSubtitle, color: '#6B7280', lineHeight: f.emptyBigSubtitleLine, maxWidth: 300, marginBottom: isShortScreen ? 20 : 28, textAlign: 'center' }]}>
+            Your store is pending admin approval. Once verified, you'll have full access to purchase history.
+          </Text>
+
+          <TouchableOpacity
+            style={{ width: '100%', maxWidth: 300, marginTop: 4 }}
+            onPress={() => (navigation as any).navigate('store-setup')}
+            activeOpacity={0.9}
+          >
+            <LinearGradient
+              colors={['#15803d', '#166534', '#14532d']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: isSmallScreen || isShortScreen ? 13 : 15, paddingHorizontal: 24, borderRadius: 16, gap: 10, shadowColor: '#166534', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.35, shadowRadius: 12, elevation: 8 }}
+            >
+              <Clock color="#FFFFFF" size={18} strokeWidth={2.5} />
+              <Text style={{ fontSize: f.cardTitle, fontWeight: '700', color: '#FFFFFF', letterSpacing: 0.3 }}>
+                View Store Status
+              </Text>
+              <ArrowRight color="#FFFFFF" size={16} strokeWidth={2.5} />
+            </LinearGradient>
+          </TouchableOpacity>
+
+          <View style={{ marginTop: isShortScreen ? 16 : 24, width: '100%', maxWidth: 300, backgroundColor: '#FFFFFF', borderRadius: 14, padding: isShortScreen ? 14 : 16, borderWidth: 1, borderColor: '#E5E7EB', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+              <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: '#dcfce7', justifyContent: 'center', alignItems: 'center' }}>
+                <Info color="#15803d" size={18} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: f.body, fontWeight: '600', color: '#1F2937', marginBottom: 4 }}>What happens next?</Text>
+                <Text style={{ fontSize: f.modalValue, color: '#6B7280', lineHeight: f.emptySubtitleLine }}>
+                  Our admin team reviews your store details. You'll be notified once your store is approved and ready to use.
+                </Text>
+              </View>
+            </View>
+          </View>
+        </ScrollView>
+      </View>
+    );
+  }
+
 
   return (
     <View style={styles.container}>
@@ -455,24 +564,21 @@ export default function PurchaseHistory() {
       
       {/* Header */}
       <View style={styles.header}>
-        {/* Decorative Pattern Circles */}
-        <View style={styles.headerPattern}>
-          <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
-          <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
-          <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
+        {/* Subtle decorative circles */}
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' }} pointerEvents="none">
+          <View style={styles.headerCircle1} />
+          <View style={styles.headerCircle2} />
         </View>
         <View style={styles.headerContent}>
-          {/* <TouchableOpacity 
-            style={styles.backButton}
-            onPress={() => navigation.goBack()}
-          >
-            <Ionicons name="arrow-back" size={24} color="#fff" />
-          </TouchableOpacity> */}
           <View style={styles.headerLeft}>
             <Text style={styles.headerTitle}>Purchase History</Text>
-            <Text style={styles.headerSubtitle}>Track all your purchases</Text>
+            <Text style={styles.headerSubtitle}>Track all your orders</Text>
           </View>
-          {/* Quick action (search clear) disabled - search commented out */}
+          {purchases.length > 0 && (
+            <View style={styles.headerBadge}>
+              <Text style={styles.headerBadgeText}>{purchases.length}</Text>
+            </View>
+          )}
         </View>
       </View>
 
@@ -492,13 +598,22 @@ export default function PurchaseHistory() {
         {/* Stats Section */}
         <View style={styles.statsWrapper}>
           {stats.map((stat, index) => (
-            <View key={index} style={[styles.statCard, { backgroundColor: stat.bgColor }]}>
-              <View style={[styles.statIconWrapper, { backgroundColor: '#fff' }]}>
-                <Ionicons name={stat.icon} size={20} color={stat.color} />
+            <LinearGradient
+              key={index}
+              colors={stat.gradient}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={[styles.statCard, {
+                shadowColor: stat.shadowColor,
+                borderColor: stat.color + '22',
+              }]}
+            >
+              <View style={[styles.statIconWrapper, { backgroundColor: stat.color + '18' }]}>
+                <Ionicons name={stat.icon} size={22} color={stat.color} />
               </View>
               <Text style={[styles.statValue, { color: stat.color }]}>{stat.value}</Text>
-              <Text style={styles.statLabel}>{stat.label}</Text>
-            </View>
+              <Text style={[styles.statLabel, { color: stat.color, opacity: 0.8 }]}>{stat.label}</Text>
+            </LinearGradient>
           ))}
         </View>
 
@@ -517,39 +632,22 @@ export default function PurchaseHistory() {
         */}
 
         {/* Filter Tabs */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterContainer}>
-          <TouchableOpacity
-            style={[styles.filterTab, selectedFilter === 'all' && styles.filterTabActive]}
-            onPress={() => setSelectedFilter('all')}
-          >
-            <Text style={[styles.filterTabText, selectedFilter === 'all' && styles.filterTabTextActive]}>
-              All Purchases
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.filterTab, selectedFilter === 'fulfilled' && styles.filterTabActive]}
-            onPress={() => setSelectedFilter('fulfilled')}
-          >
-            <Text style={[styles.filterTabText, selectedFilter === 'fulfilled' && styles.filterTabTextActive]}>
-              ✓ Completed
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.filterTab, selectedFilter === 'created' && styles.filterTabActive]}
-            onPress={() => setSelectedFilter('created')}
-          >
-            <Text style={[styles.filterTabText, selectedFilter === 'created' && styles.filterTabTextActive]}>
-              ⏱ Pending
-            </Text>
-          </TouchableOpacity>
-          {/* <TouchableOpacity
-            style={[styles.filterTab, selectedFilter === 'partial' && styles.filterTabActive]}
-            onPress={() => setSelectedFilter('partial')}
-          >
-            <Text style={[styles.filterTabText, selectedFilter === 'partial' && styles.filterTabTextActive]}>
-              📦 Partial
-            </Text>
-          </TouchableOpacity> */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterContainer} contentContainerStyle={{ paddingHorizontal: 2, paddingVertical: 2 }}>
+          {([
+            { key: 'all', label: 'All' },
+            { key: 'fulfilled', label: 'Completed' },
+            { key: 'created', label: 'Pending' },
+          ] as const).map((tab) => (
+            <TouchableOpacity
+              key={tab.key}
+              style={[styles.filterTab, selectedFilter === tab.key && styles.filterTabActive]}
+              onPress={() => setSelectedFilter(tab.key)}
+            >
+              <Text style={[styles.filterTabText, selectedFilter === tab.key && styles.filterTabTextActive]}>
+                {tab.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
         </ScrollView>
 
         {/* Purchase List */}
@@ -625,47 +723,58 @@ export default function PurchaseHistory() {
                 const itemCount = item.items?.length || 0;
                 const totalAmount = item.totals?.grandTotal || 0;
 
+                const accentColor = displayStatus === 'completed' ? '#16a34a' : '#F59E0B';
+                const iconBg = displayStatus === 'completed' ? ['#f0fdf4', '#dcfce7'] as const : ['#fffbeb', '#fef3c7'] as const;
+
                 return (
-                  <TouchableOpacity 
-                    key={item._id || `purchase-${index}`} 
-                    style={styles.purchaseCard}
+                  <TouchableOpacity
+                    key={item._id || `purchase-${index}`}
+                    style={[styles.purchaseCard, { borderLeftColor: accentColor }]}
                     onPress={() => handlePurchaseClick(item)}
-                    activeOpacity={0.7}
+                    activeOpacity={0.75}
                   >
                     {/* Card Header */}
                     <View style={styles.cardHeader}>
                       <View style={styles.warehouseIconContainer}>
-                        <View style={[styles.warehouseIcon, { 
-                          backgroundColor: displayStatus === 'completed' ? '#dcfce7' : '#FEF3C7' 
-                        }]}>
-                          <Ionicons 
-                            name="business" 
-                            size={20} 
-                            color={displayStatus === 'completed' ? '#166534' : '#F59E0B'} 
-                          />
-                        </View>
+                        <LinearGradient
+                          colors={iconBg}
+                          style={styles.warehouseIcon}
+                          start={{ x: 0, y: 0 }}
+                          end={{ x: 1, y: 1 }}
+                        >
+                          <Ionicons name="business" size={20} color={accentColor} />
+                        </LinearGradient>
                       </View>
                       <View style={styles.purchaseInfo}>
                         <Text style={styles.warehouseName}>{storeName}</Text>
                         <View style={styles.dateTimeRow}>
                           <View style={styles.dateTimeItem}>
-                            <Ionicons name="calendar" size={12} color="#166534" />
+                            <Ionicons name="calendar-outline" size={11} color="#9CA3AF" />
                             <Text style={styles.dateTimeText}>{formatDate(item.createdAt)}</Text>
                           </View>
                           <View style={styles.dateTimeDivider} />
                           <View style={styles.dateTimeItem}>
-                            <Ionicons name="time" size={12} color="#166534" />
+                            <Ionicons name="time-outline" size={11} color="#9CA3AF" />
                             <Text style={styles.dateTimeText}>{formatTime(item.createdAt)}</Text>
                           </View>
                         </View>
                       </View>
                       <View style={styles.cardHeaderRight}>
+                        <View style={[styles.statusPill, {
+                          backgroundColor: displayStatus === 'completed' ? '#f0fdf4' : '#fffbeb',
+                          borderColor: displayStatus === 'completed' ? '#bbf7d0' : '#fde68a',
+                        }]}>
+                          <View style={[styles.statusDotSmall, { backgroundColor: accentColor }]} />
+                          <Text style={[styles.statusPillText, { color: accentColor }]}>
+                            {displayStatus === 'completed' ? 'Done' : 'Pending'}
+                          </Text>
+                        </View>
                         <TouchableOpacity
                           style={styles.deleteButton}
                           onPress={() => handleDeletePurchase(item)}
                           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                         >
-                          <Ionicons name="trash-outline" size={18} color="#EF4444" />
+                          <Ionicons name="trash-outline" size={15} color="#EF4444" />
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -674,24 +783,19 @@ export default function PurchaseHistory() {
                     <View style={styles.cardBody}>
                       <View style={styles.infoRow}>
                         <View style={styles.infoItem}>
-                          <Text style={styles.infoLabel}>Total Products</Text>
+                          <Text style={styles.infoLabel}>Products</Text>
                           <View style={styles.infoBadge}>
-                            <Ionicons name="cube" size={14} color="#166534" />
+                            <Ionicons name="cube" size={13} color="#166534" />
                             <Text style={styles.infoValue}>{itemCount} Items</Text>
                           </View>
                         </View>
-                        {/* <View style={styles.infoDivider} />
-                        <View style={styles.infoItem}>
-                          <Text style={styles.infoLabel}>Total Amount</Text>
-                          <Text style={styles.amountText}>{formatCurrency(totalAmount)}</Text>
-                        </View> */}
                       </View>
                     </View>
 
                     {/* Card Footer */}
                     <View style={styles.cardFooter}>
-                      <Text style={styles.viewDetailsText}>Tap to view products</Text>
-                      <Ionicons name="chevron-forward" size={16} color="#166534" />
+                      <Text style={styles.viewDetailsText}>View Products</Text>
+                      <Ionicons name="chevron-forward" size={14} color="#166534" />
                     </View>
                   </TouchableOpacity>
                 );
@@ -710,6 +814,8 @@ export default function PurchaseHistory() {
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
+            {/* Drag handle */}
+            <View style={styles.modalHandle} />
             {/* Modal Header */}
             <View style={styles.modalHeader}>
               <View>
@@ -718,11 +824,11 @@ export default function PurchaseHistory() {
                   {(selectedPurchase?.storeId as any)?.name || store?.name || 'Store'}
                 </Text>
               </View>
-              <TouchableOpacity 
+              <TouchableOpacity
                 onPress={() => setModalVisible(false)}
                 style={styles.closeButton}
               >
-                <Ionicons name="close-circle" size={28} color="#9CA3AF" />
+                <Ionicons name="close-circle" size={28} color="#D1D5DB" />
               </TouchableOpacity>
             </View>
 
@@ -863,8 +969,9 @@ export default function PurchaseHistory() {
   );
 }
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const isSmallScreen = SCREEN_WIDTH < 375;
+const isShortScreen = SCREEN_HEIGHT < 700;
 
 // Responsive font scale aligned with Inventory/Dashboard
 const f = {
@@ -891,9 +998,9 @@ const f = {
   sectionTitle: isSmallScreen ? 15 : 16,
   productName: isSmallScreen ? 13 : 14,
   productMeta: isSmallScreen ? 11 : 12,
-  emptyBigTitle: isSmallScreen ? 24 : 28,
-  emptyBigSubtitle: isSmallScreen ? 15 : 17,
-  emptyBigSubtitleLine: isSmallScreen ? 22 : 26,
+  emptyBigTitle: isSmallScreen || isShortScreen ? 24 : 28,
+  emptyBigSubtitle: isSmallScreen || isShortScreen ? 14 : 15,
+  emptyBigSubtitleLine: isSmallScreen || isShortScreen ? 20 : 22,
 } as const;
 
 const styles = StyleSheet.create({
@@ -903,19 +1010,38 @@ const styles = StyleSheet.create({
     paddingBottom: 80,
   },
   header: {
-    paddingTop: 50,
-    paddingBottom: 20,
-    paddingHorizontal: isSmallScreen ? 14 : 18,
+    paddingTop: 52,
+    paddingBottom: 16,
+    paddingHorizontal: isSmallScreen ? 16 : 20,
     backgroundColor: '#166534',
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
-    shadowColor: '#166534',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    elevation: 8,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 20,
+    elevation: 10,
     position: 'relative',
     overflow: 'hidden',
+    zIndex: 100,
+  },
+  headerCircle1: {
+    position: 'absolute',
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    backgroundColor: 'rgba(255,255,255,0.07)',
+    top: -80,
+    right: -60,
+  },
+  headerCircle2: {
+    position: 'absolute',
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    bottom: -30,
+    left: 80,
   },
   headerPattern: {
     position: 'absolute',
@@ -929,7 +1055,7 @@ const styles = StyleSheet.create({
     width: 150,
     height: 150,
     borderRadius: 75,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    backgroundColor: 'rgba(255, 255, 255, 0.07)',
   },
   headerContent: {
     flexDirection: 'row',
@@ -938,6 +1064,20 @@ const styles = StyleSheet.create({
     width: '100%',
     position: 'relative',
     zIndex: 2,
+  },
+  headerBadge: {
+    backgroundColor: 'rgba(255,255,255,0.25)',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.3)',
+  },
+  headerBadgeText: {
+    fontSize: isSmallScreen ? 14 : 16,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: -0.3,
   },
   backButton: {
     width: 50,
@@ -954,17 +1094,17 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   headerTitle: {
-    fontSize: f.headerTitle,
-    fontWeight: '900',
+    fontSize: isSmallScreen ? 22 : 25,
+    fontWeight: '800',
     color: '#FFFFFF',
-    marginBottom: 4,
-    letterSpacing: -0.6,
+    marginBottom: 3,
+    letterSpacing: -0.4,
   },
   headerSubtitle: {
-    fontSize: f.headerSubtitle,
-    color: 'rgba(255, 255, 255, 0.92)',
-    fontWeight: '600',
-    opacity: 0.95,
+    fontSize: isSmallScreen ? 13 : 14,
+    color: 'rgba(255,255,255,0.65)',
+    fontWeight: '500',
+    letterSpacing: 0.1,
   },
   quickActionButton: {
     width: 50,
@@ -989,33 +1129,34 @@ const styles = StyleSheet.create({
   },
   statCard: {
     flex: 1,
-    padding: 12,
-    borderRadius: 14,
+    padding: isSmallScreen ? 12 : 14,
+    borderRadius: 20,
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.14,
+    shadowRadius: 12,
+    elevation: 5,
+    borderWidth: 1,
   },
   statIconWrapper: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: isSmallScreen ? 44 : 48,
+    height: isSmallScreen ? 44 : 48,
+    borderRadius: isSmallScreen ? 14 : 16,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: 10,
   },
   statValue: {
     fontSize: f.statValue,
-    fontWeight: 'bold',
+    fontWeight: '800',
     marginBottom: 3,
+    letterSpacing: -0.5,
   },
   statLabel: {
     fontSize: f.statLabel,
-    color: '#6B7280',
     textAlign: 'center',
     fontWeight: '600',
+    letterSpacing: 0.1,
   },
   searchSection: {
     marginBottom: 12,
@@ -1046,17 +1187,22 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
   filterTab: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
+    paddingHorizontal: 18,
+    paddingVertical: 9,
+    borderRadius: 20,
     backgroundColor: '#F3F4F6',
     marginRight: 8,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: '#E9EAEC',
   },
   filterTabActive: {
     backgroundColor: '#166534',
     borderColor: '#166534',
+    shadowColor: '#166534',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    elevation: 3,
   },
   filterTabText: {
     fontSize: f.filterTab,
@@ -1131,16 +1277,16 @@ const styles = StyleSheet.create({
   },
   purchaseCard: {
     backgroundColor: '#fff',
-    borderRadius: 14,
+    borderRadius: 16,
     padding: 14,
     marginBottom: 12,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 3,
+    borderLeftWidth: 3,
+    overflow: 'hidden',
   },
   cardHeader: {
     flexDirection: 'row',
@@ -1206,8 +1352,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   deleteButton: {
-    width: 32,
-    height: 32,
+    width: 30,
+    height: 30,
     borderRadius: 8,
     backgroundColor: '#FEF2F2',
     justifyContent: 'center',
@@ -1215,13 +1361,31 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#FEE2E2',
   },
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 20,
+    borderWidth: 1,
+    marginRight: 6,
+  },
+  statusDotSmall: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+  },
+  statusPillText: {
+    fontSize: isSmallScreen ? 10 : 11,
+    fontWeight: '700',
+    letterSpacing: 0.1,
+  },
   cardBody: {
-    backgroundColor: '#F9FAFB',
+    backgroundColor: '#F8FAFC',
     borderRadius: 10,
     padding: 12,
     marginBottom: 10,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
   },
   infoRow: {
     flexDirection: 'row',
@@ -1266,13 +1430,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingVertical: 6,
-    gap: 5,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+    gap: 4,
   },
   viewDetailsText: {
     fontSize: f.body,
     color: '#166534',
     fontWeight: '600',
+    letterSpacing: 0.1,
   },
   modalOverlay: {
     flex: 1,
@@ -1281,12 +1448,20 @@ const styles = StyleSheet.create({
   },
   modalContent: {
     backgroundColor: '#fff',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    paddingTop: 18,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingTop: 12,
     paddingHorizontal: 16,
     paddingBottom: 32,
     maxHeight: '85%',
+  },
+  modalHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#E5E7EB',
+    alignSelf: 'center',
+    marginBottom: 16,
   },
   modalHeader: {
     flexDirection: 'row',
@@ -1346,22 +1521,25 @@ const styles = StyleSheet.create({
   productItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: '#F8FAFC',
     padding: 12,
-    borderRadius: 10,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderRadius: 12,
+    marginBottom: 8,
   },
   productIconContainer: {
-    width: 40,
-    height: 40,
-    borderRadius: 8,
-    backgroundColor: '#F3F4F6',
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 10,
+    marginRight: 12,
     overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    elevation: 1,
   },
   productImage: {
     width: '100%',

@@ -1,7 +1,5 @@
-import { StyleSheet, Dimensions } from "react-native";
-
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const isSmallScreen = SCREEN_WIDTH < 375;
+import { StyleSheet } from "react-native";
+import { isSmallScreen } from '../../utils/responsive';
 
 export const styles = StyleSheet.create({
   container: {

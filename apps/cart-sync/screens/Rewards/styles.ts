@@ -1,6 +1,6 @@
-import { StyleSheet, Dimensions } from 'react-native';
+import { StyleSheet } from 'react-native';
+import { SCREEN_W as width } from '../../utils/responsive';
 
-const { width } = Dimensions.get('window');
 const cardWidth = (width - 48) / 2;
 
 export const styles = StyleSheet.create({

@@ -21,7 +21,7 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { purchaseService } from '../../services';
 import { IPurchase, PurchaseStatus } from '@adipeli/shared-types/src/purchase';
 import { useAuth } from '../../hooks/useAuth';
-import { Package, AlertCircle, Store, ArrowRight, Info } from 'lucide-react-native';
+import { Package, AlertCircle, Store, ArrowRight, Info, Clock } from 'lucide-react-native';
 import { useFeedback } from '../../components/FeedbackSystem';
 import { Skeleton, SkeletonCard } from '../../components/SkeletonLoader';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
@@ -253,7 +253,7 @@ export default function PurchaseHistory() {
   }, [fetchPurchases]);
 
   // Store not setup: show empty state with CTA to setup store
-  if (user && (!store || !store.verified)) {
+  if (user && !store) {
     return (
       <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#166534" />
@@ -270,7 +270,12 @@ export default function PurchaseHistory() {
             </View>
           </View>
         </View>
-        <View style={[styles.emptyContainer, { flex: 1, justifyContent: 'center', padding: 24 }]}>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 24, paddingVertical: isShortScreen ? 16 : 24 }}
+          showsVerticalScrollIndicator={false}
+          bounces={false}
+        >
           {/* Decorative Background Circles */}
           <View style={StyleSheet.absoluteFill} pointerEvents="none">
             <View style={{
@@ -294,53 +299,60 @@ export default function PurchaseHistory() {
           </View>
 
           {/* Icon Container with Gradient */}
-          <View style={{
-            width: 140,
-            height: 140,
-            borderRadius: 70,
-            marginBottom: 32,
-            justifyContent: 'center',
-            alignItems: 'center',
-            shadowColor: '#166534',
-            shadowOffset: { width: 0, height: 12 },
-            shadowOpacity: 0.25,
-            shadowRadius: 24,
-            elevation: 12,
-          }}>
-            <LinearGradient
-              colors={['#15803d', '#166534', '#14532d']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={{
-                width: '100%',
-                height: '100%',
-                borderRadius: 70,
-                justifyContent: 'center',
-                alignItems: 'center',
-              }}
-            >
+          {(() => {
+            const iconContainerSize = isSmallScreen || isShortScreen ? 100 : 120;
+            const iconInnerSize = isSmallScreen || isShortScreen ? 84 : 100;
+            const iconSize = isSmallScreen || isShortScreen ? 40 : 48;
+            return (
               <View style={{
-                width: 120,
-                height: 120,
-                borderRadius: 60,
-                backgroundColor: 'rgba(255, 255, 255, 0.15)',
+                width: iconContainerSize,
+                height: iconContainerSize,
+                borderRadius: iconContainerSize / 2,
+                marginBottom: isShortScreen ? 16 : 24,
                 justifyContent: 'center',
                 alignItems: 'center',
-                borderWidth: 3,
-                borderColor: 'rgba(255, 255, 255, 0.3)',
+                shadowColor: '#166534',
+                shadowOffset: { width: 0, height: 8 },
+                shadowOpacity: 0.25,
+                shadowRadius: 16,
+                elevation: 10,
               }}>
-                <Store color="#FFFFFF" size={56} strokeWidth={2.5} />
+                <LinearGradient
+                  colors={['#15803d', '#166534', '#14532d']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    borderRadius: iconContainerSize / 2,
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                  }}
+                >
+                  <View style={{
+                    width: iconInnerSize,
+                    height: iconInnerSize,
+                    borderRadius: iconInnerSize / 2,
+                    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    borderWidth: 2,
+                    borderColor: 'rgba(255, 255, 255, 0.3)',
+                  }}>
+                    <Store color="#FFFFFF" size={iconSize} strokeWidth={2.5} />
+                  </View>
+                </LinearGradient>
               </View>
-            </LinearGradient>
-          </View>
+            );
+          })()}
 
           {/* Title */}
-          <Text style={[styles.emptyTitle, { 
+          <Text style={[styles.emptyTitle, {
             marginTop: 0,
             fontSize: f.emptyBigTitle,
             fontWeight: '800',
             color: '#1F2937',
-            marginBottom: 12,
+            marginBottom: 8,
           }]}>
             Store Not Found
           </Text>
@@ -350,8 +362,9 @@ export default function PurchaseHistory() {
             fontSize: f.emptyBigSubtitle,
             color: '#6B7280',
             lineHeight: f.emptyBigSubtitleLine,
-            maxWidth: 320,
-            marginBottom: 40,
+            maxWidth: 300,
+            marginBottom: isShortScreen ? 20 : 28,
+            textAlign: 'center',
           }]}>
             Set up your store to start viewing purchase history, tracking orders, and managing your business.
           </Text>
@@ -360,8 +373,8 @@ export default function PurchaseHistory() {
           <TouchableOpacity
             style={{
               width: '100%',
-              maxWidth: 320,
-              marginTop: 8,
+              maxWidth: 300,
+              marginTop: 4,
             }}
             onPress={() => (navigation as any).navigate('store-setup')}
             activeOpacity={0.9}
@@ -374,18 +387,18 @@ export default function PurchaseHistory() {
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'center',
-                paddingVertical: isSmallScreen ? 16 : 18,
+                paddingVertical: isSmallScreen || isShortScreen ? 13 : 15,
                 paddingHorizontal: 24,
-                borderRadius: 18,
+                borderRadius: 16,
                 gap: 10,
                 shadowColor: '#166534',
-                shadowOffset: { width: 0, height: 8 },
-                shadowOpacity: 0.4,
-                shadowRadius: 16,
-                elevation: 12,
+                shadowOffset: { width: 0, height: 6 },
+                shadowOpacity: 0.35,
+                shadowRadius: 12,
+                elevation: 8,
               }}
             >
-              <Store color="#FFFFFF" size={20} strokeWidth={2.5} />
+              <Store color="#FFFFFF" size={18} strokeWidth={2.5} />
               <Text style={{
                 fontSize: f.cardTitle,
                 fontWeight: '700',
@@ -394,18 +407,18 @@ export default function PurchaseHistory() {
               }}>
                 Set Up Store
               </Text>
-              <ArrowRight color="#FFFFFF" size={18} strokeWidth={2.5} />
+              <ArrowRight color="#FFFFFF" size={16} strokeWidth={2.5} />
             </LinearGradient>
           </TouchableOpacity>
 
           {/* Additional Info Card */}
           <View style={{
-            marginTop: 32,
+            marginTop: isShortScreen ? 16 : 24,
             width: '100%',
-            maxWidth: 320,
+            maxWidth: 300,
             backgroundColor: '#FFFFFF',
-            borderRadius: 16,
-            padding: 20,
+            borderRadius: 14,
+            padding: isShortScreen ? 14 : 16,
             borderWidth: 1,
             borderColor: '#E5E7EB',
             shadowColor: '#000',
@@ -416,21 +429,21 @@ export default function PurchaseHistory() {
           }}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
               <View style={{
-                width: 40,
-                height: 40,
-                borderRadius: 20,
+                width: 36,
+                height: 36,
+                borderRadius: 18,
                 backgroundColor: '#dcfce7',
                 justifyContent: 'center',
                 alignItems: 'center',
               }}>
-                <Info color="#15803d" size={20} />
+                <Info color="#15803d" size={18} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={{
                   fontSize: f.body,
                   fontWeight: '600',
                   color: '#1F2937',
-                  marginBottom: 6,
+                  marginBottom: 4,
                 }}>
                   Quick Setup
                 </Text>
@@ -444,10 +457,100 @@ export default function PurchaseHistory() {
               </View>
             </View>
           </View>
-        </View>
+        </ScrollView>
       </View>
     );
   }
+
+  // Store pending approval
+  if (user && store && !store.verified) {
+    return (
+      <View style={styles.container}>
+        <StatusBar barStyle="light-content" backgroundColor="#166534" />
+        <View style={styles.header}>
+          <View style={styles.headerPattern}>
+            <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+            <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+            <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
+          </View>
+          <View style={styles.headerContent}>
+            <View style={styles.headerLeft}>
+              <Text style={styles.headerTitle}>Purchase History</Text>
+              <Text style={styles.headerSubtitle}>Pending approval</Text>
+            </View>
+          </View>
+        </View>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 24, paddingVertical: isShortScreen ? 16 : 24 }}
+          showsVerticalScrollIndicator={false}
+          bounces={false}
+        >
+          <View style={StyleSheet.absoluteFill} pointerEvents="none">
+            <View style={{ position: 'absolute', width: 200, height: 200, borderRadius: 100, backgroundColor: 'rgba(22, 101, 52, 0.05)', top: -50, right: -50 }} />
+            <View style={{ position: 'absolute', width: 150, height: 150, borderRadius: 75, backgroundColor: 'rgba(22, 101, 52, 0.03)', bottom: -30, left: -30 }} />
+          </View>
+
+          {(() => {
+            const iconContainerSize = isSmallScreen || isShortScreen ? 100 : 120;
+            const iconInnerSize = isSmallScreen || isShortScreen ? 84 : 100;
+            const iconSize = isSmallScreen || isShortScreen ? 40 : 48;
+            return (
+              <View style={{ width: iconContainerSize, height: iconContainerSize, borderRadius: iconContainerSize / 2, marginBottom: isShortScreen ? 16 : 24, justifyContent: 'center', alignItems: 'center', shadowColor: '#166534', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.25, shadowRadius: 16, elevation: 10 }}>
+                <LinearGradient colors={['#15803d', '#166534', '#14532d']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: '100%', height: '100%', borderRadius: iconContainerSize / 2, justifyContent: 'center', alignItems: 'center' }}>
+                  <View style={{ width: iconInnerSize, height: iconInnerSize, borderRadius: iconInnerSize / 2, backgroundColor: 'rgba(255, 255, 255, 0.15)', justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: 'rgba(255, 255, 255, 0.3)' }}>
+                    <Clock color="#FFFFFF" size={iconSize} strokeWidth={2.5} />
+                  </View>
+                </LinearGradient>
+              </View>
+            );
+          })()}
+
+          <Text style={[styles.emptyTitle, { marginTop: 0, fontSize: f.emptyBigTitle, fontWeight: '800', color: '#1F2937', marginBottom: 8 }]}>
+            Pending Approval
+          </Text>
+
+          <Text style={[styles.emptySubtitle, { fontSize: f.emptyBigSubtitle, color: '#6B7280', lineHeight: f.emptyBigSubtitleLine, maxWidth: 300, marginBottom: isShortScreen ? 20 : 28, textAlign: 'center' }]}>
+            Your store is pending admin approval. Once verified, you'll have full access to purchase history.
+          </Text>
+
+          <TouchableOpacity
+            style={{ width: '100%', maxWidth: 300, marginTop: 4 }}
+            onPress={() => (navigation as any).navigate('store-setup')}
+            activeOpacity={0.9}
+          >
+            <LinearGradient
+              colors={['#15803d', '#166534', '#14532d']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: isSmallScreen || isShortScreen ? 13 : 15, paddingHorizontal: 24, borderRadius: 16, gap: 10, shadowColor: '#166534', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.35, shadowRadius: 12, elevation: 8 }}
+            >
+              <Clock color="#FFFFFF" size={18} strokeWidth={2.5} />
+              <Text style={{ fontSize: f.cardTitle, fontWeight: '700', color: '#FFFFFF', letterSpacing: 0.3 }}>
+                View Store Status
+              </Text>
+              <ArrowRight color="#FFFFFF" size={16} strokeWidth={2.5} />
+            </LinearGradient>
+          </TouchableOpacity>
+
+          <View style={{ marginTop: isShortScreen ? 16 : 24, width: '100%', maxWidth: 300, backgroundColor: '#FFFFFF', borderRadius: 14, padding: isShortScreen ? 14 : 16, borderWidth: 1, borderColor: '#E5E7EB', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+              <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: '#dcfce7', justifyContent: 'center', alignItems: 'center' }}>
+                <Info color="#15803d" size={18} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: f.body, fontWeight: '600', color: '#1F2937', marginBottom: 4 }}>What happens next?</Text>
+                <Text style={{ fontSize: f.modalValue, color: '#6B7280', lineHeight: f.emptySubtitleLine }}>
+                  Our admin team reviews your store details. You'll be notified once your store is approved and ready to use.
+                </Text>
+              </View>
+            </View>
+          </View>
+        </ScrollView>
+      </View>
+    );
+  }
+
 
   return (
     <View style={styles.container}>
@@ -863,8 +966,9 @@ export default function PurchaseHistory() {
   );
 }
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const isSmallScreen = SCREEN_WIDTH < 375;
+const isShortScreen = SCREEN_HEIGHT < 700;
 
 // Responsive font scale aligned with Inventory/Dashboard
 const f = {
@@ -891,9 +995,9 @@ const f = {
   sectionTitle: isSmallScreen ? 15 : 16,
   productName: isSmallScreen ? 13 : 14,
   productMeta: isSmallScreen ? 11 : 12,
-  emptyBigTitle: isSmallScreen ? 24 : 28,
-  emptyBigSubtitle: isSmallScreen ? 15 : 17,
-  emptyBigSubtitleLine: isSmallScreen ? 22 : 26,
+  emptyBigTitle: isSmallScreen || isShortScreen ? 24 : 28,
+  emptyBigSubtitle: isSmallScreen || isShortScreen ? 14 : 15,
+  emptyBigSubtitleLine: isSmallScreen || isShortScreen ? 20 : 22,
 } as const;
 
 const styles = StyleSheet.create({

@@ -15,7 +15,6 @@ import {
 } from "react-native";
 // import { Camera, MapPin, Upload, CheckCircle, Clock, ChevronRight, Store, FileText } from 'lucide-react';
 import {
-  Camera,
   MapPin,
   Upload,
   CheckCircle,
@@ -1398,7 +1397,7 @@ const StoreSetupWizard = () => {
         <View style={styles.photoGrid}>
           {formData.storePhotos.map((photo, index) => (
             <View key={photo.url} style={styles.photoItem}>
-              <Camera size={24} color="#166534" />
+              <FileText size={24} color="#166534" />
               <Text style={styles.photoName}>Photo {index + 1}</Text>
               <TouchableOpacity
                 style={styles.removePhotoBtn}

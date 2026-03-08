@@ -24,6 +24,7 @@ import {
   ShoppingCart,
   TrendingUp,
   AlertTriangle,
+  AlertCircle,
   ChevronRight,
   Archive,
   TrendingDown,
@@ -36,6 +37,10 @@ import {
   Zap,
   Sparkles,
   ArrowLeft,
+  Store,
+  ArrowRight,
+  Info,
+  Clock,
 } from 'lucide-react-native';
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../../types/navigation";
@@ -60,6 +65,7 @@ import { styles } from './styles';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const isSmallScreen = SCREEN_WIDTH < 375;
+const isShortScreen = SCREEN_HEIGHT < 700;
 const isLargeScreen = SCREEN_WIDTH > 414;
 const CARD_WIDTH = (SCREEN_WIDTH - (isSmallScreen ? 40 : 48)) / 2;
 
@@ -1383,13 +1389,401 @@ export default function SellerDashboard() {
             <View style={styles.headerRight} />
           </View>
         </View>
-        <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
-          <AlertTriangle color="#EF4444" size={48} />
-          <Text style={[styles.emptyStateTitle, { marginTop: 16 }]}>Please log in</Text>
-          <Text style={styles.emptyStateSubtitle}>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 24, paddingVertical: isShortScreen ? 16 : 24 }}
+          showsVerticalScrollIndicator={false}
+          bounces={false}
+        >
+          {/* Decorative Background Circles */}
+          <View style={StyleSheet.absoluteFill} pointerEvents="none">
+            <View style={{
+              position: 'absolute',
+              width: 200,
+              height: 200,
+              borderRadius: 100,
+              backgroundColor: 'rgba(22, 101, 52, 0.05)',
+              top: -50,
+              right: -50,
+            }} />
+            <View style={{
+              position: 'absolute',
+              width: 150,
+              height: 150,
+              borderRadius: 75,
+              backgroundColor: 'rgba(22, 101, 52, 0.03)',
+              bottom: -30,
+              left: -30,
+            }} />
+          </View>
+
+          {/* Icon Container with Gradient */}
+          {(() => {
+            const iconContainerSize = isSmallScreen || isShortScreen ? 100 : 120;
+            const iconInnerSize = isSmallScreen || isShortScreen ? 84 : 100;
+            const iconSize = isSmallScreen || isShortScreen ? 40 : 48;
+            return (
+              <View style={{
+                width: iconContainerSize,
+                height: iconContainerSize,
+                borderRadius: iconContainerSize / 2,
+                marginBottom: isShortScreen ? 16 : 24,
+                justifyContent: 'center',
+                alignItems: 'center',
+                shadowColor: '#166534',
+                shadowOffset: { width: 0, height: 8 },
+                shadowOpacity: 0.25,
+                shadowRadius: 16,
+                elevation: 10,
+              }}>
+                <LinearGradient
+                  colors={['#15803d', '#166534', '#14532d']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    borderRadius: iconContainerSize / 2,
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                  }}
+                >
+                  <View style={{
+                    width: iconInnerSize,
+                    height: iconInnerSize,
+                    borderRadius: iconInnerSize / 2,
+                    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    borderWidth: 2,
+                    borderColor: 'rgba(255, 255, 255, 0.3)',
+                  }}>
+                    <AlertCircle color="#FFFFFF" size={iconSize} strokeWidth={2.5} />
+                  </View>
+                </LinearGradient>
+              </View>
+            );
+          })()}
+
+          {/* Title */}
+          <Text style={[styles.emptyStateTitle, {
+            marginTop: 0,
+            fontSize: isSmallScreen || isShortScreen ? 24 : 28,
+            fontWeight: '800',
+            color: '#1F2937',
+            marginBottom: 8,
+          }]}>
+            Please Log In
+          </Text>
+
+          {/* Subtitle */}
+          <Text style={[styles.emptyStateSubtitle, {
+            fontSize: isSmallScreen || isShortScreen ? 14 : 15,
+            color: '#6B7280',
+            lineHeight: isSmallScreen || isShortScreen ? 20 : 22,
+            maxWidth: 300,
+            textAlign: 'center',
+          }]}>
             You need to be logged in to view the dashboard.
           </Text>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  // Show store not found state when user is logged in but has no store
+  if (user && !store) {
+    return (
+      <View style={styles.container}>
+        <StatusBar barStyle="light-content" backgroundColor="#166534" />
+        <View style={styles.header}>
+          <View style={styles.headerPattern}>
+            <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+            <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+            <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
+          </View>
+          <View style={styles.headerContent}>
+            <View style={styles.headerLeft}>
+              <Text style={styles.headerTitle}>Dashboard</Text>
+              <Text style={styles.headerSubtitle}>Store setup required</Text>
+            </View>
+            <View style={styles.headerRight} />
+          </View>
         </View>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 24, paddingVertical: isShortScreen ? 16 : 24 }}
+          showsVerticalScrollIndicator={false}
+          bounces={false}
+        >
+          {/* Decorative Background Circles */}
+          <View style={StyleSheet.absoluteFill} pointerEvents="none">
+            <View style={{
+              position: 'absolute',
+              width: 200,
+              height: 200,
+              borderRadius: 100,
+              backgroundColor: 'rgba(22, 101, 52, 0.05)',
+              top: -50,
+              right: -50,
+            }} />
+            <View style={{
+              position: 'absolute',
+              width: 150,
+              height: 150,
+              borderRadius: 75,
+              backgroundColor: 'rgba(22, 101, 52, 0.03)',
+              bottom: -30,
+              left: -30,
+            }} />
+          </View>
+
+          {/* Icon Container with Gradient */}
+          {(() => {
+            const iconContainerSize = isSmallScreen || isShortScreen ? 100 : 120;
+            const iconInnerSize = isSmallScreen || isShortScreen ? 84 : 100;
+            const iconSize = isSmallScreen || isShortScreen ? 40 : 48;
+            return (
+              <View style={{
+                width: iconContainerSize,
+                height: iconContainerSize,
+                borderRadius: iconContainerSize / 2,
+                marginBottom: isShortScreen ? 16 : 24,
+                justifyContent: 'center',
+                alignItems: 'center',
+                shadowColor: '#166534',
+                shadowOffset: { width: 0, height: 8 },
+                shadowOpacity: 0.25,
+                shadowRadius: 16,
+                elevation: 10,
+              }}>
+                <LinearGradient
+                  colors={['#15803d', '#166534', '#14532d']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    borderRadius: iconContainerSize / 2,
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                  }}
+                >
+                  <View style={{
+                    width: iconInnerSize,
+                    height: iconInnerSize,
+                    borderRadius: iconInnerSize / 2,
+                    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    borderWidth: 2,
+                    borderColor: 'rgba(255, 255, 255, 0.3)',
+                  }}>
+                    <Store color="#FFFFFF" size={iconSize} strokeWidth={2.5} />
+                  </View>
+                </LinearGradient>
+              </View>
+            );
+          })()}
+
+          {/* Title */}
+          <Text style={[styles.emptyStateTitle, {
+            marginTop: 0,
+            fontSize: isSmallScreen || isShortScreen ? 24 : 28,
+            fontWeight: '800',
+            color: '#1F2937',
+            marginBottom: 8,
+          }]}>
+            Store Not Found
+          </Text>
+
+          {/* Subtitle */}
+          <Text style={[styles.emptyStateSubtitle, {
+            fontSize: isSmallScreen || isShortScreen ? 14 : 15,
+            color: '#6B7280',
+            lineHeight: isSmallScreen || isShortScreen ? 20 : 22,
+            maxWidth: 300,
+            marginBottom: isShortScreen ? 20 : 28,
+            textAlign: 'center',
+          }]}>
+            Set up your store to start using the dashboard, manage inventory, and grow your business.
+          </Text>
+
+          {/* Action Button */}
+          <TouchableOpacity
+            style={{ width: '100%', maxWidth: 300, marginTop: 4 }}
+            onPress={() => (navigation as any).navigate('store-setup')}
+            activeOpacity={0.9}
+          >
+            <LinearGradient
+              colors={['#15803d', '#166534', '#14532d']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingVertical: isSmallScreen || isShortScreen ? 13 : 15,
+                paddingHorizontal: 24,
+                borderRadius: 16,
+                gap: 10,
+                shadowColor: '#166534',
+                shadowOffset: { width: 0, height: 6 },
+                shadowOpacity: 0.35,
+                shadowRadius: 12,
+                elevation: 8,
+              }}
+            >
+              <Store color="#FFFFFF" size={18} strokeWidth={2.5} />
+              <Text style={{
+                fontSize: isSmallScreen || isShortScreen ? 15 : 16,
+                fontWeight: '700',
+                color: '#FFFFFF',
+                letterSpacing: 0.3,
+              }}>
+                Set Up Store
+              </Text>
+              <ArrowRight color="#FFFFFF" size={16} strokeWidth={2.5} />
+            </LinearGradient>
+          </TouchableOpacity>
+
+          {/* Additional Info Card */}
+          <View style={{
+            marginTop: isShortScreen ? 16 : 24,
+            width: '100%',
+            maxWidth: 300,
+            backgroundColor: '#FFFFFF',
+            borderRadius: 14,
+            padding: isShortScreen ? 14 : 16,
+            borderWidth: 1,
+            borderColor: '#E5E7EB',
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 2 },
+            shadowOpacity: 0.05,
+            shadowRadius: 8,
+            elevation: 2,
+          }}>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+              <View style={{
+                width: 36,
+                height: 36,
+                borderRadius: 18,
+                backgroundColor: '#dcfce7',
+                justifyContent: 'center',
+                alignItems: 'center',
+              }}>
+                <Info color="#15803d" size={18} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{
+                  fontSize: 13,
+                  fontWeight: '600',
+                  color: '#1F2937',
+                  marginBottom: 4,
+                }}>
+                  Quick Setup
+                </Text>
+                <Text style={{
+                  fontSize: 12,
+                  color: '#6B7280',
+                  lineHeight: 17,
+                }}>
+                  Setting up your store takes just a few minutes. You'll be able to use the dashboard and manage inventory right away.
+                </Text>
+              </View>
+            </View>
+          </View>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  // Show pending approval state when store exists but is not verified
+  if (user && store && !store.verified) {
+    return (
+      <View style={styles.container}>
+        <StatusBar barStyle="light-content" backgroundColor="#166534" />
+        <View style={styles.header}>
+          <View style={styles.headerPattern}>
+            <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+            <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+            <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
+          </View>
+          <View style={styles.headerContent}>
+            <View style={styles.headerLeft}>
+              <Text style={styles.headerTitle}>Dashboard</Text>
+              <Text style={styles.headerSubtitle}>Pending approval</Text>
+            </View>
+            <View style={styles.headerRight} />
+          </View>
+        </View>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 24, paddingVertical: isShortScreen ? 16 : 24 }}
+          showsVerticalScrollIndicator={false}
+          bounces={false}
+        >
+          <View style={StyleSheet.absoluteFill} pointerEvents="none">
+            <View style={{ position: 'absolute', width: 200, height: 200, borderRadius: 100, backgroundColor: 'rgba(22, 101, 52, 0.05)', top: -50, right: -50 }} />
+            <View style={{ position: 'absolute', width: 150, height: 150, borderRadius: 75, backgroundColor: 'rgba(22, 101, 52, 0.03)', bottom: -30, left: -30 }} />
+          </View>
+
+          {(() => {
+            const iconContainerSize = isSmallScreen || isShortScreen ? 100 : 120;
+            const iconInnerSize = isSmallScreen || isShortScreen ? 84 : 100;
+            const iconSize = isSmallScreen || isShortScreen ? 40 : 48;
+            return (
+              <View style={{ width: iconContainerSize, height: iconContainerSize, borderRadius: iconContainerSize / 2, marginBottom: isShortScreen ? 16 : 24, justifyContent: 'center', alignItems: 'center', shadowColor: '#166534', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.25, shadowRadius: 16, elevation: 10 }}>
+                <LinearGradient colors={['#15803d', '#166534', '#14532d']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: '100%', height: '100%', borderRadius: iconContainerSize / 2, justifyContent: 'center', alignItems: 'center' }}>
+                  <View style={{ width: iconInnerSize, height: iconInnerSize, borderRadius: iconInnerSize / 2, backgroundColor: 'rgba(255, 255, 255, 0.15)', justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: 'rgba(255, 255, 255, 0.3)' }}>
+                    <Clock color="#FFFFFF" size={iconSize} strokeWidth={2.5} />
+                  </View>
+                </LinearGradient>
+              </View>
+            );
+          })()}
+
+          <Text style={[styles.emptyStateTitle, { marginTop: 0, fontSize: isSmallScreen || isShortScreen ? 24 : 28, fontWeight: '800', color: '#1F2937', marginBottom: 8 }]}>
+            Pending Approval
+          </Text>
+
+          <Text style={[styles.emptyStateSubtitle, { fontSize: isSmallScreen || isShortScreen ? 14 : 15, color: '#6B7280', lineHeight: isSmallScreen || isShortScreen ? 20 : 22, maxWidth: 300, marginBottom: isShortScreen ? 20 : 28, textAlign: 'center' }]}>
+            Your store is pending admin approval. Once verified, you'll have full access to the dashboard.
+          </Text>
+
+          <TouchableOpacity
+            style={{ width: '100%', maxWidth: 300, marginTop: 4 }}
+            onPress={() => (navigation as any).navigate('store-setup')}
+            activeOpacity={0.9}
+          >
+            <LinearGradient
+              colors={['#15803d', '#166534', '#14532d']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: isSmallScreen || isShortScreen ? 13 : 15, paddingHorizontal: 24, borderRadius: 16, gap: 10, shadowColor: '#166534', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.35, shadowRadius: 12, elevation: 8 }}
+            >
+              <Clock color="#FFFFFF" size={18} strokeWidth={2.5} />
+              <Text style={{ fontSize: isSmallScreen || isShortScreen ? 15 : 16, fontWeight: '700', color: '#FFFFFF', letterSpacing: 0.3 }}>
+                View Store Status
+              </Text>
+              <ArrowRight color="#FFFFFF" size={16} strokeWidth={2.5} />
+            </LinearGradient>
+          </TouchableOpacity>
+
+          <View style={{ marginTop: isShortScreen ? 16 : 24, width: '100%', maxWidth: 300, backgroundColor: '#FFFFFF', borderRadius: 14, padding: isShortScreen ? 14 : 16, borderWidth: 1, borderColor: '#E5E7EB', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+              <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: '#dcfce7', justifyContent: 'center', alignItems: 'center' }}>
+                <Info color="#15803d" size={18} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 13, fontWeight: '600', color: '#1F2937', marginBottom: 4 }}>What happens next?</Text>
+                <Text style={{ fontSize: 12, color: '#6B7280', lineHeight: 17 }}>
+                  Our admin team reviews your store details. You'll be notified once your store is approved and ready to use.
+                </Text>
+              </View>
+            </View>
+          </View>
+        </ScrollView>
       </View>
     );
   }

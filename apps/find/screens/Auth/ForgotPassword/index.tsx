@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   ScrollView,
   StyleSheet,
+  StatusBar,
   ActivityIndicator,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
@@ -183,6 +184,7 @@ const ForgotScreen: React.FC = () => {
 
   return (
     <View style={sharedStyles.flex1}>
+      <StatusBar barStyle="light-content" backgroundColor="#061a10" />
       <Toast
         visible={toast.visible}
         message={toast.message}
@@ -195,7 +197,13 @@ const ForgotScreen: React.FC = () => {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={[sharedStyles.gradientHeader, { backgroundColor: '#166534' }]}>
+        <LinearGradient
+          colors={['#061a10', '#0a3328', '#0d5547']}
+          locations={[0, 0.45, 1]}
+          start={{ x: 0.4, y: 0 }}
+          end={{ x: 0.6, y: 1 }}
+          style={sharedStyles.gradientHeader}
+        >
           <StaticDecoration />
           <TouchableOpacity
             style={sharedStyles.backButtonHeader}
@@ -223,7 +231,7 @@ const ForgotScreen: React.FC = () => {
                 : "Enter the code and choose a new password"}
             </Text>
           </View>
-        </View>
+        </LinearGradient>
 
         <View style={sharedStyles.formContainer}>
           <View style={sharedStyles.formCard}>

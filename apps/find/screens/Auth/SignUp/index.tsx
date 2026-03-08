@@ -24,6 +24,7 @@ import { styles } from "../styles";
 import { UserRole, AuthType } from "@adipeli/shared-types/src/user";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Toast, { ToastType } from "../../../components/Toast";
+import FindLogo from "../../../components/FindLogo";
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -416,7 +417,7 @@ const SignUp = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#166534" />
+      <StatusBar barStyle="light-content" backgroundColor="#061a10" />
       <Toast
         visible={toast.visible}
         message={toast.message}
@@ -433,38 +434,32 @@ const SignUp = () => {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={[styles.gradientHeader, { backgroundColor: '#166534' }]}>
+          <LinearGradient
+            colors={['#061a10', '#0a3328', '#0d5547']}
+            locations={[0, 0.45, 1]}
+            start={{ x: 0.4, y: 0 }}
+            end={{ x: 0.6, y: 1 }}
+            style={styles.gradientHeader}
+          >
             <StaticDecoration />
+            {/* Back button — absolute so logo stays centered */}
+            <TouchableOpacity
+              onPress={() => step === 'otp' ? setStep('form') : navigation.goBack()}
+              style={styles.backButtonHeader}
+            >
+              <Ionicons name="arrow-back" size={22} color="#166534" />
+            </TouchableOpacity>
+
             <View style={styles.headerContent}>
-              <TouchableOpacity
-                onPress={() => step === 'otp' ? setStep('form') : navigation.goBack()}
-                style={[styles.logoCircle, { width: 50, height: 50, borderRadius: 25, marginBottom: 10, backgroundColor: 'rgba(255,255,255,0.2)' }]}
-              >
-                <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
-              </TouchableOpacity>
+              <View style={styles.logoMark}>
+                <FindLogo findSize={52} tagSize={13} />
+              </View>
 
               {step === 'otp' ? (
                 <>
-                  <Animated.View
-                    style={[
-                      styles.logoCircle,
-                      {
-                        transform: [{ scale: iconScale }],
-                        marginBottom: 16,
-                      },
-                    ]}
-                  >
-                    <View style={styles.logoInner}>
-                      <View style={[styles.iconGradient, { backgroundColor: '#dcfce7' }]}>
-                        <View style={styles.iconBackground}>
-                          <Ionicons name="mail" size={40} color="#166534" />
-                        </View>
-                      </View>
-                    </View>
-                  </Animated.View>
                   <Text style={styles.headerTitle}>{contactType === 'email' ? 'Email' : 'Mobile'} Verification</Text>
                   <Text style={styles.headerSubtitle}>
-                    We've sent a verification code to
+                    We've sent a code to
                   </Text>
                   <View style={styles.emailContainer}>
                     <Ionicons name={contactType === 'email' ? "mail-outline" : "call-outline"} size={18} color="#FFFFFF" />
@@ -480,7 +475,7 @@ const SignUp = () => {
                 </>
               )}
             </View>
-          </View>
+          </LinearGradient>
 
           <View style={styles.formContainer}>
             <View style={styles.formCard}>

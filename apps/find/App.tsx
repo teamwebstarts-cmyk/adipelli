@@ -2,9 +2,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NavigationContainer, NavigationContainerRef } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useEffect, useRef, useState } from "react";
-import { View, Text } from "react-native";
+import { View } from "react-native";
 import Constants from "expo-constants";
 
+import SplashScreen from "./components/SplashScreen";
 import Onboarding from "./screens/Onboarding";
 import AppTabs from "./AppTabs";
 import ForgotScreen from "./screens/Auth/ForgotPassword";
@@ -34,8 +35,14 @@ const Stack = createNativeStackNavigator();
 
 export default function App() {
   const [isReady, setIsReady] = useState(false);
+  const [splashDone, setSplashDone] = useState(false);
   const [initialRoute, setInitialRoute] = useState("Onboarding");
   const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    const t = setTimeout(() => setSplashDone(true), 2500);
+    return () => clearTimeout(t);
+  }, []);
   const navigationRef = useRef<NavigationContainerRef<any>>(null);
   const pushRetriedRef = useRef(false);
   const [key, setKey] = useState(0); // Key to force remount on errors
@@ -196,10 +203,8 @@ export default function App() {
 
   // Wait for auth check to complete before rendering navigation
   // Show a minimal loading state instead of null to prevent crashes
-  if (!isReady || isLoggedIn === null) {
-    return (
-      <View style={{ flex: 1, backgroundColor: '#166534' }} />
-    );
+  if (!isReady || !splashDone || isLoggedIn === null) {
+    return <SplashScreen />;
   }
 
   // Ensure we have a valid initial route

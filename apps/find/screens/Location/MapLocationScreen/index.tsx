@@ -268,20 +268,19 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
                 // If navigating with specific coordinates, center there and fetch stores
                 fetchStores();
             } else {
-                // Wait for user location before fetching stores
                 const location = await getUserLocation();
-                if (location && mode === 'stores') {
-                    // Update region to user location
-                    setRegion({
+                if (location) {
+                    // Immediately center map on user location — don't wait for store fetch
+                    const userRegion = {
                         latitude: location.lat,
                         longitude: location.lng,
                         latitudeDelta: 0.05,
                         longitudeDelta: 0.05,
-                    });
-                    // Fetch stores with user location (pass directly to avoid state timing issues)
-                    fetchStores(location);
+                    };
+                    setRegion(userRegion);
+                    mapRef.current?.animateToRegion(userRegion, 400);
+                    if (mode === 'stores') fetchStores(location);
                 } else if (mode === 'stores') {
-                    // If no location, still try to fetch (will use default region)
                     fetchStores();
                 }
             }
@@ -769,112 +768,139 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
                             <View style={styles.bottomSheetHandle} />
 
                             {selectedStore && (
-                                <ScrollView
-                                    style={styles.bottomSheetContent}
-                                    showsVerticalScrollIndicator={false}
-                                >
-                                    {/* Store Header */}
-                                    <View style={styles.storeHeader}>
-                                        <LinearGradient
-                                            colors={['#166534', '#166534', '#14532d']}
-                                            start={{ x: 0, y: 0 }}
-                                            end={{ x: 1, y: 1 }}
-                                            style={styles.storeHeaderGradient}
-                                        >
-                                            <View style={styles.storeIconContainer}>
-                                                <MaterialCommunityIcons name="store" size={32} color="#FFFFFF" />
-                                            </View>
-                                        </LinearGradient>
-                                        <View style={styles.storeHeaderInfo}>
-                                            <Text style={styles.storeHeaderName}>{selectedStore.name}</Text>
-                                            {selectedStore.category && (
-                                                <Text style={styles.storeHeaderCategory}>{selectedStore.category}</Text>
-                                            )}
-                                        </View>
-                                    </View>
-
-                                    {/* Store Details */}
-                                    <View style={styles.storeDetails}>
-                                        {selectedStore.rating && (
-                                            <View style={styles.detailRow}>
-                                                <View style={styles.detailIcon}>
-                                                    <Ionicons name="star" size={20} color="#FFB800" />
+                                <View style={styles.sheetContent}>
+                                    {/* Store Header Card */}
+                                    <View style={styles.sheetStoreCard}>
+                                        {/* Store Icon with Gradient Ring */}
+                                        <View style={styles.sheetIconWrapper}>
+                                            <LinearGradient
+                                                colors={['#166534', '#15803d', '#22c55e']}
+                                                start={{ x: 0, y: 0 }}
+                                                end={{ x: 1, y: 1 }}
+                                                style={styles.sheetIconRing}
+                                            >
+                                                <View style={styles.sheetIconInner}>
+                                                    <MaterialCommunityIcons name="store" size={28} color="#166534" />
                                                 </View>
-                                                <View style={styles.detailContent}>
-                                                    <Text style={styles.detailLabel}>Rating</Text>
-                                                    <Text style={styles.detailValue}>
-                                                        {selectedStore.rating.avg?.toFixed(1)} ({selectedStore.rating.count || 0} reviews)
+                                            </LinearGradient>
+                                            {/* Rating Badge on Icon */}
+                                            {selectedStore.rating?.avg && (
+                                                <View style={styles.sheetIconRatingBadge}>
+                                                    <Ionicons name="star" size={10} color="#FFFFFF" />
+                                                    <Text style={styles.sheetIconRatingText}>
+                                                        {selectedStore.rating.avg.toFixed(1)}
                                                     </Text>
                                                 </View>
-                                            </View>
-                                        )}
+                                            )}
+                                        </View>
 
-                                        {selectedStore.time && (
-                                            <View style={styles.detailRow}>
-                                                <View style={styles.detailIcon}>
-                                                    <Feather name="clock" size={20} color="#166534" />
+                                        {/* Store Info */}
+                                        <View style={styles.sheetStoreInfo}>
+                                            <Text style={styles.sheetStoreName} numberOfLines={2}>
+                                                {selectedStore.name}
+                                            </Text>
+                                            {selectedStore.category && (
+                                                <View style={styles.sheetCategoryBadge}>
+                                                    <View style={styles.sheetCategoryDot} />
+                                                    <Text style={styles.sheetCategoryLabel}>
+                                                        {selectedStore.category}
+                                                    </Text>
                                                 </View>
-                                                <View style={styles.detailContent}>
-                                                    <Text style={styles.detailLabel}>Duration</Text>
-                                                    <Text style={styles.detailValue}>{selectedStore.time}</Text>
-                                                </View>
-                                            </View>
-                                        )}
+                                            )}
+                                        </View>
 
+                                        {/* Close Button */}
+                                        <TouchableOpacity
+                                            style={styles.sheetCloseBtn}
+                                            onPress={() => setShowStoreModal(false)}
+                                            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                                        >
+                                            <Feather name="x" size={18} color="#64748B" />
+                                        </TouchableOpacity>
+                                    </View>
+
+                                    {/* Quick Stats Pills */}
+                                    <View style={styles.sheetStatsPills}>
                                         {selectedStore.distance && (
-                                            <View style={styles.detailRow}>
-                                                <View style={styles.detailIcon}>
-                                                    <Feather name="navigation" size={20} color="#166534" />
+                                            <View style={styles.sheetStatPill}>
+                                                <View style={[styles.sheetStatPillIcon, { backgroundColor: '#DCFCE7' }]}>
+                                                    <Feather name="navigation" size={14} color="#166534" />
                                                 </View>
-                                                <View style={styles.detailContent}>
-                                                    <Text style={styles.detailLabel}>Distance</Text>
-                                                    <Text style={styles.detailValue}>{selectedStore.distance} away</Text>
+                                                <View>
+                                                    <Text style={styles.sheetStatPillValue}>{selectedStore.distance}</Text>
+                                                    <Text style={styles.sheetStatPillLabel}>away</Text>
                                                 </View>
                                             </View>
                                         )}
-
-                                        {selectedStore.address && (
-                                            <View style={styles.detailRow}>
-                                                <View style={styles.detailIcon}>
-                                                    <Ionicons name="location-outline" size={20} color="#166534" />
+                                        {selectedStore.time && (
+                                            <View style={styles.sheetStatPill}>
+                                                <View style={[styles.sheetStatPillIcon, { backgroundColor: '#FEF3C7' }]}>
+                                                    <Feather name="clock" size={14} color="#D97706" />
                                                 </View>
-                                                <View style={styles.detailContent}>
-                                                    <Text style={styles.detailLabel}>Address</Text>
-                                                    <Text style={styles.detailValue}>{selectedStore.address}</Text>
+                                                <View>
+                                                    <Text style={[styles.sheetStatPillValue, { color: '#D97706' }]}>{selectedStore.time}</Text>
+                                                    <Text style={styles.sheetStatPillLabel}>drive</Text>
+                                                </View>
+                                            </View>
+                                        )}
+                                        {selectedStore.rating?.avg && selectedStore.rating?.count && (
+                                            <View style={styles.sheetStatPill}>
+                                                <View style={[styles.sheetStatPillIcon, { backgroundColor: '#FEF9C3' }]}>
+                                                    <Ionicons name="star" size={14} color="#CA8A04" />
+                                                </View>
+                                                <View>
+                                                    <Text style={[styles.sheetStatPillValue, { color: '#CA8A04' }]}>{selectedStore.rating.count}</Text>
+                                                    <Text style={styles.sheetStatPillLabel}>reviews</Text>
                                                 </View>
                                             </View>
                                         )}
                                     </View>
 
+                                    {/* Address Card */}
+                                    {selectedStore.address && (
+                                        <View style={styles.sheetAddressCard}>
+                                            <View style={styles.sheetAddressIconBox}>
+                                                <Ionicons name="location" size={16} color="#166534" />
+                                            </View>
+                                            <Text style={styles.sheetAddressText} numberOfLines={2}>
+                                                {selectedStore.address}
+                                            </Text>
+                                        </View>
+                                    )}
+
                                     {/* Action Buttons */}
-                                    <View style={styles.storeActions}>
+                                    <View style={styles.sheetActions}>
                                         <TouchableOpacity
-                                            style={styles.actionButton}
+                                            style={styles.sheetPrimaryBtn}
+                                            activeOpacity={0.9}
                                             onPress={() => {
                                                 setShowStoreModal(false);
                                                 (navigation as any)?.navigate('station-profile', { stationId: selectedStore.id });
                                             }}
                                         >
                                             <LinearGradient
-                                                colors={['#166534', '#166534']}
+                                                colors={['#166534', '#15803d']}
                                                 start={{ x: 0, y: 0 }}
                                                 end={{ x: 1, y: 0 }}
-                                                style={styles.actionButtonGradient}
+                                                style={styles.sheetPrimaryBtnGradient}
                                             >
-                                                <Feather name="arrow-right" size={18} color="#FFFFFF" />
-                                                <Text style={styles.actionButtonText}>View Store</Text>
+                                                <MaterialCommunityIcons name="store" size={20} color="#FFFFFF" />
+                                                <Text style={styles.sheetPrimaryBtnText}>View Store</Text>
+                                                <View style={styles.sheetBtnArrow}>
+                                                    <Feather name="chevron-right" size={18} color="#FFFFFF" />
+                                                </View>
                                             </LinearGradient>
                                         </TouchableOpacity>
 
                                         <TouchableOpacity
-                                            style={styles.directionsButton}
+                                            style={styles.sheetSecondaryBtn}
+                                            activeOpacity={0.9}
                                             onPress={async () => {
                                                 if (!selectedStore) return;
 
                                                 const lat = selectedStore.latitude;
                                                 const lng = selectedStore.longitude;
 
-                                                // Try multiple URL schemes for better compatibility
                                                 const urls = Platform.select({
                                                     ios: [
                                                         `maps://app?daddr=${lat},${lng}&dirflg=d`,
@@ -887,7 +913,6 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
                                                     ],
                                                 }) || [];
 
-                                                // Try each URL scheme until one works
                                                 let opened = false;
                                                 for (const url of urls) {
                                                     try {
@@ -903,7 +928,6 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
                                                 }
 
                                                 if (!opened) {
-                                                    // Fallback: Open in browser
                                                     const webUrl = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
                                                     try {
                                                         await Linking.openURL(webUrl);
@@ -917,11 +941,13 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
                                                 }
                                             }}
                                         >
-                                            <Feather name="navigation" size={18} color="#166534" />
-                                            <Text style={styles.directionsButtonText}>Directions</Text>
+                                            <View style={styles.sheetSecondaryBtnIcon}>
+                                                <Feather name="navigation" size={16} color="#166534" />
+                                            </View>
+                                            <Text style={styles.sheetSecondaryBtnText}>Get Directions</Text>
                                         </TouchableOpacity>
                                     </View>
-                                </ScrollView>
+                                </View>
                             )}
                         </Pressable>
                     </Animated.View>
@@ -1125,12 +1151,12 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 3,
-        backgroundColor: 'rgba(124, 58, 237, 0.1)',
+        backgroundColor: 'rgba(22, 101, 52, 0.08)',
         paddingHorizontal: 6,
         paddingVertical: 3,
         borderRadius: 6,
         borderWidth: 1,
-        borderColor: 'rgba(124, 58, 237, 0.2)',
+        borderColor: 'rgba(22, 101, 52, 0.15)',
     },
     distanceBadgeSelected: {
         backgroundColor: 'rgba(255, 255, 255, 0.25)',
@@ -1176,7 +1202,7 @@ const styles = StyleSheet.create({
         width: 60,
         height: 60,
         borderRadius: 30,
-        backgroundColor: 'rgba(139, 92, 246, 0.3)',
+        backgroundColor: 'rgba(22, 101, 52, 0.2)',
         top: -8,
         left: -8,
     },
@@ -1262,7 +1288,7 @@ const styles = StyleSheet.create({
         width: 48,
         height: 48,
         borderRadius: 24,
-        backgroundColor: '#7c3aed',
+        backgroundColor: '#166534',
         borderWidth: 4,
         borderColor: '#FFFFFF',
         alignItems: 'center',
@@ -1276,7 +1302,7 @@ const styles = StyleSheet.create({
     centerPinStick: {
         width: 6,
         height: 28,
-        backgroundColor: '#7c3aed',
+        backgroundColor: '#166534',
         marginTop: -4,
         borderRadius: 3,
     },
@@ -1312,15 +1338,15 @@ const styles = StyleSheet.create({
     },
     confirmButton: {
         height: 64,
-        backgroundColor: '#7c3aed',
+        backgroundColor: '#166534',
         borderRadius: 24,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
         gap: 12,
         borderBottomWidth: 4,
-        borderBottomColor: '#5b21b6', // Darker violet
-        shadowColor: '#7c3aed',
+        borderBottomColor: '#14532d',
+        shadowColor: '#166534',
         shadowOffset: { width: 0, height: 15 },
         shadowOpacity: 0.4,
         shadowRadius: 30,
@@ -1377,150 +1403,243 @@ const styles = StyleSheet.create({
         letterSpacing: 0.3,
     },
 
-    // Bottom Sheet Styles
+    // Bottom Sheet
     modalOverlay: {
         flex: 1,
-        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+        backgroundColor: 'rgba(15, 23, 42, 0.6)',
         justifyContent: 'flex-end',
     },
     bottomSheet: {
         backgroundColor: '#FFFFFF',
-        borderTopLeftRadius: 24,
-        borderTopRightRadius: 24,
-        maxHeight: height * 0.7,
+        borderTopLeftRadius: 32,
+        borderTopRightRadius: 32,
+        overflow: 'hidden',
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: -4 },
-        shadowOpacity: 0.1,
-        shadowRadius: 20,
-        elevation: 20,
+        shadowOffset: { width: 0, height: -8 },
+        shadowOpacity: 0.2,
+        shadowRadius: 32,
+        elevation: 32,
     },
     bottomSheetHandle: {
         width: 40,
-        height: 4,
-        backgroundColor: '#CBD5E1',
-        borderRadius: 2,
+        height: 5,
+        backgroundColor: '#E2E8F0',
+        borderRadius: 3,
         alignSelf: 'center',
-        marginTop: 12,
+        marginTop: 14,
         marginBottom: 8,
     },
-    bottomSheetContent: {
-        paddingHorizontal: 24,
-        paddingBottom: 24,
+    sheetContent: {
+        paddingHorizontal: 20,
+        paddingBottom: Platform.OS === 'ios' ? 36 : 28,
     },
-    storeHeader: {
+    // Store Card Header
+    sheetStoreCard: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginBottom: 24,
-        gap: 16,
+        paddingVertical: 16,
+        gap: 14,
     },
-    storeHeaderGradient: {
+    sheetIconWrapper: {
+        position: 'relative',
+    },
+    sheetIconRing: {
         width: 64,
         height: 64,
         borderRadius: 20,
-        alignItems: 'center',
-        justifyContent: 'center',
+        padding: 3,
         shadowColor: '#166534',
         shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
+        shadowOpacity: 0.25,
         shadowRadius: 8,
-        elevation: 5,
+        elevation: 6,
     },
-    storeIconContainer: {
+    sheetIconInner: {
+        flex: 1,
+        backgroundColor: '#FFFFFF',
+        borderRadius: 17,
         alignItems: 'center',
         justifyContent: 'center',
     },
-    storeHeaderInfo: {
+    sheetIconRatingBadge: {
+        position: 'absolute',
+        bottom: -4,
+        right: -4,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 2,
+        backgroundColor: '#166534',
+        paddingHorizontal: 6,
+        paddingVertical: 3,
+        borderRadius: 10,
+        borderWidth: 2,
+        borderColor: '#FFFFFF',
+    },
+    sheetIconRatingText: {
+        fontSize: 10,
+        fontWeight: '800',
+        color: '#FFFFFF',
+    },
+    sheetStoreInfo: {
         flex: 1,
+        gap: 6,
     },
-    storeHeaderName: {
-        fontSize: 20,
-        fontWeight: '900',
-        color: '#0f172a',
-        marginBottom: 4,
+    sheetStoreName: {
+        fontSize: 18,
+        fontWeight: '800',
+        color: '#0F172A',
+        letterSpacing: -0.3,
+        lineHeight: 24,
     },
-    storeHeaderCategory: {
-        fontSize: 14,
+    sheetCategoryBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+    },
+    sheetCategoryDot: {
+        width: 6,
+        height: 6,
+        borderRadius: 3,
+        backgroundColor: '#22C55E',
+    },
+    sheetCategoryLabel: {
+        fontSize: 13,
         fontWeight: '600',
         color: '#64748B',
         textTransform: 'capitalize',
     },
-    storeDetails: {
-        marginBottom: 24,
-        gap: 16,
-    },
-    detailRow: {
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-        gap: 12,
-    },
-    detailIcon: {
-        width: 40,
-        height: 40,
+    sheetCloseBtn: {
+        width: 36,
+        height: 36,
         borderRadius: 12,
         backgroundColor: '#F1F5F9',
         alignItems: 'center',
         justifyContent: 'center',
     },
-    detailContent: {
+    // Stats Pills
+    sheetStatsPills: {
+        flexDirection: 'row',
+        gap: 10,
+        marginBottom: 16,
+    },
+    sheetStatPill: {
         flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        backgroundColor: '#F8FAFC',
+        borderRadius: 14,
+        paddingVertical: 12,
+        paddingHorizontal: 14,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
     },
-    detailLabel: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: '#64748B',
-        marginBottom: 4,
-        textTransform: 'uppercase',
-        letterSpacing: 0.5,
+    sheetStatPillIcon: {
+        width: 36,
+        height: 36,
+        borderRadius: 10,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
-    detailValue: {
+    sheetStatPillValue: {
         fontSize: 15,
-        fontWeight: '700',
-        color: '#0f172a',
+        fontWeight: '800',
+        color: '#166534',
+        letterSpacing: -0.3,
     },
-    storeActions: {
+    sheetStatPillLabel: {
+        fontSize: 11,
+        fontWeight: '600',
+        color: '#94A3B8',
+        marginTop: 1,
+    },
+    // Address Card
+    sheetAddressCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
         gap: 12,
-        marginTop: 8,
+        backgroundColor: '#F0FDF4',
+        borderRadius: 14,
+        paddingVertical: 14,
+        paddingHorizontal: 14,
+        marginBottom: 20,
+        borderWidth: 1,
+        borderColor: '#BBF7D0',
     },
-    actionButton: {
+    sheetAddressIconBox: {
+        width: 32,
+        height: 32,
+        borderRadius: 10,
+        backgroundColor: '#DCFCE7',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    sheetAddressText: {
+        flex: 1,
+        fontSize: 13,
+        fontWeight: '600',
+        color: '#334155',
+        lineHeight: 19,
+    },
+    // Action Buttons
+    sheetActions: {
+        gap: 12,
+    },
+    sheetPrimaryBtn: {
         borderRadius: 16,
         overflow: 'hidden',
         shadowColor: '#166534',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 8,
-        elevation: 5,
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.35,
+        shadowRadius: 16,
+        elevation: 10,
     },
-    actionButtonGradient: {
+    sheetPrimaryBtnGradient: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        paddingVertical: 16,
-        gap: 8,
+        paddingVertical: 18,
+        gap: 10,
     },
-    actionButtonText: {
+    sheetBtnArrow: {
+        width: 28,
+        height: 28,
+        borderRadius: 10,
+        backgroundColor: 'rgba(255,255,255,0.2)',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginLeft: 4,
+    },
+    sheetPrimaryBtnText: {
         fontSize: 16,
-        fontWeight: '900',
+        fontWeight: '800',
         color: '#FFFFFF',
-        textTransform: 'uppercase',
-        letterSpacing: 1,
+        letterSpacing: 0.3,
     },
-    directionsButton: {
+    sheetSecondaryBtn: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
         paddingVertical: 16,
         borderRadius: 16,
-        backgroundColor: '#F1F5F9',
+        backgroundColor: '#FFFFFF',
         borderWidth: 2,
         borderColor: '#E2E8F0',
-        gap: 8,
+        gap: 10,
     },
-    directionsButtonText: {
-        fontSize: 16,
-        fontWeight: '800',
+    sheetSecondaryBtnIcon: {
+        width: 32,
+        height: 32,
+        borderRadius: 10,
+        backgroundColor: '#DCFCE7',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    sheetSecondaryBtnText: {
+        fontSize: 15,
+        fontWeight: '700',
         color: '#166534',
-        textTransform: 'uppercase',
-        letterSpacing: 1,
+        letterSpacing: 0.2,
     },
 });
 

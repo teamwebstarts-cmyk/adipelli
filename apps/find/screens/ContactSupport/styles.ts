@@ -12,7 +12,7 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 20,
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
-    zIndex: 1,
+    zIndex: 10,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
@@ -70,11 +70,11 @@ export const styles = StyleSheet.create({
   scrollView: {
     flex: 1,
     marginTop: -24,
-    zIndex: 2,
+    zIndex: 1,
   },
   scrollContent: {
     paddingHorizontal: 20,
-    paddingTop: 24,
+    paddingTop: 40,
     paddingBottom: 40,
   },
   sectionTitle: {
@@ -84,6 +84,7 @@ export const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.8,
     marginBottom: 12,
+    marginTop: 8,
     marginLeft: 4,
   },
   card: {
@@ -99,19 +100,60 @@ export const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 3,
   },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  iconContainer: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: '#DCFCE7',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
   cardTitle: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
     color: '#1E293B',
-    marginBottom: 8,
     letterSpacing: -0.2,
     lineHeight: 22,
+    flex: 1,
   },
   cardBody: {
     fontSize: 14,
     color: '#64748B',
     fontWeight: '500',
     lineHeight: 22,
+  },
+  emailLink: {
+    fontSize: 15,
+    color: '#166534',
+    fontWeight: '600',
+    marginTop: 8,
+    textDecorationLine: 'underline',
+  },
+  bulletList: {
+    marginTop: 8,
+    marginLeft: 4,
+  },
+  bulletItem: {
+    fontSize: 14,
+    color: '#64748B',
+    fontWeight: '500',
+    lineHeight: 24,
+  },
+  stepsList: {
+    marginTop: 12,
+    marginLeft: 4,
+  },
+  stepItem: {
+    fontSize: 14,
+    color: '#64748B',
+    fontWeight: '500',
+    lineHeight: 26,
   },
   bulletRow: {
     marginTop: 4,

@@ -746,9 +746,9 @@ const StationProfile: React.FC = () => {
                 const priceUnit = raw?.gasStationPriceUnit === "GALLON" ? "gal" : "L";
                 if (!isGasStation) return null;
                 const openEditModal = () => {
-                  setReportPriceRegularCash(regularCash != null ? String(regularCash) : "");
-                  setReportPriceMidgradeCash(midgradeCash != null ? String(midgradeCash) : "");
-                  setReportPriceDieselCash(dieselCash != null ? String(dieselCash) : "");
+                  setReportPriceRegularCash(regularCash != null && Number.isFinite(Number(regularCash)) ? Number(regularCash).toFixed(2) : "");
+                  setReportPriceMidgradeCash(midgradeCash != null && Number.isFinite(Number(midgradeCash)) ? Number(midgradeCash).toFixed(2) : "");
+                  setReportPriceDieselCash(dieselCash != null && Number.isFinite(Number(dieselCash)) ? Number(dieselCash).toFixed(2) : "");
                   setGasPriceEditVisible(true);
                 };
                 return (

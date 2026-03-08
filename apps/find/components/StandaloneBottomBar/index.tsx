@@ -29,7 +29,7 @@ const StandaloneBottomBar = () => {
   const userRef = useRef<any>(null);
 
   const scaleAnims = useRef<{ [key: string]: Animated.Value }>(
-    ['home', 'rewards', 'alerts'].reduce((acc, id) => {
+    ['home', 'rewards', 'profile'].reduce((acc, id) => {
       acc[id] = new Animated.Value(1);
       return acc;
     }, {} as { [key: string]: Animated.Value })
@@ -198,7 +198,7 @@ const StandaloneBottomBar = () => {
   const navItems = [
     { id: 'home', icon: 'home', iconOutline: 'home-outline', label: 'Home' },
     { id: 'rewards', icon: 'gift', iconOutline: 'gift-outline', label: 'Rewards', badge: rewardsBadgeCount !== null && rewardsBadgeCount > 0 ? rewardsBadgeCount : undefined },
-    { id: 'alerts', icon: 'notifications', iconOutline: 'notifications-outline', label: 'Alerts', badge: unreadNotificationCount > 0 ? (unreadNotificationCount > 99 ? 99 : unreadNotificationCount) : undefined },
+    { id: 'profile', icon: 'person', iconOutline: 'person-outline', label: 'Profile' },
   ];
 
   const handleTabPress = (tabId: string) => {
@@ -209,8 +209,8 @@ const StandaloneBottomBar = () => {
       navigation.navigate('AppTabs', { screen: 'home' });
     } else if (tabId === 'rewards') {
       navigation.navigate('AppTabs', { screen: 'rewards' });
-    } else if (tabId === 'alerts') {
-      navigation.navigate('AppTabs', { screen: 'alerts' });
+    } else if (tabId === 'profile') {
+      navigation.navigate('AppTabs', { screen: 'profile' });
     }
     
     // Animate all tabs

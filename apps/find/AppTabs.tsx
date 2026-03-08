@@ -16,8 +16,8 @@ export default function AppTabs() {
     >
       <Tab.Screen name="home" component={HomeScreen} />
       <Tab.Screen name="rewards" component={RewardsScreen} />
-      <Tab.Screen name="alerts" component={NotificationScreen} />
-      {/* Detail screens moved to App.tsx Stack for proper Back behavior */}
+      <Tab.Screen name="profile" component={ProfileScreen} />
+      {/* alerts screen moved to App.tsx Stack, accessible from header notification button */}
     </Tab.Navigator>
   );
 }

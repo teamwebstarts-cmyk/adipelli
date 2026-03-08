@@ -51,6 +51,7 @@ import {
   Store, // For empty state
   FilterX, // For filtered empty state
   Fuel, // Gas station price
+  Bell, // For notification button in header
 } from "lucide-react-native";
 import { useNavigation } from "@react-navigation/native";
 import * as Location from "expo-location";
@@ -542,6 +543,7 @@ export default function CustomerHomeScreen() {
   const [categories, setCategories] = useState<ICategory[]>([]);
   const [user, setUser] = useState<any>(null);
   const [adBanners, setAdBanners] = useState<any[]>([]);
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
 
   const [stations, setStations] = useState<StationSuggestion[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -574,6 +576,26 @@ export default function CustomerHomeScreen() {
     });
     return () => { mounted = false; };
   }, []);
+
+  // --- Load unread notification count for header ---
+  useEffect(() => {
+    const loadUnreadNotificationCount = async () => {
+      try {
+        if (!user?._id) {
+          setUnreadNotificationCount(0);
+          return;
+        }
+        const { notificationService } = await import('../../services');
+        const { count } = await notificationService.getUnreadCount(user._id, 'inapp');
+        setUnreadNotificationCount(count ?? 0);
+      } catch (_) {
+        setUnreadNotificationCount(0);
+      }
+    };
+    
+    const timer = setTimeout(loadUnreadNotificationCount, 400);
+    return () => clearTimeout(timer);
+  }, [user]);
 
   // --- Fetch Categories ---
   useEffect(() => {
@@ -777,7 +799,7 @@ export default function CustomerHomeScreen() {
           const nearby = await storeService.getNearestStores({
             lat: coordinates.lat,
             lng: coordinates.lng,
-            radius: 10000,
+            radius: 100000,
             limit: 20
           });
 
@@ -1464,7 +1486,7 @@ export default function CustomerHomeScreen() {
           <View style={styles.headerDecorCircle2} />
         </View>
 
-        {/* Top row: greeting + profile */}
+        {/* Top row: greeting + notification */}
         <View style={styles.headerTopRow}>
           <View style={styles.headerGreetingBlock}>
             <Text style={styles.greetingName} numberOfLines={1}>
@@ -1473,10 +1495,17 @@ export default function CustomerHomeScreen() {
             <Text style={styles.greetingLabel}>Discover stores around you</Text>
           </View>
           <TouchableOpacity
-            style={styles.profileButton}
-            onPress={() => (navigation as any).navigate("profile")}
+            style={styles.notificationButton}
+            onPress={() => (navigation as any).navigate("alerts")}
           >
-            <User size={22} color="#FFFFFF" />
+            <Bell size={20} color="#FFFFFF" strokeWidth={2} />
+            {unreadNotificationCount > 0 && (
+              <View style={styles.notificationBadge}>
+                <Text style={styles.notificationBadgeText}>
+                  {unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}
+                </Text>
+              </View>
+            )}
           </TouchableOpacity>
         </View>
 
@@ -1530,7 +1559,7 @@ export default function CustomerHomeScreen() {
                   const nearby = await storeService.getNearestStores({
                     lat: coordinates.lat,
                     lng: coordinates.lng,
-                    radius: 10000,
+                    radius: 100000,
                     limit: 20
                   });
 

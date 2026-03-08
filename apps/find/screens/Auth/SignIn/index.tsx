@@ -15,6 +15,7 @@ import {
   Modal,
   Dimensions,
 } from "react-native";
+import FindLogo from "../../../components/FindLogo";
 import CustomAlert from "../../../components/CustomAlert";
 import Toast, { ToastType } from "../../../components/Toast";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
@@ -338,7 +339,7 @@ const SignIn = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#166534" />
+      <StatusBar barStyle="light-content" backgroundColor="#061a10" />
       <Toast
         visible={toast.visible}
         message={toast.message}
@@ -355,22 +356,22 @@ const SignIn = () => {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={[styles.gradientHeader, { backgroundColor: '#166534' }]}>
+          <LinearGradient
+            colors={['#061a10', '#0a3328', '#0d5547']}
+            locations={[0, 0.45, 1]}
+            start={{ x: 0.4, y: 0 }}
+            end={{ x: 0.6, y: 1 }}
+            style={styles.gradientHeader}
+          >
             <StaticDecoration />
             <View style={styles.headerContent}>
-              <View style={styles.logoCircle}>
-                <View style={styles.logoInner}>
-                  <Image 
-                    source={require("../../../assets/icon.png")} 
-                    style={{ width: 120, height: 120 }} 
-                    resizeMode="contain"
-                  />
-                </View>
+              <View style={styles.logoMark}>
+                <FindLogo findSize={52} tagSize={13} />
               </View>
               <Text style={styles.headerTitle}>Welcome Back!</Text>
               <Text style={styles.headerSubtitle}>Sign in to your account</Text>
             </View>
-          </View>
+          </LinearGradient>
 
           <View style={styles.formContainer}>
             <View style={styles.formCard}>
@@ -500,7 +501,13 @@ const SignIn = () => {
         hardwareAccelerated={true}
       >
         <View style={successStyles.overlay}>
-          <View style={[successStyles.gradientBackground, { backgroundColor: '#166534' }]}>
+          <LinearGradient
+            colors={['#061a10', '#0a3328', '#0d5547']}
+            locations={[0, 0.45, 1]}
+            start={{ x: 0.4, y: 0 }}
+            end={{ x: 0.6, y: 1 }}
+            style={successStyles.gradientBackground}
+          >
             <Animated.View
               style={[
                 successStyles.successContainer,
@@ -547,7 +554,7 @@ const SignIn = () => {
                 </View>
               </Animated.View>
             </Animated.View>
-          </View>
+          </LinearGradient>
         </View>
       </Modal>
     </View>
@@ -559,7 +566,7 @@ const successStyles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#166534',
+    backgroundColor: '#061a10',
   },
   gradientBackground: {
     width: '100%',

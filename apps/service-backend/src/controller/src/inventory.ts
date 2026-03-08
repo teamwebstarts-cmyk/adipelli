@@ -814,6 +814,8 @@ function getMonthKey(d: Date): string {
 // Get product inventory history for charts (week = by day, month = by week, year = by month)
 const getProductHistory = async (req: Request) => {
   const { id: inventoryId, productId } = req.params;
+  const inventoryIdStr = Array.isArray(inventoryId) ? inventoryId[0] : inventoryId;
+  const productIdStr = Array.isArray(productId) ? productId[0] : productId;
   const period = (req.query.period as string) || "week";
   const month = req.query.month != null ? parseInt(req.query.month as string, 10) : new Date().getUTCMonth() + 1;
   const year = req.query.year != null ? parseInt(req.query.year as string, 10) : new Date().getUTCFullYear();
@@ -824,15 +826,15 @@ const getProductHistory = async (req: Request) => {
     return [];
   }
 
-  const inventory = await Inventory.findById(inventoryId).lean();
+  const inventory = await Inventory.findById(inventoryIdStr).lean();
   if (!inventory) {
     throw new Exception("Inventory not found", Exception.Type.NotFound);
   }
-  const productInInv = (inventory as any).products?.find((p: any) => String(p.productId) === String(productId));
+  const productInInv = (inventory as any).products?.find((p: any) => String(p.productId) === String(productIdStr));
   const currentQuantity = productInInv ? productInInv.quantity : 0;
   const currentStatus = productInInv ? productInInv.status : InventoryStatus.OUT_OF_STOCK;
 
-  const productIdObj = Types.ObjectId.isValid(productId) ? new Types.ObjectId(productId) : productId;
+  const productIdObj = Types.ObjectId.isValid(productIdStr) ? new Types.ObjectId(productIdStr) : productIdStr;
   let startDate: Date;
   let endDate: Date;
   const now = new Date();
@@ -853,7 +855,7 @@ const getProductHistory = async (req: Request) => {
   }
 
   const records = await InventoryHistory.find({
-    inventoryId: new Types.ObjectId(inventoryId),
+    inventoryId: new Types.ObjectId(inventoryIdStr),
     productId: productIdObj,
     recordedAt: { $gte: startDate, $lte: endDate },
   })

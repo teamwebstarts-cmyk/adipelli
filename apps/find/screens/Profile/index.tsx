@@ -15,7 +15,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import {
   ArrowLeft,
-  Shield,
+  FileText,
   Gift,
   HelpCircle,
   MessageCircle,
@@ -467,7 +467,7 @@ const ProfileScreen = () => {
     { icon: Gift, label: 'Rewards & Offers', badge: getRewardsBadge(), route: 'rewards' },
     { icon: Bell, label: 'Notifications', hasToggle: true, route: 'alerts' },
     { icon: Mail, label: 'Change email/phone number', badge: null, route: null, action: 'changeContact' as const },
-    { icon: Shield, label: 'Privacy & Security', badge: null, route: null },
+    { icon: FileText, label: 'Terms and Conditions', badge: null, route: 'TermsAndConditions' },
     { icon: HelpCircle, label: 'Help Center', badge: null, route: 'HelpCenter' },
     { icon: MessageCircle, label: 'Contact Support', badge: null, route: 'ContactSupport' },
     { icon: Star, label: 'Rate Us', badge: null, route: null },

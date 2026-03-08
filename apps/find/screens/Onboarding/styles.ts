@@ -314,9 +314,9 @@ export const styles = StyleSheet.create({
   },
   slideDescription: {
     fontSize: 16,
-    color: '#6B7280',
+    color: '#4B5563',
     textAlign: 'center',
-    lineHeight: 24,
+    lineHeight: 26,
     fontWeight: '400',
     paddingHorizontal: 4,
   },
@@ -326,8 +326,8 @@ export const styles = StyleSheet.create({
     left: 0,
     right: 0,
     paddingHorizontal: 24,
+    paddingTop: 32,
     paddingBottom: 44,
-    backgroundColor: '#FFFFFF',
   },
   ctaButton: {
     paddingVertical: 18,

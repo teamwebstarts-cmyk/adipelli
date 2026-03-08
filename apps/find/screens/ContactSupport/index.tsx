@@ -5,144 +5,21 @@ import {
   ScrollView,
   TouchableOpacity,
   StatusBar,
+  Linking,
 } from 'react-native';
-import { ArrowLeft } from 'lucide-react-native';
+import { ArrowLeft, Mail, MessageSquare, Clock, AlertTriangle, Briefcase } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import { styles } from './styles';
-
-const getLastUpdated = () =>
-  new Date().toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
-
-const TERMS_SECTIONS: { title: string; body: string | string[] }[] = [
-  {
-    title: 'Terms and Conditions',
-    body: `Last Updated: ${getLastUpdated()}\n\nWelcome to FIND. These Terms and Conditions govern your use of our mobile applications, services, and platform. By accessing or using our apps, you agree to be bound by these Terms.\n\nIf you do not agree with any part of these terms, please do not use our apps.`,
-  },
-  {
-    title: '1. Description of Services',
-    body: [
-      'FIND App',
-      'FIND helps users locate products available in nearby convenience stores, view store details, discover deals, and navigate to stores.',
-    ],
-  },
-  {
-    title: '2. User Accounts',
-    body: [
-      'To access some features, users may need to create an account.',
-      'Users agree to:',
-      'Provide accurate information',
-      'Keep login credentials secure',
-      'Be responsible for all activity under their account',
-      'We reserve the right to suspend or terminate accounts that violate these terms.',
-    ],
-  },
-  {
-    title: '4. Product Information',
-    body: [
-      'Product availability, pricing, and stock information shown in the apps are provided by participating stores.',
-      'We do not guarantee that:',
-      'Products will always be available',
-      'Prices will remain accurate',
-      'Stock levels are updated in real time',
-      'Users should confirm product availability directly with the store if necessary.',
-    ],
-  },
-  {
-    title: '5. Location Services',
-    body: 'FIND may use your device location to show nearby stores and products. Users may disable location services at any time in their device settings, though some features may not function properly without location access.',
-  },
-  {
-    title: '6. Acceptable Use',
-    body: [
-      'Users agree not to:',
-      'Use the apps for illegal activities',
-      'Attempt to hack, disrupt, or damage the platform',
-      'Upload false or misleading information',
-      'Use automated systems to access the service without permission',
-      'Violation of these rules may result in account suspension or termination.',
-    ],
-  },
-  {
-    title: '7. Intellectual Property',
-    body: [
-      'All content in the apps, including:',
-      'Logos',
-      'Design',
-      'Software',
-      'Branding',
-      'Features',
-      'are the property of FIND and are protected by intellectual property laws.',
-      'Users may not copy, distribute, or reproduce any part of the apps without permission.',
-    ],
-  },
-  {
-    title: '8. Third-Party Services',
-    body: [
-      'The apps may integrate with third-party services such as:',
-      'Map and navigation services',
-      'Analytics tools',
-      'Cloud infrastructure providers',
-      'We are not responsible for the policies or actions of third-party services.',
-    ],
-  },
-  {
-    title: '9. Limitation of Liability',
-    body: [
-      'FIND is provided "as is" without warranties of any kind.',
-      'We are not responsible for:',
-      'Errors in store information',
-      'Product availability issues',
-      'Store transactions between users and stores',
-      'Any damages resulting from the use of the apps',
-    ],
-  },
-  {
-    title: '10. Account Termination',
-    body: [
-      'We may suspend or terminate access to the apps if users:',
-      'Violate these Terms',
-      'Abuse the platform',
-      'Provide fraudulent information',
-      'Users may also request account deletion at any time.',
-    ],
-  },
-  {
-    title: '11. Changes to the Terms',
-    body: 'We may update these Terms from time to time. Updates will be posted in the app or on our website. Continued use of the apps after updates means you accept the revised Terms.',
-  },
-];
 
 const ContactSupportScreen = () => {
   const navigation = useNavigation();
 
-  const renderBody = (body: string | string[]) => {
-    if (typeof body === 'string') {
-      return body.split('\n\n').map((para, i) => (
-        <Text key={i} style={[styles.cardBody, i > 0 && { marginTop: 10 }]}>
-          {para}
-        </Text>
-      ));
-    }
-    return (
-      <View>
-        {body.map((line, index) => {
-          const isIntro =
-            index === 0 &&
-            (line.endsWith(':') || (line.endsWith('.') && line.length > 60));
-          const displayLine =
-            line.match(/^[•\-]\s*/) ? line : isIntro ? line : `• ${line}`;
-          return (
-            <View key={index} style={index > 0 ? styles.bulletRow : undefined}>
-              <Text style={styles.cardBody}>{displayLine}</Text>
-            </View>
-          );
-        })}
-      </View>
-    );
+  const handleEmailPress = () => {
+    Linking.openURL('mailto:findsupport@adipelli.com');
+  };
+
+  const handleBusinessEmailPress = () => {
+    Linking.openURL('mailto:support@adipelli.com');
   };
 
   return (
@@ -162,7 +39,7 @@ const ContactSupportScreen = () => {
           </TouchableOpacity>
           <View style={styles.headerTitleContainer}>
             <Text style={styles.headerTitle}>Contact Support</Text>
-            <Text style={styles.headerSubtitle}>Terms and Conditions</Text>
+            <Text style={styles.headerSubtitle}>We're here to help</Text>
           </View>
           <View style={styles.headerRight} />
         </View>
@@ -173,13 +50,111 @@ const ContactSupportScreen = () => {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        <Text style={styles.sectionTitle}>Legal</Text>
-        {TERMS_SECTIONS.map((section, index) => (
-          <View key={index} style={styles.card}>
-            <Text style={styles.cardTitle}>{section.title}</Text>
-            {renderBody(section.body)}
+        {/* Intro Card */}
+        <View style={styles.card}>
+          <Text style={styles.cardBody}>
+            If you need help using FIND, our support team is here to assist you.
+          </Text>
+        </View>
+
+        {/* Email Support */}
+        <Text style={styles.sectionTitle}>Email Support</Text>
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <View style={styles.iconContainer}>
+              <Mail size={20} color="#166534" />
+            </View>
+            <Text style={styles.cardTitle}>Email Support</Text>
           </View>
-        ))}
+          <Text style={styles.cardBody}>
+            You can contact us anytime by email.
+          </Text>
+          <TouchableOpacity onPress={handleEmailPress} activeOpacity={0.7}>
+            <Text style={styles.emailLink}>findsupport@adipelli.com</Text>
+          </TouchableOpacity>
+          <Text style={[styles.cardBody, { marginTop: 12 }]}>
+            Please include the following information when contacting support:
+          </Text>
+          <View style={styles.bulletList}>
+            <Text style={styles.bulletItem}>• Your name</Text>
+            <Text style={styles.bulletItem}>• Email associated with your account</Text>
+            <Text style={styles.bulletItem}>• Description of the issue</Text>
+            <Text style={styles.bulletItem}>• Screenshots (if possible)</Text>
+          </View>
+          <Text style={[styles.cardBody, { marginTop: 8, fontStyle: 'italic' }]}>
+            This helps us resolve your issue faster.
+          </Text>
+        </View>
+
+        {/* In-App Support */}
+        <Text style={styles.sectionTitle}>In-App Support</Text>
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <View style={styles.iconContainer}>
+              <MessageSquare size={20} color="#166534" />
+            </View>
+            <Text style={styles.cardTitle}>In-App Support</Text>
+          </View>
+          <Text style={styles.cardBody}>
+            You can also reach support directly inside the app.
+          </Text>
+          <View style={styles.stepsList}>
+            <Text style={styles.stepItem}>1. Open the app</Text>
+            <Text style={styles.stepItem}>2. Go to Settings</Text>
+            <Text style={styles.stepItem}>3. Tap Help & Support</Text>
+            <Text style={styles.stepItem}>4. Select Contact Support</Text>
+          </View>
+        </View>
+
+        {/* Response Time */}
+        <Text style={styles.sectionTitle}>Response Time</Text>
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <View style={styles.iconContainer}>
+              <Clock size={20} color="#166534" />
+            </View>
+            <Text style={styles.cardTitle}>Response Time</Text>
+          </View>
+          <Text style={styles.cardBody}>
+            We usually respond within 24–48 hours.
+          </Text>
+        </View>
+
+        {/* Report a Problem */}
+        <Text style={styles.sectionTitle}>Report a Problem</Text>
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <View style={styles.iconContainer}>
+              <AlertTriangle size={20} color="#166534" />
+            </View>
+            <Text style={styles.cardTitle}>Report a Problem</Text>
+          </View>
+          <Text style={styles.cardBody}>
+            If you find incorrect product or store information, you can report it directly from the app.
+          </Text>
+          <View style={styles.stepsList}>
+            <Text style={styles.stepItem}>1. Open the product or store page</Text>
+            <Text style={styles.stepItem}>2. Tap Report Issue</Text>
+            <Text style={styles.stepItem}>3. Submit your feedback</Text>
+          </View>
+        </View>
+
+        {/* Business & Partnerships */}
+        <Text style={styles.sectionTitle}>Business & Partnerships</Text>
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <View style={styles.iconContainer}>
+              <Briefcase size={20} color="#166534" />
+            </View>
+            <Text style={styles.cardTitle}>Business & Partnerships</Text>
+          </View>
+          <Text style={styles.cardBody}>
+            For business inquiries or partnerships, contact:
+          </Text>
+          <TouchableOpacity onPress={handleBusinessEmailPress} activeOpacity={0.7}>
+            <Text style={styles.emailLink}>support@adipelli.com</Text>
+          </TouchableOpacity>
+        </View>
       </ScrollView>
     </View>
   );

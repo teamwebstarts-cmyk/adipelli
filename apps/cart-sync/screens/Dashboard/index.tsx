@@ -1491,8 +1491,8 @@ export default function SellerDashboard() {
     );
   }
 
-  // Show store not found state when user is logged in but has no store
-  if (user && !store) {
+  // Use authStore (from AuthContext) for this check — local `store` state starts null and causes a flash
+  if (user && !authStore && !authLoading) {
     return (
       <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#166534" />
@@ -1821,9 +1821,6 @@ export default function SellerDashboard() {
                   </Text>
                 </View>
               )}
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.profileBtn} onPress={() => navigation.navigate("AppTabs", { screen: "profile" })}>
-              <User size={18} color="#166534" strokeWidth={2} />
             </TouchableOpacity>
           </View>
         </View>

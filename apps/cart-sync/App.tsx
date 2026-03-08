@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { LogBox } from "react-native";
+import SplashScreen from "./components/SplashScreen";
 import {
   NavigationContainer,
   NavigationContainerRef,
@@ -195,7 +196,11 @@ function AppContent() {
     prevIsLoggedInRef.current = isLoggedIn;
   }, [isLoggedIn, isNavigationReady]);
 
-  // Determine initial route name (show Onboarding when auth unknown so no blocking skeleton)
+  // Wait until we know the auth state before rendering navigator to prevent screen flash
+  if (!initialRouteDetermined) {
+    return <SplashScreen />;
+  }
+
   const initialRouteName = isLoggedIn === true ? "AppTabs" : "Onboarding";
 
   return (

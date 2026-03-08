@@ -46,6 +46,7 @@ const add = async (req: Request) => {
       name: product.name,
       price: product.price,
       sku: product.sku,
+      skuOrUPC: product.skuOrUPC,
       images: product.images && Array.isArray(product.images) ? product.images : undefined,
     };
 
@@ -213,6 +214,7 @@ const updateItems = async (req: Request) => {
       name: product.name,
       price: product.price,
       sku: product.sku,
+      skuOrUPC: product.skuOrUPC,
       images: product.images && Array.isArray(product.images) ? product.images : undefined,
     };
 

@@ -21,6 +21,7 @@ export interface IPurchaseItem<_Id = string> {
     name?: string;
     price?: number;
     sku?: string;
+    skuOrUPC?: string;
     images?: string[];
   };
   qty: number;

@@ -108,6 +108,12 @@ interface FormData {
   categories: string[];
   gasStationPrice: string;
   gasStationPriceUnit: GasPriceUnit;
+  gasStationPriceRegularCash: string;
+  gasStationPriceRegularCredit: string;
+  gasStationPriceMidgradeCash: string;
+  gasStationPriceMidgradeCredit: string;
+  gasStationPriceDieselCash: string;
+  gasStationPriceDieselCredit: string;
   description: string;
   storeHoursType: StoreHoursType;
   openingHours: OpeningHoursEntry[];
@@ -145,6 +151,12 @@ const StoreSetupWizard = () => {
     categories: [],
     gasStationPrice: "",
     gasStationPriceUnit: "LTR",
+    gasStationPriceRegularCash: "",
+    gasStationPriceRegularCredit: "",
+    gasStationPriceMidgradeCash: "",
+    gasStationPriceMidgradeCredit: "",
+    gasStationPriceDieselCash: "",
+    gasStationPriceDieselCredit: "",
     description: "",
     storeHoursType: "byDay",
     openingHours: defaultOpeningHours(),
@@ -234,7 +246,18 @@ const StoreSetupWizard = () => {
                   ? [parsedData.category]
                   : []);
               const gasUnit: GasPriceUnit = parsedData.gasStationPriceUnit === "GALLON" ? "GALLON" : "LTR";
-              const normalized = { ...parsedData, categories, gasStationPrice: parsedData.gasStationPrice ?? "", gasStationPriceUnit: gasUnit };
+              const normalized = {
+                ...parsedData,
+                categories,
+                gasStationPrice: parsedData.gasStationPrice ?? "",
+                gasStationPriceUnit: gasUnit,
+                gasStationPriceRegularCash: parsedData.gasStationPriceRegularCash ?? "",
+                gasStationPriceRegularCredit: parsedData.gasStationPriceRegularCredit ?? "",
+                gasStationPriceMidgradeCash: parsedData.gasStationPriceMidgradeCash ?? "",
+                gasStationPriceMidgradeCredit: parsedData.gasStationPriceMidgradeCredit ?? "",
+                gasStationPriceDieselCash: parsedData.gasStationPriceDieselCash ?? "",
+                gasStationPriceDieselCredit: parsedData.gasStationPriceDieselCredit ?? "",
+              };
               if (normalized.category != null) delete normalized.category;
               if (!Array.isArray(normalized.openingHours) || normalized.openingHours.length === 0) {
                 normalized.openingHours = defaultOpeningHours();
@@ -738,14 +761,21 @@ const StoreSetupWizard = () => {
     }
     const hasGasStation = formData.categories.some(isGasStationCategory);
     if (hasGasStation) {
-      const priceStr = (formData.gasStationPrice ?? "").trim();
-      if (!priceStr) {
-        feedback.error("Gas station price is required when Gas Station is selected");
-        return;
-      }
-      const priceNum = parseFloat(priceStr);
-      if (isNaN(priceNum) || priceNum < 0) {
-        feedback.error(`Please enter a valid gas station price (per ${formData.gasStationPriceUnit === "GALLON" ? "gallon" : "liter"})`);
+      const toNum = (s: string) => {
+        const t = (s ?? "").trim();
+        if (!t) return null;
+        const n = parseFloat(t);
+        return !isNaN(n) && n >= 0 ? n : null;
+      };
+      const regularCash = toNum(formData.gasStationPriceRegularCash);
+      const regularCredit = toNum(formData.gasStationPriceRegularCredit);
+      const midgradeCash = toNum(formData.gasStationPriceMidgradeCash);
+      const midgradeCredit = toNum(formData.gasStationPriceMidgradeCredit);
+      const dieselCash = toNum(formData.gasStationPriceDieselCash);
+      const dieselCredit = toNum(formData.gasStationPriceDieselCredit);
+      const hasAny = [regularCash, regularCredit, midgradeCash, midgradeCredit, dieselCash, dieselCredit].some((v) => v != null);
+      if (!hasAny) {
+        feedback.error("Enter at least one fuel price (e.g. Regular cash or Diesel credit) when Gas Station is selected");
         return;
       }
     }
@@ -798,17 +828,36 @@ const StoreSetupWizard = () => {
       const photos: string[] = formData.storePhotos.map((photo) => photo.url);
 
       const hasGasStation = formData.categories.some(isGasStationCategory);
-      const gasStationPriceNum = hasGasStation && formData.gasStationPrice?.trim()
-        ? parseFloat(formData.gasStationPrice.trim())
-        : undefined;
+      const toNum = (s: string) => {
+        const t = (s ?? "").trim();
+        if (!t) return null;
+        const n = parseFloat(t);
+        return !isNaN(n) && n >= 0 ? n : null;
+      };
+      const regularCash = hasGasStation ? toNum(formData.gasStationPriceRegularCash) : null;
+      const regularCredit = hasGasStation ? toNum(formData.gasStationPriceRegularCredit) : null;
+      const midgradeCash = hasGasStation ? toNum(formData.gasStationPriceMidgradeCash) : null;
+      const midgradeCredit = hasGasStation ? toNum(formData.gasStationPriceMidgradeCredit) : null;
+      const dieselCash = hasGasStation ? toNum(formData.gasStationPriceDieselCash) : null;
+      const dieselCredit = hasGasStation ? toNum(formData.gasStationPriceDieselCredit) : null;
+      const gasStationPriceNum = regularCash ?? regularCredit ?? midgradeCash ?? midgradeCredit ?? dieselCash ?? dieselCredit ?? undefined;
 
       // Prepare store data matching the model schema
       const storeData = {
         ownerId: user._id, // Use authenticated user's ID
         name: formData.storeName,
         categories: formData.categories,
-        ...(hasGasStation && gasStationPriceNum != null && !isNaN(gasStationPriceNum)
-          ? { gasStationPrice: gasStationPriceNum, gasStationPriceUnit: formData.gasStationPriceUnit }
+        ...(hasGasStation && gasStationPriceNum != null
+          ? {
+              gasStationPrice: gasStationPriceNum,
+              gasStationPriceUnit: formData.gasStationPriceUnit,
+              ...(regularCash != null && { gasStationPriceRegularCash: regularCash }),
+              ...(regularCredit != null && { gasStationPriceRegularCredit: regularCredit }),
+              ...(midgradeCash != null && { gasStationPriceMidgradeCash: midgradeCash }),
+              ...(midgradeCredit != null && { gasStationPriceMidgradeCredit: midgradeCredit }),
+              ...(dieselCash != null && { gasStationPriceDieselCash: dieselCash }),
+              ...(dieselCredit != null && { gasStationPriceDieselCredit: dieselCredit }),
+            }
           : {}),
         description: formData.description || undefined,
         openingHours: (formData.openingHours || []).length > 0 ? formData.openingHours : undefined,
@@ -949,7 +998,7 @@ const StoreSetupWizard = () => {
       {formData.categories?.some(isGasStationCategory) && (
         <View style={styles.inputGroup}>
           <Text style={styles.label}>Gas station price *</Text>
-          <Text style={styles.categoryHint}>Select unit, then enter fuel price</Text>
+          <Text style={styles.categoryHint}>Select unit, then enter fuel prices (at least one required).</Text>
           <View style={(styles as Record<string, object>).storeHoursTypeRow}>
             <TouchableOpacity
               style={[
@@ -984,15 +1033,95 @@ const StoreSetupWizard = () => {
               </Text>
             </TouchableOpacity>
           </View>
-          <TextInput
-            style={[styles.input, { marginTop: 12 }]}
-            placeholder={formData.gasStationPriceUnit === "GALLON" ? "e.g. 3.72" : "e.g. 98.50"}
-            value={formData.gasStationPrice}
-            onChangeText={(text) => setFormData((prev) => ({ ...prev, gasStationPrice: text }))}
-            placeholderTextColor="#9CA3AF"
-            keyboardType="decimal-pad"
-            blurOnSubmit={false}
-          />
+          <View style={(styles as Record<string, object>).gasPriceGrid}>
+            <View style={styles.inputGroup}>
+              <Text style={(styles as Record<string, object>).gasPriceFuelLabel}>Regular</Text>
+              <View style={(styles as Record<string, object>).gasPriceRow}>
+                <View style={(styles as Record<string, object>).gasPriceHalf}>
+                  <Text style={(styles as Record<string, object>).gasPriceSubLabel}>Cash</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder={formData.gasStationPriceUnit === "GALLON" ? "3.72" : "98.50"}
+                    placeholderTextColor="#9CA3AF"
+                    keyboardType="decimal-pad"
+                    value={formData.gasStationPriceRegularCash}
+                    onChangeText={(text) => setFormData((prev) => ({ ...prev, gasStationPriceRegularCash: text }))}
+                    blurOnSubmit={false}
+                  />
+                </View>
+                <View style={(styles as Record<string, object>).gasPriceHalf}>
+                  <Text style={(styles as Record<string, object>).gasPriceSubLabel}>Credit</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder={formData.gasStationPriceUnit === "GALLON" ? "3.82" : "99.50"}
+                    placeholderTextColor="#9CA3AF"
+                    keyboardType="decimal-pad"
+                    value={formData.gasStationPriceRegularCredit}
+                    onChangeText={(text) => setFormData((prev) => ({ ...prev, gasStationPriceRegularCredit: text }))}
+                    blurOnSubmit={false}
+                  />
+                </View>
+              </View>
+            </View>
+            <View style={styles.inputGroup}>
+              <Text style={(styles as Record<string, object>).gasPriceFuelLabel}>Midgrade</Text>
+              <View style={(styles as Record<string, object>).gasPriceRow}>
+                <View style={(styles as Record<string, object>).gasPriceHalf}>
+                  <Text style={(styles as Record<string, object>).gasPriceSubLabel}>Cash</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder={formData.gasStationPriceUnit === "GALLON" ? "3.92" : "—"}
+                    placeholderTextColor="#9CA3AF"
+                    keyboardType="decimal-pad"
+                    value={formData.gasStationPriceMidgradeCash}
+                    onChangeText={(text) => setFormData((prev) => ({ ...prev, gasStationPriceMidgradeCash: text }))}
+                    blurOnSubmit={false}
+                  />
+                </View>
+                <View style={(styles as Record<string, object>).gasPriceHalf}>
+                  <Text style={(styles as Record<string, object>).gasPriceSubLabel}>Credit</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder={formData.gasStationPriceUnit === "GALLON" ? "4.02" : "—"}
+                    placeholderTextColor="#9CA3AF"
+                    keyboardType="decimal-pad"
+                    value={formData.gasStationPriceMidgradeCredit}
+                    onChangeText={(text) => setFormData((prev) => ({ ...prev, gasStationPriceMidgradeCredit: text }))}
+                    blurOnSubmit={false}
+                  />
+                </View>
+              </View>
+            </View>
+            <View style={styles.inputGroup}>
+              <Text style={(styles as Record<string, object>).gasPriceFuelLabel}>Diesel</Text>
+              <View style={(styles as Record<string, object>).gasPriceRow}>
+                <View style={(styles as Record<string, object>).gasPriceHalf}>
+                  <Text style={(styles as Record<string, object>).gasPriceSubLabel}>Cash</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder={formData.gasStationPriceUnit === "GALLON" ? "3.99" : "—"}
+                    placeholderTextColor="#9CA3AF"
+                    keyboardType="decimal-pad"
+                    value={formData.gasStationPriceDieselCash}
+                    onChangeText={(text) => setFormData((prev) => ({ ...prev, gasStationPriceDieselCash: text }))}
+                    blurOnSubmit={false}
+                  />
+                </View>
+                <View style={(styles as Record<string, object>).gasPriceHalf}>
+                  <Text style={(styles as Record<string, object>).gasPriceSubLabel}>Credit</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder={formData.gasStationPriceUnit === "GALLON" ? "4.09" : "—"}
+                    placeholderTextColor="#9CA3AF"
+                    keyboardType="decimal-pad"
+                    value={formData.gasStationPriceDieselCredit}
+                    onChangeText={(text) => setFormData((prev) => ({ ...prev, gasStationPriceDieselCredit: text }))}
+                    blurOnSubmit={false}
+                  />
+                </View>
+              </View>
+            </View>
+          </View>
         </View>
       )}
 
@@ -1149,7 +1278,7 @@ const StoreSetupWizard = () => {
         )}
       </View>
     </View>
-  ), [formData.storeName, formData.categories, formData.gasStationPrice, formData.gasStationPriceUnit, formData.description, formData.storeHoursType, formData.openingHours, localTimeInputs, updateField, toggleCategory, setStoreHoursType, updateOpeningHoursDay, categories, isLoadingCategories, validationErrors.storeName, validationErrors.description]);
+  ), [formData.storeName, formData.categories, formData.gasStationPriceUnit, formData.gasStationPriceRegularCash, formData.gasStationPriceRegularCredit, formData.gasStationPriceMidgradeCash, formData.gasStationPriceMidgradeCredit, formData.gasStationPriceDieselCash, formData.gasStationPriceDieselCredit, formData.description, formData.storeHoursType, formData.openingHours, localTimeInputs, updateField, toggleCategory, setStoreHoursType, updateOpeningHoursDay, categories, isLoadingCategories, validationErrors.storeName, validationErrors.description]);
 
   const Step2 = useMemo(() => (
     <View style={styles.stepContainer}>

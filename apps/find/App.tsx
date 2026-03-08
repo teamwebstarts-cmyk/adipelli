@@ -25,6 +25,8 @@ import MapLocationScreen from "./screens/Location/MapLocationScreen";
 import NavigationScreen from "./screens/Location/NavigationScreen";
 import RewardsScreen from "./screens/Rewards";
 import ProfileScreen from "./screens/Profile";
+import HelpCenterScreen from "./screens/HelpCenter";
+import ContactSupportScreen from "./screens/ContactSupport";
 
 const Stack = createNativeStackNavigator();
 
@@ -248,6 +250,8 @@ export default function App() {
         <Stack.Screen name="Rewards" component={RewardsScreen} />
         <Stack.Screen name="rewards" component={RewardsScreen} />
         <Stack.Screen name="profile" component={ProfileScreen} />
+        <Stack.Screen name="HelpCenter" component={HelpCenterScreen} />
+        <Stack.Screen name="ContactSupport" component={ContactSupportScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );

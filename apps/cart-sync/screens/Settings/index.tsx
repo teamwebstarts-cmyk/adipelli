@@ -1093,11 +1093,13 @@ const SettingsScreen = () => {
             IconComponent={HelpCircle}
             title="Help Center"
             subtitle="FAQs and guides"
+            onPress={() => navigation.navigate('HelpCenter')}
           />
           <SettingsItem
             IconComponent={MessageCircle}
             title="Contact Support"
             subtitle="Get help from our team"
+            onPress={() => navigation.navigate('ContactSupport')}
           />
           <SettingsItem
             IconComponent={Star}

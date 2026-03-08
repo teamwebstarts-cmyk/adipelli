@@ -207,7 +207,14 @@ const matchGooglePlacesToMongoStores = (googlePlaces: any[], mongoStores: any[])
 // --- CRUD HANDLERS ---
 
 const add = async (req: Request) => {
-  const { ownerId, name, category, categories, gasStationPrice, gasStationPriceUnit, description, location, photos, gstDocument, licenseDocument, metadata, openingHours } = req.body;
+  const {
+    ownerId, name, category, categories,
+    gasStationPrice, gasStationPriceUnit,
+    gasStationPriceRegularCash, gasStationPriceRegularCredit,
+    gasStationPriceMidgradeCash, gasStationPriceMidgradeCredit,
+    gasStationPriceDieselCash, gasStationPriceDieselCredit,
+    description, location, photos, gstDocument, licenseDocument, metadata, openingHours,
+  } = req.body;
   const Store = (req as any).models.store;
 
   if (!ownerId) throw new Exception("Owner ID is required", Exception.Type.InvalidParam);
@@ -227,16 +234,33 @@ const add = async (req: Request) => {
   const primaryCategory = cats && cats.length > 0 ? cats[0] : category;
 
   const isGasStation = cats?.some((c: string) => String(c).toLowerCase().replace(/_/g, " ") === "gas station");
+  const toNum = (v: any) => (v != null && !isNaN(Number(v)) ? Number(v) : undefined);
+  const regularCash = toNum(gasStationPriceRegularCash);
+  const regularCredit = toNum(gasStationPriceRegularCredit);
+  const midgradeCash = toNum(gasStationPriceMidgradeCash);
+  const midgradeCredit = toNum(gasStationPriceMidgradeCredit);
+  const dieselCash = toNum(gasStationPriceDieselCash);
+  const dieselCredit = toNum(gasStationPriceDieselCredit);
+  const primaryPrice = gasStationPrice != null && !isNaN(Number(gasStationPrice))
+    ? Number(gasStationPrice)
+    : (regularCash ?? regularCredit ?? midgradeCash ?? midgradeCredit ?? dieselCash ?? dieselCredit);
+  const gasPayload = isGasStation && primaryPrice != null
+    ? {
+        gasStationPrice: primaryPrice,
+        gasStationPriceUnit: gasStationPriceUnit === "GALLON" ? "GALLON" : "LTR",
+        ...(regularCash != null && { gasStationPriceRegularCash: regularCash }),
+        ...(regularCredit != null && { gasStationPriceRegularCredit: regularCredit }),
+        ...(midgradeCash != null && { gasStationPriceMidgradeCash: midgradeCash }),
+        ...(midgradeCredit != null && { gasStationPriceMidgradeCredit: midgradeCredit }),
+        ...(dieselCash != null && { gasStationPriceDieselCash: dieselCash }),
+        ...(dieselCredit != null && { gasStationPriceDieselCredit: dieselCredit }),
+      }
+    : {};
   const newStore: Partial<IStore> = {
     ownerId, name,
     category: primaryCategory,
     categories: cats,
-    ...(isGasStation && gasStationPrice != null && !isNaN(Number(gasStationPrice))
-      ? {
-          gasStationPrice: Number(gasStationPrice),
-          gasStationPriceUnit: gasStationPriceUnit === "GALLON" ? "GALLON" : "LTR",
-        }
-      : {}),
+    ...gasPayload,
     description, location: sanitizedLocation, photos: photos || [],
     gstDocument, licenseDocument, verified: false, status: StoreStatus.ACTIVE,
     openingHours: Array.isArray(openingHours) ? openingHours : undefined,

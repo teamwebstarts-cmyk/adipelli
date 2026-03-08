@@ -18,13 +18,16 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import * as Print from 'expo-print';
+import * as Sharing from 'expo-sharing';
 import { purchaseService } from '../../services';
 import { IPurchase, PurchaseStatus } from '@adipeli/shared-types/src/purchase';
 import { useAuth } from '../../hooks/useAuth';
-import { Package, AlertCircle, Store, ArrowRight, Info, Clock } from 'lucide-react-native';
+import { Package, AlertCircle, Store, ArrowRight, Info, Clock, BarChart3 } from 'lucide-react-native';
 import { useFeedback } from '../../components/FeedbackSystem';
 import { Skeleton, SkeletonCard } from '../../components/SkeletonLoader';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
+import { PurchaseHistoryChart } from './PurchaseHistoryChart';
 
 // Memoized Search Input Component to prevent re-renders and fix typing issues
 const SearchInput = React.memo(({ 
@@ -69,6 +72,7 @@ export default function PurchaseHistory() {
   const [selectedFilter, setSelectedFilter] = useState<'all' | 'fulfilled' | 'created' | 'partial'>('all');
   const [selectedPurchase, setSelectedPurchase] = useState<any>(null);
   const [modalVisible, setModalVisible] = useState(false);
+  const [graphModalVisible, setGraphModalVisible] = useState(false);
   const [purchases, setPurchases] = useState<IPurchase[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -206,6 +210,79 @@ export default function PurchaseHistory() {
     if (amount === undefined || amount === null) return '$0';
     return `$${amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   };
+
+  const getPurchasePdfHtml = (purchase: IPurchase, storeName: string): string => {
+    const date = formatDate(purchase.createdAt);
+    const time = formatTime(purchase.createdAt);
+    const status = purchase.status ? purchase.status.charAt(0).toUpperCase() + purchase.status.slice(1) : 'N/A';
+    const payment = purchase.payment ? String(purchase.payment).toUpperCase() : 'N/A';
+    const items = (purchase.items || []).map(
+      (item: any) =>
+        `<tr>
+          <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${escapeHtml(item.snapshot?.name || 'Product')}</td>
+          <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${item.qty ?? 0}</td>
+          <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${item.snapshot?.sku ? escapeHtml(item.snapshot.sku) : '-'}</td>
+          <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${formatCurrency(item.totalPrice)}</td>
+        </tr>`
+    ).join('');
+    const grandTotal = formatCurrency(purchase.totals?.grandTotal);
+    return `
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Purchase ${escapeHtml(date)}</title></head>
+<body style="font-family:sans-serif;padding:20px;color:#1f2937;">
+  <h1 style="color:#166534;margin-bottom:4px;">Purchase Receipt</h1>
+  <p style="color:#6b7280;margin-bottom:20px;">${escapeHtml(storeName)}</p>
+  <table style="width:100%;margin-bottom:16px;">
+    <tr><td style="padding:4px 8px 4px 0;color:#6b7280;">Date</td><td>${escapeHtml(date)}</td></tr>
+    <tr><td style="padding:4px 8px 4px 0;color:#6b7280;">Time</td><td>${escapeHtml(time)}</td></tr>
+    <tr><td style="padding:4px 8px 4px 0;color:#6b7280;">Status</td><td>${escapeHtml(status)}</td></tr>
+    <tr><td style="padding:4px 8px 4px 0;color:#6b7280;">Payment</td><td>${escapeHtml(payment)}</td></tr>
+  </table>
+  <h2 style="font-size:16px;margin-bottom:8px;">Items</h2>
+  <table style="width:100%;border-collapse:collapse;">
+    <thead><tr style="background:#f3f4f6;">
+      <th style="text-align:left;padding:8px;">Product</th>
+      <th style="text-align:left;padding:8px;">Qty</th>
+      <th style="text-align:left;padding:8px;">SKU</th>
+      <th style="text-align:right;padding:8px;">Total</th>
+    </tr></thead>
+    <tbody>${items}</tbody>
+  </table>
+  <p style="margin-top:16px;font-weight:bold;font-size:18px;">Grand Total: ${grandTotal}</p>
+</body>
+</html>`;
+  };
+
+  const escapeHtml = (text: string): string => {
+    if (!text) return '';
+    return String(text)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  };
+
+  const handleDownloadPurchasePdf = useCallback(async (purchase: IPurchase) => {
+    const storeName = (purchase.storeId as any)?.name || store?.name || 'Store';
+    try {
+      const html = getPurchasePdfHtml(purchase, storeName);
+      const { uri } = await Print.printToFileAsync({ html });
+      const canShare = await Sharing.isAvailableAsync();
+      if (canShare) {
+        await Sharing.shareAsync(uri, {
+          mimeType: 'application/pdf',
+          dialogTitle: `Purchase ${formatDate(purchase.createdAt)}`,
+        });
+      } else {
+        feedback.error('Sharing is not available on this device');
+      }
+    } catch (err: any) {
+      console.error('[PurchaseHistory] PDF download error:', err);
+      feedback.error(getUserFriendlyErrorMessage(err) || 'Failed to generate PDF');
+    }
+  }, [store?.name, feedback]);
 
   const getStatusForDisplay = (status: PurchaseStatus): 'completed' | 'pending' => {
     return status === PurchaseStatus.FULFILLED ? 'completed' : 'pending';
@@ -575,8 +652,17 @@ export default function PurchaseHistory() {
             <Text style={styles.headerSubtitle}>Track all your orders</Text>
           </View>
           {purchases.length > 0 && (
-            <View style={styles.headerBadge}>
-              <Text style={styles.headerBadgeText}>{purchases.length}</Text>
+            <View style={styles.headerRight}>
+              <TouchableOpacity
+                style={styles.graphButton}
+                onPress={() => setGraphModalVisible(true)}
+                accessibilityLabel="View purchase history graph"
+              >
+                <BarChart3 color="#FFFFFF" size={22} strokeWidth={2} />
+              </TouchableOpacity>
+              <View style={styles.headerBadge}>
+                <Text style={styles.headerBadgeText}>{purchases.length}</Text>
+              </View>
             </View>
           )}
         </View>
@@ -770,6 +856,16 @@ export default function PurchaseHistory() {
                           </Text>
                         </View>
                         <TouchableOpacity
+                          style={styles.downloadButton}
+                          onPress={(e) => {
+                            e?.stopPropagation?.();
+                            handleDownloadPurchasePdf(item);
+                          }}
+                          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                        >
+                          <Ionicons name="download-outline" size={18} color="#166534" />
+                        </TouchableOpacity>
+                        <TouchableOpacity
                           style={styles.deleteButton}
                           onPress={() => handleDeletePurchase(item)}
                           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
@@ -805,6 +901,32 @@ export default function PurchaseHistory() {
         <View style={{ height: 20 }} />
       </ScrollView>
 
+      {/* Purchase History Graph Modal */}
+      <Modal
+        animationType="slide"
+        transparent={true}
+        visible={graphModalVisible}
+        onRequestClose={() => setGraphModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.graphModalContent}>
+            <View style={styles.modalHandle} />
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Purchase History</Text>
+              <TouchableOpacity
+                onPress={() => setGraphModalVisible(false)}
+                style={styles.closeButton}
+              >
+                <Ionicons name="close-circle" size={28} color="#D1D5DB" />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={styles.graphModalScroll} showsVerticalScrollIndicator={false}>
+              <PurchaseHistoryChart purchases={purchases} />
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
       {/* Product Details Modal */}
       <Modal
         animationType="slide"
@@ -824,12 +946,23 @@ export default function PurchaseHistory() {
                   {(selectedPurchase?.storeId as any)?.name || store?.name || 'Store'}
                 </Text>
               </View>
-              <TouchableOpacity
-                onPress={() => setModalVisible(false)}
-                style={styles.closeButton}
-              >
-                <Ionicons name="close-circle" size={28} color="#D1D5DB" />
-              </TouchableOpacity>
+              <View style={styles.modalHeaderActions}>
+                {selectedPurchase && (
+                  <TouchableOpacity
+                    style={styles.modalDownloadButton}
+                    onPress={() => handleDownloadPurchasePdf(selectedPurchase)}
+                  >
+                    <Ionicons name="download-outline" size={20} color="#166534" />
+                    <Text style={styles.modalDownloadButtonText}>PDF</Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity
+                  onPress={() => setModalVisible(false)}
+                  style={styles.closeButton}
+                >
+                  <Ionicons name="close-circle" size={28} color="#D1D5DB" />
+                </TouchableOpacity>
+              </View>
             </View>
 
             {/* Purchase Info */}
@@ -1064,6 +1197,21 @@ const styles = StyleSheet.create({
     width: '100%',
     position: 'relative',
     zIndex: 2,
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  graphButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.25)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.3)',
   },
   headerBadge: {
     backgroundColor: 'rgba(255,255,255,0.25)',
@@ -1351,6 +1499,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
+  downloadButton: {
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+    backgroundColor: '#dcfce7',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#bbf7d0',
+  },
   deleteButton: {
     width: 30,
     height: 30,
@@ -1455,6 +1613,19 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
     maxHeight: '85%',
   },
+  graphModalContent: {
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingTop: 12,
+    paddingHorizontal: 16,
+    paddingBottom: 32,
+    maxHeight: '88%',
+  },
+  graphModalScroll: {
+    flexGrow: 0,
+    paddingBottom: 24,
+  },
   modalHandle: {
     width: 36,
     height: 4,
@@ -1468,6 +1639,27 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     marginBottom: 18,
+  },
+  modalHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  modalDownloadButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#dcfce7',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#bbf7d0',
+  },
+  modalDownloadButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#166534',
   },
   modalTitle: {
     fontSize: f.modalTitle,

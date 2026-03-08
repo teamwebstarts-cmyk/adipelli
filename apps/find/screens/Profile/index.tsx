@@ -18,6 +18,7 @@ import {
   Shield,
   Gift,
   HelpCircle,
+  MessageCircle,
   Star,
   ChevronRight,
   LogOut,
@@ -467,7 +468,8 @@ const ProfileScreen = () => {
     { icon: Bell, label: 'Notifications', hasToggle: true, route: 'alerts' },
     { icon: Mail, label: 'Change email/phone number', badge: null, route: null, action: 'changeContact' as const },
     { icon: Shield, label: 'Privacy & Security', badge: null, route: null },
-    { icon: HelpCircle, label: 'Help Center', badge: null, route: null },
+    { icon: HelpCircle, label: 'Help Center', badge: null, route: 'HelpCenter' },
+    { icon: MessageCircle, label: 'Contact Support', badge: null, route: 'ContactSupport' },
     { icon: Star, label: 'Rate Us', badge: null, route: null },
   ];
 

@@ -395,6 +395,28 @@ export const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: "#E5E7EB",
   },
+  gasPriceGrid: {
+    marginTop: 4,
+    gap: 16,
+  },
+  gasPriceRow: {
+    flexDirection: "row",
+    gap: 12,
+    marginTop: 6,
+  },
+  gasPriceHalf: {
+    flex: 1,
+  },
+  gasPriceFuelLabel: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: "#374151",
+  },
+  gasPriceSubLabel: {
+    fontSize: 12,
+    color: "#6B7280",
+    marginBottom: 4,
+  },
   storeHoursTypeChipActive: {
     backgroundColor: "#dcfce7",
     borderColor: "#166534",

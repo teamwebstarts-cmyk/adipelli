@@ -15,6 +15,8 @@ import EmailVerification from "./screens/Auth/EmailVerification";
 import ResetPassword from "./screens/Auth/ResetPassword";
 import CouponScannerScreen from "./screens/CouponScanner";
 import CouponRedemptionsScreen from "./screens/CouponRedemptions";
+import HelpCenterScreen from "./screens/HelpCenter";
+import ContactSupportScreen from "./screens/ContactSupport";
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from './lib/queryClient';
 import { SessionProvider, useSession } from "./contexts/SessionContext";
@@ -247,6 +249,8 @@ function AppContent() {
           />
           <Stack.Screen name="CouponScanner" component={CouponScannerScreen} />
           <Stack.Screen name="CouponRedemptions" component={CouponRedemptionsScreen} />
+          <Stack.Screen name="HelpCenter" component={HelpCenterScreen} />
+          <Stack.Screen name="ContactSupport" component={ContactSupportScreen} />
         </Stack.Navigator>
       </FeedbackProvider>
       </AuthProvider>

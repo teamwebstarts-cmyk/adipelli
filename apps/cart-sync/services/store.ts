@@ -15,7 +15,7 @@ export class Store {
     return await this.mfind(queryParams);
   }
 
-  async add(properties: { ownerId?: string; name: string; category?: string; categories?: string[]; description?: string; openingHours?: Array<{ day: string; isClosed?: boolean; is24hr?: boolean; open?: string; close?: string }>; location?: { address?: string; zip?: string; geo?: { type?: string; coordinates?: number[] } }; photos?: string[]; gstDocument?: string; metadata?: { [key: string]: any } }): Promise<IStore> {
+  async add(properties: { ownerId?: string; name: string; category?: string; categories?: string[]; description?: string; openingHours?: Array<{ day: string; isClosed?: boolean; is24hr?: boolean; open?: string; close?: string }>; location?: { address?: string; zip?: string; geo?: { type?: string; coordinates?: number[] } }; photos?: string[]; gstDocument?: string; metadata?: { [key: string]: any }; gasStationPrice?: number; gasStationPriceUnit?: "LTR" | "GALLON"; gasStationPriceRegularCash?: number; gasStationPriceRegularCredit?: number; gasStationPriceMidgradeCash?: number; gasStationPriceMidgradeCredit?: number; gasStationPriceDieselCash?: number; gasStationPriceDieselCredit?: number }): Promise<IStore> {
     this.clearCache();
     return await apiWithAuth.post(this.mountPath, properties) as IStore;
   }

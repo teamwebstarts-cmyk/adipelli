@@ -23,7 +23,7 @@ import * as Sharing from 'expo-sharing';
 import { purchaseService } from '../../services';
 import { IPurchase, PurchaseStatus } from '@adipeli/shared-types/src/purchase';
 import { useAuth } from '../../hooks/useAuth';
-import { Package, AlertCircle, Store, ArrowRight, Info, Clock, BarChart3 } from 'lucide-react-native';
+import { Package, AlertCircle, Store, ArrowRight, Info, Clock, BarChart3, FileDown } from 'lucide-react-native';
 import { useFeedback } from '../../components/FeedbackSystem';
 import { Skeleton, SkeletonCard } from '../../components/SkeletonLoader';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
@@ -828,42 +828,91 @@ export default function PurchaseHistory() {
           ))}
         </ScrollView>
 
-        {/* Download by Month / Year */}
+        {/* Download by period */}
         {purchases.length > 0 && (
           <View style={styles.downloadSection}>
-            <Text style={styles.downloadSectionTitle}>Download by period</Text>
+            {/* Header */}
+            <View style={styles.downloadHeader}>
+              <View style={styles.downloadHeaderIcon}>
+                <FileDown size={16} color="#166534" />
+              </View>
+              <View>
+                <Text style={styles.downloadSectionTitle}>Export Reports</Text>
+                <Text style={styles.downloadSectionSubtitle}>Download purchases as PDF</Text>
+              </View>
+            </View>
+
+            {/* Period selectors */}
             <View style={styles.downloadRow}>
               <TouchableOpacity style={styles.downloadDropdown} onPress={() => setMonthPickerVisible(true)}>
-                <Ionicons name="calendar-outline" size={18} color="#166534" />
-                <Text style={styles.downloadDropdownText}>{MONTH_NAMES[selectedMonth - 1]}</Text>
-                <Ionicons name="chevron-down" size={16} color="#6B7280" />
+                <View style={styles.downloadDropdownContent}>
+                  <Text style={styles.downloadDropdownLabel}>MONTH</Text>
+                  <View style={styles.downloadDropdownValueRow}>
+                    <Text style={styles.downloadDropdownText}>{MONTH_NAMES[selectedMonth - 1]}</Text>
+                    {purchasesByMonth.length > 0 && (
+                      <View style={styles.downloadCountBadge}>
+                        <Text style={styles.downloadCountBadgeText}>{purchasesByMonth.length}</Text>
+                      </View>
+                    )}
+                  </View>
+                </View>
+                <Ionicons name="chevron-down" size={15} color="#9CA3AF" />
               </TouchableOpacity>
               <TouchableOpacity style={styles.downloadDropdown} onPress={() => setYearPickerVisible(true)}>
-                <Ionicons name="today-outline" size={18} color="#166534" />
-                <Text style={styles.downloadDropdownText}>{selectedYear}</Text>
-                <Ionicons name="chevron-down" size={16} color="#6B7280" />
+                <View style={styles.downloadDropdownContent}>
+                  <Text style={styles.downloadDropdownLabel}>YEAR</Text>
+                  <View style={styles.downloadDropdownValueRow}>
+                    <Text style={styles.downloadDropdownText}>{selectedYear}</Text>
+                    {purchasesByYear.length > 0 && (
+                      <View style={styles.downloadCountBadge}>
+                        <Text style={styles.downloadCountBadgeText}>{purchasesByYear.length}</Text>
+                      </View>
+                    )}
+                  </View>
+                </View>
+                <Ionicons name="chevron-down" size={15} color="#9CA3AF" />
               </TouchableOpacity>
             </View>
+
+            {/* Download buttons */}
             <View style={styles.downloadButtonsRow}>
               <TouchableOpacity
                 style={[styles.downloadPeriodButton, purchasesByMonth.length === 0 && styles.downloadPeriodButtonDisabled]}
                 onPress={handleDownloadMonthPdf}
                 disabled={purchasesByMonth.length === 0}
               >
-                <Ionicons name="document-text-outline" size={18} color={purchasesByMonth.length === 0 ? '#9CA3AF' : '#166534'} />
-                <Text style={[styles.downloadPeriodButtonText, purchasesByMonth.length === 0 && styles.downloadPeriodButtonTextDisabled]}>
-                  Month PDF ({purchasesByMonth.length})
-                </Text>
+                <Ionicons
+                  name="download-outline"
+                  size={17}
+                  color={purchasesByMonth.length === 0 ? '#D1D5DB' : '#166534'}
+                />
+                <View style={styles.downloadPeriodButtonTextWrap}>
+                  <Text style={[styles.downloadPeriodButtonText, purchasesByMonth.length === 0 && styles.downloadPeriodButtonTextDisabled]}>
+                    {MONTH_NAMES[selectedMonth - 1]}
+                  </Text>
+                  <Text style={[styles.downloadPeriodButtonSub, purchasesByMonth.length === 0 && styles.downloadPeriodButtonTextDisabled]}>
+                    {purchasesByMonth.length === 0 ? 'No records' : `${purchasesByMonth.length} records`}
+                  </Text>
+                </View>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.downloadPeriodButton, purchasesByYear.length === 0 && styles.downloadPeriodButtonDisabled]}
                 onPress={handleDownloadYearPdf}
                 disabled={purchasesByYear.length === 0}
               >
-                <Ionicons name="document-text-outline" size={18} color={purchasesByYear.length === 0 ? '#9CA3AF' : '#166534'} />
-                <Text style={[styles.downloadPeriodButtonText, purchasesByYear.length === 0 && styles.downloadPeriodButtonTextDisabled]}>
-                  Year PDF ({purchasesByYear.length})
-                </Text>
+                <Ionicons
+                  name="download-outline"
+                  size={17}
+                  color={purchasesByYear.length === 0 ? '#D1D5DB' : '#166534'}
+                />
+                <View style={styles.downloadPeriodButtonTextWrap}>
+                  <Text style={[styles.downloadPeriodButtonText, purchasesByYear.length === 0 && styles.downloadPeriodButtonTextDisabled]}>
+                    {selectedYear} Full Year
+                  </Text>
+                  <Text style={[styles.downloadPeriodButtonSub, purchasesByYear.length === 0 && styles.downloadPeriodButtonTextDisabled]}>
+                    {purchasesByYear.length === 0 ? 'No records' : `${purchasesByYear.length} records`}
+                  </Text>
+                </View>
               </TouchableOpacity>
             </View>
           </View>
@@ -1531,21 +1580,40 @@ const styles = StyleSheet.create({
   downloadSection: {
     backgroundColor: '#fff',
     borderRadius: 16,
-    padding: 14,
+    padding: 16,
     marginBottom: 18,
     borderWidth: 1,
     borderColor: '#E5E7EB',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 2,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  downloadHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 14,
+  },
+  downloadHeaderIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: '#D1FAE5',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   downloadSectionTitle: {
-    fontSize: f.listTitle,
+    fontSize: f.body,
     fontWeight: '700',
     color: '#1F2937',
-    marginBottom: 12,
+  },
+  downloadSectionSubtitle: {
+    fontSize: f.caption,
+    color: '#9CA3AF',
+    fontWeight: '500',
+    marginTop: 1,
   },
   downloadRow: {
     flexDirection: 'row',
@@ -1556,19 +1624,44 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
     backgroundColor: '#F9FAFB',
-    paddingVertical: 12,
-    paddingHorizontal: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E5E7EB',
+    gap: 6,
+  },
+  downloadDropdownContent: {
+    flex: 1,
+  },
+  downloadDropdownLabel: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: '#9CA3AF',
+    letterSpacing: 0.6,
+    marginBottom: 2,
+  },
+  downloadDropdownValueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   downloadDropdownText: {
-    flex: 1,
     fontSize: f.body,
     fontWeight: '600',
     color: '#1F2937',
+  },
+  downloadCountBadge: {
+    backgroundColor: '#D1FAE5',
+    borderRadius: 10,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+  },
+  downloadCountBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#166534',
   },
   downloadButtonsRow: {
     flexDirection: 'row',
@@ -1580,23 +1673,33 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#dcfce7',
+    backgroundColor: '#F0FDF4',
     paddingVertical: 12,
+    paddingHorizontal: 10,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#bbf7d0',
+    borderColor: '#BBF7D0',
   },
   downloadPeriodButtonDisabled: {
-    backgroundColor: '#F3F4F6',
+    backgroundColor: '#F9FAFB',
     borderColor: '#E5E7EB',
+  },
+  downloadPeriodButtonTextWrap: {
+    alignItems: 'flex-start',
   },
   downloadPeriodButtonText: {
     fontSize: f.body,
     fontWeight: '700',
     color: '#166534',
   },
+  downloadPeriodButtonSub: {
+    fontSize: f.caption,
+    fontWeight: '500',
+    color: '#6B7280',
+    marginTop: 1,
+  },
   downloadPeriodButtonTextDisabled: {
-    color: '#9CA3AF',
+    color: '#D1D5DB',
   },
   pickerOverlay: {
     flex: 1,

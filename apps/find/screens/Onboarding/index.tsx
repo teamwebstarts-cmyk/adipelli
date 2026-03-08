@@ -3,7 +3,6 @@ import React, { useState, useRef } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   Dimensions,
   TouchableOpacity,
   ScrollView,
@@ -38,8 +37,8 @@ const OnboardingScreen = () => {
       illustration: 'location',
     },
     {
-      title: "Shop Smarter, Save More",
-      description: "Make informed decisions with real-time pricing and availability. One trip, everything done.",
+      title: "Discover Deals Near You",
+      description: "Find the best deals on your favorite products at nearby gas stations. One trip, everything done.",
       gradient: ['#10B981', '#059669'] as const,
       accentColor: '#10B981',
       illustration: 'time',
@@ -173,22 +172,22 @@ const OnboardingScreen = () => {
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
       >
-        <Text style={styles.mainIconText}>⚡</Text>
+        <Text style={styles.mainIconText}>🏷️</Text>
       </LinearGradient>
 
       <View style={[styles.benefitCard, styles.benefit1]}>
-        <Text style={styles.benefitIcon}>⏱️</Text>
-        <Text style={styles.benefitText}>Save Time</Text>
+        <Text style={styles.benefitIcon}>🔥</Text>
+        <Text style={styles.benefitText}>Hot Deals</Text>
       </View>
 
       <View style={[styles.benefitCard, styles.benefit2]}>
-        <Text style={styles.benefitIcon}>⛽</Text>
-        <Text style={styles.benefitText}>Save Fuel</Text>
+        <Text style={styles.benefitIcon}>💰</Text>
+        <Text style={styles.benefitText}>Save Money</Text>
       </View>
 
       <View style={[styles.benefitCard, styles.benefit3]}>
-        <Text style={styles.benefitIcon}>🎯</Text>
-        <Text style={styles.benefitText}>One Trip</Text>
+        <Text style={styles.benefitIcon}>🎁</Text>
+        <Text style={styles.benefitText}>Best Offers</Text>
       </View>
     </View>
   );
@@ -247,7 +246,12 @@ const OnboardingScreen = () => {
         ))}
       </ScrollView>
 
-      <View style={styles.footer}>
+      <LinearGradient
+        colors={['rgba(255,255,255,0)', 'rgba(255,255,255,1)']}
+        style={styles.footer}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 0, y: 0.35 }}
+      >
         <TouchableOpacity
           onPress={currentSlide === slides.length - 1 ? handleGetStarted : nextSlide}
           activeOpacity={0.9}
@@ -263,7 +267,7 @@ const OnboardingScreen = () => {
             </Text>
           </LinearGradient>
         </TouchableOpacity>
-      </View>
+      </LinearGradient>
     </View>
   );
 };

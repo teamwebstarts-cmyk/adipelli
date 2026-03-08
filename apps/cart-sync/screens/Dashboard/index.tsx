@@ -13,6 +13,7 @@ import {
   StyleSheet,
   Image,
   Linking,
+  Animated,
 } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -529,6 +530,140 @@ const allNewProductsStyles = StyleSheet.create({
   },
 });
 
+const BANNER_IMAGE = require('../../assets/banner-everyday.png');
+const BANNER_SLIDES = 2;
+
+function HardcodedBanner() {
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const scrollRef = useRef<ScrollView>(null);
+  const bannerWidth = SCREEN_WIDTH - 40;
+  const bannerSpacing = 16;
+  const snapInterval = bannerWidth + bannerSpacing;
+
+  const dotAnims = useRef(
+    Array.from({ length: BANNER_SLIDES }, (_, i) => new Animated.Value(i === 0 ? 1 : 0))
+  ).current;
+
+  useEffect(() => {
+    dotAnims.forEach((anim, i) => {
+      Animated.spring(anim, {
+        toValue: i === currentIndex ? 1 : 0,
+        useNativeDriver: false,
+        tension: 140,
+        friction: 8,
+      }).start();
+    });
+  }, [currentIndex]);
+
+  const onScroll = (e: any) => {
+    const x = e.nativeEvent.contentOffset.x;
+    const index = Math.round(x / snapInterval);
+    if (index >= 0 && index < BANNER_SLIDES) setCurrentIndex(index);
+  };
+
+  const goToSlide = (i: number) => {
+    scrollRef.current?.scrollTo({ x: i * snapInterval, animated: true });
+    setCurrentIndex(i);
+  };
+
+  return (
+    <View style={bannerStyles.wrapper}>
+      <ScrollView
+        ref={scrollRef}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={bannerStyles.content}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        snapToInterval={snapInterval}
+        decelerationRate="fast"
+        snapToAlignment="start"
+      >
+        {Array.from({ length: BANNER_SLIDES }).map((_, i) => (
+          <View key={i} style={[bannerStyles.card, { width: bannerWidth }]}>
+            <Image
+              source={BANNER_IMAGE}
+              style={bannerStyles.image}
+              resizeMode="contain"
+            />
+          </View>
+        ))}
+      </ScrollView>
+
+      <View style={bannerStyles.indicators}>
+        {dotAnims.map((anim, i) => (
+          <TouchableOpacity
+            key={i}
+            onPress={() => goToSlide(i)}
+            activeOpacity={0.7}
+            style={{ padding: 6 }}
+          >
+            <Animated.View
+              style={[
+                bannerStyles.dot,
+                {
+                  width: anim.interpolate({ inputRange: [0, 1], outputRange: [7, 22] }),
+                  backgroundColor: anim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: ['#CBD5E1', '#166534'],
+                  }),
+                  opacity: anim.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }),
+                },
+              ]}
+            />
+          </TouchableOpacity>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const bannerStyles = StyleSheet.create({
+  wrapper: {
+    // break out of scrollContent's horizontal padding so banner is edge-to-edge
+    marginHorizontal: -(isSmallScreen ? 12 : 16),
+    marginBottom: 20,
+    marginTop: 0,
+  },
+  content: {
+    paddingHorizontal: 20,
+    paddingBottom: 4,
+  },
+  card: {
+    height: 180,
+    marginRight: 16,
+    borderRadius: 20,
+    overflow: 'hidden',
+    backgroundColor: '#F1F5F9',
+  },
+  image: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 20,
+    transform: [{ scale: 1.2 }],
+  },
+  indicators: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 6,
+    paddingTop: 12,
+    paddingBottom: 4,
+  },
+  dot: {
+    height: 7,
+    borderRadius: 4,
+  },
+});
+
+const getGreeting = () => {
+  const h = new Date().getHours();
+  if (h >= 5 && h < 12) return 'Good Morning';
+  if (h >= 12 && h < 17) return 'Good Afternoon';
+  if (h >= 17 && h < 21) return 'Good Evening';
+  return 'Good Night';
+};
+
 export default function SellerDashboard() {
   const feedback = useFeedback();
   const navigation = useNavigation<NavProp>();
@@ -562,8 +697,8 @@ export default function SellerDashboard() {
   const [showAllProductsModal, setShowAllProductsModal] = useState(false);
   const [selectedProductDropdown, setSelectedProductDropdown] = useState<string | null>(null);
   const [isAddingProduct, setIsAddingProduct] = useState(false);
-  const [activeAdCampaigns, setActiveAdCampaigns] = useState<IAdCampaign[]>([]);
-  const [isLoadingAdCampaigns, setIsLoadingAdCampaigns] = useState(false);
+  // const [activeAdCampaigns, setActiveAdCampaigns] = useState<IAdCampaign[]>([]);
+  // const [isLoadingAdCampaigns, setIsLoadingAdCampaigns] = useState(false);
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
 
   // Treat prefetch cache or local state as "has data" so focus from Inventory shows content instantly
@@ -571,128 +706,9 @@ export default function SellerDashboard() {
   // Show skeleton only when we have no data at all and are still loading
   const isInitialDashboardLoading = !hasAnyData && (authLoading || dashboardQuery.isLoading || !dashboardQuery.isFetched);
 
-  // Extract all region-relevant strings from store (city, state, country, zip) for ad campaign targeting.
-  // Campaigns often target "India" or "Madhya Pradesh, India" while store has city "Bhopal" — we need multiple tokens to match.
-  const extractRegionsFromStore = useCallback((store: IStore | null): string[] => {
-    if (!store?.location) return [];
-    const tokens: string[] = [];
-
-    if (store.location.city?.trim()) {
-      tokens.push(store.location.city.trim());
-    }
-    if (store.location.address) {
-      const addressParts = store.location.address.split(',').map(s => s.trim()).filter(Boolean);
-      addressParts.forEach((part) => {
-        if (part && !tokens.some((t) => t.toLowerCase() === part.toLowerCase())) {
-          tokens.push(part);
-        }
-      });
-    }
-    if (store.location.zip) {
-      tokens.push(store.location.zip);
-    }
-    return tokens;
-  }, []);
-
-  // Fetch active ad campaigns based on store location and category
-  const fetchActiveAdCampaigns = useCallback(async (currentStore: IStore | null) => {
-    if (!currentStore) {
-      setActiveAdCampaigns([]);
-      return;
-    }
-
-    try {
-      setIsLoadingAdCampaigns(true);
-      
-      const storeRegions = extractRegionsFromStore(currentStore);
-      const category = currentStore.category;
-
-      console.log('[Dashboard] Fetching active ad campaigns for store:', { storeRegions, category });
-      
-      // Fetch ALL active campaigns without filters - let frontend handle matching
-      // This ensures "all regions" and "all categories" campaigns are included
-      const campaigns = await adCampaignService.getActive({});
-      
-      console.log('[Dashboard] API returned', campaigns?.length || 0, 'active campaigns');
-      
-      // Frontend filtering: support both target.categories and target.storeCategories (admin uses storeCategories)
-      const matchingCampaigns = (campaigns || []).filter((campaign) => {
-        console.log('[Dashboard] Checking campaign:', campaign.name, 'target:', campaign.target);
-
-        const campaignCategories = campaign.target?.categories || [];
-        const campaignStoreCategories = campaign.target?.storeCategories || [];
-        const campaignRegions = campaign.target?.regions || [];
-
-        const allTargetCategories = [...campaignCategories, ...campaignStoreCategories];
-        const categoriesHasAll = allTargetCategories.some((cat: string) =>
-          typeof cat === 'string' && cat.toUpperCase() === 'ALL'
-        );
-        const regionsHasAll = campaignRegions.some((reg: string) =>
-          typeof reg === 'string' && reg.toUpperCase() === 'ALL'
-        );
-
-        const targetsAllCategories = allTargetCategories.length === 0 || categoriesHasAll;
-        const targetsAllRegions = campaignRegions.length === 0 || regionsHasAll;
-
-        console.log('[Dashboard] Campaign targeting:', {
-          targetsAllCategories,
-          targetsAllRegions,
-          storeCategory: category,
-          storeRegions,
-        });
-
-        // Store categories to match: primary category and any in categories array
-        const storeCategories = [
-          ...(category ? [category] : []),
-          ...(currentStore.categories || []),
-        ].filter(Boolean);
-        const storeCategoryLower = (s: string) => s.toLowerCase();
-
-        // Category match: campaign targets all, OR store category matches any of target.categories or target.storeCategories
-        if (!targetsAllCategories && storeCategories.length > 0) {
-          const categoryMatches = allTargetCategories.some((cat: string) =>
-            storeCategories.some((sc) =>
-              storeCategoryLower(sc) === storeCategoryLower(cat) ||
-              storeCategoryLower(sc).includes(storeCategoryLower(cat)) ||
-              storeCategoryLower(cat).includes(storeCategoryLower(sc))
-            )
-          );
-          if (!categoryMatches) {
-            console.log('[Dashboard] Campaign filtered out - category mismatch:', campaign.name);
-            return false;
-          }
-        }
-
-        // Region match: campaign targets all, OR any campaign region matches any store region token (city, state, country, etc.)
-        if (!targetsAllRegions && storeRegions.length > 0) {
-          const regionMatches = campaignRegions.some((reg: string) => {
-            if (typeof reg !== 'string') return false;
-            const regLower = reg.toLowerCase();
-            return storeRegions.some((storeReg) => {
-              const storeLower = storeReg.toLowerCase();
-              return regLower === storeLower || regLower.includes(storeLower) || storeLower.includes(regLower);
-            });
-          });
-          if (!regionMatches) {
-            console.log('[Dashboard] Campaign filtered out - region mismatch:', campaign.name);
-            return false;
-          }
-        }
-
-        console.log('[Dashboard] Campaign matched:', campaign.name);
-        return true;
-      });
-      
-      setActiveAdCampaigns(matchingCampaigns || []);
-      console.log('[Dashboard] Loaded', matchingCampaigns?.length || 0, 'matching ad campaigns');
-    } catch (err: any) {
-      console.error('[Dashboard] Error fetching ad campaigns:', err);
-      // Don't show error to user - just don't display any ads
-      setActiveAdCampaigns([]);
-    } finally {
-      setIsLoadingAdCampaigns(false);
-    }
-  }, [extractRegionsFromStore]);
+  // --- Dynamic Ad Campaigns (commented out: using HardcodedBanner below) ---
+  // const extractRegionsFromStore = useCallback((store: IStore | null): string[] => { ... }, []);
+  // const fetchActiveAdCampaigns = useCallback(async (currentStore: IStore | null) => { ... }, [extractRegionsFromStore]);
 
   // Fetch dashboard data. silentRefetch = true: no loading spinners (background refetch on focus).
   const fetchDashboardData = async (isRefresh = false, silentRefetch = false) => {
@@ -882,11 +898,9 @@ export default function SellerDashboard() {
       fetchDashboardData();
       hasLoadedDataRef.current = true;
     });
-    // Fetch ad campaigns in parallel so banner appears faster (no need to wait for dashboard fetch)
-    const storeForAds = authStore || store;
-    if (storeForAds) {
-      fetchActiveAdCampaigns(storeForAds);
-    }
+    // Ad campaigns commented out — using HardcodedBanner
+    // const storeForAds = authStore || store;
+    // if (storeForAds) fetchActiveAdCampaigns(storeForAds);
   }, [authStore?._id, user?._id, authLoading]);
 
   // On focus (e.g. back from Inventory after quick add): show cache instantly, then refetch in background (no spinner)
@@ -915,8 +929,9 @@ export default function SellerDashboard() {
   const onRefresh = () => {
     dashboardQuery.refetch();
     fetchDashboardData(true);
-    const storeForAds = authStore || store;
-    if (storeForAds) fetchActiveAdCampaigns(storeForAds);
+    // Ad campaigns commented out — using HardcodedBanner
+    // const storeForAds = authStore || store;
+    // if (storeForAds) fetchActiveAdCampaigns(storeForAds);
   };
 
   // Calculate inventory stats from real data
@@ -1354,6 +1369,7 @@ export default function SellerDashboard() {
           </View>
           <View style={styles.headerContent}>
             <View style={styles.headerLeft}>
+              <Text style={styles.headerGreetingLabel}>Welcome back</Text>
               <Text style={styles.headerTitle}>Dashboard</Text>
               <Text style={styles.headerSubtitle}>Loading...</Text>
             </View>
@@ -1794,35 +1810,33 @@ export default function SellerDashboard() {
       
       {/* Green Header with Rounded Bottom */}
       <View style={styles.header}>
-        {/* Decorative Pattern Circles */}
-        <View style={styles.headerPattern}>
-          <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
-          <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
-          <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
+        {/* Subtle decorative circles */}
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' }} pointerEvents="none">
+          <View style={styles.headerDecorCircle1} />
+          <View style={styles.headerDecorCircle2} />
         </View>
-        
-        <View style={styles.headerContent}>
-          <View style={styles.headerLeft}>
-            <Text style={styles.headerTitle}>Dashboard</Text>
-            <Text style={styles.headerSubtitle}>
-              {store ? store.name : 'My Store'}
+
+        {/* Top row: greeting + notification */}
+        <View style={styles.headerTopRow}>
+          <View style={styles.headerGreetingBlock}>
+            <Text style={styles.greetingName} numberOfLines={1}>
+              {getGreeting()}{user?.name ? `, ${user.name.split(' ')[0]}` : '!'}
             </Text>
+            <Text style={styles.greetingLabel}>Here's your store overview</Text>
           </View>
-          <View style={styles.headerRight}>
-            <TouchableOpacity 
-              style={styles.notificationBtn}
-              onPress={() => navigation.navigate("AppTabs", { screen: "alerts" })}
-            >
-              <Bell size={18} color="#FFFFFF" strokeWidth={2} />
-              {unreadNotificationCount > 0 && (
-                <View style={styles.notificationBadge}>
-                  <Text style={styles.notificationBadgeText}>
-                    {unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}
-                  </Text>
-                </View>
-              )}
-            </TouchableOpacity>
-          </View>
+          <TouchableOpacity
+            style={styles.notificationBtn}
+            onPress={() => navigation.navigate("AppTabs", { screen: "alerts" })}
+          >
+            <Bell size={18} color="#FFFFFF" strokeWidth={2} />
+            {unreadNotificationCount > 0 && (
+              <View style={styles.notificationBadge}>
+                <Text style={styles.notificationBadgeText}>
+                  {unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}
+                </Text>
+              </View>
+            )}
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -2048,109 +2062,8 @@ export default function SellerDashboard() {
           )}
         </View>
 
-        {/* Ad Campaign Banner - skeleton while loading, real banner when loaded */}
-        {isLoadingAdCampaigns ? (
-          <View style={styles.section}>
-            <View style={styles.offerWrapper}>
-              <View style={[styles.offerCard, { backgroundColor: '#f0fdf4', padding: isSmallScreen ? 16 : 20 }]}>
-                <View style={styles.offerContent}>
-                  <View style={[styles.offerBadge, { backgroundColor: '#dcfce7' }]}>
-                    <Skeleton width={72} height={isSmallScreen ? 10 : 11} borderRadius={6} />
-                  </View>
-                  <Skeleton width="70%" height={isSmallScreen ? 18 : 21} borderRadius={6} style={{ marginBottom: 8 }} />
-                  <Skeleton width="90%" height={isSmallScreen ? 12 : 13} borderRadius={4} style={{ marginBottom: 12 }} />
-                  <View style={styles.offerFooter}>
-                    <Skeleton width={100} height={36} borderRadius={10} />
-                  </View>
-                </View>
-              </View>
-            </View>
-          </View>
-        ) : activeAdCampaigns.length > 0 ? (
-          <View style={styles.section}>
-            {activeAdCampaigns.slice(0, 1).map((campaign) => {
-                // Get first creative (image) if available
-                const creativeUrl = campaign.creatives && campaign.creatives.length > 0 
-                  ? campaign.creatives[0] 
-                  : null;
-                
-                const handleBannerPress = async () => {
-                  if (campaign.conversionUrl) {
-                    try {
-                      // Track click if needed
-                      // await adCampaignService.updateMetrics(campaign._id, { clicks: 1, increment: true });
-                      await Linking.openURL(campaign.conversionUrl);
-                    } catch (err) {
-                      console.error('[Dashboard] Error opening conversion URL:', err);
-                    }
-                  }
-                };
-
-                return (
-                  <TouchableOpacity
-                    key={campaign._id}
-                    activeOpacity={0.9}
-                    onPress={handleBannerPress}
-                    disabled={!campaign.conversionUrl}
-                  >
-                    <View style={styles.offerWrapper}>
-                      <LinearGradient
-                        colors={['#15803d', '#166534', '#14532d']}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 1 }}
-                        style={styles.offerCard}
-                      >
-                        {/* Pattern Circles */}
-                        <View style={[styles.patternCircle, { top: -30, right: -30, width: 120, height: 120 }]} />
-                        <View style={[styles.patternCircle, { bottom: -20, left: -20, width: 80, height: 80 }]} />
-                        <View style={[styles.patternCircle, { top: 40, right: 30, width: 60, height: 60 }]} />
-                        
-                        <View style={styles.offerContent}>
-                          {creativeUrl ? (
-                            // Display campaign creative (image)
-                            <View style={styles.adBannerImageContainer}>
-                              <Image
-                                source={{ uri: creativeUrl }}
-                                style={styles.adBannerImage}
-                                resizeMode="contain"
-                              />
-                            </View>
-                          ) : (
-                            // Fallback to text-based banner for campaign without creative
-                            <>
-                              <View style={styles.offerBadge}>
-                                <Feather name="zap" size={10} color="#FBBF24" />
-                                <Text style={styles.offerBadgeText}>SPECIAL OFFER</Text>
-                              </View>
-                              <Text style={styles.offerTitle} numberOfLines={2}>
-                                {campaign.name || 'Special Offer'}
-                              </Text>
-                              {campaign.budget && campaign.budget > 0 && (
-                                <Text style={styles.offerDescription} numberOfLines={2}>
-                                  Check out our latest deals and offers!
-                                </Text>
-                              )}
-                              {campaign.conversionUrl && (
-                                <View style={styles.offerFooter}>
-                                  <TouchableOpacity 
-                                    style={styles.learnMoreButton}
-                                    onPress={handleBannerPress}
-                                  >
-                                    <Text style={styles.learnMoreText}>Learn More</Text>
-                                    <Feather name="arrow-right" size={13} color="#15803d" />
-                                  </TouchableOpacity>
-                                </View>
-                              )}
-                            </>
-                          )}
-                        </View>
-                      </LinearGradient>
-                    </View>
-                  </TouchableOpacity>
-                );
-            })}
-          </View>
-        ) : null}
+        {/* Banner Carousel */}
+        <HardcodedBanner />
 
         {/* Quick Actions */}
         <View style={styles.section}>

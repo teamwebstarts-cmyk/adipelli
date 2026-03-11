@@ -25,6 +25,8 @@ import { router as reviewRouter, publicRoutes as reviewPublicRoutes } from "./re
 import { setting } from "../../utils/src/setting";
 import { yesno } from "../../utils/src/misc";
 import { apiLimiter, authLimiter, passwordResetLimiter } from "../../middleware/src/rateLimiter";
+import { router as demandRouter } from "./demand";
+import { router as issueRouter } from "./issue";
 
 import { router as searchRouter } from "./search"
 
@@ -117,8 +119,6 @@ router.use("/location", locationRouter);
 // Protected upload routes
 router.use("/upload", uploadRouter); // Use upload router
 
-import { router as demandRouter } from "./demand";
-import { router as issueRouter } from "./issue";
 
 router.use("/demand", demandRouter);
 router.use("/issues", issueRouter);

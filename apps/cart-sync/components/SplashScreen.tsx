@@ -1,36 +1,8 @@
 import React, { useEffect, useRef } from 'react';
-import { View, StyleSheet, StatusBar, Animated, Dimensions } from 'react-native';
-import Svg, { Path, Rect } from 'react-native-svg';
+import { View, StyleSheet, StatusBar, Animated, Dimensions, Image } from 'react-native';
+import * as Font from 'expo-font';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
-
-function StoreIcon({ size = 120 }: { size?: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 100 100">
-      {/* Awning */}
-      <Path
-        d="M10 35 Q10 20 50 20 Q90 20 90 35 L85 45 Q75 50 65 45 Q55 50 50 45 Q45 50 35 45 Q25 50 15 45 Z"
-        fill="#1F4D4A"
-      />
-      {/* Awning stripes */}
-      <Path
-        d="M20 25 Q20 22 50 22 Q80 22 80 25 L78 35 Q70 38 62 35 Q54 38 50 35 Q46 38 38 35 Q30 38 22 35 Z"
-        fill="#C75050"
-      />
-      <Path d="M30 27 L32 33" stroke="#F5F5F5" strokeWidth="3" strokeLinecap="round" />
-      <Path d="M50 27 L50 33" stroke="#F5F5F5" strokeWidth="3" strokeLinecap="round" />
-      <Path d="M70 27 L68 33" stroke="#F5F5F5" strokeWidth="3" strokeLinecap="round" />
-      {/* Store body */}
-      <Rect x="20" y="45" width="60" height="40" rx="3" fill="#1F4D4A" />
-      {/* Window frame */}
-      <Rect x="28" y="52" width="44" height="28" rx="2" fill="#E8F4F3" />
-      {/* Products */}
-      <Rect x="34" y="58" width="8" height="18" rx="4" fill="#1F4D4A" />
-      <Rect x="46" y="62" width="8" height="14" rx="4" fill="#E5A33B" />
-      <Rect x="58" y="56" width="8" height="20" rx="4" fill="#C75050" />
-    </Svg>
-  );
-}
 
 function LoadingDots() {
   const dot1 = useRef(new Animated.Value(0)).current;
@@ -74,8 +46,18 @@ export default function SplashScreen() {
   const subtitleTranslateY = useRef(new Animated.Value(16)).current;
   const subtitleOpacity = useRef(new Animated.Value(0)).current;
   const dotsOpacity = useRef(new Animated.Value(0)).current;
+  const [fontsLoaded, setFontsLoaded] = React.useState(false);
 
   useEffect(() => {
+    Font.loadAsync({
+      'Nunito-ExtraBold': require('../assets/fonts/Nunito-ExtraBold.ttf'),
+      'Nunito-SemiBold': require('../assets/fonts/Nunito-SemiBold.ttf'),
+    }).then(() => setFontsLoaded(true));
+  }, []);
+
+  useEffect(() => {
+    if (!fontsLoaded) return;
+
     // Subtle ring breathe loop
     Animated.loop(
       Animated.sequence([
@@ -86,27 +68,22 @@ export default function SplashScreen() {
 
     // Entrance sequence
     Animated.sequence([
-      // Ring fades in
       Animated.timing(ringOpacity, { toValue: 1, duration: 350, useNativeDriver: true }),
-      // Logo bounces in
       Animated.parallel([
         Animated.spring(logoScale, { toValue: 1, tension: 42, friction: 5, useNativeDriver: true }),
         Animated.timing(logoOpacity, { toValue: 1, duration: 350, useNativeDriver: true }),
       ]),
-      // Title slides up
       Animated.parallel([
         Animated.spring(titleTranslateY, { toValue: 0, tension: 55, friction: 9, useNativeDriver: true }),
         Animated.timing(titleOpacity, { toValue: 1, duration: 380, useNativeDriver: true }),
       ]),
-      // Subtitle slides up
       Animated.parallel([
         Animated.spring(subtitleTranslateY, { toValue: 0, tension: 55, friction: 9, useNativeDriver: true }),
         Animated.timing(subtitleOpacity, { toValue: 1, duration: 320, useNativeDriver: true }),
       ]),
-      // Dots appear
       Animated.timing(dotsOpacity, { toValue: 1, duration: 280, useNativeDriver: true }),
     ]).start();
-  }, []);
+  }, [fontsLoaded]);
 
   return (
     <View style={styles.container}>
@@ -129,7 +106,11 @@ export default function SplashScreen() {
           ]}
         >
           <View style={styles.iconBg}>
-            <StoreIcon size={110} />
+            <Image
+              source={require('../assets/link-stores-store-icon.png')}
+              style={styles.logoImage}
+              resizeMode="contain"
+            />
           </View>
         </Animated.View>
       </View>
@@ -140,6 +121,7 @@ export default function SplashScreen() {
           style={[
             styles.title,
             { opacity: titleOpacity, transform: [{ translateY: titleTranslateY }] },
+            fontsLoaded ? { fontFamily: 'Nunito-ExtraBold' } : {},
           ]}
         >
           Link Stores
@@ -148,6 +130,7 @@ export default function SplashScreen() {
           style={[
             styles.subtitle,
             { opacity: subtitleOpacity, transform: [{ translateY: subtitleTranslateY }] },
+            fontsLoaded ? { fontFamily: 'Nunito-SemiBold' } : {},
           ]}
         >
           Grow Together.
@@ -202,6 +185,11 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 20,
     elevation: 8,
+    overflow: 'hidden',
+  },
+  logoImage: {
+    width: 170,
+    height: 170,
   },
   textBlock: {
     alignItems: 'center',
@@ -214,7 +202,7 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     fontSize: 17,
-    fontWeight: '500',
+    fontWeight: '600',
     color: '#4A7C79',
     letterSpacing: 0.4,
     marginTop: 6,

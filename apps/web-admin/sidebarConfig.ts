@@ -8,7 +8,8 @@ import {
     PlusCircle,
     Ticket,
     Trash2,
-    Users
+    Users,
+    AlertCircle
 } from 'lucide-react';
 
 export interface SidebarItem {
@@ -34,6 +35,7 @@ export const sidebarConfig: SidebarItem[] = [
     { title: 'PRODUCT MANAGEMENT', isHeader: true },
     { title: 'Add Product', to: '/product/add', icon: Box },
     { title: 'Product List', to: '/product/list', icon: List },
+    { title: 'Products with Issues', to: '/product/issues', icon: AlertCircle },
     { title: 'Approval Requests', to: '/product/approvals', icon: CheckCircle },
 
     { title: 'AD MANAGEMENT', isHeader: true },

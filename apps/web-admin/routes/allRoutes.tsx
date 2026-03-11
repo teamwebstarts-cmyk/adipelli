@@ -16,6 +16,7 @@ const AddCategory = lazy(() => import('../screens/category/AddCategory.tsx'));
 const EditCategory = lazy(() => import('../screens/category/EditCategory.tsx'));
 
 const ProductList = lazy(() => import('../screens/product/ProductList.tsx'));
+const ProductsWithIssues = lazy(() => import('../screens/product/ProductsWithIssues.tsx'));
 const AddProduct = lazy(() => import('../screens/product/AddProduct.tsx'));
 const EditProduct = lazy(() => import('../screens/product/EditProduct.tsx'));
 const ProductApprovals = lazy(() => import('../screens/product/ProductApprovals.tsx'));
@@ -48,6 +49,7 @@ export const privateRoutes: IRoute[] = [
 
     // Product
     { path: 'product/list', element: <ProductList /> },
+    { path: 'product/issues', element: <ProductsWithIssues /> },
     { path: 'product/add', element: <AddProduct /> },
     { path: 'product/edit/:id', element: <EditProduct /> },
     { path: 'product/approvals', element: <ProductApprovals /> },

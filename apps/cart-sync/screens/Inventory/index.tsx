@@ -47,7 +47,8 @@ import {
   Store,
   ArrowRight,
   Clock,
-  ScanBarcode
+  ScanBarcode,
+  Flag
 } from 'lucide-react-native';
 import {styles} from "./styles"
 import { inventoryService, productService, uploadService, categoryService } from '../../services';
@@ -71,6 +72,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { UPCScannerModal } from '../../components/UPCScannerModal';
 import { useSession } from '../../contexts/SessionContext';
 import { ProductStockHistoryChart } from './ProductStockHistoryChart';
+import { ReportIssueModal } from '../../components/ReportIssueModal';
 
 const categoryDropdownStyles = StyleSheet.create({
   dropdownPanel: {
@@ -352,6 +354,7 @@ const InventoryManagement = () => {
   const { isLoggedIn } = useSession();
   const [currentScreen, setCurrentScreen] = useState('list');
   const [viewMode, setViewMode] = useState('list');
+  const [searchInputValue, setSearchInputValue] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const [showUpcScanner, setShowUpcScanner] = useState(false);
@@ -359,6 +362,7 @@ const InventoryManagement = () => {
   const [quickAddVisible, setQuickAddVisible] = useState(false);
   const [autoPopulateVisible, setAutoPopulateVisible] = useState(false);
   const [categoryProductsVisible, setCategoryProductsVisible] = useState(false);
+  const [reportIssueVisible, setReportIssueVisible] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedStatus, setSelectedStatus] = useState('All');
 
@@ -428,6 +432,7 @@ const InventoryManagement = () => {
   const [inventorySearchResult, setInventorySearchResult] = useState<IInventory[]>([]);
   const [isSearchingInventory, setIsSearchingInventory] = useState(false);
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchQueryRef = useRef('');
 
   // Store products from backend
   const [allProducts, setAllProducts] = useState<IProduct[]>([]);
@@ -467,9 +472,37 @@ const InventoryManagement = () => {
     }
   }, [isFocused, showTourGuide]);
   
-  // Stable handler for search input to prevent re-renders
+  // Stable handler for search input - immediate UI update, debounced search (like Cart)
   const handleSearchChange = useCallback((text: string) => {
-    setSearchQuery(text);
+    setSearchInputValue(text);
+    if (searchDebounceRef.current) {
+      clearTimeout(searchDebounceRef.current);
+    }
+    searchDebounceRef.current = setTimeout(() => {
+      setSearchQuery(text);
+      searchDebounceRef.current = null;
+    }, 400);
+  }, []);
+
+  // Clear search handler
+  const handleClearSearch = useCallback(() => {
+    setSearchInputValue('');
+    setSearchQuery('');
+    setInventorySearchResult([]);
+    if (searchDebounceRef.current) {
+      clearTimeout(searchDebounceRef.current);
+      searchDebounceRef.current = null;
+    }
+  }, []);
+
+  // Cleanup debounce timer on unmount
+  useEffect(() => {
+    return () => {
+      if (searchDebounceRef.current) {
+        clearTimeout(searchDebounceRef.current);
+        searchDebounceRef.current = null;
+      }
+    };
   }, []);
   // Map inventory status to UI status
   const mapStatusToUI = (status: InventoryStatus): string => {
@@ -718,13 +751,10 @@ const InventoryManagement = () => {
     };
   }, [store?._id, fetchInventory, authLoading]);
 
-  // Server-side search: debounced fetch when searchQuery changes
+  // Server-side search when searchQuery changes (query already debounced in handleSearchChange)
   useEffect(() => {
-    if (searchDebounceRef.current) {
-      clearTimeout(searchDebounceRef.current);
-      searchDebounceRef.current = null;
-    }
     const q = searchQuery.trim();
+    searchQueryRef.current = q;
     if (!store?._id) {
       setInventorySearchResult([]);
       return;
@@ -734,22 +764,26 @@ const InventoryManagement = () => {
       setIsSearchingInventory(false);
       return;
     }
-    searchDebounceRef.current = setTimeout(async () => {
-      setIsSearchingInventory(true);
-      try {
-        const inventory = await inventoryService.getByStore(store._id, { search: q });
+    if (q.length < 2) {
+      setInventorySearchResult([]);
+      setIsSearchingInventory(false);
+      return;
+    }
+    setIsSearchingInventory(true);
+    inventoryService
+      .getByStore(store._id, { search: q })
+      .then((inventory) => {
+        if (searchQueryRef.current !== q) return;
         setInventorySearchResult(inventory ? [inventory] : []);
-      } catch (err) {
+      })
+      .catch((err) => {
+        if (searchQueryRef.current !== q) return;
         console.error('[Inventory] Search error:', err);
         setInventorySearchResult([]);
-      } finally {
-        setIsSearchingInventory(false);
-      }
-      searchDebounceRef.current = null;
-    }, 300);
-    return () => {
-      if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
-    };
+      })
+      .finally(() => {
+        if (searchQueryRef.current === q) setIsSearchingInventory(false);
+      });
   }, [searchQuery, store?._id]);
 
   // Fetch Quick Add products and category counts after modal open animation (smoother navigation)
@@ -1672,76 +1706,7 @@ const InventoryManagement = () => {
       }
     });
 
-    const newQuantity = currentQuantity + adjustment;
-
-    // If quantity would become 0 or less, ask for confirmation before removing
-    if (newQuantity <= 0) {
-      Alert.alert(
-        'Remove from Inventory',
-        `"${productName}" will be removed from inventory as stock becomes zero. Do you want to continue?`,
-        [
-          {
-            text: 'Cancel',
-            style: 'cancel',
-          },
-          {
-            text: 'Remove',
-            style: 'destructive',
-            onPress: () => {
-              // Remove product from UI immediately (optimistic update)
-              const updateInventoriesForRemoval = (inventories: IInventory[]) =>
-                inventories.map(inv => {
-                  if (inv._id === inventoryId && inv.products) {
-                    const updatedProducts = (inv as any).products.filter((invProduct: any) => {
-                      const prodId = typeof invProduct.productId === 'string'
-                        ? invProduct.productId
-                        : invProduct.productId?._id || invProduct.productId;
-                      return String(prodId) !== String(productId);
-                    });
-                    return { ...inv, products: updatedProducts };
-                  }
-                  return inv;
-                });
-
-              const updatedInventoryItems = updateInventoriesForRemoval(inventoryItems);
-              setInventoryItems(updatedInventoryItems);
-              if (hasActiveSearch) {
-                setInventorySearchResult(updateInventoriesForRemoval(inventorySearchResult));
-              }
-              if (store?._id && updatedInventoryItems.length > 0) {
-                prefetchCache.setInventory(store._id, updatedInventoryItems[0]);
-                queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.all });
-              }
-
-              // If we're on the detail screen for this product, go back to list
-              if (selectedProduct && selectedProduct.inventoryId === inventoryId && 
-                  (selectedProduct.productInventoryId === productId || selectedProduct.productId === productId)) {
-                setSelectedProduct(null);
-                setCurrentScreen('list');
-              }
-
-              // Call API in background
-              const operation = 'subtract';
-              inventoryService.updateQuantity(inventoryId, productId, Math.abs(adjustment), operation)
-                .then(() => {
-                  console.log('[QuickStockUpdate] Product removed from inventory (out of stock)');
-                })
-                .catch((err: any) => {
-                  // Revert optimistic update on error
-                  setInventoryItems(previousInventoryItems);
-                  if (hasActiveSearch) setInventorySearchResult(previousSearchResults);
-                  const errorMessage = getUserFriendlyErrorMessage(err);
-                  if (err?.response?.status !== 401 && err?.response?.status !== 403) {
-                    feedback.error(errorMessage || 'Failed to remove product');
-                  }
-                  fetchInventory(false).catch(() => {});
-                });
-            },
-          },
-        ]
-      );
-      return;
-    }
+    const newQuantity = Math.max(0, currentQuantity + adjustment);
 
     // Find the product and calculate new stock optimistically
     // IMPORTANT: Preserve the full productId structure to prevent "Unknown Unknown" display
@@ -2263,8 +2228,8 @@ const InventoryManagement = () => {
             style={styles.searchInput}
             placeholder="Search products, SKU or UPC..."
             placeholderTextColor="#6B7280"
-            value={searchQuery}
-            onChangeText={handleSearchChange }
+            value={searchInputValue}
+            onChangeText={handleSearchChange}
             onFocus={() => setSearchFocused(true)}
             onBlur={() => setSearchFocused(false)}
             blurOnSubmit={false}
@@ -2273,13 +2238,24 @@ const InventoryManagement = () => {
             returnKeyType="search"
             underlineColorAndroid="transparent"
           />
-          <TouchableOpacity
-            style={styles.searchScanButton}
-            onPress={() => setShowUpcScanner(true)}
-            activeOpacity={0.7}
-          >
-            <ScanBarcode color="#14532d" size={22} strokeWidth={2} />
-          </TouchableOpacity>
+          {searchInputValue.length > 0 ? (
+            <TouchableOpacity
+              style={styles.searchScanButton}
+              onPress={handleClearSearch}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              activeOpacity={0.7}
+            >
+              <X color="#6B7280" size={20} strokeWidth={2.5} />
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              style={styles.searchScanButton}
+              onPress={() => setShowUpcScanner(true)}
+              activeOpacity={0.7}
+            >
+              <ScanBarcode color="#14532d" size={22} strokeWidth={2} />
+            </TouchableOpacity>
+          )}
         </View>
 
         <View style={styles.actionRow}>
@@ -2319,6 +2295,7 @@ const InventoryManagement = () => {
         visible={showUpcScanner}
         onClose={() => setShowUpcScanner(false)}
         onScanned={(upc) => {
+          setSearchInputValue(upc);
           setSearchQuery(upc);
           setShowUpcScanner(false);
         }}
@@ -2376,6 +2353,19 @@ const InventoryManagement = () => {
                 ? 'Try adjusting your filters or search query'
                 : 'Get started by adding your first product to inventory'}
             </Text>
+            {(searchQuery || selectedCategory !== 'All' || selectedStatus !== 'All') && (
+              <TouchableOpacity
+                style={styles.emptyStateButtonSecondary}
+                onPress={() => {
+                  handleClearSearch();
+                  setSelectedCategory('All');
+                  setSelectedStatus('All');
+                  setFilterVisible(false);
+                }}
+              >
+                <Text style={styles.emptyStateButtonSecondaryText}>Clear filters</Text>
+              </TouchableOpacity>
+            )}
             {!searchQuery && selectedCategory === 'All' && selectedStatus === 'All' && (
               <View style={styles.emptyStateActions}>
                 <TouchableOpacity 
@@ -3784,26 +3774,33 @@ const InventoryManagement = () => {
             <ChevronLeft color="#FFFFFF" size={28} />
           </TouchableOpacity>
           <Text style={styles.detailHeaderTitle}>Product Details</Text>
-          {hasInventoryInfo ? (
-            <View style={styles.detailHeaderActions}>
-              <TouchableOpacity 
-                style={[styles.headerActionButton, selectedProduct.tag === 'new' && styles.headerActionButtonDisabled]}
-                onPress={() => selectedProduct.tag !== 'new' && handleEditProduct(selectedProduct)}
-                disabled={selectedProduct.tag === 'new'}
-                accessibilityLabel={selectedProduct.tag === 'new' ? 'Edit disabled for admin/user product' : 'Edit product'}
-              >
-                <Edit2 color={selectedProduct.tag === 'new' ? '#999999' : '#FFFFFF'} size={20} />
-              </TouchableOpacity>
-              <TouchableOpacity 
-                style={styles.headerActionButton}
-                onPress={() => handleDeleteProduct(selectedProduct.inventoryId || '', selectedProduct.productInventoryId || selectedProduct.productId)}
-              >
-                <Trash2 color="#FFFFFF" size={20} />
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <View style={styles.detailHeaderRightPlaceholder} />
-          )}
+          <View style={styles.detailHeaderActions}>
+            <TouchableOpacity 
+              style={styles.headerActionButton}
+              onPress={() => setReportIssueVisible(true)}
+              accessibilityLabel="Report issue"
+            >
+              <Flag color="#FFFFFF" size={20} />
+            </TouchableOpacity>
+            {hasInventoryInfo ? (
+              <>
+                <TouchableOpacity 
+                  style={[styles.headerActionButton, selectedProduct.tag === 'new' && styles.headerActionButtonDisabled]}
+                  onPress={() => selectedProduct.tag !== 'new' && handleEditProduct(selectedProduct)}
+                  disabled={selectedProduct.tag === 'new'}
+                  accessibilityLabel={selectedProduct.tag === 'new' ? 'Edit disabled for admin/user product' : 'Edit product'}
+                >
+                  <Edit2 color={selectedProduct.tag === 'new' ? '#999999' : '#FFFFFF'} size={20} />
+                </TouchableOpacity>
+                <TouchableOpacity 
+                  style={styles.headerActionButton}
+                  onPress={() => handleDeleteProduct(selectedProduct.inventoryId || '', selectedProduct.productInventoryId || selectedProduct.productId)}
+                >
+                  <Trash2 color="#FFFFFF" size={20} />
+                </TouchableOpacity>
+              </>
+            ) : null}
+          </View>
         </View>
 
         <ScrollView 
@@ -3980,6 +3977,14 @@ const InventoryManagement = () => {
             </View>
           )}
         </ScrollView>
+
+        <ReportIssueModal
+          visible={reportIssueVisible}
+          onClose={() => setReportIssueVisible(false)}
+          entityType="product"
+          entityId={String(selectedProduct.productInventoryId || selectedProduct.productId || (selectedProduct as any)._id || '')}
+          entityTitle={selectedProduct.name}
+        />
       </View>
     </View>
     );

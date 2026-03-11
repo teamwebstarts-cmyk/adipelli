@@ -118,7 +118,10 @@ router.use("/location", locationRouter);
 router.use("/upload", uploadRouter); // Use upload router
 
 import { router as demandRouter } from "./demand";
+import { router as issueRouter } from "./issue";
+
 router.use("/demand", demandRouter);
+router.use("/issues", issueRouter);
 
 
 

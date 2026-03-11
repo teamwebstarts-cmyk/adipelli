@@ -2839,9 +2839,9 @@ const SelfCartSystem = () => {
               <Text style={styles.headerTitle}>Self Cart</Text>
               <Text style={styles.headerSubtitle}>
                 {totalProductsCount !== null 
-                  ? `${allProducts.length} of ${totalProductsCount} products`
+                  ? `${totalProductsCount} products`
                   : allProducts.length > 0 
-                    ? `${allProducts.length}+ products available`
+                    ? `${allProducts.length}+ products`
                     : 'Loading products...'}
               </Text>
             </View>

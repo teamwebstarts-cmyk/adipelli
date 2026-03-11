@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { LogBox } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import SplashScreen from "./components/SplashScreen";
+import { ONBOARDING_COMPLETE_KEY } from "./constants/storageKeys";
 import {
   NavigationContainer,
   NavigationContainerRef,
@@ -100,6 +102,7 @@ function AppContent() {
   const [isNavigationReady, setIsNavigationReady] = useState(false);
   const [initialRouteDetermined, setInitialRouteDetermined] = useState(false);
   const [splashMinDone, setSplashMinDone] = useState(false);
+  const [hasSeenOnboarding, setHasSeenOnboarding] = useState<boolean | null>(null);
   const hasInitializedRef = useRef(false);
   const notificationListenersCleanupRef = useRef<(() => void) | null>(null);
 
@@ -109,13 +112,32 @@ function AppContent() {
     return () => clearTimeout(timer);
   }, []);
 
-  // Determine initial route only once when we have auth state
+  // When not logged in, check if user has seen onboarding
+  useEffect(() => {
+    if (isLoggedIn === false) {
+      AsyncStorage.getItem(ONBOARDING_COMPLETE_KEY)
+        .then((val) => setHasSeenOnboarding(val === "true"))
+        .catch(() => setHasSeenOnboarding(false));
+    } else if (isLoggedIn === true) {
+      // Logged-in users should not see onboarding again
+      setHasSeenOnboarding(true);
+    } else {
+      // While auth state is unknown, don't assume anything about onboarding
+      setHasSeenOnboarding(null);
+    }
+  }, [isLoggedIn]);
+
+  // Determine initial route only once when we have auth state and (if logged out) onboarding state
   useEffect(() => {
     if (!isCheckingSession && isLoggedIn !== null && !initialRouteDetermined) {
-      setInitialRouteDetermined(true);
-      hasInitializedRef.current = true;
+      // If logged in, we're ready. If logged out, wait for onboarding check.
+      const onboardingReady = isLoggedIn === true || hasSeenOnboarding !== null;
+      if (onboardingReady) {
+        setInitialRouteDetermined(true);
+        hasInitializedRef.current = true;
+      }
     }
-  }, [isCheckingSession, isLoggedIn, initialRouteDetermined]);
+  }, [isCheckingSession, isLoggedIn, hasSeenOnboarding, initialRouteDetermined]);
 
   // Set up push notification listeners when app mounts
   useEffect(() => {
@@ -178,8 +200,8 @@ function AppContent() {
     const prev = prevIsLoggedInRef.current;
 
     try {
-      // Transition to logged out → go to sign-in (including initial null→false)
-      if (isLoggedIn === false && prev !== false) {
+      // Transition to logged out → go to sign-in (only if user has seen onboarding; don't override Onboarding screen)
+      if (isLoggedIn === false && prev !== false && hasSeenOnboarding === true) {
         const currentRoute = navigationRef.current?.getCurrentRoute?.();
         if (!currentRoute || currentRoute.name !== "sign-in") {
           navigationRef.current?.reset({
@@ -206,14 +228,19 @@ function AppContent() {
     }
 
     prevIsLoggedInRef.current = isLoggedIn;
-  }, [isLoggedIn, isNavigationReady]);
+  }, [isLoggedIn, hasSeenOnboarding, isNavigationReady]);
 
   // Wait until we know the auth state before rendering navigator to prevent screen flash
   if (!initialRouteDetermined || !splashMinDone) {
     return <SplashScreen />;
   }
 
-  const initialRouteName = isLoggedIn === true ? "AppTabs" : "sign-in";
+  const initialRouteName =
+    isLoggedIn === true
+      ? "AppTabs"
+      : hasSeenOnboarding
+        ? "sign-in"
+        : "Onboarding";
 
   return (
     <NavigationContainer

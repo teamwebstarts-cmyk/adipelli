@@ -11,590 +11,616 @@ import {
   SafeAreaView,
   BackHandler,
 } from "react-native";
-
-const { width, height } = Dimensions.get("window");
-const isSmallScreen = width < 375;
-const isLargeScreen = width >= 414;
-const rs = (s: number, m: number, l?: number) => isSmallScreen ? s : isLargeScreen ? (l ?? m) : m;
-
-import { useNavigation } from "@react-navigation/native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { ONBOARDING_COMPLETE_KEY } from "../../constants/storageKeys";
+import { useNavigation, CommonActions } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
+import { LinearGradient } from "expo-linear-gradient";
+import {
+  Package,
+  RefreshCw,
+  BarChart3,
+  ChevronRight,
+  ArrowRight,
+  CheckCircle2,
+  AlertTriangle,
+  TrendingUp,
+  Bell,
+  Zap,
+} from "lucide-react-native";
+
+const { width, height } = Dimensions.get("window");
+const rs = (s: number, m: number, l?: number) =>
+  width < 375 ? s : width >= 414 ? (l ?? m) : m;
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
-// Custom Icon Components (since lucide-react doesn't work in React Native)
-const PackageIcon = ({ size = 70, color = "#8B7FFF" }) => (
-  <View
-    style={{
-      width: size,
-      height: size,
-      justifyContent: "center",
-      alignItems: "center",
-    }}
-  >
-    <View
-      style={{
-        width: size * 0.8,
-        height: size * 0.8,
-        borderWidth: 3,
-        borderColor: color,
-        borderRadius: 8,
-      }}
-    >
-      <View
-        style={{
-          position: "absolute",
-          top: -3,
-          left: "25%",
-          right: "25%",
-          height: 3,
-          backgroundColor: color,
-        }}
-      />
-      <View
-        style={{
-          position: "absolute",
-          top: "40%",
-          left: 0,
-          right: 0,
-          height: 3,
-          backgroundColor: color,
-        }}
-      />
+/* ── Mini bar chart for slide 3 ── */
+const MiniBarChart = () => {
+  const bars = [
+    { h: 40, color: "rgba(255,255,255,0.35)" },
+    { h: 65, color: "rgba(255,255,255,0.5)" },
+    { h: 50, color: "rgba(255,255,255,0.35)" },
+    { h: 82, color: "#fff" },
+    { h: 70, color: "rgba(255,255,255,0.7)" },
+    { h: 55, color: "rgba(255,255,255,0.4)" },
+    { h: 90, color: "#4ade80" },
+  ];
+  return (
+    <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 6, height: 64 }}>
+      {bars.map((b, i) => (
+        <View
+          key={i}
+          style={{
+            width: 14,
+            height: (b.h / 100) * 64,
+            backgroundColor: b.color,
+            borderRadius: 4,
+          }}
+        />
+      ))}
     </View>
-  </View>
-);
+  );
+};
 
-const RefreshIcon = ({ size = 70, color = "#FF8B9E" }) => (
-  <View
-    style={{
-      width: size,
-      height: size,
-      justifyContent: "center",
-      alignItems: "center",
-    }}
-  >
-    <View
-      style={{
-        width: size * 0.7,
-        height: size * 0.7,
-        borderWidth: 3,
-        borderColor: color,
-        borderRadius: size * 0.35,
-        borderTopColor: "transparent",
-        transform: [{ rotate: "45deg" }],
-      }}
-    />
-    <View
-      style={{
-        position: "absolute",
-        top: size * 0.15,
-        right: size * 0.28,
-        width: 12,
-        height: 12,
-        borderTopWidth: 3,
-        borderRightWidth: 3,
-        borderColor: color,
-        transform: [{ rotate: "45deg" }],
-      }}
-    />
-  </View>
-);
-
-const TrendingIcon = ({ size = 70, color = "#5EC4FF" }) => (
-  <View
-    style={{
-      width: size,
-      height: size,
-      justifyContent: "center",
-      alignItems: "center",
-    }}
-  >
-    <View style={{ width: size * 0.8, height: size * 0.6 }}>
-      <View
-        style={{
-          position: "absolute",
-          bottom: 0,
-          left: 0,
-          width: 3,
-          height: "40%",
-          backgroundColor: color,
-        }}
-      />
-      <View
-        style={{
-          position: "absolute",
-          bottom: 0,
-          left: "30%",
-          width: 3,
-          height: "70%",
-          backgroundColor: color,
-        }}
-      />
-      <View
-        style={{
-          position: "absolute",
-          bottom: 0,
-          left: "60%",
-          width: 3,
-          height: "90%",
-          backgroundColor: color,
-        }}
-      />
-      <View
-        style={{
-          position: "absolute",
-          top: 5,
-          right: 0,
-          width: 12,
-          height: 12,
-          borderTopWidth: 3,
-          borderRightWidth: 3,
-          borderColor: color,
-          transform: [{ rotate: "45deg" }],
-        }}
-      />
+/* ── Slide illustrations ── */
+const Slide1Illustration = () => (
+  <>
+    {/* Top-left: product count card */}
+    <View style={[s.floatCard, { top: rs(56, 72, 88), left: rs(20, 28, 36) }]}>
+      <Text style={s.floatCardLabel}>TOTAL PRODUCTS</Text>
+      <Text style={s.floatCardBig}>124</Text>
+      <View style={s.floatCardRow}>
+        <View style={[s.statusDot, { backgroundColor: "#4ade80" }]} />
+        <Text style={s.floatCardSub}>All synced</Text>
+      </View>
     </View>
-  </View>
+
+    {/* Center icon */}
+    <View style={s.centerCircleOuter}>
+      <View style={s.centerCircleInner}>
+        <Package color="#166534" size={rs(52, 60, 68)} strokeWidth={1.5} />
+      </View>
+    </View>
+
+    {/* Bottom-right: low stock alert */}
+    <View style={[s.floatCard, { bottom: rs(64, 80, 96), right: rs(20, 28, 36), alignItems: "flex-end" }]}>
+      <View style={[s.floatCardRow, { marginBottom: 4 }]}>
+        <AlertTriangle color="#fbbf24" size={12} />
+        <Text style={[s.floatCardLabel, { color: "#fde68a" }]}>LOW STOCK</Text>
+      </View>
+      <Text style={s.floatCardBig}>5 items</Text>
+      <Text style={s.floatCardSub}>Need reorder</Text>
+    </View>
+
+    {/* Bottom-left: sync pill */}
+    <View style={[s.livePill, { bottom: rs(34, 48, 56), left: rs(20, 28, 36) }]}>
+      <View style={s.liveDot} />
+      <Text style={s.livePillText}>Live sync on</Text>
+    </View>
+  </>
 );
 
-// Chevron Right Icon for Next button
-const ChevronRightIcon = ({ size = 24, color = "#FFFFFF" }) => (
-  <View
-    style={{
-      width: size,
-      height: size,
-      justifyContent: "center",
-      alignItems: "center",
-    }}
-  >
-    <View
-      style={{
-        width: size * 0.6,
-        height: size * 0.6,
-        borderTopWidth: 3,
-        borderRightWidth: 3,
-        borderColor: color,
-        transform: [{ rotate: "45deg" }],
-      }}
-    />
-  </View>
+const Slide2Illustration = () => (
+  <>
+    {/* Top-right: auto-reorder toggle */}
+    <View style={[s.floatCard, { top: rs(56, 72, 88), right: rs(20, 28, 36), alignItems: "flex-end" }]}>
+      <Text style={s.floatCardLabel}>AUTO REORDER</Text>
+      <View style={[s.toggleTrack, { marginVertical: 6 }]}>
+        <View style={s.toggleThumb} />
+      </View>
+      <Text style={[s.floatCardSub, { color: "#4ade80" }]}>Enabled</Text>
+    </View>
+
+    {/* Center icon */}
+    <View style={s.centerCircleOuter}>
+      <View style={s.centerCircleInner}>
+        <RefreshCw color="#065f46" size={rs(52, 60, 68)} strokeWidth={1.5} />
+      </View>
+    </View>
+
+    {/* Bottom-left: restocked card */}
+    <View style={[s.floatCard, { bottom: rs(64, 80, 96), left: rs(20, 28, 36) }]}>
+      <Text style={s.floatCardLabel}>TODAY</Text>
+      <Text style={s.floatCardBig}>3 restocked</Text>
+      <View style={s.floatCardRow}>
+        <Zap color="#4ade80" size={11} />
+        <Text style={[s.floatCardSub, { color: "#4ade80" }]}>Saved 2h</Text>
+      </View>
+    </View>
+
+    {/* Notification pill */}
+    <View style={[s.notifPill, { bottom: rs(34, 48, 56), right: rs(20, 28, 36) }]}>
+      <Bell color="#fff" size={11} />
+      <Text style={s.livePillText}>Coffee ≤ 10 units</Text>
+    </View>
+  </>
 );
+
+const Slide3Illustration = () => (
+  <>
+    {/* Top-left: growth card */}
+    <View style={[s.floatCard, { top: rs(56, 72, 88), left: rs(20, 28, 36) }]}>
+      <Text style={s.floatCardLabel}>THIS WEEK</Text>
+      <View style={s.floatCardRow}>
+        <TrendingUp color="#4ade80" size={16} />
+        <Text style={[s.floatCardBig, { color: "#4ade80" }]}>+23%</Text>
+      </View>
+      <Text style={s.floatCardSub}>vs last week</Text>
+    </View>
+
+    {/* Center: bar chart card */}
+    <View style={s.chartCard}>
+      <Text style={s.floatCardLabel}>WEEKLY SALES</Text>
+      <MiniBarChart />
+      <View style={[s.floatCardRow, { marginTop: 8 }]}>
+        <View style={[s.statusDot, { backgroundColor: "#4ade80" }]} />
+        <Text style={s.floatCardSub}>Mon – Sun</Text>
+      </View>
+    </View>
+
+    {/* Bottom-right: top product */}
+    <View style={[s.floatCard, { bottom: rs(48, 64, 80), right: rs(20, 28, 36), alignItems: "flex-end" }]}>
+      <Text style={s.floatCardLabel}>TOP SELLER</Text>
+      <Text style={s.floatCardBig}>Latte</Text>
+      <View style={[s.floatCardRow, { marginTop: 2 }]}>
+        <CheckCircle2 color="#4ade80" size={11} />
+        <Text style={s.floatCardSub}>142 sold</Text>
+      </View>
+    </View>
+  </>
+);
+
+const SLIDES = [
+  {
+    id: 1,
+    gradient: ["#0d3d20", "#166534"] as [string, string],
+    title: "Manage Store\nInventory",
+    description: "Track all your products in real-time with smart stock management built for modern stores.",
+    illustration: Slide1Illustration,
+  },
+  {
+    id: 2,
+    gradient: ["#022c22", "#065f46"] as [string, string],
+    title: "Restock with\nOne Tap",
+    description: "Quick reorders, automated alerts, and bulk updates so you never miss a sale.",
+    illustration: Slide2Illustration,
+  },
+  {
+    id: 3,
+    gradient: ["#0f2d18", "#14532d"] as [string, string],
+    title: "Data-Driven\nDecisions",
+    description: "Intelligent reorder suggestions based on your sales trends and inventory patterns.",
+    illustration: Slide3Illustration,
+  },
+];
+
+// Increase sheet height so long descriptions on first/second slide never get clipped
+const SHEET_HEIGHT = rs(280, 310, 340);
 
 const OnboardingScreen = () => {
   const [currentIndex, setCurrentIndex] = useState(0);
   const scrollViewRef = useRef<any>(null);
-  const fadeAnim = useRef(new Animated.Value(1)).current;
+  const slideAnim = useRef(new Animated.Value(0)).current;
   const navigation = useNavigation<NavProp>();
 
-  // Prevent back navigation to authenticated screens after logout
-  // This is critical for security - users should not be able to go back to the app after logging out
   useEffect(() => {
-    const backHandler = BackHandler.addEventListener('hardwareBackPress', () => {
-      // If on first slide, exit the app
-      // Otherwise, go to previous slide
+    const backHandler = BackHandler.addEventListener("hardwareBackPress", () => {
       if (currentIndex === 0) {
         BackHandler.exitApp();
         return true;
-      } else {
-        // Go to previous slide
-        const prevIndex = currentIndex - 1;
-        setCurrentIndex(prevIndex);
-        scrollViewRef.current?.scrollTo({
-          x: prevIndex * width,
-          animated: true,
-        });
-        return true;
       }
+      goTo(currentIndex - 1);
+      return true;
     });
-
     return () => backHandler.remove();
   }, [currentIndex]);
 
-  const slides = [
-    {
-      id: 1,
-      title: "Manage Store Inventory",
-      description:
-        "Track all your products in one place with real-time inventory updates and easy management",
-      icon: "package",
-      color: "#8B7FFF",
-      bgColor: "#F0EEFF",
-    },
-    {
-      id: 2,
-      title: "Restock Easily",
-      description:
-        "Quick reorder with just a few taps. Never run out of stock with automated alerts",
-      icon: "refresh",
-      color: "#FF8B9E",
-      bgColor: "#FFF0F3",
-    },
-    {
-      id: 3,
-      title: "Smart Insights",
-      description:
-        "Get intelligent reorder suggestions based on sales trends and inventory patterns",
-      icon: "trending",
-      color: "#5EC4FF",
-      bgColor: "#EFF9FF",
-    },
-  ];
+  const goTo = (idx: number) => {
+    Animated.sequence([
+      Animated.timing(slideAnim, { toValue: 1, duration: 100, useNativeDriver: true }),
+      Animated.timing(slideAnim, { toValue: 0, duration: 200, useNativeDriver: true }),
+    ]).start();
+    setCurrentIndex(idx);
+    scrollViewRef.current?.scrollTo({ x: idx * width, animated: true });
+  };
 
-
-  // Handle scroll end to update current index based on swipe gesture
   const handleScrollEnd = (event: any) => {
-    const offsetX = event.nativeEvent.contentOffset.x;
-    const newIndex = Math.round(offsetX / width);
-    
-    if (newIndex !== currentIndex && newIndex >= 0 && newIndex < slides.length) {
+    const newIndex = Math.round(event.nativeEvent.contentOffset.x / width);
+    if (newIndex !== currentIndex && newIndex >= 0 && newIndex < SLIDES.length) {
       Animated.sequence([
-        Animated.timing(fadeAnim, {
-          toValue: 0.3,
-          duration: 150,
-          useNativeDriver: true,
-        }),
-        Animated.timing(fadeAnim, {
-          toValue: 1,
-          duration: 150,
-          useNativeDriver: true,
-        }),
+        Animated.timing(slideAnim, { toValue: 1, duration: 100, useNativeDriver: true }),
+        Animated.timing(slideAnim, { toValue: 0, duration: 200, useNativeDriver: true }),
       ]).start();
-      
       setCurrentIndex(newIndex);
     }
   };
 
-  const handleNext = () => {
-    if (currentIndex < slides.length - 1) {
-      const nextIndex = currentIndex + 1;
-      setCurrentIndex(nextIndex);
-      scrollViewRef.current?.scrollTo({
-        x: nextIndex * width,
-        animated: true,
-      });
-    }
+  const markDone = () => {
+    AsyncStorage.setItem(ONBOARDING_COMPLETE_KEY, "true").catch(console.error);
+    navigation.dispatch(CommonActions.reset({ index: 0, routes: [{ name: "sign-in" }] }));
   };
 
-  const handleSkip = () => {
-    navigation.navigate("sign-in");
-  };
-
-  const handleGetStarted = () => {
-    console.log("Get Started pressed!");
-    // Navigate to main app screen
-    navigation.navigate("sign-in");
-  };
-
-  const renderIcon = (iconType:string, color:string) => {
-    switch (iconType) {
-      case "package":
-        return <PackageIcon size={70} color={color} />;
-      case "refresh":
-        return <RefreshIcon size={70} color={color} />;
-      case "trending":
-        return <TrendingIcon size={70} color={color} />;
-      default:
-        return null;
-    }
-  };
-
-  const currentSlide = slides[currentIndex];
-  const isLastSlide = currentIndex === slides.length - 1;
+  const current = SLIDES[currentIndex];
+  const isLast = currentIndex === SLIDES.length - 1;
+  const sheetOpacity = slideAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 0.6] });
+  const sheetTranslate = slideAnim.interpolate({ inputRange: [0, 1], outputRange: [0, 8] });
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#f0fdf4" />
+    <SafeAreaView style={s.container}>
+      <StatusBar barStyle="light-content" backgroundColor={current.gradient[0]} />
 
-      {/* Scrollable Content */}
+      {/* Horizontal scroll for gradient backgrounds */}
       <ScrollView
         ref={scrollViewRef}
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
-        scrollEnabled={true}
         onMomentumScrollEnd={handleScrollEnd}
         decelerationRate="fast"
         snapToInterval={width}
-        snapToAlignment="center"
-        style={styles.scrollView}
+        scrollEventThrottle={16}
+        style={StyleSheet.absoluteFill}
       >
-        {slides.map((slide, index) => (
-          <View key={slide.id} style={[styles.slide, { width }]}>
-            <Animated.View
-              style={[
-                styles.slideContent,
-                { opacity: index === currentIndex ? fadeAnim : 0.3 },
-              ]}
+        {SLIDES.map((slide) => {
+          const Illustration = slide.illustration;
+          return (
+            <LinearGradient
+              key={slide.id}
+              colors={slide.gradient}
+              style={[s.gradientPage, { width }]}
             >
-              {/* Illustration Container */}
-              <View style={styles.illustrationContainer}>
-                <View
-                  style={[
-                    styles.illustrationCircle,
-                    { backgroundColor: slide.bgColor },
-                  ]}
-                >
-                  {/* Decorative circles */}
-                  <View
-                    style={[
-                      styles.decorCircle1,
-                      { backgroundColor: slide.color, opacity: 0.3 },
-                    ]}
-                  />
-                  <View
-                    style={[
-                      styles.decorCircle2,
-                      { backgroundColor: slide.color, opacity: 0.2 },
-                    ]}
-                  />
-                  <View
-                    style={[
-                      styles.decorCircle3,
-                      { backgroundColor: slide.color, opacity: 0.4 },
-                    ]}
-                  />
-
-                  {/* Main Icon */}
-                  <View style={styles.mainIconContainer}>
-                    {renderIcon(slide.icon, slide.color)}
-                  </View>
-
-                  {/* Small floating element */}
-                  <View style={styles.floatingCard}>
-                    <View style={{ transform: [{ scale: 0.35 }] }}>
-                      {renderIcon(slide.icon, slide.color)}
-                    </View>
-                  </View>
-                </View>
+              {/* Subtle dot grid pattern */}
+              <View style={s.dotGrid} pointerEvents="none">
+                {Array.from({ length: 80 }).map((_, i) => (
+                  <View key={i} style={s.gridDot} />
+                ))}
               </View>
-
-              {/* Content */}
-              <View style={styles.textContent}>
-                {/* Progress Indicators */}
-                <View style={styles.progressContainer}>
-                  {slides.map((_, idx) => (
-                    <View
-                      key={idx}
-                      style={[
-                        styles.progressDot,
-                        {
-                          width: idx === currentIndex ? 32 : 8,
-                          backgroundColor:
-                            idx === currentIndex ? slide.color : "#D1D5DB",
-                        },
-                      ]}
-                    />
-                  ))}
-                </View>
-
-                <Text style={styles.title}>{slide.title}</Text>
-
-                <Text style={styles.description}>{slide.description}</Text>
-              </View>
-            </Animated.View>
-          </View>
-        ))}
+              <Illustration />
+            </LinearGradient>
+          );
+        })}
       </ScrollView>
 
-      {/* Bottom Navigation */}
-      <View style={styles.bottomNav}>
-        {isLastSlide ? (
-          <TouchableOpacity
-            onPress={handleGetStarted}
-            style={[
-              styles.getStartedButton,
-              { backgroundColor: currentSlide.color },
-            ]}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.getStartedText}>Get Started</Text>
-          </TouchableOpacity>
-        ) : (
-          <View style={styles.navContainer}>
-            <TouchableOpacity onPress={handleSkip} style={styles.skipButton}>
-              <Text style={styles.skipText}>Skip</Text>
-            </TouchableOpacity>
+      {/* Bottom white sheet */}
+      <Animated.View
+        style={[
+          s.sheet,
+          { opacity: sheetOpacity, transform: [{ translateY: sheetTranslate }] },
+        ]}
+      >
+        {/* Handle */}
+        <View style={s.handle} />
 
-            <TouchableOpacity
-              onPress={handleNext}
-              style={[
-                styles.nextButton,
-                { backgroundColor: currentSlide.color },
-              ]}
-              activeOpacity={0.8}
-            >
-              <ChevronRightIcon size={24} color="#FFFFFF" />
-            </TouchableOpacity>
+        {/* Slide number */}
+        <Text style={s.slideNum}>{String(currentIndex + 1).padStart(2, "0")} / {String(SLIDES.length).padStart(2, "0")}</Text>
+
+        {/* Title */}
+        <Text style={s.title}>{current.title}</Text>
+
+        {/* Description */}
+        <Text style={s.description}>{current.description}</Text>
+
+        {/* Bottom row */}
+        <View style={s.bottomRow}>
+          {/* Dots */}
+          <View style={s.dotsRow}>
+            {SLIDES.map((_, idx) => (
+              <TouchableOpacity key={idx} onPress={() => goTo(idx)}>
+                <View
+                  style={[
+                    s.dot,
+                    idx === currentIndex
+                      ? [s.dotActive, { backgroundColor: current.gradient[1] }]
+                      : s.dotInactive,
+                  ]}
+                />
+              </TouchableOpacity>
+            ))}
           </View>
-        )}
-      </View>
+
+          {/* Nav button(s) */}
+          {isLast ? (
+            <TouchableOpacity onPress={markDone} activeOpacity={0.85} style={s.getStartedWrapper}>
+              <LinearGradient colors={current.gradient} style={s.getStartedBtn}>
+                <Text style={s.getStartedText}>Get Started</Text>
+                <ArrowRight color="#fff" size={18} />
+              </LinearGradient>
+            </TouchableOpacity>
+          ) : (
+            <View style={s.rightButtons}>
+              <TouchableOpacity onPress={markDone} style={s.skipBtn}>
+                <Text style={s.skipText}>Skip</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => goTo(currentIndex + 1)} activeOpacity={0.85} style={s.nextWrapper}>
+                <LinearGradient colors={current.gradient} style={s.nextBtn}>
+                  <ChevronRight color="#fff" size={22} />
+                </LinearGradient>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+      </Animated.View>
     </SafeAreaView>
   );
 };
 
-const circleSize = rs(240, 300, 340);
-const iconContainerSize = rs(110, 140, 160);
+const s = StyleSheet.create({
+  container: { flex: 1, backgroundColor: "#0d3d20" },
 
-const styles = StyleSheet.create({
-  container: {
+  /* Full-screen gradient page */
+  gradientPage: {
     flex: 1,
-    backgroundColor: "#f0fdf4",
-  },
-  scrollView: {
-    flex: 1,
-  },
-  slide: {
-    flex: 1,
-  },
-  slideContent: {
-    flex: 1,
-    paddingHorizontal: rs(22, 30, 36),
-    paddingTop: rs(32, 40, 48),
-  },
-  illustrationContainer: {
-    flex: 1,
-    justifyContent: "center",
+    height,
     alignItems: "center",
-    marginBottom: rs(28, 40, 48),
-  },
-  illustrationCircle: {
-    width: circleSize,
-    height: circleSize,
-    borderRadius: circleSize / 2,
     justifyContent: "center",
-    alignItems: "center",
     position: "relative",
   },
-  decorCircle1: {
+
+  /* Dot grid texture */
+  dotGrid: {
     position: "absolute",
-    top: rs(14, 20, 24),
-    left: rs(14, 20, 24),
-    width: rs(48, 60, 70),
-    height: rs(48, 60, 70),
-    borderRadius: rs(24, 30, 35),
+    top: 0, left: 0, right: 0, bottom: 0,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    gap: 28,
+    opacity: 0.25,
   },
-  decorCircle2: {
+  gridDot: {
+    width: 3,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: "rgba(255,255,255,0.5)",
+  },
+
+  /* Floating cards */
+  floatCard: {
     position: "absolute",
-    bottom: rs(28, 40, 48),
-    right: rs(22, 30, 36),
-    width: rs(32, 40, 48),
-    height: rs(32, 40, 48),
-    borderRadius: rs(16, 20, 24),
+    backgroundColor: "rgba(255,255,255,0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.2)",
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backdropFilter: "blur(10px)",
   },
-  decorCircle3: {
-    position: "absolute",
-    top: rs(44, 60, 72),
-    right: rs(28, 40, 48),
-    width: rs(16, 20, 24),
-    height: rs(16, 20, 24),
-    borderRadius: rs(8, 10, 12),
+  floatCardLabel: {
+    fontSize: 9,
+    fontWeight: "800",
+    color: "rgba(255,255,255,0.6)",
+    letterSpacing: 1,
+    textTransform: "uppercase",
+    marginBottom: 4,
   },
-  mainIconContainer: {
-    width: iconContainerSize,
-    height: iconContainerSize,
-    borderRadius: iconContainerSize / 2,
-    backgroundColor: "#FFFFFF",
+  floatCardBig: {
+    fontSize: 22,
+    fontWeight: "800",
+    color: "#fff",
+    letterSpacing: -0.5,
+  },
+  floatCardRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  floatCardSub: {
+    fontSize: 11,
+    color: "rgba(255,255,255,0.65)",
+    fontWeight: "600",
+  },
+
+  /* Center icon */
+  centerCircleOuter: {
+    width: rs(130, 156, 176),
+    height: rs(130, 156, 176),
+    borderRadius: rs(65, 78, 88),
+    backgroundColor: "rgba(255,255,255,0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.2)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  centerCircleInner: {
+    width: rs(100, 120, 136),
+    height: rs(100, 120, 136),
+    borderRadius: rs(50, 60, 68),
+    backgroundColor: "#fff",
     justifyContent: "center",
     alignItems: "center",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.2,
-    shadowRadius: 20,
-    elevation: 10,
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.25,
+    shadowRadius: 24,
+    elevation: 12,
   },
-  floatingCard: {
+
+  /* Live pill */
+  livePill: {
     position: "absolute",
-    top: rs(22, 30, 36),
-    right: rs(44, 60, 72),
-    backgroundColor: "#FFFFFF",
-    padding: rs(9, 12, 14),
-    borderRadius: 12,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 5,
-  },
-  textContent: {
-    paddingBottom: rs(100, 120, 140),
-  },
-  progressContainer: {
     flexDirection: "row",
-    justifyContent: "center",
-    gap: 8,
-    marginBottom: rs(24, 32, 40),
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "rgba(255,255,255,0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.2)",
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 20,
   },
-  progressDot: {
-    height: rs(6, 8, 10),
-    borderRadius: rs(3, 4, 5),
+  liveDot: {
+    width: 7, height: 7, borderRadius: 4,
+    backgroundColor: "#4ade80",
   },
-  title: {
-    fontSize: rs(24, 28, 32),
+  livePillText: {
+    fontSize: 11,
     fontWeight: "700",
-    textAlign: "center",
-    color: "#1F2937",
-    marginBottom: rs(12, 16, 20),
-    letterSpacing: -0.5,
+    color: "#fff",
   },
-  description: {
-    fontSize: rs(14, 16, 17),
-    textAlign: "center",
-    color: "#6B7280",
-    lineHeight: rs(21, 24, 26),
-    paddingHorizontal: rs(6, 10, 16),
+
+  /* Notif pill */
+  notifPill: {
+    position: "absolute",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "rgba(251,191,36,0.2)",
+    borderWidth: 1,
+    borderColor: "rgba(251,191,36,0.4)",
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 20,
   },
-  bottomNav: {
+
+  /* Toggle (slide 2) */
+  toggleTrack: {
+    width: 40,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: "#4ade80",
+    justifyContent: "center",
+    alignItems: "flex-end",
+    paddingHorizontal: 3,
+  },
+  toggleThumb: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: "#fff",
+  },
+
+  /* Status dot */
+  statusDot: {
+    width: 7, height: 7, borderRadius: 4,
+  },
+
+  /* Bar chart card (slide 3) */
+  chartCard: {
+    backgroundColor: "rgba(255,255,255,0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.2)",
+    borderRadius: 20,
+    padding: 16,
+  },
+
+  /* White bottom sheet */
+  sheet: {
     position: "absolute",
     bottom: 0,
     left: 0,
     right: 0,
-    paddingHorizontal: rs(22, 30, 36),
-    paddingBottom: rs(36, 50, 60),
-    paddingTop: rs(16, 20, 24),
+    height: SHEET_HEIGHT,
+    backgroundColor: "#fff",
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    paddingHorizontal: rs(24, 28, 32),
+    paddingTop: 12,
+    paddingBottom: rs(24, 32, 40),
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: -8 },
+    shadowOpacity: 0.12,
+    shadowRadius: 24,
+    elevation: 16,
   },
-  navContainer: {
+  handle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: "#e2e8f0",
+    alignSelf: "center",
+    marginBottom: 16,
+  },
+  slideNum: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: "#cbd5e1",
+    letterSpacing: 1.5,
+    marginBottom: 6,
+  },
+  title: {
+    fontSize: rs(24, 28, 32),
+    fontWeight: "800",
+    color: "#0f172a",
+    letterSpacing: -0.8,
+    lineHeight: rs(30, 35, 40),
+    marginBottom: rs(6, 8, 10),
+  },
+  description: {
+    fontSize: rs(13, 14, 15),
+    color: "#64748b",
+    lineHeight: rs(19, 21, 23),
+    fontWeight: "500",
+    flex: 1,
+  },
+
+  /* Bottom row */
+  bottomRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: rs(12, 14, 16),
   },
-  skipButton: {
-    paddingVertical: 12,
-    paddingHorizontal: rs(16, 20, 24),
+  dotsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  dot: { height: 8, borderRadius: 4 },
+  dotActive: { width: 24 },
+  dotInactive: { width: 8, backgroundColor: "#e2e8f0" },
+
+  rightButtons: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  skipBtn: {
+    paddingVertical: 8,
+    paddingHorizontal: 4,
   },
   skipText: {
-    fontSize: rs(14, 16, 17),
+    fontSize: 14,
     fontWeight: "600",
-    color: "#6B7280",
+    color: "#94a3b8",
   },
-  nextButton: {
-    width: rs(48, 56, 64),
-    height: rs(48, 56, 64),
-    borderRadius: rs(24, 28, 32),
-    justifyContent: "center",
-    alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 6,
-  },
-  getStartedButton: {
-    paddingVertical: rs(15, 18, 20),
-    borderRadius: 30,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
-    shadowRadius: 16,
+  nextWrapper: {
+    borderRadius: 50,
+    shadowColor: "#166534",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.4,
+    shadowRadius: 12,
     elevation: 8,
   },
+  nextBtn: {
+    width: rs(48, 54, 60),
+    height: rs(48, 54, 60),
+    borderRadius: rs(24, 27, 30),
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  getStartedWrapper: {
+    borderRadius: 14,
+    shadowColor: "#166534",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.4,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  getStartedBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 22,
+    paddingVertical: rs(13, 15, 16),
+    borderRadius: 14,
+  },
   getStartedText: {
-    color: "#FFFFFF",
-    textAlign: "center",
-    fontSize: rs(16, 18, 20),
-    fontWeight: "600",
-    letterSpacing: 0.5,
+    color: "#fff",
+    fontSize: rs(14, 15, 16),
+    fontWeight: "700",
+    letterSpacing: 0.2,
   },
 });
 

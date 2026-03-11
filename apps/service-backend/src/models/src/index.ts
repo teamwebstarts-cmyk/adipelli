@@ -20,6 +20,7 @@ import { deletedStore } from "./deletedStore";
 import { review } from "./review";
 import { gasStationPriceReport } from "./gasStationPriceReport";
 import { inventoryHistory } from "./inventoryHistory";
+import { issue } from "./issue";
 
 export class Models {
   readonly organization;
@@ -43,6 +44,7 @@ export class Models {
   readonly review;
   readonly gasStationPriceReport;
   readonly inventoryHistory;
+  readonly issue;
 
   constructor(readonly connection: Connection) {
     this.organization = organization(this.connection);
@@ -66,6 +68,7 @@ export class Models {
     this.review = review(this.connection);
     this.gasStationPriceReport = gasStationPriceReport(this.connection);
     this.inventoryHistory = inventoryHistory(this.connection);
+    this.issue = issue(this.connection);
   }
 }
 

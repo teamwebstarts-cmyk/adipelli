@@ -15,6 +15,7 @@ import { Store } from "./store";
 import { Upload } from "./upload";
 import { PasswordReset } from "./passwordReset";
 import { CategoryService } from "./category";
+import { issueService } from "./issue";
 
 export * from "./utils";
 export { session } from "./sessionManager";
@@ -52,4 +53,5 @@ export const adCampaignService = new AdCampaign(adCampaignMountPath);
 export const uploadService = new Upload("upload");
 export const passwordResetService = new PasswordReset(passwordResetMountPath);
 export const categoryService = new CategoryService(categoryMountPath);
+export { issueService };
 

@@ -9,7 +9,7 @@ import { Input } from '../../components/common/Input';
 import { Select } from '../../components/common/Select';
 import { SearchableSelect } from '../../components/common/SearchableSelect/SearchableSelect';
 import { Loader } from '../../components/Loader/Loader';
-import { Edit2, Search, Package, Trash2 } from 'lucide-react';
+import { Edit2, Search, Package, Trash2, Flag } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Toggle } from '../../components/common/Toggle';
 import { productService } from '../../services/product';
@@ -17,6 +17,7 @@ import { categoryService } from '../../services/category';
 import { type IProduct } from '@adipeli/shared-types/src/product';
 import styles from './ProductList.module.css';
 import { useNavigate } from 'react-router-dom';
+import { ReportIssueModal } from '../../components/common/ReportIssueModal';
 
 const ProductList: React.FC = () => {
     const navigate = useNavigate();
@@ -30,6 +31,7 @@ const ProductList: React.FC = () => {
     const [filterTag, setFilterTag] = useState<string>('ALL');
     const [showDeleteConfirm, setShowDeleteConfirm] = useState<string | null>(null);
     const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false);
+    const [reportIssueProduct, setReportIssueProduct] = useState<{ id: string; name: string } | null>(null);
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
     const [pageSize, setPageSize] = useState(10);
     const [currentPage, setCurrentPage] = useState(1);
@@ -206,23 +208,34 @@ const ProductList: React.FC = () => {
         },
         {
             header: 'Actions',
-            cell: (row) => (
-                <div className={styles.actionCell} style={{ display: 'flex', gap: '8px' }}>
-                    <Button size="sm" variant="ghost" icon={<Edit2 size={16} />} onClick={(e) => {
-                        e.stopPropagation();
-                        // Use _id || id fallback just like CategoryList
-                        const pid = row._id || (row as any).id;
-                        navigate(`/product/edit/${pid}`);
-                    }} />
-                    <Button variant="outline" size="sm" style={{ color: '#ef4444', borderColor: '#fee2e2' }} onClick={(e) => {
-                        e.stopPropagation();
-                        const pid = row._id || (row as any).id;
-                        setShowDeleteConfirm(pid);
-                    }}>
-                        <Trash2 size={14} />
-                    </Button>
-                </div>
-            )
+            cell: (row) => {
+                const pid = row._id || (row as any).id;
+                const pname = row.name || 'Product';
+                return (
+                    <div className={styles.actionCell} style={{ display: 'flex', gap: '8px' }}>
+                        <Button
+                            size="sm"
+                            variant="ghost"
+                            icon={<Flag size={16} />}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setReportIssueProduct({ id: pid, name: pname });
+                            }}
+                            title="View / manage issues"
+                        />
+                        <Button size="sm" variant="ghost" icon={<Edit2 size={16} />} onClick={(e) => {
+                            e.stopPropagation();
+                            navigate(`/product/edit/${pid}`);
+                        }} />
+                        <Button variant="outline" size="sm" style={{ color: '#ef4444', borderColor: '#fee2e2' }} onClick={(e) => {
+                            e.stopPropagation();
+                            setShowDeleteConfirm(pid);
+                        }}>
+                            <Trash2 size={14} />
+                        </Button>
+                    </div>
+                );
+            }
         }
     ];
 
@@ -330,6 +343,15 @@ const ProductList: React.FC = () => {
                     </div>
                 </div>
             </Modal>
+
+            <ReportIssueModal
+                visible={!!reportIssueProduct}
+                onClose={() => setReportIssueProduct(null)}
+                entityType="product"
+                entityId={reportIssueProduct?.id || ''}
+                entityTitle={reportIssueProduct?.name}
+                adminMode
+            />
         </div>
     );
 };

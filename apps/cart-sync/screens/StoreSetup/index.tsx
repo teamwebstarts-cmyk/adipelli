@@ -101,6 +101,23 @@ function isGasStationCategory(cat: string): boolean {
   return String(cat).toLowerCase().replace(/_/g, " ") === "gas station";
 }
 
+function splitGasPrice(value: string | undefined | null) {
+  const safe = String(value ?? "");
+  const [intRaw = "", fracRaw = ""] = safe.split(".");
+  return {
+    intPart: intRaw.replace(/\D/g, "").slice(0, 3),
+    fracPart: fracRaw.replace(/\D/g, "").slice(0, 2),
+  };
+}
+
+function buildGasPrice(intPart: string, fracPart: string) {
+  const intClean = intPart.replace(/\D/g, "").slice(0, 3);
+  const fracClean = fracPart.replace(/\D/g, "").slice(0, 2);
+  if (!intClean && !fracClean) return "";
+  if (!fracClean) return intClean;
+  return `${intClean}.${fracClean}`;
+}
+
 export type GasPriceUnit = "LTR" | "GALLON";
 
 interface FormData {
@@ -205,6 +222,21 @@ const StoreSetupWizard = () => {
   const isLocationPickerOpen = useRef(false); // Flag to prevent navigation when location picker is open
   /** Ref holding latest typed value per time input so onBlur sees current text (avoids stale closure). */
   const localTimeInputsRef = useRef<Record<string, string>>({});
+
+  const updateGasPricePart = useCallback(
+    (field: keyof FormData, which: "int" | "frac", text: string) => {
+      setFormData((prev) => {
+        const { intPart, fracPart } = splitGasPrice(prev[field] as string);
+        const nextInt = which === "int" ? text : intPart;
+        const nextFrac = which === "frac" ? text : fracPart;
+        return {
+          ...prev,
+          [field]: buildGasPrice(nextInt, nextFrac),
+        };
+      });
+    },
+    []
+  );
 
   // Save form data to AsyncStorage whenever it changes
   useEffect(() => {
@@ -1039,27 +1071,57 @@ const StoreSetupWizard = () => {
               <View style={(styles as Record<string, object>).gasPriceRow}>
                 <View style={(styles as Record<string, object>).gasPriceHalf}>
                   <Text style={(styles as Record<string, object>).gasPriceSubLabel}>Cash</Text>
-                  <TextInput
-                    style={styles.input}
-                    placeholder={formData.gasStationPriceUnit === "GALLON" ? "3.72" : "98.50"}
-                    placeholderTextColor="#9CA3AF"
-                    keyboardType="decimal-pad"
-                    value={formData.gasStationPriceRegularCash}
-                    onChangeText={(text) => setFormData((prev) => ({ ...prev, gasStationPriceRegularCash: text }))}
-                    blurOnSubmit={false}
-                  />
+                  <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
+                    <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
+                    <TextInput
+                      style={(styles as Record<string, object>).gasPriceInputInt}
+                      placeholder={formData.gasStationPriceUnit === "GALLON" ? "3" : "98"}
+                      placeholderTextColor="#9CA3AF"
+                      keyboardType="number-pad"
+                      value={splitGasPrice(formData.gasStationPriceRegularCash).intPart}
+                      onChangeText={(text) => updateGasPricePart("gasStationPriceRegularCash", "int", text)}
+                      blurOnSubmit={false}
+                    />
+                    <Text style={(styles as Record<string, object>).gasPriceDecimal}>.</Text>
+                    <TextInput
+                      style={(styles as Record<string, object>).gasPriceInputFrac}
+                      placeholder="19"
+                      placeholderTextColor="#9CA3AF"
+                      keyboardType="number-pad"
+                      value={splitGasPrice(formData.gasStationPriceRegularCash).fracPart}
+                      onChangeText={(text) => updateGasPricePart("gasStationPriceRegularCash", "frac", text)}
+                      blurOnSubmit={false}
+                      maxLength={2}
+                    />
+                    <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>9</Text>
+                  </View>
                 </View>
                 <View style={(styles as Record<string, object>).gasPriceHalf}>
                   <Text style={(styles as Record<string, object>).gasPriceSubLabel}>Credit</Text>
-                  <TextInput
-                    style={styles.input}
-                    placeholder={formData.gasStationPriceUnit === "GALLON" ? "3.82" : "99.50"}
-                    placeholderTextColor="#9CA3AF"
-                    keyboardType="decimal-pad"
-                    value={formData.gasStationPriceRegularCredit}
-                    onChangeText={(text) => setFormData((prev) => ({ ...prev, gasStationPriceRegularCredit: text }))}
-                    blurOnSubmit={false}
-                  />
+                  <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
+                    <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
+                    <TextInput
+                      style={(styles as Record<string, object>).gasPriceInputInt}
+                      placeholder={formData.gasStationPriceUnit === "GALLON" ? "3" : "99"}
+                      placeholderTextColor="#9CA3AF"
+                      keyboardType="number-pad"
+                      value={splitGasPrice(formData.gasStationPriceRegularCredit).intPart}
+                      onChangeText={(text) => updateGasPricePart("gasStationPriceRegularCredit", "int", text)}
+                      blurOnSubmit={false}
+                    />
+                    <Text style={(styles as Record<string, object>).gasPriceDecimal}>.</Text>
+                    <TextInput
+                      style={(styles as Record<string, object>).gasPriceInputFrac}
+                      placeholder="29"
+                      placeholderTextColor="#9CA3AF"
+                      keyboardType="number-pad"
+                      value={splitGasPrice(formData.gasStationPriceRegularCredit).fracPart}
+                      onChangeText={(text) => updateGasPricePart("gasStationPriceRegularCredit", "frac", text)}
+                      blurOnSubmit={false}
+                      maxLength={2}
+                    />
+                    <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>9</Text>
+                  </View>
                 </View>
               </View>
             </View>
@@ -1068,27 +1130,57 @@ const StoreSetupWizard = () => {
               <View style={(styles as Record<string, object>).gasPriceRow}>
                 <View style={(styles as Record<string, object>).gasPriceHalf}>
                   <Text style={(styles as Record<string, object>).gasPriceSubLabel}>Cash</Text>
-                  <TextInput
-                    style={styles.input}
-                    placeholder={formData.gasStationPriceUnit === "GALLON" ? "3.92" : "—"}
-                    placeholderTextColor="#9CA3AF"
-                    keyboardType="decimal-pad"
-                    value={formData.gasStationPriceMidgradeCash}
-                    onChangeText={(text) => setFormData((prev) => ({ ...prev, gasStationPriceMidgradeCash: text }))}
-                    blurOnSubmit={false}
-                  />
+                  <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
+                    <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
+                    <TextInput
+                      style={(styles as Record<string, object>).gasPriceInputInt}
+                      placeholder={formData.gasStationPriceUnit === "GALLON" ? "3" : "103"}
+                      placeholderTextColor="#9CA3AF"
+                      keyboardType="number-pad"
+                      value={splitGasPrice(formData.gasStationPriceMidgradeCash).intPart}
+                      onChangeText={(text) => updateGasPricePart("gasStationPriceMidgradeCash", "int", text)}
+                      blurOnSubmit={false}
+                    />
+                    <Text style={(styles as Record<string, object>).gasPriceDecimal}>.</Text>
+                    <TextInput
+                      style={(styles as Record<string, object>).gasPriceInputFrac}
+                      placeholder="92"
+                      placeholderTextColor="#9CA3AF"
+                      keyboardType="number-pad"
+                      value={splitGasPrice(formData.gasStationPriceMidgradeCash).fracPart}
+                      onChangeText={(text) => updateGasPricePart("gasStationPriceMidgradeCash", "frac", text)}
+                      blurOnSubmit={false}
+                      maxLength={2}
+                    />
+                    <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>9</Text>
+                  </View>
                 </View>
                 <View style={(styles as Record<string, object>).gasPriceHalf}>
                   <Text style={(styles as Record<string, object>).gasPriceSubLabel}>Credit</Text>
-                  <TextInput
-                    style={styles.input}
-                    placeholder={formData.gasStationPriceUnit === "GALLON" ? "4.02" : "—"}
-                    placeholderTextColor="#9CA3AF"
-                    keyboardType="decimal-pad"
-                    value={formData.gasStationPriceMidgradeCredit}
-                    onChangeText={(text) => setFormData((prev) => ({ ...prev, gasStationPriceMidgradeCredit: text }))}
-                    blurOnSubmit={false}
-                  />
+                  <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
+                    <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
+                    <TextInput
+                      style={(styles as Record<string, object>).gasPriceInputInt}
+                      placeholder={formData.gasStationPriceUnit === "GALLON" ? "4" : "104"}
+                      placeholderTextColor="#9CA3AF"
+                      keyboardType="number-pad"
+                      value={splitGasPrice(formData.gasStationPriceMidgradeCredit).intPart}
+                      onChangeText={(text) => updateGasPricePart("gasStationPriceMidgradeCredit", "int", text)}
+                      blurOnSubmit={false}
+                    />
+                    <Text style={(styles as Record<string, object>).gasPriceDecimal}>.</Text>
+                    <TextInput
+                      style={(styles as Record<string, object>).gasPriceInputFrac}
+                      placeholder="02"
+                      placeholderTextColor="#9CA3AF"
+                      keyboardType="number-pad"
+                      value={splitGasPrice(formData.gasStationPriceMidgradeCredit).fracPart}
+                      onChangeText={(text) => updateGasPricePart("gasStationPriceMidgradeCredit", "frac", text)}
+                      blurOnSubmit={false}
+                      maxLength={2}
+                    />
+                    <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>9</Text>
+                  </View>
                 </View>
               </View>
             </View>
@@ -1097,27 +1189,57 @@ const StoreSetupWizard = () => {
               <View style={(styles as Record<string, object>).gasPriceRow}>
                 <View style={(styles as Record<string, object>).gasPriceHalf}>
                   <Text style={(styles as Record<string, object>).gasPriceSubLabel}>Cash</Text>
-                  <TextInput
-                    style={styles.input}
-                    placeholder={formData.gasStationPriceUnit === "GALLON" ? "3.99" : "—"}
-                    placeholderTextColor="#9CA3AF"
-                    keyboardType="decimal-pad"
-                    value={formData.gasStationPriceDieselCash}
-                    onChangeText={(text) => setFormData((prev) => ({ ...prev, gasStationPriceDieselCash: text }))}
-                    blurOnSubmit={false}
-                  />
+                  <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
+                    <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
+                    <TextInput
+                      style={(styles as Record<string, object>).gasPriceInputInt}
+                      placeholder={formData.gasStationPriceUnit === "GALLON" ? "3" : "110"}
+                      placeholderTextColor="#9CA3AF"
+                      keyboardType="number-pad"
+                      value={splitGasPrice(formData.gasStationPriceDieselCash).intPart}
+                      onChangeText={(text) => updateGasPricePart("gasStationPriceDieselCash", "int", text)}
+                      blurOnSubmit={false}
+                    />
+                    <Text style={(styles as Record<string, object>).gasPriceDecimal}>.</Text>
+                    <TextInput
+                      style={(styles as Record<string, object>).gasPriceInputFrac}
+                      placeholder="99"
+                      placeholderTextColor="#9CA3AF"
+                      keyboardType="number-pad"
+                      value={splitGasPrice(formData.gasStationPriceDieselCash).fracPart}
+                      onChangeText={(text) => updateGasPricePart("gasStationPriceDieselCash", "frac", text)}
+                      blurOnSubmit={false}
+                      maxLength={2}
+                    />
+                    <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>9</Text>
+                  </View>
                 </View>
                 <View style={(styles as Record<string, object>).gasPriceHalf}>
                   <Text style={(styles as Record<string, object>).gasPriceSubLabel}>Credit</Text>
-                  <TextInput
-                    style={styles.input}
-                    placeholder={formData.gasStationPriceUnit === "GALLON" ? "4.09" : "—"}
-                    placeholderTextColor="#9CA3AF"
-                    keyboardType="decimal-pad"
-                    value={formData.gasStationPriceDieselCredit}
-                    onChangeText={(text) => setFormData((prev) => ({ ...prev, gasStationPriceDieselCredit: text }))}
-                    blurOnSubmit={false}
-                  />
+                  <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
+                    <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
+                    <TextInput
+                      style={(styles as Record<string, object>).gasPriceInputInt}
+                      placeholder={formData.gasStationPriceUnit === "GALLON" ? "4" : "111"}
+                      placeholderTextColor="#9CA3AF"
+                      keyboardType="number-pad"
+                      value={splitGasPrice(formData.gasStationPriceDieselCredit).intPart}
+                      onChangeText={(text) => updateGasPricePart("gasStationPriceDieselCredit", "int", text)}
+                      blurOnSubmit={false}
+                    />
+                    <Text style={(styles as Record<string, object>).gasPriceDecimal}>.</Text>
+                    <TextInput
+                      style={(styles as Record<string, object>).gasPriceInputFrac}
+                      placeholder="09"
+                      placeholderTextColor="#9CA3AF"
+                      keyboardType="number-pad"
+                      value={splitGasPrice(formData.gasStationPriceDieselCredit).fracPart}
+                      onChangeText={(text) => updateGasPricePart("gasStationPriceDieselCredit", "frac", text)}
+                      blurOnSubmit={false}
+                      maxLength={2}
+                    />
+                    <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>9</Text>
+                  </View>
                 </View>
               </View>
             </View>
@@ -1940,7 +2062,7 @@ const StoreSetupWizard = () => {
                 style={styles.storeInfoRow}
                 onPress={() => {
                   const store = existingStore as any;
-                  const fmt = (v: number | undefined) => (v != null && Number.isFinite(Number(v)) ? String(v) : "");
+                  const fmt = (v: number | undefined) => (v != null && Number.isFinite(Number(v)) ? Number(v).toFixed(2) : "");
                   setGasPriceRegularCash(fmt(store?.gasStationPriceRegularCash ?? store?.gasStationPrice));
                   setGasPriceRegularCredit(fmt(store?.gasStationPriceRegularCredit));
                   setGasPriceMidgradeCash(fmt(store?.gasStationPriceMidgradeCash));
@@ -2257,11 +2379,69 @@ const StoreSetupWizard = () => {
                     <View style={{ flexDirection: "row", gap: 12, marginTop: 6 }}>
                       <View style={{ flex: 1 }}>
                         <Text style={[styles.inputLabel, { fontSize: 12, marginBottom: 4 }]}>Cash</Text>
-                        <TextInput style={styles.input} placeholder={gasPriceUnitEdit === "GALLON" ? "3.72" : "98.50"} placeholderTextColor="#9CA3AF" keyboardType="decimal-pad" value={gasPriceRegularCash} onChangeText={setGasPriceRegularCash} />
+                        <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
+                          <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
+                          <TextInput
+                            style={(styles as Record<string, object>).gasPriceInputInt}
+                            placeholder={gasPriceUnitEdit === "GALLON" ? "3" : "98"}
+                            placeholderTextColor="#9CA3AF"
+                            keyboardType="number-pad"
+                            value={splitGasPrice(gasPriceRegularCash).intPart}
+                            onChangeText={(text) =>
+                              setGasPriceRegularCash(
+                                buildGasPrice(text, splitGasPrice(gasPriceRegularCash).fracPart)
+                              )
+                            }
+                          />
+                          <Text style={(styles as Record<string, object>).gasPriceDecimal}>.</Text>
+                          <TextInput
+                            style={(styles as Record<string, object>).gasPriceInputFrac}
+                            placeholder="19"
+                            placeholderTextColor="#9CA3AF"
+                            keyboardType="number-pad"
+                            value={splitGasPrice(gasPriceRegularCash).fracPart}
+                            maxLength={2}
+                            onChangeText={(text) =>
+                              setGasPriceRegularCash(
+                                buildGasPrice(splitGasPrice(gasPriceRegularCash).intPart, text)
+                              )
+                            }
+                          />
+                          <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>9</Text>
+                        </View>
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={[styles.inputLabel, { fontSize: 12, marginBottom: 4 }]}>Credit</Text>
-                        <TextInput style={styles.input} placeholder={gasPriceUnitEdit === "GALLON" ? "3.82" : "99.50"} placeholderTextColor="#9CA3AF" keyboardType="decimal-pad" value={gasPriceRegularCredit} onChangeText={setGasPriceRegularCredit} />
+                        <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
+                          <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
+                          <TextInput
+                            style={(styles as Record<string, object>).gasPriceInputInt}
+                            placeholder={gasPriceUnitEdit === "GALLON" ? "3" : "99"}
+                            placeholderTextColor="#9CA3AF"
+                            keyboardType="number-pad"
+                            value={splitGasPrice(gasPriceRegularCredit).intPart}
+                            onChangeText={(text) =>
+                              setGasPriceRegularCredit(
+                                buildGasPrice(text, splitGasPrice(gasPriceRegularCredit).fracPart)
+                              )
+                            }
+                          />
+                          <Text style={(styles as Record<string, object>).gasPriceDecimal}>.</Text>
+                          <TextInput
+                            style={(styles as Record<string, object>).gasPriceInputFrac}
+                            placeholder="29"
+                            placeholderTextColor="#9CA3AF"
+                            keyboardType="number-pad"
+                            value={splitGasPrice(gasPriceRegularCredit).fracPart}
+                            maxLength={2}
+                            onChangeText={(text) =>
+                              setGasPriceRegularCredit(
+                                buildGasPrice(splitGasPrice(gasPriceRegularCredit).intPart, text)
+                              )
+                            }
+                          />
+                          <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>9</Text>
+                        </View>
                       </View>
                     </View>
                   </View>
@@ -2270,11 +2450,69 @@ const StoreSetupWizard = () => {
                     <View style={{ flexDirection: "row", gap: 12, marginTop: 6 }}>
                       <View style={{ flex: 1 }}>
                         <Text style={[styles.inputLabel, { fontSize: 12, marginBottom: 4 }]}>Cash</Text>
-                        <TextInput style={styles.input} placeholder={gasPriceUnitEdit === "GALLON" ? "3.92" : "—"} placeholderTextColor="#9CA3AF" keyboardType="decimal-pad" value={gasPriceMidgradeCash} onChangeText={setGasPriceMidgradeCash} />
+                        <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
+                          <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
+                          <TextInput
+                            style={(styles as Record<string, object>).gasPriceInputInt}
+                            placeholder={gasPriceUnitEdit === "GALLON" ? "3" : "103"}
+                            placeholderTextColor="#9CA3AF"
+                            keyboardType="number-pad"
+                            value={splitGasPrice(gasPriceMidgradeCash).intPart}
+                            onChangeText={(text) =>
+                              setGasPriceMidgradeCash(
+                                buildGasPrice(text, splitGasPrice(gasPriceMidgradeCash).fracPart)
+                              )
+                            }
+                          />
+                          <Text style={(styles as Record<string, object>).gasPriceDecimal}>.</Text>
+                          <TextInput
+                            style={(styles as Record<string, object>).gasPriceInputFrac}
+                            placeholder="92"
+                            placeholderTextColor="#9CA3AF"
+                            keyboardType="number-pad"
+                            value={splitGasPrice(gasPriceMidgradeCash).fracPart}
+                            maxLength={2}
+                            onChangeText={(text) =>
+                              setGasPriceMidgradeCash(
+                                buildGasPrice(splitGasPrice(gasPriceMidgradeCash).intPart, text)
+                              )
+                            }
+                          />
+                          <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>9</Text>
+                        </View>
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={[styles.inputLabel, { fontSize: 12, marginBottom: 4 }]}>Credit</Text>
-                        <TextInput style={styles.input} placeholder={gasPriceUnitEdit === "GALLON" ? "4.02" : "—"} placeholderTextColor="#9CA3AF" keyboardType="decimal-pad" value={gasPriceMidgradeCredit} onChangeText={setGasPriceMidgradeCredit} />
+                        <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
+                          <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
+                          <TextInput
+                            style={(styles as Record<string, object>).gasPriceInputInt}
+                            placeholder={gasPriceUnitEdit === "GALLON" ? "4" : "104"}
+                            placeholderTextColor="#9CA3AF"
+                            keyboardType="number-pad"
+                            value={splitGasPrice(gasPriceMidgradeCredit).intPart}
+                            onChangeText={(text) =>
+                              setGasPriceMidgradeCredit(
+                                buildGasPrice(text, splitGasPrice(gasPriceMidgradeCredit).fracPart)
+                              )
+                            }
+                          />
+                          <Text style={(styles as Record<string, object>).gasPriceDecimal}>.</Text>
+                          <TextInput
+                            style={(styles as Record<string, object>).gasPriceInputFrac}
+                            placeholder="02"
+                            placeholderTextColor="#9CA3AF"
+                            keyboardType="number-pad"
+                            value={splitGasPrice(gasPriceMidgradeCredit).fracPart}
+                            maxLength={2}
+                            onChangeText={(text) =>
+                              setGasPriceMidgradeCredit(
+                                buildGasPrice(splitGasPrice(gasPriceMidgradeCredit).intPart, text)
+                              )
+                            }
+                          />
+                          <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>9</Text>
+                        </View>
                       </View>
                     </View>
                   </View>
@@ -2283,11 +2521,69 @@ const StoreSetupWizard = () => {
                     <View style={{ flexDirection: "row", gap: 12, marginTop: 6 }}>
                       <View style={{ flex: 1 }}>
                         <Text style={[styles.inputLabel, { fontSize: 12, marginBottom: 4 }]}>Cash</Text>
-                        <TextInput style={styles.input} placeholder={gasPriceUnitEdit === "GALLON" ? "3.99" : "—"} placeholderTextColor="#9CA3AF" keyboardType="decimal-pad" value={gasPriceDieselCash} onChangeText={setGasPriceDieselCash} />
+                        <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
+                          <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
+                          <TextInput
+                            style={(styles as Record<string, object>).gasPriceInputInt}
+                            placeholder={gasPriceUnitEdit === "GALLON" ? "3" : "110"}
+                            placeholderTextColor="#9CA3AF"
+                            keyboardType="number-pad"
+                            value={splitGasPrice(gasPriceDieselCash).intPart}
+                            onChangeText={(text) =>
+                              setGasPriceDieselCash(
+                                buildGasPrice(text, splitGasPrice(gasPriceDieselCash).fracPart)
+                              )
+                            }
+                          />
+                          <Text style={(styles as Record<string, object>).gasPriceDecimal}>.</Text>
+                          <TextInput
+                            style={(styles as Record<string, object>).gasPriceInputFrac}
+                            placeholder="99"
+                            placeholderTextColor="#9CA3AF"
+                            keyboardType="number-pad"
+                            value={splitGasPrice(gasPriceDieselCash).fracPart}
+                            maxLength={2}
+                            onChangeText={(text) =>
+                              setGasPriceDieselCash(
+                                buildGasPrice(splitGasPrice(gasPriceDieselCash).intPart, text)
+                              )
+                            }
+                          />
+                          <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>9</Text>
+                        </View>
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={[styles.inputLabel, { fontSize: 12, marginBottom: 4 }]}>Credit</Text>
-                        <TextInput style={styles.input} placeholder={gasPriceUnitEdit === "GALLON" ? "4.09" : "—"} placeholderTextColor="#9CA3AF" keyboardType="decimal-pad" value={gasPriceDieselCredit} onChangeText={setGasPriceDieselCredit} />
+                        <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
+                          <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
+                          <TextInput
+                            style={(styles as Record<string, object>).gasPriceInputInt}
+                            placeholder={gasPriceUnitEdit === "GALLON" ? "4" : "111"}
+                            placeholderTextColor="#9CA3AF"
+                            keyboardType="number-pad"
+                            value={splitGasPrice(gasPriceDieselCredit).intPart}
+                            onChangeText={(text) =>
+                              setGasPriceDieselCredit(
+                                buildGasPrice(text, splitGasPrice(gasPriceDieselCredit).fracPart)
+                              )
+                            }
+                          />
+                          <Text style={(styles as Record<string, object>).gasPriceDecimal}>.</Text>
+                          <TextInput
+                            style={(styles as Record<string, object>).gasPriceInputFrac}
+                            placeholder="09"
+                            placeholderTextColor="#9CA3AF"
+                            keyboardType="number-pad"
+                            value={splitGasPrice(gasPriceDieselCredit).fracPart}
+                            maxLength={2}
+                            onChangeText={(text) =>
+                              setGasPriceDieselCredit(
+                                buildGasPrice(splitGasPrice(gasPriceDieselCredit).intPart, text)
+                              )
+                            }
+                          />
+                          <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>9</Text>
+                        </View>
                       </View>
                     </View>
                   </View>

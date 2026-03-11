@@ -192,9 +192,20 @@ const find = async (req: Request) => {
     if (maxPrice) filter.price.$lte = parseFloat(maxPrice as string);
   }
 
-  // Text search
+  // Search: use $or + regex for name, brand, upc, sku, skuOrUPC, category
+  // Works reliably for UPC/SKU (numeric) and name - $text has issues with barcodes
   if (search) {
-    filter.$text = { $search: search as string };
+    const escaped = String(search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(escaped, 'i');
+    filter.$or = [
+      { name: { $regex: regex } },
+      { brand: { $regex: regex } },
+      { upc: { $regex: regex } },
+      { sku: { $regex: regex } },
+      { skuOrUPC: { $regex: regex } },
+      { category: { $regex: regex } },
+      { description: { $regex: regex } },
+    ];
   }
 
   // Filter by verification status
@@ -209,8 +220,8 @@ const find = async (req: Request) => {
   }
   // Admins see all products by default (unless includeUnverified is explicitly set to false)
 
-  // Build query with pagination
-  let query = Product.find(filter).sort({ 'meta.createdAt': -1 }); // Sort by newest first
+  // Build query with pagination - use _id as secondary sort for stable pagination (avoids duplicates when createdAt is same/null)
+  let query = Product.find(filter).sort({ 'meta.createdAt': -1, '_id': -1 });
 
   // Apply pagination if provided
   const limitNum = limit ? parseInt(limit as string, 10) : undefined;
@@ -531,9 +542,19 @@ const count = async (req: Request) => {
     if (maxPrice) filter.price.$lte = parseFloat(maxPrice as string);
   }
 
-  // Text search
+  // Search: same $or + regex as find
   if (search) {
-    filter.$text = { $search: search as string };
+    const escaped = String(search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(escaped, 'i');
+    filter.$or = [
+      { name: { $regex: regex } },
+      { brand: { $regex: regex } },
+      { upc: { $regex: regex } },
+      { sku: { $regex: regex } },
+      { skuOrUPC: { $regex: regex } },
+      { category: { $regex: regex } },
+      { description: { $regex: regex } },
+    ];
   }
 
   // Filter by verification status

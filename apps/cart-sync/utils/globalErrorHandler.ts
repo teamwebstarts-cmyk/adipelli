@@ -30,10 +30,12 @@ export function initGlobalErrorHandler(feedback: any) {
       errorMessage.includes('navigation state') ||
       error.name === 'NavigationError';
     
-    // If it's a navigation error, silently ignore it - don't show any UI
-    if (isNavigationError) {
+    const isMaxUpdateDepthError = errorMessage.includes('Maximum update depth exceeded');
+    
+    // If it's a navigation error or max update depth, silently ignore - don't show toast (avoids more updates)
+    if (isNavigationError || isMaxUpdateDepthError) {
       if (__DEV__) {
-        console.log('[Global Error Handler] Navigation error suppressed:', errorMessage);
+        console.log('[Global Error Handler] Error suppressed:', errorMessage.substring(0, 80));
       }
       // Don't call original handler, don't show toast - just silently handle it
       return;
@@ -51,8 +53,8 @@ export function initGlobalErrorHandler(feedback: any) {
       });
     }
     
-    // Show toast message if feedback system is available (only for non-navigation errors)
-    if (feedbackSystem && !isNavigationError) {
+    // Show toast message if feedback system is available (only for non-navigation, non-update-depth errors)
+    if (feedbackSystem && !isNavigationError && !isMaxUpdateDepthError) {
       try {
         feedbackSystem.error(userMessage);
       } catch (e) {
@@ -62,7 +64,7 @@ export function initGlobalErrorHandler(feedback: any) {
     
     // Call original handler for critical errors (but don't show overlay)
     // In production, we still want to log fatal errors but not show UI overlay
-    if (isFatal && !isNavigationError) {
+    if (isFatal && !isNavigationError && !isMaxUpdateDepthError) {
       // Log fatal errors but prevent UI overlay
       if (__DEV__) {
         originalHandler(error, false); // Pass false to prevent overlay
@@ -134,7 +136,8 @@ export function interceptConsoleErrors() {
       errorMessage.includes('payload') ||
       errorMessage.includes('No route found') ||
       errorMessage.includes('navigation state') ||
-      errorMessage.includes('The action');
+      errorMessage.includes('The action') ||
+      errorMessage.includes('Maximum update depth exceeded');
     
     // If it's a navigation error, completely suppress it - don't log at all
     if (isNavigationError) {

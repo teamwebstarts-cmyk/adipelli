@@ -11,11 +11,13 @@ import {
   StatusBar,
   TextInput,
   Keyboard,
+  ScrollView,
 } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, PROVIDER_DEFAULT, Region } from 'react-native-maps';
 import { MapPin, Search, Navigation, ArrowLeft } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { getCurrentLocation, reverseGeocode, geocodeAddress } from '../utils/locationHelper';
+import { locationService, LocationSuggestion } from '../services/location';
 
 interface LocationPickerProps {
   visible: boolean;
@@ -44,6 +46,8 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
   const [address, setAddress] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
+  const [suggestions, setSuggestions] = useState<LocationSuggestion[]>([]);
+  const [isLoadingSuggestions, setIsLoadingSuggestions] = useState(false);
   const mapRef = useRef<MapView | null>(null);
 
   // Default location (Delhi, India)
@@ -162,6 +166,58 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
     }
   };
 
+  // Fetch suggestions from backend (Google Places via /location/autocomplete) as user types (debounced).
+  useEffect(() => {
+    const query = searchQuery.trim();
+    if (!query || query.length < 3) {
+      setSuggestions([]);
+      return;
+    }
+
+    let cancelled = false;
+    const timeout = setTimeout(async () => {
+      setIsLoadingSuggestions(true);
+      try {
+        const results = await locationService.searchOnce(query);
+        if (!cancelled) {
+          setSuggestions(results);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoadingSuggestions(false);
+        }
+      }
+    }, 400);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timeout);
+    };
+  }, [searchQuery]);
+
+  const handleSelectSuggestion = async (s: LocationSuggestion) => {
+    setSearchQuery(s.description);
+    setSuggestions([]);
+    try {
+      const details = await locationService.fetchPlaceDetailsOnce(s.placeId);
+      if (!details) return;
+      const newRegion: Region = {
+        latitude: details.lat,
+        longitude: details.lng,
+        latitudeDelta: 0.015,
+        longitudeDelta: 0.0121,
+      };
+      setRegion(newRegion);
+      setSelectedLocation({ latitude: details.lat, longitude: details.lng });
+      if (mapRef.current) {
+        mapRef.current.animateToRegion(newRegion, 500);
+      }
+      setAddress(details.formattedAddress || s.description);
+    } catch (err) {
+      console.error("Error selecting suggestion:", err);
+    }
+  };
+
   const handleUseCurrentLocation = async () => {
     setIsLoading(true);
     try {
@@ -253,6 +309,35 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
               )}
             </TouchableOpacity>
           </View>
+          {(suggestions.length > 0 || isLoadingSuggestions) && (
+            <View style={styles.suggestionsContainer}>
+              <ScrollView
+                keyboardShouldPersistTaps="handled"
+                nestedScrollEnabled
+              >
+                {isLoadingSuggestions && suggestions.length === 0 ? (
+                  <View style={styles.suggestionItem}>
+                    <ActivityIndicator size="small" color="#6B7280" />
+                    <Text style={styles.suggestionText}>Searching...</Text>
+                  </View>
+                ) : (
+                  suggestions.map((s, index) => (
+                    <TouchableOpacity
+                      key={`${s.placeId}-${index}`}
+                      style={styles.suggestionItem}
+                      onPress={() => handleSelectSuggestion(s)}
+                      activeOpacity={0.7}
+                    >
+                      <MapPin size={16} color="#4B5563" style={styles.suggestionIcon} />
+                      <Text style={styles.suggestionText} numberOfLines={2}>
+                        {s.description}
+                      </Text>
+                    </TouchableOpacity>
+                  ))
+                )}
+              </ScrollView>
+            </View>
+          )}
         </View>
 
         <View style={styles.mapContainer}>
@@ -446,6 +531,32 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 14,
     fontWeight: '600',
+  },
+  suggestionsContainer: {
+    marginTop: 8,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    maxHeight: 220,
+    overflow: 'hidden',
+  },
+  suggestionItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+    gap: 8,
+  },
+  suggestionIcon: {
+    marginRight: 4,
+  },
+  suggestionText: {
+    flex: 1,
+    fontSize: 14,
+    color: '#111827',
   },
   mapContainer: {
     flex: 1,

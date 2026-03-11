@@ -359,7 +359,9 @@ export const FeedbackProvider: React.FC<{ children: React.ReactNode }> = ({
     showToast({ message, type: 'info' });
   }, []);
 
-  const value: FeedbackContextType = {
+  // Memoize value so context consumers don't re-render on every FeedbackProvider render.
+  // All callbacks above have [] deps so they're stable — value is effectively created once.
+  const value = React.useMemo<FeedbackContextType>(() => ({
     showToast,
     showAlert,
     showLoading,
@@ -368,17 +370,15 @@ export const FeedbackProvider: React.FC<{ children: React.ReactNode }> = ({
     error,
     warning,
     info,
-  };
+  }), [showToast, showAlert, showLoading, hideLoading, success, error, warning, info]);
 
-  // Initialize global error handler and API error handler when feedback system is ready
+  // Initialize global error handler and API error handler once (value is stable due to useMemo above).
+  // interceptConsoleErrors is called only on first mount to avoid stacking console.error wrappers.
   React.useEffect(() => {
-    // Import and initialize global error handler
     import('../../utils/globalErrorHandler').then(({ initGlobalErrorHandler, interceptConsoleErrors }) => {
       initGlobalErrorHandler(value);
       interceptConsoleErrors();
     });
-    
-    // Initialize API error handler
     import('../../utils/apiErrorHandler').then(({ initApiErrorHandler }) => {
       initApiErrorHandler(value);
     });

@@ -1455,8 +1455,8 @@ export const styles = StyleSheet.create({
   
   detailHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
     backgroundColor: '#166534',
     paddingTop: Platform.OS === 'ios' ? 50 : 44,
     paddingBottom: isSmallScreen ? 20 : 24,
@@ -1472,10 +1472,12 @@ export const styles = StyleSheet.create({
     elevation: 8,
   },
   detailHeaderTitle: {
-    fontSize: isSmallScreen ? 18 : 20,
-    fontWeight: '700',
+    flex: 1,
+    textAlign: 'center',
+    fontSize: isSmallScreen ? 20 : 22,
+    fontWeight: '800',
     color: '#FFFFFF',
-    letterSpacing: -0.3,
+    letterSpacing: -0.4,
     position: 'relative',
     zIndex: 2,
   },
@@ -1484,6 +1486,9 @@ export const styles = StyleSheet.create({
     gap: 8,
     position: 'relative',
     zIndex: 2,
+  },
+  detailHeaderRightPlaceholder: {
+    width: 40,
   },
   headerActionButton: {
     width: 40,

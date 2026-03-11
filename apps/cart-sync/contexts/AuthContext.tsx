@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { AppState, AppStateStatus } from 'react-native';
 import { session } from '../services/utils';
 import { registerRefreshAuth } from '../utils/authRefreshRegistry';
@@ -141,13 +141,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => sub.remove();
   }, [store?.verified, loadAuthInfo]);
 
-  const value: AuthInfo = {
-    user,
-    store,
-    isLoading,
-    error,
-    refreshAuthInfo,
-  };
+  const value = useMemo<AuthInfo>(
+    () => ({
+      user,
+      store,
+      isLoading,
+      error,
+      refreshAuthInfo,
+    }),
+    [user, store, isLoading, error, refreshAuthInfo]
+  );
 
   return (
     <AuthContext.Provider value={value}>

@@ -73,11 +73,18 @@ export default function PurchaseHistory() {
   const [selectedPurchase, setSelectedPurchase] = useState<any>(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [graphModalVisible, setGraphModalVisible] = useState(false);
-  const [monthPickerVisible, setMonthPickerVisible] = useState(false);
-  const [yearPickerVisible, setYearPickerVisible] = useState(false);
   const now = new Date();
-  const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1);
-  const [selectedYear, setSelectedYear] = useState(now.getFullYear());
+  const [exportStartDate, setExportStartDate] = useState<Date>(() => {
+    const d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); return d;
+  });
+  const [exportEndDate, setExportEndDate] = useState<Date>(() => {
+    const d = new Date(); d.setHours(23, 59, 59, 999); return d;
+  });
+  const [exportDatePickerVisible, setExportDatePickerVisible] = useState(false);
+  const [exportPickingFor, setExportPickingFor] = useState<'start' | 'end'>('start');
+  const [pickerDay, setPickerDay] = useState(now.getDate());
+  const [pickerMonth, setPickerMonth] = useState(now.getMonth() + 1);
+  const [pickerYear, setPickerYear] = useState(now.getFullYear());
   const [purchases, setPurchases] = useState<IPurchase[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -307,74 +314,76 @@ export default function PurchaseHistory() {
   const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const availableYears = React.useMemo(() => {
     const years = new Set<number>();
+    years.add(now.getFullYear());
     purchases.forEach(p => {
       const y = new Date(p.createdAt || 0).getFullYear();
       years.add(y);
     });
-    const arr = Array.from(years).sort((a, b) => b - a);
-    return arr.length ? arr : [now.getFullYear()];
+    return Array.from(years).sort((a, b) => b - a);
   }, [purchases]);
 
-  const purchasesByMonth = React.useMemo(() => {
+  const daysInPickerMonth = (month: number, year: number) => new Date(year, month, 0).getDate();
+
+  const purchasesByRange = React.useMemo(() => {
+    const start = exportStartDate.getTime();
+    const end = exportEndDate.getTime();
     return purchases.filter(p => {
-      const d = new Date(p.createdAt || 0);
-      return d.getMonth() + 1 === selectedMonth && d.getFullYear() === selectedYear;
+      const d = new Date(p.createdAt || 0).getTime();
+      return d >= start && d <= end;
     });
-  }, [purchases, selectedMonth, selectedYear]);
+  }, [purchases, exportStartDate, exportEndDate]);
 
-  const purchasesByYear = React.useMemo(() => {
-    return purchases.filter(p => new Date(p.createdAt || 0).getFullYear() === selectedYear);
-  }, [purchases, selectedYear]);
+  const openExportDatePicker = (which: 'start' | 'end') => {
+    const date = which === 'start' ? exportStartDate : exportEndDate;
+    setPickerDay(date.getDate());
+    setPickerMonth(date.getMonth() + 1);
+    setPickerYear(date.getFullYear());
+    setExportPickingFor(which);
+    setExportDatePickerVisible(true);
+  };
 
-  const handleDownloadMonthPdf = useCallback(async () => {
+  const confirmExportDatePicker = () => {
+    const safeDay = Math.min(pickerDay, daysInPickerMonth(pickerMonth, pickerYear));
+    if (exportPickingFor === 'start') {
+      const d = new Date(pickerYear, pickerMonth - 1, safeDay, 0, 0, 0, 0);
+      setExportStartDate(d);
+      if (d.getTime() > exportEndDate.getTime()) {
+        setExportEndDate(new Date(pickerYear, pickerMonth - 1, safeDay, 23, 59, 59, 999));
+      }
+    } else {
+      const d = new Date(pickerYear, pickerMonth - 1, safeDay, 23, 59, 59, 999);
+      setExportEndDate(d);
+      if (d.getTime() < exportStartDate.getTime()) {
+        setExportStartDate(new Date(pickerYear, pickerMonth - 1, safeDay, 0, 0, 0, 0));
+      }
+    }
+    setExportDatePickerVisible(false);
+  };
+
+  const formatPickerDate = (date: Date) =>
+    date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+
+  const handleDownloadRangePdf = useCallback(async () => {
     const storeName = store?.name || 'Store';
-    if (purchasesByMonth.length === 0) {
-      feedback.error(`No purchases in ${MONTH_NAMES[selectedMonth - 1]} ${selectedYear}`);
+    if (purchasesByRange.length === 0) {
+      feedback.error('No purchases in selected date range');
       return;
     }
     try {
-      const title = `Purchases ${MONTH_NAMES[selectedMonth - 1]} ${selectedYear}`;
-      const html = getConsolidatedPdfHtml(purchasesByMonth, storeName, title);
+      const title = `Purchases ${formatPickerDate(exportStartDate)} - ${formatPickerDate(exportEndDate)}`;
+      const html = getConsolidatedPdfHtml(purchasesByRange, storeName, title);
       const { uri } = await Print.printToFileAsync({ html });
       const canShare = await Sharing.isAvailableAsync();
       if (canShare) {
-        await Sharing.shareAsync(uri, {
-          mimeType: 'application/pdf',
-          dialogTitle: title,
-        });
+        await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: title });
       } else {
         feedback.error('Sharing is not available on this device');
       }
     } catch (err: any) {
-      console.error('[PurchaseHistory] Month PDF error:', err);
+      console.error('[PurchaseHistory] Range PDF error:', err);
       feedback.error(getUserFriendlyErrorMessage(err) || 'Failed to generate PDF');
     }
-  }, [store?.name, purchasesByMonth, selectedMonth, selectedYear, feedback]);
-
-  const handleDownloadYearPdf = useCallback(async () => {
-    const storeName = store?.name || 'Store';
-    if (purchasesByYear.length === 0) {
-      feedback.error(`No purchases in ${selectedYear}`);
-      return;
-    }
-    try {
-      const title = `Purchases ${selectedYear}`;
-      const html = getConsolidatedPdfHtml(purchasesByYear, storeName, title);
-      const { uri } = await Print.printToFileAsync({ html });
-      const canShare = await Sharing.isAvailableAsync();
-      if (canShare) {
-        await Sharing.shareAsync(uri, {
-          mimeType: 'application/pdf',
-          dialogTitle: title,
-        });
-      } else {
-        feedback.error('Sharing is not available on this device');
-      }
-    } catch (err: any) {
-      console.error('[PurchaseHistory] Year PDF error:', err);
-      feedback.error(getUserFriendlyErrorMessage(err) || 'Failed to generate PDF');
-    }
-  }, [store?.name, purchasesByYear, selectedYear, feedback]);
+  }, [store?.name, purchasesByRange, exportStartDate, exportEndDate, feedback]);
 
   const getStatusForDisplay = (status: PurchaseStatus): 'completed' | 'pending' => {
     return status === PurchaseStatus.FULFILLED ? 'completed' : 'pending';
@@ -842,79 +851,51 @@ export default function PurchaseHistory() {
               </View>
             </View>
 
-            {/* Period selectors */}
+            {/* Date range selectors */}
             <View style={styles.downloadRow}>
-              <TouchableOpacity style={styles.downloadDropdown} onPress={() => setMonthPickerVisible(true)}>
+              <TouchableOpacity style={styles.downloadDropdown} onPress={() => openExportDatePicker('start')}>
                 <View style={styles.downloadDropdownContent}>
-                  <Text style={styles.downloadDropdownLabel}>MONTH</Text>
-                  <View style={styles.downloadDropdownValueRow}>
-                    <Text style={styles.downloadDropdownText}>{MONTH_NAMES[selectedMonth - 1]}</Text>
-                    {purchasesByMonth.length > 0 && (
-                      <View style={styles.downloadCountBadge}>
-                        <Text style={styles.downloadCountBadgeText}>{purchasesByMonth.length}</Text>
-                      </View>
-                    )}
-                  </View>
+                  <Text style={styles.downloadDropdownLabel}>FROM</Text>
+                  <Text style={styles.downloadDropdownText}>{formatPickerDate(exportStartDate)}</Text>
                 </View>
-                <Ionicons name="chevron-down" size={15} color="#9CA3AF" />
+                <Ionicons name="calendar-outline" size={15} color="#9CA3AF" />
               </TouchableOpacity>
-              <TouchableOpacity style={styles.downloadDropdown} onPress={() => setYearPickerVisible(true)}>
+              <TouchableOpacity style={styles.downloadDropdown} onPress={() => openExportDatePicker('end')}>
                 <View style={styles.downloadDropdownContent}>
-                  <Text style={styles.downloadDropdownLabel}>YEAR</Text>
+                  <Text style={styles.downloadDropdownLabel}>TO</Text>
                   <View style={styles.downloadDropdownValueRow}>
-                    <Text style={styles.downloadDropdownText}>{selectedYear}</Text>
-                    {purchasesByYear.length > 0 && (
+                    <Text style={styles.downloadDropdownText}>{formatPickerDate(exportEndDate)}</Text>
+                    {purchasesByRange.length > 0 && (
                       <View style={styles.downloadCountBadge}>
-                        <Text style={styles.downloadCountBadgeText}>{purchasesByYear.length}</Text>
+                        <Text style={styles.downloadCountBadgeText}>{purchasesByRange.length}</Text>
                       </View>
                     )}
                   </View>
                 </View>
-                <Ionicons name="chevron-down" size={15} color="#9CA3AF" />
+                <Ionicons name="calendar-outline" size={15} color="#9CA3AF" />
               </TouchableOpacity>
             </View>
 
-            {/* Download buttons */}
-            <View style={styles.downloadButtonsRow}>
-              <TouchableOpacity
-                style={[styles.downloadPeriodButton, purchasesByMonth.length === 0 && styles.downloadPeriodButtonDisabled]}
-                onPress={handleDownloadMonthPdf}
-                disabled={purchasesByMonth.length === 0}
-              >
-                <Ionicons
-                  name="download-outline"
-                  size={17}
-                  color={purchasesByMonth.length === 0 ? '#D1D5DB' : '#166534'}
-                />
-                <View style={styles.downloadPeriodButtonTextWrap}>
-                  <Text style={[styles.downloadPeriodButtonText, purchasesByMonth.length === 0 && styles.downloadPeriodButtonTextDisabled]}>
-                    {MONTH_NAMES[selectedMonth - 1]}
-                  </Text>
-                  <Text style={[styles.downloadPeriodButtonSub, purchasesByMonth.length === 0 && styles.downloadPeriodButtonTextDisabled]}>
-                    {purchasesByMonth.length === 0 ? 'No records' : `${purchasesByMonth.length} records`}
-                  </Text>
-                </View>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.downloadPeriodButton, purchasesByYear.length === 0 && styles.downloadPeriodButtonDisabled]}
-                onPress={handleDownloadYearPdf}
-                disabled={purchasesByYear.length === 0}
-              >
-                <Ionicons
-                  name="download-outline"
-                  size={17}
-                  color={purchasesByYear.length === 0 ? '#D1D5DB' : '#166534'}
-                />
-                <View style={styles.downloadPeriodButtonTextWrap}>
-                  <Text style={[styles.downloadPeriodButtonText, purchasesByYear.length === 0 && styles.downloadPeriodButtonTextDisabled]}>
-                    {selectedYear} Full Year
-                  </Text>
-                  <Text style={[styles.downloadPeriodButtonSub, purchasesByYear.length === 0 && styles.downloadPeriodButtonTextDisabled]}>
-                    {purchasesByYear.length === 0 ? 'No records' : `${purchasesByYear.length} records`}
-                  </Text>
-                </View>
-              </TouchableOpacity>
-            </View>
+            {/* Download button */}
+            <TouchableOpacity
+              style={[styles.downloadPeriodButton, purchasesByRange.length === 0 && styles.downloadPeriodButtonDisabled]}
+              onPress={handleDownloadRangePdf}
+              disabled={purchasesByRange.length === 0}
+            >
+              <Ionicons
+                name="download-outline"
+                size={17}
+                color={purchasesByRange.length === 0 ? '#D1D5DB' : '#166534'}
+              />
+              <View style={styles.downloadPeriodButtonTextWrap}>
+                <Text style={[styles.downloadPeriodButtonText, purchasesByRange.length === 0 && styles.downloadPeriodButtonTextDisabled]}>
+                  Export PDF
+                </Text>
+                <Text style={[styles.downloadPeriodButtonSub, purchasesByRange.length === 0 && styles.downloadPeriodButtonTextDisabled]}>
+                  {purchasesByRange.length === 0 ? 'No records in range' : `${purchasesByRange.length} records`}
+                </Text>
+              </View>
+            </TouchableOpacity>
           </View>
         )}
 
@@ -1100,44 +1081,77 @@ export default function PurchaseHistory() {
         </View>
       </Modal>
 
-      {/* Month Picker Modal */}
-      <Modal visible={monthPickerVisible} transparent animationType="fade">
-        <TouchableOpacity style={styles.pickerOverlay} activeOpacity={1} onPress={() => setMonthPickerVisible(false)}>
+      {/* Date Range Picker Modal */}
+      <Modal visible={exportDatePickerVisible} transparent animationType="fade">
+        <TouchableOpacity style={styles.pickerOverlay} activeOpacity={1} onPress={() => setExportDatePickerVisible(false)}>
           <TouchableOpacity style={styles.pickerContent} activeOpacity={1} onPress={() => {}}>
-            <Text style={styles.pickerTitle}>Select month</Text>
-            <ScrollView style={styles.pickerScroll} showsVerticalScrollIndicator={false}>
-              {MONTH_NAMES.map((name, i) => (
-                <TouchableOpacity
-                  key={i}
-                  style={[styles.pickerOption, selectedMonth === i + 1 && styles.pickerOptionActive]}
-                  onPress={() => { setSelectedMonth(i + 1); setMonthPickerVisible(false); }}
-                >
-                  <Text style={[styles.pickerOptionText, selectedMonth === i + 1 && styles.pickerOptionTextActive]}>{name}</Text>
-                  {selectedMonth === i + 1 && <Ionicons name="checkmark-circle" size={20} color="#166534" />}
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </TouchableOpacity>
-        </TouchableOpacity>
-      </Modal>
-
-      {/* Year Picker Modal */}
-      <Modal visible={yearPickerVisible} transparent animationType="fade">
-        <TouchableOpacity style={styles.pickerOverlay} activeOpacity={1} onPress={() => setYearPickerVisible(false)}>
-          <TouchableOpacity style={styles.pickerContent} activeOpacity={1} onPress={() => {}}>
-            <Text style={styles.pickerTitle}>Select year</Text>
-            <ScrollView style={styles.pickerScroll} showsVerticalScrollIndicator={false}>
-              {availableYears.map((y) => (
-                <TouchableOpacity
-                  key={y}
-                  style={[styles.pickerOption, selectedYear === y && styles.pickerOptionActive]}
-                  onPress={() => { setSelectedYear(y); setYearPickerVisible(false); }}
-                >
-                  <Text style={[styles.pickerOptionText, selectedYear === y && styles.pickerOptionTextActive]}>{y}</Text>
-                  {selectedYear === y && <Ionicons name="checkmark-circle" size={20} color="#166534" />}
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+            <Text style={styles.pickerTitle}>
+              {exportPickingFor === 'start' ? 'Select Start Date' : 'Select End Date'}
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 6, marginBottom: 16 }}>
+              {/* Day column */}
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.downloadDropdownLabel, { textAlign: 'center', marginBottom: 6 }]}>DAY</Text>
+                <ScrollView style={styles.pickerScroll} showsVerticalScrollIndicator={false}>
+                  {Array.from({ length: daysInPickerMonth(pickerMonth, pickerYear) }, (_, i) => i + 1).map(d => (
+                    <TouchableOpacity
+                      key={d}
+                      style={[styles.pickerOption, pickerDay === d && styles.pickerOptionActive]}
+                      onPress={() => setPickerDay(d)}
+                    >
+                      <Text style={[styles.pickerOptionText, pickerDay === d && styles.pickerOptionTextActive]}>
+                        {String(d).padStart(2, '0')}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </View>
+              {/* Month column */}
+              <View style={{ flex: 2 }}>
+                <Text style={[styles.downloadDropdownLabel, { textAlign: 'center', marginBottom: 6 }]}>MONTH</Text>
+                <ScrollView style={styles.pickerScroll} showsVerticalScrollIndicator={false}>
+                  {MONTH_NAMES.map((name, i) => (
+                    <TouchableOpacity
+                      key={i}
+                      style={[styles.pickerOption, pickerMonth === i + 1 && styles.pickerOptionActive]}
+                      onPress={() => {
+                        const newMonth = i + 1;
+                        setPickerMonth(newMonth);
+                        const maxDay = daysInPickerMonth(newMonth, pickerYear);
+                        if (pickerDay > maxDay) setPickerDay(maxDay);
+                      }}
+                    >
+                      <Text style={[styles.pickerOptionText, pickerMonth === i + 1 && styles.pickerOptionTextActive]}>{name}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </View>
+              {/* Year column */}
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.downloadDropdownLabel, { textAlign: 'center', marginBottom: 6 }]}>YEAR</Text>
+                <ScrollView style={styles.pickerScroll} showsVerticalScrollIndicator={false}>
+                  {availableYears.map(y => (
+                    <TouchableOpacity
+                      key={y}
+                      style={[styles.pickerOption, pickerYear === y && styles.pickerOptionActive]}
+                      onPress={() => {
+                        setPickerYear(y);
+                        const maxDay = daysInPickerMonth(pickerMonth, y);
+                        if (pickerDay > maxDay) setPickerDay(maxDay);
+                      }}
+                    >
+                      <Text style={[styles.pickerOptionText, pickerYear === y && styles.pickerOptionTextActive]}>{y}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </View>
+            </View>
+            <TouchableOpacity
+              style={{ backgroundColor: '#166534', borderRadius: 12, paddingVertical: 14, alignItems: 'center' }}
+              onPress={confirmExportDatePicker}
+            >
+              <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 15 }}>Confirm</Text>
+            </TouchableOpacity>
           </TouchableOpacity>
         </TouchableOpacity>
       </Modal>

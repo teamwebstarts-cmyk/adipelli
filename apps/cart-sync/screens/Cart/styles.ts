@@ -323,6 +323,7 @@ export const styles = StyleSheet.create({
   scrollContentContainer: {
     paddingBottom: isSmallScreen ? 90 : 110,
     paddingTop: isSmallScreen ? 8 : 12,
+    paddingHorizontal: getResponsivePadding(),
   },
 
   // Section Styles (Consistent with Inventory)
@@ -344,6 +345,11 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
+    gap: isSmallScreen ? 10 : 12,
+  },
+  catalogGridRow: {
+    justifyContent: 'space-between',
+    marginBottom: isSmallScreen ? 10 : 12,
     gap: isSmallScreen ? 10 : 12,
   },
   productCardGrid: {

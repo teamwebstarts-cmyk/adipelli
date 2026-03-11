@@ -29,26 +29,17 @@ export default function AppTabs() {
     runPrefetch(store._id, user._id);
   }, [isLoading, user?._id, store?._id]);
 
-  // Get the screen param from parent navigator
-  const screenParam = (route.params as any)?.screen;
+  // Get the screen param from parent navigator (currently unused to avoid nested navigation loops)
+  // const screenParam = (route.params as any)?.screen;
 
-  // Navigate to the correct tab only when we have an explicit screen param (e.g. from deep link or notification).
-  // Do not call navigate on initial load (relying on initialRouteName="home") to avoid "NAVIGATE 'home' not handled" at root.
+  // NOTE: Deep-link based tab switching is temporarily disabled here because
+  // navigating to "AppTabs" from inside AppTabs caused a maximum update depth loop
+  // in some navigation setups. If we re-enable this, we should navigate directly
+  // to the inner tab route (e.g. navigation.navigate(screenParam)) or call it
+  // from a parent navigator instead of this component.
   useEffect(() => {
-    if (!isLoading && user && user._id && screenParam && !hasNavigatedRef.current) {
-      const timer = setTimeout(() => {
-        try {
-          if ((navigation as any).navigate) {
-            (navigation as any).navigate("AppTabs", { screen: screenParam });
-            hasNavigatedRef.current = true;
-          }
-        } catch (_) {
-          hasNavigatedRef.current = true;
-        }
-      }, 0);
-      return () => clearTimeout(timer);
-    }
-  }, [isLoading, user, screenParam, navigation]);
+    hasNavigatedRef.current = true;
+  }, []);
 
   // Store managers have same tab access as owner; only "Manage Store" (store-setup) is restricted
   const initialRoute = "home";
@@ -60,7 +51,7 @@ export default function AppTabs() {
       screenOptions={{
         headerShown: false,
         tabBarStyle: { bottom: 140 },
-        detachInactiveScreens: false,
+        detachInactiveScreens: false, // Keep screens mounted to prevent product image re-reload on tab switch
       }}
       tabBar={(props) => <BottomBar {...props} />}
     >

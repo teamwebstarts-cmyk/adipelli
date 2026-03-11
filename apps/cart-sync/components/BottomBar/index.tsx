@@ -116,18 +116,17 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
   }, [state.index]);
 
   // Check route params to update badge counts dynamically (only for cart, not purchase history)
+  // Use cartBadgeFromParams as dep instead of state.routes to avoid loops when other routes update
+  const cartRoute = state.routes.find((r: any) => r.name === 'cart');
+  const cartBadgeFromParams = cartRoute?.params && (cartRoute.params as any).badgeCount !== undefined
+    ? (cartRoute.params as any).badgeCount
+    : undefined;
   useEffect(() => {
-    const cartRoute = state.routes.find((r: any) => r.name === 'cart');
-    
-    if (cartRoute?.params && (cartRoute.params as any).badgeCount !== undefined) {
-      const newCount = (cartRoute.params as any).badgeCount;
-      // Only update if different to prevent loops
-      if (lastCartCountRef.current !== newCount) {
-        lastCartCountRef.current = newCount;
-        setCartBadgeCount(newCount);
-      }
+    if (cartBadgeFromParams !== undefined && lastCartCountRef.current !== cartBadgeFromParams) {
+      lastCartCountRef.current = cartBadgeFromParams;
+      setCartBadgeCount(cartBadgeFromParams);
     }
-  }, [state.routes]);
+  }, [cartBadgeFromParams]);
 
   // Load cart count on mount and when user/store changes (only once per user/store combo)
   useEffect(() => {

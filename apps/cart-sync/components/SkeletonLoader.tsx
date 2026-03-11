@@ -241,33 +241,39 @@ export const InventorySkeleton: React.FC = () => {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={skeletonStyles.productListContent}
       >
-        {/* Grid View Skeleton - Default view */}
+        {/* Grid View Skeleton - Default view (mirror Inventory product cards) */}
         <View style={skeletonStyles.gridContainer}>
           {[1, 2, 3, 4, 5, 6].map((index) => (
             <SkeletonCard key={index} style={skeletonStyles.gridCard}>
               {/* Product Image Placeholder */}
               <View style={skeletonStyles.cardImageContainer}>
-                <Skeleton width="100%" height={isSmallScreen ? 90 : 110} borderRadius={isSmallScreen ? 12 : 14} />
+                <Skeleton width="100%" height={isSmallScreen ? 105 : 130} borderRadius={isSmallScreen ? 14 : 16} />
                 {/* Status Badge */}
-                <View style={{ position: 'absolute', top: isSmallScreen ? 8 : 10, right: isSmallScreen ? 8 : 10 }}>
-                  <Skeleton width={60} height={20} borderRadius={10} />
+                <View style={{ position: 'absolute', top: isSmallScreen ? 10 : 12, right: isSmallScreen ? 10 : 12 }}>
+                  <Skeleton width={70} height={22} borderRadius={999} />
                 </View>
               </View>
               
               {/* Product Info */}
               <View style={skeletonStyles.cardContent}>
-                <Skeleton width="90%" height={isSmallScreen ? 12 : 13} borderRadius={4} style={{ marginBottom: 4 }} />
-                <Skeleton width="70%" height={isSmallScreen ? 10 : 11} borderRadius={4} style={{ marginBottom: 6 }} />
-                <Skeleton width="40%" height={isSmallScreen ? 9 : 10} borderRadius={4} />
+                {/* Product name */}
+                <Skeleton width="88%" height={isSmallScreen ? 14 : 16} borderRadius={5} style={{ marginBottom: isSmallScreen ? 6 : 8 }} />
+                {/* Category / variant */}
+                <Skeleton width="72%" height={isSmallScreen ? 12 : 13} borderRadius={5} style={{ marginBottom: isSmallScreen ? 6 : 8 }} />
+                {/* Price / stock row */}
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Skeleton width="32%" height={isSmallScreen ? 14 : 15} borderRadius={6} />
+                  <Skeleton width="28%" height={isSmallScreen ? 12 : 13} borderRadius={999} />
+                </View>
               </View>
               
               {/* Quick Controls */}
               <View style={skeletonStyles.quickControls}>
-                <Skeleton width={isSmallScreen ? 30 : 32} height={isSmallScreen ? 32 : 36} borderRadius={isSmallScreen ? 8 : 10} />
-                <Skeleton width={1} height={isSmallScreen ? 20 : 24} borderRadius={0.5} style={{ marginHorizontal: 4 }} />
-                <Skeleton width={isSmallScreen ? 30 : 32} height={isSmallScreen ? 32 : 36} borderRadius={isSmallScreen ? 8 : 10} />
-                <Skeleton width={1} height={isSmallScreen ? 20 : 24} borderRadius={0.5} style={{ marginHorizontal: 4 }} />
-                <Skeleton width={isSmallScreen ? 30 : 32} height={isSmallScreen ? 32 : 36} borderRadius={isSmallScreen ? 8 : 10} />
+                <Skeleton width={isSmallScreen ? 38 : 42} height={isSmallScreen ? 34 : 38} borderRadius={isSmallScreen ? 10 : 12} />
+                <Skeleton width={1} height={isSmallScreen ? 22 : 26} borderRadius={0.5} style={{ marginHorizontal: isSmallScreen ? 4 : 6 }} />
+                <Skeleton width={isSmallScreen ? 38 : 42} height={isSmallScreen ? 34 : 38} borderRadius={isSmallScreen ? 10 : 12} />
+                <Skeleton width={1} height={isSmallScreen ? 22 : 26} borderRadius={0.5} style={{ marginHorizontal: isSmallScreen ? 4 : 6 }} />
+                <Skeleton width={isSmallScreen ? 38 : 42} height={isSmallScreen ? 34 : 38} borderRadius={isSmallScreen ? 10 : 12} />
               </View>
             </SkeletonCard>
           ))}
@@ -860,14 +866,45 @@ export const ProductCardSkeleton: React.FC<{ variant?: 'grid' | 'list' }> = ({ v
     );
   }
 
+  // Grid variant is rendered inside Inventory's `gridCard` container,
+  // so we only render the inner layout (image + text + footer) here.
   return (
-    <SkeletonCard style={skeletonStyles.gridProductCard}>
-      <Skeleton width="100%" height={isSmallScreen ? 100 : 120} borderRadius={16} />
-      <View style={{ marginTop: 12 }}>
-        <Skeleton width="90%" height={14} borderRadius={4} />
-        <Skeleton width="60%" height={12} borderRadius={4} style={{ marginTop: 6 }} />
+    <View style={{ width: '100%' }}>
+      {/* Image area */}
+      <View style={skeletonStyles.gridProductImage}>
+        <Skeleton
+          width="76%"
+          height={isSmallScreen ? 58 : 70}
+          borderRadius={isSmallScreen ? 16 : 18}
+        />
       </View>
-    </SkeletonCard>
+      {/* Text area */}
+      <View style={skeletonStyles.gridProductContent}>
+        <Skeleton
+          width="88%"
+          height={isSmallScreen ? 14 : 15}
+          borderRadius={5}
+        />
+        <Skeleton
+          width="64%"
+          height={isSmallScreen ? 11 : 12}
+          borderRadius={5}
+          style={{ marginTop: isSmallScreen ? 6 : 8 }}
+        />
+        <View style={skeletonStyles.gridProductFooter}>
+          <Skeleton
+            width="32%"
+            height={isSmallScreen ? 13 : 14}
+            borderRadius={6}
+          />
+          <Skeleton
+            width="26%"
+            height={isSmallScreen ? 11 : 12}
+            borderRadius={999}
+          />
+        </View>
+      </View>
+    </View>
   );
 };
 
@@ -1104,39 +1141,39 @@ const skeletonStyles = StyleSheet.create({
   gridCard: {
     width: isSmallScreen ? '47.5%' : '48%',
     backgroundColor: '#FFFFFF',
-    borderRadius: isSmallScreen ? 14 : 18,
-    marginBottom: isSmallScreen ? 10 : 12,
+    borderRadius: isSmallScreen ? 16 : 20,
+    marginBottom: isSmallScreen ? 12 : 14,
     overflow: 'hidden',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 4,
-    borderWidth: 1.5,
-    borderColor: '#F3F4F6',
+    shadowOpacity: 0.09,
+    shadowRadius: 14,
+    elevation: 5,
+    borderWidth: 1.25,
+    borderColor: '#E5E7EB',
   },
   cardImageContainer: {
-    backgroundColor: '#FAFAFA',
-    paddingVertical: isSmallScreen ? 14 : 18,
+    backgroundColor: '#F9FAFB',
+    paddingVertical: isSmallScreen ? 16 : 20,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
-    height: isSmallScreen ? 90 : 110,
+    height: isSmallScreen ? 120 : 140,
     width: '100%',
   },
   cardContent: {
-    padding: isSmallScreen ? 10 : 12,
-    paddingTop: isSmallScreen ? 12 : 14,
+    padding: isSmallScreen ? 12 : 14,
+    paddingTop: isSmallScreen ? 12 : 16,
   },
   quickControls: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
     paddingVertical: isSmallScreen ? 8 : 10,
-    paddingHorizontal: isSmallScreen ? 8 : 10,
+    paddingHorizontal: isSmallScreen ? 10 : 12,
     borderTopWidth: 1,
     borderTopColor: '#F3F4F6',
-    gap: isSmallScreen ? 4 : 6,
+    gap: isSmallScreen ? 6 : 8,
   },
   
   // Cart Header
@@ -1460,6 +1497,24 @@ const skeletonStyles = StyleSheet.create({
     marginBottom: 12,
     padding: 12,
     borderRadius: 16,
+  },
+  gridProductImage: {
+    backgroundColor: '#F9FAFB',
+    paddingVertical: isSmallScreen ? 14 : 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  gridProductContent: {
+    paddingHorizontal: isSmallScreen ? 10 : 14,
+    paddingVertical: isSmallScreen ? 10 : 12,
+  },
+  gridProductFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: isSmallScreen ? 6 : 8,
   },
   gridProductCard: {
     width: '48%',

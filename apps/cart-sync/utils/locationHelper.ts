@@ -134,14 +134,14 @@ export const reverseGeocodeStructured = async (
  */
 export const geocodeAddress = async (address: string): Promise<LocationData | null> => {
   try {
-    const results = await Location.geocodeAsync(address);
+    const results = await geocodeAddressSuggestions(address, 1);
 
     if (results && results.length > 0) {
       const result = results[0];
       return {
         latitude: result.latitude,
         longitude: result.longitude,
-        address: address,
+        address: result.address,
       };
     }
 
@@ -151,6 +151,53 @@ export const geocodeAddress = async (address: string): Promise<LocationData | nu
     console.error('Error geocoding address:', error);
     Alert.alert('Error', 'Failed to find the address. Please try again.');
     return null;
+  }
+};
+
+export interface GeocodeSuggestion extends LocationData {
+  address: string;
+}
+
+/**
+ * Geocode address and return multiple suggestions (with permissions handled).
+ */
+export const geocodeAddressSuggestions = async (
+  address: string,
+  limit: number = 5
+): Promise<GeocodeSuggestion[]> => {
+  try {
+    const trimmed = (address || '').trim();
+    if (!trimmed) return [];
+
+    // Ensure we have permission before calling geocode APIs
+    let { status } = await Location.getForegroundPermissionsAsync();
+    if (status !== 'granted') {
+      const requestResult = await Location.requestForegroundPermissionsAsync();
+      status = requestResult.status;
+    }
+
+    if (status !== 'granted') {
+      Alert.alert(
+        'Permission Required',
+        'Location permission is required to search for addresses. Please enable it in your device settings.',
+      );
+      return [];
+    }
+
+    const results = await Location.geocodeAsync(trimmed);
+
+    if (!results || results.length === 0) {
+      return [];
+    }
+
+    return results.slice(0, limit).map((result) => ({
+      latitude: result.latitude,
+      longitude: result.longitude,
+      address: trimmed,
+    }));
+  } catch (error: any) {
+    console.error('Error getting geocode suggestions:', error);
+    return [];
   }
 };
 

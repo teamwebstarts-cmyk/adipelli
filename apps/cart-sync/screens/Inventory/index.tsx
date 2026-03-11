@@ -62,7 +62,7 @@ import { pickPhotoForStore, validateFileSize } from '../../utils/imagePickerHelp
 import { Image } from 'react-native';
 import { useFeedback } from '../../components/FeedbackSystem';
 import { Skeleton, SkeletonCard, ProductCardSkeleton } from '../../components/SkeletonLoader';
-import { useNavigation, useRoute, NavigationProp, useFocusEffect } from '@react-navigation/native';
+import { useNavigation, useRoute, NavigationProp, useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 import { TourGuide, TourStep } from '../../components/TourGuide';
 import { userService } from '../../services';
@@ -362,25 +362,54 @@ const InventoryManagement = () => {
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedStatus, setSelectedStatus] = useState('All');
 
-  // Apply status filter from navigation params only when navigating from Dashboard cards.
-  // When user leaves inventory (e.g. to another tab) and comes back, params are cleared on blur
-  // so we show 'All' instead of keeping the previous filter.
+  // Apply status filter and optional product detail params from navigation.
+  // - statusFilter: applied when navigating from Dashboard stats cards.
+  // - fromDashboardProduct: when provided, opens the detail screen for that product.
+  // When user leaves inventory (e.g. to another tab) and comes back, params are cleared on blur.
+  // NOTE: Use primitive deps (statusFilter, productId) — route.params is a new object every render
+  // which would cause infinite loop when Tab Navigator re-renders.
+  const navigationRef = useRef(navigation);
+  navigationRef.current = navigation;
+  const params = route.params as { statusFilter?: string; fromDashboardProduct?: IProduct } | undefined;
+  const statusFilterParam = params?.statusFilter ?? '';
+  const fromProductId = params?.fromDashboardProduct?._id ?? '';
   useFocusEffect(
     useCallback(() => {
-      const params = route.params as { statusFilter?: string } | undefined;
       const statusFilter = params?.statusFilter;
+
       if (statusFilter && VALID_STATUS_FILTERS.includes(statusFilter)) {
         setSelectedStatus(statusFilter);
       } else {
         setSelectedStatus('All');
       }
+
+      if (params?.fromDashboardProduct) {
+        const p = params.fromDashboardProduct;
+        const detailProduct: any = {
+          ...p,
+          name: p.name,
+          category: p.category,
+          brand: p.brand,
+          images: p.images,
+          upc: p.upc,
+          tag: p.tag || 'new',
+          status: 'In Stock',
+          stock: 0,
+          inventoryId: undefined,
+          productInventoryId: p._id ?? p.productId,
+          productId: p.productId,
+          image: '📦',
+        };
+        setSelectedProduct(detailProduct);
+        setCurrentScreen('detail');
+      }
+
       return () => {
-        // Clear filter param when leaving inventory so returning via tab shows no filter
         try {
-          navigation.setParams({ statusFilter: undefined } as any);
+          (navigationRef.current as any).setParams({ statusFilter: undefined, fromDashboardProduct: undefined });
         } catch (_) {}
       };
-    }, [route.params, navigation])
+    }, [statusFilterParam, fromProductId])
   );
   const [selectedProduct, setSelectedProduct] = useState<any>(null);
   const [stockAdjustment, setStockAdjustment] = useState('');
@@ -429,6 +458,14 @@ const InventoryManagement = () => {
   const filterButtonRef = useRef<View | null>(null);
   const viewToggleRef = useRef<View | null>(null);
   const productListRef = useRef<View | null>(null);
+  const isFocused = useIsFocused();
+
+  // Ensure quick tour never shows when Inventory screen is not active
+  useEffect(() => {
+    if (!isFocused && showTourGuide) {
+      setShowTourGuide(false);
+    }
+  }, [isFocused, showTourGuide]);
   
   // Stable handler for search input to prevent re-renders
   const handleSearchChange = useCallback((text: string) => {
@@ -497,6 +534,7 @@ const InventoryManagement = () => {
           description: product.description || '',
           category: product.category || 'Uncategorized',
           brand: product.brand || '', // Use empty string instead of 'Unknown' to prevent "Unknown Unknown"
+          upc: product.upc || '',
           sizeOrVariant: product.sizeOrVariant || '',
           price: product.price?.toString() || '0.00',
           stock: invProduct.quantity?.toString() || '0',
@@ -3203,11 +3241,11 @@ const InventoryManagement = () => {
         </View>
       </Modal>
 
-      {/* Quick Tour - 5 steps: Quick Add, Search, Filters, View Toggle, Products. Re-open via header (?) button. */}
-      {currentScreen === 'list' && (
+      {/* Quick Tour - restrict to Inventory list screen only when this screen is focused */}
+      {isFocused && currentScreen === 'list' && (
         <TourGuide
           steps={tourSteps}
-          visible={showTourGuide && !filterVisible && !quickAddVisible && !autoPopulateVisible && !categoryProductsVisible}
+          visible={isFocused && showTourGuide && !filterVisible && !quickAddVisible && !autoPopulateVisible && !categoryProductsVisible}
           onComplete={handleTourComplete}
           onSkip={handleTourComplete}
         />
@@ -3725,6 +3763,8 @@ const InventoryManagement = () => {
       );
     }
 
+    const hasInventoryInfo = !!(selectedProduct.inventoryId && (selectedProduct.productInventoryId || selectedProduct.productId));
+
     return (
       <View style={styles.app}>
       <View style={styles.container}>
@@ -3744,22 +3784,26 @@ const InventoryManagement = () => {
             <ChevronLeft color="#FFFFFF" size={28} />
           </TouchableOpacity>
           <Text style={styles.detailHeaderTitle}>Product Details</Text>
-          <View style={styles.detailHeaderActions}>
-            <TouchableOpacity 
-              style={[styles.headerActionButton, selectedProduct.tag === 'new' && styles.headerActionButtonDisabled]}
-              onPress={() => selectedProduct.tag !== 'new' && handleEditProduct(selectedProduct)}
-              disabled={selectedProduct.tag === 'new'}
-              accessibilityLabel={selectedProduct.tag === 'new' ? 'Edit disabled for admin/user product' : 'Edit product'}
-            >
-              <Edit2 color={selectedProduct.tag === 'new' ? '#999999' : '#FFFFFF'} size={20} />
-            </TouchableOpacity>
-            <TouchableOpacity 
-              style={styles.headerActionButton}
-              onPress={() => handleDeleteProduct(selectedProduct.inventoryId || '', selectedProduct.productInventoryId || selectedProduct.productId)}
-            >
-              <Trash2 color="#FFFFFF" size={20} />
-            </TouchableOpacity>
-          </View>
+          {hasInventoryInfo ? (
+            <View style={styles.detailHeaderActions}>
+              <TouchableOpacity 
+                style={[styles.headerActionButton, selectedProduct.tag === 'new' && styles.headerActionButtonDisabled]}
+                onPress={() => selectedProduct.tag !== 'new' && handleEditProduct(selectedProduct)}
+                disabled={selectedProduct.tag === 'new'}
+                accessibilityLabel={selectedProduct.tag === 'new' ? 'Edit disabled for admin/user product' : 'Edit product'}
+              >
+                <Edit2 color={selectedProduct.tag === 'new' ? '#999999' : '#FFFFFF'} size={20} />
+              </TouchableOpacity>
+              <TouchableOpacity 
+                style={styles.headerActionButton}
+                onPress={() => handleDeleteProduct(selectedProduct.inventoryId || '', selectedProduct.productInventoryId || selectedProduct.productId)}
+              >
+                <Trash2 color="#FFFFFF" size={20} />
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View style={styles.detailHeaderRightPlaceholder} />
+          )}
         </View>
 
         <ScrollView 
@@ -3785,112 +3829,118 @@ const InventoryManagement = () => {
                 <Text style={styles.detailProductName}>{selectedProduct.name}</Text>
                 <Text style={styles.detailProductCategory}>{selectedProduct.category.replace(/_/g, ' ')}</Text>
               </View>
-              <View style={[styles.statusBadge, styles.detailStatusBadge,
-                selectedProduct.status === 'In Stock' && styles.statusInStock,
-                selectedProduct.status === 'Low Stock' && styles.statusLowStock,
-                selectedProduct.status === 'Out of Stock' && styles.statusOutStock
-              ]}>
-                <View style={[styles.statusDot,
-                  selectedProduct.status === 'In Stock' && styles.dotInStock,
-                  selectedProduct.status === 'Low Stock' && styles.dotLowStock,
-                  selectedProduct.status === 'Out of Stock' && styles.dotOutStock
-                ]} />
-                <Text style={styles.statusText}>{selectedProduct.status}</Text>
-              </View>
+              {hasInventoryInfo && (
+                <View style={[styles.statusBadge, styles.detailStatusBadge,
+                  selectedProduct.status === 'In Stock' && styles.statusInStock,
+                  selectedProduct.status === 'Low Stock' && styles.statusLowStock,
+                  selectedProduct.status === 'Out of Stock' && styles.statusOutStock
+                ]}>
+                  <View style={[styles.statusDot,
+                    selectedProduct.status === 'In Stock' && styles.dotInStock,
+                    selectedProduct.status === 'Low Stock' && styles.dotLowStock,
+                    selectedProduct.status === 'Out of Stock' && styles.dotOutStock
+                  ]} />
+                  <Text style={styles.statusText}>{selectedProduct.status}</Text>
+                </View>
+              )}
             </View>
 
-            <View style={styles.statsContainer}>
-              {/* <View style={styles.statBox}>
-                <View style={styles.statIcon}>
-                  <TrendingUp color="#14532d" size={24} />
+            {hasInventoryInfo && (
+              <>
+                <View style={styles.statsContainer}>
+                  {/* <View style={styles.statBox}>
+                    <View style={styles.statIcon}>
+                      <TrendingUp color="#14532d" size={24} />
+                    </View>
+                    <Text style={styles.statLabel}>Price</Text>
+                    <Text style={styles.statValue}>${selectedProduct.price}</Text>
+                  </View> */}
+                  
+                  <View style={styles.statBox}>
+                    <View style={styles.statIcon}>
+                      <Package color="#14532d" size={24} />
+                    </View>
+                    <Text style={styles.statLabel}>In Stock</Text>
+                    <Text style={styles.statValue}>{selectedProduct.stock}</Text>
+                  </View>
                 </View>
-                <Text style={styles.statLabel}>Price</Text>
-                <Text style={styles.statValue}>${selectedProduct.price}</Text>
-              </View> */}
-              
-              <View style={styles.statBox}>
-                <View style={styles.statIcon}>
-                  <Package color="#14532d" size={24} />
-                </View>
-                <Text style={styles.statLabel}>In Stock</Text>
-                <Text style={styles.statValue}>{selectedProduct.stock}</Text>
-              </View>
-            </View>
 
-            {/* Quick Stock Management */}
-            <View style={styles.detailQuickStock}>
-              <Text style={styles.detailQuickStockTitle}>Quick Stock Management</Text>
-              <View style={styles.detailQuickButtons}>
-                <TouchableOpacity 
-                  style={styles.detailStockButton}
-                  onPress={() => {
-                    const inventoryId = selectedProduct?.inventoryId;
-                    const productId = selectedProduct?.productInventoryId || selectedProduct?.productId;
-                    if (inventoryId && productId) {
-                      handleQuickStockUpdate(inventoryId, productId, -10);
-                    } else {
-                      console.error('[Detail] Missing inventoryId or productId:', { inventoryId, productId, selectedProduct });
-                      feedback.error('Unable to update stock: Missing product information');
-                    }
-                  }}
-                  disabled={isLoading || !selectedProduct?.inventoryId || !(selectedProduct?.productInventoryId || selectedProduct?.productId)}
-                >
-                  <PackageMinus color="#EF4444" size={20} />
-                  <Text style={styles.detailStockButtonText}>-10</Text>
-                </TouchableOpacity>
-                <TouchableOpacity 
-                  style={styles.detailStockButton}
-                  onPress={() => {
-                    const inventoryId = selectedProduct?.inventoryId;
-                    const productId = selectedProduct?.productInventoryId || selectedProduct?.productId;
-                    if (inventoryId && productId) {
-                      handleQuickStockUpdate(inventoryId, productId, -5);
-                    } else {
-                      console.error('[Detail] Missing inventoryId or productId:', { inventoryId, productId, selectedProduct });
-                      feedback.error('Unable to update stock: Missing product information');
-                    }
-                  }}
-                  disabled={isLoading || !selectedProduct?.inventoryId || !(selectedProduct?.productInventoryId || selectedProduct?.productId)}
-                >
-                  <PackageMinus color="#EF4444" size={20} />
-                  <Text style={styles.detailStockButtonText}>-5</Text>
-                </TouchableOpacity>
-                <TouchableOpacity 
-                  style={styles.detailStockButton}
-                  onPress={() => {
-                    const inventoryId = selectedProduct?.inventoryId;
-                    const productId = selectedProduct?.productInventoryId || selectedProduct?.productId;
-                    if (inventoryId && productId) {
-                      handleQuickStockUpdate(inventoryId, productId, 5);
-                    } else {
-                      console.error('[Detail] Missing inventoryId or productId:', { inventoryId, productId, selectedProduct });
-                      feedback.error('Unable to update stock: Missing product information');
-                    }
-                  }}
-                  disabled={isLoading || !selectedProduct?.inventoryId || !(selectedProduct?.productInventoryId || selectedProduct?.productId)}
-                >
-                  <PackagePlus color="#10B981" size={20} />
-                  <Text style={styles.detailStockButtonText}>+5</Text>
-                </TouchableOpacity>
-                <TouchableOpacity 
-                  style={styles.detailStockButton}
-                  onPress={() => {
-                    const inventoryId = selectedProduct?.inventoryId;
-                    const productId = selectedProduct?.productInventoryId || selectedProduct?.productId;
-                    if (inventoryId && productId) {
-                      handleQuickStockUpdate(inventoryId, productId, 10);
-                    } else {
-                      console.error('[Detail] Missing inventoryId or productId:', { inventoryId, productId, selectedProduct });
-                      feedback.error('Unable to update stock: Missing product information');
-                    }
-                  }}
-                  disabled={isLoading || !selectedProduct?.inventoryId || !(selectedProduct?.productInventoryId || selectedProduct?.productId)}
-                >
-                  <PackagePlus color="#10B981" size={20} />
-                  <Text style={styles.detailStockButtonText}>+10</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
+                {/* Quick Stock Management */}
+                <View style={styles.detailQuickStock}>
+                  <Text style={styles.detailQuickStockTitle}>Quick Stock Management</Text>
+                  <View style={styles.detailQuickButtons}>
+                    <TouchableOpacity 
+                      style={styles.detailStockButton}
+                      onPress={() => {
+                        const inventoryId = selectedProduct?.inventoryId;
+                        const productId = selectedProduct?.productInventoryId || selectedProduct?.productId;
+                        if (inventoryId && productId) {
+                          handleQuickStockUpdate(inventoryId, productId, -10);
+                        } else {
+                          console.error('[Detail] Missing inventoryId or productId:', { inventoryId, productId, selectedProduct });
+                          feedback.error('Unable to update stock: Missing product information');
+                        }
+                      }}
+                      disabled={isLoading || !selectedProduct?.inventoryId || !(selectedProduct?.productInventoryId || selectedProduct?.productId)}
+                    >
+                      <PackageMinus color="#EF4444" size={20} />
+                      <Text style={styles.detailStockButtonText}>-10</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity 
+                      style={styles.detailStockButton}
+                      onPress={() => {
+                        const inventoryId = selectedProduct?.inventoryId;
+                        const productId = selectedProduct?.productInventoryId || selectedProduct?.productId;
+                        if (inventoryId && productId) {
+                          handleQuickStockUpdate(inventoryId, productId, -5);
+                        } else {
+                          console.error('[Detail] Missing inventoryId or productId:', { inventoryId, productId, selectedProduct });
+                          feedback.error('Unable to update stock: Missing product information');
+                        }
+                      }}
+                      disabled={isLoading || !selectedProduct?.inventoryId || !(selectedProduct?.productInventoryId || selectedProduct?.productId)}
+                    >
+                      <PackageMinus color="#EF4444" size={20} />
+                      <Text style={styles.detailStockButtonText}>-5</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity 
+                      style={styles.detailStockButton}
+                      onPress={() => {
+                        const inventoryId = selectedProduct?.inventoryId;
+                        const productId = selectedProduct?.productInventoryId || selectedProduct?.productId;
+                        if (inventoryId && productId) {
+                          handleQuickStockUpdate(inventoryId, productId, 5);
+                        } else {
+                          console.error('[Detail] Missing inventoryId or productId:', { inventoryId, productId, selectedProduct });
+                          feedback.error('Unable to update stock: Missing product information');
+                        }
+                      }}
+                      disabled={isLoading || !selectedProduct?.inventoryId || !(selectedProduct?.productInventoryId || selectedProduct?.productId)}
+                    >
+                      <PackagePlus color="#10B981" size={20} />
+                      <Text style={styles.detailStockButtonText}>+5</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity 
+                      style={styles.detailStockButton}
+                      onPress={() => {
+                        const inventoryId = selectedProduct?.inventoryId;
+                        const productId = selectedProduct?.productInventoryId || selectedProduct?.productId;
+                        if (inventoryId && productId) {
+                          handleQuickStockUpdate(inventoryId, productId, 10);
+                        } else {
+                          console.error('[Detail] Missing inventoryId or productId:', { inventoryId, productId, selectedProduct });
+                          feedback.error('Unable to update stock: Missing product information');
+                        }
+                      }}
+                      disabled={isLoading || !selectedProduct?.inventoryId || !(selectedProduct?.productInventoryId || selectedProduct?.productId)}
+                    >
+                      <PackagePlus color="#10B981" size={20} />
+                      <Text style={styles.detailStockButtonText}>+10</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </>
+            )}
           </View>
 
           <View style={styles.detailCard}>
@@ -3906,20 +3956,29 @@ const InventoryManagement = () => {
               <Text style={styles.infoValue}>{selectedProduct.category.replace(/_/g, ' ')}</Text>
             </View>
 
+            <View style={styles.infoRow}>
+              <Text style={styles.infoLabel}>UPC</Text>
+              <Text style={styles.infoValue}>
+                {selectedProduct.upc || '—'}
+              </Text>
+            </View>
+
             {/* <View style={styles.infoRow}>
               <Text style={styles.infoLabel}>Price</Text>
               <Text style={styles.infoValue}>${selectedProduct.price}</Text>
             </View> */}
           </View>
 
-          <View style={styles.detailCard}>
-            {selectedProduct.inventoryId && (selectedProduct.productInventoryId || selectedProduct.productId) && (
-              <ProductStockHistoryChart
-                inventoryId={selectedProduct.inventoryId}
-                productId={selectedProduct.productInventoryId || selectedProduct.productId}
-              />
-            )}
-          </View>
+          {hasInventoryInfo && (
+            <View style={styles.detailCard}>
+              {selectedProduct.inventoryId && (selectedProduct.productInventoryId || selectedProduct.productId) && (
+                <ProductStockHistoryChart
+                  inventoryId={selectedProduct.inventoryId}
+                  productId={selectedProduct.productInventoryId || selectedProduct.productId}
+                />
+              )}
+            </View>
+          )}
         </ScrollView>
       </View>
     </View>

@@ -249,15 +249,6 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.2)",
     backgroundColor: "transparent",
-    ...Platform.select({
-      ios: {
-        shadowColor: "#1E293B",
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.1,
-        shadowRadius: 12,
-      },
-      android: { elevation: 4 },
-    }),
   },
   adBanner: {
     width: "100%",

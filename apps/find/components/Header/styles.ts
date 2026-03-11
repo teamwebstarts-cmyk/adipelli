@@ -11,6 +11,15 @@ export const styles = StyleSheet.create({
     shadowOpacity: 0.08,
     shadowRadius: 16,
     elevation: 8,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  headerCircle: {
+    position: 'absolute',
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
   },
   safeArea: {
     paddingTop: Platform.OS === "android" ? 8 : 0,
@@ -20,6 +29,8 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 24,
+    position: 'relative',
+    zIndex: 2,
   },
   backBtn: {
     width: 44,

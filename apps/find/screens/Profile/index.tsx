@@ -28,6 +28,7 @@ import {
   Bell, // For Notifications
   Mail,
   Phone,
+  Check,
 } from 'lucide-react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -466,7 +467,6 @@ const ProfileScreen = () => {
     { icon: Heart, label: 'My Favorites', badge: null, route: 'favorites' },
     { icon: Gift, label: 'Rewards & Offers', badge: getRewardsBadge(), route: 'rewards' },
     { icon: Bell, label: 'Notifications', hasToggle: true, route: 'alerts' },
-    { icon: Mail, label: 'Change email/phone number', badge: null, route: null, action: 'changeContact' as const },
     { icon: FileText, label: 'Terms and Conditions', badge: null, route: 'TermsAndConditions' },
     { icon: HelpCircle, label: 'Help Center', badge: null, route: 'HelpCenter' },
     { icon: MessageCircle, label: 'Contact Support', badge: null, route: 'ContactSupport' },
@@ -474,14 +474,6 @@ const ProfileScreen = () => {
   ];
 
   const handleMenuItemPress = (item: typeof menuItems[0]) => {
-    if (item.action === 'changeContact') {
-      setChangeContactType('email');
-      setNewContactValue('');
-      setChangeContactStep('input');
-      setChangeContactOtpError('');
-      setShowChangeContactModal(true);
-      return;
-    }
     if (item.route) {
       // Navigate to tab if it's a tab route, otherwise use stack navigation
       if (item.route === 'rewards' || item.route === 'home' || item.route === 'alerts') {
@@ -500,6 +492,9 @@ const ProfileScreen = () => {
 
       {/* Header - plain green */}
       <View style={[styles.headerBg, { backgroundColor: '#166534' }]}>
+        <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+        <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+        <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
         <View style={styles.header}>
           <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
             <ArrowLeft size={22} color="#fff" />
@@ -519,46 +514,54 @@ const ProfileScreen = () => {
         contentContainerStyle={styles.scrollContent}
         style={styles.scrollView}
       >
-        {/* Profile Card */}
-        <View style={styles.profileCard}>
-          {/* Decorative Elements */}
-          <View style={styles.decorCircle1} />
-          <View style={styles.decorCircle2} />
-
-          <View style={styles.avatarContainer}>
-            {(() => {
-              if (!user) {
-                // Show default avatar while loading or if no user
-                return (
-                  <View style={[styles.avatar, styles.avatarInitials, { backgroundColor: '#166534' }]}>
-                    <Text style={styles.avatarInitialsText}>U</Text>
+        {/* Profile Card - cart-sync style: horizontal row, tappable for change email/phone */}
+        <View style={styles.profileSection}>
+          <Text style={styles.profileSectionTitle}>Profile</Text>
+          <TouchableOpacity
+            style={styles.profileCard}
+            activeOpacity={0.8}
+            onPress={() => {
+              setChangeContactType('email');
+              setNewContactValue('');
+              setChangeContactStep('input');
+              setChangeContactOtpError('');
+              setShowChangeContactModal(true);
+            }}
+          >
+            <View style={styles.profileAvatarContainer}>
+              {(() => {
+                if (!user) {
+                  return (
+                    <View style={[styles.profileAvatar, styles.avatarInitials, { backgroundColor: '#166534' }]}>
+                      <Text style={styles.profileAvatarInitialsText}>U</Text>
+                    </View>
+                  );
+                }
+                const initials = getInitials(user.name, user.email);
+                const avatarColor = getAvatarColor(initials);
+                const hasImage = false;
+                return hasImage ? (
+                  <Image source={{ uri: 'https://i.pravatar.cc/150?img=32' }} style={styles.profileAvatar} />
+                ) : (
+                  <View style={[styles.profileAvatar, styles.avatarInitials, { backgroundColor: avatarColor }]}>
+                    <Text style={styles.profileAvatarInitialsText}>{initials}</Text>
                   </View>
                 );
-              }
-
-              const initials = getInitials(user.name, user.email);
-              const avatarColor = getAvatarColor(initials);
-              const hasImage = false; // You can add profile image URL to user object later
-
-              return hasImage ? (
-                <Image
-                  source={{ uri: 'https://i.pravatar.cc/150?img=32' }}
-                  style={styles.avatar}
-                />
-              ) : (
-                <View style={[styles.avatar, styles.avatarInitials, { backgroundColor: avatarColor }]}>
-                  <Text style={styles.avatarInitialsText}>{initials}</Text>
-                </View>
-              );
-            })()}
-          </View>
-
-          <Text style={styles.userName}>
-            {user?.name || user?.email?.split('@')[0] || 'User'}
-          </Text>
-          <Text style={styles.userPhone}>
-            {user?.phone || user?.email || 'No contact info'}
-          </Text>
+              })()}
+              <View style={styles.profileOnlineBadge}>
+                <Check size={10} color="#FFFFFF" strokeWidth={3} />
+              </View>
+            </View>
+            <View style={styles.profileInfo}>
+              <Text style={styles.profileName} numberOfLines={1}>
+                {user?.name || user?.email?.split('@')[0] || 'User'}
+              </Text>
+              <Text style={styles.profileEmail} numberOfLines={1}>
+                {user?.phone || user?.email || 'No contact info'}
+              </Text>
+            </View>
+            <ChevronRight size={20} color="#94A3B8" strokeWidth={2} />
+          </TouchableOpacity>
         </View>
 
         {/* Promo Banner */}

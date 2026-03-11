@@ -147,6 +147,23 @@ function isGasStationStation(station: StationSuggestion): boolean {
   return cats.some((c: string) => String(c).toLowerCase().replace(/_/g, " ") === "gas station");
 }
 
+function splitGasPrice(value: string | undefined | null) {
+  const safe = String(value ?? "");
+  const [intRaw = "", fracRaw = ""] = safe.split(".");
+  return {
+    intPart: intRaw.replace(/\D/g, "").slice(0, 3),
+    fracPart: fracRaw.replace(/\D/g, "").slice(0, 2),
+  };
+}
+
+function buildGasPrice(intPart: string, fracPart: string) {
+  const intClean = intPart.replace(/\D/g, "").slice(0, 3);
+  const fracClean = fracPart.replace(/\D/g, "").slice(0, 2);
+  if (!intClean && !fracClean) return "";
+  if (!fracClean) return intClean;
+  return `${intClean}.${fracClean}`;
+}
+
 // Defined outside the parent so React never treats it as a new component type on re-render
 const StationCard = memo(({ station, navigation, onRefreshStations }: { station: StationSuggestion; navigation: any; onRefreshStations?: () => void }) => {
   const prices = (station as any).effectiveGasStationPrices;
@@ -393,7 +410,7 @@ const StationCard = memo(({ station, navigation, onRefreshStations }: { station:
                 {/* Divider */}
                 <View style={{ height: 1, backgroundColor: "#F1F5F9", marginBottom: 20 }} />
 
-                {/* Price Inputs */}
+                {/* Price Inputs - dot-separated (int.frac) like cart-sync store setup */}
                 {[
                   { label: "Regular", value: editRegularCash, setter: setEditRegularCash, color: "#166534", bg: "#DCFCE7" },
                   { label: "Midgrade", value: editMidgradeCash, setter: setEditMidgradeCash, color: "#D97706", bg: "#FEF3C7" },
@@ -404,17 +421,28 @@ const StationCard = memo(({ station, navigation, onRefreshStations }: { station:
                       <Text style={{ fontSize: 11, fontWeight: "800", color }}>{label.slice(0, 1)}</Text>
                     </View>
                     <Text style={{ flex: 1, fontSize: 14, fontWeight: "600", color: "#374151" }}>{label}</Text>
-                    <View style={{ flexDirection: "row", alignItems: "center", borderWidth: 1.5, borderColor: "#E2E8F0", borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, minWidth: 90, backgroundColor: "#F8FAFC" }}>
-                      <Text style={{ fontSize: 13, color: "#94A3B8", marginRight: 2 }}>$</Text>
+                    <View style={styles.gasPriceInputWrapper}>
+                      <Text style={styles.gasPriceCurrency}>$</Text>
                       <TextInput
-                        style={{ fontSize: 15, fontWeight: "700", color: "#0F172A", minWidth: 60, padding: 0 }}
-                        value={value}
-                        onChangeText={setter}
+                        style={styles.gasPriceInputInt}
+                        value={splitGasPrice(value).intPart}
+                        onChangeText={(text) => setter(buildGasPrice(text, splitGasPrice(value).fracPart))}
                         placeholder="—"
                         placeholderTextColor="#CBD5E1"
-                        keyboardType="decimal-pad"
+                        keyboardType="number-pad"
+                        maxLength={3}
                       />
-                      <Text style={{ fontSize: 11, color: "#94A3B8", marginLeft: 2 }}>/{unitLabel}</Text>
+                      <Text style={styles.gasPriceDecimal}>.</Text>
+                      <TextInput
+                        style={styles.gasPriceInputFrac}
+                        value={splitGasPrice(value).fracPart}
+                        onChangeText={(text) => setter(buildGasPrice(splitGasPrice(value).intPart, text))}
+                        placeholder="—"
+                        placeholderTextColor="#CBD5E1"
+                        keyboardType="number-pad"
+                        maxLength={2}
+                      />
+                      <Text style={styles.gasPriceTrailingNine}>/{unitLabel}</Text>
                     </View>
                   </View>
                 ))}

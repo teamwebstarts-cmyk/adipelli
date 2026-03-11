@@ -152,6 +152,7 @@ const TermsAndConditionsScreen = () => {
       <View style={styles.headerBg}>
         <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
         <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+        <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
         <View style={styles.header}>
           <TouchableOpacity
             style={styles.backBtn}

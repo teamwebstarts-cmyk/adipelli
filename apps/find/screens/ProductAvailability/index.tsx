@@ -31,18 +31,33 @@ export default function ProductAvailabilityScreen() {
     const navigation = useNavigation<any>();
     const route = useRoute<any>();
     const productId = route.params?.productId;
+    const paramLat = route.params?.lat;
+    const paramLng = route.params?.lng;
 
     const [loading, setLoading] = useState(true);
     const [availability, setAvailability] = useState<any[]>([]);
     const [productName, setProductName] = useState("Product");
-    const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
+    const [location, setLocation] = useState<{ lat: number; lng: number } | null>(
+        typeof paramLat === "number" && typeof paramLng === "number"
+            ? { lat: paramLat, lng: paramLng }
+            : null
+    );
 
     // Animation values
     const fadeAnim = useRef(new Animated.Value(0)).current;
     const slideAnim = useRef(new Animated.Value(20)).current;
 
-    // Get Selected Location from locationService
+    // Get Selected Location: prefer route params (from SearchScreen), else locationService
     useEffect(() => {
+        if (typeof paramLat === "number" && typeof paramLng === "number") {
+            setLocation({ lat: paramLat, lng: paramLng });
+            Animated.parallel([
+                Animated.timing(fadeAnim, { toValue: 1, duration: 300, useNativeDriver: true }),
+                Animated.timing(slideAnim, { toValue: 0, duration: 300, useNativeDriver: true }),
+            ]).start();
+            return;
+        }
+
         const updateLocation = () => {
             const current = locationService.getCurrentLocation();
             if (current) {
@@ -53,10 +68,8 @@ export default function ProductAvailabilityScreen() {
             }
         };
 
-        // Initial load
         updateLocation();
 
-        // Subscribe to location changes
         const unsubscribe = locationService.subscribe((addr) => {
             if (addr) {
                 setLocation({
@@ -66,13 +79,9 @@ export default function ProductAvailabilityScreen() {
             }
         });
 
-        // Listen for navigation focus to update location
         const focusUnsubscribe = navigation.addListener('focus', updateLocation);
-
-        // Listen for location_updated event
         const eventSubscription = DeviceEventEmitter.addListener('location_updated', updateLocation);
 
-        // Animate content in
         Animated.parallel([
             Animated.timing(fadeAnim, {
                 toValue: 1,
@@ -91,7 +100,7 @@ export default function ProductAvailabilityScreen() {
             focusUnsubscribe();
             eventSubscription.remove();
         };
-    }, [navigation]);
+    }, [navigation, paramLat, paramLng]);
 
     useEffect(() => {
         if (!productId) return;

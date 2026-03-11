@@ -671,26 +671,48 @@ export const getNearestStores = async (req: Request) => {
 
   const googlePlaces = await googleMapsService.getNearbyPlaces(lat, lng, Number(radius));
 
-  if (googlePlaces.length === 0) return [];
+  let verifiedStores: any[] = [];
 
-  // 2. FETCH MONGO STORES (Bounding Box)
-  const bboxBuffer = 0.5; // ~55km
-  const candidateStores = await Store.find({
-    "location.geo.coordinates.1": { $gte: lat - bboxBuffer, $lte: lat + bboxBuffer },
-    "location.geo.coordinates.0": { $gte: lng - bboxBuffer, $lte: lng + bboxBuffer },
-    status: StoreStatus.ACTIVE,
-    verified: true // Only return verified stores to users
-  }).lean();
+  // Try Google Places + MongoDB matching first (works well for India where Google has good coverage)
+  if (googlePlaces.length > 0) {
+    const bboxBuffer = 0.5; // ~55km
+    const candidateStores = await Store.find({
+      "location.geo.coordinates.1": { $gte: lat - bboxBuffer, $lte: lat + bboxBuffer },
+      "location.geo.coordinates.0": { $gte: lng - bboxBuffer, $lte: lng + bboxBuffer },
+      status: StoreStatus.ACTIVE,
+      verified: true
+    }).lean();
 
-  if (candidateStores.length === 0) return [];
+    if (candidateStores.length > 0) {
+      const { matchedStoreIds } = matchGooglePlacesToMongoStores(googlePlaces, candidateStores);
 
-  const { matchedStoreIds } = matchGooglePlacesToMongoStores(googlePlaces, candidateStores);
+      if (matchedStoreIds.length > 0) {
+        verifiedStores = candidateStores
+          .filter((s: any) => matchedStoreIds.includes(s._id.toString()))
+          .slice(0, Number(limit));
+      }
+    }
+  }
 
-  if (matchedStoreIds.length === 0) return [];
-
-  const verifiedStores = candidateStores
-    .filter((s: any) => matchedStoreIds.includes(s._id.toString()))
-    .slice(0, Number(limit));
+  // FALLBACK: When Google Places returns nothing or no matches (e.g. USA locations),
+  // query MongoDB directly using geo index - ensures our DB stores always show
+  if (verifiedStores.length === 0) {
+    verifiedStores = await Store.aggregate([
+      {
+        $geoNear: {
+          near: { type: "Point", coordinates: [lng, lat] },
+          distanceField: "_distanceMeters",
+          maxDistance: Number(radius),
+          query: {
+            status: StoreStatus.ACTIVE,
+            verified: true
+          },
+          spherical: true
+        }
+      },
+      { $limit: Number(limit) }
+    ]);
+  }
 
   const destinations: LatLng[] = [];
   const storesToEnrich: any[] = [];

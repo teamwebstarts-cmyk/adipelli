@@ -88,6 +88,20 @@ const extractCoords = (store: any): LatLng | null => {
   return null;
 };
 
+function calculateHaversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  if (lat1 == null || lon1 == null || lat2 == null || lon2 == null) return 0;
+  const R = 6371e3;
+  const φ1 = (lat1 * Math.PI) / 180;
+  const φ2 = (lat2 * Math.PI) / 180;
+  const Δφ = ((lat2 - lat1) * Math.PI) / 180;
+  const Δλ = ((lon2 - lon1) * Math.PI) / 180;
+  const a =
+    Math.sin(Δφ / 2) * Math.sin(Δφ / 2) +
+    Math.cos(φ1) * Math.cos(φ2) * Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+}
+
 // RELAXED MATCHER (Distance Only ~5km)
 const matchGooglePlacesToMongoStores = (googlePlaces: any[], mongoStores: any[]) => {
   const matchedStoreIds: string[] = [];
@@ -386,19 +400,39 @@ export const getInventoryByProduct = async (req: Request) => {
     skuOrUpc: signedProduct.skuOrUPC || null,
   };
 
-  if (googlePlaces.length === 0) return { product: baseProductResponse, availability: [] };
+  let matchedStoreIds: string[] = [];
 
-  // 2. Fetch Candidates
-  const bboxBuffer = 0.5;
-  const candidateStores = await Store.find({
-    "location.geo.coordinates.1": { $gte: lat - bboxBuffer, $lte: lat + bboxBuffer },
-    "location.geo.coordinates.0": { $gte: lng - bboxBuffer, $lte: lng + bboxBuffer },
-    status: "active",
-    verified: true // Only return verified stores to users
-  }).lean();
+  // Try Google Places + MongoDB matching first (works well for India)
+  if (googlePlaces.length > 0) {
+    const bboxBuffer = 0.5;
+    const candidateStores = await Store.find({
+      "location.geo.coordinates.1": { $gte: lat - bboxBuffer, $lte: lat + bboxBuffer },
+      "location.geo.coordinates.0": { $gte: lng - bboxBuffer, $lte: lng + bboxBuffer },
+      status: "active",
+      verified: true
+    }).lean();
 
-  // 3. Match
-  const { matchedStoreIds } = matchGooglePlacesToMongoStores(googlePlaces, candidateStores);
+    const matchResult = matchGooglePlacesToMongoStores(googlePlaces, candidateStores);
+    matchedStoreIds = matchResult.matchedStoreIds;
+  }
+
+  // FALLBACK: When Google Places returns nothing or no matches (e.g. USA locations),
+  // use MongoDB $geoNear directly - ensures product availability shows for our DB stores
+  if (matchedStoreIds.length === 0) {
+    const geoStores = await Store.aggregate([
+      {
+        $geoNear: {
+          near: { type: "Point", coordinates: [lng, lat] },
+          distanceField: "_distanceMeters",
+          maxDistance: 50000,
+          query: { status: "active", verified: true },
+          spherical: true
+        }
+      },
+      { $limit: 50 }
+    ]);
+    matchedStoreIds = geoStores.map((s: any) => s._id.toString());
+  }
 
   if (matchedStoreIds.length === 0) return { product: baseProductResponse, availability: [] };
 
@@ -462,9 +496,21 @@ export const getInventoryByProduct = async (req: Request) => {
     distanceData = await googleMapsService.getDistanceMatrix(origin, destinations);
   }
 
-  // 6. Format Final Response
+  // 6. Format Final Response (use haversine when Google Matrix has no data)
   const finalAvailability = resultsToEnrich.map((inv: any, index: number) => {
     const gData = distanceData[index] || {};
+    const coords = extractCoords({ location: { geo: inv.location } });
+    let distanceText = gData.distanceText;
+    let durationText = gData.durationText;
+    let distMeters = gData.distanceValue;
+    let durationSec = gData.durationValue;
+
+    if (!distMeters && coords) {
+      distMeters = calculateHaversineDistance(lat, lng, coords.lat, coords.lng);
+      distanceText = distMeters < 1000 ? `${Math.round(distMeters)} m` : `${(distMeters / 1000).toFixed(1)} km`;
+      durationText = `${Math.ceil(distMeters / 500)} min`;
+    }
+
     return {
       ...inv,
       price: product.price,
@@ -473,14 +519,14 @@ export const getInventoryByProduct = async (req: Request) => {
       color: inv.storeMeta?.color || "#8B5CF6",
       rating: inv.rating?.avg ?? 0,
       reviews: inv.rating?.count ?? 0,
-      distance: gData.distanceText || "N/A",
-      time: gData.durationText || "N/A",
-      _distanceMeters: gData.distanceValue,
-      _durationSeconds: gData.durationValue
+      distance: distanceText || "N/A",
+      time: durationText || "N/A",
+      _distanceMeters: distMeters,
+      _durationSeconds: durationSec
     };
   });
 
-  finalAvailability.sort((a: any, b: any) => (a._durationSeconds || 9999999) - (b._durationSeconds || 9999999));
+  finalAvailability.sort((a: any, b: any) => (a._durationSeconds ?? a._distanceMeters ?? 9999999) - (b._durationSeconds ?? b._distanceMeters ?? 9999999));
 
   return {
     product: baseProductResponse,
@@ -533,17 +579,36 @@ export const getInventoryByUpc = async (req: Request) => {
     skuOrUpc: signedProduct.skuOrUPC || null,
   };
 
-  if (googlePlaces.length === 0) return { product: baseProductResponse, availability: [] };
+  let matchedStoreIds: string[] = [];
 
-  const bboxBuffer = 0.5;
-  const candidateStores = await Store.find({
-    "location.geo.coordinates.1": { $gte: lat - bboxBuffer, $lte: lat + bboxBuffer },
-    "location.geo.coordinates.0": { $gte: lng - bboxBuffer, $lte: lng + bboxBuffer },
-    status: "active",
-    verified: true,
-  }).lean();
+  if (googlePlaces.length > 0) {
+    const bboxBuffer = 0.5;
+    const candidateStores = await Store.find({
+      "location.geo.coordinates.1": { $gte: lat - bboxBuffer, $lte: lat + bboxBuffer },
+      "location.geo.coordinates.0": { $gte: lng - bboxBuffer, $lte: lng + bboxBuffer },
+      status: "active",
+      verified: true,
+    }).lean();
 
-  const { matchedStoreIds } = matchGooglePlacesToMongoStores(googlePlaces, candidateStores);
+    const matchResult = matchGooglePlacesToMongoStores(googlePlaces, candidateStores);
+    matchedStoreIds = matchResult.matchedStoreIds;
+  }
+
+  if (matchedStoreIds.length === 0) {
+    const geoStores = await Store.aggregate([
+      {
+        $geoNear: {
+          near: { type: "Point", coordinates: [lng, lat] },
+          distanceField: "_distanceMeters",
+          maxDistance: 50000,
+          query: { status: "active", verified: true },
+          spherical: true
+        }
+      },
+      { $limit: 50 }
+    ]);
+    matchedStoreIds = geoStores.map((s: any) => s._id.toString());
+  }
 
   if (matchedStoreIds.length === 0) return { product: baseProductResponse, availability: [] };
 
@@ -607,6 +672,18 @@ export const getInventoryByUpc = async (req: Request) => {
 
   const finalAvailability = resultsToEnrich.map((inv: any, index: number) => {
     const gData = distanceData[index] || {};
+    const coords = extractCoords({ location: { geo: inv.location } });
+    let distanceText = gData.distanceText;
+    let durationText = gData.durationText;
+    let distMeters = gData.distanceValue;
+    let durationSec = gData.durationValue;
+
+    if (!distMeters && coords) {
+      distMeters = calculateHaversineDistance(lat, lng, coords.lat, coords.lng);
+      distanceText = distMeters < 1000 ? `${Math.round(distMeters)} m` : `${(distMeters / 1000).toFixed(1)} km`;
+      durationText = `${Math.ceil(distMeters / 500)} min`;
+    }
+
     return {
       ...inv,
       price: product.price,
@@ -615,14 +692,14 @@ export const getInventoryByUpc = async (req: Request) => {
       color: inv.storeMeta?.color || "#8B5CF6",
       rating: inv.rating?.avg ?? 0,
       reviews: inv.rating?.count ?? 0,
-      distance: gData.distanceText || "N/A",
-      time: gData.durationText || "N/A",
-      _distanceMeters: gData.distanceValue,
-      _durationSeconds: gData.durationValue,
+      distance: distanceText || "N/A",
+      time: durationText || "N/A",
+      _distanceMeters: distMeters,
+      _durationSeconds: durationSec,
     };
   });
 
-  finalAvailability.sort((a: any, b: any) => (a._durationSeconds || 9999999) - (b._durationSeconds || 9999999));
+  finalAvailability.sort((a: any, b: any) => (a._durationSeconds ?? a._distanceMeters ?? 9999999) - (b._durationSeconds ?? b._distanceMeters ?? 9999999));
 
   return {
     product: baseProductResponse,

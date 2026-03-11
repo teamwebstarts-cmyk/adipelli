@@ -1,4 +1,4 @@
-import { apiWithAuth, apiWithoutAuth } from "./utils";
+import { apiWithAuth, apiWithoutAuth } from "./apiConfig";
 import { IUser } from "@adipeli/shared-types/src/user";
 
 export class Session {

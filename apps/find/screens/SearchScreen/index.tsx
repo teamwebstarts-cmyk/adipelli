@@ -272,7 +272,10 @@ export default function SearchScreen() {
             return;
         }
         if (type === 'product' && targetId) {
-            navigation.navigate("product-availability", { productId: targetId });
+            navigation.navigate("product-availability", {
+              productId: targetId,
+              ...(location && { lat: location.lat, lng: location.lng })
+            });
             return;
         }
 
@@ -291,8 +294,11 @@ export default function SearchScreen() {
             type: 'product',
             targetId: product.id || product.productId
         });
-        // Navigate to Availability Screen first
-        navigation.navigate("product-availability", { productId: product.id || product.productId });
+        // Navigate to Availability Screen - pass location so it uses same coords as trending products
+        navigation.navigate("product-availability", {
+          productId: product.id || product.productId,
+          ...(location && { lat: location.lat, lng: location.lng })
+        });
     };
 
     const handleSelectStation = (station: StationSuggestion) => {

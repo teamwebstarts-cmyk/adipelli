@@ -32,6 +32,9 @@ export const Header: React.FC<HeaderProps> = ({
     <>
       <StatusBar barStyle="light-content" backgroundColor="#166534" />
       <View style={[styles.headerBg, { backgroundColor: '#166534' }]}>
+        <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+        <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+        <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
         <SafeAreaView edges={['top']} style={styles.safeArea}>
           <View style={styles.header}>
             <TouchableOpacity style={styles.backBtn} onPress={handleBackPress}>

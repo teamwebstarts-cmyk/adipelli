@@ -2,7 +2,7 @@
 
 import { User } from "./user";
 import { Auth } from "./auth";
-import { Session } from "./session";
+import { sessionService } from "./sessionService";
 import { Product } from "./product";
 import { Cart } from "./cart";
 import { Inventory } from "./inventory";
@@ -25,7 +25,6 @@ export { pushNotificationService } from "./pushNotification";
 // Define mount paths
 const userMountPath = "users";
 const authMountPath = "auth";
-const sessionMountPath = "session";
 const productMountPath = "products"
 const searchMountPath = "search"
 const inventoryMountPath = "inventories"; // <-- matches backend router prefix ('/inventory')
@@ -43,7 +42,7 @@ const adCampaignMountPath = "ad-campaigns";
 
 export const userService = new User(userMountPath);
 export const authService = new Auth(authMountPath);
-export const sessionService = new Session(sessionMountPath)
+export { sessionService }
 export const productService = new Product(productMountPath)
 export const searchService = new Search(searchMountPath)
 export const storeService = new Store(storeMountPath)

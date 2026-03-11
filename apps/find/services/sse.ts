@@ -1,4 +1,4 @@
-import { apiBaseUrl, session } from './utils';
+import { apiBaseUrl, getAuthToken } from "./apiConfig";
 
 export function makeSseApi(withAuth = true) {
     return async function* api(
@@ -80,20 +80,7 @@ export function makeSseApi(withAuth = true) {
         if (method === 'POST' || method === 'PATCH') {
             const headers: Record<string, string> = { 'Content-Type': 'application/json' };
             if (withAuth) {
-                const token = await session.token; // Access token property if it's a getter, or method?
-                // Step 132 made it a GETTER in utils.ts implementation: `get token() { ... }`
-                // Wait, await session.token? The getter is synchronous in Step 132!
-                // `get token() { ... return ... }`
-                // But in sessionManager (old), `getToken()` was async.
-                // The TYPE of session imported from utils?
-                // If it's the class from Step 132, token is a getter property (sync).
-                // `const token = session.token;` without await.
-                // But TypeScript might infer differently if interfaces clash.
-                // Safest to handle both?
-                // Or check if session.token is a Promise?
-                // The user code in Step 132: `get token() { return ...; }`. Sync.
-                // So `await session.token` maps to `await (string | null)`. `await "abc"` is valid (resolves to "abc").
-
+                const token = await getAuthToken();
                 if (!token) {
                     throw new Error('Your login session is no longer active; please log in again.');
                 }

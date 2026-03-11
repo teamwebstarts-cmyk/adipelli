@@ -1954,4 +1954,51 @@ export const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: '#F1F5F9',
   },
+
+  // --- GAS PRICE MODAL (dot-separated inputs, like cart-sync) ---
+  gasPriceInputWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    minWidth: 95,
+  },
+  gasPriceCurrency: {
+    fontSize: 13,
+    color: '#94A3B8',
+    marginRight: 2,
+  },
+  gasPriceInputInt: {
+    width: 34,
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0F172A',
+    paddingVertical: 0,
+    paddingHorizontal: 0,
+    textAlign: 'right',
+  },
+  gasPriceDecimal: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginHorizontal: 2,
+  },
+  gasPriceInputFrac: {
+    width: 26,
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0F172A',
+    paddingVertical: 0,
+    paddingHorizontal: 0,
+    textAlign: 'left',
+  },
+  gasPriceTrailingNine: {
+    fontSize: 11,
+    color: '#94A3B8',
+    marginLeft: 2,
+  },
 });

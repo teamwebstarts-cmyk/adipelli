@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Dimensions, ScrollView, Modal } from 'react-native';
+import React, { useState, useMemo, useRef } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Dimensions, ScrollView, Modal, Platform } from 'react-native';
 import Svg, {
   Path,
   Circle,
@@ -11,13 +11,14 @@ import Svg, {
   Text as SvgText,
 } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
-import { ShoppingCart, BarChart3 } from 'lucide-react-native';
+import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
+import { BarChart3 } from 'lucide-react-native';
 import { IPurchase } from '@adipeli/shared-types/src/purchase';
 
 const X_LABEL_MIN_WIDTH = 44;
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const CHART_WIDTH = Math.min(SCREEN_WIDTH - 72, 320);
+const CHART_WIDTH = SCREEN_WIDTH - 40;
 const CHART_HEIGHT = 200;
 const PAD_LEFT = 38;
 const PAD_RIGHT = 12;
@@ -30,7 +31,7 @@ const Y_TICKS = 4;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 type Period = 'week' | 'month' | 'year';
-type ChartPoint = { date: string; label: string; count: number };
+type ChartPoint = { date: string; label: string; count: number; startMs: number; endMs: number };
 
 function toDateKey(d: Date): string {
   const y = d.getUTCFullYear();
@@ -70,17 +71,14 @@ interface PurchaseHistoryChartProps {
 }
 
 const MONTH_NAMES_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const MONTH_NAMES_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-
-function daysInMonth(month: number, year: number) { return new Date(year, month, 0).getDate(); }
-
 function formatChartDate(date: Date) {
   return date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
 export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purchases }) => {
-  const now = new Date();
-  const currentYear = now.getFullYear();
+  // Stable "now" — created once on mount so it doesn't break useMemo deps every render
+  const nowRef = useRef(new Date());
+  const now = nowRef.current;
 
   // Default ranges per period
   const getDefaultRange = (p: Period): [Date, Date] => {
@@ -105,44 +103,52 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
   const [chartEnd, setChartEnd] = useState<Date>(() => getDefaultRange('week')[1]);
   const [datePickerVisible, setDatePickerVisible] = useState(false);
   const [pickingFor, setPickingFor] = useState<'start' | 'end'>('start');
-  const [pickerDay, setPickerDay] = useState(now.getDate());
-  const [pickerMonth, setPickerMonth] = useState(now.getMonth() + 1);
-  const [pickerYear, setPickerYear] = useState(currentYear);
+  const [iosPickerTempDate, setIosPickerTempDate] = useState<Date>(new Date());
+  const [selectedPointIdx, setSelectedPointIdx] = useState<number | null>(null);
+  const [containerWidth, setContainerWidth] = useState(0);
 
-  const availableYears = useMemo(() => {
-    const years = new Set<number>();
-    years.add(currentYear);
-    purchases.forEach(p => years.add(new Date(p.createdAt || 0).getFullYear()));
-    return Array.from(years).sort((a, b) => b - a);
-  }, [purchases, currentYear]);
+  // Dynamic chart dimensions based on actual container width
+  const chartWidth = containerWidth > 0 ? containerWidth : CHART_WIDTH;
+  const plotW = chartWidth - PAD_LEFT - PAD_RIGHT;
 
   const handleSetPeriod = (p: Period) => {
     setPeriod(p);
     const [s, e] = getDefaultRange(p);
     setChartStart(s);
     setChartEnd(e);
+    setSelectedPointIdx(null);
   };
 
   const openChartDatePicker = (which: 'start' | 'end') => {
-    const date = which === 'start' ? chartStart : chartEnd;
-    setPickerDay(date.getDate());
-    setPickerMonth(date.getMonth() + 1);
-    setPickerYear(date.getFullYear());
+    setIosPickerTempDate(which === 'start' ? chartStart : chartEnd);
     setPickingFor(which);
     setDatePickerVisible(true);
   };
 
-  const confirmChartDatePicker = () => {
-    const safeDay = Math.min(pickerDay, daysInMonth(pickerMonth, pickerYear));
+  const applyChartDate = (date: Date) => {
     if (pickingFor === 'start') {
-      const d = new Date(pickerYear, pickerMonth - 1, safeDay, 0, 0, 0, 0);
+      const d = new Date(date); d.setHours(0, 0, 0, 0);
       setChartStart(d);
-      if (d.getTime() > chartEnd.getTime()) setChartEnd(new Date(pickerYear, pickerMonth - 1, safeDay, 23, 59, 59, 999));
+      if (d.getTime() > chartEnd.getTime()) { const e = new Date(date); e.setHours(23, 59, 59, 999); setChartEnd(e); }
     } else {
-      const d = new Date(pickerYear, pickerMonth - 1, safeDay, 23, 59, 59, 999);
+      const d = new Date(date); d.setHours(23, 59, 59, 999);
       setChartEnd(d);
-      if (d.getTime() < chartStart.getTime()) setChartStart(new Date(pickerYear, pickerMonth - 1, safeDay, 0, 0, 0, 0));
+      if (d.getTime() < chartStart.getTime()) { const s = new Date(date); s.setHours(0, 0, 0, 0); setChartStart(s); }
     }
+  };
+
+  const onChartPickerChange = (event: DateTimePickerEvent, selected?: Date) => {
+    if (Platform.OS === 'android') {
+      setDatePickerVisible(false);
+      if (event.type === 'dismissed' || !selected) return;
+      applyChartDate(selected);
+    } else {
+      if (selected) setIosPickerTempDate(selected);
+    }
+  };
+
+  const confirmIosChartPicker = () => {
+    applyChartDate(iosPickerTempDate);
     setDatePickerVisible(false);
   };
 
@@ -163,7 +169,9 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
           return toDateKey(created) === key;
         }).length;
         const dayName = weekDayNames[d.getUTCDay()];
-        points.push({ date: key, label: i === 0 ? `${dayName} ${d.getUTCDate()}` : dayName, count });
+        const startMs = d.getTime();
+        const endMs = d.getTime() + DAY_MS - 1;
+        points.push({ date: key, label: i === 0 ? `${dayName} ${d.getUTCDate()}` : dayName, count, startMs, endMs });
       }
       return points;
     }
@@ -182,7 +190,7 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
           return t >= cur.getTime() && t <= dayEnd.getTime();
         }).length;
         const dayName = weekDayNames[cur.getDay()];
-        points.push({ date: key, label: `${dayName} ${cur.getDate()}`, count });
+        points.push({ date: key, label: `${dayName} ${cur.getDate()}`, count, startMs: cur.getTime(), endMs: dayEnd.getTime() });
         cur = new Date(cur.getTime() + DAY_MS);
         if (points.length > 62) break; // cap at 62 days
       }
@@ -207,23 +215,23 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
         return t >= rangeStart && t <= rangeEnd;
       }).length;
       const key = `${y}-${String(m + 1).padStart(2, '0')}`;
-      points.push({ date: key, label: MONTH_NAMES_SHORT[m], count });
+      points.push({ date: key, label: MONTH_NAMES_SHORT[m], count, startMs: rangeStart, endMs: rangeEnd });
       m++;
       if (m > 11) { m = 0; y++; }
     }
     return points;
-  }, [purchases, period, chartStart, chartEnd, now]);
+  }, [purchases, period, chartStart, chartEnd]);
 
   const maxCount = useMemo(() => Math.max(1, ...data.map((d) => d.count)), [data]);
   const yTicks = useMemo(() => getNiceTicks(maxCount, Y_TICKS), [maxCount]);
   const maxTick = yTicks[yTicks.length - 1];
 
   const scaleY = (c: number) => PAD_TOP + PLOT_H - (c / maxTick) * PLOT_H;
-  const scaleX = (i: number) => PAD_LEFT + (i / Math.max(1, data.length - 1)) * PLOT_W;
+  const scaleX = (i: number) => PAD_LEFT + (i / Math.max(1, data.length - 1)) * plotW;
 
   const points = useMemo(
     () => data.map((d, i) => ({ x: scaleX(i), y: scaleY(d.count) })),
-    [data, maxTick],
+    [data, maxTick, plotW],
   );
 
   const linePath = useMemo(() => smoothCurvePath(points), [points]);
@@ -238,24 +246,9 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
   const hasAnyData = totalInView > 0;
 
   const periodUnit = period === 'week' ? 'days' : period === 'month' ? 'days' : 'months';
-  const periodLabel =
-    period === 'week'
-      ? 'Last 7 days'
-      : `${formatChartDate(chartStart)} – ${formatChartDate(chartEnd)}`;
 
   return (
-    <View style={styles.wrapper}>
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={styles.headerIconWrap}>
-          <ShoppingCart size={15} color="#166534" />
-        </View>
-        <View>
-          <Text style={styles.sectionTitle}>Purchase History</Text>
-          <Text style={styles.periodLabel}>{periodLabel}</Text>
-        </View>
-      </View>
-
+    <View style={styles.wrapper} onLayout={(e) => setContainerWidth(e.nativeEvent.layout.width)}>
       {/* Period Tabs */}
       <View style={styles.tabs}>
         {(['week', 'month', 'year'] as const).map((p) => (
@@ -294,80 +287,36 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
         </View>
       )}
 
-      {/* Chart Date Picker Modal */}
-      <Modal visible={datePickerVisible} transparent animationType="fade">
-        <TouchableOpacity style={styles.pickerOverlay} activeOpacity={1} onPress={() => setDatePickerVisible(false)}>
-          <TouchableOpacity style={styles.pickerContent} activeOpacity={1} onPress={() => {}}>
-            <Text style={styles.pickerTitle}>
-              {pickingFor === 'start' ? 'Select Start Date' : 'Select End Date'}
-            </Text>
-            <View style={{ flexDirection: 'row', gap: 6, marginBottom: 16 }}>
-              {/* Day */}
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.pickerColLabel]}>DAY</Text>
-                <ScrollView style={styles.pickerScroll} showsVerticalScrollIndicator={false}>
-                  {Array.from({ length: daysInMonth(pickerMonth, pickerYear) }, (_, i) => i + 1).map(d => (
-                    <TouchableOpacity
-                      key={d}
-                      style={[styles.pickerOption, pickerDay === d && styles.pickerOptionActive]}
-                      onPress={() => setPickerDay(d)}
-                    >
-                      <Text style={[styles.pickerOptionText, pickerDay === d && styles.pickerOptionTextActive]}>
-                        {String(d).padStart(2, '0')}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              </View>
-              {/* Month */}
-              <View style={{ flex: 2 }}>
-                <Text style={[styles.pickerColLabel]}>MONTH</Text>
-                <ScrollView style={styles.pickerScroll} showsVerticalScrollIndicator={false}>
-                  {MONTH_NAMES_FULL.map((name, i) => (
-                    <TouchableOpacity
-                      key={i}
-                      style={[styles.pickerOption, pickerMonth === i + 1 && styles.pickerOptionActive]}
-                      onPress={() => {
-                        const nm = i + 1;
-                        setPickerMonth(nm);
-                        const max = daysInMonth(nm, pickerYear);
-                        if (pickerDay > max) setPickerDay(max);
-                      }}
-                    >
-                      <Text style={[styles.pickerOptionText, pickerMonth === i + 1 && styles.pickerOptionTextActive]}>{name}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              </View>
-              {/* Year */}
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.pickerColLabel]}>YEAR</Text>
-                <ScrollView style={styles.pickerScroll} showsVerticalScrollIndicator={false}>
-                  {availableYears.map(y => (
-                    <TouchableOpacity
-                      key={y}
-                      style={[styles.pickerOption, pickerYear === y && styles.pickerOptionActive]}
-                      onPress={() => {
-                        setPickerYear(y);
-                        const max = daysInMonth(pickerMonth, y);
-                        if (pickerDay > max) setPickerDay(max);
-                      }}
-                    >
-                      <Text style={[styles.pickerOptionText, pickerYear === y && styles.pickerOptionTextActive]}>{y}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              </View>
-            </View>
-            <TouchableOpacity
-              style={styles.pickerConfirmBtn}
-              onPress={confirmChartDatePicker}
-            >
-              <Text style={styles.pickerConfirmText}>Confirm</Text>
+      {/* Date Picker — Android: native dialog, iOS: modal with spinner */}
+      {datePickerVisible && Platform.OS === 'android' && (
+        <DateTimePicker
+          value={pickingFor === 'start' ? chartStart : chartEnd}
+          mode="date"
+          display="default"
+          onChange={onChartPickerChange}
+        />
+      )}
+      {datePickerVisible && Platform.OS === 'ios' && (
+        <Modal visible transparent animationType="fade">
+          <TouchableOpacity style={styles.pickerOverlay} activeOpacity={1} onPress={() => setDatePickerVisible(false)}>
+            <TouchableOpacity style={styles.pickerContent} activeOpacity={1} onPress={() => {}}>
+              <Text style={styles.pickerTitle}>
+                {pickingFor === 'start' ? 'Select Start Date' : 'Select End Date'}
+              </Text>
+              <DateTimePicker
+                value={iosPickerTempDate}
+                mode="date"
+                display="spinner"
+                onChange={onChartPickerChange}
+                style={{ width: '100%' }}
+              />
+              <TouchableOpacity style={styles.pickerConfirmBtn} onPress={confirmIosChartPicker}>
+                <Text style={styles.pickerConfirmText}>Confirm</Text>
+              </TouchableOpacity>
             </TouchableOpacity>
           </TouchableOpacity>
-        </TouchableOpacity>
-      </Modal>
+        </Modal>
+      )}
 
       {/* Empty state */}
       {!hasAnyData ? (
@@ -403,9 +352,66 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
             </View>
           </View>
 
+          {/* Stats card on point tap */}
+          {selectedPointIdx !== null && data[selectedPointIdx] && (() => {
+            const pt = data[selectedPointIdx];
+            const periodPurchases = purchases.filter((p) => {
+              const t = new Date(p.createdAt || 0).getTime();
+              return t >= pt.startMs && t <= pt.endMs;
+            });
+            const itemMap: Record<string, { name: string; sku: string; qty: number }> = {};
+            periodPurchases.forEach((purchase) => {
+              (purchase.items || []).forEach((item) => {
+                const key = item.snapshot?.sku || item.snapshot?.skuOrUPC || String(item.productId);
+                if (itemMap[key]) {
+                  itemMap[key].qty += item.qty;
+                } else {
+                  itemMap[key] = {
+                    name: item.snapshot?.name || 'Unknown Product',
+                    sku: item.snapshot?.sku || item.snapshot?.skuOrUPC || key,
+                    qty: item.qty,
+                  };
+                }
+              });
+            });
+            const items = Object.values(itemMap);
+            return (
+              <View style={styles.statsCard}>
+                <View style={styles.statsCardHeader}>
+                  <View>
+                    <Text style={styles.statsCardDate}>{pt.label}</Text>
+                    <Text style={styles.statsCardCount}>
+                      {pt.count} {pt.count === 1 ? 'purchase' : 'purchases'}
+                    </Text>
+                  </View>
+                  <TouchableOpacity onPress={() => setSelectedPointIdx(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                    <Ionicons name="close-circle" size={20} color="#9CA3AF" />
+                  </TouchableOpacity>
+                </View>
+                {items.length > 0 ? (
+                  <View style={styles.statsItemsList}>
+                    {items.map((item, idx) => (
+                      <View key={idx} style={[styles.statsItemRow, idx < items.length - 1 && styles.statsItemRowBorder]}>
+                        <View style={styles.statsItemLeft}>
+                          <Text style={styles.statsItemName} numberOfLines={1}>{item.name}</Text>
+                          <Text style={styles.statsItemSku}>{item.sku}</Text>
+                        </View>
+                        <View style={styles.statsItemQtyBadge}>
+                          <Text style={styles.statsItemQty}>×{item.qty}</Text>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                ) : (
+                  <Text style={styles.statsNoItems}>No item details available</Text>
+                )}
+              </View>
+            );
+          })()}
+
           {/* Chart */}
           <View style={styles.chartContainer}>
-            <Svg width={CHART_WIDTH} height={CHART_HEIGHT}>
+            <Svg width={chartWidth} height={CHART_HEIGHT}>
               <Defs>
                 <LinearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
                   <Stop offset="0" stopColor="#166534" stopOpacity="0.15" />
@@ -421,7 +427,7 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
                     <Line
                       x1={PAD_LEFT}
                       y1={y}
-                      x2={PAD_LEFT + PLOT_W}
+                      x2={PAD_LEFT + plotW}
                       y2={y}
                       stroke={tick === 0 ? '#D1D5DB' : '#F3F4F6'}
                       strokeWidth={tick === 0 ? 1.5 : 1}
@@ -455,29 +461,35 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
               />
 
               {/* Data points */}
-              {data.map((d, i) => (
-                <G key={`${d.date}-${i}`}>
-                  <Circle cx={points[i].x} cy={points[i].y} r={7} fill="#166534" opacity={0.12} />
-                  <Circle
-                    cx={points[i].x}
-                    cy={points[i].y}
-                    r={3.5}
-                    fill="#166534"
-                    stroke="#FFFFFF"
-                    strokeWidth={1.5}
-                  />
-                </G>
-              ))}
+              {data.map((d, i) => {
+                const isSelected = selectedPointIdx === i;
+                return (
+                  <G key={`${d.date}-${i}`} onPress={() => setSelectedPointIdx(isSelected ? null : i)}>
+                    <Circle cx={points[i].x} cy={points[i].y} r={isSelected ? 18 : 7} fill="#166534" opacity={isSelected ? 0.18 : 0.12} />
+                    {isSelected && (
+                      <Circle cx={points[i].x} cy={points[i].y} r={9} fill="#166534" opacity={0.25} />
+                    )}
+                    <Circle
+                      cx={points[i].x}
+                      cy={points[i].y}
+                      r={isSelected ? 5 : 3.5}
+                      fill={isSelected ? '#0D4429' : '#166534'}
+                      stroke="#FFFFFF"
+                      strokeWidth={isSelected ? 2 : 1.5}
+                    />
+                  </G>
+                );
+              })}
             </Svg>
 
             {/* X-axis labels */}
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              style={styles.xLabelsScroll}
+              style={[styles.xLabelsScroll, { maxWidth: chartWidth }]}
               contentContainerStyle={[
                 styles.xLabelsScrollContent,
-                { width: Math.max(CHART_WIDTH, PAD_LEFT + data.length * X_LABEL_MIN_WIDTH + PAD_RIGHT) },
+                { width: Math.max(chartWidth, PAD_LEFT + data.length * X_LABEL_MIN_WIDTH + PAD_RIGHT) },
               ]}
             >
               {data.map((d, i) => (
@@ -500,33 +512,6 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
 const styles = StyleSheet.create({
   wrapper: {
     marginTop: 4,
-  },
-
-  // Header
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 14,
-  },
-  headerIconWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    backgroundColor: '#D1FAE5',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#111827',
-  },
-  periodLabel: {
-    fontSize: 11,
-    color: '#9CA3AF',
-    fontWeight: '500',
-    marginTop: 1,
   },
 
   // Tabs
@@ -604,7 +589,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 
-  // Picker modal
+  // Picker modal (iOS)
   pickerOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',
@@ -615,57 +600,101 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderRadius: 20,
     padding: 16,
-    maxHeight: '75%',
   },
   pickerTitle: {
     fontSize: 16,
     fontWeight: '700',
     color: '#1F2937',
-    marginBottom: 12,
+    marginBottom: 4,
     textAlign: 'center',
-  },
-  pickerColLabel: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: '#9CA3AF',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-    textAlign: 'center',
-    marginBottom: 6,
-  },
-  pickerScroll: {
-    maxHeight: 200,
-  },
-  pickerOption: {
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    borderRadius: 10,
-    marginBottom: 2,
-    alignItems: 'center',
-  },
-  pickerOptionActive: {
-    backgroundColor: '#dcfce7',
-  },
-  pickerOptionText: {
-    fontSize: 13,
-    fontWeight: '500',
-    color: '#1F2937',
-    textAlign: 'center',
-  },
-  pickerOptionTextActive: {
-    fontWeight: '700',
-    color: '#166534',
   },
   pickerConfirmBtn: {
     backgroundColor: '#166534',
     borderRadius: 12,
     paddingVertical: 14,
     alignItems: 'center',
+    marginTop: 8,
   },
   pickerConfirmText: {
     color: '#FFFFFF',
     fontWeight: '700',
     fontSize: 15,
+  },
+
+  // Stats card
+  statsCard: {
+    backgroundColor: '#F0FDF4',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    padding: 14,
+    marginBottom: 12,
+  },
+  statsCardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 10,
+  },
+  statsCardDate: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#166534',
+  },
+  statsCardCount: {
+    fontSize: 12,
+    color: '#059669',
+    fontWeight: '500',
+    marginTop: 2,
+  },
+  statsItemsList: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#D1FAE5',
+    overflow: 'hidden',
+  },
+  statsItemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+  },
+  statsItemRowBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: '#F0FDF4',
+  },
+  statsItemLeft: {
+    flex: 1,
+    marginRight: 8,
+  },
+  statsItemName: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#1F2937',
+  },
+  statsItemSku: {
+    fontSize: 10,
+    color: '#9CA3AF',
+    fontWeight: '500',
+    marginTop: 1,
+  },
+  statsItemQtyBadge: {
+    backgroundColor: '#D1FAE5',
+    borderRadius: 8,
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+  },
+  statsItemQty: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#166534',
+  },
+  statsNoItems: {
+    fontSize: 12,
+    color: '#9CA3AF',
+    textAlign: 'center',
+    paddingVertical: 8,
   },
 
   // Summary
@@ -707,7 +736,6 @@ const styles = StyleSheet.create({
   },
   xLabelsScroll: {
     marginTop: 2,
-    maxWidth: CHART_WIDTH,
   },
   xLabelsScrollContent: {
     flexDirection: 'row',

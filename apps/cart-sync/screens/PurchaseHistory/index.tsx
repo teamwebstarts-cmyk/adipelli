@@ -14,7 +14,9 @@ import {
   Alert,
   Dimensions,
   Image,
+  Platform,
 } from 'react-native';
+import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
@@ -82,9 +84,7 @@ export default function PurchaseHistory() {
   });
   const [exportDatePickerVisible, setExportDatePickerVisible] = useState(false);
   const [exportPickingFor, setExportPickingFor] = useState<'start' | 'end'>('start');
-  const [pickerDay, setPickerDay] = useState(now.getDate());
-  const [pickerMonth, setPickerMonth] = useState(now.getMonth() + 1);
-  const [pickerYear, setPickerYear] = useState(now.getFullYear());
+  const [iosPickerTempDate, setIosPickerTempDate] = useState<Date>(new Date());
   const [purchases, setPurchases] = useState<IPurchase[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -311,19 +311,6 @@ export default function PurchaseHistory() {
     }
   }, [store?.name, feedback]);
 
-  const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  const availableYears = React.useMemo(() => {
-    const years = new Set<number>();
-    years.add(now.getFullYear());
-    purchases.forEach(p => {
-      const y = new Date(p.createdAt || 0).getFullYear();
-      years.add(y);
-    });
-    return Array.from(years).sort((a, b) => b - a);
-  }, [purchases]);
-
-  const daysInPickerMonth = (month: number, year: number) => new Date(year, month, 0).getDate();
-
   const purchasesByRange = React.useMemo(() => {
     const start = exportStartDate.getTime();
     const end = exportEndDate.getTime();
@@ -334,29 +321,42 @@ export default function PurchaseHistory() {
   }, [purchases, exportStartDate, exportEndDate]);
 
   const openExportDatePicker = (which: 'start' | 'end') => {
-    const date = which === 'start' ? exportStartDate : exportEndDate;
-    setPickerDay(date.getDate());
-    setPickerMonth(date.getMonth() + 1);
-    setPickerYear(date.getFullYear());
+    setIosPickerTempDate(which === 'start' ? exportStartDate : exportEndDate);
     setExportPickingFor(which);
     setExportDatePickerVisible(true);
   };
 
-  const confirmExportDatePicker = () => {
-    const safeDay = Math.min(pickerDay, daysInPickerMonth(pickerMonth, pickerYear));
+  const onDatePickerChange = (event: DateTimePickerEvent, selected?: Date) => {
+    if (Platform.OS === 'android') {
+      setExportDatePickerVisible(false);
+      if (event.type === 'dismissed' || !selected) return;
+      applyPickedDate(selected);
+    } else {
+      // iOS: track temp value, confirm on button press
+      if (selected) setIosPickerTempDate(selected);
+    }
+  };
+
+  const applyPickedDate = (date: Date) => {
     if (exportPickingFor === 'start') {
-      const d = new Date(pickerYear, pickerMonth - 1, safeDay, 0, 0, 0, 0);
+      const d = new Date(date); d.setHours(0, 0, 0, 0);
       setExportStartDate(d);
       if (d.getTime() > exportEndDate.getTime()) {
-        setExportEndDate(new Date(pickerYear, pickerMonth - 1, safeDay, 23, 59, 59, 999));
+        const e = new Date(date); e.setHours(23, 59, 59, 999);
+        setExportEndDate(e);
       }
     } else {
-      const d = new Date(pickerYear, pickerMonth - 1, safeDay, 23, 59, 59, 999);
+      const d = new Date(date); d.setHours(23, 59, 59, 999);
       setExportEndDate(d);
       if (d.getTime() < exportStartDate.getTime()) {
-        setExportStartDate(new Date(pickerYear, pickerMonth - 1, safeDay, 0, 0, 0, 0));
+        const s = new Date(date); s.setHours(0, 0, 0, 0);
+        setExportStartDate(s);
       }
     }
+  };
+
+  const confirmIosPicker = () => {
+    applyPickedDate(iosPickerTempDate);
     setExportDatePickerVisible(false);
   };
 
@@ -1081,80 +1081,39 @@ export default function PurchaseHistory() {
         </View>
       </Modal>
 
-      {/* Date Range Picker Modal */}
-      <Modal visible={exportDatePickerVisible} transparent animationType="fade">
-        <TouchableOpacity style={styles.pickerOverlay} activeOpacity={1} onPress={() => setExportDatePickerVisible(false)}>
-          <TouchableOpacity style={styles.pickerContent} activeOpacity={1} onPress={() => {}}>
-            <Text style={styles.pickerTitle}>
-              {exportPickingFor === 'start' ? 'Select Start Date' : 'Select End Date'}
-            </Text>
-            <View style={{ flexDirection: 'row', gap: 6, marginBottom: 16 }}>
-              {/* Day column */}
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.downloadDropdownLabel, { textAlign: 'center', marginBottom: 6 }]}>DAY</Text>
-                <ScrollView style={styles.pickerScroll} showsVerticalScrollIndicator={false}>
-                  {Array.from({ length: daysInPickerMonth(pickerMonth, pickerYear) }, (_, i) => i + 1).map(d => (
-                    <TouchableOpacity
-                      key={d}
-                      style={[styles.pickerOption, pickerDay === d && styles.pickerOptionActive]}
-                      onPress={() => setPickerDay(d)}
-                    >
-                      <Text style={[styles.pickerOptionText, pickerDay === d && styles.pickerOptionTextActive]}>
-                        {String(d).padStart(2, '0')}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              </View>
-              {/* Month column */}
-              <View style={{ flex: 2 }}>
-                <Text style={[styles.downloadDropdownLabel, { textAlign: 'center', marginBottom: 6 }]}>MONTH</Text>
-                <ScrollView style={styles.pickerScroll} showsVerticalScrollIndicator={false}>
-                  {MONTH_NAMES.map((name, i) => (
-                    <TouchableOpacity
-                      key={i}
-                      style={[styles.pickerOption, pickerMonth === i + 1 && styles.pickerOptionActive]}
-                      onPress={() => {
-                        const newMonth = i + 1;
-                        setPickerMonth(newMonth);
-                        const maxDay = daysInPickerMonth(newMonth, pickerYear);
-                        if (pickerDay > maxDay) setPickerDay(maxDay);
-                      }}
-                    >
-                      <Text style={[styles.pickerOptionText, pickerMonth === i + 1 && styles.pickerOptionTextActive]}>{name}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              </View>
-              {/* Year column */}
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.downloadDropdownLabel, { textAlign: 'center', marginBottom: 6 }]}>YEAR</Text>
-                <ScrollView style={styles.pickerScroll} showsVerticalScrollIndicator={false}>
-                  {availableYears.map(y => (
-                    <TouchableOpacity
-                      key={y}
-                      style={[styles.pickerOption, pickerYear === y && styles.pickerOptionActive]}
-                      onPress={() => {
-                        setPickerYear(y);
-                        const maxDay = daysInPickerMonth(pickerMonth, y);
-                        if (pickerDay > maxDay) setPickerDay(maxDay);
-                      }}
-                    >
-                      <Text style={[styles.pickerOptionText, pickerYear === y && styles.pickerOptionTextActive]}>{y}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              </View>
-            </View>
-            <TouchableOpacity
-              style={{ backgroundColor: '#166534', borderRadius: 12, paddingVertical: 14, alignItems: 'center' }}
-              onPress={confirmExportDatePicker}
-            >
-              <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 15 }}>Confirm</Text>
+      {/* Date Picker — Android shows natively, iOS shows in a modal */}
+      {exportDatePickerVisible && Platform.OS === 'android' && (
+        <DateTimePicker
+          value={exportPickingFor === 'start' ? exportStartDate : exportEndDate}
+          mode="date"
+          display="default"
+          onChange={onDatePickerChange}
+        />
+      )}
+      {exportDatePickerVisible && Platform.OS === 'ios' && (
+        <Modal visible transparent animationType="fade">
+          <TouchableOpacity style={styles.pickerOverlay} activeOpacity={1} onPress={() => setExportDatePickerVisible(false)}>
+            <TouchableOpacity style={styles.pickerContent} activeOpacity={1} onPress={() => {}}>
+              <Text style={styles.pickerTitle}>
+                {exportPickingFor === 'start' ? 'Select Start Date' : 'Select End Date'}
+              </Text>
+              <DateTimePicker
+                value={iosPickerTempDate}
+                mode="date"
+                display="spinner"
+                onChange={onDatePickerChange}
+                style={{ width: '100%' }}
+              />
+              <TouchableOpacity
+                style={{ backgroundColor: '#166534', borderRadius: 12, paddingVertical: 14, alignItems: 'center', marginTop: 8 }}
+                onPress={confirmIosPicker}
+              >
+                <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 15 }}>Confirm</Text>
+              </TouchableOpacity>
             </TouchableOpacity>
           </TouchableOpacity>
-        </TouchableOpacity>
-      </Modal>
+        </Modal>
+      )}
 
       {/* Product Details Modal */}
       <Modal
@@ -1733,30 +1692,6 @@ const styles = StyleSheet.create({
     color: '#1F2937',
     marginBottom: 12,
     textAlign: 'center',
-  },
-  pickerScroll: {
-    maxHeight: 320,
-  },
-  pickerOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    marginBottom: 4,
-  },
-  pickerOptionActive: {
-    backgroundColor: '#dcfce7',
-  },
-  pickerOptionText: {
-    fontSize: f.body,
-    fontWeight: '500',
-    color: '#1F2937',
-  },
-  pickerOptionTextActive: {
-    fontWeight: '700',
-    color: '#166534',
   },
   listHeader: {
     flexDirection: 'row',

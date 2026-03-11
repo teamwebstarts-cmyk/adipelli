@@ -325,6 +325,16 @@ export const styles = StyleSheet.create({
     paddingTop: isSmallScreen ? 8 : 12,
     paddingHorizontal: getResponsivePadding(),
   },
+  scrollContentContainerShoppingMode: {
+    paddingBottom: isSmallScreen ? 90 : 110,
+    paddingTop: isSmallScreen ? 8 : 12,
+    paddingHorizontal: isSmallScreen ? 8 : 10,
+  },
+  scrollContentContainerCheckout: {
+    paddingBottom: isSmallScreen ? 90 : 110,
+    paddingTop: isSmallScreen ? 8 : 12,
+    paddingHorizontal: isSmallScreen ? 8 : 10,
+  },
 
   // Section Styles (Consistent with Inventory)
   section: {
@@ -1287,7 +1297,7 @@ export const styles = StyleSheet.create({
     backgroundColor: '#FFF',
     borderRadius: isSmallScreen ? 12 : 14,
     padding: isSmallScreen ? 10 : 12,
-    marginHorizontal: isSmallScreen ? 14 : 18,
+    marginHorizontal: isSmallScreen ? 6 : 8,
     marginBottom: isSmallScreen ? 8 : 10,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
@@ -1522,7 +1532,7 @@ export const styles = StyleSheet.create({
   // Checkout Summary
   summaryCardsContainer: {
     flexDirection: 'row',
-    paddingHorizontal: isSmallScreen ? 16 : 20,
+    paddingHorizontal: isSmallScreen ? 8 : 10,
     paddingTop: isSmallScreen ? 14 : 18,
     gap: isSmallScreen ? 8 : 12,
     marginBottom: isSmallScreen ? 20 : 26,
@@ -1566,7 +1576,7 @@ export const styles = StyleSheet.create({
 
   // Checkout Section
   checkoutSection: {
-    paddingHorizontal: isSmallScreen ? 16 : 20,
+    paddingHorizontal: isSmallScreen ? 8 : 10,
     marginBottom: isSmallScreen ? 20 : 26,
   },
   checkoutSectionHeader: {
@@ -1669,7 +1679,7 @@ export const styles = StyleSheet.create({
   // Action Buttons
   actionButtonsContainer: {
     flexDirection: 'row',
-    paddingHorizontal: isSmallScreen ? 16 : 20,
+    paddingHorizontal: isSmallScreen ? 8 : 10,
     paddingVertical: isSmallScreen ? 18 : 22,
     gap: isSmallScreen ? 8 : 12,
     backgroundColor: '#FFF',

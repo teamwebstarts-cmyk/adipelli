@@ -39,7 +39,8 @@
           "color": "#166534",
           "mode": "production"
         }
-      ]
+      ],
+      "@react-native-community/datetimepicker"
     ],
     "extra": {
       "googleMapsApiKey": "AIzaSyBz4gCOQXBA5bW8sgR9HTNJ2Og6TqhRuKw",

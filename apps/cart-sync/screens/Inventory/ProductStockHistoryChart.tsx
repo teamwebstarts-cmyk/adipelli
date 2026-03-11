@@ -6,7 +6,8 @@ import {
   StyleSheet,
   Dimensions,
   ActivityIndicator,
-  ScrollView,
+  Modal,
+  Platform,
 } from 'react-native';
 import Svg, {
   Path,
@@ -18,14 +19,15 @@ import Svg, {
   G,
   Text as SvgText,
 } from 'react-native-svg';
-import { ChevronDown, TrendingUp, AlertCircle, BarChart3 } from 'lucide-react-native';
+import { Ionicons } from '@expo/vector-icons';
+import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
+import { TrendingUp, AlertCircle, BarChart3 } from 'lucide-react-native';
 import { inventoryService } from '../../services';
 
-const MIN_YEAR = 2026;
-const X_LABEL_MIN_WIDTH = 44;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const CHART_WIDTH = Math.min(SCREEN_WIDTH - 72, 320);
+const CHART_WIDTH = SCREEN_WIDTH - 40;
 const CHART_HEIGHT = 200;
 const PAD_LEFT = 38;
 const PAD_RIGHT = 12;
@@ -35,12 +37,16 @@ const PLOT_W = CHART_WIDTH - PAD_LEFT - PAD_RIGHT;
 const PLOT_H = CHART_HEIGHT - PAD_TOP - PAD_BOTTOM;
 const Y_TICKS = 4;
 
-const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
 const STATUS_COLORS = {
   in_stock: '#10B981',
   low_stock: '#F59E0B',
   out_of_stock: '#EF4444',
+};
+
+const STATUS_LABELS: Record<string, string> = {
+  in_stock: 'In Stock',
+  low_stock: 'Low Stock',
+  out_of_stock: 'Out of Stock',
 };
 
 type Period = 'week' | 'month' | 'year';
@@ -51,7 +57,6 @@ interface ProductStockHistoryChartProps {
   productId: string;
 }
 
-// Smooth bezier curve through points (cubic S-curve per segment)
 const smoothCurvePath = (pts: { x: number; y: number }[]): string => {
   if (pts.length === 0) return '';
   if (pts.length === 1) return `M ${pts[0].x},${pts[0].y}`;
@@ -71,62 +76,253 @@ const getNiceTicks = (maxVal: number, count: number): number[] => {
   return Array.from({ length: count + 1 }, (_, i) => i * step);
 };
 
+/** Parse point date to timestamp for x-axis positioning. Handles week: "YYYY-MM-DD", month: "1-7"/"8-14" or "YYYY-MM-DD", year: "YYYY-MM". */
+const getPointTimestamp = (d: HistoryPoint, chartStart: Date, period: Period): number => {
+  const dateStr = d.date;
+  if (period === 'week') {
+    return new Date(dateStr).getTime();
+  }
+  if (period === 'month') {
+    const parts = dateStr.split('-').map(Number);
+    if (parts.length >= 3 && parts[0] > 2000) {
+      return new Date(dateStr).getTime();
+    }
+    const startDay = parts[0];
+    const endDay = parts[1] ?? startDay;
+    const midDay = Math.floor((startDay + endDay) / 2);
+    return new Date(chartStart.getFullYear(), chartStart.getMonth(), midDay, 12, 0, 0, 0).getTime();
+  }
+  const [y, m] = dateStr.split('-').map(Number);
+  return new Date(y, m - 1, 15, 12, 0, 0, 0).getTime();
+};
+
+/** Check if point's date range overlaps with chart range. Uses overlap for month/year so partial months are included. */
+const pointOverlapsRange = (
+  d: HistoryPoint,
+  chartStart: Date,
+  chartEnd: Date,
+  period: Period
+): boolean => {
+  const startTs = chartStart.getTime();
+  const endTs = chartEnd.getTime();
+  if (period === 'week') {
+    const t = new Date(d.date).getTime();
+    return !isNaN(t) && t >= startTs && t <= endTs;
+  }
+  if (period === 'month') {
+    const parts = d.date.split('-').map(Number);
+    if (parts.length >= 3 && parts[0] > 2000) {
+      const midDate = new Date(d.date);
+      const midDay = midDate.getDate();
+      const bucketStartDay = Math.floor((midDay - 1) / 7) * 7 + 1;
+      const bucketEndDay = Math.min(bucketStartDay + 6, new Date(midDate.getFullYear(), midDate.getMonth() + 1, 0).getDate());
+      const bucketStart = new Date(midDate.getFullYear(), midDate.getMonth(), bucketStartDay, 0, 0, 0, 0).getTime();
+      const bucketEnd = new Date(midDate.getFullYear(), midDate.getMonth(), bucketEndDay, 23, 59, 59, 999).getTime();
+      return bucketStart <= endTs && bucketEnd >= startTs;
+    }
+    const startDay = parts[0];
+    const endDay = parts[1] ?? startDay;
+    const y = chartStart.getFullYear();
+    const m = chartStart.getMonth();
+    const bucketStart = new Date(y, m, startDay, 0, 0, 0, 0).getTime();
+    const bucketEnd = new Date(y, m, endDay, 23, 59, 59, 999).getTime();
+    return bucketStart <= endTs && bucketEnd >= startTs;
+  }
+  const [y, monthNum] = d.date.split('-').map(Number);
+  const monthStart = new Date(y, monthNum - 1, 1, 0, 0, 0, 0).getTime();
+  const monthEnd = new Date(y, monthNum, 0, 23, 59, 59, 999).getTime();
+  return monthStart <= endTs && monthEnd >= startTs;
+};
+
+function formatPickerDate(date: Date): string {
+  return date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
 export const ProductStockHistoryChart: React.FC<ProductStockHistoryChartProps> = ({
   inventoryId,
   productId,
 }) => {
   const now = new Date();
-  const currentYear = now.getFullYear();
-  const defaultYear = currentYear >= MIN_YEAR ? currentYear : MIN_YEAR;
+
+  const getDefaultRange = (p: Period): [Date, Date] => {
+    if (p === 'week') {
+      const end = new Date(now); end.setHours(23, 59, 59, 999);
+      const start = new Date(now.getTime() - 6 * DAY_MS); start.setHours(0, 0, 0, 0);
+      return [start, end];
+    }
+    if (p === 'month') {
+      const start = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+      const end = new Date(now); end.setHours(23, 59, 59, 999);
+      return [start, end];
+    }
+    // year
+    const start = new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0);
+    const end = new Date(now); end.setHours(23, 59, 59, 999);
+    return [start, end];
+  };
 
   const [period, setPeriod] = useState<Period>('week');
-  const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1);
-  const [selectedYear, setSelectedYear] = useState(defaultYear);
+  const [chartStart, setChartStart] = useState<Date>(() => getDefaultRange('week')[0]);
+  const [chartEnd, setChartEnd] = useState<Date>(() => getDefaultRange('week')[1]);
+  const [datePickerVisible, setDatePickerVisible] = useState(false);
+  const [pickingFor, setPickingFor] = useState<'start' | 'end'>('start');
+  const [iosPickerTempDate, setIosPickerTempDate] = useState<Date>(new Date());
+  const [selectedPointIdx, setSelectedPointIdx] = useState<number | null>(null);
+  const [containerWidth, setContainerWidth] = useState(0);
+
   const [data, setData] = useState<HistoryPoint[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [monthDropdownOpen, setMonthDropdownOpen] = useState(false);
-  const [yearDropdownOpen, setYearDropdownOpen] = useState(false);
+
+  // Dynamic chart dimensions based on actual container width
+  const chartWidth = containerWidth > 0 ? containerWidth : CHART_WIDTH;
+  const plotW = chartWidth - PAD_LEFT - PAD_RIGHT;
+
+  const handleSetPeriod = (p: Period) => {
+    setPeriod(p);
+    const [s, e] = getDefaultRange(p);
+    setChartStart(s);
+    setChartEnd(e);
+    setSelectedPointIdx(null);
+  };
+
+  const openDatePicker = (which: 'start' | 'end') => {
+    setIosPickerTempDate(which === 'start' ? chartStart : chartEnd);
+    setPickingFor(which);
+    setDatePickerVisible(true);
+  };
+
+  const applyDate = (date: Date) => {
+    if (pickingFor === 'start') {
+      const d = new Date(date); d.setHours(0, 0, 0, 0);
+      setChartStart(d);
+      if (d.getTime() > chartEnd.getTime()) { const e = new Date(date); e.setHours(23, 59, 59, 999); setChartEnd(e); }
+    } else {
+      const d = new Date(date); d.setHours(23, 59, 59, 999);
+      setChartEnd(d);
+      if (d.getTime() < chartStart.getTime()) { const s = new Date(date); s.setHours(0, 0, 0, 0); setChartStart(s); }
+    }
+    setSelectedPointIdx(null);
+  };
+
+  const onPickerChange = (event: DateTimePickerEvent, selected?: Date) => {
+    if (Platform.OS === 'android') {
+      setDatePickerVisible(false);
+      if (event.type === 'dismissed' || !selected) return;
+      applyDate(selected);
+    } else {
+      if (selected) setIosPickerTempDate(selected);
+    }
+  };
+
+  const confirmIosPicker = () => {
+    applyDate(iosPickerTempDate);
+    setDatePickerVisible(false);
+  };
 
   const fetchHistory = useCallback(async () => {
     if (!inventoryId || !productId) return;
     setLoading(true);
     setError(null);
     try {
-      const params: { period: Period; month?: number; year?: number } = { period };
-      if (period === 'month' || period === 'year') {
-        params.year = selectedYear;
-        if (period === 'month') params.month = selectedMonth;
+      if (period === 'month') {
+        const startMonth = chartStart.getMonth() + 1;
+        const startYear = chartStart.getFullYear();
+        const endMonth = chartEnd.getMonth() + 1;
+        const endYear = chartEnd.getFullYear();
+        const monthsToFetch: { month: number; year: number }[] = [];
+        let y = startYear;
+        let m = startMonth;
+        while (y < endYear || (y === endYear && m <= endMonth)) {
+          monthsToFetch.push({ month: m, year: y });
+          m++;
+          if (m > 12) {
+            m = 1;
+            y++;
+          }
+        }
+        const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const allPoints: HistoryPoint[] = [];
+        for (const { month, year } of monthsToFetch) {
+          const result = await inventoryService.getProductHistory(inventoryId, productId, {
+            period: 'month',
+            month,
+            year,
+          });
+          const pts = Array.isArray(result) ? result : [];
+          for (const p of pts) {
+            const parts = p.date.split('-').map(Number);
+            const startDay = parts[0];
+            const endDay = parts[1] ?? startDay;
+            const midDay = Math.floor((startDay + endDay) / 2);
+            const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(midDay).padStart(2, '0')}`;
+            const label = monthsToFetch.length > 1 ? `${monthNames[month - 1]} ${p.label}` : p.label;
+            allPoints.push({ ...p, date: dateStr, label });
+          }
+        }
+        setData(allPoints);
+      } else if (period === 'year') {
+        const startYear = chartStart.getFullYear();
+        const endYear = chartEnd.getFullYear();
+        const allPoints: HistoryPoint[] = [];
+        const needsYearInLabel = endYear > startYear;
+        for (let y = startYear; y <= endYear; y++) {
+          const result = await inventoryService.getProductHistory(inventoryId, productId, {
+            period: 'year',
+            year: y,
+          });
+          const pts = Array.isArray(result) ? result : [];
+          for (const p of pts) {
+            const label = needsYearInLabel ? `${p.label} ${y}` : p.label;
+            allPoints.push({ ...p, label });
+          }
+        }
+        setData(allPoints);
+      } else {
+        const result = await inventoryService.getProductHistory(inventoryId, productId, { period: 'week' });
+        setData(Array.isArray(result) ? result : []);
       }
-      const result = await inventoryService.getProductHistory(inventoryId, productId, params);
-      setData(Array.isArray(result) ? result : []);
     } catch (e: any) {
       setError(e?.message || 'Failed to load history');
       setData([]);
     } finally {
       setLoading(false);
     }
-  }, [inventoryId, productId, period, selectedMonth, selectedYear]);
+  }, [inventoryId, productId, period, chartStart, chartEnd]);
 
   useEffect(() => {
     fetchHistory();
   }, [fetchHistory]);
 
-  const years = useMemo(() => {
-    const end = Math.max(currentYear, MIN_YEAR);
-    return Array.from({ length: end - MIN_YEAR + 1 }, (_, i) => MIN_YEAR + i);
-  }, [currentYear]);
+  // Client-side filter by selected date range (month/year tabs only)
+  const filteredData = useMemo((): HistoryPoint[] => {
+    if (period === 'week') return data;
+    return data
+      .filter((d) => pointOverlapsRange(d, chartStart, chartEnd, period))
+      .sort((a, b) => getPointTimestamp(a, chartStart, period) - getPointTimestamp(b, chartStart, period));
+  }, [data, period, chartStart, chartEnd]);
 
-  const maxQty = useMemo(() => Math.max(1, ...data.map((d) => d.quantity)), [data]);
+  const maxQty = useMemo(() => Math.max(1, ...filteredData.map((d) => d.quantity)), [filteredData]);
   const yTicks = useMemo(() => getNiceTicks(maxQty, Y_TICKS), [maxQty]);
   const maxTick = yTicks[yTicks.length - 1];
 
+  const rangeMs = useMemo(() => {
+    const startMs = chartStart.getTime();
+    const endMs = chartEnd.getTime();
+    return { startMs, endMs, spanMs: Math.max(1, endMs - startMs) };
+  }, [chartStart, chartEnd]);
+
   const scaleY = (q: number) => PAD_TOP + PLOT_H - (q / maxTick) * PLOT_H;
-  const scaleX = (i: number) => PAD_LEFT + (i / Math.max(1, data.length - 1)) * PLOT_W;
+  const scaleXFromTimestamp = (ts: number) =>
+    PAD_LEFT + Math.max(0, Math.min(1, (ts - rangeMs.startMs) / rangeMs.spanMs)) * plotW;
 
   const points = useMemo(
-    () => data.map((d, i) => ({ x: scaleX(i), y: scaleY(d.quantity) })),
-    [data, maxTick],
+    () =>
+      filteredData.map((d) => {
+        const ts = getPointTimestamp(d, chartStart, period);
+        return { x: scaleXFromTimestamp(ts), y: scaleY(d.quantity) };
+      }),
+    [filteredData, maxTick, plotW, chartStart, period, rangeMs],
   );
 
   const linePath = useMemo(() => smoothCurvePath(points), [points]);
@@ -139,32 +335,22 @@ export const ProductStockHistoryChart: React.FC<ProductStockHistoryChartProps> =
 
   const statusCounts = useMemo(() => {
     const counts = { in_stock: 0, low_stock: 0, out_of_stock: 0 };
-    data.forEach((d) => {
+    filteredData.forEach((d) => {
       if (d.status === 'in_stock') counts.in_stock++;
       else if (d.status === 'low_stock') counts.low_stock++;
       else counts.out_of_stock++;
     });
     return counts;
-  }, [data]);
-
-  const periodLabel =
-    period === 'week'
-      ? 'Last 7 days'
-      : period === 'month'
-      ? `${MONTH_NAMES[selectedMonth - 1]} ${selectedYear}`
-      : `Year ${selectedYear}`;
+  }, [filteredData]);
 
   return (
-    <View style={styles.wrapper}>
+    <View style={styles.wrapper} onLayout={(e) => setContainerWidth(e.nativeEvent.layout.width)}>
       {/* Header */}
       <View style={styles.header}>
         <View style={styles.headerIconWrap}>
           <TrendingUp size={15} color="#166534" />
         </View>
-        <View>
-          <Text style={styles.sectionTitle}>Stock History</Text>
-          <Text style={styles.periodLabel}>{periodLabel}</Text>
-        </View>
+        <Text style={styles.sectionTitle}>Stock History</Text>
       </View>
 
       {/* Period Tabs */}
@@ -173,113 +359,67 @@ export const ProductStockHistoryChart: React.FC<ProductStockHistoryChartProps> =
           <TouchableOpacity
             key={p}
             style={[styles.tab, period === p && styles.tabActive]}
-            onPress={() => setPeriod(p)}
+            onPress={() => handleSetPeriod(p)}
           >
             <Text style={[styles.tabText, period === p && styles.tabTextActive]}>
-              {p.charAt(0).toUpperCase() + p.slice(1)}
+              {p === 'week' ? 'Past 7 days' : p.charAt(0).toUpperCase() + p.slice(1)}
             </Text>
           </TouchableOpacity>
         ))}
       </View>
 
-      {/* Date Filters */}
+      {/* Date Range Picker (month / year tabs) */}
       {(period === 'month' || period === 'year') && (
-        <View style={styles.dropdownRow}>
-          {period === 'month' && (
-            <View style={styles.dropdownWrap}>
-              <Text style={styles.dropdownLabel}>Month</Text>
-              <TouchableOpacity
-                style={styles.dropdown}
-                onPress={() => {
-                  setMonthDropdownOpen(!monthDropdownOpen);
-                  setYearDropdownOpen(false);
-                }}
-              >
-                <Text style={styles.dropdownText}>{MONTH_NAMES[selectedMonth - 1]}</Text>
-                <ChevronDown size={15} color="#9CA3AF" />
-              </TouchableOpacity>
-              {monthDropdownOpen && (
-                <View style={styles.dropdownPanel}>
-                  <ScrollView
-                    style={styles.dropdownScroll}
-                    nestedScrollEnabled
-                    showsVerticalScrollIndicator
-                    keyboardShouldPersistTaps="handled"
-                  >
-                    {MONTH_NAMES.map((name, i) => (
-                      <TouchableOpacity
-                        key={name}
-                        style={[
-                          styles.dropdownOption,
-                          selectedMonth === i + 1 && styles.dropdownOptionSelected,
-                        ]}
-                        onPress={() => {
-                          setSelectedMonth(i + 1);
-                          setMonthDropdownOpen(false);
-                        }}
-                      >
-                        <Text
-                          style={[
-                            styles.dropdownOptionText,
-                            selectedMonth === i + 1 && styles.dropdownOptionTextSelected,
-                          ]}
-                        >
-                          {name}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
-                </View>
-              )}
+        <View style={styles.dateRangeRow}>
+          <TouchableOpacity style={styles.dateRangeField} onPress={() => openDatePicker('start')}>
+            <Text style={styles.dateRangeLabel}>FROM</Text>
+            <View style={styles.dateRangeValueRow}>
+              <Text style={styles.dateRangeText}>{formatPickerDate(chartStart)}</Text>
             </View>
-          )}
-          <View style={styles.dropdownWrap}>
-            <Text style={styles.dropdownLabel}>Year</Text>
-            <TouchableOpacity
-              style={styles.dropdown}
-              onPress={() => {
-                setYearDropdownOpen(!yearDropdownOpen);
-                setMonthDropdownOpen(false);
-              }}
-            >
-              <Text style={styles.dropdownText}>{selectedYear}</Text>
-              <ChevronDown size={15} color="#9CA3AF" />
-            </TouchableOpacity>
-            {yearDropdownOpen && (
-              <View style={styles.dropdownPanel}>
-                <ScrollView
-                  style={styles.dropdownScroll}
-                  nestedScrollEnabled
-                  showsVerticalScrollIndicator
-                  keyboardShouldPersistTaps="handled"
-                >
-                  {years.map((y) => (
-                    <TouchableOpacity
-                      key={y}
-                      style={[
-                        styles.dropdownOption,
-                        selectedYear === y && styles.dropdownOptionSelected,
-                      ]}
-                      onPress={() => {
-                        setSelectedYear(y);
-                        setYearDropdownOpen(false);
-                      }}
-                    >
-                      <Text
-                        style={[
-                          styles.dropdownOptionText,
-                          selectedYear === y && styles.dropdownOptionTextSelected,
-                        ]}
-                      >
-                        {y}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              </View>
-            )}
+            <Ionicons name="calendar-outline" size={14} color="#9CA3AF" />
+          </TouchableOpacity>
+          <View style={styles.dateRangeSep}>
+            <Text style={styles.dateRangeSepText}>—</Text>
           </View>
+          <TouchableOpacity style={styles.dateRangeField} onPress={() => openDatePicker('end')}>
+            <Text style={styles.dateRangeLabel}>TO</Text>
+            <View style={styles.dateRangeValueRow}>
+              <Text style={styles.dateRangeText}>{formatPickerDate(chartEnd)}</Text>
+            </View>
+            <Ionicons name="calendar-outline" size={14} color="#9CA3AF" />
+          </TouchableOpacity>
         </View>
+      )}
+
+      {/* DateTimePicker — Android: native dialog, iOS: modal with spinner */}
+      {datePickerVisible && Platform.OS === 'android' && (
+        <DateTimePicker
+          value={pickingFor === 'start' ? chartStart : chartEnd}
+          mode="date"
+          display="default"
+          onChange={onPickerChange}
+        />
+      )}
+      {datePickerVisible && Platform.OS === 'ios' && (
+        <Modal visible transparent animationType="fade">
+          <TouchableOpacity style={styles.pickerOverlay} activeOpacity={1} onPress={() => setDatePickerVisible(false)}>
+            <TouchableOpacity style={styles.pickerContent} activeOpacity={1} onPress={() => {}}>
+              <Text style={styles.pickerTitle}>
+                {pickingFor === 'start' ? 'Select Start Date' : 'Select End Date'}
+              </Text>
+              <DateTimePicker
+                value={iosPickerTempDate}
+                mode="date"
+                display="spinner"
+                onChange={onPickerChange}
+                style={{ width: '100%' }}
+              />
+              <TouchableOpacity style={styles.pickerConfirmBtn} onPress={confirmIosPicker}>
+                <Text style={styles.pickerConfirmText}>Confirm</Text>
+              </TouchableOpacity>
+            </TouchableOpacity>
+          </TouchableOpacity>
+        </Modal>
       )}
 
       {/* Content */}
@@ -296,8 +436,7 @@ export const ProductStockHistoryChart: React.FC<ProductStockHistoryChartProps> =
             <Text style={styles.retryText}>Try again</Text>
           </TouchableOpacity>
         </View>
-      ) : data.length === 0 ? (
-        /* ── Empty State ── */
+      ) : filteredData.length === 0 ? (
         <View style={styles.emptyState}>
           <View style={styles.emptyIconWrap}>
             <BarChart3 size={32} color="#166534" />
@@ -357,9 +496,36 @@ export const ProductStockHistoryChart: React.FC<ProductStockHistoryChartProps> =
             ))}
           </View>
 
+          {/* Stats card on point tap */}
+          {selectedPointIdx !== null && filteredData[selectedPointIdx] && (() => {
+            const pt = filteredData[selectedPointIdx];
+            const color = STATUS_COLORS[pt.status as keyof typeof STATUS_COLORS] || '#10B981';
+            const statusLabel = STATUS_LABELS[pt.status] || pt.status;
+            return (
+              <View style={styles.statsCard}>
+                <View style={styles.statsCardHeader}>
+                  <Text style={styles.statsCardDate}>{pt.label}</Text>
+                  <TouchableOpacity onPress={() => setSelectedPointIdx(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                    <Ionicons name="close-circle" size={20} color="#9CA3AF" />
+                  </TouchableOpacity>
+                </View>
+                <View style={styles.statsCardBody}>
+                  <View style={styles.statsQtyBlock}>
+                    <Text style={styles.statsQtyNum}>{pt.quantity}</Text>
+                    <Text style={styles.statsQtyLabel}>units</Text>
+                  </View>
+                  <View style={[styles.statsStatusBadge, { backgroundColor: color + '20', borderColor: color + '40' }]}>
+                    <View style={[styles.statsStatusDot, { backgroundColor: color }]} />
+                    <Text style={[styles.statsStatusText, { color }]}>{statusLabel}</Text>
+                  </View>
+                </View>
+              </View>
+            );
+          })()}
+
           {/* Chart */}
           <View style={styles.chartContainer}>
-            <Svg width={CHART_WIDTH} height={CHART_HEIGHT}>
+            <Svg width={chartWidth} height={CHART_HEIGHT}>
               <Defs>
                 <LinearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
                   <Stop offset="0" stopColor="#166534" stopOpacity="0.15" />
@@ -375,7 +541,7 @@ export const ProductStockHistoryChart: React.FC<ProductStockHistoryChartProps> =
                     <Line
                       x1={PAD_LEFT}
                       y1={y}
-                      x2={PAD_LEFT + PLOT_W}
+                      x2={PAD_LEFT + plotW}
                       y2={y}
                       stroke={tick === 0 ? '#D1D5DB' : '#F3F4F6'}
                       strokeWidth={tick === 0 ? 1.5 : 1}
@@ -409,51 +575,42 @@ export const ProductStockHistoryChart: React.FC<ProductStockHistoryChartProps> =
               />
 
               {/* Data points */}
-              {data.map((d, i) => {
-                const color =
-                  STATUS_COLORS[d.status as keyof typeof STATUS_COLORS] || '#10B981';
+              {filteredData.map((d, i) => {
+                const color = STATUS_COLORS[d.status as keyof typeof STATUS_COLORS] || '#10B981';
+                const isSelected = selectedPointIdx === i;
                 return (
-                  <G key={`${d.date}-${i}`}>
+                  <G key={`${d.date}-${i}`} onPress={() => setSelectedPointIdx(isSelected ? null : i)}>
+                    <Circle cx={points[i].x} cy={points[i].y} r={isSelected ? 18 : 7} fill={color} opacity={isSelected ? 0.2 : 0.15} />
+                    {isSelected && (
+                      <Circle cx={points[i].x} cy={points[i].y} r={9} fill={color} opacity={0.25} />
+                    )}
                     <Circle
                       cx={points[i].x}
                       cy={points[i].y}
-                      r={7}
-                      fill={color}
-                      opacity={0.15}
-                    />
-                    <Circle
-                      cx={points[i].x}
-                      cy={points[i].y}
-                      r={3.5}
+                      r={isSelected ? 5 : 3.5}
                       fill={color}
                       stroke="#FFFFFF"
-                      strokeWidth={1.5}
+                      strokeWidth={isSelected ? 2 : 1.5}
                     />
                   </G>
                 );
               })}
-            </Svg>
 
-            {/* X-axis labels */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.xLabelsScroll}
-              contentContainerStyle={[
-                styles.xLabelsScrollContent,
-                { width: Math.max(CHART_WIDTH, PAD_LEFT + data.length * X_LABEL_MIN_WIDTH + PAD_RIGHT) },
-              ]}
-            >
-              {data.map((d, i) => (
-                <Text
-                  key={`${d.date}-${i}`}
-                  style={[styles.xLabel, { width: X_LABEL_MIN_WIDTH }]}
-                  numberOfLines={1}
+              {/* X-axis labels — positioned at same x as each point for proper alignment */}
+              {filteredData.map((d, i) => (
+                <SvgText
+                  key={`xlabel-${d.date}-${i}`}
+                  x={points[i].x}
+                  y={CHART_HEIGHT - 8}
+                  fontSize={10}
+                  fill="#9CA3AF"
+                  textAnchor="middle"
+                  fontWeight="500"
                 >
                   {d.label}
-                </Text>
+                </SvgText>
               ))}
-            </ScrollView>
+            </Svg>
           </View>
         </>
       )}
@@ -485,12 +642,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: '#111827',
-  },
-  periodLabel: {
-    fontSize: 11,
-    color: '#9CA3AF',
-    fontWeight: '500',
-    marginTop: 1,
   },
 
   // Tabs
@@ -524,77 +675,138 @@ const styles = StyleSheet.create({
     color: '#166534',
   },
 
-  // Dropdowns
-  dropdownRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginBottom: 14,
-  },
-  dropdownWrap: {
-    flex: 1,
-    position: 'relative',
-  },
-  dropdownLabel: {
-    fontSize: 10,
-    color: '#9CA3AF',
-    marginBottom: 5,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-  },
-  dropdown: {
+  // Date range row
+  dateRangeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 6,
+    marginBottom: 14,
+  },
+  dateRangeField: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: '#F9FAFB',
     borderWidth: 1,
     borderColor: '#E5E7EB',
     borderRadius: 10,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    gap: 6,
   },
-  dropdownText: {
-    fontSize: 14,
+  dateRangeValueRow: {
+    flex: 1,
+  },
+  dateRangeLabel: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: '#9CA3AF',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+  },
+  dateRangeText: {
+    fontSize: 12,
     fontWeight: '600',
     color: '#111827',
+    marginTop: 1,
   },
-  dropdownPanel: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: '100%',
-    marginTop: 4,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    maxHeight: 220,
-    minHeight: 120,
-    zIndex: 10,
-    elevation: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    overflow: 'hidden',
+  dateRangeSep: {
+    paddingHorizontal: 2,
   },
-  dropdownScroll: {
-    maxHeight: 216,
-  },
-  dropdownOption: {
-    paddingVertical: 11,
-    paddingHorizontal: 14,
-  },
-  dropdownOptionSelected: {
-    backgroundColor: '#F0FDF4',
-  },
-  dropdownOptionText: {
+  dateRangeSepText: {
     fontSize: 14,
-    color: '#374151',
+    color: '#D1D5DB',
+    fontWeight: '600',
+  },
+
+  // Picker modal (iOS)
+  pickerOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  pickerContent: {
+    backgroundColor: '#fff',
+    borderRadius: 20,
+    padding: 16,
+  },
+  pickerTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#1F2937',
+    marginBottom: 4,
+    textAlign: 'center',
+  },
+  pickerConfirmBtn: {
+    backgroundColor: '#166534',
+    borderRadius: 12,
+    paddingVertical: 14,
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  pickerConfirmText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 15,
+  },
+
+  // Stats card
+  statsCard: {
+    backgroundColor: '#F0FDF4',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    padding: 14,
+    marginBottom: 12,
+  },
+  statsCardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  statsCardDate: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#166534',
+  },
+  statsCardBody: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  statsQtyBlock: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 4,
+  },
+  statsQtyNum: {
+    fontSize: 28,
+    fontWeight: '800',
+    color: '#111827',
+  },
+  statsQtyLabel: {
+    fontSize: 13,
+    color: '#6B7280',
     fontWeight: '500',
   },
-  dropdownOptionTextSelected: {
-    color: '#166534',
+  statsStatusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 20,
+    paddingVertical: 5,
+    paddingHorizontal: 12,
+  },
+  statsStatusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+  },
+  statsStatusText: {
+    fontSize: 12,
     fontWeight: '700',
   },
 
@@ -647,22 +859,6 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: 4,
   },
-  xLabelsScroll: {
-    marginTop: 2,
-    maxWidth: CHART_WIDTH,
-  },
-  xLabelsScrollContent: {
-    flexDirection: 'row',
-    paddingLeft: PAD_LEFT,
-    paddingRight: PAD_RIGHT,
-  },
-  xLabel: {
-    fontSize: 10,
-    color: '#9CA3AF',
-    fontWeight: '500',
-    textAlign: 'center',
-  },
-
   // Loading / Error placeholder
   chartPlaceholder: {
     height: CHART_HEIGHT + 50,

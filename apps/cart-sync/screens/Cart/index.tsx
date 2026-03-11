@@ -3133,7 +3133,7 @@ const SelfCartSystem = () => {
         <ScrollView 
           style={styles.scrollContent} 
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContentContainer}
+          contentContainerStyle={styles.scrollContentContainerShoppingMode}
         >
           {shoppingItems.map(item => (
             <View key={item.id} style={styles.shoppingItem}>
@@ -3290,7 +3290,7 @@ const SelfCartSystem = () => {
         <ScrollView 
           style={styles.scrollContent} 
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContentContainer}
+          contentContainerStyle={styles.scrollContentContainerCheckout}
         >
           {/* Summary Cards */}
           <View style={styles.summaryCardsContainer}>

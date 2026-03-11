@@ -246,11 +246,10 @@ const styles = StyleSheet.create({
   },
   tagline: {
     fontSize: 18,
-    fontWeight: '600',
-    color: 'rgba(255,255,255,0.75)',
-    letterSpacing: 2.5,
+    fontWeight: '400',
+    color: '#FFFFFF',
+    letterSpacing: 0,
     marginTop: 2,
-    textTransform: 'uppercase',
   },
 
   // ── loading dots ──

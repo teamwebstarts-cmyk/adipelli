@@ -3,7 +3,7 @@ import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
 import { IInventory, IInventoryProduct, InventoryStatus } from "@adipeli/shared-types/src/inventory";
 import { Types } from "mongoose";
-import { sendLowStockAlert, sendOutOfStockAlert, removeStockAlertsForProduct } from "./helper/pushNotification";
+import { sendLowStockAlert, sendOutOfStockAlert, removeStockAlertsForProduct, getStoreNotificationRecipients } from "./helper/pushNotification";
 import { bucket, bucketName } from "../../config/storage";
 
 const router = express.Router();
@@ -86,58 +86,34 @@ const sendStockAlertIfNeeded = async (
   const Notification = (req as any).models.notification;
 
   try {
-    // Get store to find owner
+    // Get store and all recipients (owner + store managers)
     const store = await Store.findById(storeId);
-    if (!store || !store.ownerId) return;
+    const recipients = await getStoreNotificationRecipients(Store, User, store || {});
+    if (recipients.length === 0) return;
 
-    // Get owner to get push token
-    const owner = await User.findById(store.ownerId);
-    if (!owner) return;
-
-    // Case 1: Status IMPROVED to IN_STOCK - remove existing stock alerts
+    // Case 1: Status IMPROVED to IN_STOCK - remove existing stock alerts for all recipients
     if (newStatus === InventoryStatus.IN_STOCK) {
-      // Stock was replenished - remove low stock and out of stock notifications
-      await removeStockAlertsForProduct(
-        Notification,
-        owner._id.toString(),
-        productName
-      );
+      for (const { userId } of recipients) {
+        await removeStockAlertsForProduct(Notification, userId, productName);
+      }
       return;
     }
 
-    // Case 2: Status WORSENED - send new alert
+    // Case 2: Status WORSENED - send new alert to all recipients
     if (newStatus === InventoryStatus.OUT_OF_STOCK) {
-      // First remove any existing low stock alerts for this product
-      await removeStockAlertsForProduct(
-        Notification,
-        owner._id.toString(),
-        productName
-      );
-      // Then send out of stock alert
-      await sendOutOfStockAlert(
-        Notification,
-        owner._id.toString(),
-        owner.pushToken,
-        productName
-      );
-    } else if (newStatus === InventoryStatus.LOW_STOCK) {
-      // Remove any existing out of stock alerts (if going from OUT_OF_STOCK to LOW_STOCK)
-      if (previousStatus === InventoryStatus.OUT_OF_STOCK) {
-        await removeStockAlertsForProduct(
-          Notification,
-          owner._id.toString(),
-          productName
-        );
+      for (const { userId, pushToken } of recipients) {
+        await removeStockAlertsForProduct(Notification, userId, productName);
+        await sendOutOfStockAlert(Notification, userId, pushToken, productName);
       }
-      // Send low stock alert
-      await sendLowStockAlert(
-        Notification,
-        owner._id.toString(),
-        owner.pushToken,
-        productName,
-        currentStock,
-        threshold
-      );
+    } else if (newStatus === InventoryStatus.LOW_STOCK) {
+      if (previousStatus === InventoryStatus.OUT_OF_STOCK) {
+        for (const { userId } of recipients) {
+          await removeStockAlertsForProduct(Notification, userId, productName);
+        }
+      }
+      for (const { userId, pushToken } of recipients) {
+        await sendLowStockAlert(Notification, userId, pushToken, productName, currentStock, threshold);
+      }
     }
   } catch (error) {
     console.error('[Inventory] Error sending stock alert:', error);

@@ -2,8 +2,34 @@ import express, { Request, Response } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
 import { INotification, NOTIFICATION_CHANNELS } from "@adipeli/shared-types/src/notification";
+import { UserRole } from "@adipeli/shared-types/src/user";
 
 const router = express.Router();
+
+/** Get store team user IDs (owner + store managers) for the current user. Returns [] if user has no store. */
+const getStoreTeamUserIds = async (req: Request): Promise<string[]> => {
+  const user = (req as any).user;
+  if (!user?._id) return [];
+  const Store = (req as any).models.store;
+  if (!Store) return [];
+  const userId = user._id.toString();
+  let store: any = null;
+  if (user.role === UserRole.OWNER) {
+    store = await Store.findOne({ ownerId: user._id }).lean();
+  } else if (user.role === UserRole.STORE_MANAGER) {
+    store = await Store.findOne({ storeManagers: user._id }).lean();
+  }
+  if (!store) return [userId]; // Fallback: just current user
+  const ids: string[] = [];
+  if (store.ownerId) ids.push(store.ownerId.toString());
+  if (store.storeManagers && Array.isArray(store.storeManagers)) {
+    for (const id of store.storeManagers) {
+      const s = id?.toString?.() || String(id);
+      if (s && !ids.includes(s)) ids.push(s);
+    }
+  }
+  return ids.length > 0 ? ids : [userId];
+};
 
 const add = async (req: Request) => {
   const { userId, channel, title, body, data } = req.body;
@@ -47,11 +73,19 @@ const add = async (req: Request) => {
 
 const find = async (req: Request) => {
   const Notification = (req as any).models.notification;
-  const { userId, channel, read, startDate, endDate, limit } = req.query;
+  const { userId, channel, read, startDate, endDate, limit, includeStoreTeam } = req.query;
 
   // Build filter object
   const filter: any = {};
-  if (userId) filter.userId = userId;
+  if (String(includeStoreTeam) === "true") {
+    const teamIds = await getStoreTeamUserIds(req);
+    filter.userId = { $in: teamIds };
+  } else if (userId) {
+    filter.userId = userId;
+  } else {
+    const currentUser = (req as any).user?._id;
+    if (currentUser) filter.userId = currentUser;
+  }
   if (channel) filter.channel = channel;
   if (read !== undefined) filter.read = read === "true";
 
@@ -87,17 +121,17 @@ const get = async (req: Request) => {
 
 const getUnread = async (req: Request) => {
   const Notification = (req as any).models.notification;
-  const { userId, channel } = req.query;
+  const { userId, channel, includeStoreTeam } = req.query;
 
-  if (!userId) {
-    throw new Exception("User ID is required", Exception.Type.InvalidParam);
+  const filter: any = { read: false };
+  if (String(includeStoreTeam) === "true") {
+    const teamIds = await getStoreTeamUserIds(req);
+    filter.userId = { $in: teamIds };
+  } else if (userId) {
+    filter.userId = userId;
+  } else {
+    throw new Exception("User ID is required when includeStoreTeam is not used", Exception.Type.InvalidParam);
   }
-
-  // Build filter object
-  const filter: any = {
-    userId,
-    read: false
-  };
   if (channel) filter.channel = channel;
 
   const unreadNotifications = await Notification.find(filter)
@@ -108,31 +142,39 @@ const getUnread = async (req: Request) => {
 
 const getUnreadCount = async (req: Request) => {
   const Notification = (req as any).models.notification;
-  const { userId, channel } = req.query;
+  const { userId, channel, includeStoreTeam } = req.query;
 
-  if (!userId) {
-    throw new Exception("User ID is required", Exception.Type.InvalidParam);
+  const filter: any = { read: false };
+  if (String(includeStoreTeam) === "true") {
+    const teamIds = await getStoreTeamUserIds(req);
+    filter.userId = { $in: teamIds };
+  } else if (userId) {
+    filter.userId = userId;
+  } else {
+    throw new Exception("User ID is required when includeStoreTeam is not used", Exception.Type.InvalidParam);
   }
-
-  // Build filter object
-  const filter: any = {
-    userId,
-    read: false
-  };
   if (channel) filter.channel = channel;
 
   const count = await Notification.countDocuments(filter);
 
-  return { userId, count };
+  return { userId: (req as any).user?._id?.toString(), count };
 };
 
 const markAsRead = async (req: Request) => {
   const { id } = req.params;
   const Notification = (req as any).models.notification;
+  const user = (req as any).user;
 
   const notification = await Notification.findById(id);
   if (!notification) {
     throw new Exception("Notification not found", Exception.Type.NotFound);
+  }
+
+  // Ensure user can access this notification (own or store team)
+  const teamIds = await getStoreTeamUserIds(req);
+  const notifUserId = (notification.userId as any)?.toString?.() ?? String(notification.userId);
+  if (!teamIds.includes(notifUserId)) {
+    throw new Exception("Not authorized to access this notification", Exception.Type.AuthFailed);
   }
 
   notification.read = true;
@@ -157,18 +199,18 @@ const markAsUnread = async (req: Request) => {
 };
 
 const markAllAsRead = async (req: Request) => {
-  const { userId, channel } = req.body;
+  const { userId, channel, includeStoreTeam } = req.body;
   const Notification = (req as any).models.notification;
 
-  if (!userId) {
-    throw new Exception("User ID is required", Exception.Type.InvalidParam);
+  const filter: any = { read: false };
+  if (String(includeStoreTeam) === "true") {
+    const teamIds = await getStoreTeamUserIds(req);
+    filter.userId = { $in: teamIds };
+  } else if (userId) {
+    filter.userId = userId;
+  } else {
+    throw new Exception("User ID or includeStoreTeam is required", Exception.Type.InvalidParam);
   }
-
-  // Build filter object
-  const filter: any = {
-    userId,
-    read: false
-  };
   if (channel) filter.channel = channel;
 
   const result = await Notification.updateMany(filter, { read: true });

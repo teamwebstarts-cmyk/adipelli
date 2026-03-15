@@ -29,7 +29,7 @@ const CouponSchema = new Schema<_Coupon>(
       default: "active",
       index: true,
     },
-    createdBy: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
+    createdBy: { type: Schema.Types.ObjectId, ref: "User", required: true }, // Index via schema.index below
   },
   {
     timestamps: { createdAt: "createdAt", updatedAt: "updatedAt" },

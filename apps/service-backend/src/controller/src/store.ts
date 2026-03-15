@@ -7,7 +7,7 @@ import Crypt from "../../utils/src/crypt";
 const crypt = new Crypt();
 import { googleMapsService, LatLng } from "./googleMaps";
 import { bucket, bucketName } from "../../config/storage";
-import { sendStoreApprovedNotification } from "./helper/pushNotification";
+import { sendStoreApprovedNotification, getStoreNotificationRecipients } from "./helper/pushNotification";
 import { generateUserCode } from "./helper/userCode";
 
 const router = express.Router();
@@ -442,17 +442,13 @@ const updateStatus = async (req: Request) => {
 
   const savedStore = await store.save();
 
-  // Send push notification when store becomes verified via status update
-  if (status === StoreStatus.ACTIVE && !wasVerified && store.ownerId) {
+  // Send push notification when store becomes verified (to owner + store managers)
+  if (status === StoreStatus.ACTIVE && !wasVerified) {
     try {
-      const owner = await User.findById(store.ownerId).select("pushToken").lean();
-      if (owner) {
-        await sendStoreApprovedNotification(
-          Notification,
-          owner._id.toString(),
-          owner.pushToken,
-          store.name || "Your store"
-        );
+      const recipients = await getStoreNotificationRecipients(Store, User, store);
+      const storeName = store.name || "Your store";
+      for (const { userId, pushToken } of recipients) {
+        await sendStoreApprovedNotification(Notification, userId, pushToken, storeName);
       }
     } catch (notifErr) {
       console.error("[Store Status] Error sending approval notification:", notifErr);
@@ -481,17 +477,13 @@ const updateVerification = async (req: Request) => {
   store.verified = verified;
   const savedStore = await store.save();
 
-  // Send push notification to store owner when approved
-  if (verified && store.ownerId) {
+  // Send push notification to store owner and store managers when approved
+  if (verified) {
     try {
-      const owner = await User.findById(store.ownerId).select("pushToken").lean();
-      if (owner) {
-        await sendStoreApprovedNotification(
-          Notification,
-          owner._id.toString(),
-          owner.pushToken,
-          store.name || "Your store"
-        );
+      const recipients = await getStoreNotificationRecipients(Store, User, store);
+      const storeName = store.name || "Your store";
+      for (const { userId, pushToken } of recipients) {
+        await sendStoreApprovedNotification(Notification, userId, pushToken, storeName);
       }
     } catch (notifErr) {
       console.error("[Store Verify] Error sending approval notification:", notifErr);

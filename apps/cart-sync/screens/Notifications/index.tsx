@@ -163,8 +163,11 @@ const NotificationsScreen = () => {
     try {
       if (!isRefresh) setIsLoading(true);
 
-      // Fetch all notifications for the user (in-app channel)
-      const fetchedNotifications = await notificationService.find({ userId: user._id, channel: "inapp" });
+      // Fetch notifications for store team (owner + managers see same feed) or just user
+      const fetchedNotifications = await notificationService.find({
+        includeStoreTeam: true,
+        channel: "inapp",
+      });
 
       // Transform API notifications to UI format
       const formattedNotifications: NotificationItem[] = (fetchedNotifications || []).map((notif) => {

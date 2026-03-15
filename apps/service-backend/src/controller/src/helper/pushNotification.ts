@@ -254,7 +254,33 @@ export const sendProductApprovedNotification = async (
 };
 
 /**
- * Send store approved notification - notifies store owner when admin approves their store
+ * Get all users who should receive store notifications (owner + store managers)
+ * Returns array of { userId, pushToken } - store owner and all store managers
+ */
+export const getStoreNotificationRecipients = async (
+  Store: any,
+  User: any,
+  store: { ownerId?: any; storeManagers?: any[] }
+): Promise<Array<{ userId: string; pushToken: string | null | undefined }>> => {
+  if (!store) return [];
+  const userIds: string[] = [];
+  if (store.ownerId) userIds.push(store.ownerId.toString());
+  if (store.storeManagers && Array.isArray(store.storeManagers)) {
+    for (const id of store.storeManagers) {
+      const strId = id?.toString?.() || String(id);
+      if (strId && !userIds.includes(strId)) userIds.push(strId);
+    }
+  }
+  if (userIds.length === 0) return [];
+  const users = await User.find({ _id: { $in: userIds } }).select("_id pushToken").lean();
+  return users.map((u: any) => ({
+    userId: u._id.toString(),
+    pushToken: u.pushToken,
+  }));
+};
+
+/**
+ * Send store approved notification - notifies store owner and store managers when admin approves their store
  * @param NotificationModel - The Notification model from (req as any).models.notification
  */
 export const sendStoreApprovedNotification = async (

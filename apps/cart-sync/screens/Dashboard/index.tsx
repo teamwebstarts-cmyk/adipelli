@@ -856,10 +856,10 @@ export default function SellerDashboard() {
 
       console.log('[Dashboard] Fetching data for storeId:', currentStore._id);
 
-      // Fetch unread notification count
+      // Fetch unread notification count (store team feed - owner + managers see same count)
       if (user?._id) {
         try {
-          const { count } = await notificationService.getUnreadCount(user._id, 'inapp');
+          const { count } = await notificationService.getUnreadCount(user._id, 'inapp', true);
           if (isMountedRef.current) setUnreadNotificationCount(count || 0);
           console.log('[Dashboard] Unread notifications:', count);
         } catch (notifErr) {

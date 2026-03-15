@@ -12,7 +12,7 @@ export class Notification {
     this.mget = memoizeGet<INotification>(this.mountPath);
   }
 
-  async find(queryParams?: { categoryId?: string } & { [key: string]: any }): Promise<INotification[]> {
+  async find(queryParams?: { categoryId?: string; userId?: string; includeStoreTeam?: boolean } & { [key: string]: any }): Promise<INotification[]> {
     return await this.mfind(queryParams);
   }
 
@@ -41,8 +41,8 @@ export class Notification {
     return await apiWithAuth.get(`${this.mountPath}/unread`, { params }) as INotification[];
   }
 
-  async getUnreadCount(userId: string, channel?: string): Promise<{ userId: string; count: number }> {
-    const params: any = { userId };
+  async getUnreadCount(userId: string, channel?: string, includeStoreTeam?: boolean): Promise<{ userId: string; count: number }> {
+    const params: any = includeStoreTeam ? { includeStoreTeam: true } : { userId };
     if (channel) params.channel = channel;
     return await apiWithAuth.get(`${this.mountPath}/unread-count`, { params }) as { userId: string; count: number };
   }
@@ -57,9 +57,9 @@ export class Notification {
     return await apiWithAuth.put(`${this.mountPath}/${notificationId}/unread`) as INotification;
   }
 
-  async markAllAsRead(userId: string, channel?: string): Promise<{ modifiedCount: number }> {
+  async markAllAsRead(userId: string, channel?: string, includeStoreTeam?: boolean): Promise<{ modifiedCount: number }> {
     this.clearCache();
-    const body: any = { userId };
+    const body: any = includeStoreTeam ? { includeStoreTeam: true } : { userId };
     if (channel) body.channel = channel;
     return await apiWithAuth.put(`${this.mountPath}/mark-all-read`, body) as { modifiedCount: number };
   }

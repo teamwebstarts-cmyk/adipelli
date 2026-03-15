@@ -11,7 +11,7 @@ async function fetchDashboardData(storeId: string, userId: string) {
     inventoryService.getByStore(storeId).catch(() => null),
     cartService.getByStoreAndOwner(storeId, userId).catch(() => null),
     productService.find({ tag: 'new' }).catch(() => []),
-    userId ? notificationService.getUnreadCount(userId, 'inapp').then((r) => r?.count ?? 0).catch(() => 0) : 0,
+    userId ? notificationService.getUnreadCount(userId, 'inapp', true).then((r) => r?.count ?? 0).catch(() => 0) : 0,
   ]);
 
   return {

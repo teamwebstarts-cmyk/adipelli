@@ -18,6 +18,7 @@ import {
   Animated,
   PanResponder,
   KeyboardAvoidingView,
+  Keyboard,
 } from 'react-native';
 import { 
   Search, 
@@ -421,6 +422,7 @@ const InventoryManagement = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [isLoadingMoreInventory, setIsLoadingMoreInventory] = useState(false);
   const feedback = useFeedback();
 
   // Use smooth loader to prevent flickering
@@ -429,6 +431,7 @@ const InventoryManagement = () => {
   
   // Store inventory items from API
   const [inventoryItems, setInventoryItems] = useState<IInventory[]>([]);
+  const [totalInventoryProducts, setTotalInventoryProducts] = useState<number | null>(null);
   // Server-side search result (when searchQuery is non-empty)
   const [inventorySearchResult, setInventorySearchResult] = useState<IInventory[]>([]);
   const [isSearchingInventory, setIsSearchingInventory] = useState(false);
@@ -448,6 +451,11 @@ const InventoryManagement = () => {
   const [selectedCategoryForView, setSelectedCategoryForView] = useState<string>('');
   const [categoryProducts, setCategoryProducts] = useState<IProduct[]>([]);
   const [isLoadingCategoryProducts, setIsLoadingCategoryProducts] = useState(false);
+  const [isLoadingMoreCategoryProducts, setIsLoadingMoreCategoryProducts] = useState(false);
+  const [isSelectingAllInCategory, setIsSelectingAllInCategory] = useState(false);
+  const loadedCategoryProductsCountRef = useRef(0); // displayed count (after dedupe)
+  const categoryProductsFetchedRef = useRef(0);     // total fetched from API (for skip param)
+  const categoryProductsHasReachedEndRef = useRef(false);
   const [productStockInputs, setProductStockInputs] = useState<{ [key: string]: string }>({});
   const [selectedProducts, setSelectedProducts] = useState<Set<string>>(new Set());
   const [quickAddSearchQuery, setQuickAddSearchQuery] = useState('');
@@ -472,6 +480,17 @@ const InventoryManagement = () => {
       setShowTourGuide(false);
     }
   }, [isFocused, showTourGuide]);
+
+  // Keyboard visibility - only enable KeyboardAvoidingView when keyboard is open (avoids bottom gap when closed)
+  const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
+  useEffect(() => {
+    const showSub = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setIsKeyboardVisible(true));
+    const hideSub = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setIsKeyboardVisible(false));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
   
   // Stable handler for search input - immediate UI update, debounced search (like Cart)
   const handleSearchChange = useCallback((text: string) => {
@@ -587,77 +606,109 @@ const InventoryManagement = () => {
     });
   };
 
-  // Fetch inventory items - get single inventory for store (Silent background fetch)
-  const fetchInventory = useCallback(async (showLoading: boolean = false, isRefresh: boolean = false) => {
-    if (!store?._id) {
-      setInventoryItems([]);
-      hasFetchedInventoryRef.current = true; // Mark as fetched even if no store
-      setIsInitialLoading(false); // Mark initial loading as complete
-      if (isRefresh) {
-        setIsRefreshing(false);
-      }
-      return;
-    }
-
-    try {
-      if (isRefresh) {
-        setIsRefreshing(true);
-      } else if (!hasFetchedInventoryRef.current) {
-        setIsInitialLoading(true); // Show loading on initial fetch
-      }
-
-      // Get inventory by storeId (returns single inventory with products array)
-      const inventory = await inventoryService.getByStore(store._id);
-
-      if (inventory) {
-        // Store as array for compatibility with existing code
-        setInventoryItems([inventory]);
-        // Keep dashboard prefetch cache in sync so navigating to Dashboard shows instant update
-        prefetchCache.setInventory(store._id, inventory);
-        queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.all });
-      } else {
-        // No inventory exists yet - set empty array
-        setInventoryItems([]);
-      }
-      hasFetchedInventoryRef.current = true; // Mark as fetched after successful API call
-      setIsInitialLoading(false); // Mark initial loading as complete
-    } catch (err: any) {
-      console.error('[Inventory] Error fetching inventory:', err);
-      const errorMessage = getUserFriendlyErrorMessage(err);
-      feedback.error(errorMessage || 'Failed to load inventory');
-      // On error, start with empty array
-      setInventoryItems([]);
-      hasFetchedInventoryRef.current = true; // Mark as fetched even on error
-      setIsInitialLoading(false); // Mark initial loading as complete even on error
-    } finally {
-      if (isRefresh) {
-        setIsRefreshing(false);
-      }
-    }
-  }, [store?._id, feedback]);
-
-  // Pull-to-refresh handler: single refetch (avoids duplicate request and timeout)
-  const onRefresh = useCallback(() => {
-    setIsRefreshing(true);
-    inventoryQuery
-      .refetch()
-      .then((result) => {
-        if (store?._id && result.data) {
-          prefetchCache.setInventory(store._id, result.data);
-          queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.all });
-        }
-      })
-      .catch((err: any) => {
-        const errorMessage = getUserFriendlyErrorMessage(err);
-        feedback.error(errorMessage || 'Failed to load inventory');
-      })
-      .finally(() => setIsRefreshing(false));
-  }, [inventoryQuery, store?._id, feedback]);
-
   // Refs to prevent multiple simultaneous calls and infinite loops
   const fetchingProductsRef = useRef(false);
   const hasFetchedProductsRef = useRef(false);
   const hasFetchedInventoryRef = useRef(false);
+
+  // Batch loading for main inventory list
+  const INVENTORY_BATCH_SIZE = 30;
+  const CATEGORY_PRODUCTS_BATCH = 40;
+  const loadedInventoryCountRef = useRef(0);
+  const inventoryHasReachedEndRef = useRef(false);
+  const isFetchingInventoryMoreRef = useRef(false);
+
+  // Fetch inventory in batches (limit/skip). loadMore: append; isRefresh: reset and fetch first batch.
+  const fetchInventory = useCallback(async (showLoading: boolean = false, isRefresh: boolean = false, loadMore: boolean = false) => {
+    if (!store?._id) {
+      if (!loadMore) {
+        setInventoryItems([]);
+        hasFetchedInventoryRef.current = true;
+        setIsInitialLoading(false);
+      }
+      if (isRefresh) setIsRefreshing(false);
+      return;
+    }
+
+    if (loadMore && (isFetchingInventoryMoreRef.current || inventoryHasReachedEndRef.current)) return;
+    if (!loadMore && !isRefresh && hasFetchedInventoryRef.current && inventoryItems.length > 0) return;
+
+    try {
+      if (!loadMore) {
+        if (isRefresh) setIsRefreshing(true);
+        else if (!hasFetchedInventoryRef.current) setIsInitialLoading(true);
+      } else {
+        isFetchingInventoryMoreRef.current = true;
+        setIsLoadingMoreInventory(true);
+      }
+
+      const skip = loadMore ? loadedInventoryCountRef.current : 0;
+      const limit = INVENTORY_BATCH_SIZE;
+      const inventory = await inventoryService.getByStore(store._id, { limit, skip });
+      const totalProducts = (inventory as any)?.totalProducts ?? (inventory?.products?.length ?? 0);
+
+      if (inventory) {
+        const newProducts = inventory.products || [];
+        if (!loadMore) setTotalInventoryProducts(totalProducts);
+        if (loadMore) {
+          setInventoryItems(prev => {
+            if (prev.length === 0) return [inventory];
+            const inv = { ...prev[0], products: [...(prev[0].products || []), ...newProducts] };
+            return [inv];
+          });
+          loadedInventoryCountRef.current += newProducts.length;
+        } else {
+          setInventoryItems([inventory]);
+          loadedInventoryCountRef.current = newProducts.length;
+          if (isRefresh || !hasFetchedInventoryRef.current) {
+            prefetchCache.setInventory(store._id, inventory);
+            queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.all });
+          }
+        }
+        if (newProducts.length < limit || loadedInventoryCountRef.current >= totalProducts) {
+          inventoryHasReachedEndRef.current = true;
+        }
+      } else if (!loadMore) {
+        setInventoryItems([]);
+        setTotalInventoryProducts(0);
+        loadedInventoryCountRef.current = 0;
+        inventoryHasReachedEndRef.current = true;
+      }
+
+      hasFetchedInventoryRef.current = true;
+      setIsInitialLoading(false);
+    } catch (err: any) {
+      console.error('[Inventory] Error fetching inventory:', err);
+      if (!loadMore) {
+        const errorMessage = getUserFriendlyErrorMessage(err);
+        feedback.error(errorMessage || 'Failed to load inventory');
+        setInventoryItems([]);
+      }
+      hasFetchedInventoryRef.current = true;
+      setIsInitialLoading(false);
+    } finally {
+      if (isRefresh) setIsRefreshing(false);
+      if (loadMore) {
+        isFetchingInventoryMoreRef.current = false;
+        setIsLoadingMoreInventory(false);
+      }
+    }
+  }, [store?._id, feedback]);
+
+  // Pull-to-refresh handler: reset and fetch first batch
+  const onRefresh = useCallback(() => {
+    loadedInventoryCountRef.current = 0;
+    inventoryHasReachedEndRef.current = false;
+    hasFetchedInventoryRef.current = false;
+    fetchInventory(false, true, false);
+  }, [fetchInventory]);
+
+  // Load more inventory when scrolling near bottom (only when not searching)
+  const handleLoadMoreInventory = useCallback(() => {
+    if (searchQuery.trim()) return;
+    if (inventoryHasReachedEndRef.current || isFetchingInventoryMoreRef.current) return;
+    fetchInventory(false, false, true);
+  }, [fetchInventory, searchQuery]);
 
   // Fetch products for Quick Add (query-based: optional search, limit). Used when modal opens and when search changes.
   const fetchQuickAddProducts = useCallback(async (search?: string) => {
@@ -666,7 +717,7 @@ const InventoryManagement = () => {
       fetchingProductsRef.current = true;
       setIsLoadingQuickAddProducts(true);
       setIsLoadingProducts(true);
-      const params = search && search.trim() ? { search: search.trim(), limit: 100 } : { limit: 200 };
+      const params = search && search.trim() ? { search: search.trim(), limit: 50 } : { limit: 50 };
       const products = await productService.find(params);
       let productsArray: IProduct[] = Array.isArray(products) ? products : (products as any)?.data ?? (products as any)?.products ?? [];
       setQuickAddProducts(productsArray);
@@ -693,14 +744,8 @@ const InventoryManagement = () => {
   // Legacy fetch all products (used by Refresh button in modal - now query-based)
   const fetchAllProducts = useCallback(() => fetchQuickAddProducts(), [fetchQuickAddProducts]);
 
-  // Sync React Query cache to state before paint so tab switch shows data instantly
-  useLayoutEffect(() => {
-    if (inventoryQuery.data) {
-      setInventoryItems([inventoryQuery.data]);
-      hasFetchedInventoryRef.current = true;
-      setIsInitialLoading(false);
-    }
-  }, [inventoryQuery.data]);
+  // Note: We use batch loading (fetchInventory) instead of syncing inventoryQuery.data,
+  // so tab switch uses prefetch cache (first 30) then we load more on scroll.
 
   // Track previous store ID to detect changes
   const prevStoreIdRef = useRef<string | null>(null);
@@ -723,6 +768,9 @@ const InventoryManagement = () => {
     // Reset loading state if store changed
     if (store?._id !== prevStoreIdRef.current && prevStoreIdRef.current !== null) {
       hasFetchedInventoryRef.current = false;
+      loadedInventoryCountRef.current = 0;
+      inventoryHasReachedEndRef.current = false;
+      setTotalInventoryProducts(null);
       setIsInitialLoading(true);
     }
     prevStoreIdRef.current = store?._id || null;
@@ -731,14 +779,18 @@ const InventoryManagement = () => {
       const cached = prefetchCache.getInventory(store._id);
       if (cached) {
         setInventoryItems([cached]);
+        const productCount = cached?.products?.length ?? 0;
+        const total = (cached as any)?.totalProducts ?? productCount;
+        setTotalInventoryProducts(total);
+        loadedInventoryCountRef.current = productCount;
+        inventoryHasReachedEndRef.current = productCount >= total || productCount < INVENTORY_BATCH_SIZE;
         hasFetchedInventoryRef.current = true;
         setIsInitialLoading(false);
-        const t = setTimeout(() => fetchInventory(false), 150);
-        return () => clearTimeout(t);
+        return;
       }
       // Defer fetch until after tab switch animation so Inventory tab feels instant
       const task = InteractionManager.runAfterInteractions(() => {
-        fetchInventory(false);
+        fetchInventory(false, false, false);
       });
       return () => task.cancel();
     }
@@ -787,24 +839,22 @@ const InventoryManagement = () => {
       });
   }, [searchQuery, store?._id]);
 
-  // Fetch Quick Add products and category counts after modal open animation (smoother navigation)
-  // Only fetch products when list is empty so reopening Quick Add doesn't show loading again.
-  // Only fetch category counts once per session (when empty) to avoid repeated API calls.
+  // Fetch category counts on modal open (lightweight). Fallback: load small product batch if no category source yet.
   useEffect(() => {
     if (!(quickAddVisible || autoPopulateVisible) || !store?._id) return;
     const task = InteractionManager.runAfterInteractions(() => {
-      if (quickAddProducts.length === 0 && !isLoadingQuickAddProducts) {
-        hasFetchedProductsRef.current = true;
-        fetchQuickAddProducts();
-      }
       if (Object.keys(categoryCountsFromServer).length === 0) {
         productService.getCategoryCounts()
           .then((counts) => setCategoryCountsFromServer(counts || {}))
           .catch(() => setCategoryCountsFromServer({}));
       }
+      // If no category source yet (counts + productCategories empty), fetch small batch for category list
+      if (Object.keys(categoryCountsFromServer).length === 0 && productCategories.length === 0 && quickAddProducts.length === 0 && !isLoadingQuickAddProducts) {
+        fetchQuickAddProducts();
+      }
     });
     return () => task.cancel();
-  }, [quickAddVisible, autoPopulateVisible, store?._id, fetchQuickAddProducts, quickAddProducts.length, isLoadingQuickAddProducts, categoryCountsFromServer]);
+  }, [quickAddVisible, autoPopulateVisible, store?._id, categoryCountsFromServer, productCategories.length, quickAddProducts.length, isLoadingQuickAddProducts, fetchQuickAddProducts]);
 
   // Debounced server-side search for Quick Add (400ms for fewer API calls with thousands of products)
   // When search is empty, do NOT refetch – use already-loaded data so modal opens instantly without loading.
@@ -964,11 +1014,13 @@ const InventoryManagement = () => {
     },
   ];
 
-  // Categories for Quick Add: use product-type categories from API; fallback to product-derived
+  // Categories for Quick Add: prefer product-type categories or getCategoryCounts (no product load); fallback to product-derived
   const quickAddCategories = useMemo(() => {
     if (productCategories.length > 0) return productCategories;
+    const fromCounts = Object.keys(categoryCountsFromServer).filter(Boolean).sort();
+    if (fromCounts.length > 0) return fromCounts;
     return categories;
-  }, [productCategories, categories]);
+  }, [productCategories, categoryCountsFromServer, categories]);
 
   // Category product counts: use server counts when available (accurate); else fallback to counts from current product list
   const categoryProductCounts = useMemo(() => {
@@ -982,6 +1034,18 @@ const InventoryManagement = () => {
     });
     return counts;
   }, [categoryCountsFromServer, allProducts]);
+
+  // Get product count for a category (case-insensitive fallback for key matching)
+  const getCategoryProductCount = useCallback((category: string): number => {
+    if (!category) return 0;
+    const direct = categoryProductCounts[category];
+    if (typeof direct === 'number') return direct;
+    const keyLower = category.toLowerCase();
+    const found = Object.entries(categoryProductCounts).find(
+      ([k]) => k.toLowerCase() === keyLower
+    );
+    return found ? found[1] : 0;
+  }, [categoryProductCounts]);
 
   const totalProductsFromServer = useMemo(
     () => (Object.keys(categoryCountsFromServer).length > 0
@@ -1024,11 +1088,24 @@ const InventoryManagement = () => {
     if (q) hasUserTypedCategorySearchRef.current = true;
     categoryProductsSearchDebounceRef.current = setTimeout(() => {
       setIsLoadingCategoryProducts(true);
-      const params = q ? { category: selectedCategoryForView, search: q, limit: 100 } : { category: selectedCategoryForView, limit: 200 };
+      loadedCategoryProductsCountRef.current = 0;
+      categoryProductsFetchedRef.current = 0;
+      categoryProductsHasReachedEndRef.current = false;
+      const params = q ? { category: selectedCategoryForView, search: q, limit: CATEGORY_PRODUCTS_BATCH, skip: 0 } : { category: selectedCategoryForView, limit: CATEGORY_PRODUCTS_BATCH, skip: 0 };
       productService.find(params)
         .then((products: IProduct[] | any) => {
           const arr = Array.isArray(products) ? products : products?.data ?? products?.products ?? [];
-          setCategoryProducts(arr);
+          const seen = new Set<string>();
+          const deduped = arr.filter((p: any) => {
+            const id = String(p._id ?? p.id ?? '');
+            if (!id || seen.has(id)) return false;
+            seen.add(id);
+            return true;
+          });
+          setCategoryProducts(deduped);
+          loadedCategoryProductsCountRef.current = deduped.length;
+          categoryProductsFetchedRef.current = arr.length;
+          categoryProductsHasReachedEndRef.current = arr.length < CATEGORY_PRODUCTS_BATCH;
         })
         .catch((err) => {
           console.error('[Inventory] Error searching category products:', err);
@@ -1045,7 +1122,7 @@ const InventoryManagement = () => {
     };
   }, [categoryProductsSearchQuery, categoryProductsVisible, selectedCategoryForView]);
 
-  // View products by category - defer fetch until after modal transition for smooth navigation
+  // View products by category - load first batch
   const handleViewCategoryProducts = useCallback((category: string) => {
     hasUserTypedCategorySearchRef.current = false;
     setSelectedCategoryForView(category);
@@ -1054,11 +1131,24 @@ const InventoryManagement = () => {
     setCategoryProductsVisible(true);
     setAutoPopulateVisible(false);
     setIsLoadingCategoryProducts(true);
+    loadedCategoryProductsCountRef.current = 0;
+    categoryProductsFetchedRef.current = 0;
+    categoryProductsHasReachedEndRef.current = false;
     InteractionManager.runAfterInteractions(() => {
-      productService.find({ category, limit: 200 })
+      productService.find({ category, limit: CATEGORY_PRODUCTS_BATCH, skip: 0 })
         .then((products: IProduct[] | any) => {
           const arr = Array.isArray(products) ? products : products?.data ?? products?.products ?? [];
-          setCategoryProducts(arr);
+          const seen = new Set<string>();
+          const deduped = arr.filter((p: any) => {
+            const id = String(p._id ?? p.id ?? '');
+            if (!id || seen.has(id)) return false;
+            seen.add(id);
+            return true;
+          });
+          setCategoryProducts(deduped);
+          loadedCategoryProductsCountRef.current = deduped.length;
+          categoryProductsFetchedRef.current = arr.length;
+          categoryProductsHasReachedEndRef.current = arr.length < CATEGORY_PRODUCTS_BATCH;
         })
         .catch((err) => {
           console.error('[Inventory] Error viewing category products:', err);
@@ -1068,6 +1158,103 @@ const InventoryManagement = () => {
         .finally(() => setIsLoadingCategoryProducts(false));
     });
   }, [feedback]);
+
+  // Select All in category: if not all products loaded, fetch all first then select
+  const handleSelectAllInCategory = useCallback(async () => {
+    const cat = selectedCategoryForView;
+    const q = categoryProductsSearchQuery.trim();
+    if (!cat) return;
+
+    const currentProducts = categoryProducts;
+    const filteredIds = currentProducts.map((p: any) => p._id as string).filter(Boolean);
+    const allFilteredSelected = filteredIds.length > 0 && filteredIds.every(id => selectedProducts.has(id));
+
+    if (allFilteredSelected) {
+      const next = new Set(selectedProducts);
+      filteredIds.forEach(id => next.delete(id));
+      setSelectedProducts(next);
+      setProductStockInputs(prev => {
+        const newInputs = { ...prev };
+        filteredIds.forEach(id => delete newInputs[id]);
+        return newInputs;
+      });
+      return;
+    }
+
+    // Select all - fetch all products first if not loaded yet
+    if (!categoryProductsHasReachedEndRef.current) {
+      setIsSelectingAllInCategory(true);
+      try {
+        const totalInCat = getCategoryProductCount(cat) || 500;
+        const limit = Math.min(2000, totalInCat + 50);
+        const params = q ? { category: cat, search: q, limit, skip: 0 } : { category: cat, limit, skip: 0 };
+        const products: IProduct[] | any = await productService.find(params);
+        const arr = Array.isArray(products) ? products : products?.data ?? products?.products ?? [];
+        const seen = new Set<string>();
+        const deduped = arr.filter((p: any) => {
+          const id = String(p._id ?? p.id ?? '');
+          if (!id || seen.has(id)) return false;
+          seen.add(id);
+          return true;
+        });
+        setCategoryProducts(deduped);
+        loadedCategoryProductsCountRef.current = deduped.length;
+        categoryProductsFetchedRef.current = arr.length;
+        categoryProductsHasReachedEndRef.current = arr.length < limit;
+        const next = new Set(selectedProducts);
+        const defaultInputs: { [key: string]: string } = { ...productStockInputs };
+        deduped.forEach((product: any) => {
+          const id = product._id as string;
+          next.add(id);
+          defaultInputs[id] = defaultInputs[id] || '1';
+        });
+        setSelectedProducts(next);
+        setProductStockInputs(defaultInputs);
+      } catch (err) {
+        feedback.error(getUserFriendlyErrorMessage(err as any) || 'Failed to load all products');
+      } finally {
+        setIsSelectingAllInCategory(false);
+      }
+    } else {
+      const next = new Set(selectedProducts);
+      const defaultInputs: { [key: string]: string } = { ...productStockInputs };
+      currentProducts.forEach((product: any) => {
+        const id = product._id as string;
+        next.add(id);
+        defaultInputs[id] = defaultInputs[id] || '1';
+      });
+      setSelectedProducts(next);
+      setProductStockInputs(defaultInputs);
+    }
+  }, [selectedCategoryForView, categoryProductsSearchQuery, categoryProducts, selectedProducts, productStockInputs, getCategoryProductCount, feedback]);
+
+  // Load more category products on scroll
+  const handleLoadMoreCategoryProducts = useCallback(() => {
+    const cat = selectedCategoryForView;
+    const q = categoryProductsSearchQuery.trim();
+    if (!cat || categoryProductsHasReachedEndRef.current || isLoadingMoreCategoryProducts) return;
+    setIsLoadingMoreCategoryProducts(true);
+    const skip = categoryProductsFetchedRef.current;
+    const params = q ? { category: cat, search: q, limit: CATEGORY_PRODUCTS_BATCH, skip }
+      : { category: cat, limit: CATEGORY_PRODUCTS_BATCH, skip };
+    productService.find(params)
+      .then((products: IProduct[] | any) => {
+        const arr = Array.isArray(products) ? products : products?.data ?? products?.products ?? [];
+        categoryProductsFetchedRef.current += arr.length;
+        categoryProductsHasReachedEndRef.current = arr.length < CATEGORY_PRODUCTS_BATCH;
+        setCategoryProducts(prev => {
+          const existingIds = new Set(prev.map(p => String((p as any)._id ?? (p as any).id ?? '')));
+          const newProducts = arr.filter((p: any) => {
+            const id = String(p._id ?? p.id ?? '');
+            return id && !existingIds.has(id);
+          });
+          loadedCategoryProductsCountRef.current += newProducts.length;
+          return [...prev, ...newProducts];
+        });
+      })
+      .catch(() => {})
+      .finally(() => setIsLoadingMoreCategoryProducts(false));
+  }, [selectedCategoryForView, categoryProductsSearchQuery]);
 
   // Stable callbacks for category product list (FlatList) - avoid per-row function creation
   const handleCategoryProductStockChange = useCallback((productId: string, value: string) => {
@@ -2188,7 +2375,7 @@ const InventoryManagement = () => {
             <View style={styles.headerLeft}>
               <Text style={styles.headerTitle}>Inventory</Text>
               <Text style={styles.headerSubtitle}>
-                {`${products.length} products • Quick Actions`}
+                {`${searchQuery.trim() ? products.length : (totalInventoryProducts ?? products.length)} products • Quick Actions`}
               </Text>
             </View>
             <View style={styles.headerRight}>
@@ -2325,6 +2512,15 @@ const InventoryManagement = () => {
           keyboardShouldPersistTaps="handled"
           onScroll={handleScroll}
           scrollEventThrottle={16}
+          onEndReached={handleLoadMoreInventory}
+          onEndReachedThreshold={0.4}
+          ListFooterComponent={
+            isLoadingMoreInventory && !searchQuery.trim() ? (
+              <View style={{ paddingVertical: 16, alignItems: 'center' }}>
+                <ActivityIndicator size="small" color="#166534" />
+              </View>
+            ) : null
+          }
           refreshControl={
             <RefreshControl 
               refreshing={isRefreshing} 
@@ -2788,8 +2984,13 @@ const InventoryManagement = () => {
         setAutoPopulateVisible(false);
       }}
     />
-    
-    <View style={[styles.autoPopulateModal, { height: '72%', maxHeight: 560 }]}>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={{ width: '100%' }}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+      enabled={isKeyboardVisible}
+    >
+    <View style={[styles.autoPopulateModal, { height: SCREEN_HEIGHT * 0.88, maxHeight: SCREEN_HEIGHT * 0.9 }]}>
       <View style={styles.modalHeader}>
         <View style={styles.modalHeaderLeft}>
           <View style={styles.modalHeaderIconContainer}>
@@ -2886,7 +3087,7 @@ const InventoryManagement = () => {
             renderItem={({ item: category }) => (
               <QuickAddCategoryRow
                 category={category}
-                categoryProductCount={categoryProductCounts[category] || 0}
+                categoryProductCount={getCategoryProductCount(category)}
                 onPress={() => {
                   if (!isLoadingProducts && !fetchingProductsRef.current && !categoryProductsVisible) {
                     handleViewCategoryProducts(category);
@@ -2899,6 +3100,7 @@ const InventoryManagement = () => {
             contentContainerStyle={styles.quickAddScrollContent}
             showsVerticalScrollIndicator={true}
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
             initialNumToRender={14}
             maxToRenderPerBatch={12}
             windowSize={6}
@@ -2922,6 +3124,7 @@ const InventoryManagement = () => {
         )}
       </View>
     </View>
+    </KeyboardAvoidingView>
   </View>
 </Modal>
 
@@ -2953,6 +3156,12 @@ const InventoryManagement = () => {
         setAutoPopulateVisible(true);
       }}
     />
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={{ width: '100%' }}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+      enabled={isKeyboardVisible}
+    >
     <View style={[styles.autoPopulateModal, { height: '85%', maxHeight: 700 }]}>
       <View style={styles.modalHeaderOptimized}>
         <TouchableOpacity
@@ -2975,8 +3184,8 @@ const InventoryManagement = () => {
             <Text style={styles.modalTitle} numberOfLines={1}>{selectedCategoryForView}</Text>
             <Text style={styles.modalSubtitle}>
               {selectedProducts.size > 0 
-                ? `${selectedProducts.size} selected • ${filteredCategoryProducts.length} shown`
-                : `${filteredCategoryProducts.length} product${filteredCategoryProducts.length !== 1 ? 's' : ''} • Select to add`
+                ? `${selectedProducts.size} selected • ${(getCategoryProductCount(selectedCategoryForView) || filteredCategoryProducts.length)} products`
+                : `${getCategoryProductCount(selectedCategoryForView) || filteredCategoryProducts.length} products • Select to add`
               }
             </Text>
           </View>
@@ -3075,42 +3284,27 @@ const InventoryManagement = () => {
             <View style={styles.selectAllContainer}>
               <TouchableOpacity
                 style={styles.selectAllButton}
-                onPress={() => {
-                  const filteredIds = filteredCategoryProducts.map(p => p._id as string);
-                  const allFilteredSelected = filteredIds.every(id => selectedProducts.has(id));
-                  if (allFilteredSelected) {
-                    // Deselect only filtered products
-                    const next = new Set(selectedProducts);
-                    filteredIds.forEach(id => next.delete(id));
-                    setSelectedProducts(next);
-                    const nextInputs = { ...productStockInputs };
-                    filteredIds.forEach(id => delete nextInputs[id]);
-                    setProductStockInputs(nextInputs);
-                  } else {
-                    // Select all filtered
-                    const next = new Set(selectedProducts);
-                    const defaultInputs: { [key: string]: string } = { ...productStockInputs };
-                    filteredCategoryProducts.forEach(product => {
-                      const id = product._id as string;
-                      next.add(id);
-                      defaultInputs[id] = defaultInputs[id] || '1';
-                    });
-                    setSelectedProducts(next);
-                    setProductStockInputs(defaultInputs);
-                  }
-                }}
+                onPress={handleSelectAllInCategory}
+                disabled={isSelectingAllInCategory}
                 activeOpacity={0.7}
               >
-                <Text style={styles.selectAllButtonText}>
-                  {filteredCategoryProducts.every(p => selectedProducts.has(p._id as string))
-                    ? 'Deselect All'
-                    : 'Select All'}
-                </Text>
+                {isSelectingAllInCategory ? (
+                  <ActivityIndicator size="small" color="#166534" />
+                ) : (
+                  <Text style={styles.selectAllButtonText}>
+                    {filteredCategoryProducts.every(p => selectedProducts.has(p._id as string))
+                      ? 'Deselect All'
+                      : 'Select All'}
+                  </Text>
+                )}
               </TouchableOpacity>
             </View>
             <FlatList
               data={filteredCategoryProducts}
-              keyExtractor={(item) => (item._id as string) || String(Math.random())}
+              keyExtractor={(item, index) => {
+                const id = (item as any)._id ?? (item as any).id;
+                return id ? `${String(id)}-${index}` : `cat-product-${index}`;
+              }}
               renderItem={({ item: product }) => {
                 const productId = product._id as string;
                 const isSelected = selectedProducts.has(productId);
@@ -3131,10 +3325,20 @@ const InventoryManagement = () => {
               contentContainerStyle={{ paddingTop: 20, paddingBottom: 20 }}
               showsVerticalScrollIndicator={true}
               keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
               initialNumToRender={12}
               maxToRenderPerBatch={10}
               windowSize={6}
               removeClippedSubviews={Platform.OS === 'android'}
+              onEndReached={handleLoadMoreCategoryProducts}
+              onEndReachedThreshold={0.4}
+              ListFooterComponent={
+                isLoadingMoreCategoryProducts ? (
+                  <View style={{ paddingVertical: 16, alignItems: 'center' }}>
+                    <ActivityIndicator size="small" color="#166534" />
+                  </View>
+                ) : null
+              }
             />
 
             <View style={[styles.modalActions, { paddingTop: 16, paddingHorizontal: 0 }]}>
@@ -3167,6 +3371,7 @@ const InventoryManagement = () => {
         )}
       </View>
     </View>
+    </KeyboardAvoidingView>
   </View>
 </Modal>
 

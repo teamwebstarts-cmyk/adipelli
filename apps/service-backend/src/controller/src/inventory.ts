@@ -412,10 +412,14 @@ const get = async (req: Request) => {
   return await signInventoryProductImages(inventory);
 };
 
-// Get inventory by storeId (convenience method). Optional query param: search (filters products by name, sku, upc, barcode).
+// Get inventory by storeId (convenience method). Optional query params: search, limit, skip (for batch/pagination).
 const getByStore = async (req: Request) => {
   const { storeId } = req.params;
   const search = (req.query.search as string)?.trim();
+  const limitParam = req.query.limit != null ? parseInt(req.query.limit as string, 10) : null;
+  const skipParam = req.query.skip != null ? parseInt(req.query.skip as string, 10) : null;
+  const usePagination = limitParam != null && limitParam > 0 && skipParam != null && skipParam >= 0;
+
   const Inventory = (req as any).models.inventory;
   let inventory = await Inventory.findOne({ storeId })
     .populate('storeId', 'name ownerId verified location metadata rating')
@@ -428,6 +432,7 @@ const getByStore = async (req: Request) => {
       storeId,
       products: [],
       lastUpdatedAt: new Date(),
+      totalProducts: 0,
     };
   }
 
@@ -447,6 +452,17 @@ const getByStore = async (req: Request) => {
       return term.test(name) || term.test(brand) || term.test(category) || term.test(sku) || term.test(upc) || term.test(barcode);
     });
   }
+
+  const products = (inventory as any).products || [];
+  const totalProducts = products.length;
+
+  // Pagination: return only a slice for batch loading (smaller payload, fewer image signings, better UX)
+  if (usePagination && products.length > 0) {
+    const skip = Math.max(0, skipParam);
+    const limit = Math.min(100, Math.max(1, limitParam));
+    (inventory as any).products = products.slice(skip, skip + limit);
+  }
+  (inventory as any).totalProducts = totalProducts;
 
   // Sign product images before returning
   return await signInventoryProductImages(inventory);

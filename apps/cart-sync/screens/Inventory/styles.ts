@@ -211,7 +211,7 @@ export const styles = StyleSheet.create({
   productListContent: {
     paddingHorizontal: getResponsivePadding(),
     paddingTop: isSmallScreen ? 8 : 12,
-    paddingBottom: isSmallScreen ? 90 : 110,
+    paddingBottom: isSmallScreen ? 70 : 80,
     backgroundColor: '#F8FAFC',
   },
 

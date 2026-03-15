@@ -16,14 +16,14 @@ export class Inventory {
     return await apiWithAuth.get(this.mountPath, { params: queryParams }) as IInventory[];
   }
 
-  // Get inventory by storeId (convenience method). Optional params.search for server-side search.
+  // Get inventory by storeId (convenience method). Optional params: search, limit, skip (for batch loading).
   // Uses longer timeout (60s) for large inventories with many product images.
-  async getByStore(storeId: string, params?: { search?: string }): Promise<IInventory | undefined> {
+  async getByStore(storeId: string, params?: { search?: string; limit?: number; skip?: number }): Promise<(IInventory & { totalProducts?: number }) | undefined> {
     try {
       return await apiWithAuth.get(`${this.mountPath}/store/${storeId}`, {
         params,
         timeout: 60000, // 60s for heavy payload (product images, signed URLs)
-      }) as IInventory;
+      }) as (IInventory & { totalProducts?: number });
     } catch (err: any) {
       // If inventory doesn't exist, return undefined
       if (err?.response?.status === 404) {

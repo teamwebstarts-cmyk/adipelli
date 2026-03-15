@@ -8,14 +8,15 @@ const router = express.Router();
 const VALID_STATUSES = ["open", "in_progress", "resolved", "closed"];
 
 // List issues for an entity (e.g. product)
-// Admin/owner/store_manager see ALL issues; regular users see only their own
+// Admin/owner/store_manager see ALL issues; regular users see only their own.
+// When ownOnly=true (e.g. from cart-sync app), always filter by current user regardless of role.
 const list = async (req: Request) => {
   const user = (req as any).user;
   if (!user || !user._id) {
     throw new Exception("Unauthorized", Exception.Type.AuthFailed);
   }
 
-  const { entityType, entityId } = req.query;
+  const { entityType, entityId, ownOnly } = req.query;
   if (!entityType || !entityId) {
     throw new Exception("entityType and entityId are required", Exception.Type.InvalidParam);
   }
@@ -26,8 +27,9 @@ const list = async (req: Request) => {
     throw new Exception("Issue model not available", Exception.Type.InternalError);
   }
 
+  const forceOwnOnly = ownOnly === "true" || ownOnly === "1";
   const userDoc = await User.findById(user._id).lean();
-  const isAdmin = ["admin", "owner", "store_manager"].includes(userDoc?.role || "");
+  const isAdmin = !forceOwnOnly && ["admin", "owner", "store_manager"].includes(userDoc?.role || "");
 
   const filter: any = {
     entityType: entityType as string,

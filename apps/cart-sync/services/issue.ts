@@ -6,10 +6,10 @@ const issueMountPath = "issues";
 export class Issue {
   constructor(private readonly mountPath: string) {}
 
-  /** List issues for an entity (e.g. product) */
-  async list(entityType: string, entityId: string): Promise<IIssue[]> {
+  /** List issues for an entity (e.g. product). ownOnly: true = only current user's issues (used in cart-sync). */
+  async list(entityType: string, entityId: string, ownOnly = true): Promise<IIssue[]> {
     return await apiWithAuth.get(this.mountPath, {
-      params: { entityType, entityId },
+      params: { entityType, entityId, ownOnly: ownOnly ? "true" : undefined },
     }) as IIssue[];
   }
 

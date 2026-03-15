@@ -8,9 +8,10 @@ import {
   ScrollView,
   StyleSheet,
   ActivityIndicator,
-  KeyboardAvoidingView,
   Platform,
   Dimensions,
+  Keyboard,
+  LayoutAnimation,
 } from "react-native";
 
 const SCREEN_HEIGHT = Dimensions.get("window").height;
@@ -51,6 +52,27 @@ export function ReportIssueModal({
   const [selectedIssue, setSelectedIssue] = useState<IIssue | null>(null);
   const [commentText, setCommentText] = useState("");
   const [addingComment, setAddingComment] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  // Industry-standard: manual keyboard layout so modal stays visible and input above keyboard
+  useEffect(() => {
+    if (!visible) return;
+    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      setKeyboardHeight(e.endCoordinates.height);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      setKeyboardHeight(0);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+      setKeyboardHeight(0);
+    };
+  }, [visible]);
 
   const fetchIssues = useCallback(async () => {
     if (!visible || !entityId) return;
@@ -134,9 +156,15 @@ export function ReportIssueModal({
       onRequestClose={onClose}
       statusBarTranslucent
     >
-      <View style={styles.overlayWrapper}>
+      <View style={[styles.overlayWrapper, { paddingBottom: keyboardHeight }]}>
         <View style={styles.overlayBg} />
-        <View style={styles.overlay}>
+        <View style={[
+          styles.overlay,
+          {
+            justifyContent: keyboardHeight > 0 ? "flex-start" : "flex-end",
+            paddingTop: keyboardHeight > 0 ? 120 : 0,
+          },
+        ]}>
         <View style={styles.sheet}>
           {/* Handle bar */}
           <View style={styles.handleBar} />
@@ -151,6 +179,7 @@ export function ReportIssueModal({
               onCommentChange={setCommentText}
               onSend={handleAddComment}
               formatDate={formatDate}
+              keyboardHeight={keyboardHeight}
             />
           ) : (
             <IssueListView
@@ -205,7 +234,7 @@ function IssueListView({
         </TouchableOpacity>
       </LinearGradient>
 
-      <ScrollView style={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView style={styles.scrollContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         {/* New Issue Form */}
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Describe the issue</Text>
@@ -313,38 +342,49 @@ function ConversationView({
   onCommentChange,
   onSend,
   formatDate,
+  keyboardHeight = 0,
 }: any) {
   const cfg = STATUS_CONFIG[issue.status as IssueStatus];
   const StatusIcon = cfg.icon;
 
   return (
     <View style={styles.conversationWrapper}>
-      {/* Conversation header */}
-      <View style={styles.convHeader}>
+      {/* Conversation header with gradient */}
+      <LinearGradient colors={["#14532d", "#166534"]} style={styles.convHeader}>
         <TouchableOpacity onPress={onBack} style={styles.backBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-          <ChevronLeft color="#166534" size={24} />
+          <ChevronLeft color="rgba(255,255,255,0.9)" size={24} />
         </TouchableOpacity>
         <View style={styles.convHeaderCenter}>
-          <View style={styles.supportAvatar}>
-            <Headphones color="#fff" size={14} />
+          <View style={styles.supportAvatarWrapper}>
+            <View style={styles.supportAvatar}>
+              <Headphones color="#fff" size={16} />
+            </View>
+            <View style={styles.onlineDot} />
           </View>
           <View>
             <Text style={styles.convHeaderTitle}>Support Chat</Text>
-            <View style={[styles.statusPill, { backgroundColor: cfg.bg }]}>
+            <Text style={styles.convHeaderSubtitle}>Adipelli Support Team</Text>
+          </View>
+        </View>
+        <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+          <X color="rgba(255,255,255,0.8)" size={22} />
+        </TouchableOpacity>
+      </LinearGradient>
+
+      {/* Issue description banner — quote style */}
+      <View style={styles.issueBanner}>
+        <View style={styles.issueBannerAccent} />
+        <View style={styles.issueBannerContent}>
+          <View style={styles.issueBannerHeaderRow}>
+            <Flag color="#166534" size={11} />
+            <Text style={styles.issueBannerLabel}>Reported issue</Text>
+            <View style={[styles.statusPill, { backgroundColor: cfg.bg, marginLeft: "auto" as any }]}>
               <StatusIcon color={cfg.color} size={10} />
               <Text style={[styles.statusPillText, { color: cfg.color, fontSize: 10 }]}>{cfg.label}</Text>
             </View>
           </View>
+          <Text style={styles.issueBannerText} numberOfLines={2}>{issue.description}</Text>
         </View>
-        <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-          <X color="#6B7280" size={22} />
-        </TouchableOpacity>
-      </View>
-
-      {/* Issue description banner */}
-      <View style={styles.issueBanner}>
-        <Flag color="#166534" size={14} />
-        <Text style={styles.issueBannerText} numberOfLines={2}>{issue.description}</Text>
       </View>
 
       {/* Messages */}
@@ -352,6 +392,8 @@ function ConversationView({
         style={styles.messagesList}
         contentContainerStyle={styles.messagesContent}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
       >
         {/* System message */}
         <View style={styles.systemMsg}>
@@ -368,7 +410,7 @@ function ConversationView({
             <View key={c._id} style={[styles.messageRow, isOwn ? styles.messageRowUser : styles.messageRowAdmin]}>
               {!isOwn && (
                 <View style={styles.adminAvatarSmall}>
-                  <Headphones color="#1e40af" size={12} />
+                  <Headphones color="#166534" size={12} />
                 </View>
               )}
               <View style={[styles.bubble, isOwn ? styles.bubbleUser : styles.bubbleAdmin]}>
@@ -386,36 +428,33 @@ function ConversationView({
         <View style={{ height: 8 }} />
       </ScrollView>
 
-      {/* Input */}
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 20}
-      >
-        <View style={styles.inputBar}>
-          <TextInput
-            style={styles.messageInput}
-            placeholder="Type a message..."
-            placeholderTextColor="#9CA3AF"
-            value={commentText}
-            onChangeText={onCommentChange}
-            multiline
-            maxLength={1000}
-            editable={!addingComment}
-          />
-          <TouchableOpacity
-            style={[styles.sendBtn, (!commentText.trim() || addingComment) && styles.sendBtnDisabled]}
-            onPress={onSend}
-            disabled={!commentText.trim() || addingComment}
-            activeOpacity={0.8}
-          >
+      {/* Input bar */}
+      <View style={[styles.inputBar, keyboardHeight > 0 && { paddingBottom: 32 }]}>
+        <TextInput
+          style={styles.messageInput}
+          placeholder="Type a message..."
+          placeholderTextColor="#9CA3AF"
+          value={commentText}
+          onChangeText={onCommentChange}
+          multiline
+          maxLength={1000}
+          editable={!addingComment}
+        />
+        <TouchableOpacity
+          style={[styles.sendBtnTouchable, (!commentText.trim() || addingComment) && styles.sendBtnDisabled]}
+          onPress={onSend}
+          disabled={!commentText.trim() || addingComment}
+          activeOpacity={0.8}
+        >
+          <LinearGradient colors={["#16a34a", "#14532d"]} style={styles.sendBtn}>
             {addingComment ? (
               <ActivityIndicator size="small" color="#FFF" />
             ) : (
               <Send color="#FFF" size={18} />
             )}
-          </TouchableOpacity>
-        </View>
-      </KeyboardAvoidingView>
+          </LinearGradient>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 }
@@ -435,14 +474,16 @@ const styles = StyleSheet.create({
   },
   sheet: {
     backgroundColor: "#F8FAFC",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    height: SCREEN_HEIGHT * 0.88,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    overflow: "hidden",
+    flex: 1,
+    maxHeight: SCREEN_HEIGHT * 0.72,
   },
   handleBar: {
     width: 40,
     height: 4,
-    backgroundColor: "rgba(255,255,255,0.4)",
+    backgroundColor: "#D1D5DB",
     borderRadius: 2,
     alignSelf: "center",
     marginTop: 10,
@@ -506,7 +547,7 @@ const styles = StyleSheet.create({
   /* New issue card */
   card: {
     backgroundColor: "#FFF",
-    borderRadius: 16,
+    borderRadius: 18,
     padding: 16,
     shadowColor: "#000",
     shadowOpacity: 0.06,
@@ -530,7 +571,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#F9FAFB",
     borderWidth: 1.5,
     borderColor: "#E5E7EB",
-    borderRadius: 12,
+    borderRadius: 14,
     padding: 14,
     fontSize: 14,
     color: "#111827",
@@ -615,7 +656,7 @@ const styles = StyleSheet.create({
   issueCard: {
     flexDirection: "row",
     backgroundColor: "#FFF",
-    borderRadius: 14,
+    borderRadius: 18,
     marginBottom: 10,
     overflow: "hidden",
     shadowColor: "#000",
@@ -687,17 +728,15 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 16,
-    paddingVertical: 14,
-    backgroundColor: "#FFF",
-    borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
+    paddingTop: 16,
+    paddingBottom: 16,
     gap: 12,
   },
   backBtn: {
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: "#F0FDF4",
+    backgroundColor: "rgba(255,255,255,0.15)",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -707,42 +746,84 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 10,
   },
+  supportAvatarWrapper: {
+    position: "relative",
+  },
   supportAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#166534",
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: "rgba(255,255,255,0.2)",
+    borderWidth: 2,
+    borderColor: "rgba(255,255,255,0.3)",
     justifyContent: "center",
     alignItems: "center",
   },
+  onlineDot: {
+    position: "absolute",
+    bottom: 1,
+    right: 1,
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    backgroundColor: "#4ade80",
+    borderWidth: 2,
+    borderColor: "#166534",
+  },
   convHeaderTitle: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: "700",
-    color: "#111827",
-    marginBottom: 2,
+    color: "#FFF",
+    marginBottom: 1,
+  },
+  convHeaderSubtitle: {
+    fontSize: 12,
+    color: "rgba(255,255,255,0.75)",
   },
 
   /* Issue banner */
   issueBanner: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 8,
-    backgroundColor: "#F0FDF4",
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    backgroundColor: "#F8FAFC",
     borderBottomWidth: 1,
-    borderBottomColor: "#DCFCE7",
+    borderBottomColor: "#E2E8F0",
+  },
+  issueBannerAccent: {
+    width: 4,
+    backgroundColor: "#166534",
+    borderRadius: 2,
+    margin: 12,
+    marginRight: 0,
+  },
+  issueBannerContent: {
+    flex: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  issueBannerHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginBottom: 4,
+  },
+  issueBannerLabel: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: "#166534",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
   },
   issueBannerText: {
-    flex: 1,
     fontSize: 13,
-    color: "#166534",
+    color: "#4B5563",
     lineHeight: 18,
+    fontStyle: "italic",
   },
 
   /* Messages */
   messagesList: {
     flex: 1,
+    backgroundColor: "#F1F5F9",
   },
   messagesContent: {
     paddingHorizontal: 16,
@@ -754,11 +835,12 @@ const styles = StyleSheet.create({
   },
   systemMsgText: {
     fontSize: 12,
-    color: "#9CA3AF",
-    backgroundColor: "#F1F5F9",
-    paddingHorizontal: 12,
+    color: "#6B7280",
+    backgroundColor: "#E2E8F0",
+    paddingHorizontal: 14,
     paddingVertical: 5,
     borderRadius: 20,
+    overflow: "hidden",
   },
   messageRow: {
     flexDirection: "row",
@@ -776,35 +858,36 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: "#EFF6FF",
-    borderWidth: 1,
-    borderColor: "#BFDBFE",
+    backgroundColor: "#DCFCE7",
+    borderWidth: 1.5,
+    borderColor: "#86EFAC",
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 4,
   },
   bubble: {
     maxWidth: "78%",
-    borderRadius: 16,
+    borderRadius: 18,
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
   bubbleUser: {
-    backgroundColor: "#F0FDF4",
-    borderWidth: 1,
-    borderColor: "#86EFAC",
+    backgroundColor: "#166534",
     borderBottomRightRadius: 4,
   },
   bubbleAdmin: {
-    backgroundColor: "#EFF6FF",
-    borderWidth: 1,
-    borderColor: "#BFDBFE",
+    backgroundColor: "#FFF",
     borderBottomLeftRadius: 4,
+    shadowColor: "#000",
+    shadowOpacity: 0.07,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
   },
   bubbleSenderLabel: {
     fontSize: 11,
     fontWeight: "700",
-    color: "#1e40af",
+    color: "#166534",
     marginBottom: 4,
     textTransform: "uppercase",
     letterSpacing: 0.5,
@@ -814,21 +897,21 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   bubbleTextUser: {
-    color: "#14532d",
+    color: "#FFF",
   },
   bubbleTextAdmin: {
-    color: "#1e3a8a",
+    color: "#111827",
   },
   bubbleTime: {
     fontSize: 11,
     marginTop: 4,
   },
   bubbleTimeUser: {
-    color: "#86EFAC",
+    color: "rgba(255,255,255,0.6)",
     textAlign: "right",
   },
   bubbleTimeAdmin: {
-    color: "#93c5fd",
+    color: "#9CA3AF",
   },
 
   /* Input bar */
@@ -840,14 +923,19 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     backgroundColor: "#FFF",
     borderTopWidth: 1,
-    borderTopColor: "#F1F5F9",
+    borderTopColor: "#E2E8F0",
+    shadowColor: "#000",
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: -2 },
+    elevation: 4,
   },
   messageInput: {
     flex: 1,
     backgroundColor: "#F8FAFC",
     borderWidth: 1.5,
-    borderColor: "#E5E7EB",
-    borderRadius: 20,
+    borderColor: "#E2E8F0",
+    borderRadius: 22,
     paddingHorizontal: 16,
     paddingVertical: 10,
     fontSize: 14,
@@ -855,11 +943,14 @@ const styles = StyleSheet.create({
     maxHeight: 100,
     minHeight: 44,
   },
+  sendBtnTouchable: {
+    borderRadius: 22,
+    overflow: "hidden",
+  },
   sendBtn: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: "#166534",
     justifyContent: "center",
     alignItems: "center",
   },

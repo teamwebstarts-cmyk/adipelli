@@ -17,6 +17,8 @@ import {
   TextInput,
   ActivityIndicator,
   Modal,
+  KeyboardAvoidingView,
+  StyleSheet,
 } from "react-native";
 import Constants from "expo-constants";
 
@@ -82,6 +84,13 @@ const IOS_BANNER_AD_UNIT_ID = "ca-app-pub-2475311890585694/3374152965"
 
 const BANNER_AD_UNIT_ID =
   Platform.OS === "ios" ? IOS_BANNER_AD_UNIT_ID : ANDROID_BANNER_AD_UNIT_ID;
+
+const gasModalOverlayWrapper = StyleSheet.create({
+  root: { flex: 1, width: "100%", justifyContent: "flex-end" },
+}).root;
+const gasModalOverlayBg = StyleSheet.create({
+  root: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.45)" },
+}).root;
 
 /** Renders AdMob banner only in dev/production builds; skips in Expo Go (no native module). */
 function AdMobBannerSlot() {
@@ -382,9 +391,17 @@ const StationCard = memo(({ station, navigation, onRefreshStations }: { station:
           transparent
           animationType="slide"
           onRequestClose={() => setShowGasModal(false)}
+          statusBarTranslucent
         >
+          <View style={gasModalOverlayWrapper}>
+            <View style={gasModalOverlayBg} />
+          <KeyboardAvoidingView
+            behavior={Platform.OS === "ios" ? "padding" : "height"}
+            style={{ flex: 1 }}
+            keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
+          >
           <TouchableOpacity
-            style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" }}
+            style={{ flex: 1, justifyContent: "flex-end" }}
             activeOpacity={1}
             onPress={() => setShowGasModal(false)}
           >
@@ -462,6 +479,8 @@ const StationCard = memo(({ station, navigation, onRefreshStations }: { station:
               </View>
             </TouchableOpacity>
           </TouchableOpacity>
+          </KeyboardAvoidingView>
+          </View>
         </Modal>
       )}
     </>

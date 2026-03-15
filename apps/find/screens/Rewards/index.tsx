@@ -643,8 +643,11 @@ const RewardsScreen = () => {
         transparent
         animationType="fade"
         onRequestClose={() => setQrModal({ visible: false, redemption: null })}
+        statusBarTranslucent
       >
-        <View style={styles.modalOverlay}>
+        <View style={styles.modalOverlayWrapper}>
+          <View style={styles.modalOverlayBg} />
+          <View style={styles.modalOverlay}>
           <View style={styles.qrModal}>
             <LinearGradient
               colors={['#dcfce7', '#E9D5FF']}
@@ -738,6 +741,7 @@ const RewardsScreen = () => {
                 </LinearGradient>
               </TouchableOpacity>
             </LinearGradient>
+          </View>
           </View>
         </View>
       </Modal>

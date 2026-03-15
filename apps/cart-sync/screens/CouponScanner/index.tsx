@@ -179,7 +179,25 @@ const CouponScannerScreen = () => {
   if (permission === null) {
     return (
       <View style={styles.container}>
-        <Text style={styles.permissionText}>Requesting camera permission...</Text>
+        <View style={styles.header}>
+          <View style={styles.headerPattern}>
+            <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+            <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+          </View>
+          <View style={styles.headerContent}>
+            <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()} activeOpacity={0.7}>
+              <ChevronLeft size={isSmallScreen ? 20 : 24} color="#FFFFFF" strokeWidth={2.5} />
+            </TouchableOpacity>
+            <View style={styles.headerCenter}>
+              <Text style={styles.headerTitle}>Scan Coupon</Text>
+              <Text style={styles.headerSubtitle}>Redeem customer coupons</Text>
+            </View>
+            <View style={styles.placeholder} />
+          </View>
+        </View>
+        <View style={styles.permissionLoadingWrap}>
+          <Text style={styles.permissionLoadingText}>Requesting camera access...</Text>
+        </View>
       </View>
     );
   }
@@ -187,10 +205,41 @@ const CouponScannerScreen = () => {
   if (!permission.granted) {
     return (
       <View style={styles.container}>
-        <Text style={styles.permissionText}>No access to camera</Text>
-        <TouchableOpacity style={styles.permissionButton} onPress={requestCameraPermission}>
-          <Text style={styles.permissionButtonText}>Grant Permission</Text>
-        </TouchableOpacity>
+        <View style={styles.header}>
+          <View style={styles.headerPattern}>
+            <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+            <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+          </View>
+          <View style={styles.headerContent}>
+            <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()} activeOpacity={0.7}>
+              <ChevronLeft size={isSmallScreen ? 20 : 24} color="#FFFFFF" strokeWidth={2.5} />
+            </TouchableOpacity>
+            <View style={styles.headerCenter}>
+              <Text style={styles.headerTitle}>Scan Coupon</Text>
+              <Text style={styles.headerSubtitle}>Redeem customer coupons</Text>
+            </View>
+            <View style={styles.placeholder} />
+          </View>
+        </View>
+        <View style={styles.permissionWrap}>
+          <View style={styles.permissionCard}>
+            <View style={styles.permissionIconWrap}>
+              <CameraIcon size={48} color="#166534" strokeWidth={1.5} />
+            </View>
+            <Text style={styles.permissionTitle}>Camera access required</Text>
+            <Text style={styles.permissionSubtext}>
+              We need camera permission to scan coupon barcodes. Please allow access to continue.
+            </Text>
+            <TouchableOpacity
+              style={styles.permissionButton}
+              onPress={requestCameraPermission}
+              activeOpacity={0.8}
+            >
+              <CameraIcon size={20} color="#FFFFFF" strokeWidth={2.5} />
+              <Text style={styles.permissionButtonText}>Allow Camera Access</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
       </View>
     );
   }
@@ -268,10 +317,21 @@ const CouponScannerScreen = () => {
           setShowRedeemModal(false);
           setScanned(false);
         }}
+        statusBarTranslucent
       >
-        <View style={styles.modalOverlay}>
+        <View style={styles.modalOverlayWrapper}>
+          <View style={styles.modalOverlayBg} />
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={styles.modalOverlay}
+            keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+          >
           <View style={styles.redeemModal}>
-            <ScrollView showsVerticalScrollIndicator={false}>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{ paddingBottom: 24 }}
+            >
               <View style={styles.modalHeader}>
                 <CheckCircle size={48} color="#10B981" />
                 <Text style={styles.modalTitle}>Coupon Found!</Text>
@@ -383,6 +443,7 @@ const CouponScannerScreen = () => {
               )}
             </ScrollView>
           </View>
+          </KeyboardAvoidingView>
         </View>
       </Modal>
 
@@ -392,11 +453,15 @@ const CouponScannerScreen = () => {
         transparent
         animationType="fade"
         onRequestClose={() => setShowManualEntryModal(false)}
+        statusBarTranslucent
       >
-        <KeyboardAvoidingView 
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.modalOverlayCentered}
-        >
+        <View style={styles.modalOverlayWrapper}>
+          <View style={styles.modalOverlayBg} />
+          <KeyboardAvoidingView 
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={styles.modalOverlayCentered}
+            keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+          >
           <TouchableOpacity 
             style={styles.modalOverlayCentered} 
             activeOpacity={1} 
@@ -442,7 +507,8 @@ const CouponScannerScreen = () => {
               </View>
             </TouchableOpacity>
           </TouchableOpacity>
-        </KeyboardAvoidingView>
+          </KeyboardAvoidingView>
+        </View>
       </Modal>
     </View>
   );

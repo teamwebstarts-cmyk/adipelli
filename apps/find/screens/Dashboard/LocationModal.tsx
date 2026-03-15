@@ -54,12 +54,13 @@ export const LocationModal = ({
   }, [searchQuery]);
 
   return (
-    <Modal visible={isVisible} transparent animationType="slide">
-      <View style={styles.overlay}>
-        <TouchableOpacity style={styles.backdrop} onPress={onClose} />
+    <Modal visible={isVisible} transparent animationType="slide" statusBarTranslucent>
+      <View style={styles.overlayWrapper}>
+        <TouchableOpacity style={styles.backdrop} onPress={onClose} activeOpacity={1} />
         <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
           style={styles.modalContainer}
+          keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
         >
           <View style={styles.content}>
             <View style={styles.header}>
@@ -146,6 +147,11 @@ export const LocationModal = ({
 };
 
 const styles = StyleSheet.create({
+  overlayWrapper: {
+    flex: 1,
+    width: "100%",
+    justifyContent: "flex-end",
+  },
   overlay: {
     flex: 1,
     justifyContent: "flex-end",

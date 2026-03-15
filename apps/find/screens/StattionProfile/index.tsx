@@ -19,6 +19,7 @@ import {
   Easing,
   Dimensions,
   StyleSheet,
+  KeyboardAvoidingView,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
@@ -57,6 +58,19 @@ import { resolveImageUrl, calculateStockStatus } from "../../services/utils";
 import { filterProductsForUser } from "../../services/ageRestriction";
 
 const AnimatedIonicons = Animated.createAnimatedComponent(Ionicons);
+
+const reportPriceOverlayWrapper = StyleSheet.create({
+  root: { flex: 1, width: "100%", justifyContent: "flex-end" },
+}).root;
+const reportPriceOverlayBg = StyleSheet.create({
+  root: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.45)" },
+}).root;
+const writeReviewOverlayWrapper = StyleSheet.create({
+  root: { flex: 1, width: "100%" },
+}).root;
+const writeReviewOverlayBg = StyleSheet.create({
+  root: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.5)" },
+}).root;
 
 // Opening hours: API uses lowercase day names and "HH:mm" 24h
 const WEEK_DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] as const;
@@ -1546,9 +1560,17 @@ const StationProfile: React.FC = () => {
         transparent
         animationType="slide"
         onRequestClose={() => setGasPriceEditVisible(false)}
+        statusBarTranslucent
       >
+        <View style={reportPriceOverlayWrapper}>
+          <View style={reportPriceOverlayBg} />
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={{ flex: 1 }}
+          keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
+        >
         <TouchableOpacity
-          style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" }}
+          style={{ flex: 1, justifyContent: "flex-end" }}
           activeOpacity={1}
           onPress={() => setGasPriceEditVisible(false)}
         >
@@ -1626,6 +1648,8 @@ const StationProfile: React.FC = () => {
             </View>
           </TouchableOpacity>
         </TouchableOpacity>
+        </KeyboardAvoidingView>
+        </View>
       </Modal>
 
       {/* Write Review Modal */}
@@ -1633,6 +1657,7 @@ const StationProfile: React.FC = () => {
         visible={writeReviewVisible}
         animationType="slide"
         transparent
+        statusBarTranslucent
         onRequestClose={() => {
           setWriteReviewVisible(false);
           setSelectedRating(0);
@@ -1640,6 +1665,13 @@ const StationProfile: React.FC = () => {
           setExistingReviewId(null);
         }}
       >
+        <View style={writeReviewOverlayWrapper}>
+          <View style={writeReviewOverlayBg} />
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={{ flex: 1 }}
+          keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
+        >
         <View style={styles.writeReviewModalContainer}>
           <TouchableOpacity
             style={{ flex: 1 }}
@@ -1656,6 +1688,7 @@ const StationProfile: React.FC = () => {
             <View style={styles.modalHandle} />
 
             <ScrollView
+              keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.writeReviewScrollContent}
             >
@@ -1796,6 +1829,8 @@ const StationProfile: React.FC = () => {
               </View>
             )}
           </View>
+        </View>
+        </KeyboardAvoidingView>
         </View>
       </Modal>
 

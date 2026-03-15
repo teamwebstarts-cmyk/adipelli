@@ -635,10 +635,14 @@ const ProfileScreen = () => {
         transparent
         animationType="fade"
         onRequestClose={handleCloseOtpModal}
+        statusBarTranslucent
       >
+        <View style={styles.modalOverlayWrapper}>
+          <View style={styles.modalOverlayBg} />
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.deleteModalOverlay}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
         >
           <View style={styles.deleteModalCard}>
             <LinearGradient
@@ -718,6 +722,7 @@ const ProfileScreen = () => {
             </View>
           </View>
         </KeyboardAvoidingView>
+        </View>
       </Modal>
 
       {/* Change email/phone number modal – professional card UI */}
@@ -726,10 +731,14 @@ const ProfileScreen = () => {
         transparent
         animationType="fade"
         onRequestClose={handleCloseChangeContactModal}
+        statusBarTranslucent
       >
+        <View style={styles.modalOverlayWrapper}>
+          <View style={styles.modalOverlayBg} />
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.changeContactModalOverlay}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
         >
           <View style={styles.changeContactModalCard}>
             <View style={[styles.changeContactModalAccent, { backgroundColor: '#166534' }]} />
@@ -887,6 +896,7 @@ const ProfileScreen = () => {
             </View>
           </View>
         </KeyboardAvoidingView>
+        </View>
       </Modal>
 
       <CustomAlert

@@ -17,6 +17,7 @@ import {
   InteractionManager,
   Animated,
   PanResponder,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { 
   Search, 
@@ -2594,8 +2595,15 @@ const InventoryManagement = () => {
       </TouchableOpacity>
 
       {/* Quick Stock Adjustment Modal */}
-      <Modal visible={quickAddVisible} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+      <Modal visible={quickAddVisible} transparent animationType="slide" statusBarTranslucent>
+        <View style={styles.modalOverlayWrapper}>
+          <View style={styles.modalOverlayBg} />
+          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalOverlay} keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }}
+          >
           <View style={styles.quickAddModal}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Quick Stock Update</Text>
@@ -2755,6 +2763,8 @@ const InventoryManagement = () => {
               </View>
             )}
           </View>
+          </ScrollView>
+          </KeyboardAvoidingView>
         </View>
       </Modal> 
 
@@ -2763,6 +2773,7 @@ const InventoryManagement = () => {
   visible={autoPopulateVisible && !categoryProductsVisible} 
   transparent 
   animationType="slide"
+  statusBarTranslucent
   onRequestClose={() => {
     setQuickAddSearchQuery('');
     setAutoPopulateVisible(false);
@@ -2919,6 +2930,7 @@ const InventoryManagement = () => {
   visible={categoryProductsVisible} 
   transparent 
   animationType="slide"
+  statusBarTranslucent
   onRequestClose={() => {
     setCategoryProductsSearchQuery('');
     setCategoryProductsVisible(false);

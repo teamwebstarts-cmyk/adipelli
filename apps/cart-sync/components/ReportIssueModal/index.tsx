@@ -132,8 +132,11 @@ export function ReportIssueModal({
       transparent
       animationType="slide"
       onRequestClose={onClose}
+      statusBarTranslucent
     >
-      <View style={styles.overlay}>
+      <View style={styles.overlayWrapper}>
+        <View style={styles.overlayBg} />
+        <View style={styles.overlay}>
         <View style={styles.sheet}>
           {/* Handle bar */}
           <View style={styles.handleBar} />
@@ -163,6 +166,7 @@ export function ReportIssueModal({
               formatDate={formatDate}
             />
           )}
+        </View>
         </View>
       </View>
     </Modal>
@@ -384,8 +388,8 @@ function ConversationView({
 
       {/* Input */}
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 20}
       >
         <View style={styles.inputBar}>
           <TextInput
@@ -417,9 +421,16 @@ function ConversationView({
 }
 
 const styles = StyleSheet.create({
+  overlayWrapper: {
+    flex: 1,
+    width: "100%",
+  },
+  overlayBg: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0,0,0,0.55)",
+  },
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.55)",
     justifyContent: "flex-end",
   },
   sheet: {

@@ -9,6 +9,7 @@ import {
   StyleSheet,
   StatusBar,
   Platform,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronLeft } from 'lucide-react-native';
@@ -174,6 +175,20 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: '#FFFFFF',
+  },
+  modalOverlayWrapper: {
+    flex: 1,
+    width: '100%',
+  },
+  modalOverlayBg: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+  },
+  modalOverlayContent: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
   },
   manualModal: {
     backgroundColor: '#FFFFFF',
@@ -346,34 +361,43 @@ export function UPCScannerModal({ visible, onClose, onScanned }: Props) {
         </View>
       </SafeAreaView>
 
-      <Modal visible={showManual} transparent animationType="fade">
-        <TouchableOpacity
-          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 20 }}
-          activeOpacity={1}
-          onPress={() => setShowManual(false)}
-        >
-          <TouchableOpacity activeOpacity={1} onPress={(e) => e.stopPropagation()} style={styles.manualModal}>
-            <Text style={styles.manualTitle}>Enter UPC / Barcode</Text>
-            <Text style={styles.manualSubtitle}>Type the number to search</Text>
-            <TextInput
-              style={styles.manualInput}
-              value={manualCode}
-              onChangeText={setManualCode}
-              placeholder="e.g. 036000291452"
-              placeholderTextColor="#9CA3AF"
-              keyboardType="number-pad"
-              autoFocus
-            />
-            <View style={styles.manualRow}>
-              <TouchableOpacity style={styles.manualCancel} onPress={() => setShowManual(false)}>
-                <Text style={styles.manualCancelText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.manualSubmit} onPress={handleManualSubmit}>
-                <Text style={styles.manualSubmitText}>Search</Text>
-              </TouchableOpacity>
-            </View>
+      <Modal visible={showManual} transparent animationType="fade" statusBarTranslucent>
+        <View style={styles.modalOverlayWrapper}>
+          <View style={styles.modalOverlayBg} />
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={styles.modalOverlayContent}
+            keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+          >
+            <TouchableOpacity
+              style={styles.modalOverlayContent}
+              activeOpacity={1}
+              onPress={() => setShowManual(false)}
+            >
+              <TouchableOpacity activeOpacity={1} onPress={(e) => e.stopPropagation()} style={styles.manualModal}>
+              <Text style={styles.manualTitle}>Enter UPC / Barcode</Text>
+              <Text style={styles.manualSubtitle}>Type the number to search</Text>
+              <TextInput
+                style={styles.manualInput}
+                value={manualCode}
+                onChangeText={setManualCode}
+                placeholder="e.g. 036000291452"
+                placeholderTextColor="#9CA3AF"
+                keyboardType="number-pad"
+                autoFocus
+              />
+              <View style={styles.manualRow}>
+                <TouchableOpacity style={styles.manualCancel} onPress={() => setShowManual(false)}>
+                  <Text style={styles.manualCancelText}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.manualSubmit} onPress={handleManualSubmit}>
+                  <Text style={styles.manualSubmitText}>Search</Text>
+                </TouchableOpacity>
+              </View>
+            </TouchableOpacity>
           </TouchableOpacity>
-        </TouchableOpacity>
+          </KeyboardAvoidingView>
+        </View>
       </Modal>
     </Modal>
   );

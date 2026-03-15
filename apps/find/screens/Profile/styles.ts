@@ -330,7 +330,6 @@ export const styles = StyleSheet.create({
   // Change contact modal – professional card-style UI
   changeContactModalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.6)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
@@ -541,9 +540,16 @@ export const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   // Delete Account modal – professional card UI (destructive)
+  modalOverlayWrapper: {
+    flex: 1,
+    width: '100%',
+  },
+  modalOverlayBg: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+  },
   deleteModalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.6)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,

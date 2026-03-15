@@ -294,9 +294,16 @@ export const styles = StyleSheet.create({
   bottomSpacer: {
     height: isSmallScreen ? 40 : 48,
   },
-  modalOverlay: {
+  modalOverlayWrapper: {
     flex: 1,
+    width: '100%',
+  },
+  modalOverlay: {
+    ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
+  },
+  modalOverlayContent: {
+    flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,

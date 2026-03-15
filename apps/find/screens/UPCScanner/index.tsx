@@ -9,6 +9,8 @@ import {
   TextInput,
   ActivityIndicator,
   Dimensions,
+  Platform,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { ChevronLeft } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -187,13 +189,21 @@ export default function UPCScannerScreen() {
         transparent
         animationType="fade"
         onRequestClose={() => setShowManualEntryModal(false)}
+        statusBarTranslucent
       >
-        <TouchableOpacity
-          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center' }}
-          activeOpacity={1}
-          onPress={() => setShowManualEntryModal(false)}
-        >
-          <TouchableOpacity activeOpacity={1} onPress={(e) => e.stopPropagation()} style={styles.manualEntryModal}>
+        <View style={styles.modalOverlayWrapper}>
+          <View style={styles.modalOverlayBg} />
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={styles.modalOverlayContent}
+            keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+          >
+          <TouchableOpacity
+            style={styles.modalOverlayContent}
+            activeOpacity={1}
+            onPress={() => setShowManualEntryModal(false)}
+          >
+            <TouchableOpacity activeOpacity={1} onPress={(e) => e.stopPropagation()} style={styles.manualEntryModal}>
             <Text style={styles.manualEntryTitle}>Enter UPC / Barcode</Text>
             <Text style={styles.manualEntrySubtitle}>
               Type the number from the product barcode to search
@@ -217,6 +227,8 @@ export default function UPCScannerScreen() {
             </View>
           </TouchableOpacity>
         </TouchableOpacity>
+        </KeyboardAvoidingView>
+        </View>
       </Modal>
     </View>
   );

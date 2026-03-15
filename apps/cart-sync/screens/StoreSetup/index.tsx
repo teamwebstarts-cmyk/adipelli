@@ -2218,12 +2218,20 @@ const StoreSetupWizard = () => {
           onRequestClose={() => setShowAddManagerModal(false)}
           statusBarTranslucent
         >
-          <KeyboardAvoidingView
-            style={styles.modalKeyboardAvoid}
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-            keyboardVerticalOffset={Platform.OS === 'ios' ? 40 : 0}
-          >
-            <View style={styles.modalOverlay}>
+          <View style={styles.modalOverlayWrapper}>
+            <View style={styles.modalOverlayBg} />
+            <KeyboardAvoidingView
+              style={styles.modalKeyboardAvoid}
+              behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+              keyboardVerticalOffset={Platform.OS === 'ios' ? 40 : 20}
+            >
+            <View style={styles.modalOverlayContent}>
+              <ScrollView
+                style={{ width: '100%' }}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingVertical: 20, paddingHorizontal: 24 }}
+              >
               <View style={styles.modalContent}>
               {/* Modal Header */}
               <View style={styles.modalHeader}>
@@ -2326,9 +2334,11 @@ const StoreSetupWizard = () => {
                   )}
                 </TouchableOpacity>
               </View>
+              </View>
+            </ScrollView>
             </View>
-            </View>
-          </KeyboardAvoidingView>
+            </KeyboardAvoidingView>
+          </View>
         </Modal>
 
         {/* Change gas prices modal - gas stations only */}
@@ -2339,12 +2349,26 @@ const StoreSetupWizard = () => {
           onRequestClose={() => setShowGasPriceModal(false)}
           statusBarTranslucent
         >
-          <KeyboardAvoidingView
-            style={styles.modalKeyboardAvoid}
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-            keyboardVerticalOffset={Platform.OS === 'ios' ? 40 : 0}
-          >
-            <View style={styles.modalOverlay}>
+          <View style={styles.modalOverlayWrapper}>
+            <View style={styles.modalOverlayBg} />
+            <KeyboardAvoidingView
+              style={styles.modalKeyboardAvoid}
+              behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+              keyboardVerticalOffset={Platform.OS === 'ios' ? 40 : 20}
+            >
+            <View style={styles.modalOverlayContent}>
+              <ScrollView
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+                style={{ width: '100%' }}
+                contentContainerStyle={{
+                  flexGrow: 1,
+                  justifyContent: 'center',
+                  paddingVertical: 20,
+                  paddingHorizontal: 4,
+                  alignItems: 'center',
+                }}
+              >
               <View style={styles.modalContent}>
                 <View style={styles.modalHeader}>
                   <View style={styles.modalIconBox}>
@@ -2373,7 +2397,7 @@ const StoreSetupWizard = () => {
                     </TouchableOpacity>
                   </View>
                 </View>
-                <ScrollView style={{ maxHeight: 320 }} showsVerticalScrollIndicator={false}>
+                <ScrollView style={{ maxHeight: 320, width: '100%' }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingRight: 4 }}>
                   <View style={styles.inputGroup}>
                     <Text style={styles.inputLabel}>Regular</Text>
                     <View style={{ flexDirection: "row", gap: 12, marginTop: 6 }}>
@@ -2602,8 +2626,10 @@ const StoreSetupWizard = () => {
                   </TouchableOpacity>
                 </View>
               </View>
+            </ScrollView>
             </View>
-          </KeyboardAvoidingView>
+            </KeyboardAvoidingView>
+          </View>
         </Modal>
       </View>
     );

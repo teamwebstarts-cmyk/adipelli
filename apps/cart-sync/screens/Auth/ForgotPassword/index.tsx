@@ -104,9 +104,14 @@ const ForgetPassword = () => {
   };
 
   return (
+    <KeyboardAvoidingView
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      style={styles.flex1}
+    >
     <ScrollView
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
     >
       <LinearGradient
         colors={['#061a10', '#0a3328', '#0d5547']}
@@ -189,6 +194,7 @@ const ForgetPassword = () => {
         </View>
       </View>
     </ScrollView>
+    </KeyboardAvoidingView>
   );
 };
 

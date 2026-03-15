@@ -753,7 +753,9 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
                 animationType="none"
                 onRequestClose={() => setShowStoreModal(false)}
             >
-                <Pressable
+                <View style={styles.modalOverlayWrapper}>
+                    <Pressable style={styles.modalOverlayBg} onPress={() => setShowStoreModal(false)} />
+                    <Pressable
                     style={styles.modalOverlay}
                     onPress={() => setShowStoreModal(false)}
                 >
@@ -952,6 +954,7 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
                         </Pressable>
                     </Animated.View>
                 </Pressable>
+                </View>
             </Modal>
 
         </View>
@@ -1404,9 +1407,17 @@ const styles = StyleSheet.create({
     },
 
     // Bottom Sheet
+    modalOverlayWrapper: {
+        flex: 1,
+        width: '100%',
+        justifyContent: 'flex-end',
+    },
+    modalOverlayBg: {
+        ...StyleSheet.absoluteFillObject,
+        backgroundColor: 'rgba(15, 23, 42, 0.6)',
+    },
     modalOverlay: {
         flex: 1,
-        backgroundColor: 'rgba(15, 23, 42, 0.6)',
         justifyContent: 'flex-end',
     },
     bottomSheet: {

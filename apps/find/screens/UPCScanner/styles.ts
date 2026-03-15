@@ -180,6 +180,20 @@ export const styles = StyleSheet.create({
     color: '#FFFFFF',
     marginTop: 12,
   },
+  modalOverlayWrapper: {
+    flex: 1,
+    width: '100%',
+  },
+  modalOverlayBg: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+  },
+  modalOverlayContent: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
   manualEntryModal: {
     backgroundColor: '#FFFFFF',
     borderRadius: 20,

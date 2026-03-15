@@ -177,7 +177,7 @@ const StoreSetupWizard = () => {
     storeName: "",
     categories: [],
     gasStationPrice: "",
-    gasStationPriceUnit: "LTR",
+    gasStationPriceUnit: "GALLON",
     gasStationPriceRegularCash: "",
     gasStationPriceRegularCredit: "",
     gasStationPriceMidgradeCash: "",
@@ -213,7 +213,6 @@ const StoreSetupWizard = () => {
   const [isAddingManager, setIsAddingManager] = useState(false);
   const [showGasPriceModal, setShowGasPriceModal] = useState(false);
   const [gasPriceEdit, setGasPriceEdit] = useState("");
-  const [gasPriceUnitEdit, setGasPriceUnitEdit] = useState<GasPriceUnit>("GALLON");
   const [gasPriceRegularCash, setGasPriceRegularCash] = useState("");
   const [gasPriceRegularCredit, setGasPriceRegularCredit] = useState("");
   const [gasPriceMidgradeCash, setGasPriceMidgradeCash] = useState("");
@@ -281,7 +280,7 @@ const StoreSetupWizard = () => {
                 : (parsedData.category != null && parsedData.category !== ""
                   ? [parsedData.category]
                   : []);
-              const gasUnit: GasPriceUnit = parsedData.gasStationPriceUnit === "GALLON" ? "GALLON" : "LTR";
+              const gasUnit: GasPriceUnit = "GALLON";
               const normalized = {
                 ...parsedData,
                 categories,
@@ -742,34 +741,51 @@ const StoreSetupWizard = () => {
   };
 
   const handleLocationSelect = async (latitude: number, longitude: number, address?: string) => {
-    // Get structured address components from reverse geocoding so we can fill any selected location
     const addressData = await reverseGeocodeStructured(latitude, longitude);
-    const addressLine1FromData =
-      addressData?.street || addressData?.streetNumber
-        ? [addressData.streetNumber, addressData.street].filter(Boolean).join(' ')
-        : undefined;
+    let addressLine1 = "";
+    let city = "";
+    let state = "";
+    let zipCode = "";
+
+    if (addressData) {
+      if (addressData.street || addressData.streetNumber) {
+        addressLine1 = [addressData.streetNumber, addressData.street].filter(Boolean).join(" ");
+      }
+      if (!addressLine1 && addressData.fullAddress) {
+        const parts = addressData.fullAddress.split(",").map((s) => s.trim());
+        addressLine1 = parts[0] || "";
+      }
+      city = addressData.city ?? "";
+      state = addressData.region ?? "";
+      zipCode = addressData.postalCode ?? "";
+    }
+    if (!addressLine1 && address) {
+      addressLine1 = address;
+    }
 
     const updated: FormData = {
       ...formData,
       latitude: latitude.toString(),
       longitude: longitude.toString(),
-      ...(addressData
-        ? {
-            addressLine1: addressLine1FromData || formData.addressLine1,
-            city: addressData.city ?? formData.city,
-            state: addressData.region ?? formData.state,
-            zipCode: addressData.postalCode ?? formData.zipCode,
-          }
-        : address
-          ? { addressLine1: address }
-          : {}),
+      ...(addressLine1 && { addressLine1 }),
+      ...(city && { city }),
+      ...(state && { state }),
+      ...(zipCode && { zipCode }),
     };
 
     setFormData(updated);
+    setValidationErrors((prev) => {
+      const next = { ...prev };
+      if (addressLine1) delete next.addressLine1;
+      if (city) delete next.city;
+      if (state) delete next.state;
+      if (zipCode) delete next.zipCode;
+      return next;
+    });
     try {
       await AsyncStorage.setItem(STORE_SETUP_STORAGE_KEY, JSON.stringify(updated));
     } catch (err) {
-      console.error('Error saving form data after location select:', err);
+      console.error("Error saving form data after location select:", err);
     }
     setShowLocationPicker(false);
     isLocationPickerOpen.current = false;
@@ -780,36 +796,49 @@ const StoreSetupWizard = () => {
     try {
       const location = await getCurrentLocation();
       if (location) {
-        updateField("latitude", location.latitude.toString());
-        updateField("longitude", location.longitude.toString());
-        
-        // Get structured address components from reverse geocoding
         const addressData = await reverseGeocodeStructured(location.latitude, location.longitude);
+        let addressLine1 = "";
+        let city = "";
+        let state = "";
+        let zipCode = "";
+
         if (addressData) {
-          // Populate address fields from location data
           if (addressData.street || addressData.streetNumber) {
-            const addressLine1 = [addressData.streetNumber, addressData.street].filter(Boolean).join(' ');
-            updateField("addressLine1", addressLine1);
+            addressLine1 = [addressData.streetNumber, addressData.street].filter(Boolean).join(" ");
           }
-          if (addressData.city) {
-            updateField("city", addressData.city);
+          if (!addressLine1 && addressData.fullAddress) {
+            const parts = addressData.fullAddress.split(",").map((s) => s.trim());
+            addressLine1 = parts[0] || "";
           }
-          if (addressData.region) {
-            updateField("state", addressData.region);
-          }
-          if (addressData.postalCode) {
-            updateField("zipCode", addressData.postalCode);
-          }
-        } else {
-          // Fallback to simple reverse geocode if structured fails
-          const address = await reverseGeocode(location.latitude, location.longitude);
-          if (address) {
-            updateField("addressLine1", address);
-          }
+          city = addressData.city ?? "";
+          state = addressData.region ?? "";
+          zipCode = addressData.postalCode ?? "";
         }
+        if (!addressLine1) {
+          const fallbackAddr = await reverseGeocode(location.latitude, location.longitude);
+          if (fallbackAddr) addressLine1 = fallbackAddr;
+        }
+
+        setFormData((prev) => ({
+          ...prev,
+          latitude: location.latitude.toString(),
+          longitude: location.longitude.toString(),
+          ...(addressLine1 && { addressLine1 }),
+          ...(city && { city }),
+          ...(state && { state }),
+          ...(zipCode && { zipCode }),
+        }));
+        setValidationErrors((prev) => {
+          const next = { ...prev };
+          if (addressLine1) delete next.addressLine1;
+          if (city) delete next.city;
+          if (state) delete next.state;
+          if (zipCode) delete next.zipCode;
+          return next;
+        });
       }
     } catch (error) {
-      const errorMessage = handleError(error, 'StoreSetup');
+      const errorMessage = handleError(error, "StoreSetup");
       feedback.error(errorMessage);
     } finally {
       setIsGettingLocation(false);
@@ -1076,165 +1105,98 @@ const StoreSetupWizard = () => {
 
       {formData.categories?.some(isGasStationCategory) && (
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>Gas station price *</Text>
-          <Text style={styles.categoryHint}>Select unit, then enter fuel prices (at least one required).</Text>
-          <View style={(styles as Record<string, object>).storeHoursTypeRow}>
-            <TouchableOpacity
-              style={[
-                (styles as Record<string, object>).storeHoursTypeChip,
-                formData.gasStationPriceUnit === "LTR" && (styles as Record<string, object>).storeHoursTypeChipActive,
-              ]}
-              onPress={() => setFormData((prev) => ({ ...prev, gasStationPriceUnit: "LTR" }))}
-            >
-              <Text
-                style={[
-                  (styles as Record<string, object>).storeHoursTypeChipText,
-                  formData.gasStationPriceUnit === "LTR" && (styles as Record<string, object>).storeHoursTypeChipTextActive,
-                ]}
-              >
-                Per liter (LTR)
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[
-                (styles as Record<string, object>).storeHoursTypeChip,
-                formData.gasStationPriceUnit === "GALLON" && (styles as Record<string, object>).storeHoursTypeChipActive,
-              ]}
-              onPress={() => setFormData((prev) => ({ ...prev, gasStationPriceUnit: "GALLON" }))}
-            >
-              <Text
-                style={[
-                  (styles as Record<string, object>).storeHoursTypeChipText,
-                  formData.gasStationPriceUnit === "GALLON" && (styles as Record<string, object>).storeHoursTypeChipTextActive,
-                ]}
-              >
-                Per gallon
-              </Text>
-            </TouchableOpacity>
-          </View>
-          <View style={(styles as Record<string, object>).gasPriceGrid}>
-            <View style={styles.inputGroup}>
-              <Text style={(styles as Record<string, object>).gasPriceFuelLabel}>Regular</Text>
-              <View style={(styles as Record<string, object>).gasPriceRow}>
-                <View style={(styles as Record<string, object>).gasPriceHalf}>
-                  <Text style={(styles as Record<string, object>).gasPriceSubLabel}>Cash</Text>
-                  <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
-                    <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
-                    <TextInput
-                      style={(styles as Record<string, object>).gasPriceInputRtl}
-                      placeholder="0.00"
-                      placeholderTextColor="#9CA3AF"
-                      keyboardType="number-pad"
-                      value={formData.gasStationPriceRegularCash}
-                      onChangeText={(text) => updateGasPriceRaw("gasStationPriceRegularCash", text)}
-                      blurOnSubmit={false}
-                      autoCorrect={false}
-                      maxLength={4}
-                    />
-                    <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>⁹</Text>
-                  </View>
-                </View>
-                <View style={(styles as Record<string, object>).gasPriceHalf}>
-                  <Text style={(styles as Record<string, object>).gasPriceSubLabel}>Credit</Text>
-                  <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
-                    <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
-                    <TextInput
-                      style={(styles as Record<string, object>).gasPriceInputRtl}
-                      placeholder="0.00"
-                      placeholderTextColor="#9CA3AF"
-                      keyboardType="number-pad"
-                      value={formData.gasStationPriceRegularCredit}
-                      onChangeText={(text) => updateGasPriceRaw("gasStationPriceRegularCredit", text)}
-                      blurOnSubmit={false}
-                      autoCorrect={false}
-                      maxLength={4}
-                    />
-                    <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>⁹</Text>
-                  </View>
-                </View>
+          <View style={(styles as any).gasPriceSectionCard}>
+            {/* Section header */}
+            <View style={(styles as any).gasPriceSectionHeaderRow}>
+              <View style={(styles as any).gasPriceSectionIconBadge}>
+                <Text style={(styles as any).gasPriceSectionIconEmoji}>⛽</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={(styles as any).gasPriceSectionTitle}>
+                  Fuel Prices <Text style={styles.required}>*</Text>
+                </Text>
+                <Text style={(styles as any).gasPriceSectionSubtitle}>
+                  At least one price required
+                </Text>
               </View>
             </View>
-            <View style={styles.inputGroup}>
-              <Text style={(styles as Record<string, object>).gasPriceFuelLabel}>Midgrade</Text>
-              <View style={(styles as Record<string, object>).gasPriceRow}>
-                <View style={(styles as Record<string, object>).gasPriceHalf}>
-                  <Text style={(styles as Record<string, object>).gasPriceSubLabel}>Cash</Text>
-                  <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
-                    <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
-                    <TextInput
-                      style={(styles as Record<string, object>).gasPriceInputRtl}
-                      placeholder="0.00"
-                      placeholderTextColor="#9CA3AF"
-                      keyboardType="number-pad"
-                      value={formData.gasStationPriceMidgradeCash}
-                      onChangeText={(text) => updateGasPriceRaw("gasStationPriceMidgradeCash", text)}
-                      blurOnSubmit={false}
-                      autoCorrect={false}
-                      maxLength={4}
-                    />
-                    <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>⁹</Text>
+
+            {/* Fuel grade cards */}
+            <View style={(styles as any).gasPriceGradesContainer}>
+              {(
+                [
+                  {
+                    label: "Regular", octane: "87",
+                    cashField: "gasStationPriceRegularCash" as keyof FormData,
+                    creditField: "gasStationPriceRegularCredit" as keyof FormData,
+                  },
+                  {
+                    label: "Midgrade", octane: "89",
+                    cashField: "gasStationPriceMidgradeCash" as keyof FormData,
+                    creditField: "gasStationPriceMidgradeCredit" as keyof FormData,
+                  },
+                  {
+                    label: "Diesel", octane: "",
+                    cashField: "gasStationPriceDieselCash" as keyof FormData,
+                    creditField: "gasStationPriceDieselCredit" as keyof FormData,
+                  },
+                ] as const
+              ).map(({ label, octane, cashField, creditField }) => (
+                <View key={label} style={(styles as any).gasPriceGradeCard}>
+                  {/* Grade label row */}
+                  <View style={(styles as any).gasPriceGradeHeader}>
+                    <Text style={(styles as any).gasPriceGradeLabel}>{label}</Text>
+                    {octane ? (
+                      <View style={(styles as any).gasPriceOctaneBadge}>
+                        <Text style={(styles as any).gasPriceOctaneText}>{octane} oct</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                  {/* Cash / Credit inputs */}
+                  <View style={(styles as any).gasPriceGradeInputRow}>
+                    {/* Cash */}
+                    <View style={(styles as any).gasPriceGradeInputCell}>
+                      <Text style={(styles as any).gasPriceGradeCellLabel}>CASH</Text>
+                      <View style={(styles as any).gasPriceGradeInputWrapper}>
+                        <Text style={(styles as any).gasPriceGradeCurrency}>$</Text>
+                        <TextInput
+                          style={(styles as any).gasPriceGradeInput}
+                          placeholder="0.00"
+                          placeholderTextColor="#D1D5DB"
+                          keyboardType="number-pad"
+                          value={formData[cashField] as string}
+                          onChangeText={(text) => updateGasPriceRaw(cashField, text)}
+                          blurOnSubmit={false}
+                          autoCorrect={false}
+                          maxLength={4}
+                        />
+                        <Text style={(styles as any).gasPriceGradeTrailingNine}>⁹</Text>
+                      </View>
+                    </View>
+                    {/* Divider */}
+                    <View style={(styles as any).gasPriceGradeDivider} />
+                    {/* Credit */}
+                    <View style={(styles as any).gasPriceGradeInputCell}>
+                      <Text style={(styles as any).gasPriceGradeCellLabel}>CREDIT</Text>
+                      <View style={(styles as any).gasPriceGradeInputWrapper}>
+                        <Text style={(styles as any).gasPriceGradeCurrency}>$</Text>
+                        <TextInput
+                          style={(styles as any).gasPriceGradeInput}
+                          placeholder="0.00"
+                          placeholderTextColor="#D1D5DB"
+                          keyboardType="number-pad"
+                          value={formData[creditField] as string}
+                          onChangeText={(text) => updateGasPriceRaw(creditField, text)}
+                          blurOnSubmit={false}
+                          autoCorrect={false}
+                          maxLength={4}
+                        />
+                        <Text style={(styles as any).gasPriceGradeTrailingNine}>⁹</Text>
+                      </View>
+                    </View>
                   </View>
                 </View>
-                <View style={(styles as Record<string, object>).gasPriceHalf}>
-                  <Text style={(styles as Record<string, object>).gasPriceSubLabel}>Credit</Text>
-                  <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
-                    <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
-                    <TextInput
-                      style={(styles as Record<string, object>).gasPriceInputRtl}
-                      placeholder="0.00"
-                      placeholderTextColor="#9CA3AF"
-                      keyboardType="number-pad"
-                      value={formData.gasStationPriceMidgradeCredit}
-                      onChangeText={(text) => updateGasPriceRaw("gasStationPriceMidgradeCredit", text)}
-                      blurOnSubmit={false}
-                      autoCorrect={false}
-                      maxLength={4}
-                    />
-                    <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>⁹</Text>
-                  </View>
-                </View>
-              </View>
-            </View>
-            <View style={styles.inputGroup}>
-              <Text style={(styles as Record<string, object>).gasPriceFuelLabel}>Diesel</Text>
-              <View style={(styles as Record<string, object>).gasPriceRow}>
-                <View style={(styles as Record<string, object>).gasPriceHalf}>
-                  <Text style={(styles as Record<string, object>).gasPriceSubLabel}>Cash</Text>
-                  <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
-                    <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
-                    <TextInput
-                      style={(styles as Record<string, object>).gasPriceInputRtl}
-                      placeholder="0.00"
-                      placeholderTextColor="#9CA3AF"
-                      keyboardType="number-pad"
-                      value={formData.gasStationPriceDieselCash}
-                      onChangeText={(text) => updateGasPriceRaw("gasStationPriceDieselCash", text)}
-                      blurOnSubmit={false}
-                      autoCorrect={false}
-                      maxLength={4}
-                    />
-                    <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>⁹</Text>
-                  </View>
-                </View>
-                <View style={(styles as Record<string, object>).gasPriceHalf}>
-                  <Text style={(styles as Record<string, object>).gasPriceSubLabel}>Credit</Text>
-                  <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
-                    <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
-                    <TextInput
-                      style={(styles as Record<string, object>).gasPriceInputRtl}
-                      placeholder="0.00"
-                      placeholderTextColor="#9CA3AF"
-                      keyboardType="number-pad"
-                      value={formData.gasStationPriceDieselCredit}
-                      onChangeText={(text) => updateGasPriceRaw("gasStationPriceDieselCredit", text)}
-                      blurOnSubmit={false}
-                      autoCorrect={false}
-                      maxLength={4}
-                    />
-                    <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>⁹</Text>
-                  </View>
-                </View>
-              </View>
+              ))}
             </View>
           </View>
         </View>
@@ -1269,88 +1231,92 @@ const StoreSetupWizard = () => {
       </View>
 
       <View style={styles.inputGroup}>
-        <Text style={styles.label}>Store hours</Text>
-        <Text style={styles.storeHoursHint}>Choose one option</Text>
-        <View style={(styles as Record<string, object>).storeHoursTypeRow}>
+        <Text style={styles.label}>Store Hours</Text>
+
+        {/* Segmented type toggle */}
+        <View style={styles.storeHoursSegmented}>
           <TouchableOpacity
-            style={[
-              (styles as Record<string, object>).storeHoursTypeChip,
-              formData.storeHoursType === "24x7" && (styles as Record<string, object>).storeHoursTypeChipActive,
-            ]}
+            style={[styles.storeHoursSegmentChip, formData.storeHoursType === "24x7" && styles.storeHoursSegmentChipActive]}
             onPress={() => setStoreHoursType("24x7")}
           >
-            <Clock size={18} color={formData.storeHoursType === "24x7" ? "#166534" : "#6B7280"} style={(styles as Record<string, object>).storeHoursTypeIcon} />
-            <Text style={[
-              (styles as Record<string, object>).storeHoursTypeChipText,
-              formData.storeHoursType === "24x7" && (styles as Record<string, object>).storeHoursTypeChipTextActive,
-            ]}>
-              24×7 open
+            <Clock size={14} color={formData.storeHoursType === "24x7" ? "#166534" : "#6B7280"} />
+            <Text style={[styles.storeHoursSegmentText, formData.storeHoursType === "24x7" && styles.storeHoursSegmentTextActive]}>
+              24/7 Open
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[
-              (styles as Record<string, object>).storeHoursTypeChip,
-              formData.storeHoursType === "byDay" && (styles as Record<string, object>).storeHoursTypeChipActive,
-            ]}
+            style={[styles.storeHoursSegmentChip, formData.storeHoursType === "byDay" && styles.storeHoursSegmentChipActive]}
             onPress={() => setStoreHoursType("byDay")}
           >
-            <Text style={[
-              (styles as Record<string, object>).storeHoursTypeChipText,
-              formData.storeHoursType === "byDay" && (styles as Record<string, object>).storeHoursTypeChipTextActive,
-            ]}>
-              Set hours by day
+            <Text style={[styles.storeHoursSegmentText, formData.storeHoursType === "byDay" && styles.storeHoursSegmentTextActive]}>
+              By Day
             </Text>
           </TouchableOpacity>
         </View>
+
+        {/* 24x7 confirmation banner */}
         {formData.storeHoursType === "24x7" && (
-          <Text style={(styles as Record<string, object>).storeHours24x7Note}>Open 24 hours, every day</Text>
+          <View style={styles.storeHours24x7Banner}>
+            <View style={styles.storeHours24x7IconWrap}>
+              <Check size={13} color="#166534" strokeWidth={3} />
+            </View>
+            <Text style={styles.storeHours24x7BannerText}>Open 24 hours, every day of the week</Text>
+          </View>
         )}
+
+        {/* By-day schedule */}
         {formData.storeHoursType === "byDay" && (
           <View style={styles.storeHoursCard}>
             {formData.openingHours.map((entry, index) => {
               const isClosed = entry.isClosed === true;
-              const isCustom = !isClosed;
-              const dayLabel = entry.day.charAt(0).toUpperCase() + entry.day.slice(1);
+              const dayLabel = entry.day.charAt(0).toUpperCase() + entry.day.slice(1, 3);
               const isLast = index === formData.openingHours.length - 1;
               return (
                 <View key={entry.day} style={[styles.storeHoursRow, isLast && styles.storeHoursRowLast]}>
+                  {/* Day abbreviation */}
                   <Text style={styles.storeHoursDay}>{dayLabel}</Text>
-                  <View style={styles.storeHoursOptions}>
+
+                  {/* Closed / Open toggle */}
+                  <View style={styles.storeHoursStatusToggle}>
                     <TouchableOpacity
-                      style={[styles.storeHoursChip, isClosed && styles.storeHoursChipActive]}
+                      style={[styles.storeHoursStatusChip, isClosed && styles.storeHoursStatusChipClosed]}
                       onPress={() => updateOpeningHoursDay(entry.day, { isClosed: true })}
                     >
-                      <Text style={[styles.storeHoursChipText, isClosed && styles.storeHoursChipTextActive]}>Closed</Text>
+                      <Text style={[styles.storeHoursStatusText, isClosed && styles.storeHoursStatusTextClosed]}>Closed</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
-                      style={[styles.storeHoursChip, isCustom && styles.storeHoursChipActive]}
+                      style={[styles.storeHoursStatusChip, !isClosed && styles.storeHoursStatusChipOpen]}
                       onPress={() => updateOpeningHoursDay(entry.day, { isClosed: false, is24hr: false, open: entry.open || "09:00", close: entry.close || "18:00" })}
                     >
-                      <Text style={[styles.storeHoursChipText, isCustom && styles.storeHoursChipTextActive]}>Hours</Text>
+                      <Text style={[styles.storeHoursStatusText, !isClosed && styles.storeHoursStatusTextOpen]}>Open</Text>
                     </TouchableOpacity>
                   </View>
-                  {isCustom && (
-                    <View style={styles.storeHoursTimeRow}>
+
+                  {/* Time pickers */}
+                  {!isClosed ? (
+                    <View style={styles.storeHoursTimePills}>
                       <TouchableOpacity
-                        style={styles.storeHoursTimeInput}
+                        style={styles.storeHoursTimePill}
                         onPress={() => openTimePicker(entry.day, "open", "wizard", entry.open)}
                         activeOpacity={0.7}
                       >
-                        <Text style={[styles.storeHoursTimeInputText, !entry.open && styles.storeHoursTimePlaceholder]}>
-                          {entry.open ? formatTime24to12(entry.open) : "10:30 am"}
+                        <Text style={[styles.storeHoursTimePillText, !entry.open && styles.storeHoursTimePlaceholder]}>
+                          {entry.open ? formatTime24to12(entry.open) : "9:00 am"}
                         </Text>
                       </TouchableOpacity>
                       <Text style={styles.storeHoursTimeDash}>–</Text>
                       <TouchableOpacity
-                        style={styles.storeHoursTimeInput}
+                        style={styles.storeHoursTimePill}
                         onPress={() => openTimePicker(entry.day, "close", "wizard", entry.close)}
                         activeOpacity={0.7}
                       >
-                        <Text style={[styles.storeHoursTimeInputText, !entry.close && styles.storeHoursTimePlaceholder]}>
-                          {entry.close ? formatTime24to12(entry.close) : "10:00 pm"}
+                        <Text style={[styles.storeHoursTimePillText, !entry.close && styles.storeHoursTimePlaceholder]}>
+                          {entry.close ? formatTime24to12(entry.close) : "6:00 pm"}
                         </Text>
                       </TouchableOpacity>
                     </View>
+                  ) : (
+                    <View style={styles.storeHoursTimePills} />
                   )}
                 </View>
               );
@@ -1409,33 +1375,6 @@ const StoreSetupWizard = () => {
           blurOnSubmit={false}
           returnKeyType="next"
         />
-      </View>
-
-      <View style={styles.inputGroup}>
-        <Text style={styles.label}>Zip Code *</Text>
-        <View style={[
-          styles.inputWrapper,
-          validationErrors.zipCode && styles.inputError
-        ]}>
-          <TextInput
-            style={[styles.input, styles.inputInWrapper]}
-            placeholder="Enter zip code"
-            value={formData.zipCode}
-            onChangeText={(text) => updateField("zipCode", text)}
-            keyboardType="numeric"
-            placeholderTextColor="#9CA3AF"
-            blurOnSubmit={false}
-            returnKeyType="next"
-          />
-          {validationErrors.zipCode && (
-            <View style={styles.errorIconContainer}>
-              <AlertTriangle size={16} color="#EF4444" />
-            </View>
-          )}
-        </View>
-        {validationErrors.zipCode && (
-          <Text style={styles.errorText}>{validationErrors.zipCode}</Text>
-        )}
       </View>
 
       <View style={styles.inputGroup}>
@@ -1498,6 +1437,33 @@ const StoreSetupWizard = () => {
         )}
       </View>
 
+      <View style={styles.inputGroup}>
+        <Text style={styles.label}>Zip Code *</Text>
+        <View style={[
+          styles.inputWrapper,
+          validationErrors.zipCode && styles.inputError
+        ]}>
+          <TextInput
+            style={[styles.input, styles.inputInWrapper]}
+            placeholder="Enter zip code"
+            value={formData.zipCode}
+            onChangeText={(text) => updateField("zipCode", text)}
+            keyboardType="numeric"
+            placeholderTextColor="#9CA3AF"
+            blurOnSubmit={false}
+            returnKeyType="next"
+          />
+          {validationErrors.zipCode && (
+            <View style={styles.errorIconContainer}>
+              <AlertTriangle size={16} color="#EF4444" />
+            </View>
+          )}
+        </View>
+        {validationErrors.zipCode && (
+          <Text style={styles.errorText}>{validationErrors.zipCode}</Text>
+        )}
+      </View>
+
       <View style={styles.mapContainer}>
         <TouchableOpacity
           style={styles.mapPlaceholder}
@@ -1533,17 +1499,25 @@ const StoreSetupWizard = () => {
         </TouchableOpacity>
         <View style={styles.locationButtons}>
           <TouchableOpacity
-            style={styles.locationButton}
+            style={[styles.locationButton, isGettingLocation && { opacity: 0.7 }]}
             onPress={handleUseCurrentLocation}
             disabled={isGettingLocation}
+            activeOpacity={0.7}
           >
-            <MapPin size={16} color="#166534" />
-            <Text style={styles.locationButtonText}>Use Current Location</Text>
+            {isGettingLocation ? (
+              <ActivityIndicator size="small" color="#166534" />
+            ) : (
+              <MapPin size={16} color="#166534" />
+            )}
+            <Text style={styles.locationButtonText}>
+              {isGettingLocation ? "Getting location..." : "Use Current Location"}
+            </Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={styles.locationButton}
+            style={[styles.locationButton, isGettingLocation && { opacity: 0.7 }]}
             onPress={handleOpenLocationPicker}
             disabled={isGettingLocation}
+            activeOpacity={0.7}
           >
             <MapPin size={16} color="#166534" />
             <Text style={styles.locationButtonText}>Set location on map</Text>
@@ -1925,7 +1899,7 @@ const StoreSetupWizard = () => {
     setSavingGasPrice(true);
     try {
       await storeService.update(existingStore._id, {
-        gasStationPriceUnit: gasPriceUnitEdit,
+        gasStationPriceUnit: "GALLON",
         ...(regularCash != null && { gasStationPriceRegularCash: regularCash }),
         ...(regularCredit != null && { gasStationPriceRegularCredit: regularCredit }),
         ...(midgradeCash != null && { gasStationPriceMidgradeCash: midgradeCash }),
@@ -2124,7 +2098,6 @@ const StoreSetupWizard = () => {
                   setGasPriceMidgradeCredit(fmt(store?.gasStationPriceMidgradeCredit));
                   setGasPriceDieselCash(fmt(store?.gasStationPriceDieselCash));
                   setGasPriceDieselCredit(fmt(store?.gasStationPriceDieselCredit));
-                  setGasPriceUnitEdit((existingStore?.gasStationPriceUnit === "LTR" ? "LTR" : "GALLON") as GasPriceUnit);
                   setShowGasPriceModal(true);
                 }}
                 activeOpacity={0.7}
@@ -2137,7 +2110,7 @@ const StoreSetupWizard = () => {
                       const r = store?.gasStationPriceRegularCash ?? store?.gasStationPrice;
                       const m = store?.gasStationPriceMidgradeCash;
                       const d = store?.gasStationPriceDieselCash;
-                      const unit = existingStore?.gasStationPriceUnit === "GALLON" ? "gal" : "L";
+                      const unit = "gal";
                       const parts: string[] = [];
                       if (r != null && Number.isFinite(Number(r))) parts.push(`Regular $${Number(r).toFixed(2)}`);
                       if (m != null && Number.isFinite(Number(m))) parts.push(`Midgrade $${Number(m).toFixed(2)}`);
@@ -2434,24 +2407,7 @@ const StoreSetupWizard = () => {
                     <X color="#6B7280" size={20} strokeWidth={2.5} />
                   </TouchableOpacity>
                 </View>
-                <Text style={styles.gasPriceModalHint}>Set fuel prices per unit (Regular, Midgrade, Diesel — Cash and Credit). Customers may also report prices in the Find app.</Text>
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Unit</Text>
-                  <View style={(styles as Record<string, object>).storeHoursTypeRow}>
-                    <TouchableOpacity
-                      style={[(styles as Record<string, object>).storeHoursTypeChip, gasPriceUnitEdit === "LTR" && (styles as Record<string, object>).storeHoursTypeChipActive]}
-                      onPress={() => setGasPriceUnitEdit("LTR")}
-                    >
-                      <Text style={[(styles as Record<string, object>).storeHoursTypeChipText, gasPriceUnitEdit === "LTR" && (styles as Record<string, object>).storeHoursTypeChipTextActive]}>Per liter (LTR)</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={[(styles as Record<string, object>).storeHoursTypeChip, gasPriceUnitEdit === "GALLON" && (styles as Record<string, object>).storeHoursTypeChipActive]}
-                      onPress={() => setGasPriceUnitEdit("GALLON")}
-                    >
-                      <Text style={[(styles as Record<string, object>).storeHoursTypeChipText, gasPriceUnitEdit === "GALLON" && (styles as Record<string, object>).storeHoursTypeChipTextActive]}>Per gallon</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
+                <Text style={styles.gasPriceModalHint}>Set fuel prices per gallon (Regular, Midgrade, Diesel — Cash and Credit). Customers may also report prices in the Find app.</Text>
                 <ScrollView style={{ maxHeight: 320, width: '100%' }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingRight: 4 }}>
                   <View style={styles.inputGroup}>
                     <Text style={styles.inputLabel}>Regular</Text>

@@ -1854,7 +1854,9 @@ export default function SellerDashboard() {
   }
 
   // Show pending approval state when store exists but is not verified
-  if (user && store && !store.verified) {
+  // Use authStore (from AuthContext) as source of truth — it updates when approval poll completes; local `store` can be stale
+  const storeForVerification = authStore || store;
+  if (user && storeForVerification && !storeForVerification.verified) {
     return (
       <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#166534" />

@@ -379,6 +379,30 @@ export const styles = StyleSheet.create({
     width: 1,
     backgroundColor: '#F3F4F6',
   },
+  addToCartButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#166534',
+    paddingVertical: isSmallScreen ? 10 : 12,
+    paddingHorizontal: 12,
+    marginHorizontal: isSmallScreen ? 8 : 10,
+    marginBottom: isSmallScreen ? 8 : 10,
+    marginTop: 4,
+    borderRadius: isSmallScreen ? 10 : 12,
+    borderWidth: 0,
+  },
+  addToCartButtonDisabled: {
+    backgroundColor: '#9CA3AF',
+    opacity: 0.8,
+  },
+  addToCartButtonText: {
+    fontSize: isSmallScreen ? 12 : 13,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    letterSpacing: 0.2,
+  },
   
   listContainer: {
     gap: isSmallScreen ? 10 : 12,
@@ -470,6 +494,11 @@ export const styles = StyleSheet.create({
   listQuickButtonPrimary: {
     backgroundColor: '#166534',
     flex: 0.6,
+  },
+  listQuickCartButton: {
+    flex: 0.5,
+    backgroundColor: '#ECFDF5',
+    borderColor: '#A7F3D0',
   },
   listQuickButtonDelete: {
     backgroundColor: '#EF4444',

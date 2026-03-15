@@ -53,7 +53,7 @@ import {
   Flag
 } from 'lucide-react-native';
 import {styles} from "./styles"
-import { inventoryService, productService, uploadService, categoryService } from '../../services';
+import { inventoryService, productService, uploadService, categoryService, cartService } from '../../services';
 import { IInventory, InventoryStatus } from '@adipeli/shared-types/src/inventory';
 import { IProduct } from '@adipeli/shared-types/src/product';
 import { useAuth } from '../../hooks/useAuth';
@@ -75,6 +75,8 @@ import { UPCScannerModal } from '../../components/UPCScannerModal';
 import { useSession } from '../../contexts/SessionContext';
 import { ProductStockHistoryChart } from './ProductStockHistoryChart';
 import { ReportIssueModal } from '../../components/ReportIssueModal';
+import { cartEvents } from '../../utils/cartEvents';
+import { CartItemStatus } from '@adipeli/shared-types/src/cart';
 
 const categoryDropdownStyles = StyleSheet.create({
   dropdownPanel: {
@@ -1828,6 +1830,62 @@ const InventoryManagement = () => {
     );
   };
 
+  const addingToCartRef = useRef<Set<string>>(new Set());
+  const handleAddToCart = useCallback(async (product: { productId: string; name?: string }) => {
+    const productId = product.productId || (product as any)._id;
+    if (!productId) {
+      feedback.error('Product ID is required');
+      return;
+    }
+    if (!user?._id || !store?._id) {
+      feedback.error('Please log in and ensure you have a store set up.');
+      return;
+    }
+    if (addingToCartRef.current.has(productId)) return;
+    addingToCartRef.current.add(productId);
+
+    const productName = product.name || formatProductName(product) || 'Product';
+    try {
+      feedback.success(`${productName} has been added to your cart!`);
+
+      let cart = await cartService.getByStoreAndOwner(store._id, user._id);
+      if (!cart || !cart._id) {
+        cart = await cartService.add({
+          storeId: store._id,
+          ownerId: user._id,
+          name: 'Shopping Cart',
+          items: [],
+          metadata: {},
+        });
+      }
+
+      const cartId = cart._id || '';
+      const existingItem = cart.items?.find((item: any) =>
+        (item.productId?._id || item.productId) === productId
+      );
+
+      if (existingItem) {
+        await cartService.updateItem(cartId, productId, {
+          qty: (existingItem.qty || 1) + 1,
+          status: CartItemStatus.PENDING,
+        });
+      } else {
+        await cartService.addItem(cartId, {
+          productId,
+          qty: 1,
+          status: CartItemStatus.PENDING,
+        });
+      }
+
+      cartEvents.emit();
+    } catch (err: any) {
+      console.error('[Inventory] Error adding to cart:', err);
+      feedback.error(getUserFriendlyErrorMessage(err) || 'Failed to add product to cart');
+    } finally {
+      addingToCartRef.current.delete(productId);
+    }
+  }, [user?._id, store?._id, feedback]);
+
   const resetForm = () => {
     setFormData({
       name: '',
@@ -2694,6 +2752,15 @@ const InventoryManagement = () => {
                     <PackagePlus color="#14532d" size={16} strokeWidth={2.5} />
                   </TouchableOpacity>
                 </View>
+                <TouchableOpacity 
+                  style={[styles.addToCartButton, product.status === 'Out of Stock' && styles.addToCartButtonDisabled]}
+                  onPress={() => handleAddToCart(product)}
+                  disabled={product.status === 'Out of Stock'}
+                  activeOpacity={0.8}
+                >
+                  <ShoppingCart color="#FFFFFF" size={14} strokeWidth={2.5} />
+                  <Text style={styles.addToCartButtonText}>Add to Cart</Text>
+                </TouchableOpacity>
               </View>
               );
             }
@@ -2783,6 +2850,13 @@ const InventoryManagement = () => {
                     }}
                   >
                     <Edit2 color="#FFFFFF" size={16} />
+                  </TouchableOpacity>
+                  <TouchableOpacity 
+                    style={[styles.listQuickButton, styles.listQuickCartButton]}
+                    onPress={() => handleAddToCart(product)}
+                    disabled={product.status === 'Out of Stock'}
+                  >
+                    <ShoppingCart color="#166534" size={18} strokeWidth={2.5} />
                   </TouchableOpacity>
                 </View>
               </SwipeableListCard>

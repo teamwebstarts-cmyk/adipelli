@@ -619,14 +619,15 @@ const InventoryManagement = () => {
   const isFetchingInventoryMoreRef = useRef(false);
 
   // Fetch inventory in batches (limit/skip). loadMore: append; isRefresh: reset and fetch first batch.
-  const fetchInventory = useCallback(async (showLoading: boolean = false, isRefresh: boolean = false, loadMore: boolean = false) => {
+  // silent: when true with isRefresh, no refresh spinner (e.g. auto-refresh on focus from Dashboard)
+  const fetchInventory = useCallback(async (showLoading: boolean = false, isRefresh: boolean = false, loadMore: boolean = false, silent: boolean = false) => {
     if (!store?._id) {
       if (!loadMore) {
         setInventoryItems([]);
         hasFetchedInventoryRef.current = true;
         setIsInitialLoading(false);
       }
-      if (isRefresh) setIsRefreshing(false);
+      if (isRefresh && !silent) setIsRefreshing(false);
       return;
     }
 
@@ -635,7 +636,7 @@ const InventoryManagement = () => {
 
     try {
       if (!loadMore) {
-        if (isRefresh) setIsRefreshing(true);
+        if (isRefresh && !silent) setIsRefreshing(true);
         else if (!hasFetchedInventoryRef.current) setIsInitialLoading(true);
       } else {
         isFetchingInventoryMoreRef.current = true;
@@ -687,7 +688,7 @@ const InventoryManagement = () => {
       hasFetchedInventoryRef.current = true;
       setIsInitialLoading(false);
     } finally {
-      if (isRefresh) setIsRefreshing(false);
+      if (isRefresh && !silent) setIsRefreshing(false);
       if (loadMore) {
         isFetchingInventoryMoreRef.current = false;
         setIsLoadingMoreInventory(false);
@@ -702,6 +703,17 @@ const InventoryManagement = () => {
     hasFetchedInventoryRef.current = false;
     fetchInventory(false, true, false);
   }, [fetchInventory]);
+
+  // When Inventory gains focus (e.g. from Dashboard after adding product), silent refetch to show updates without pull-to-refresh
+  useFocusEffect(
+    useCallback(() => {
+      if (store?._id && hasFetchedInventoryRef.current) {
+        loadedInventoryCountRef.current = 0;
+        inventoryHasReachedEndRef.current = false;
+        fetchInventory(false, true, false, true);
+      }
+    }, [store?._id, fetchInventory])
+  );
 
   // Load more inventory when scrolling near bottom (only when not searching)
   const handleLoadMoreInventory = useCallback(() => {

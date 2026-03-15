@@ -71,7 +71,6 @@ export default function PurchaseHistory() {
   const { user, store, isLoading: authLoading } = useAuth();
   const feedback = useFeedback();
   // const [searchQuery, setSearchQuery] = useState('');
-  const [selectedFilter, setSelectedFilter] = useState<'all' | 'fulfilled' | 'created' | 'partial'>('all');
   const [selectedPurchase, setSelectedPurchase] = useState<any>(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [graphModalVisible, setGraphModalVisible] = useState(false);
@@ -389,10 +388,7 @@ export default function PurchaseHistory() {
     return status === PurchaseStatus.FULFILLED ? 'completed' : 'pending';
   };
 
-  const filteredPurchases = purchases.filter(purchase => {
-    const matchesFilter = selectedFilter === 'all' || purchase.status === selectedFilter;
-    return matchesFilter;
-  });
+  const filteredPurchases = purchases;
 
   const handlePurchaseClick = (purchase: IPurchase) => {
     setSelectedPurchase(purchase);
@@ -818,25 +814,6 @@ export default function PurchaseHistory() {
         </View>
         */}
 
-        {/* Filter Tabs */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterContainer} contentContainerStyle={{ paddingHorizontal: 2, paddingVertical: 2 }}>
-          {([
-            { key: 'all', label: 'All' },
-            { key: 'fulfilled', label: 'Completed' },
-            { key: 'created', label: 'Pending' },
-          ] as const).map((tab) => (
-            <TouchableOpacity
-              key={tab.key}
-              style={[styles.filterTab, selectedFilter === tab.key && styles.filterTabActive]}
-              onPress={() => setSelectedFilter(tab.key)}
-            >
-              <Text style={[styles.filterTabText, selectedFilter === tab.key && styles.filterTabTextActive]}>
-                {tab.label}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-
         {/* Download by period */}
         {purchases.length > 0 && (
           <View style={styles.downloadSection}>
@@ -956,13 +933,7 @@ export default function PurchaseHistory() {
             </View>
             <Text style={styles.emptyTitle}>No Purchases Found</Text>
             <Text style={styles.emptySubtitle}>
-              {selectedFilter === 'created'
-                ? 'You have no pending purchases'
-                : selectedFilter === 'fulfilled'
-                ? 'No completed purchases yet'
-                : selectedFilter === 'partial'
-                ? 'You have no partial purchases'
-                : 'Start adding purchases to see them here'}
+              Start adding purchases to see them here
             </Text>
           </View>
             ) : (
@@ -1301,7 +1272,6 @@ const f = {
   statValue: isSmallScreen ? 20 : 22,
   statLabel: isSmallScreen ? 10 : 11,
   searchInput: isSmallScreen ? 14 : 15,
-  filterTab: isSmallScreen ? 12 : 13,
   listTitle: isSmallScreen ? 16 : 18,
   listCount: isSmallScreen ? 12 : 13,
   emptyTitle: isSmallScreen ? 20 : 22,
@@ -1520,35 +1490,6 @@ const styles = StyleSheet.create({
     fontSize: f.searchInput,
     color: '#1F2937',
     fontWeight: '400',
-  },
-  filterContainer: {
-    marginBottom: 18,
-  },
-  filterTab: {
-    paddingHorizontal: 18,
-    paddingVertical: 9,
-    borderRadius: 20,
-    backgroundColor: '#F3F4F6',
-    marginRight: 8,
-    borderWidth: 1,
-    borderColor: '#E9EAEC',
-  },
-  filterTabActive: {
-    backgroundColor: '#166534',
-    borderColor: '#166534',
-    shadowColor: '#166534',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    elevation: 3,
-  },
-  filterTabText: {
-    fontSize: f.filterTab,
-    color: '#6B7280',
-    fontWeight: '600',
-  },
-  filterTabTextActive: {
-    color: '#fff',
   },
   downloadSection: {
     backgroundColor: '#fff',

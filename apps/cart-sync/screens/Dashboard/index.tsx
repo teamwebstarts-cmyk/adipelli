@@ -989,9 +989,12 @@ export default function SellerDashboard() {
     }
 
     let cancelled = false;
-    // Show prefetched data immediately so first paint is instant (iOS + Android)
+    // Show prefetched data immediately so first paint is instant - only when we have no data
+    // (prevents overwriting React Query cache / sync result with partial prefetch which causes stats flicker)
     const cachedInv = prefetchCache.getInventory(currentStoreId);
-    if (cachedInv && !cancelled) setInventoryItems([cachedInv]);
+    if (cachedInv && !cancelled) {
+      setInventoryItems((prev) => (prev.length === 0 ? [cachedInv] : prev));
+    }
     const cachedCart = prefetchCache.getCart(currentStoreId, userId);
     if (cachedCart?.mappedItems?.length && !cancelled) {
       const count = cachedCart.mappedItems.reduce((s: number, i: any) => s + (i.quantity || 0), 0);
@@ -1008,17 +1011,23 @@ export default function SellerDashboard() {
     return () => { cancelled = true; };
   }, [authStore?._id, user?._id, authLoading]);
 
-  // On focus (e.g. back from Inventory after quick add): show cache instantly, then refetch in background (no spinner)
+  // On focus (e.g. back from Inventory after quick add): show cache instantly only when empty, then refetch in background (no spinner)
   // Use refs for fetchDashboardData and dashboardQuery so this callback stays stable and doesn't cause infinite re-runs.
+  // IMPORTANT: Only apply prefetch when we have NO data - prefetch has limit 30, so overwriting full data causes stats flicker
+  const inventoryItemsLengthRef = useRef(inventoryItems.length);
+  inventoryItemsLengthRef.current = inventoryItems.length;
   useFocusEffect(
     useCallback(() => {
       const currentStoreId = authStore?._id || store?._id;
       const userId = user?._id;
       if (!currentStoreId || !userId || authLoading) return;
 
-      // Apply prefetch cache immediately so dashboard paints instantly
-      const cachedInv = prefetchCache.getInventory(currentStoreId);
-      if (cachedInv) setInventoryItems([cachedInv]);
+      // Apply prefetch cache only when we have no inventory data - prevents overwriting full data with partial (limit 30) which causes stats flicker
+      const hasInventory = inventoryItemsLengthRef.current > 0;
+      if (!hasInventory) {
+        const cachedInv = prefetchCache.getInventory(currentStoreId);
+        if (cachedInv) setInventoryItems([cachedInv]);
+      }
       const cachedCart = prefetchCache.getCart(currentStoreId, userId);
       if (cachedCart?.mappedItems?.length) {
         const count = cachedCart.mappedItems.reduce((s: number, i: any) => s + (i.quantity || 0), 0);
@@ -1188,11 +1197,14 @@ export default function SellerDashboard() {
       const thresholdLow = 5;
       const status = quantity > thresholdLow ? InventoryStatus.IN_STOCK : InventoryStatus.LOW_STOCK;
 
+      // Check if product already exists (needed for API call - use updateQuantity vs add)
+      const existingProductIndex = currentInventory
+        ? (currentInventory.products || []).findIndex(
+            (p: any) => String(p.productId?._id || p.productId) === String(product._id)
+          )
+        : -1;
+
       if (currentInventory) {
-        // Check if product already exists in inventory
-        const existingProductIndex = (currentInventory.products || []).findIndex(
-          (p: any) => String(p.productId?._id || p.productId) === String(product._id)
-        );
 
         if (existingProductIndex !== -1) {
           // Update existing product quantity
@@ -1245,12 +1257,20 @@ export default function SellerDashboard() {
       if (!suppressFeedback) feedback.success(`${product.name} has been added to your inventory!`);
 
       // Call API in background (non-blocking)
-      inventoryService.add({
-        storeId: authStore._id,
-        productId: product._id,
-        quantity: 1,
-        thresholdLow: 5,
-      }).then(async () => {
+      // When product already exists: use updateQuantity with 'add' so stock increments instead of being replaced
+      const productExists = existingProductIndex !== -1;
+      const inventoryId = currentInventory?._id;
+
+      const apiCall = productExists && inventoryId
+        ? inventoryService.updateQuantity(inventoryId, String(product._id), 1, 'add')
+        : inventoryService.add({
+            storeId: authStore._id,
+            productId: product._id,
+            quantity: 1,
+            thresholdLow: 5,
+          });
+
+      apiCall.then(async () => {
         // Sync with server after success (silent refresh)
         const inventory = await inventoryService.getByStore(authStore._id);
         if (inventory) {

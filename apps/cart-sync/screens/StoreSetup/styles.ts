@@ -561,8 +561,13 @@ export const styles = StyleSheet.create({
     borderRadius: 8,
     paddingVertical: 8,
     paddingHorizontal: 12,
+  },
+  storeHoursTimeInputText: {
     fontSize: 14,
     color: "#111827",
+  },
+  storeHoursTimePlaceholder: {
+    color: "#9CA3AF",
   },
   storeHoursTimeDash: {
     fontSize: 14,
@@ -1373,6 +1378,25 @@ export const styles = StyleSheet.create({
     padding: 16,
     borderTopWidth: 1,
     borderTopColor: "#E5E7EB",
+  },
+  pickerOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  pickerContent: {
+    backgroundColor: '#fff',
+    borderRadius: 20,
+    padding: 16,
+    maxHeight: '70%',
+  },
+  pickerTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1F2937',
+    marginBottom: 12,
+    textAlign: 'center',
   },
   cancelButton: {
     flex: 1,

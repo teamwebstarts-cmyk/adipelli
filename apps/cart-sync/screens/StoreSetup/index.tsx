@@ -13,6 +13,7 @@ import {
   StatusBar,
   KeyboardAvoidingView,
 } from "react-native";
+import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
 // import { Camera, MapPin, Upload, CheckCircle, Clock, ChevronRight, Store, FileText } from 'lucide-react';
 import {
   MapPin,
@@ -74,20 +75,19 @@ function formatTime24to12(hhmm: string): string {
   return `${h12}:${m.toString().padStart(2, "0")} ${ampm}`;
 }
 
-function parseTime12to24(input: string): string {
-  const trimmed = (input || "").trim();
-  if (!trimmed) return "";
-  const match = trimmed.match(/^(\d{1,2}):(\d{2})\s*(am|pm)?$/i);
-  if (match) {
-    let h = parseInt(match[1], 10);
-    const m = match[2];
-    const ampm = (match[3] || "").toLowerCase();
-    if (ampm === "pm" && h !== 12) h += 12;
-    if (ampm === "am" && h === 12) h = 0;
-    return `${h.toString().padStart(2, "0")}:${m}`;
-  }
-  if (/^\d{1,2}:\d{2}$/.test(trimmed)) return trimmed;
-  return "";
+function parseHHmmToDate(hhmm: string): Date {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  if (!hhmm || !/^\d{1,2}:\d{2}$/.test(hhmm)) return d;
+  const [h, m] = hhmm.split(":").map(Number);
+  d.setHours(h, m, 0, 0);
+  return d;
+}
+
+function formatDateToHHmm(d: Date): string {
+  const h = d.getHours();
+  const m = d.getMinutes();
+  return `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}`;
 }
 
 function defaultOpeningHours(): OpeningHoursEntry[] {
@@ -211,17 +211,19 @@ const StoreSetupWizard = () => {
   const [gasPriceDieselCash, setGasPriceDieselCash] = useState("");
   const [gasPriceDieselCredit, setGasPriceDieselCredit] = useState("");
   const [savingGasPrice, setSavingGasPrice] = useState(false);
+  const [showStoreHoursModal, setShowStoreHoursModal] = useState(false);
+  const [storeHoursModalType, setStoreHoursModalType] = useState<StoreHoursType>("byDay");
+  const [openingHoursModal, setOpeningHoursModal] = useState<OpeningHoursEntry[]>(() => defaultOpeningHours());
+  const [savingStoreHours, setSavingStoreHours] = useState(false);
+  const [timePickerFor, setTimePickerFor] = useState<{ day: string; field: "open" | "close"; context: "wizard" | "modal" } | null>(null);
+  const [timePickerTempDate, setTimePickerTempDate] = useState<Date>(() => new Date());
   const [categories, setCategories] = useState<string[]>([]);
   const [isLoadingCategories, setIsLoadingCategories] = useState(false);
-  /** Local raw strings for store hours time inputs to avoid flicker while typing (commit on blur). */
-  const [localTimeInputs, setLocalTimeInputs] = useState<Record<string, string>>({});
   const navigation = useNavigation();
   const isInitialMount = useRef(true);
   const isRestoringState = useRef(false);
   const isUploading = useRef(false); // Flag to prevent navigation during uploads
   const isLocationPickerOpen = useRef(false); // Flag to prevent navigation when location picker is open
-  /** Ref holding latest typed value per time input so onBlur sees current text (avoids stale closure). */
-  const localTimeInputsRef = useRef<Record<string, string>>({});
 
   const updateGasPricePart = useCallback(
     (field: keyof FormData, which: "int" | "frac", text: string) => {
@@ -441,6 +443,49 @@ const StoreSetupWizard = () => {
       }),
     }));
   }, []);
+
+  const openTimePicker = useCallback((
+    day: string,
+    field: "open" | "close",
+    context: "wizard" | "modal",
+    currentHHmm: string | undefined
+  ) => {
+    setTimePickerTempDate(parseHHmmToDate(currentHHmm || (field === "open" ? "09:00" : "18:00")));
+    setTimePickerFor({ day, field, context });
+  }, []);
+
+  const applyTimePickerSelection = useCallback((
+    date: Date,
+    target: { day: string; field: "open" | "close"; context: "wizard" | "modal" }
+  ) => {
+    const hhmm = formatDateToHHmm(date);
+    if (target.context === "wizard") {
+      updateOpeningHoursDay(target.day, { [target.field]: hhmm });
+    } else {
+      updateOpeningHoursModalDay(target.day, { [target.field]: hhmm });
+    }
+    setTimePickerFor(null);
+  }, [updateOpeningHoursDay, updateOpeningHoursModalDay]);
+
+  const onTimePickerChange = useCallback((
+    event: DateTimePickerEvent,
+    selected?: Date
+  ) => {
+    if (Platform.OS === "android") {
+      const target = timePickerFor;
+      setTimePickerFor(null);
+      if (event.type === "dismissed" || !selected || !target) return;
+      applyTimePickerSelection(selected, target);
+    } else {
+      if (selected) setTimePickerTempDate(selected);
+    }
+  }, [timePickerFor, applyTimePickerSelection]);
+
+  const confirmIosTimePicker = useCallback(() => {
+    if (timePickerFor) {
+      applyTimePickerSelection(timePickerTempDate, timePickerFor);
+    }
+  }, [timePickerTempDate, timePickerFor, applyTimePickerSelection]);
 
   const validateStep1 = useCallback((): boolean => {
     const errors: ValidationErrors = {};
@@ -1338,59 +1383,25 @@ const StoreSetupWizard = () => {
                   </View>
                   {isCustom && (
                     <View style={styles.storeHoursTimeRow}>
-                      <TextInput
+                      <TouchableOpacity
                         style={styles.storeHoursTimeInput}
-                        placeholder="10:30 am"
-                        placeholderTextColor="#9CA3AF"
-                        value={
-                          `${entry.day}-open` in localTimeInputs
-                            ? localTimeInputs[`${entry.day}-open`]
-                            : (entry.open ? formatTime24to12(entry.open) : "")
-                        }
-                        onChangeText={(text) => {
-                          const key = `${entry.day}-open`;
-                          localTimeInputsRef.current = { ...localTimeInputsRef.current, [key]: text };
-                          setLocalTimeInputs((prev) => ({ ...prev, [key]: text }));
-                        }}
-                        onBlur={() => {
-                          const key = `${entry.day}-open`;
-                          const raw = localTimeInputsRef.current[key];
-                          const hhmm = raw != null && raw.trim() !== "" ? parseTime12to24(raw) : "";
-                          updateOpeningHoursDay(entry.day, { open: hhmm || undefined });
-                          setLocalTimeInputs((prev) => {
-                            const next = { ...prev };
-                            delete next[key];
-                            return next;
-                          });
-                        }}
-                      />
+                        onPress={() => openTimePicker(entry.day, "open", "wizard", entry.open)}
+                        activeOpacity={0.7}
+                      >
+                        <Text style={[styles.storeHoursTimeInputText, !entry.open && styles.storeHoursTimePlaceholder]}>
+                          {entry.open ? formatTime24to12(entry.open) : "10:30 am"}
+                        </Text>
+                      </TouchableOpacity>
                       <Text style={styles.storeHoursTimeDash}>–</Text>
-                      <TextInput
+                      <TouchableOpacity
                         style={styles.storeHoursTimeInput}
-                        placeholder="10:00 pm"
-                        placeholderTextColor="#9CA3AF"
-                        value={
-                          `${entry.day}-close` in localTimeInputs
-                            ? localTimeInputs[`${entry.day}-close`]
-                            : (entry.close ? formatTime24to12(entry.close) : "")
-                        }
-                        onChangeText={(text) => {
-                          const key = `${entry.day}-close`;
-                          localTimeInputsRef.current = { ...localTimeInputsRef.current, [key]: text };
-                          setLocalTimeInputs((prev) => ({ ...prev, [key]: text }));
-                        }}
-                        onBlur={() => {
-                          const key = `${entry.day}-close`;
-                          const raw = localTimeInputsRef.current[key];
-                          const hhmm = raw != null && raw.trim() !== "" ? parseTime12to24(raw) : "";
-                          updateOpeningHoursDay(entry.day, { close: hhmm || undefined });
-                          setLocalTimeInputs((prev) => {
-                            const next = { ...prev };
-                            delete next[key];
-                            return next;
-                          });
-                        }}
-                      />
+                        onPress={() => openTimePicker(entry.day, "close", "wizard", entry.close)}
+                        activeOpacity={0.7}
+                      >
+                        <Text style={[styles.storeHoursTimeInputText, !entry.close && styles.storeHoursTimePlaceholder]}>
+                          {entry.close ? formatTime24to12(entry.close) : "10:00 pm"}
+                        </Text>
+                      </TouchableOpacity>
                     </View>
                   )}
                 </View>
@@ -1400,7 +1411,7 @@ const StoreSetupWizard = () => {
         )}
       </View>
     </View>
-  ), [formData.storeName, formData.categories, formData.gasStationPriceUnit, formData.gasStationPriceRegularCash, formData.gasStationPriceRegularCredit, formData.gasStationPriceMidgradeCash, formData.gasStationPriceMidgradeCredit, formData.gasStationPriceDieselCash, formData.gasStationPriceDieselCredit, formData.description, formData.storeHoursType, formData.openingHours, localTimeInputs, updateField, toggleCategory, setStoreHoursType, updateOpeningHoursDay, categories, isLoadingCategories, validationErrors.storeName, validationErrors.description]);
+  ), [formData.storeName, formData.categories, formData.gasStationPriceUnit, formData.gasStationPriceRegularCash, formData.gasStationPriceRegularCredit, formData.gasStationPriceMidgradeCash, formData.gasStationPriceMidgradeCredit, formData.gasStationPriceDieselCash, formData.gasStationPriceDieselCredit, formData.description, formData.storeHoursType, formData.openingHours, updateField, toggleCategory, setStoreHoursType, updateOpeningHoursDay, openTimePicker, categories, isLoadingCategories, validationErrors.storeName, validationErrors.description]);
 
   const Step2 = useMemo(() => (
     <View style={styles.stepContainer}>
@@ -1985,6 +1996,87 @@ const StoreSetupWizard = () => {
     }
   };
 
+  const openStoreHoursModal = useCallback(() => {
+    const hours = existingStore?.openingHours;
+    if (Array.isArray(hours) && hours.length > 0) {
+      const byDay = new Map(hours.map((e) => [e.day, e]));
+      const normalized = WEEK_DAYS.map((day) => byDay.get(day) || { day, isClosed: true });
+      setOpeningHoursModal(normalized);
+      const all24 = normalized.every((e) => e.is24hr === true);
+      setStoreHoursModalType(all24 ? "24x7" : "byDay");
+    } else {
+      setOpeningHoursModal(defaultOpeningHours());
+      setStoreHoursModalType("byDay");
+    }
+    setShowStoreHoursModal(true);
+  }, [existingStore?.openingHours]);
+
+  const updateOpeningHoursModalDay = useCallback((day: string, update: Partial<OpeningHoursEntry>) => {
+    setOpeningHoursModal((prev) =>
+      prev.map((e) => {
+        if (e.day !== day) return e;
+        const next = { ...e, ...update };
+        if (update.is24hr === true) {
+          next.isClosed = false;
+          next.open = undefined;
+          next.close = undefined;
+        } else if (update.isClosed === true) {
+          next.is24hr = false;
+          next.open = undefined;
+          next.close = undefined;
+        }
+        return next;
+      })
+    );
+  }, []);
+
+  const setStoreHoursModalTypeHandler = useCallback((type: StoreHoursType) => {
+    setStoreHoursModalType(type);
+    if (type === "24x7") {
+      setOpeningHoursModal(WEEK_DAYS.map((day) => ({ day, is24hr: true })));
+    }
+  }, []);
+
+  const formatOpeningHoursSummary = useCallback((hours: OpeningHoursEntry[] | undefined): string => {
+    if (!Array.isArray(hours) || hours.length === 0) return "Not set";
+    const all24 = hours.every((e) => e.is24hr === true);
+    if (all24) return "Open 24 hours";
+    const allClosed = hours.every((e) => e.isClosed === true);
+    if (allClosed) return "Closed";
+    const openDays = hours.filter((e) => !e.isClosed && (e.open || e.close));
+    if (openDays.length === 0) return "Closed";
+    const parts = openDays.map((e) => {
+      const day = e.day.charAt(0).toUpperCase() + e.day.slice(1, 3);
+      if (e.is24hr) return `${day} 24h`;
+      const open = e.open ? formatTime24to12(e.open) : "";
+      const close = e.close ? formatTime24to12(e.close) : "";
+      return open && close ? `${day} ${open}–${close}` : day;
+    });
+    return parts.join(" · ");
+  }, []);
+
+  const handleSaveStoreHours = async () => {
+    if (!existingStore?._id) return;
+    setSavingStoreHours(true);
+    try {
+      const payload = storeHoursModalType === "24x7"
+        ? WEEK_DAYS.map((day) => ({ day, is24hr: true }))
+        : openingHoursModal.map((e) => {
+            if (e.is24hr) return { day: e.day, is24hr: true };
+            if (e.isClosed) return { day: e.day, isClosed: true };
+            return { day: e.day, open: e.open || "09:00", close: e.close || "18:00" };
+          });
+      await storeService.update(existingStore._id, { openingHours: payload });
+      await refreshAuthInfo();
+      setShowStoreHoursModal(false);
+      feedback.success("Store hours updated.");
+    } catch (err: any) {
+      feedback.error(err?.response?.data?.message || err?.message || "Failed to update store hours.");
+    } finally {
+      setSavingStoreHours(false);
+    }
+  };
+
   // Inline approval content so ScrollView has stable identity and scroll position is preserved
   // (defining ApprovalPending as inner component caused remount on every re-render and scroll reset)
   const approvalContent = (
@@ -2053,6 +2145,21 @@ const StoreSetupWizard = () => {
             <Text style={styles.infoLabelText}>STORE NAME</Text>
             <Text style={styles.storeName}>{existingStore?.name || formData.storeName || 'Store All'}</Text>
           </View>
+
+          <View style={styles.divider} />
+          <TouchableOpacity
+            style={styles.storeInfoRow}
+            onPress={openStoreHoursModal}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.infoLabelText}>STORE HOURS</Text>
+            <View style={styles.storeInfoRowRight}>
+              <Text style={styles.gasPriceRowValue} numberOfLines={2}>
+                {formatOpeningHoursSummary(existingStore?.openingHours)}
+              </Text>
+              <ChevronRight size={18} color="#166534" strokeWidth={2.5} />
+            </View>
+          </TouchableOpacity>
 
           {/* Change gas prices - only for gas stations */}
           {(existingStore?.categories || (existingStore?.category ? [existingStore.category] : [])).some((c: string) => isGasStationCategory(c)) && (
@@ -2631,6 +2738,236 @@ const StoreSetupWizard = () => {
             </KeyboardAvoidingView>
           </View>
         </Modal>
+
+        {/* Change store hours modal */}
+        <Modal
+          visible={showStoreHoursModal}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setShowStoreHoursModal(false)}
+          statusBarTranslucent
+        >
+          <View style={styles.modalOverlayWrapper}>
+            <View style={styles.modalOverlayBg} />
+            <KeyboardAvoidingView
+              style={styles.modalKeyboardAvoid}
+              behavior={Platform.OS === "ios" ? "padding" : "height"}
+              keyboardVerticalOffset={Platform.OS === "ios" ? 40 : 20}
+            >
+              <View style={styles.modalOverlayContent}>
+                <ScrollView
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator={false}
+                  style={{ width: "100%" }}
+                  contentContainerStyle={{
+                    flexGrow: 1,
+                    justifyContent: "center",
+                    paddingVertical: 20,
+                    paddingHorizontal: 24,
+                  }}
+                >
+                  <View style={styles.modalContent}>
+                    <View style={styles.modalHeader}>
+                      <View style={styles.modalIconBox}>
+                        <Clock color="#166534" size={20} strokeWidth={2.5} />
+                      </View>
+                      <Text style={styles.modalTitle}>Change Store Hours</Text>
+                      <TouchableOpacity
+                        onPress={() => setShowStoreHoursModal(false)}
+                        style={styles.closeButton}
+                        activeOpacity={0.7}
+                      >
+                        <X color="#6B7280" size={20} strokeWidth={2.5} />
+                      </TouchableOpacity>
+                    </View>
+                    <Text style={styles.gasPriceModalHint}>
+                      Set when your store is open. Choose 24×7 or set hours for each day.
+                    </Text>
+                    <View style={styles.inputGroup}>
+                      <View style={(styles as Record<string, object>).storeHoursTypeRow}>
+                        <TouchableOpacity
+                          style={[
+                            (styles as Record<string, object>).storeHoursTypeChip,
+                            storeHoursModalType === "24x7" && (styles as Record<string, object>).storeHoursTypeChipActive,
+                          ]}
+                          onPress={() => setStoreHoursModalTypeHandler("24x7")}
+                        >
+                          <Clock
+                            size={18}
+                            color={storeHoursModalType === "24x7" ? "#166534" : "#6B7280"}
+                            style={(styles as Record<string, object>).storeHoursTypeIcon}
+                          />
+                          <Text
+                            style={[
+                              (styles as Record<string, object>).storeHoursTypeChipText,
+                              storeHoursModalType === "24x7" && (styles as Record<string, object>).storeHoursTypeChipTextActive,
+                            ]}
+                          >
+                            24×7 open
+                          </Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[
+                            (styles as Record<string, object>).storeHoursTypeChip,
+                            storeHoursModalType === "byDay" && (styles as Record<string, object>).storeHoursTypeChipActive,
+                          ]}
+                          onPress={() => setStoreHoursModalTypeHandler("byDay")}
+                        >
+                          <Text
+                            style={[
+                              (styles as Record<string, object>).storeHoursTypeChipText,
+                              storeHoursModalType === "byDay" && (styles as Record<string, object>).storeHoursTypeChipTextActive,
+                            ]}
+                          >
+                            Set hours by day
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                    {storeHoursModalType === "24x7" && (
+                      <Text style={(styles as Record<string, object>).storeHours24x7Note}>
+                        Open 24 hours, every day
+                      </Text>
+                    )}
+                    {storeHoursModalType === "byDay" && (
+                      <View style={styles.storeHoursCard}>
+                        {openingHoursModal.map((entry, index) => {
+                          const isClosed = entry.isClosed === true;
+                          const isCustom = !isClosed;
+                          const dayLabel = entry.day.charAt(0).toUpperCase() + entry.day.slice(1);
+                          const isLast = index === openingHoursModal.length - 1;
+                          return (
+                            <View key={entry.day} style={[styles.storeHoursRow, isLast && styles.storeHoursRowLast]}>
+                              <Text style={styles.storeHoursDay}>{dayLabel}</Text>
+                              <View style={styles.storeHoursOptions}>
+                                <TouchableOpacity
+                                  style={[styles.storeHoursChip, isClosed && styles.storeHoursChipActive]}
+                                  onPress={() => updateOpeningHoursModalDay(entry.day, { isClosed: true })}
+                                >
+                                  <Text style={[styles.storeHoursChipText, isClosed && styles.storeHoursChipTextActive]}>
+                                    Closed
+                                  </Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                  style={[styles.storeHoursChip, isCustom && styles.storeHoursChipActive]}
+                                  onPress={() =>
+                                    updateOpeningHoursModalDay(entry.day, {
+                                      isClosed: false,
+                                      is24hr: false,
+                                      open: entry.open || "09:00",
+                                      close: entry.close || "18:00",
+                                    })
+                                  }
+                                >
+                                  <Text style={[styles.storeHoursChipText, isCustom && styles.storeHoursChipTextActive]}>
+                                    Hours
+                                  </Text>
+                                </TouchableOpacity>
+                              </View>
+                              {isCustom && (
+                                <View style={styles.storeHoursTimeRow}>
+                                  <TouchableOpacity
+                                    style={styles.storeHoursTimeInput}
+                                    onPress={() => openTimePicker(entry.day, "open", "modal", entry.open)}
+                                    activeOpacity={0.7}
+                                  >
+                                    <Text style={[styles.storeHoursTimeInputText, !entry.open && styles.storeHoursTimePlaceholder]}>
+                                      {entry.open ? formatTime24to12(entry.open) : "10:30 am"}
+                                    </Text>
+                                  </TouchableOpacity>
+                                  <Text style={styles.storeHoursTimeDash}>–</Text>
+                                  <TouchableOpacity
+                                    style={styles.storeHoursTimeInput}
+                                    onPress={() => openTimePicker(entry.day, "close", "modal", entry.close)}
+                                    activeOpacity={0.7}
+                                  >
+                                    <Text style={[styles.storeHoursTimeInputText, !entry.close && styles.storeHoursTimePlaceholder]}>
+                                      {entry.close ? formatTime24to12(entry.close) : "10:00 pm"}
+                                    </Text>
+                                  </TouchableOpacity>
+                                </View>
+                              )}
+                            </View>
+                          );
+                        })}
+                      </View>
+                    )}
+                    <View style={styles.modalActions}>
+                      <TouchableOpacity
+                        onPress={() => setShowStoreHoursModal(false)}
+                        style={styles.cancelButton}
+                        activeOpacity={0.7}
+                      >
+                        <Text style={styles.cancelButtonText}>Cancel</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={handleSaveStoreHours}
+                        style={[styles.submitButton, savingStoreHours && { opacity: 0.6 }]}
+                        activeOpacity={0.8}
+                        disabled={savingStoreHours}
+                      >
+                        {savingStoreHours ? (
+                          <ActivityIndicator size="small" color="#FFFFFF" />
+                        ) : (
+                          <>
+                            <Check color="#FFF" size={18} strokeWidth={3} />
+                            <Text style={styles.submitButtonText}>Save</Text>
+                          </>
+                        )}
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                </ScrollView>
+              </View>
+            </KeyboardAvoidingView>
+          </View>
+        </Modal>
+
+        {/* Time picker — Android: native, iOS: modal with Confirm */}
+        {timePickerFor && Platform.OS === "android" && (
+          <DateTimePicker
+            value={timePickerTempDate}
+            mode="time"
+            is24Hour={false}
+            display="default"
+            onChange={onTimePickerChange}
+          />
+        )}
+        {timePickerFor && Platform.OS === "ios" && (
+          <Modal visible transparent animationType="fade">
+            <TouchableOpacity
+              style={styles.pickerOverlay}
+              activeOpacity={1}
+              onPress={() => setTimePickerFor(null)}
+            >
+              <TouchableOpacity style={styles.pickerContent} activeOpacity={1} onPress={() => {}}>
+                <Text style={styles.pickerTitle}>
+                  {timePickerFor?.field === "open" ? "Opening time" : "Closing time"}
+                </Text>
+                <DateTimePicker
+                  value={timePickerTempDate}
+                  mode="time"
+                  is24Hour={false}
+                  display="spinner"
+                  onChange={onTimePickerChange}
+                  style={{ width: "100%" }}
+                />
+                <TouchableOpacity
+                  style={{
+                    backgroundColor: "#166534",
+                    borderRadius: 12,
+                    paddingVertical: 14,
+                    alignItems: "center",
+                    marginTop: 8,
+                  }}
+                  onPress={confirmIosTimePicker}
+                >
+                  <Text style={{ color: "#FFFFFF", fontWeight: "700", fontSize: 15 }}>Confirm</Text>
+                </TouchableOpacity>
+              </TouchableOpacity>
+            </TouchableOpacity>
+          </Modal>
+        )}
       </View>
     );
   }
@@ -2772,6 +3109,51 @@ const StoreSetupWizard = () => {
         }}
       />
 
+      {/* Time picker for Step 1 store hours */}
+      {timePickerFor && Platform.OS === "android" && (
+        <DateTimePicker
+          value={timePickerTempDate}
+          mode="time"
+          is24Hour={false}
+          display="default"
+          onChange={onTimePickerChange}
+        />
+      )}
+      {timePickerFor && Platform.OS === "ios" && (
+        <Modal visible transparent animationType="fade">
+          <TouchableOpacity
+            style={styles.pickerOverlay}
+            activeOpacity={1}
+            onPress={() => setTimePickerFor(null)}
+          >
+            <TouchableOpacity style={styles.pickerContent} activeOpacity={1} onPress={() => {}}>
+              <Text style={styles.pickerTitle}>
+                {timePickerFor?.field === "open" ? "Opening time" : "Closing time"}
+              </Text>
+              <DateTimePicker
+                value={timePickerTempDate}
+                mode="time"
+                is24Hour={false}
+                display="spinner"
+                onChange={onTimePickerChange}
+                style={{ width: "100%" }}
+              />
+              <TouchableOpacity
+                style={{
+                  backgroundColor: "#166534",
+                  borderRadius: 12,
+                  paddingVertical: 14,
+                  alignItems: "center",
+                  marginTop: 8,
+                }}
+                onPress={confirmIosTimePicker}
+              >
+                <Text style={{ color: "#FFFFFF", fontWeight: "700", fontSize: 15 }}>Confirm</Text>
+              </TouchableOpacity>
+            </TouchableOpacity>
+          </TouchableOpacity>
+        </Modal>
+      )}
     </View>
   );
 };

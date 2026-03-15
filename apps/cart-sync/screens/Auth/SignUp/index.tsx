@@ -70,11 +70,13 @@ const StaticDecoration = () => {
 const SignUp = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [name, setName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [emailFocused, setEmailFocused] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
-  const [nameFocused, setNameFocused] = useState(false);
+  const [firstNameFocused, setFirstNameFocused] = useState(false);
+  const [lastNameFocused, setLastNameFocused] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const { setLoggedInFromLogin } = useSession();
 
@@ -257,7 +259,7 @@ const SignUp = () => {
 
   const handleRegisterInitiate = async () => {
     try {
-      if (!name || !email || !password) {
+      if (!firstName || !lastName || !email || !password) {
         showFeedback('error', "Please fill in all fields");
         return;
       }
@@ -313,9 +315,10 @@ const SignUp = () => {
         return;
       }
 
+      const fullName = `${firstName} ${lastName}`.trim();
       const userDetail = {
         role: UserRole.OWNER,
-        name,
+        name: fullName,
         email,
         auth: { password },
         emailVerified: true
@@ -324,7 +327,7 @@ const SignUp = () => {
       const response = await userService.add(userDetail);
       console.log("response", response);
 
-      showFeedback('success', `Account created successfully! Welcome ${name}!`);
+      showFeedback('success', `Account created successfully! Welcome ${fullName}!`);
 
       // Auto-login after registration
       try {
@@ -590,23 +593,45 @@ const SignUp = () => {
                 // Registration Form
                 <View>
                   <View
-                    style={[styles.inputWrapper, nameFocused && styles.inputFocused]}
+                    style={[styles.inputWrapper, firstNameFocused && styles.inputFocused]}
                   >
                     <View style={styles.inputIconContainer}>
                       <Ionicons
                         name="person-outline"
                         size={20}
-                        color={nameFocused ? "#166534" : "#94a3b8"}
+                        color={firstNameFocused ? "#166534" : "#94a3b8"}
                       />
                     </View>
                     <TextInput
                       style={styles.input}
-                      placeholder="Full Name"
+                      placeholder="First Name"
                       placeholderTextColor="#94a3b8"
-                      value={name}
-                      onChangeText={setName}
-                      onFocus={() => setNameFocused(true)}
-                      onBlur={() => setNameFocused(false)}
+                      value={firstName}
+                      onChangeText={setFirstName}
+                      onFocus={() => setFirstNameFocused(true)}
+                      onBlur={() => setFirstNameFocused(false)}
+                      autoCapitalize="words"
+                    />
+                  </View>
+
+                  <View
+                    style={[styles.inputWrapper, lastNameFocused && styles.inputFocused]}
+                  >
+                    <View style={styles.inputIconContainer}>
+                      <Ionicons
+                        name="person-outline"
+                        size={20}
+                        color={lastNameFocused ? "#166534" : "#94a3b8"}
+                      />
+                    </View>
+                    <TextInput
+                      style={styles.input}
+                      placeholder="Last Name"
+                      placeholderTextColor="#94a3b8"
+                      value={lastName}
+                      onChangeText={setLastName}
+                      onFocus={() => setLastNameFocused(true)}
+                      onBlur={() => setLastNameFocused(false)}
                       autoCapitalize="words"
                     />
                   </View>

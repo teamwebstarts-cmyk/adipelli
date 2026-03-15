@@ -6,7 +6,7 @@ export const styles = StyleSheet.create({
   },
   container: {
     flex: 1,
-    backgroundColor: "#f8fafc",
+    backgroundColor: "#0d5547",
   },
   scrollContent: {
     flexGrow: 1,

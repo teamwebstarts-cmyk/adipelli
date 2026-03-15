@@ -1105,6 +1105,12 @@ const SettingsScreen = () => {
             subtitle="Share your feedback"
           />
           <SettingsItem
+            IconComponent={Shield}
+            title="Privacy Policy"
+            subtitle="How we protect your data"
+            onPress={() => navigation.navigate('PrivacyPolicy')}
+          />
+          <SettingsItem
             IconComponent={FileText}
             title="Terms of Service"
             subtitle="Terms and conditions"

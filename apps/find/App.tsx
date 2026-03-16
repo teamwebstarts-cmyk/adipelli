@@ -6,6 +6,7 @@ import { View } from "react-native";
 import Constants from "expo-constants";
 
 import SplashScreen from "./components/SplashScreen";
+import Toast from "./components/Toast";
 import Onboarding from "./screens/Onboarding";
 import AppTabs from "./AppTabs";
 import ForgotScreen from "./screens/Auth/ForgotPassword";
@@ -13,6 +14,7 @@ import SignIn from "./screens/Auth/SignIn";
 import SignUp from "./screens/Auth/SignUp";
 import { session } from "./services/sessionManager";
 import { pushNotificationService } from "./services/pushNotification";
+import { setNetworkErrorHandler } from "./services/apiConfig";
 
 // Detail Screens moved to Stack for proper history/back behavior
 import ProductDetailsScreen from "./screens/Product";
@@ -46,6 +48,10 @@ export default function App() {
   const navigationRef = useRef<NavigationContainerRef<any>>(null);
   const pushRetriedRef = useRef(false);
   const [key, setKey] = useState(0); // Key to force remount on errors
+  const [networkErrorToast, setNetworkErrorToast] = useState<{ visible: boolean; message: string }>({
+    visible: false,
+    message: "",
+  });
 
   // Global error handlers to prevent app crashes
   useEffect(() => {
@@ -201,6 +207,31 @@ export default function App() {
       });
   }, []);
 
+  // Global network error toast
+  useEffect(() => {
+    setNetworkErrorHandler((message: string) => {
+      setNetworkErrorToast({ visible: true, message });
+    });
+    return () => setNetworkErrorHandler(null);
+  }, []);
+
+  // Redirect to sign-in when session is inactive or expired
+  useEffect(() => {
+    const unsub = session.onInvalidation(() => {
+      if (navigationRef.current?.isReady()) {
+        try {
+          navigationRef.current.reset({
+            index: 0,
+            routes: [{ name: "sign-in" }],
+          });
+        } catch (e) {
+          console.warn("[App] Failed to redirect to sign-in on session invalidation", e);
+        }
+      }
+    });
+    return unsub;
+  }, []);
+
   // Wait for auth check to complete before rendering navigation
   // Show a minimal loading state instead of null to prevent crashes
   if (!isReady || !splashDone || isLoggedIn === null) {
@@ -262,6 +293,13 @@ export default function App() {
         <Stack.Screen name="ContactSupport" component={ContactSupportScreen} />
         <Stack.Screen name="TermsAndConditions" component={TermsAndConditionsScreen} />
       </Stack.Navigator>
+      <Toast
+        visible={networkErrorToast.visible}
+        message={networkErrorToast.message}
+        type="warning"
+        duration={5000}
+        onHide={() => setNetworkErrorToast((p) => ({ ...p, visible: false }))}
+      />
     </NavigationContainer>
   );
 }

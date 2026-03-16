@@ -8,6 +8,40 @@ import { Platform } from "react-native";
 export const AUTHINFO_KEY = "authInfo";
 
 let lastNetworkErrorLog = 0;
+const NETWORK_ERROR_TOAST_THROTTLE_MS = 8000; // Max one global toast per 8 seconds
+let lastNetworkErrorToastAt = 0;
+
+export type NetworkErrorHandler = (message: string) => void;
+let networkErrorHandler: NetworkErrorHandler | null = null;
+
+export function setNetworkErrorHandler(handler: NetworkErrorHandler | null) {
+  networkErrorHandler = handler;
+}
+
+function isNetworkError(error: AxiosError): boolean {
+  if (!error) return false;
+  if (error.response) return false; // Has response = not a network error
+  const msg = (error.message || "").toLowerCase();
+  const code = (error.code || "").toLowerCase();
+  return (
+    msg.includes("network error") ||
+    msg.includes("network request failed") ||
+    code === "err_network" ||
+    code === "econnaborted" ||
+    code === "etimedout" ||
+    code === "enotfound" ||
+    code === "econnrefused"
+  );
+}
+
+function getNetworkErrorMessage(error: AxiosError): string {
+  const code = (error?.code || "").toLowerCase();
+  if (code === "etimedout" || code === "econnaborted")
+    return "Request timed out. Please check your connection and try again.";
+  if (code === "econnrefused" || code === "enotfound")
+    return "Unable to reach the server. Please try again later.";
+  return "Please check your internet connection and try again.";
+}
 
 const getApiBaseUrl = (): string => {
   if (typeof process !== "undefined" && process.env?.EXPO_PUBLIC_API_BASE_URL) {
@@ -15,14 +49,14 @@ const getApiBaseUrl = (): string => {
   }
   if (__DEV__) {
     if (Platform.OS === "android") {
-      return "https://api.adipelli.com/api/v1/";
+      return "http://10.69.135.172:8000/api/v1/";
     } else if (Platform.OS === "ios") {
-      return "https://api.adipelli.com/api/v1/";
+      return "http://10.69.135.172:8000/api/v1/";
     } else {
-      return "https://api.adipelli.com/api/v1/";
+      return "http://10.69.135.172:8000/api/v1/";
     }
   }
-  return "https://api.adipelli.com/api/v1/";
+  return "http://10.69.135.172:8000/api/v1/";
 };
 
 export const apiBaseUrl = getApiBaseUrl();
@@ -95,7 +129,19 @@ export function makeApi(
         console.log("[API Request] Token:", !!token);
 
         if (!token) {
-          console.error("[API Request] No token found! Throwing error.");
+          console.error("[API Request] No token found - session inactive. Clearing and redirecting to login.");
+          try {
+            const { session } = await import("./sessionManager");
+            session.clearSessionCache();
+            const AsyncStorage = (await import("@react-native-async-storage/async-storage")).default;
+            await AsyncStorage.removeItem(AUTHINFO_KEY);
+            if (typeof sessionStorage !== "undefined") {
+              sessionStorage.removeItem(AUTHINFO_KEY);
+            }
+            session.triggerInvalidation();
+          } catch (clearError) {
+            console.error("[API Request] Failed to clear session on no-token", clearError);
+          }
           throw new Error("Your session is not active. Please login again.");
         }
 
@@ -115,15 +161,26 @@ export function makeApi(
         return response.data;
       },
       async (error: AxiosError) => {
-        const isNetworkError =
-          !error.response &&
-          (error.message === "Network Error" || error.code === "ERR_NETWORK");
+        const isNetErr = isNetworkError(error);
 
-        if (isNetworkError) {
+        if (isNetErr) {
           const now = Date.now();
+          const userMessage = getNetworkErrorMessage(error);
+          (error as any).userFriendlyMessage = userMessage;
+          (error as any).message = userMessage;
+          (error as any).isNetworkError = true;
+
           if (now - lastNetworkErrorLog > 60000) {
-            console.warn("[API Response] Network Error - Check your internet connection");
+            console.warn("[API Response] Network Error:", userMessage);
             lastNetworkErrorLog = now;
+          }
+          if (now - lastNetworkErrorToastAt > NETWORK_ERROR_TOAST_THROTTLE_MS && networkErrorHandler) {
+            lastNetworkErrorToastAt = now;
+            try {
+              networkErrorHandler(userMessage);
+            } catch (e) {
+              console.warn("[API Response] Network error handler failed", e);
+            }
           }
         } else if (error.response) {
           const status = error.response.status;
@@ -180,13 +237,30 @@ export function makeApi(
         return response.data;
       },
       (error: AxiosError) => {
-        console.error("[API Response] Error (no auth):", error?.response?.status, error?.response?.data);
-        if (
-          error.response &&
-          error.response.status === 409 &&
-          (error.response.data as any)?.code === "SESSION_CONFLICT"
-        ) {
-          console.warn("[API Response] Session conflict detected", error.response.data);
+        if (isNetworkError(error)) {
+          const userMessage = getNetworkErrorMessage(error);
+          (error as any).userFriendlyMessage = userMessage;
+          (error as any).message = userMessage;
+          (error as any).isNetworkError = true;
+
+          const now = Date.now();
+          if (now - lastNetworkErrorToastAt > NETWORK_ERROR_TOAST_THROTTLE_MS && networkErrorHandler) {
+            lastNetworkErrorToastAt = now;
+            try {
+              networkErrorHandler(userMessage);
+            } catch (e) {
+              console.warn("[API Response] Network error handler failed", e);
+            }
+          }
+        } else {
+          console.error("[API Response] Error (no auth):", error?.response?.status, error?.response?.data);
+          if (
+            error.response &&
+            error.response.status === 409 &&
+            (error.response.data as any)?.code === "SESSION_CONFLICT"
+          ) {
+            console.warn("[API Response] Session conflict detected", error.response.data);
+          }
         }
         return Promise.reject(error);
       }

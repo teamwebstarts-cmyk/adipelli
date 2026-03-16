@@ -110,4 +110,12 @@ export class User {
   async updatePhone(newPhone: string, otp: string): Promise<{ message: string; phone: string }> {
     return await apiWithAuth.post(`${this.mountPath}/update-phone`, { newPhone, otp }) as { message: string; phone: string };
   }
+
+  /** Update authenticated user's password. Requires current password and new password. */
+  async updatePassword(userId: string, currentPassword: string, newPassword: string): Promise<{ message: string }> {
+    return await apiWithAuth.put(`${this.mountPath}/${userId}/password`, {
+      currentPassword,
+      newPassword,
+    }) as { message: string };
+  }
 }

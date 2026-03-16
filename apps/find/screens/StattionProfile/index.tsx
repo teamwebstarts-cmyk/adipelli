@@ -59,12 +59,6 @@ import { filterProductsForUser } from "../../services/ageRestriction";
 
 const AnimatedIonicons = Animated.createAnimatedComponent(Ionicons);
 
-const reportPriceOverlayWrapper = StyleSheet.create({
-  root: { flex: 1, width: "100%", justifyContent: "flex-end" },
-}).root;
-const reportPriceOverlayBg = StyleSheet.create({
-  root: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.45)" },
-}).root;
 const writeReviewOverlayWrapper = StyleSheet.create({
   root: { flex: 1, width: "100%" },
 }).root;
@@ -150,21 +144,14 @@ function restrictDollarCents(text: string): string {
   return match ? match[0] : "";
 }
 
-function splitGasPrice(value: string | undefined | null) {
-  const safe = String(value ?? "");
-  const [intRaw = "", fracRaw = ""] = safe.split(".");
-  return {
-    intPart: intRaw.replace(/\D/g, "").slice(0, 3),
-    fracPart: fracRaw.replace(/\D/g, "").slice(0, 2),
-  };
-}
-
-function buildGasPrice(intPart: string, fracPart: string) {
-  const intClean = intPart.replace(/\D/g, "").slice(0, 3);
-  const fracClean = fracPart.replace(/\D/g, "").slice(0, 2);
-  if (!intClean && !fracClean) return "";
-  if (!fracClean) return intClean;
-  return `${intClean}.${fracClean}`;
+/** Parse raw digit input into gas price string. Max 1 int + 2 frac (same as cart-sync). */
+function parseGasPriceFromDigits(input: string): string {
+  const digits = input.replace(/\D/g, "").slice(0, 3);
+  if (!digits) return "";
+  if (digits.length <= 1) return digits;
+  const intPart = digits.slice(0, 1);
+  const fracPart = digits.slice(1).slice(0, 2);
+  return `${intPart}.${fracPart}`;
 }
 
 function formatCategoryLabel(cat: string): string {
@@ -595,20 +582,27 @@ const StationProfile: React.FC = () => {
 
   const handleSubmitGasPrice = async () => {
     if (!stationId) return;
-    const regularCash = parseDollarCents(reportPriceRegularCash);
-    const midgradeCash = parseDollarCents(reportPriceMidgradeCash);
-    const dieselCash = parseDollarCents(reportPriceDieselCash);
-    const hasAny = regularCash != null || midgradeCash != null || dieselCash != null;
+    const toNum = (s: string) => { const n = parseFloat((s ?? "").trim()); return Number.isFinite(n) && n >= 0 ? n : undefined; };
+    const regularCash = toNum(reportPriceRegularCash);
+    const regularCredit = toNum(reportPriceRegularCredit);
+    const midgradeCash = toNum(reportPriceMidgradeCash);
+    const midgradeCredit = toNum(reportPriceMidgradeCredit);
+    const dieselCash = toNum(reportPriceDieselCash);
+    const dieselCredit = toNum(reportPriceDieselCredit);
+    const hasAny = regularCash != null || regularCredit != null || midgradeCash != null || midgradeCredit != null || dieselCash != null || dieselCredit != null;
     if (!hasAny) {
-      Alert.alert("Invalid price", "Enter at least one cash price (dollar.cents, e.g. 3.19).");
+      Alert.alert("Invalid price", "Enter at least one price (cash or credit, e.g. 3.19).");
       return;
     }
     setSubmittingGasPrice(true);
     try {
       await storeService.reportGasStationPrice(stationId, {
         ...(regularCash != null && { regularCash }),
+        ...(regularCredit != null && { regularCredit }),
         ...(midgradeCash != null && { midgradeCash }),
+        ...(midgradeCredit != null && { midgradeCredit }),
         ...(dieselCash != null && { dieselCash }),
+        ...(dieselCredit != null && { dieselCredit }),
       });
       setGasPriceEditVisible(false);
       await loadStoreData();
@@ -774,12 +768,25 @@ const StationProfile: React.FC = () => {
                 const regularCash = prices?.regularCash ?? (fallback != null ? Number(fallback) : undefined);
                 const midgradeCash = prices?.midgradeCash;
                 const dieselCash = prices?.dieselCash;
+                const regularCredit = prices?.regularCredit;
+                const midgradeCredit = prices?.midgradeCredit;
+                const dieselCredit = prices?.dieselCredit;
                 const priceUnit = raw?.gasStationPriceUnit === "GALLON" ? "gal" : "L";
+                const fmt = (v: number | undefined | null) => (v != null && Number.isFinite(Number(v))) ? Number(v).toFixed(2) : "";
+                const fmtPrice = (c: number | undefined | null, cr: number | undefined | null) => {
+                  if (c != null && cr != null) return `$${Number(c).toFixed(2)}⁹ / $${Number(cr).toFixed(2)}⁹`;
+                  if (c != null) return formatGasPrice(c);
+                  if (cr != null) return `Credit $${Number(cr).toFixed(2)}⁹`;
+                  return "—";
+                };
                 if (!isGasStation) return null;
                 const openEditModal = () => {
-                  setReportPriceRegularCash(regularCash != null && Number.isFinite(Number(regularCash)) ? Number(regularCash).toFixed(2) : "");
-                  setReportPriceMidgradeCash(midgradeCash != null && Number.isFinite(Number(midgradeCash)) ? Number(midgradeCash).toFixed(2) : "");
-                  setReportPriceDieselCash(dieselCash != null && Number.isFinite(Number(dieselCash)) ? Number(dieselCash).toFixed(2) : "");
+                  setReportPriceRegularCash(fmt(regularCash));
+                  setReportPriceRegularCredit(fmt(regularCredit));
+                  setReportPriceMidgradeCash(fmt(midgradeCash));
+                  setReportPriceMidgradeCredit(fmt(midgradeCredit));
+                  setReportPriceDieselCash(fmt(dieselCash));
+                  setReportPriceDieselCredit(fmt(dieselCredit));
                   setGasPriceEditVisible(true);
                 };
                 return (
@@ -792,7 +799,7 @@ const StationProfile: React.FC = () => {
                         </View>
                         <View>
                           <Text style={styles.gasPriceLabel}>Fuel Prices</Text>
-                          <Text style={{ fontSize: 11, color: '#94A3B8', fontWeight: '500' }}>Cash · per {priceUnit}</Text>
+                          <Text style={{ fontSize: 11, color: '#94A3B8', fontWeight: '500' }}>Cash & Credit · per {priceUnit}</Text>
                         </View>
                       </View>
                       <TouchableOpacity
@@ -807,10 +814,10 @@ const StationProfile: React.FC = () => {
                     {/* Price Cards */}
                     <View style={styles.gasPriceGrid}>
                       {[
-                        { label: 'Regular', short: 'R', price: regularCash, bg: '#F0FDF4', border: '#BBF7D0', color: '#166534', iconBg: '#DCFCE7' },
-                        { label: 'Midgrade', short: 'M', price: midgradeCash, bg: '#FFFBEB', border: '#FDE68A', color: '#D97706', iconBg: '#FEF3C7' },
-                        { label: 'Diesel', short: 'D', price: dieselCash, bg: '#EFF6FF', border: '#BFDBFE', color: '#1D4ED8', iconBg: '#DBEAFE' },
-                      ].map(({ label, short, price, bg, border, color, iconBg }) => (
+                        { label: 'Regular', short: 'R', cash: regularCash, credit: regularCredit, bg: '#F0FDF4', border: '#BBF7D0', color: '#166534', iconBg: '#DCFCE7' },
+                        { label: 'Midgrade', short: 'M', cash: midgradeCash, credit: midgradeCredit, bg: '#FFFBEB', border: '#FDE68A', color: '#D97706', iconBg: '#FEF3C7' },
+                        { label: 'Diesel', short: 'D', cash: dieselCash, credit: dieselCredit, bg: '#EFF6FF', border: '#BFDBFE', color: '#1D4ED8', iconBg: '#DBEAFE' },
+                      ].map(({ label, short, cash, credit, bg, border, color, iconBg }) => (
                         <TouchableOpacity
                           key={label}
                           style={[styles.gasPriceGradeCard, { backgroundColor: bg, borderColor: border }]}
@@ -821,8 +828,8 @@ const StationProfile: React.FC = () => {
                             <Text style={{ fontSize: 11, fontWeight: '800', color }}>{short}</Text>
                           </View>
                           <Text style={[styles.gasPriceGradeLabel, { color }]}>{label}</Text>
-                          <Text style={[styles.gasPriceValue, { color, fontSize: 17 }]}>
-                            {price != null ? formatGasPrice(price) : '—'}
+                          <Text style={[styles.gasPriceValue, { color, fontSize: 15 }]} numberOfLines={2}>
+                            {fmtPrice(cash, credit)}
                           </Text>
                         </TouchableOpacity>
                       ))}
@@ -1019,7 +1026,7 @@ const StationProfile: React.FC = () => {
             <Image
               source={{ uri: imageUrl }}
               style={styles.prodImage}
-              resizeMode="cover"
+              resizeMode="contain"
             />
           ) : (
             <View style={styles.prodImagePlaceholder}>
@@ -1554,101 +1561,117 @@ const StationProfile: React.FC = () => {
         </View>
       </Modal>
 
-      {/* Report Prices modal: bottom sheet style */}
+      {/* Report Prices modal - cart-sync overlay & keyboard structure */}
       <Modal
         visible={gasPriceEditVisible}
         transparent
-        animationType="slide"
+        animationType="fade"
         onRequestClose={() => setGasPriceEditVisible(false)}
         statusBarTranslucent
       >
-        <View style={reportPriceOverlayWrapper}>
-          <View style={reportPriceOverlayBg} />
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-          style={{ flex: 1 }}
-          keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
-        >
-        <TouchableOpacity
-          style={{ flex: 1, justifyContent: "flex-end" }}
-          activeOpacity={1}
-          onPress={() => setGasPriceEditVisible(false)}
-        >
-          <TouchableOpacity activeOpacity={1} onPress={() => {}}>
-            <View style={{ backgroundColor: "#FFFFFF", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 24, paddingTop: 20, paddingBottom: 36 }}>
-              {/* Handle bar */}
-              <View style={{ width: 40, height: 4, backgroundColor: "#E2E8F0", borderRadius: 2, alignSelf: "center", marginBottom: 20 }} />
-
-              {/* Header */}
-              <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 6 }}>
-                <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: "#DCFCE7", alignItems: "center", justifyContent: "center", marginRight: 12 }}>
-                  <Fuel size={18} color="#166534" />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 16, fontWeight: "800", color: "#0F172A", letterSpacing: -0.3 }} numberOfLines={1}>{stationData?.name}</Text>
-                  <Text style={{ fontSize: 12, color: "#64748B", fontWeight: "500", marginTop: 1 }}>Cash price per gal — tap to edit</Text>
-                </View>
-                <TouchableOpacity onPress={() => setGasPriceEditVisible(false)} style={{ padding: 4 }}>
-                  <X size={20} color="#94A3B8" />
-                </TouchableOpacity>
-              </View>
-
-              {/* Divider */}
-              <View style={{ height: 1, backgroundColor: "#F1F5F9", marginBottom: 20 }} />
-
-              {/* Price Inputs - dot-separated (int.frac) like cart-sync store setup */}
-              {[
-                { label: "Regular", value: reportPriceRegularCash, setter: setReportPriceRegularCash, color: "#166534", bg: "#DCFCE7" },
-                { label: "Midgrade", value: reportPriceMidgradeCash, setter: setReportPriceMidgradeCash, color: "#D97706", bg: "#FEF3C7" },
-                { label: "Diesel", value: reportPriceDieselCash, setter: setReportPriceDieselCash, color: "#1D4ED8", bg: "#DBEAFE" },
-              ].map(({ label, value, setter, color, bg }) => (
-                <View key={label} style={{ flexDirection: "row", alignItems: "center", marginBottom: 14 }}>
-                  <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: bg, alignItems: "center", justifyContent: "center", marginRight: 12 }}>
-                    <Text style={{ fontSize: 11, fontWeight: "800", color }}>{label.slice(0, 1)}</Text>
-                  </View>
-                  <Text style={{ flex: 1, fontSize: 14, fontWeight: "600", color: "#374151" }}>{label}</Text>
-                  <View style={styles.gasPriceInputWrapper}>
-                    <Text style={styles.gasPriceCurrency}>$</Text>
-                    <TextInput
-                      style={styles.gasPriceInputInt}
-                      value={splitGasPrice(value).intPart}
-                      onChangeText={(text) => setter(buildGasPrice(text, splitGasPrice(value).fracPart))}
-                      placeholder="—"
-                      placeholderTextColor="#CBD5E1"
-                      keyboardType="number-pad"
-                      maxLength={3}
-                    />
-                    <Text style={styles.gasPriceDecimal}>.</Text>
-                    <TextInput
-                      style={styles.gasPriceInputFrac}
-                      value={splitGasPrice(value).fracPart}
-                      onChangeText={(text) => setter(buildGasPrice(splitGasPrice(value).intPart, text))}
-                      placeholder="—"
-                      placeholderTextColor="#CBD5E1"
-                      keyboardType="number-pad"
-                      maxLength={2}
-                    />
-                    <Text style={styles.gasPriceTrailingNine}>⁹</Text>
-                  </View>
-                </View>
-              ))}
-
-              {/* Submit Button */}
-              <TouchableOpacity
-                onPress={handleSubmitGasPrice}
-                disabled={submittingGasPrice}
-                style={{ backgroundColor: "#166534", borderRadius: 14, paddingVertical: 14, alignItems: "center", marginTop: 6, shadowColor: "#166534", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 4 }}
-                activeOpacity={0.85}
+        <View style={styles.modalOverlayWrapper}>
+          <View style={styles.modalOverlayBg} />
+          <KeyboardAvoidingView
+            style={styles.modalKeyboardAvoid}
+            behavior={Platform.OS === "ios" ? "padding" : "height"}
+            keyboardVerticalOffset={Platform.OS === "ios" ? 40 : 20}
+          >
+            <View style={styles.modalOverlayContent}>
+              <ScrollView
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={true}
+                contentContainerStyle={styles.gasPriceModalScrollContent}
               >
-                {submittingGasPrice
-                  ? <ActivityIndicator size="small" color="#FFF" />
-                  : <Text style={{ fontSize: 15, fontWeight: "800", color: "#FFF", letterSpacing: 0.2 }}>Update Prices</Text>
-                }
-              </TouchableOpacity>
+                <TouchableOpacity activeOpacity={1} onPress={() => {}}>
+                  <View style={styles.gasPriceModalContent}>
+                    {/* Header */}
+                    <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 16 }}>
+                      <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: "#DCFCE7", alignItems: "center", justifyContent: "center", marginRight: 12 }}>
+                        <Fuel size={18} color="#166534" />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 16, fontWeight: "800", color: "#0F172A", letterSpacing: -0.3 }} numberOfLines={1}>{stationData?.name}</Text>
+                        <Text style={{ fontSize: 12, color: "#64748B", fontWeight: "500", marginTop: 1 }}>Cash & Credit per {stationData?.raw?.gasStationPriceUnit === "GALLON" ? "gal" : "L"}</Text>
+                      </View>
+                      <TouchableOpacity onPress={() => setGasPriceEditVisible(false)} style={{ padding: 4 }}>
+                        <X size={20} color="#94A3B8" />
+                      </TouchableOpacity>
+                    </View>
+
+                    {/* Divider */}
+                    <View style={{ height: 1, backgroundColor: "#F1F5F9", marginBottom: 20 }} />
+
+                    {/* Price Inputs - RTL single field (cart-sync store setup style) */}
+                    <View style={{ paddingRight: 4 }}>
+                {[
+                  { label: "Regular", cash: reportPriceRegularCash, setCash: setReportPriceRegularCash, credit: reportPriceRegularCredit, setCredit: setReportPriceRegularCredit, color: "#166534", bg: "#DCFCE7" },
+                  { label: "Midgrade", cash: reportPriceMidgradeCash, setCash: setReportPriceMidgradeCash, credit: reportPriceMidgradeCredit, setCredit: setReportPriceMidgradeCredit, color: "#D97706", bg: "#FEF3C7" },
+                  { label: "Diesel", cash: reportPriceDieselCash, setCash: setReportPriceDieselCash, credit: reportPriceDieselCredit, setCredit: setReportPriceDieselCredit, color: "#1D4ED8", bg: "#DBEAFE" },
+                ].map(({ label, cash, setCash, credit, setCredit, color, bg }) => (
+                  <View key={label} style={{ marginBottom: 16 }}>
+                    <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 8 }}>
+                      <View style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: bg, alignItems: "center", justifyContent: "center", marginRight: 8 }}>
+                        <Text style={{ fontSize: 11, fontWeight: "800", color }}>{label.slice(0, 1)}</Text>
+                      </View>
+                      <Text style={{ fontSize: 14, fontWeight: "600", color: "#374151" }}>{label}</Text>
+                    </View>
+                    <View style={{ flexDirection: "row", gap: 12 }}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 12, color: "#64748B", marginBottom: 4 }}>Cash</Text>
+                        <View style={styles.gasPriceInputWrapper}>
+                          <Text style={styles.gasPriceCurrency}>$</Text>
+                          <TextInput
+                            style={styles.gasPriceInputRtl}
+                            placeholder="0.00"
+                            placeholderTextColor="#9CA3AF"
+                            keyboardType="number-pad"
+                            value={cash}
+                            onChangeText={(text) => setCash(parseGasPriceFromDigits(text))}
+                            autoCorrect={false}
+                            maxLength={4}
+                          />
+                          <Text style={styles.gasPriceTrailingNine}>⁹</Text>
+                        </View>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 12, color: "#64748B", marginBottom: 4 }}>Credit</Text>
+                        <View style={styles.gasPriceInputWrapper}>
+                          <Text style={styles.gasPriceCurrency}>$</Text>
+                          <TextInput
+                            style={styles.gasPriceInputRtl}
+                            placeholder="0.00"
+                            placeholderTextColor="#9CA3AF"
+                            keyboardType="number-pad"
+                            value={credit}
+                            onChangeText={(text) => setCredit(parseGasPriceFromDigits(text))}
+                            autoCorrect={false}
+                            maxLength={4}
+                          />
+                          <Text style={styles.gasPriceTrailingNine}>⁹</Text>
+                        </View>
+                      </View>
+                    </View>
+                  </View>
+                  ))}
+                    </View>
+
+                    {/* Submit Button */}
+                    <TouchableOpacity
+                      onPress={handleSubmitGasPrice}
+                      disabled={submittingGasPrice}
+                      style={{ backgroundColor: "#166534", borderRadius: 14, paddingVertical: 14, alignItems: "center", marginTop: 20, shadowColor: "#166534", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 4 }}
+                      activeOpacity={0.85}
+                    >
+                      {submittingGasPrice
+                        ? <ActivityIndicator size="small" color="#FFF" />
+                        : <Text style={{ fontSize: 15, fontWeight: "800", color: "#FFF", letterSpacing: 0.2 }}>Update Prices</Text>
+                      }
+                    </TouchableOpacity>
+                  </View>
+                </TouchableOpacity>
+              </ScrollView>
             </View>
-          </TouchableOpacity>
-        </TouchableOpacity>
-        </KeyboardAvoidingView>
+          </KeyboardAvoidingView>
         </View>
       </Modal>
 

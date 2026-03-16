@@ -1,7 +1,7 @@
 import express, { Request } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
-import { googleMapsService, LatLng } from "./googleMaps";
+import { googleMapsService, formatDistanceMiles, LatLng } from "./googleMaps";
 
 const router = express.Router();
 
@@ -144,7 +144,7 @@ const list = async (req: Request) => {
                     // Haversine fallback
                     const dist = calculateHaversineDistance(lat, lng, c.lat, c.lng);
                     station._distanceMeters = dist;
-                    station._distanceText = dist < 1000 ? `${Math.round(dist)} m` : `${(dist / 1000).toFixed(1)} km`;
+                    station._distanceText = formatDistanceMiles(dist);
                     station._durationText = `${Math.ceil(dist / 500)} min`;
                 }
                 fav.station = station;

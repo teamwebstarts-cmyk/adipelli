@@ -8,6 +8,7 @@ import { bucket, bucketName } from "../../config/storage";
 
 import {
   googleMapsService,
+  formatDistanceMiles,
   DistanceMatrixResult,
   LatLng
 } from "./googleMaps";
@@ -254,11 +255,35 @@ export const getSuggestions = async (req: Request) => {
     searchProductPromise
   ]);
 
-  const { matchedStoreIds, placeMap, candidateStores } = locationResult as {
+  let { matchedStoreIds, placeMap, candidateStores } = locationResult as {
     matchedStoreIds: string[];
     placeMap: Map<string, any>;
     candidateStores: any[];
   };
+
+  // FALLBACK: When Google Places matching fails (e.g. foreign locations like USA),
+  // use MongoDB $geoNear directly - same as getNearestStores - ensures search works everywhere
+  if (matchedStoreIds.length === 0 && !Number.isNaN(lat) && !Number.isNaN(lng)) {
+    const SEARCH_RADIUS_M = 50000; // 50km - same as getNearestStores
+    const geoStores = await Store.aggregate([
+      {
+        $geoNear: {
+          near: { type: "Point", coordinates: [lng, lat] },
+          distanceField: "_distanceMeters",
+          maxDistance: SEARCH_RADIUS_M,
+          query: { status: "active", verified: true },
+          spherical: true
+        }
+      },
+      { $limit: 50 },
+      { $project: { _id: 1, name: 1, location: 1, status: 1, rating: 1, metadata: 1 } }
+    ]);
+
+    if (geoStores.length > 0) {
+      matchedStoreIds = geoStores.map((s: any) => s._id.toString());
+      candidateStores = geoStores;
+    }
+  }
 
   // --- STATION RESULTS ---
   if ((types === "both" || types === "station") && candidateStores.length > 0) {
@@ -507,7 +532,7 @@ export const getInventoryByProduct = async (req: Request) => {
 
     if (!distMeters && coords) {
       distMeters = calculateHaversineDistance(lat, lng, coords.lat, coords.lng);
-      distanceText = distMeters < 1000 ? `${Math.round(distMeters)} m` : `${(distMeters / 1000).toFixed(1)} km`;
+      distanceText = formatDistanceMiles(distMeters);
       durationText = `${Math.ceil(distMeters / 500)} min`;
     }
 
@@ -680,7 +705,7 @@ export const getInventoryByUpc = async (req: Request) => {
 
     if (!distMeters && coords) {
       distMeters = calculateHaversineDistance(lat, lng, coords.lat, coords.lng);
-      distanceText = distMeters < 1000 ? `${Math.round(distMeters)} m` : `${(distMeters / 1000).toFixed(1)} km`;
+      distanceText = formatDistanceMiles(distMeters);
       durationText = `${Math.ceil(distMeters / 500)} min`;
     }
 

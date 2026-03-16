@@ -203,6 +203,7 @@ export default function SearchScreen() {
         if (!query.trim()) {
             setStations([]);
             setProducts([]);
+            setLoading(false);
             return;
         }
 

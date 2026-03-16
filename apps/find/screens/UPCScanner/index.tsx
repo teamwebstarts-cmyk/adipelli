@@ -12,7 +12,7 @@ import {
   Platform,
   KeyboardAvoidingView,
 } from 'react-native';
-import { ChevronLeft } from 'lucide-react-native';
+import { ChevronLeft, ScanBarcode } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 
@@ -92,7 +92,11 @@ export default function UPCScannerScreen() {
   if (permission === null) {
     return (
       <View style={styles.container}>
-        <Text style={styles.permissionText}>Requesting camera permission...</Text>
+        <StatusBar barStyle="light-content" backgroundColor="#166534" />
+        <View style={styles.permissionLoadingContainer}>
+          <ActivityIndicator size="large" color="#166534" />
+          <Text style={styles.permissionLoadingText}>Requesting camera permission...</Text>
+        </View>
       </View>
     );
   }
@@ -100,10 +104,36 @@ export default function UPCScannerScreen() {
   if (!permission.granted) {
     return (
       <View style={styles.container}>
-        <Text style={styles.permissionText}>Camera access is needed to scan barcodes</Text>
-        <TouchableOpacity style={styles.permissionButton} onPress={requestCameraPermission}>
-          <Text style={styles.permissionButtonText}>Grant Permission</Text>
-        </TouchableOpacity>
+        <StatusBar barStyle="light-content" backgroundColor="#166534" />
+        <View style={styles.permissionHeader}>
+          <TouchableOpacity
+            style={styles.permissionBackButton}
+            onPress={() => navigation.goBack()}
+            activeOpacity={0.7}
+          >
+            <ChevronLeft size={24} color="#FFFFFF" strokeWidth={2.5} />
+          </TouchableOpacity>
+          <Text style={styles.permissionHeaderTitle}>Scan product</Text>
+          <View style={styles.permissionHeaderPlaceholder} />
+        </View>
+        <View style={styles.permissionContent}>
+          <View style={styles.permissionCard}>
+            <View style={styles.permissionIconWrapper}>
+              <ScanBarcode size={48} color="#166534" strokeWidth={1.5} />
+            </View>
+            <Text style={styles.permissionTitle}>Camera access needed</Text>
+            <Text style={styles.permissionSubtitle}>
+              Allow camera access to scan product barcodes and find availability at nearby stores
+            </Text>
+            <TouchableOpacity
+              style={styles.permissionButton}
+              onPress={requestCameraPermission}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.permissionButtonText}>Grant Permission</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
       </View>
     );
   }

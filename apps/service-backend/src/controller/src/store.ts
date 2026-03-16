@@ -5,7 +5,7 @@ import { IStore, StoreStatus } from "@adipeli/shared-types/src/store";
 import { UserRole, AuthType } from "@adipeli/shared-types/src/user";
 import Crypt from "../../utils/src/crypt";
 const crypt = new Crypt();
-import { googleMapsService, LatLng } from "./googleMaps";
+import { googleMapsService, formatDistanceMiles, LatLng } from "./googleMaps";
 import { bucket, bucketName } from "../../config/storage";
 import { sendStoreApprovedNotification, getStoreNotificationRecipients } from "./helper/pushNotification";
 import { generateUserCode } from "./helper/userCode";
@@ -349,7 +349,7 @@ const get = async (req: Request) => {
       } catch (e) {
         // Fallback to Haversine
         const dist = calculateHaversineDistance(lat, lng, storeCoords.lat, storeCoords.lng);
-        store._distanceText = dist < 1000 ? `${Math.round(dist)} m` : `${(dist / 1000).toFixed(1)} km`;
+        store._distanceText = formatDistanceMiles(dist);
         store._durationText = `${Math.ceil(dist / 500)} min`;
         store._distanceMeters = dist;
       }
@@ -739,7 +739,7 @@ export const getNearestStores = async (req: Request) => {
     } else {
       const dist = calculateHaversineDistance(lat, lng, destinations[idx]?.lat || 0, destinations[idx]?.lng || 0);
       s._distanceMeters = dist;
-      s._distanceText = dist < 1000 ? `${Math.round(dist)} m` : `${(dist / 1000).toFixed(1)} km`;
+      s._distanceText = formatDistanceMiles(dist);
       s._durationSeconds = null;
       s._durationText = `${Math.ceil(dist / 500)} min`;
     }
@@ -895,7 +895,7 @@ const getPopularStores = async (req: Request) => {
   // Enrich with basic formatting (Google Matrix skipped to save efficiency for popular list, haversine/geoNear is enough)
   const enriched = stores.map((s: any) => {
     const dist = s._distanceMeters;
-    s._distanceText = dist < 1000 ? `${Math.round(dist)} m` : `${(dist / 1000).toFixed(1)} km`;
+    s._distanceText = formatDistanceMiles(dist);
     s._durationText = `${Math.ceil(dist / 500)} min`; // Rough estimate
     return s;
   });

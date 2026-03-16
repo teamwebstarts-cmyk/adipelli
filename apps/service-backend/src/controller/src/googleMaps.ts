@@ -24,6 +24,17 @@ export interface DistanceMatrixResult {
   durationValue: number;
 }
 
+/** Format distance in meters to miles (e.g. "1,640 ft" or "2.3 mi") */
+export function formatDistanceMiles(meters: number): string {
+  if (!meters || meters < 0) return "N/A";
+  if (meters < 1609.34) {
+    const feet = Math.round(meters * 3.28084);
+    return `${feet.toLocaleString()} ft`;
+  }
+  const miles = meters / 1609.34;
+  return `${miles.toFixed(1)} mi`;
+}
+
 export const googleMapsService = {
 
   async autocomplete(input: string, opts?: { regionCode?: string; includedPrimaryTypes?: string[]; sessionToken?: string }) {
@@ -150,7 +161,7 @@ export const googleMapsService = {
     const destString = destinations.map(d => `${d.lat},${d.lng}`).join('|');
 
     try {
-      const url = `https://maps.googleapis.com/maps/api/distancematrix/json?origins=${origin.lat},${origin.lng}&destinations=${destString}&key=${key}`;
+      const url = `https://maps.googleapis.com/maps/api/distancematrix/json?origins=${origin.lat},${origin.lng}&destinations=${destString}&units=imperial&key=${key}`;
 
       const response = await axios.get(url);
 
@@ -289,11 +300,8 @@ export const googleMapsService = {
       // Duration is returned like "123s"
       const durationSeconds = parseInt(route.duration?.replace('s', '') || '0', 10);
 
-      // Helper to format text
-      const formatDistance = (meters: number) => {
-        if (meters >= 1000) return `${(meters / 1000).toFixed(1)} km`;
-        return `${meters} m`;
-      };
+      // Helper to format distance in miles
+      const formatDistance = (meters: number) => formatDistanceMiles(meters);
 
       const formatDuration = (seconds: number) => {
         const mins = Math.round(seconds / 60);

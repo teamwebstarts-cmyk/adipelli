@@ -344,19 +344,21 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
     };
 
     const calculateDistance = (lat1: number, lng1: number, lat2: number, lng2: number): string => {
-        const R = 6371; // Earth's radius in km
+        const R = 6371e3; // Earth's radius in meters
         const dLat = (lat2 - lat1) * Math.PI / 180;
         const dLng = (lng2 - lng1) * Math.PI / 180;
         const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
             Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
             Math.sin(dLng / 2) * Math.sin(dLng / 2);
         const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        const distance = R * c;
+        const distMeters = R * c;
 
-        if (distance < 1) {
-            return `${Math.round(distance * 1000)}m`;
+        if (distMeters < 1609.34) {
+            const feet = Math.round(distMeters * 3.28084);
+            return `${feet.toLocaleString()} ft`;
         }
-        return `${distance.toFixed(1)}km`;
+        const miles = distMeters / 1609.34;
+        return `${miles.toFixed(1)} mi`;
     };
 
     useEffect(() => {

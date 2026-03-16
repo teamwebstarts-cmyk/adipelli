@@ -29,6 +29,8 @@ import {
   Mail,
   Phone,
   Check,
+  Lock,
+  User,
 } from 'lucide-react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -109,6 +111,17 @@ const ProfileScreen = () => {
     useRef<TextInput>(null),
     useRef<TextInput>(null),
   ];
+
+  // Profile action modal (cart-sync style: Change Email / Change Phone / Change Password choice)
+  const [showProfileActionModal, setShowProfileActionModal] = useState(false);
+
+  // Change Password flow
+  const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
+  const [oldPassword, setOldPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [changePasswordError, setChangePasswordError] = useState('');
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
 
   // Change email/phone: modal state
   const [showChangeContactModal, setShowChangeContactModal] = useState(false);
@@ -444,6 +457,99 @@ const ProfileScreen = () => {
     }
   };
 
+  // ----- Profile action modal (cart-sync style) -----
+  const handleOpenProfileActionModal = () => {
+    setShowProfileActionModal(true);
+  };
+
+  const handleCloseProfileActionModal = () => {
+    setShowProfileActionModal(false);
+  };
+
+  const handleChooseChangeEmail = () => {
+    setShowProfileActionModal(false);
+    setChangeContactType('email');
+    setNewContactValue('');
+    setChangeContactStep('input');
+    setChangeContactOtpError('');
+    setShowChangeContactModal(true);
+  };
+
+  const handleChooseChangePhone = () => {
+    setShowProfileActionModal(false);
+    setChangeContactType('phone');
+    setNewContactValue('');
+    setChangeContactStep('input');
+    setChangeContactOtpError('');
+    setShowChangeContactModal(true);
+  };
+
+  const handleChooseChangePassword = () => {
+    setShowProfileActionModal(false);
+    setOldPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setChangePasswordError('');
+    setShowChangePasswordModal(true);
+  };
+
+  // ----- Change Password flow -----
+  const handleCloseChangePasswordModal = () => {
+    setShowChangePasswordModal(false);
+    setOldPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setChangePasswordError('');
+  };
+
+  const handleUpdatePassword = async () => {
+    const current = oldPassword.trim();
+    const newP = newPassword.trim();
+    const confirm = confirmPassword.trim();
+    setChangePasswordError('');
+    if (!current) {
+      setChangePasswordError('Please enter your current password');
+      return;
+    }
+    if (!newP) {
+      setChangePasswordError('Please enter a new password');
+      return;
+    }
+    if (newP.length < 6) {
+      setChangePasswordError('New password must be at least 6 characters long');
+      return;
+    }
+    if (newP !== confirm) {
+      setChangePasswordError('New password and confirm password do not match');
+      return;
+    }
+    if (!user?._id) {
+      setAlertConfig({ visible: true, title: 'Error', message: 'User information not available', type: 'error', onClose: () => setAlertConfig((p) => ({ ...p, visible: false })) });
+      return;
+    }
+    setIsUpdatingPassword(true);
+    try {
+      await userService.updatePassword(user._id, current, newP);
+      handleCloseChangePasswordModal();
+      setAlertConfig({
+        visible: true,
+        title: 'Password updated',
+        message: 'Your password has been updated successfully.',
+        type: 'success',
+        onClose: () => setAlertConfig((p) => ({ ...p, visible: false })),
+      });
+    } catch (error: any) {
+      const msg =
+        error?.response?.data?.message ||
+        error?.message ||
+        'Failed to update password. Please try again.';
+      setChangePasswordError(msg);
+      setAlertConfig({ visible: true, title: 'Error', message: msg, type: 'error', onClose: () => setAlertConfig((p) => ({ ...p, visible: false })) });
+    } finally {
+      setIsUpdatingPassword(false);
+    }
+  };
+
   const handleChangeContactOtpChange = (index: number, value: string) => {
     if (value && !/^\d+$/.test(value)) return;
     const newOtp = [...otp];
@@ -520,13 +626,8 @@ const ProfileScreen = () => {
           <TouchableOpacity
             style={styles.profileCard}
             activeOpacity={0.8}
-            onPress={() => {
-              setChangeContactType('email');
-              setNewContactValue('');
-              setChangeContactStep('input');
-              setChangeContactOtpError('');
-              setShowChangeContactModal(true);
-            }}
+            onPress={handleOpenProfileActionModal}
+            disabled={isUpdatingContact || isUpdatingPassword}
           >
             <View style={styles.profileAvatarContainer}>
               {(() => {
@@ -722,6 +823,169 @@ const ProfileScreen = () => {
             </View>
           </View>
         </KeyboardAvoidingView>
+        </View>
+      </Modal>
+
+      {/* Profile action modal (cart-sync style): Change Email / Change Phone / Change Password */}
+      <Modal
+        visible={showProfileActionModal}
+        transparent
+        animationType="fade"
+        onRequestClose={handleCloseProfileActionModal}
+        statusBarTranslucent
+      >
+        <View style={styles.modalOverlayWrapper}>
+          <View style={styles.modalOverlayBg} />
+          <View style={styles.profileActionModalContent}>
+            <View style={styles.profileActionModalCard}>
+              <View style={styles.profileActionModalAccent} />
+              <View style={styles.profileActionModalBody}>
+                <TouchableOpacity onPress={handleCloseProfileActionModal} style={styles.profileActionModalCloseBtn}>
+                  <X size={20} color="#64748B" strokeWidth={2} />
+                </TouchableOpacity>
+                <View style={styles.profileActionModalIconWrap}>
+                  <User size={28} color="#166534" strokeWidth={2} />
+                </View>
+                <Text style={styles.profileActionModalTitle}>Account</Text>
+                <Text style={styles.profileActionModalSubtitle}>
+                  Update your email, phone or password
+                </Text>
+                <TouchableOpacity
+                  style={styles.profileActionOption}
+                  onPress={handleChooseChangeEmail}
+                  activeOpacity={0.7}
+                >
+                  <View style={styles.profileActionOptionIcon}>
+                    <Mail size={22} color="#166534" strokeWidth={2} />
+                  </View>
+                  <View style={{ flex: 1, marginRight: 8 }}>
+                    <Text style={styles.profileActionOptionTitle}>Change Email</Text>
+                    <Text style={styles.profileActionOptionSubtitle}>Update your email with OTP verification</Text>
+                  </View>
+                  <ChevronRight size={20} color="#94A3B8" strokeWidth={2} />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.profileActionOption}
+                  onPress={handleChooseChangePhone}
+                  activeOpacity={0.7}
+                >
+                  <View style={[styles.profileActionOptionIcon, { backgroundColor: '#E0F2FE' }]}>
+                    <Phone size={22} color="#0284C7" strokeWidth={2} />
+                  </View>
+                  <View style={{ flex: 1, marginRight: 8 }}>
+                    <Text style={styles.profileActionOptionTitle}>Change Phone</Text>
+                    <Text style={styles.profileActionOptionSubtitle}>Update your phone number with OTP verification</Text>
+                  </View>
+                  <ChevronRight size={20} color="#94A3B8" strokeWidth={2} />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.profileActionOption}
+                  onPress={handleChooseChangePassword}
+                  activeOpacity={0.7}
+                >
+                  <View style={[styles.profileActionOptionIcon, { backgroundColor: '#DBEAFE' }]}>
+                    <Lock size={22} color="#2563EB" strokeWidth={2} />
+                  </View>
+                  <View style={{ flex: 1, marginRight: 8 }}>
+                    <Text style={styles.profileActionOptionTitle}>Change Password</Text>
+                    <Text style={styles.profileActionOptionSubtitle}>Set a new password using your current password</Text>
+                  </View>
+                  <ChevronRight size={20} color="#94A3B8" strokeWidth={2} />
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Change Password Modal */}
+      <Modal
+        visible={showChangePasswordModal}
+        transparent
+        animationType="fade"
+        onRequestClose={handleCloseChangePasswordModal}
+        statusBarTranslucent
+      >
+        <View style={styles.modalOverlayWrapper}>
+          <View style={styles.modalOverlayBg} />
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={styles.changeContactModalOverlay}
+            keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+          >
+            <View style={styles.changeContactModalCard}>
+              <View style={[styles.changeContactModalAccent, { backgroundColor: '#2563EB' }]} />
+              <View style={styles.changeContactModalBody}>
+                <TouchableOpacity onPress={handleCloseChangePasswordModal} style={styles.changeContactModalCloseBtn}>
+                  <X size={20} color="#64748B" strokeWidth={2} />
+                </TouchableOpacity>
+                <View style={[styles.changeContactModalIconWrap, { backgroundColor: '#DBEAFE' }]}>
+                  <Lock size={28} color="#2563EB" strokeWidth={2} />
+                </View>
+                <Text style={styles.changeContactModalTitle}>Change Password</Text>
+                <Text style={styles.changeContactModalSubtitle}>
+                  Enter your current password and choose a new one.
+                </Text>
+                <TextInput
+                  style={styles.changeContactInput}
+                  placeholder="Current password"
+                  placeholderTextColor="#94A3B8"
+                  value={oldPassword}
+                  onChangeText={(t) => { setOldPassword(t); setChangePasswordError(''); }}
+                  secureTextEntry
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+                <TextInput
+                  style={styles.changeContactInput}
+                  placeholder="New password (min 6 characters)"
+                  placeholderTextColor="#94A3B8"
+                  value={newPassword}
+                  onChangeText={(t) => { setNewPassword(t); setChangePasswordError(''); }}
+                  secureTextEntry
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+                <TextInput
+                  style={styles.changeContactInput}
+                  placeholder="Confirm new password"
+                  placeholderTextColor="#94A3B8"
+                  value={confirmPassword}
+                  onChangeText={(t) => { setConfirmPassword(t); setChangePasswordError(''); }}
+                  secureTextEntry
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+                {changePasswordError ? (
+                  <Text style={styles.otpErrorText}>{changePasswordError}</Text>
+                ) : null}
+                <View style={styles.otpModalButtons}>
+                  <TouchableOpacity
+                    style={[styles.otpModalBtn, styles.otpModalBtnCancel]}
+                    onPress={handleCloseChangePasswordModal}
+                    disabled={isUpdatingPassword}
+                  >
+                    <Text style={styles.otpModalBtnCancelText}>Cancel</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[
+                      styles.otpModalBtn,
+                      styles.otpModalBtnVerify,
+                      isUpdatingPassword && styles.otpModalBtnDisabled,
+                    ]}
+                    onPress={handleUpdatePassword}
+                    disabled={isUpdatingPassword}
+                  >
+                    {isUpdatingPassword ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <Text style={styles.otpModalBtnVerifyText}>Update</Text>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+          </KeyboardAvoidingView>
         </View>
       </Modal>
 

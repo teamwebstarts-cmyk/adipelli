@@ -261,9 +261,7 @@ const styles = StyleSheet.create({
     productStationMetrics: {
         flexDirection: "row",
         alignItems: "center",
-        backgroundColor: "#F8FAFC",
-        padding: 8,
-        borderRadius: 12,
+        backgroundColor: "transparent",
         alignSelf: "flex-start",
     },
     metricItem: {

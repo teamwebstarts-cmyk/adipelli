@@ -38,7 +38,6 @@ import {
   Shirt,
   Home,
   Coffee,
-  Navigation,
   ChevronDown,
   // New imports for API icons
   AArrowDown,
@@ -144,9 +143,40 @@ const getGreeting = () => {
   return 'Good Night';
 };
 
+const DASHBOARD_WEEK_DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] as const;
+type OpeningHoursEntry = { day: string; isClosed?: boolean; is24hr?: boolean; open?: string; close?: string };
+
+function getDashboardTodayEntry(openingHours: OpeningHoursEntry[] | undefined): OpeningHoursEntry | undefined {
+  if (!Array.isArray(openingHours) || openingHours.length === 0) return undefined;
+  const today = DASHBOARD_WEEK_DAYS[new Date().getDay()];
+  return openingHours.find((e) => String(e.day).toLowerCase().trim() === today);
+}
+
+function computeOpenNow(openingHours: OpeningHoursEntry[] | undefined): boolean {
+  const entry = getDashboardTodayEntry(openingHours);
+  if (!entry) return false;
+  if (entry.isClosed === true) return false;
+  if (entry.is24hr === true) return true;
+  const open = entry.open;
+  const close = entry.close;
+  if (!open || !close) return false;
+  const now = new Date();
+  const currentMins = now.getHours() * 60 + now.getMinutes();
+  const [oh, om] = open.split(":").map(Number);
+  const [ch, cm] = close.split(":").map(Number);
+  const openMins = (oh || 0) * 60 + (om || 0);
+  const closeMins = (ch || 0) * 60 + (cm || 0);
+  if (closeMins > openMins) return currentMins >= openMins && currentMins < closeMins;
+  return currentMins >= openMins || currentMins < closeMins;
+}
+
 function isGasStationStation(station: StationSuggestion): boolean {
   const cats = (station as any).categories || ((station as any).category ? [(station as any).category] : []);
-  return cats.some((c: string) => String(c).toLowerCase().replace(/_/g, " ") === "gas station");
+  const normalized = (c: string) => String(c).toLowerCase().replace(/_/g, " ").trim();
+  return cats.some((c: string) => {
+    const n = normalized(c);
+    return n === "gas station" || n === "gas" || n === "fuel" || n === "petrol" || n.includes("gas station");
+  });
 }
 
 /** Parse raw digit input into gas price string. Max 1 int + 2 frac (same as cart-sync). */
@@ -218,23 +248,22 @@ const StationCard = memo(({ station, navigation, onRefreshStations }: { station:
   const isGas = isGasStationStation(station);
 
   const gasStationFallback = station.gasStationPrice != null && !isNaN(Number(station.gasStationPrice)) ? Number(station.gasStationPrice) : null;
-  // Determine the display price for the card (regular > midgrade > diesel > aggregated fallback)
+  const effectiveSingle = (station as any).effectiveGasStationPrice != null && !isNaN(Number((station as any).effectiveGasStationPrice)) ? Number((station as any).effectiveGasStationPrice) : null;
+  // Determine the display price for the card (regular > midgrade > diesel > effective > fallback)
   const displayPrice = isGas
-    ? (prices?.regularCash ?? prices?.midgradeCash ?? prices?.dieselCash ?? gasStationFallback)
-    : gasStationFallback;
-
-  const hasGasPrice = displayPrice != null;
+    ? (prices?.regularCash ?? prices?.midgradeCash ?? prices?.dieselCash ?? prices?.regularCredit ?? effectiveSingle ?? gasStationFallback)
+    : (effectiveSingle ?? gasStationFallback);
 
   return (
     <>
       <TouchableOpacity
         style={styles.stationCard}
-        activeOpacity={0.95}
+        activeOpacity={0.93}
         onPress={() => navigation.navigate("station-profile", { stationId: station.id })}
       >
-        {/* Top Section: Icon | Info | Actions */}
+        {/* Card Header: Icon | Info | Navigate CTA */}
         <View style={styles.cardHeader}>
-          {/* Left Icon Box with Status Dot Overlay */}
+          {/* Store logo / icon with live status dot */}
           <View style={styles.iconBoxContainer}>
             <View style={[styles.iconBox, station.image && { padding: 0, overflow: 'hidden' }]}>
               {(() => {
@@ -243,14 +272,14 @@ const StationCard = memo(({ station, navigation, onRefreshStations }: { station:
                 return isValidImageUrl ? (
                   <Image source={{ uri: imageUrl }} style={{ width: '100%', height: '100%', resizeMode: 'cover' }} />
                 ) : (
-                  <MapPin size={28} color="#166534" strokeWidth={2.5} />
+                  <MapPin size={26} color="#166534" strokeWidth={2.5} />
                 );
               })()}
             </View>
             <View style={[styles.statusDotOverlay, { backgroundColor: station.openNow ? "#10B981" : "#EF4444" }]} />
           </View>
 
-          {/* Middle Info */}
+          {/* Store name, status, categories, address */}
           <View style={styles.cardInfo}>
             <View style={styles.cardTitleRow}>
               <Text style={styles.cardTitle} numberOfLines={1}>{station.name}</Text>
@@ -279,85 +308,54 @@ const StationCard = memo(({ station, navigation, onRefreshStations }: { station:
                 );
               })()}
             </View>
+            {station.address ? (
+              <Text style={styles.cardAddressText} numberOfLines={1}>
+                {typeof station.address === "string"
+                  ? station.address
+                  : [station.address?.street, station.address?.streetAddress, (station.address as any)?.address, station.address?.city, station.address?.zip].filter(Boolean).join(", ")}
+              </Text>
+            ) : null}
           </View>
 
-          {/* Right Actions */}
-          <View style={styles.cardActions}>
+          {/* Gas price badge — right side of header */}
+          {displayPrice != null && (
             <TouchableOpacity
-              style={styles.actionBtnNav}
-              onPress={async (e) => {
-                e.stopPropagation();
-                if (station.location?.geo?.coordinates) {
-                  const [lng, lat] = station.location.geo.coordinates;
-                  const userLoc = locationService.getCurrentLocation();
-                  if (userLoc) {
-                    navigation.navigate("navigation-screen", {
-                      origin: { lat: userLoc.lat, lng: userLoc.lng, isCurrentLocation: true },
-                      destination: { lat: lat, lng: lng, name: station.name }
-                    });
-                  } else {
-                    try {
-                      const { status } = await Location.requestForegroundPermissionsAsync();
-                      if (status === 'granted') {
-                        const location = await Location.getCurrentPositionAsync({});
-                        navigation.navigate("navigation-screen", {
-                          origin: { lat: location.coords.latitude, lng: location.coords.longitude, isCurrentLocation: true },
-                          destination: { lat: lat, lng: lng, name: station.name }
-                        });
-                      } else {
-                        Alert.alert("Location Permission", "Please enable location permissions to get directions");
-                      }
-                    } catch (error) {
-                      console.error("Failed to get current location:", error);
-                      Alert.alert("Error", "Unable to get your current location");
-                    }
-                  }
+              style={styles.cardGasPriceBadge}
+              activeOpacity={isGas ? 0.75 : 1}
+              onPress={(e) => {
+                if (isGas) {
+                  e.stopPropagation();
+                  setShowGasModal(true);
                 }
               }}
             >
-              <Navigation size={20} color="#FFFFFF" />
+              <Text style={styles.cardGasPriceValue}>${Number(displayPrice).toFixed(2)}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+                <Text style={styles.cardGasPriceUnit}>Reg/{unitLabel}</Text>
+                {isGas && <ChevronDown size={10} color="#94A3B8" strokeWidth={2.5} />}
+              </View>
             </TouchableOpacity>
-          </View>
+          )}
+
         </View>
 
-        {/* Bottom Metrics */}
+        {/* Bottom Metrics strip: Distance | Drive | Rating */}
         <View style={styles.metricsContainer}>
-          {(isGas || hasGasPrice) ? (
-            <>
-              <TouchableOpacity
-                style={styles.metricCol}
-                activeOpacity={isGas ? 0.7 : 1}
-                onPress={(e) => {
-                  if (isGas) {
-                    e.stopPropagation();
-                    setShowGasModal(true);
-                  }
-                }}
-              >
-                <View style={[styles.metricIconBoxDistance, { backgroundColor: "#DCFCE7", borderColor: "rgba(22, 101, 52, 0.22)" }]}>
-                  <Fuel size={15} color="#166534" />
-                </View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={styles.metricValue} numberOfLines={1}>
-                    {displayPrice != null ? `$${Number(displayPrice).toFixed(2)}` : "—"}
-                  </Text>
-                  <Text style={styles.metricLabel} numberOfLines={1}>
-                    {isGas
-                      ? (prices?.regularCash != null ? `Regular / ${unitLabel}` : `Gas / ${unitLabel}`)
-                      : (station.gasStationPriceUnit === "GALLON" ? "per gal" : "per L")}
-                  </Text>
-                </View>
-                {isGas && (
-                  <Text style={{ fontSize: 14, color: "#94A3B8", marginLeft: 2 }}>›</Text>
-                )}
-              </TouchableOpacity>
-              <View style={styles.vertLine} />
-            </>
-          ) : null}
+          <View style={styles.metricCol}>
+            <View style={styles.metricIconBoxDistance}>
+              <MapPin size={14} color="#6366F1" />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.metricValue} numberOfLines={1}>{station.distance || "–"}</Text>
+              <Text style={styles.metricLabel} numberOfLines={1}>Distance</Text>
+            </View>
+          </View>
+
+          <View style={styles.vertLine} />
 
           <View style={styles.metricCol}>
             <View style={styles.metricIconBoxDuration}>
-              <Clock size={15} color="#06B6D4" />
+              <Clock size={14} color="#06B6D4" />
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={styles.metricValue} numberOfLines={1}>{station.time || "–"}</Text>
@@ -369,14 +367,14 @@ const StationCard = memo(({ station, navigation, onRefreshStations }: { station:
 
           <View style={styles.metricCol}>
             <View style={styles.metricIconBoxRating}>
-              <Star size={15} color="#F59E0B" fill="#F59E0B" />
+              <Star size={14} color="#F59E0B" fill="#F59E0B" />
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={styles.metricValue} numberOfLines={1}>
                 {station.rating ? station.rating : "–"}
               </Text>
               <Text style={styles.metricLabel} numberOfLines={1}>
-                {station.reviews ? `${station.reviews} reviews` : "No reviews"}
+                {station.reviews ? `${station.reviews}` : "No reviews"}
               </Text>
             </View>
           </View>
@@ -780,27 +778,47 @@ export default function CustomerHomeScreen() {
             limit: 20
           });
 
-          const mapped: StationSuggestion[] = nearby.map(s => ({
-            id: s._id,
-            name: s.name,
-            location: s.location,
-            distance: s._distanceText || "Nearby",
-            time: formatDuration(s._durationText),
-            rating: typeof s.rating === 'object' && s.rating?.avg ? s.rating.avg : (typeof s.rating === 'number' ? s.rating : 0),
-            reviews: typeof s.rating === 'object' && s.rating?.count ? s.rating.count : 0,
-            openNow: s.status === "active",
-            address: s.location?.address || (s as any).address,
-            category: s.category,
-            description: s.description,
-            verified: s.verified,
-            status: s.status,
-            categoryId: (s as any).categoryId || s.category,
-            categories: s.categories || [],
-            image: (Array.isArray((s as any).photos) && (s as any).photos.length > 0 ? (s as any).photos[0] : ((s as any).imageUrl || (s as any).image)),
-            gasStationPrice: (s as any).effectiveGasStationPrice ?? (s as any).gasStationPrice,
-            gasStationPriceUnit: (s as any).gasStationPriceUnit === "GALLON" ? "GALLON" : "LTR",
-            effectiveGasStationPrices: (s as any).effectiveGasStationPrices,
-          }));
+          const mapped: StationSuggestion[] = nearby.map(s => {
+            const raw = s as any;
+            const apiPrices = raw.effectiveGasStationPrices;
+            const buildPricesFromRaw = () => ({
+              regularCash: raw.gasStationPriceRegularCash ?? raw.gasStationPrice,
+              regularCredit: raw.gasStationPriceRegularCredit,
+              midgradeCash: raw.gasStationPriceMidgradeCash,
+              midgradeCredit: raw.gasStationPriceMidgradeCredit,
+              dieselCash: raw.gasStationPriceDieselCash,
+              dieselCredit: raw.gasStationPriceDieselCredit,
+            });
+            const hasApiPrices = apiPrices && (
+              apiPrices.regularCash != null || apiPrices.regularCredit != null ||
+              apiPrices.midgradeCash != null || apiPrices.dieselCash != null
+            );
+            const effectivePrices = hasApiPrices ? apiPrices : buildPricesFromRaw();
+            const gasPrice = raw.effectiveGasStationPrice ?? raw.gasStationPrice;
+
+            return {
+              id: s._id,
+              name: s.name,
+              location: s.location,
+              distance: s._distanceText || "Nearby",
+              time: formatDuration(s._durationText),
+              rating: typeof s.rating === 'object' && s.rating?.avg ? s.rating.avg : (typeof s.rating === 'number' ? s.rating : 0),
+              reviews: typeof s.rating === 'object' && s.rating?.count ? s.rating.count : 0,
+              openNow: computeOpenNow((s as any).openingHours) ?? (s.status === "active"),
+              address: s.location?.address || (s as any).address,
+              category: s.category,
+              description: s.description,
+              verified: s.verified,
+              status: s.status,
+              categoryId: raw.categoryId || s.category,
+              categories: s.categories || [],
+              image: (Array.isArray(raw.photos) && raw.photos.length > 0 ? raw.photos[0] : (raw.imageUrl || raw.image)),
+              gasStationPrice: gasPrice,
+              gasStationPriceUnit: raw.gasStationPriceUnit === "GALLON" ? "GALLON" : "LTR",
+              effectiveGasStationPrice: raw.effectiveGasStationPrice,
+              effectiveGasStationPrices: effectivePrices,
+            };
+          });
           setStations(mapped);
         } catch (err: any) {
           // Only log non-network errors to avoid spam
@@ -1263,10 +1281,13 @@ export default function CustomerHomeScreen() {
               </View>
             </View>
           </View>
+        </View>
 
-          {/* Right Actions - Navigation Button */}
-          <View style={styles.cardActions}>
-            <View style={[styles.actionBtnNav, styles.skeletonButton]}>
+        {/* Bottom Metrics Section - 4 columns: Gas | Distance | Time | Rating */}
+        <View style={styles.metricsContainer}>
+          {/* Gas Column */}
+          <View style={styles.metricCol}>
+            <View style={[styles.metricIconBoxGas, styles.skeletonMetricIcon]}>
               <Animated.View
                 style={[
                   styles.shimmerOverlay,
@@ -1277,11 +1298,20 @@ export default function CustomerHomeScreen() {
                 ]}
               />
             </View>
+            <View>
+              <View style={styles.skeletonLineContainer}>
+                <View style={[styles.skeletonLine, styles.skeletonMetricValue]} />
+                <Animated.View style={[styles.shimmerOverlay, { transform: [{ translateX: shimmerTranslateX }], opacity: shimmerOpacity }]} />
+              </View>
+              <View style={styles.skeletonLineContainer}>
+                <View style={[styles.skeletonLine, styles.skeletonMetricLabel]} />
+                <Animated.View style={[styles.shimmerOverlay, { transform: [{ translateX: shimmerTranslateX }], opacity: shimmerOpacity }]} />
+              </View>
+            </View>
           </View>
-        </View>
 
-        {/* Bottom Metrics Section - Exact match with 3 columns */}
-        <View style={styles.metricsContainer}>
+          <View style={styles.vertLine} />
+
           {/* Distance Column */}
           <View style={styles.metricCol}>
             <View style={[styles.metricIconBoxDistance, styles.skeletonMetricIcon]}>
@@ -1537,7 +1567,7 @@ export default function CustomerHomeScreen() {
                     time: formatDuration(s._durationText),
                     rating: typeof s.rating === 'object' && s.rating?.avg ? s.rating.avg : (typeof s.rating === 'number' ? s.rating : 0),
                     reviews: typeof s.rating === 'object' && s.rating?.count ? s.rating.count : 0,
-                    openNow: s.status === "active",
+                    openNow: computeOpenNow((s as any).openingHours) ?? (s.status === "active"),
                     address: s.location?.address || (s as any).address,
                     category: s.category,
                     description: s.description,

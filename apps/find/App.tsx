@@ -32,6 +32,7 @@ import NotificationScreen from "./screens/Notifications";
 import HelpCenterScreen from "./screens/HelpCenter";
 import ContactSupportScreen from "./screens/ContactSupport";
 import TermsAndConditionsScreen from "./screens/TermsAndConditions";
+import PrivacyPolicyScreen from "./screens/PrivacyPolicy";
 
 const Stack = createNativeStackNavigator();
 
@@ -292,6 +293,7 @@ export default function App() {
         <Stack.Screen name="HelpCenter" component={HelpCenterScreen} />
         <Stack.Screen name="ContactSupport" component={ContactSupportScreen} />
         <Stack.Screen name="TermsAndConditions" component={TermsAndConditionsScreen} />
+        <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
       </Stack.Navigator>
       <Toast
         visible={networkErrorToast.visible}

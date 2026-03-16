@@ -31,6 +31,7 @@ import {
   Check,
   Lock,
   User,
+  Shield,
 } from 'lucide-react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -574,6 +575,7 @@ const ProfileScreen = () => {
     { icon: Gift, label: 'Rewards & Offers', badge: getRewardsBadge(), route: 'rewards' },
     { icon: Bell, label: 'Notifications', hasToggle: true, route: 'alerts' },
     { icon: FileText, label: 'Terms and Conditions', badge: null, route: 'TermsAndConditions' },
+    { icon: Shield, label: 'Privacy Policy', badge: null, route: 'PrivacyPolicy' },
     { icon: HelpCircle, label: 'Help Center', badge: null, route: 'HelpCenter' },
     { icon: MessageCircle, label: 'Contact Support', badge: null, route: 'ContactSupport' },
     { icon: Star, label: 'Rate Us', badge: null, route: null },

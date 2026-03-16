@@ -39,7 +39,7 @@ import {
   Star as LucideStar,
   Clock,
   Navigation,
-  Share as ShareIcon,
+  Share2,
   MessageCircle,
   Store,
   Search as SearchIcon,
@@ -85,7 +85,36 @@ function getCurrentDayName(): (typeof WEEK_DAYS)[number] {
 function getTodayEntry(openingHours: OpeningHoursEntry[] | undefined): OpeningHoursEntry | undefined {
   if (!Array.isArray(openingHours) || openingHours.length === 0) return undefined;
   const today = getCurrentDayName();
-  return openingHours.find((e) => e.day.toLowerCase() === today);
+  return openingHours.find((e) => String(e.day).toLowerCase().trim() === today);
+}
+
+/** Convert "HH:mm" to minutes since midnight for comparison */
+function hhmmToMinutes(hhmm: string): number {
+  if (!hhmm || !/^\d{1,2}:\d{2}$/.test(hhmm)) return 0;
+  const [h, m] = hhmm.split(":").map(Number);
+  return h * 60 + m;
+}
+
+/** Compute if store is open NOW based on today's opening hours and current local time */
+function computeIsOpenNow(entry: OpeningHoursEntry | undefined): boolean {
+  if (!entry) return false;
+  if (entry.isClosed === true) return false;
+  if (entry.is24hr === true) return true;
+  const open = entry.open;
+  const close = entry.close;
+  if (!open || !close) return false;
+  const now = new Date();
+  const currentMins = now.getHours() * 60 + now.getMinutes();
+  const openMins = hhmmToMinutes(open);
+  const closeMins = hhmmToMinutes(close);
+  if (closeMins > openMins) {
+    return currentMins >= openMins && currentMins < closeMins;
+  }
+  const isOvernight = closeMins <= openMins;
+  if (isOvernight) {
+    return currentMins >= openMins || currentMins < closeMins;
+  }
+  return currentMins >= openMins && currentMins < closeMins;
 }
 
 function getHoursStatusParts(entry: OpeningHoursEntry | undefined, isOpenNow: boolean): { status: string; detail: string; statusIsOpen: boolean } {
@@ -292,7 +321,9 @@ const StationProfile: React.FC = () => {
         const reviewsCount = resp.rating?.count ?? (Array.isArray(resp.reviews) ? resp.reviews.length : 0);
         const distance = resp.distanceText || resp._distanceText || "N/A";
         const eta = formatDuration(resp.durationText || resp._durationText || "N/A");
-        const isOpen = resp.isOpen !== false;
+        const openingHoursRaw = resp.openingHours as OpeningHoursEntry[] | undefined;
+        const todayEntry = getTodayEntry(openingHoursRaw);
+        const isOpen = computeIsOpenNow(todayEntry) ?? (resp.isOpen !== false);
 
         const images = Array.isArray(resp.photos) && resp.photos.length > 0
           ? resp.photos.map((p: any) => resolveImageUrl(p))
@@ -431,7 +462,22 @@ const StationProfile: React.FC = () => {
     Linking.openURL(url);
   };
 
-  // handleShare removed as per redesign requirement
+  const handleShare = async () => {
+    try {
+      const coords = stationData?.coordinates;
+      const mapsUrl = coords
+        ? `https://www.google.com/maps/dir/?api=1&destination=${coords.lat},${coords.lng}`
+        : "";
+      const message = [stationData?.name, stationData?.address, mapsUrl].filter(Boolean).join("\n");
+      await Share.share({
+        message,
+        title: stationData?.name || "Store",
+        url: mapsUrl || undefined,
+      });
+    } catch (err) {
+      console.warn("Share failed:", err);
+    }
+  };
 
   // --- RENDERERS ---
 
@@ -653,7 +699,25 @@ const StationProfile: React.FC = () => {
         <View style={styles.headerTopSection}>
           <View style={styles.titleRow}>
             <View style={styles.titleContainer}>
-              <Text style={styles.stationTitle}>{stationData?.name}</Text>
+              <Text style={styles.stationTitle} numberOfLines={2}>{stationData?.name}</Text>
+
+              {/* Category pills - right under store name */}
+              {(() => {
+                const raw = stationData?.raw;
+                const cats = raw?.categories || (raw?.category ? [raw.category] : []);
+                if (!Array.isArray(cats) || cats.length === 0) return null;
+                const unique = Array.from(new Set(cats.map((c: string) => String(c).trim()).filter(Boolean)));
+                if (unique.length === 0) return null;
+                return (
+                  <View style={styles.storeCategoriesPillsInline}>
+                    {unique.map((cat, idx) => (
+                      <View key={idx} style={styles.storeCategoryPill}>
+                        <Text style={styles.storeCategoryPillText} numberOfLines={1}>{formatCategoryLabel(cat)}</Text>
+                      </View>
+                    ))}
+                  </View>
+                );
+              })()}
 
               {/* Inline star rating */}
               {(stationData?.rating > 0 || stationData?.reviewsCount > 0) && (
@@ -690,23 +754,29 @@ const StationProfile: React.FC = () => {
               </View>
 
               <View style={styles.badgeRow}>
-                {stationData?.isOpen ? (
-                  <View style={styles.statusBadgeOpen}>
-                    <View style={styles.statusDotOpen} />
-                    <Text style={styles.statusTextOpen}>Open Now</Text>
-                  </View>
-                ) : (
-                  <View style={styles.statusBadgeClosed}>
-                    <View style={styles.statusDotClosed} />
-                    <Text style={styles.statusTextClosed}>Closed</Text>
-                  </View>
-                )}
+                {(() => {
+                  const openingHours = stationData?.raw?.openingHours as OpeningHoursEntry[] | undefined;
+                  const todayEntry = getTodayEntry(openingHours);
+                  const isOpenNow = computeIsOpenNow(todayEntry) ?? stationData?.isOpen;
+                  return isOpenNow ? (
+                    <View style={styles.statusBadgeOpen}>
+                      <View style={styles.statusDotOpen} />
+                      <Text style={styles.statusTextOpen}>Open Now</Text>
+                    </View>
+                  ) : (
+                    <View style={styles.statusBadgeClosed}>
+                      <View style={styles.statusDotClosed} />
+                      <Text style={styles.statusTextClosed}>Closed</Text>
+                    </View>
+                  );
+                })()}
 
                 {/* Opening Hours: summary + dropdown */}
                 {(() => {
                   const openingHours = stationData?.raw?.openingHours as OpeningHoursEntry[] | undefined;
                   const todayEntry = getTodayEntry(openingHours);
-                  const { status, detail, statusIsOpen } = getHoursStatusParts(todayEntry, !!stationData?.isOpen);
+                  const isOpenNow = computeIsOpenNow(todayEntry);
+                  const { status, detail, statusIsOpen } = getHoursStatusParts(todayEntry, isOpenNow);
                   const hoursMap = new Map<string, OpeningHoursEntry>();
                   if (Array.isArray(openingHours)) openingHours.forEach((e) => hoursMap.set(e.day.toLowerCase(), e));
                   return (
@@ -758,7 +828,7 @@ const StationProfile: React.FC = () => {
                 })()}
               </View>
 
-              {/* Gas station prices: Regular + Midgrade (Cash & Credit), US format $X.XX⁹ */}
+              {/* Gas station prices: Regular / Midgrade / Diesel cash, US format $X.XX⁹ */}
               {(() => {
                 const raw = stationData?.raw;
                 const cats = raw?.categories || (raw?.category ? [raw.category] : []);
@@ -768,38 +838,34 @@ const StationProfile: React.FC = () => {
                 const regularCash = prices?.regularCash ?? (fallback != null ? Number(fallback) : undefined);
                 const midgradeCash = prices?.midgradeCash;
                 const dieselCash = prices?.dieselCash;
-                const regularCredit = prices?.regularCredit;
-                const midgradeCredit = prices?.midgradeCredit;
-                const dieselCredit = prices?.dieselCredit;
                 const priceUnit = raw?.gasStationPriceUnit === "GALLON" ? "gal" : "L";
                 const fmt = (v: number | undefined | null) => (v != null && Number.isFinite(Number(v))) ? Number(v).toFixed(2) : "";
-                const fmtPrice = (c: number | undefined | null, cr: number | undefined | null) => {
-                  if (c != null && cr != null) return `$${Number(c).toFixed(2)}⁹ / $${Number(cr).toFixed(2)}⁹`;
-                  if (c != null) return formatGasPrice(c);
-                  if (cr != null) return `Credit $${Number(cr).toFixed(2)}⁹`;
-                  return "—";
-                };
                 if (!isGasStation) return null;
                 const openEditModal = () => {
                   setReportPriceRegularCash(fmt(regularCash));
-                  setReportPriceRegularCredit(fmt(regularCredit));
+                  setReportPriceRegularCredit(fmt(prices?.regularCredit));
                   setReportPriceMidgradeCash(fmt(midgradeCash));
-                  setReportPriceMidgradeCredit(fmt(midgradeCredit));
+                  setReportPriceMidgradeCredit(fmt(prices?.midgradeCredit));
                   setReportPriceDieselCash(fmt(dieselCash));
-                  setReportPriceDieselCredit(fmt(dieselCredit));
+                  setReportPriceDieselCredit(fmt(prices?.dieselCredit));
                   setGasPriceEditVisible(true);
                 };
+                const grades = [
+                  { label: 'Regular', cash: regularCash, color: '#166534', bg: '#F0FDF4', border: '#BBF7D0', headerBg: '#DCFCE7' },
+                  { label: 'Midgrade', cash: midgradeCash, color: '#B45309', bg: '#FFFBEB', border: '#FDE68A', headerBg: '#FEF3C7' },
+                  { label: 'Diesel', cash: dieselCash, color: '#1D4ED8', bg: '#EFF6FF', border: '#BFDBFE', headerBg: '#DBEAFE' },
+                ];
                 return (
                   <View style={styles.gasPriceSection}>
                     {/* Header */}
                     <View style={styles.gasPriceSectionHeader}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                        <View style={{ width: 30, height: 30, borderRadius: 9, backgroundColor: '#DCFCE7', alignItems: 'center', justifyContent: 'center' }}>
-                          <Fuel size={15} color="#166534" />
+                        <View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: '#DCFCE7', alignItems: 'center', justifyContent: 'center' }}>
+                          <Fuel size={14} color="#166534" />
                         </View>
                         <View>
                           <Text style={styles.gasPriceLabel}>Fuel Prices</Text>
-                          <Text style={{ fontSize: 11, color: '#94A3B8', fontWeight: '500' }}>Cash & Credit · per {priceUnit}</Text>
+                          <Text style={{ fontSize: 10, color: '#94A3B8', fontWeight: '500' }}>Cash · per {priceUnit}</Text>
                         </View>
                       </View>
                       <TouchableOpacity
@@ -807,30 +873,27 @@ const StationProfile: React.FC = () => {
                         onPress={openEditModal}
                         activeOpacity={0.7}
                       >
-                        <Pencil size={13} color="#166534" strokeWidth={2} />
+                        <Pencil size={12} color="#166534" strokeWidth={2} />
                         <Text style={{ fontSize: 11, color: '#166534', fontWeight: '600', marginLeft: 4 }}>Update</Text>
                       </TouchableOpacity>
                     </View>
-                    {/* Price Cards */}
+                    {/* Three grade cards */}
                     <View style={styles.gasPriceGrid}>
-                      {[
-                        { label: 'Regular', short: 'R', cash: regularCash, credit: regularCredit, bg: '#F0FDF4', border: '#BBF7D0', color: '#166534', iconBg: '#DCFCE7' },
-                        { label: 'Midgrade', short: 'M', cash: midgradeCash, credit: midgradeCredit, bg: '#FFFBEB', border: '#FDE68A', color: '#D97706', iconBg: '#FEF3C7' },
-                        { label: 'Diesel', short: 'D', cash: dieselCash, credit: dieselCredit, bg: '#EFF6FF', border: '#BFDBFE', color: '#1D4ED8', iconBg: '#DBEAFE' },
-                      ].map(({ label, short, cash, credit, bg, border, color, iconBg }) => (
+                      {grades.map(({ label, cash, color, bg, border, headerBg }) => (
                         <TouchableOpacity
                           key={label}
                           style={[styles.gasPriceGradeCard, { backgroundColor: bg, borderColor: border }]}
                           onPress={openEditModal}
                           activeOpacity={0.8}
                         >
-                          <View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: iconBg, alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
-                            <Text style={{ fontSize: 11, fontWeight: '800', color }}>{short}</Text>
+                          <View style={[styles.gasPriceGradeCardHeader, { backgroundColor: headerBg }]}>
+                            <Text style={[styles.gasPriceGradeCardLabel, { color }]}>{label}</Text>
                           </View>
-                          <Text style={[styles.gasPriceGradeLabel, { color }]}>{label}</Text>
-                          <Text style={[styles.gasPriceValue, { color, fontSize: 15 }]} numberOfLines={2}>
-                            {fmtPrice(cash, credit)}
-                          </Text>
+                          <View style={styles.gasPriceGradeCardBody}>
+                            <Text style={[styles.gasPriceGradeCardValue, { color }]}>
+                              {cash != null ? `$${Number(cash).toFixed(2)}⁹` : '—'}
+                            </Text>
+                          </View>
                         </TouchableOpacity>
                       ))}
                     </View>
@@ -840,27 +903,6 @@ const StationProfile: React.FC = () => {
             </View>
           </View>
 
-          {/* Store categories */}
-          {(() => {
-            const raw = stationData?.raw;
-            const cats = raw?.categories || (raw?.category ? [raw.category] : []);
-            if (!Array.isArray(cats) || cats.length === 0) return null;
-            const unique = Array.from(new Set(cats.map((c: string) => String(c).trim()).filter(Boolean)));
-            if (unique.length === 0) return null;
-            return (
-              <View style={styles.storeCategoriesRow}>
-                <Store size={14} color="#166534" strokeWidth={2} />
-                <Text style={styles.storeCategoriesLabel}>Categories: </Text>
-                <View style={styles.storeCategoriesPills}>
-                  {unique.map((cat, idx) => (
-                    <View key={idx} style={styles.storeCategoryPill}>
-                      <Text style={styles.storeCategoryPillText}>{formatCategoryLabel(cat)}</Text>
-                    </View>
-                  ))}
-                </View>
-              </View>
-            );
-          })()}
         </View>
 
         {/* Metrics Row */}
@@ -880,7 +922,7 @@ const StationProfile: React.FC = () => {
               <Clock size={18} color="#0284C7" strokeWidth={2.5} />
             </View>
             <Text style={styles.metricValue}>{stationData?.eta || "—"}</Text>
-            <Text style={styles.metricLabel}>ETA</Text>
+            <Text style={styles.metricLabel}>Drive</Text>
           </View>
 
           <View style={styles.metricDivider} />
@@ -898,7 +940,7 @@ const StationProfile: React.FC = () => {
           </TouchableOpacity>
         </View>
 
-        {/* Primary Action Buttons */}
+        {/* Get Directions & Share */}
         <View style={styles.actionRow}>
           <TouchableOpacity
             style={[styles.actionBtn, { backgroundColor: '#166534' }]}
@@ -910,11 +952,11 @@ const StationProfile: React.FC = () => {
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.actionBtnOutline}
-            onPress={() => setReviewsVisible(true)}
+            onPress={handleShare}
             activeOpacity={0.85}
           >
-            <LucideStar size={18} color="#166534" strokeWidth={2.5} />
-            <Text style={styles.actionBtnOutlineText}>Reviews</Text>
+            <Share2 size={18} color="#166534" strokeWidth={2.5} />
+            <Text style={styles.actionBtnOutlineText}>Share</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -1425,7 +1467,7 @@ const StationProfile: React.FC = () => {
             <View style={styles.modalHeader}>
               <View style={styles.modalTitleContainer}>
                 <View style={styles.modalTitleIconContainer}>
-                  <LucideStar size={24} color="#166534" fill="#166534" strokeWidth={2} />
+                  <LucideStar size={16} color="#166534" fill="#166534" strokeWidth={2} />
                 </View>
                 <View style={styles.modalTitleTextContainer}>
                   <Text style={styles.modalTitle}>Customer Reviews</Text>
@@ -1459,7 +1501,7 @@ const StationProfile: React.FC = () => {
                 style={styles.modalCloseButton}
                 activeOpacity={0.7}
               >
-                <Ionicons name="close" size={22} color="#64748B" />
+                <Ionicons name="close" size={16} color="#64748B" />
               </TouchableOpacity>
             </View>
 
@@ -1501,7 +1543,7 @@ const StationProfile: React.FC = () => {
                         {[1, 2, 3, 4, 5].map((s) => (
                           <LucideStar
                             key={s}
-                            size={18}
+                            size={12}
                             color={s <= item.rating ? "#FBBF24" : "#E2E8F0"}
                             fill={s <= item.rating ? "#FBBF24" : "none"}
                             strokeWidth={2.5}
@@ -1538,7 +1580,7 @@ const StationProfile: React.FC = () => {
               }
               ListEmptyComponent={
                 <View style={styles.emptyReviewsContainer}>
-                  <LucideStar size={48} color="#CBD5E1" />
+                  <LucideStar size={32} color="#CBD5E1" />
                   <Text style={styles.emptyReviewsText}>No reviews yet</Text>
                   <Text style={styles.emptyReviewsSubtext}>Be the first to review this store!</Text>
                 </View>
@@ -1552,10 +1594,10 @@ const StationProfile: React.FC = () => {
               activeOpacity={0.8}
             >
               <View style={styles.writeReviewButtonIcon}>
-                <Ionicons name="create" size={22} color="#FFFFFF" />
+                <Ionicons name="create" size={15} color="#FFFFFF" />
               </View>
               <Text style={styles.writeReviewButtonText}>Write a Review</Text>
-              <Ionicons name="arrow-forward" size={20} color="#FFFFFF" />
+              <Ionicons name="arrow-forward" size={15} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
         </View>

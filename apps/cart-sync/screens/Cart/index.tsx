@@ -3022,15 +3022,16 @@ const SelfCartSystem = () => {
             />
           }
           ListFooterComponent={
-            <>
+            <View>
               {searchResults === null && isLoadingMoreProducts && (
-                <View style={{ padding: 20, alignItems: 'center' }}>
+                <View key="loading" style={{ padding: 20, alignItems: 'center' }}>
                   <ActivityIndicator size="small" color="#166534" />
                   <Text style={{ marginTop: 8, color: '#6B7280', fontSize: 12 }}>Loading more products...</Text>
                 </View>
               )}
               {searchResults === null && !hasReachedEnd && !isLoadingMoreProducts && availableProducts.length > 0 && (
                 <Pressable
+                  key="load-more"
                   style={({ pressed }) => ({ padding: 20, alignItems: 'center', marginVertical: 12, backgroundColor: pressed ? 'rgba(22,101,52,0.1)' : 'transparent', borderRadius: 8 })}
                   onPress={handleLoadMore}
                   hitSlop={{ top: 20, bottom: 20, left: 40, right: 40 }}
@@ -3040,6 +3041,7 @@ const SelfCartSystem = () => {
               )}
               {searchResults === null && hasReachedEnd && totalProductsCount !== null && allProducts.length < totalProductsCount && (
                 <Pressable
+                  key="load-remaining"
                   style={({ pressed }) => ({ padding: 20, alignItems: 'center', marginVertical: 12, backgroundColor: pressed ? 'rgba(22,101,52,0.1)' : 'transparent', borderRadius: 8 })}
                   onPress={handleLoadRemaining}
                   hitSlop={{ top: 20, bottom: 20, left: 40, right: 40 }}
@@ -3048,11 +3050,11 @@ const SelfCartSystem = () => {
                 </Pressable>
               )}
               {searchResults === null && hasReachedEnd && (totalProductsCount === null || allProducts.length >= totalProductsCount) && availableProducts.length > 0 && (
-                <View style={{ padding: 20, alignItems: 'center' }}>
+                <View key="all-loaded" style={{ padding: 20, alignItems: 'center' }}>
                   <Text style={{ color: '#9CA3AF', fontSize: 12 }}>All products loaded</Text>
                 </View>
               )}
-            </>
+            </View>
           }
           renderItem={({ item }) =>
             viewMode === 'grid' ? (

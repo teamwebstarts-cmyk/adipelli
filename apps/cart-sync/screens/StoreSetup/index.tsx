@@ -2547,34 +2547,34 @@ const StoreSetupWizard = () => {
           </View>
         </Modal>
 
-        {/* Change store hours modal */}
+        {/* Change store hours modal - full screen */}
         <Modal
           visible={showStoreHoursModal}
           transparent
-          animationType="fade"
+          animationType="slide"
           onRequestClose={() => setShowStoreHoursModal(false)}
           statusBarTranslucent
         >
-          <View style={styles.modalOverlayWrapper}>
+          <View style={[styles.modalOverlayWrapper, StyleSheet.absoluteFill]}>
             <View style={styles.modalOverlayBg} />
             <KeyboardAvoidingView
               style={styles.modalKeyboardAvoid}
               behavior={Platform.OS === "ios" ? "padding" : "height"}
               keyboardVerticalOffset={Platform.OS === "ios" ? 40 : 20}
             >
-              <View style={styles.modalOverlayContent}>
+              <View style={[styles.modalOverlayContent, { justifyContent: "flex-start", paddingHorizontal: 16 }]}>
                 <ScrollView
                   keyboardShouldPersistTaps="handled"
-                  showsVerticalScrollIndicator={false}
-                  style={{ width: "100%" }}
+                  showsVerticalScrollIndicator={true}
+                  style={{ width: "100%", flex: 1 }}
                   contentContainerStyle={{
                     flexGrow: 1,
-                    justifyContent: "center",
                     paddingVertical: 20,
-                    paddingHorizontal: 24,
+                    paddingHorizontal: 16,
+                    paddingBottom: 40,
                   }}
                 >
-                  <View style={styles.modalContent}>
+                  <View style={[styles.modalContent, { maxWidth: "100%" }]}>
                     <View style={styles.modalHeader}>
                       <View style={styles.modalIconBox}>
                         <Clock color="#166534" size={20} strokeWidth={2.5} />
@@ -2645,32 +2645,34 @@ const StoreSetupWizard = () => {
                           const dayLabel = entry.day.charAt(0).toUpperCase() + entry.day.slice(1);
                           const isLast = index === openingHoursModal.length - 1;
                           return (
-                            <View key={entry.day} style={[styles.storeHoursRow, isLast && styles.storeHoursRowLast]}>
-                              <Text style={styles.storeHoursDay}>{dayLabel}</Text>
-                              <View style={styles.storeHoursOptions}>
-                                <TouchableOpacity
-                                  style={[styles.storeHoursChip, isClosed && styles.storeHoursChipActive]}
-                                  onPress={() => updateOpeningHoursModalDay(entry.day, { isClosed: true })}
-                                >
-                                  <Text style={[styles.storeHoursChipText, isClosed && styles.storeHoursChipTextActive]}>
-                                    Closed
-                                  </Text>
-                                </TouchableOpacity>
-                                <TouchableOpacity
-                                  style={[styles.storeHoursChip, isCustom && styles.storeHoursChipActive]}
-                                  onPress={() =>
-                                    updateOpeningHoursModalDay(entry.day, {
-                                      isClosed: false,
-                                      is24hr: false,
-                                      open: entry.open || "09:00",
-                                      close: entry.close || "18:00",
-                                    })
-                                  }
-                                >
-                                  <Text style={[styles.storeHoursChipText, isCustom && styles.storeHoursChipTextActive]}>
-                                    Hours
-                                  </Text>
-                                </TouchableOpacity>
+                            <View key={entry.day} style={[styles.storeHoursRowModal, isLast && styles.storeHoursRowLast]}>
+                              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                                <Text style={styles.storeHoursDay}>{dayLabel}</Text>
+                                <View style={styles.storeHoursOptions}>
+                                  <TouchableOpacity
+                                    style={[styles.storeHoursChip, isClosed && styles.storeHoursChipActive]}
+                                    onPress={() => updateOpeningHoursModalDay(entry.day, { isClosed: true })}
+                                  >
+                                    <Text style={[styles.storeHoursChipText, isClosed && styles.storeHoursChipTextActive]}>
+                                      Closed
+                                    </Text>
+                                  </TouchableOpacity>
+                                  <TouchableOpacity
+                                    style={[styles.storeHoursChip, isCustom && styles.storeHoursChipActive]}
+                                    onPress={() =>
+                                      updateOpeningHoursModalDay(entry.day, {
+                                        isClosed: false,
+                                        is24hr: false,
+                                        open: entry.open || "09:00",
+                                        close: entry.close || "18:00",
+                                      })
+                                    }
+                                  >
+                                    <Text style={[styles.storeHoursChipText, isCustom && styles.storeHoursChipTextActive]}>
+                                      Hours
+                                    </Text>
+                                  </TouchableOpacity>
+                                </View>
                               </View>
                               {isCustom && (
                                 <View style={styles.storeHoursTimeRow}>

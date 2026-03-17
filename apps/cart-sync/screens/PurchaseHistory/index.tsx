@@ -20,6 +20,7 @@ import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/dat
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { File, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { purchaseService } from '../../services';
@@ -263,7 +264,12 @@ export default function PurchaseHistory() {
     return `
 <!DOCTYPE html>
 <html>
-<head><meta charset="utf-8"><title>Purchase ${escapeHtml(date)}</title></head>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Purchase ${escapeHtml(date)}</title>
+  <style>@page{margin:20px;}</style>
+</head>
 <body style="font-family:sans-serif;padding:20px;color:#1f2937;">${body}</body>
 </html>`;
   };
@@ -275,7 +281,12 @@ export default function PurchaseHistory() {
     return `
 <!DOCTYPE html>
 <html>
-<head><meta charset="utf-8"><title>${escapeHtml(title)}</title></head>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>${escapeHtml(title)}</title>
+  <style>@page{margin:20px;}</style>
+</head>
 <body style="font-family:sans-serif;color:#1f2937;">${pageBreaks}</body>
 </html>`;
   };
@@ -290,25 +301,39 @@ export default function PurchaseHistory() {
       .replace(/'/g, '&#039;');
   };
 
+  const sharePdfFile = useCallback(async (pdfUri: string, dialogTitle: string) => {
+    // On Android production APK, sharing from cache dir can fail due to FileProvider.
+    // Copy to document directory first for reliable sharing.
+    let uriToShare = pdfUri;
+    if (Platform.OS === 'android') {
+      const fileName = `purchase-${Date.now()}.pdf`;
+      const srcFile = new File({ uri: pdfUri } as { uri: string });
+      const destFile = new File(Paths.document, fileName);
+      srcFile.copy(destFile);
+      uriToShare = destFile.uri;
+    }
+    const canShare = await Sharing.isAvailableAsync();
+    if (canShare) {
+      await Sharing.shareAsync(uriToShare, {
+        mimeType: 'application/pdf',
+        dialogTitle,
+      });
+    } else {
+      feedback.error('Sharing is not available on this device');
+    }
+  }, [feedback]);
+
   const handleDownloadPurchasePdf = useCallback(async (purchase: IPurchase) => {
     const storeName = (purchase.storeId as any)?.name || store?.name || 'Store';
     try {
       const html = getPurchasePdfHtml(purchase, storeName);
       const { uri } = await Print.printToFileAsync({ html });
-      const canShare = await Sharing.isAvailableAsync();
-      if (canShare) {
-        await Sharing.shareAsync(uri, {
-          mimeType: 'application/pdf',
-          dialogTitle: `Purchase ${formatDate(purchase.createdAt)}`,
-        });
-      } else {
-        feedback.error('Sharing is not available on this device');
-      }
+      await sharePdfFile(uri, `Purchase ${formatDate(purchase.createdAt)}`);
     } catch (err: any) {
       console.error('[PurchaseHistory] PDF download error:', err);
       feedback.error(getUserFriendlyErrorMessage(err) || 'Failed to generate PDF');
     }
-  }, [store?.name, feedback]);
+  }, [store?.name, feedback, sharePdfFile]);
 
   const purchasesByRange = React.useMemo(() => {
     const start = exportStartDate.getTime();
@@ -372,17 +397,12 @@ export default function PurchaseHistory() {
       const title = `Purchases ${formatPickerDate(exportStartDate)} - ${formatPickerDate(exportEndDate)}`;
       const html = getConsolidatedPdfHtml(purchasesByRange, storeName, title);
       const { uri } = await Print.printToFileAsync({ html });
-      const canShare = await Sharing.isAvailableAsync();
-      if (canShare) {
-        await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: title });
-      } else {
-        feedback.error('Sharing is not available on this device');
-      }
+      await sharePdfFile(uri, title);
     } catch (err: any) {
       console.error('[PurchaseHistory] Range PDF error:', err);
       feedback.error(getUserFriendlyErrorMessage(err) || 'Failed to generate PDF');
     }
-  }, [store?.name, purchasesByRange, exportStartDate, exportEndDate, feedback]);
+  }, [store?.name, purchasesByRange, exportStartDate, exportEndDate, feedback, sharePdfFile]);
 
   const getStatusForDisplay = (status: PurchaseStatus): 'completed' | 'pending' => {
     return status === PurchaseStatus.FULFILLED ? 'completed' : 'pending';

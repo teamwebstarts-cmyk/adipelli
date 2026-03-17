@@ -766,6 +766,15 @@ export const styles = StyleSheet.create({
     borderBottomColor: "#F3F4F6",
     gap: 10,
   },
+  storeHoursRowModal: {
+    flexDirection: "column",
+    alignItems: "stretch",
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: "#F3F4F6",
+    gap: 10,
+  },
   storeHoursRowLast: {
     borderBottomWidth: 0,
   },

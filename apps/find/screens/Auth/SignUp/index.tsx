@@ -61,24 +61,26 @@ const StaticDecoration = () => {
   );
 };
 
-const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-function isEmail(value: string): boolean {
-  return emailRegex.test(String(value).trim());
-}
+// const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// function isEmail(value: string): boolean {
+//   return emailRegex.test(String(value).trim());
+// }
 
 const SignUp = () => {
   const [emailOrPhone, setEmailOrPhone] = useState("");
   const [password, setPassword] = useState("");
-  const [name, setName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [emailOrPhoneFocused, setEmailOrPhoneFocused] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
-  const [nameFocused, setNameFocused] = useState(false);
+  const [firstNameFocused, setFirstNameFocused] = useState(false);
+  const [lastNameFocused, setLastNameFocused] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
   // OTP State: form | otp; contactType set when moving to OTP
   const [step, setStep] = useState<'form' | 'otp'>('form');
-  const [contactType, setContactType] = useState<'email' | 'phone'>('email');
+  const [contactType, setContactType] = useState<'email' | 'phone'>('phone');
   const [contactValue, setContactValue] = useState("");
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [resendTimer, setResendTimer] = useState(0);
@@ -235,13 +237,13 @@ const SignUp = () => {
     if (resendTimer > 0 || isResending) return;
     setIsResending(true);
     try {
-      if (contactType === 'email') {
-        await userService.sendVerificationCode(contactValue);
-        showFeedback('success', `New verification code sent to ${contactValue}`);
-      } else {
-        await userService.sendPhoneVerificationCode(contactValue);
-        showFeedback('success', 'New verification code sent to your mobile number');
-      }
+      // if (contactType === 'email') {
+      //   await userService.sendVerificationCode(contactValue);
+      //   showFeedback('success', `New verification code sent to ${contactValue}`);
+      // } else {
+      await userService.sendPhoneVerificationCode(contactValue);
+      showFeedback('success', 'New verification code sent to your mobile number');
+      // }
       setResendTimer(60);
     } catch (err: any) {
       const errorMsg = getErrorMessage(err);
@@ -259,20 +261,16 @@ const SignUp = () => {
 
   const handleRegisterInitiate = async () => {
     try {
-      if (!name || !emailOrPhone || !password) {
+      if (!firstName || !lastName || !emailOrPhone || !password) {
         showFeedback('error', "Please fill in all fields");
         return;
       }
 
       const trimmed = emailOrPhone.trim();
-      if (isEmail(trimmed)) {
-        // already validated by isEmail
-      } else {
-        const digits = trimmed.replace(/\D/g, '');
-        if (digits.length < 10) {
-          showFeedback('error', "Please enter a valid mobile number (at least 10 digits)");
-          return;
-        }
+      const digits = trimmed.replace(/\D/g, '');
+      if (digits.length < 10) {
+        showFeedback('error', "Please enter a valid mobile number (at least 10 digits)");
+        return;
       }
 
       if (password.length < 6) {
@@ -281,17 +279,19 @@ const SignUp = () => {
       }
 
       setIsLoading(true);
-      const isEmailInput = isEmail(trimmed);
-      setContactType(isEmailInput ? 'email' : 'phone');
-      setContactValue(isEmailInput ? trimmed.toLowerCase() : trimmed);
+      // const isEmailInput = isEmail(trimmed);
+      // setContactType(isEmailInput ? 'email' : 'phone');
+      // setContactValue(isEmailInput ? trimmed.toLowerCase() : trimmed);
+      setContactType('phone');
+      setContactValue(trimmed);
 
-      if (isEmailInput) {
-        await userService.sendVerificationCode(trimmed.toLowerCase());
-        showFeedback('success', `Verification code sent to ${trimmed}`);
-      } else {
-        await userService.sendPhoneVerificationCode(trimmed);
-        showFeedback('success', 'Verification code sent to your mobile number');
-      }
+      // if (isEmailInput) {
+      //   await userService.sendVerificationCode(trimmed.toLowerCase());
+      //   showFeedback('success', `Verification code sent to ${trimmed}`);
+      // } else {
+      await userService.sendPhoneVerificationCode(trimmed);
+      showFeedback('success', 'Verification code sent to your mobile number');
+      // }
       setStep('otp');
     } catch (err: any) {
       const errorMsg = getErrorMessage(err);
@@ -310,54 +310,63 @@ const SignUp = () => {
 
     setIsLoading(true);
     try {
-      if (contactType === 'email') {
-        try {
-          await userService.verifyEmail(contactValue, otpCode);
-        } catch (verifyError: any) {
-          const errorMsg = getErrorMessage(verifyError);
-          if (errorMsg.toLowerCase().includes('invalid') || errorMsg.toLowerCase().includes('expired')) {
-            showFeedback('error', "Invalid or expired verification code. Please request a new code.");
-          } else {
-            showFeedback('error', errorMsg);
-          }
-          setIsLoading(false);
-          return;
+      // if (contactType === 'email') {
+      //   try {
+      //     await userService.verifyEmail(contactValue, otpCode);
+      //   } catch (verifyError: any) {
+      //     const errorMsg = getErrorMessage(verifyError);
+      //     if (errorMsg.toLowerCase().includes('invalid') || errorMsg.toLowerCase().includes('expired')) {
+      //       showFeedback('error', "Invalid or expired verification code. Please request a new code.");
+      //     } else {
+      //       showFeedback('error', errorMsg);
+      //     }
+      //     setIsLoading(false);
+      //     return;
+      //   }
+      // } else {
+      try {
+        await userService.verifyPhone(contactValue, otpCode);
+      } catch (verifyError: any) {
+        const errorMsg = getErrorMessage(verifyError);
+        if (errorMsg.toLowerCase().includes('invalid') || errorMsg.toLowerCase().includes('expired')) {
+          showFeedback('error', "Invalid or expired verification code. Please request a new code.");
+        } else {
+          showFeedback('error', errorMsg);
         }
-      } else {
-        try {
-          await userService.verifyPhone(contactValue, otpCode);
-        } catch (verifyError: any) {
-          const errorMsg = getErrorMessage(verifyError);
-          if (errorMsg.toLowerCase().includes('invalid') || errorMsg.toLowerCase().includes('expired')) {
-            showFeedback('error', "Invalid or expired verification code. Please request a new code.");
-          } else {
-            showFeedback('error', errorMsg);
-          }
-          setIsLoading(false);
-          return;
-        }
+        setIsLoading(false);
+        return;
       }
+      // }
 
-      const userDetail = contactType === 'email'
-        ? {
-            role: UserRole.CUSTOMER,
-            name,
-            email: contactValue,
-            auth: { password },
-            emailVerified: true,
-          }
-        : {
-            role: UserRole.CUSTOMER,
-            name,
-            phone: contactValue,
-            auth: { password },
-            phoneVerified: true,
-          };
+      const fullName = `${firstName} ${lastName}`.trim();
+
+      // const userDetail = contactType === 'email'
+      //   ? {
+      //       role: UserRole.CUSTOMER,
+      //       name: fullName,
+      //       email: contactValue,
+      //       auth: { password },
+      //       emailVerified: true,
+      //     }
+      //   : {
+      //       role: UserRole.CUSTOMER,
+      //       name: fullName,
+      //       phone: contactValue,
+      //       auth: { password },
+      //       phoneVerified: true,
+      //     };
+      const userDetail = {
+        role: UserRole.CUSTOMER,
+        name: fullName,
+        phone: contactValue,
+        auth: { password },
+        phoneVerified: true,
+      };
 
       const response = await userService.add(userDetail);
       console.log("response", response);
 
-      showFeedback('success', `Account created successfully! Welcome ${name}!`);
+      showFeedback('success', `Account created successfully! Welcome ${fullName}!`);
 
       try {
         const authResponse = await authService.authenticate(AuthType.local, {
@@ -403,7 +412,8 @@ const SignUp = () => {
       if (errorMsg.toLowerCase().includes("already registered") ||
           errorMsg.toLowerCase().includes("already exists") ||
           errorMsg.toLowerCase().includes("sign in instead")) {
-        showFeedback('error', contactType === 'email' ? "This email is already registered. Please sign in instead." : "This mobile number is already registered. Please sign in instead.");
+        // showFeedback('error', contactType === 'email' ? "This email is already registered. Please sign in instead." : "This mobile number is already registered. Please sign in instead.");
+        showFeedback('error', "This mobile number is already registered. Please sign in instead.");
         setTimeout(() => {
           navigation.navigate("sign-in" as any);
         }, 2000);
@@ -483,23 +493,45 @@ const SignUp = () => {
                 // Registration Form
                 <View>
                   <View
-                    style={[styles.inputWrapper, nameFocused && styles.inputFocused]}
+                    style={[styles.inputWrapper, firstNameFocused && styles.inputFocused]}
                   >
                     <View style={styles.inputIconContainer}>
                       <Ionicons
                         name="person-outline"
                         size={20}
-                        color={nameFocused ? "#166534" : "#94a3b8"}
+                        color={firstNameFocused ? "#166534" : "#94a3b8"}
                       />
                     </View>
                     <TextInput
                       style={styles.input}
-                      placeholder="Full Name"
+                      placeholder="First Name"
                       placeholderTextColor="#94a3b8"
-                      value={name}
-                      onChangeText={setName}
-                      onFocus={() => setNameFocused(true)}
-                      onBlur={() => setNameFocused(false)}
+                      value={firstName}
+                      onChangeText={setFirstName}
+                      onFocus={() => setFirstNameFocused(true)}
+                      onBlur={() => setFirstNameFocused(false)}
+                      autoCapitalize="words"
+                    />
+                  </View>
+
+                  <View
+                    style={[styles.inputWrapper, lastNameFocused && styles.inputFocused]}
+                  >
+                    <View style={styles.inputIconContainer}>
+                      <Ionicons
+                        name="person-outline"
+                        size={20}
+                        color={lastNameFocused ? "#166534" : "#94a3b8"}
+                      />
+                    </View>
+                    <TextInput
+                      style={styles.input}
+                      placeholder="Last Name"
+                      placeholderTextColor="#94a3b8"
+                      value={lastName}
+                      onChangeText={setLastName}
+                      onFocus={() => setLastNameFocused(true)}
+                      onBlur={() => setLastNameFocused(false)}
                       autoCapitalize="words"
                     />
                   </View>

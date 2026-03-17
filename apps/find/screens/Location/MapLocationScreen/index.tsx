@@ -212,7 +212,7 @@ const StoreMarker = memo(({ store, onPress, isSelected }: { store: StoreData, on
                     >
                         <MaterialCommunityIcons name="store" size={22} color="#FFFFFF" />
                     </LinearGradient>
-                    <View style={styles.pinTriangle} />
+                    <View style={styles.pinBaseShadow} />
                 </View>
             </Animated.View>
         </Marker>
@@ -246,7 +246,10 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
         return () => { mounted = false; };
     }, []);
 
-    const displayedStores = useMemo(() => filterStationsForUser(stores, user), [stores, user]);
+    const displayedStores: StoreData[] = useMemo(
+        () => filterStationsForUser(stores, user) as StoreData[],
+        [stores, user]
+    );
     const slideAnim = useRef(new Animated.Value(height)).current;
     const hasFetchedWithUserLocation = useRef(false);
 
@@ -1252,23 +1255,17 @@ const styles = StyleSheet.create({
         fontWeight: '800',
         color: '#0f172a',
     },
-    pinTriangle: {
-        width: 0,
-        height: 0,
-        backgroundColor: 'transparent',
-        borderStyle: 'solid',
-        borderLeftWidth: 10,
-        borderRightWidth: 10,
-        borderTopWidth: 14,
-        borderLeftColor: 'transparent',
-        borderRightColor: 'transparent',
-        borderTopColor: '#166534',
-        marginTop: -4,
+    pinBaseShadow: {
+        width: 22,
+        height: 8,
+        borderRadius: 11,
+        backgroundColor: 'rgba(15, 23, 42, 0.35)',
+        marginTop: 4,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.2,
+        shadowOpacity: 0.35,
         shadowRadius: 4,
-        elevation: 3,
+        elevation: 4,
     },
 
     // Center Pin (Picker Mode)

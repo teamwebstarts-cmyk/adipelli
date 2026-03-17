@@ -233,7 +233,7 @@ export default function PurchaseHistory() {
         `<tr>
           <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${escapeHtml(item.snapshot?.name || 'Product')}</td>
           <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${item.qty ?? 0}</td>
-          <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${item.snapshot?.skuOrUPC ?? item.snapshot?.sku ? escapeHtml(item.snapshot.skuOrUPC ?? item.snapshot.sku ?? '') : '-'}</td>
+          <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${item.snapshot?.sku ? escapeHtml(item.snapshot.sku ?? '') : '-'}</td>
         </tr>`
     ).join('');
     return `

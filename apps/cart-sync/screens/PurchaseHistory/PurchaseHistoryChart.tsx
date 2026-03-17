@@ -362,13 +362,13 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
             const itemMap: Record<string, { name: string; sku: string; qty: number }> = {};
             periodPurchases.forEach((purchase) => {
               (purchase.items || []).forEach((item) => {
-                const key = item.snapshot?.sku || item.snapshot?.skuOrUPC || String(item.productId);
+                const key = item.snapshot?.sku || String(item.productId);
                 if (itemMap[key]) {
                   itemMap[key].qty += item.qty;
                 } else {
                   itemMap[key] = {
                     name: item.snapshot?.name || 'Unknown Product',
-                    sku: item.snapshot?.sku || item.snapshot?.skuOrUPC || key,
+                    sku: item.snapshot?.sku || key,
                     qty: item.qty,
                   };
                 }

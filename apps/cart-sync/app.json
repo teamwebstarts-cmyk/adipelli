@@ -4,7 +4,7 @@
     "slug": "Link-Store",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/link-stores-icon.png",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": false,
     "splash": {
@@ -77,7 +77,7 @@
         "android.permission.VIBRATE"
       ],
       "adaptiveIcon": {
-        "foregroundImage": "./assets/link-stores-adaptive.png",
+        "foregroundImage": "./assets/icon.png",
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,

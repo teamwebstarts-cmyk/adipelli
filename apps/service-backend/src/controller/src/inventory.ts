@@ -399,7 +399,7 @@ const getByStore = async (req: Request) => {
   const Inventory = (req as any).models.inventory;
   let inventory = await Inventory.findOne({ storeId })
     .populate('storeId', 'name ownerId verified location metadata rating')
-    .populate('products.productId', 'name productId price category brand description barcode sku upc skuOrUPC variants images tag')
+    .populate('products.productId', 'name productId price category brand description barcode sku upc variants images tag')
     .lean();
 
   if (!inventory) {
@@ -412,7 +412,7 @@ const getByStore = async (req: Request) => {
     };
   }
 
-  // Server-side search: filter products by name, brand, category, sku, upc, skuOrUPC, barcode (aligned with product find)
+  // Server-side search: filter products by name, brand, category, sku, upc, barcode (aligned with product find)
   if (search && search.length > 0 && inventory.products && Array.isArray(inventory.products)) {
     const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const term = new RegExp(escapeRegex(search), 'i');
@@ -422,7 +422,7 @@ const getByStore = async (req: Request) => {
       const name = String(prod.name ?? '').trim();
       const brand = String(prod.brand ?? '').trim();
       const category = String(prod.category ?? '').trim();
-      const sku = String(prod.sku ?? prod.skuOrUPC ?? '').trim();
+      const sku = String(prod.sku ?? '').trim();
       const upc = String(prod.upc ?? '').trim();
       const barcode = String(prod.barcode ?? '').trim();
       return term.test(name) || term.test(brand) || term.test(category) || term.test(sku) || term.test(upc) || term.test(barcode);

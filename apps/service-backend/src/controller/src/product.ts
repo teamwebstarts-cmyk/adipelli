@@ -62,7 +62,6 @@ const add = async (req: Request) => {
     currency,
     sku,
     upc,
-    skuOrUPC,
     barcode,
     dimensions,
     weight,
@@ -110,7 +109,6 @@ const add = async (req: Request) => {
     currency: currency || "INR",
     sku,
     upc: (upc && typeof upc === "string") ? upc.trim() : upc,
-    skuOrUPC,
     barcode,
     dimensions: dimensions || {},
     weight,
@@ -192,7 +190,7 @@ const find = async (req: Request) => {
     if (maxPrice) filter.price.$lte = parseFloat(maxPrice as string);
   }
 
-  // Search: use $or + regex for name, brand, upc, sku, skuOrUPC, category
+  // Search: use $or + regex for name, brand, upc, sku, category
   // Works reliably for UPC/SKU (numeric) and name - $text has issues with barcodes
   if (search) {
     const escaped = String(search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -202,7 +200,6 @@ const find = async (req: Request) => {
       { brand: { $regex: regex } },
       { upc: { $regex: regex } },
       { sku: { $regex: regex } },
-      { skuOrUPC: { $regex: regex } },
       { category: { $regex: regex } },
       { description: { $regex: regex } },
     ];
@@ -266,7 +263,6 @@ const update = async (req: Request) => {
     currency,
     sku,
     upc,
-    skuOrUPC,
     barcode,
     dimensions,
     weight,
@@ -551,7 +547,6 @@ const count = async (req: Request) => {
       { brand: { $regex: regex } },
       { upc: { $regex: regex } },
       { sku: { $regex: regex } },
-      { skuOrUPC: { $regex: regex } },
       { category: { $regex: regex } },
       { description: { $regex: regex } },
     ];
@@ -652,7 +647,7 @@ const getPopularNearby = async (req: Request) => {
 
   // 3. Fetch Product Details (include images field)
   const products = await Product.find({ _id: { $in: ids } })
-    .select("_id name brand category images image sizeOrVariant skuOrUPC productId")
+    .select("_id name brand category images image sizeOrVariant sku upc productId")
     .lean();
 
   // Sort to match the aggregation order

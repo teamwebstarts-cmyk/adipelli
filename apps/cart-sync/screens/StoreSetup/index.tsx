@@ -38,7 +38,7 @@ import {
 } from "lucide-react-native";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import {styles} from "./styles"
-import { storeService, uploadService, userService, categoryService } from "../../services";
+import { storeService, uploadService, userService, categoryService, companyService } from "../../services";
 import { useAuth } from "../../hooks/useAuth";
 import { UserRole } from "@adipeli/shared-types/src/user";
 import { useEffect } from "react";
@@ -133,6 +133,7 @@ export type GasPriceUnit = "LTR" | "GALLON";
 interface FormData {
   storeName: string;
   categories: string[];
+  companyId?: string | null;
   gasStationPrice: string;
   gasStationPriceUnit: GasPriceUnit;
   gasStationPriceRegularCash: string;
@@ -141,7 +142,6 @@ interface FormData {
   gasStationPriceMidgradeCredit: string;
   gasStationPriceDieselCash: string;
   gasStationPriceDieselCredit: string;
-  description: string;
   storeHoursType: StoreHoursType;
   openingHours: OpeningHoursEntry[];
   addressLine1: string;
@@ -158,7 +158,7 @@ interface FormData {
 
 interface ValidationErrors {
   storeName?: string;
-  description?: string;
+  companyId?: string;
   addressLine1?: string;
   city?: string;
   state?: string;
@@ -173,9 +173,11 @@ const StoreSetupWizard = () => {
   const feedback = useFeedback();
 
   const [currentStep, setCurrentStep] = useState(1);
+  const [isEditingExistingStore, setIsEditingExistingStore] = useState(false);
   const [formData, setFormData] = useState<FormData>({
     storeName: "",
     categories: [],
+    companyId: null,
     gasStationPrice: "",
     gasStationPriceUnit: "GALLON",
     gasStationPriceRegularCash: "",
@@ -184,7 +186,6 @@ const StoreSetupWizard = () => {
     gasStationPriceMidgradeCredit: "",
     gasStationPriceDieselCash: "",
     gasStationPriceDieselCredit: "",
-    description: "",
     storeHoursType: "byDay",
     openingHours: defaultOpeningHours(),
     addressLine1: "",
@@ -228,11 +229,16 @@ const StoreSetupWizard = () => {
   const [timePickerTempDate, setTimePickerTempDate] = useState<Date>(() => new Date());
   const [categories, setCategories] = useState<string[]>([]);
   const [isLoadingCategories, setIsLoadingCategories] = useState(false);
+  const [companies, setCompanies] = useState<{ id: string; name: string }[]>([]);
+  const [filteredCompanies, setFilteredCompanies] = useState<{ id: string; name: string }[]>([]);
+  const [companySearch, setCompanySearch] = useState("");
+  const [isLoadingCompanies, setIsLoadingCompanies] = useState(false);
   const navigation = useNavigation();
   const isInitialMount = useRef(true);
   const isRestoringState = useRef(false);
   const isUploading = useRef(false); // Flag to prevent navigation during uploads
   const isLocationPickerOpen = useRef(false); // Flag to prevent navigation when location picker is open
+  const previousVerifiedRef = useRef<boolean | undefined>(existingStore?.verified);
 
   const updateGasPriceRaw = useCallback((field: keyof FormData, text: string) => {
     setFormData((prev) => ({
@@ -349,9 +355,9 @@ const StoreSetupWizard = () => {
         const savedFormData = await AsyncStorage.getItem(STORE_SETUP_STORAGE_KEY);
         
         if (!savedFormData) {
-          // No saved form data - store already exists, user shouldn't be here
+          // No saved form data - store already exists, default to approval screen
           setIsSubmitted(true);
-          // Clear any saved form data
+          // Clear any stale saved form data
           AsyncStorage.removeItem(STORE_SETUP_STORAGE_KEY);
           AsyncStorage.removeItem(STORE_SETUP_STEP_KEY);
         }
@@ -362,6 +368,18 @@ const StoreSetupWizard = () => {
     
     checkExistingStore();
   }, [authLoading, existingStore]);
+
+  // Notify once when store becomes verified after previously being unverified
+  useEffect(() => {
+    const currentVerified = existingStore?.verified;
+    const previousVerified = previousVerifiedRef.current;
+
+    if (previousVerified === false && currentVerified === true) {
+      feedback.success("Your store changes were verified by admin.");
+    }
+
+    previousVerifiedRef.current = currentVerified;
+  }, [existingStore?.verified, feedback]);
 
   // Fetch categories dynamically
   useEffect(() => {
@@ -389,6 +407,32 @@ const StoreSetupWizard = () => {
     };
 
     fetchCategories();
+  }, [authLoading]);
+
+  // Fetch companies dynamically
+  useEffect(() => {
+    if (authLoading) return;
+
+    const fetchCompanies = async () => {
+      setIsLoadingCompanies(true);
+      try {
+        const fetchedCompanies = await companyService.find();
+        const mapped = (fetchedCompanies || []).map((c: any) => ({
+          id: String(c._id),
+          name: c.name as string,
+        })).filter((c) => !!c.name);
+        setCompanies(mapped);
+        setFilteredCompanies(mapped);
+      } catch (err: any) {
+        console.error("Error fetching companies:", err);
+        const errorMessage = handleError(err, "StoreSetup");
+        feedback.error(`Failed to load companies: ${errorMessage}`);
+      } finally {
+        setIsLoadingCompanies(false);
+      }
+    };
+
+    fetchCompanies();
   }, [authLoading]);
 
   const updateField = useCallback((field: keyof FormData, value: any) => {
@@ -455,19 +499,6 @@ const StoreSetupWizard = () => {
     setTimePickerFor({ day, field, context });
   }, []);
 
-  const applyTimePickerSelection = useCallback((
-    date: Date,
-    target: { day: string; field: "open" | "close"; context: "wizard" | "modal" }
-  ) => {
-    const hhmm = formatDateToHHmm(date);
-    if (target.context === "wizard") {
-      updateOpeningHoursDay(target.day, { [target.field]: hhmm });
-    } else {
-      updateOpeningHoursModalDay(target.day, { [target.field]: hhmm });
-    }
-    setTimePickerFor(null);
-  }, [updateOpeningHoursDay, updateOpeningHoursModalDay]);
-
   const onTimePickerChange = useCallback((
     event: DateTimePickerEvent,
     selected?: Date
@@ -476,17 +507,17 @@ const StoreSetupWizard = () => {
       const target = timePickerFor;
       setTimePickerFor(null);
       if (event.type === "dismissed" || !selected || !target) return;
-      applyTimePickerSelection(selected, target);
+      applyTimePickerSelectionBase(selected, target);
     } else {
       if (selected) setTimePickerTempDate(selected);
     }
-  }, [timePickerFor, applyTimePickerSelection]);
+  }, [timePickerFor]);
 
   const confirmIosTimePicker = useCallback(() => {
     if (timePickerFor) {
-      applyTimePickerSelection(timePickerTempDate, timePickerFor);
+      applyTimePickerSelectionBase(timePickerTempDate, timePickerFor);
     }
-  }, [timePickerTempDate, timePickerFor, applyTimePickerSelection]);
+  }, [timePickerTempDate, timePickerFor]);
 
   const validateStep1 = useCallback((): boolean => {
     const errors: ValidationErrors = {};
@@ -494,13 +525,13 @@ const StoreSetupWizard = () => {
     if (!formData.storeName.trim()) {
       errors.storeName = "Please enter your store name";
     }
-    if (!formData.description.trim()) {
-      errors.description = "Please enter a description for your store";
+    if (!formData.companyId) {
+      errors.companyId = "Please select a company";
     }
 
     setValidationErrors((prev) => ({ ...prev, ...errors }));
     return Object.keys(errors).length === 0;
-  }, [formData.storeName, formData.description]);
+  }, [formData.storeName, formData.companyId]);
 
   const validateStep2 = useCallback((): boolean => {
     const errors: ValidationErrors = {};
@@ -852,8 +883,8 @@ const StoreSetupWizard = () => {
       return;
     }
 
-    // Check if store already exists
-    if (existingStore) {
+    // If store already exists and we're not in edit mode, prevent duplicate setup
+    if (existingStore && !isEditingExistingStore) {
       feedback.error("You already have a store set up");
       return;
     }
@@ -887,10 +918,7 @@ const StoreSetupWizard = () => {
         return;
       }
     }
-    if (!formData.description) {
-      feedback.error("Description is required");
-      return;
-    }
+    // company selection is already validated in step 1
     if (!validateStep2()) {
       feedback.error("Please fill in all required address fields");
       return;
@@ -931,6 +959,11 @@ const StoreSetupWizard = () => {
       if (formData.licenseDocument) {
         metadata.licenseDocument = formData.licenseDocument.originalName;
       }
+      // Mark when this payload comes from an edit so admins can see context
+      if (isEditingExistingStore && existingStore?._id) {
+        metadata.lastEditedFromApp = "cart-sync";
+        metadata.lastEditSource = "owner";
+      }
 
       // Prepare photos array - use URLs directly
       const photos: string[] = formData.storePhotos.map((photo) => photo.url);
@@ -967,7 +1000,7 @@ const StoreSetupWizard = () => {
               ...(dieselCredit != null && { gasStationPriceDieselCredit: dieselCredit }),
             }
           : {}),
-        description: formData.description || undefined,
+        companyId: formData.companyId || undefined,
         openingHours: (formData.openingHours || []).length > 0 ? formData.openingHours : undefined,
         location: Object.keys(location).length > 0 ? location : undefined,
         photos: photos.length > 0 ? photos : undefined, // Send undefined if empty (backend will default to [])
@@ -976,19 +1009,35 @@ const StoreSetupWizard = () => {
         metadata: Object.keys(metadata).length > 0 ? metadata : undefined,
       };
 
-      // Call the API
-      const createdStore = await storeService.add(storeData);
-      
-      console.log("Store created successfully:", createdStore);
-      
-      // Clear saved form data after successful submission
-      await AsyncStorage.removeItem(STORE_SETUP_STORAGE_KEY);
-      await AsyncStorage.removeItem(STORE_SETUP_STEP_KEY);
-      
-      // Refresh auth info to get the newly created store
-      await refreshAuthInfo();
-      
-      setIsSubmitted(true);
+      if (isEditingExistingStore && existingStore?._id) {
+        // When editing an existing store, update it and send for re‑review
+        await storeService.update(existingStore._id, storeData as any);
+
+        // Clear saved form data after successful submission
+        await AsyncStorage.removeItem(STORE_SETUP_STORAGE_KEY);
+        await AsyncStorage.removeItem(STORE_SETUP_STEP_KEY);
+
+        // Refresh auth info to get the updated store
+        await refreshAuthInfo();
+
+        setIsEditingExistingStore(false);
+        setIsSubmitted(true);
+        feedback.success("Your changes have been submitted for admin review.");
+      } else {
+        // Call the API to create a new store
+        const createdStore = await storeService.add(storeData);
+        
+        console.log("Store created successfully:", createdStore);
+        
+        // Clear saved form data after successful submission
+        await AsyncStorage.removeItem(STORE_SETUP_STORAGE_KEY);
+        await AsyncStorage.removeItem(STORE_SETUP_STEP_KEY);
+        
+        // Refresh auth info to get the newly created store
+        await refreshAuthInfo();
+        
+        setIsSubmitted(true);
+      }
     } catch (err: any) {
       const errorMessage = handleError(err, 'StoreSetup');
       feedback.error(errorMessage);
@@ -1203,30 +1252,66 @@ const StoreSetupWizard = () => {
       )}
 
       <View style={styles.inputGroup}>
-        <Text style={styles.label}>Description *</Text>
-        <View style={[
-          styles.inputWrapper,
-          validationErrors.description && styles.inputError
-        ]}>
+        <Text style={styles.label}>Company *</Text>
+        <View style={styles.inputWrapper}>
           <TextInput
-            style={[styles.input, styles.inputInWrapper, styles.textArea]}
-            placeholder="Describe your store and what you offer"
-            value={formData.description}
-            onChangeText={(text) => updateField("description", text)}
-            multiline
-            numberOfLines={4}
+            style={[styles.input, styles.inputInWrapper]}
+            placeholder="Search company"
+            value={companySearch}
+            onChangeText={(text) => {
+              setCompanySearch(text);
+              const lower = text.toLowerCase();
+              setFilteredCompanies(
+                companies.filter((c) => c.name.toLowerCase().includes(lower))
+              );
+            }}
             placeholderTextColor="#9CA3AF"
-            autoCapitalize="sentences"
+            autoCapitalize="words"
             blurOnSubmit={false}
           />
-          {validationErrors.description && (
-            <View style={styles.errorIconContainer}>
-              <AlertTriangle size={16} color="#EF4444" />
-            </View>
-          )}
         </View>
-        {validationErrors.description && (
-          <Text style={styles.errorText}>{validationErrors.description}</Text>
+        {isLoadingCompanies ? (
+          <View style={styles.categoryLoadingContainer}>
+            <ActivityIndicator size="small" color="#166534" />
+            <Text style={styles.categoryLoadingText}>Loading companies...</Text>
+          </View>
+        ) : (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.categoryScroll}
+          >
+            {filteredCompanies.map((company) => {
+              const isSelected = formData.companyId === company.id;
+              return (
+                <TouchableOpacity
+                  key={company.id}
+                  style={[
+                    styles.categoryChip,
+                    isSelected && styles.categoryChipActive,
+                  ]}
+                  onPress={() =>
+                    updateField(
+                      "companyId",
+                      isSelected ? null : company.id
+                    )
+                  }
+                >
+                  <Text
+                    style={[
+                      styles.categoryText,
+                      isSelected && styles.categoryTextActive,
+                    ]}
+                  >
+                    {company.name}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        )}
+        {validationErrors.companyId && (
+          <Text style={styles.errorText}>{validationErrors.companyId}</Text>
         )}
       </View>
 
@@ -1325,7 +1410,7 @@ const StoreSetupWizard = () => {
         )}
       </View>
     </View>
-  ), [formData.storeName, formData.categories, formData.gasStationPriceUnit, formData.gasStationPriceRegularCash, formData.gasStationPriceRegularCredit, formData.gasStationPriceMidgradeCash, formData.gasStationPriceMidgradeCredit, formData.gasStationPriceDieselCash, formData.gasStationPriceDieselCredit, formData.description, formData.storeHoursType, formData.openingHours, updateField, toggleCategory, setStoreHoursType, updateOpeningHoursDay, openTimePicker, categories, isLoadingCategories, validationErrors.storeName, validationErrors.description]);
+  ), [formData.storeName, formData.categories, formData.companyId, formData.gasStationPriceUnit, formData.gasStationPriceRegularCash, formData.gasStationPriceRegularCredit, formData.gasStationPriceMidgradeCash, formData.gasStationPriceMidgradeCredit, formData.gasStationPriceDieselCash, formData.gasStationPriceDieselCredit, formData.storeHoursType, formData.openingHours, updateField, toggleCategory, setStoreHoursType, updateOpeningHoursDay, openTimePicker, categories, isLoadingCategories, validationErrors.storeName, validationErrors.companyId, companies, filteredCompanies, companySearch, isLoadingCompanies]);
 
   const Step2 = useMemo(() => (
     <View style={styles.stepContainer}>
@@ -1723,12 +1808,14 @@ const StoreSetupWizard = () => {
               : "Not selected"}
           </Text>
         </View>
-        <View style={styles.reviewItem}>
-          <Text style={styles.reviewLabel}>Description</Text>
-          <Text style={styles.reviewValue}>
-            {formData.description || "Not provided"}
-          </Text>
-        </View>
+        {formData.companyId && (
+          <View style={styles.reviewItem}>
+            <Text style={styles.reviewLabel}>Company</Text>
+            <Text style={styles.reviewValue}>
+              {companies.find((c) => c.id === formData.companyId)?.name || "Not selected"}
+            </Text>
+          </View>
+        )}
       </View>
 
       <View style={styles.reviewSection}>
@@ -1952,6 +2039,25 @@ const StoreSetupWizard = () => {
     );
   }, []);
 
+  const applyTimePickerSelectionBase = (
+    date: Date,
+    target: { day: string; field: "open" | "close"; context: "wizard" | "modal" }
+  ) => {
+    const hhmm = formatDateToHHmm(date);
+    const update: Partial<OpeningHoursEntry> =
+      target.field === "open"
+        ? { open: hhmm, is24hr: false, isClosed: false }
+        : { close: hhmm, is24hr: false, isClosed: false };
+    if (target.context === "wizard") {
+      updateOpeningHoursDay(target.day, update);
+    } else {
+      updateOpeningHoursModalDay(target.day, update);
+    }
+    setTimePickerFor(null);
+  };
+
+  const applyTimePickerSelection = useCallback(applyTimePickerSelectionBase, [updateOpeningHoursDay, updateOpeningHoursModalDay]);
+
   const setStoreHoursModalTypeHandler = useCallback((type: StoreHoursType) => {
     setStoreHoursModalType(type);
     if (type === "24x7") {
@@ -2001,6 +2107,124 @@ const StoreSetupWizard = () => {
 
   // Inline approval content so ScrollView has stable identity and scroll position is preserved
   // (defining ApprovalPending as inner component caused remount on every re-render and scroll reset)
+
+  const handleManageStorePress = useCallback(async () => {
+    if (!existingStore) return;
+
+    try {
+      // Map existing store data back into wizard formData
+      const store: any = existingStore;
+
+      // Opening hours normalization
+      let openingHours: OpeningHoursEntry[] = defaultOpeningHours();
+      if (Array.isArray(store.openingHours) && store.openingHours.length > 0) {
+        const byDay = new Map(
+          (store.openingHours as OpeningHoursEntry[]).map((e) => [e.day, e])
+        );
+        openingHours = WEEK_DAYS.map((day) => byDay.get(day) || { day, isClosed: true });
+      }
+
+      const all24 = openingHours.every((e) => e.is24hr === true);
+      const storeHoursType: StoreHoursType = all24 ? "24x7" : "byDay";
+
+      // Location mapping
+      const location: any = store.location || {};
+      let latitude = "";
+      let longitude = "";
+      if (location.geo?.coordinates && location.geo.coordinates.length === 2) {
+        longitude = String(location.geo.coordinates[0] ?? "");
+        latitude = String(location.geo.coordinates[1] ?? "");
+      }
+
+      // Photos and documents mapping
+      const storePhotos: UploadedFile[] = Array.isArray(store.photos)
+        ? store.photos.map((url: string, index: number) => ({
+            url,
+            originalName: `Photo ${index + 1}`,
+          }))
+        : [];
+
+      const gstDocumentUrl: string | undefined = store.gstDocument;
+      const licenseDocumentUrl: string | undefined = store.licenseDocument;
+
+      const metadata: Record<string, any> | undefined = store.metadata;
+
+      const mappedFormData: FormData = {
+        storeName: store.name || "",
+        categories:
+          (Array.isArray(store.categories) && store.categories.length > 0
+            ? store.categories
+            : store.category
+            ? [store.category]
+            : []) || [],
+        gasStationPrice: "",
+        gasStationPriceUnit: store.gasStationPriceUnit || "GALLON",
+        gasStationPriceRegularCash:
+          store.gasStationPriceRegularCash != null
+            ? String(store.gasStationPriceRegularCash)
+            : "",
+        gasStationPriceRegularCredit:
+          store.gasStationPriceRegularCredit != null
+            ? String(store.gasStationPriceRegularCredit)
+            : "",
+        gasStationPriceMidgradeCash:
+          store.gasStationPriceMidgradeCash != null
+            ? String(store.gasStationPriceMidgradeCash)
+            : "",
+        gasStationPriceMidgradeCredit:
+          store.gasStationPriceMidgradeCredit != null
+            ? String(store.gasStationPriceMidgradeCredit)
+            : "",
+        gasStationPriceDieselCash:
+          store.gasStationPriceDieselCash != null
+            ? String(store.gasStationPriceDieselCash)
+            : "",
+        gasStationPriceDieselCredit:
+          store.gasStationPriceDieselCredit != null
+            ? String(store.gasStationPriceDieselCredit)
+            : "",
+        companyId: (store as any).companyId || null,
+        storeHoursType,
+        openingHours,
+        addressLine1: location.address || "",
+        addressLine2: location.addressLine2 || "",
+        city: location.city || "",
+        state: location.state || location.region || "",
+        zipCode: location.zip || location.postalCode || "",
+        latitude,
+        longitude,
+        storePhotos,
+        gstDocument: gstDocumentUrl
+          ? {
+              url: gstDocumentUrl,
+              originalName:
+                (metadata && (metadata.gstDocument as string)) || "GST Certificate",
+            }
+          : null,
+        licenseDocument: licenseDocumentUrl
+          ? {
+              url: licenseDocumentUrl,
+              originalName:
+                (metadata && (metadata.licenseDocument as string)) ||
+                "Business License",
+            }
+          : null,
+      };
+
+      setFormData(mappedFormData);
+      setCurrentStep(1);
+      setIsEditingExistingStore(true);
+      setIsSubmitted(false);
+
+      // Clear any stale draft for creation flow
+      await AsyncStorage.removeItem(STORE_SETUP_STORAGE_KEY);
+      await AsyncStorage.removeItem(STORE_SETUP_STEP_KEY);
+    } catch (err: any) {
+      const errorMessage = handleError(err, "StoreSetup");
+      feedback.error(errorMessage);
+    }
+  }, [existingStore, feedback]);
+
   const approvalContent = (
     <>
       {/* Success Card - Centered */}
@@ -2069,60 +2293,15 @@ const StoreSetupWizard = () => {
           </View>
 
           <View style={styles.divider} />
-          <TouchableOpacity
-            style={styles.storeInfoRow}
-            onPress={openStoreHoursModal}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.infoLabelText}>STORE HOURS</Text>
-            <View style={styles.storeInfoRowRight}>
-              <Text style={styles.gasPriceRowValue} numberOfLines={2}>
-                {formatOpeningHoursSummary(existingStore?.openingHours)}
-              </Text>
-              <ChevronRight size={18} color="#166534" strokeWidth={2.5} />
-            </View>
-          </TouchableOpacity>
 
-          {/* Change gas prices - only for gas stations */}
-          {(existingStore?.categories || (existingStore?.category ? [existingStore.category] : [])).some((c: string) => isGasStationCategory(c)) && (
-            <>
-              <View style={styles.divider} />
-              <TouchableOpacity
-                style={styles.storeInfoRow}
-                onPress={() => {
-                  const store = existingStore as any;
-                  const fmt = (v: number | undefined) => (v != null && Number.isFinite(Number(v)) ? Number(v).toFixed(2) : "");
-                  setGasPriceRegularCash(fmt(store?.gasStationPriceRegularCash ?? store?.gasStationPrice));
-                  setGasPriceRegularCredit(fmt(store?.gasStationPriceRegularCredit));
-                  setGasPriceMidgradeCash(fmt(store?.gasStationPriceMidgradeCash));
-                  setGasPriceMidgradeCredit(fmt(store?.gasStationPriceMidgradeCredit));
-                  setGasPriceDieselCash(fmt(store?.gasStationPriceDieselCash));
-                  setGasPriceDieselCredit(fmt(store?.gasStationPriceDieselCredit));
-                  setShowGasPriceModal(true);
-                }}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.infoLabelText}>GAS PRICES</Text>
-                <View style={styles.storeInfoRowRight}>
-                  <Text style={styles.gasPriceRowValue}>
-                    {(() => {
-                      const store = existingStore as any;
-                      const r = store?.gasStationPriceRegularCash ?? store?.gasStationPrice;
-                      const m = store?.gasStationPriceMidgradeCash;
-                      const d = store?.gasStationPriceDieselCash;
-                      const unit = "gal";
-                      const parts: string[] = [];
-                      if (r != null && Number.isFinite(Number(r))) parts.push(`Regular $${Number(r).toFixed(2)}`);
-                      if (m != null && Number.isFinite(Number(m))) parts.push(`Midgrade $${Number(m).toFixed(2)}`);
-                      if (d != null && Number.isFinite(Number(d))) parts.push(`Diesel $${Number(d).toFixed(2)}`);
-                      return parts.length > 0 ? parts.join(" · ") + `/${unit}` : "Set prices";
-                    })()}
-                  </Text>
-                  <ChevronRight size={18} color="#166534" strokeWidth={2.5} />
-                </View>
-              </TouchableOpacity>
-            </>
-          )}
+          <TouchableOpacity
+            style={styles.approvalButton}
+            onPress={handleManageStorePress}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.approvalButtonText}>Manage Store</Text>
+            <ChevronRight size={20} color="#fff" />
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -2209,8 +2388,8 @@ const StoreSetupWizard = () => {
     </>
   );
 
-  // Show message if store already exists
-  if (existingStore || isSubmitted) {
+  // Show message if store already exists and we're not in edit mode
+  if ((existingStore && !isEditingExistingStore) || (!existingStore && isSubmitted)) {
     return (
       <View style={styles.container}>
         <View style={styles.globalHeader}>
@@ -2837,6 +3016,15 @@ const StoreSetupWizard = () => {
       </View>
 
       <ProgressBar />
+
+      {isEditingExistingStore && (
+        <View style={(styles as any).editingBanner}>
+          <Text style={(styles as any).editingBannerTitle}>Editing existing store</Text>
+          <Text style={(styles as any).editingBannerText}>
+            Changes you make here will be sent back to the admin for review.
+          </Text>
+        </View>
+      )}
 
       <KeyboardAvoidingView
         style={styles.keyboardAvoid}

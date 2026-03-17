@@ -326,7 +326,7 @@ const SignIn = () => {
         /invalid|incorrect|wrong|password|email|credentials|authentication|username/i.test(errorMessage);
 
       const userMessage = isAuthError
-        ? 'Invalid email or password. Please check and try again.'
+        ? 'Invalid mobile number or password. Please check and try again.'
         : (errorMessage && !/request failed|status code|network error/i.test(errorMessage))
           ? errorMessage
           : 'Unable to sign in. Please check your connection and try again.';
@@ -380,20 +380,23 @@ const SignIn = () => {
               >
                 <View style={styles.inputIconContainer}>
                   <Ionicons
-                    name="mail-outline"
+                    // name="mail-outline"
+                    name="call-outline"
                     size={20}
                     color={emailOrPhoneFocused ? "#166534" : "#94a3b8"}
                   />
                 </View>
                 <TextInput
                   style={styles.input}
-                  placeholder="Email or mobile number"
+                  // placeholder="Email or mobile number"
+                  placeholder="Mobile number"
                   placeholderTextColor="#94a3b8"
                   value={emailOrPhone}
                   onChangeText={setEmailOrPhone}
                   onFocus={() => setEmailOrPhoneFocused(true)}
                   onBlur={() => setEmailOrPhoneFocused(false)}
-                  keyboardType="email-address"
+                  // keyboardType="email-address"
+                  keyboardType="phone-pad"
                   autoCapitalize="none"
                 />
               </View>

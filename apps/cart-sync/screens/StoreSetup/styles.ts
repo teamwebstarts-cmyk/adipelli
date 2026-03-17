@@ -6,6 +6,27 @@ export const styles = StyleSheet.create({
     backgroundColor: "#F3F4F6",
     paddingBottom:80
   },
+  editingBanner: {
+    marginHorizontal: 16,
+    marginTop: 12,
+    marginBottom: 4,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: "#EFF6FF",
+    borderWidth: 1,
+    borderColor: "#BFDBFE",
+  },
+  editingBannerTitle: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#1D4ED8",
+    marginBottom: 2,
+  },
+  editingBannerText: {
+    fontSize: 12,
+    color: "#1E3A8A",
+  },
   globalHeader: {
     backgroundColor: '#166534',
     paddingTop: 50,

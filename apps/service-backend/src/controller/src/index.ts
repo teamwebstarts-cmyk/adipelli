@@ -17,6 +17,7 @@ import { router as adCampaignRouter } from "./adCampaign";
 import { router as eventRouter } from "./event";
 import { router as notificationRouter } from "./notification";
 import { router as categoryRouter } from "./category"; // Import category router
+import { router as companyRouter } from "./company";
 import { router as favoriteRouter } from "./favorite"; // Import favorite router
 import { router as locationRouter } from "./location";
 import { router as uploadRouter } from "./upload"; // Import upload router
@@ -104,6 +105,9 @@ router.use("/search", searchRouter);
 
 // Protected category management routes
 router.use("/categories", categoryRouter);  // Use category router
+
+// Protected company management routes
+router.use("/companies", companyRouter);
 
 // Protected favorite routes
 router.use("/favorites", favoriteRouter);

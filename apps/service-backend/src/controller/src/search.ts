@@ -422,7 +422,7 @@ export const getInventoryByProduct = async (req: Request) => {
     currency: signedProduct.currency || "INR",
     description: signedProduct.description || "",
     brand: signedProduct.brand || "",
-    skuOrUpc: signedProduct.skuOrUPC || null,
+    skuOrUpc: signedProduct.upc ?? signedProduct.sku ?? null,
   };
 
   let matchedStoreIds: string[] = [];
@@ -559,7 +559,7 @@ export const getInventoryByProduct = async (req: Request) => {
   };
 };
 
-/** Find product by UPC/skuOrUPC/barcode and return same shape as getInventoryByProduct */
+/** Find product by UPC/barcode and return same shape as getInventoryByProduct */
 export const getInventoryByUpc = async (req: Request) => {
   const models = ensureModels(req);
   const Inventory = models.inventory;
@@ -576,7 +576,6 @@ export const getInventoryByUpc = async (req: Request) => {
   const productMatch = {
     $or: [
       { upc: upcParam },
-      { skuOrUPC: upcParam },
       { barcode: upcParam },
     ],
   };
@@ -601,7 +600,7 @@ export const getInventoryByUpc = async (req: Request) => {
     currency: signedProduct.currency || "INR",
     description: signedProduct.description || "",
     brand: signedProduct.brand || "",
-    skuOrUpc: signedProduct.skuOrUPC || null,
+    skuOrUpc: signedProduct.upc ?? signedProduct.sku ?? null,
   };
 
   let matchedStoreIds: string[] = [];

@@ -35,7 +35,6 @@ const ProductSchema: Schema<_Product> = new Schema<_Product>(
     currency: { type: String, default: "INR" },
     sku: { type: String, index: true },
     upc: { type: String, index: true, required: true },
-    skuOrUPC: { type: String },
     barcode: { type: String },
     dimensions: { type: DimensionsSchema },
     weight: { type: Number },
@@ -55,8 +54,8 @@ const ProductSchema: Schema<_Product> = new Schema<_Product>(
 
 // ---- Indexes ----
 ProductSchema.index(
-  { name: "text", brand: "text", description: "text", tags: "text", "seo.keywords": "text", sku: "text", upc: "text", skuOrUPC: "text" },
-  { weights: { name: 5, brand: 5, tags: 3, sku: 2, upc: 2, skuOrUPC: 2 } }
+  { name: "text", brand: "text", description: "text", tags: "text", "seo.keywords": "text", sku: "text", upc: "text" },
+  { weights: { name: 5, brand: 5, tags: 3, sku: 2, upc: 2 } }
 );
 
 // ---- Exported Model Factory ----

@@ -30,7 +30,7 @@ function mapCartItems(cart: any): { mappedItems: any[]; cartId: string | null } 
       name: productDetails.name || item.snapshot?.name || 'Unknown Product',
       price: productDetails.price || item.snapshot?.price || 0,
       category: productDetails.category || item.snapshot?.category || '',
-      sku: productDetails.skuOrUPC || productDetails.sku || item.snapshot?.sku || '',
+      sku: productDetails.sku || item.snapshot?.sku || '',
       brand: productDetails.brand || '',
       sizeOrVariant: productDetails.sizeOrVariant || item.snapshot?.sizeOrVariant || '',
     };
@@ -55,7 +55,7 @@ function mapProducts(products: any[]): any[] {
       name: product.name || 'Unknown Product',
       category: product.category || 'Uncategorized',
       price: product.price || 0,
-      sku: product.skuOrUPC || product.sku || '',
+      sku: product.sku || '',
       brand: product.brand || '',
       sizeOrVariant: product.sizeOrVariant || '',
       images: product.images || [],

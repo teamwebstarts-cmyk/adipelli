@@ -578,9 +578,17 @@ export const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.3)',
   },
   
+  modalOverlayWrapper: {
+    flex: 1,
+    width: '100%',
+  },
+  modalOverlayBg: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+  },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    backgroundColor: 'transparent',
     justifyContent: 'flex-end',
     padding: 0,
   },
@@ -620,6 +628,13 @@ export const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 12,
     elevation: 8,
+  },
+  categoryProductsModalContent: {
+    height: SCREEN_HEIGHT * 0.88,
+    maxHeight: SCREEN_HEIGHT * 0.9,
+    minHeight: 400,
+    backgroundColor: '#FFFFFF',
+    overflow: 'hidden',
   },
   modalHeader: {
     flexDirection: 'row',
@@ -755,6 +770,7 @@ export const styles = StyleSheet.create({
     flex: 1,
     minHeight: 0,
     paddingHorizontal: 10,
+    backgroundColor: '#FFFFFF',
   },
   quickAddScrollView: {
     flex: 1,

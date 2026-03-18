@@ -12,7 +12,10 @@ const GeoSchema = new Schema({
 
 const LocationSchema = new Schema({
   address: { type: String },
+  addressLine1: { type: String },
+  addressLine2: { type: String },
   city: { type: String },
+  state: { type: String },
   zip: { type: String },
   geo: { type: GeoSchema },
 });
@@ -65,6 +68,7 @@ const StoreSchema = new Schema<_Store>(
       inventoryId: { type: Schema.Types.ObjectId, ref: "Inventory", index: true }
     },
     storeManagers: [{ type: Schema.Types.ObjectId, ref: "User" }], // Array of store manager user IDs
+    companyId: { type: Schema.Types.ObjectId, ref: "Company" },
   },
   {
     timestamps: { createdAt: "createdAt", updatedAt: "updatedAt" },

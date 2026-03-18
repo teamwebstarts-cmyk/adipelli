@@ -30,6 +30,7 @@ export class Upload {
       headers: {
         'Content-Type': 'multipart/form-data',
       },
+      timeout: 90000, // 90s for large images (default 30s causes "unable to connect" on slow networks)
     });
 
     return response as any;
@@ -54,6 +55,7 @@ export class Upload {
       headers: {
         'Content-Type': 'multipart/form-data',
       },
+      timeout: 120000, // 120s for multiple files
     });
 
     return response as any;

@@ -213,7 +213,7 @@ const add = async (req: Request) => {
     gasStationPriceRegularCash, gasStationPriceRegularCredit,
     gasStationPriceMidgradeCash, gasStationPriceMidgradeCredit,
     gasStationPriceDieselCash, gasStationPriceDieselCredit,
-    description, location, photos, gstDocument, licenseDocument, metadata, openingHours,
+    description, location, photos, gstDocument, licenseDocument, metadata, openingHours, companyId,
   } = req.body;
   const Store = (req as any).models.store;
 
@@ -265,6 +265,7 @@ const add = async (req: Request) => {
     gstDocument, licenseDocument, verified: false, status: StoreStatus.ACTIVE,
     openingHours: Array.isArray(openingHours) ? openingHours : undefined,
     metadata: metadata || {},
+    ...(companyId != null && companyId !== '' && { companyId }),
   };
   const existingStore = await Store.findOne({ ownerId, name: { $regex: new RegExp(`^${name}$`, 'i') } });
   if (existingStore) throw new Exception("Store with this name already exists", Exception.Type.InvalidParam);
@@ -371,7 +372,7 @@ const get = async (req: Request) => {
 
 const update = async (req: Request) => {
   const { id } = req.params;
-  const { name, category, categories, gasStationPrice, gasStationPriceUnit, gasStationPriceRegularCash, gasStationPriceRegularCredit, gasStationPriceMidgradeCash, gasStationPriceMidgradeCredit, gasStationPriceDieselCash, gasStationPriceDieselCredit, description, location, photos, gstDocument, licenseDocument, metadata, openingHours } = req.body;
+  const { name, category, categories, gasStationPrice, gasStationPriceUnit, gasStationPriceRegularCash, gasStationPriceRegularCredit, gasStationPriceMidgradeCash, gasStationPriceMidgradeCredit, gasStationPriceDieselCash, gasStationPriceDieselCredit, description, location, photos, gstDocument, licenseDocument, metadata, openingHours, companyId } = req.body;
   const Store = (req as any).models.store;
   const store = await Store.findById(id);
   if (!store) throw new Exception("Store not found", Exception.Type.NotFound);
@@ -413,6 +414,7 @@ const update = async (req: Request) => {
   if (gstDocument !== undefined) store.gstDocument = gstDocument;
   if (licenseDocument !== undefined) store.licenseDocument = licenseDocument;
   if (metadata !== undefined) store.metadata = metadata;
+  if (companyId !== undefined) (store as any).companyId = companyId == null || companyId === '' ? undefined : companyId;
   return await store.save();
 };
 

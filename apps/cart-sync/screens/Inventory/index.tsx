@@ -145,7 +145,8 @@ const SwipeableListCard = React.memo(({
 
   const panResponder = useRef(
     PanResponder.create({
-      onStartShouldSetPanResponder: () => !disabledRef.current,
+      // Return false so taps reach child buttons (Edit, Add to Cart); only capture swipe via onMoveShouldSetPanResponder
+      onStartShouldSetPanResponder: () => false,
       onMoveShouldSetPanResponder: (_, gestureState) => {
         if (disabledRef.current) return false;
         const { dx, dy } = gestureState;
@@ -364,6 +365,7 @@ const InventoryManagement = () => {
   const [showUpcScanner, setShowUpcScanner] = useState(false);
   const [filterVisible, setFilterVisible] = useState(false);
   const [quickAddVisible, setQuickAddVisible] = useState(false);
+  const [quickAddContentReady, setQuickAddContentReady] = useState(false);
   const [autoPopulateVisible, setAutoPopulateVisible] = useState(false);
   const [categoryProductsVisible, setCategoryProductsVisible] = useState(false);
   const [reportIssueVisible, setReportIssueVisible] = useState(false);
@@ -482,6 +484,16 @@ const InventoryManagement = () => {
       setShowTourGuide(false);
     }
   }, [isFocused, showTourGuide]);
+
+  // Defer Quick Add modal content to next tick - prevents UI freeze when opening (overlay renders first)
+  useEffect(() => {
+    if (quickAddVisible) {
+      const t = setTimeout(() => setQuickAddContentReady(true), 16);
+      return () => clearTimeout(t);
+    } else {
+      setQuickAddContentReady(false);
+    }
+  }, [quickAddVisible]);
 
   // Keyboard visibility - only enable KeyboardAvoidingView when keyboard is open (avoids bottom gap when closed)
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
@@ -1665,7 +1677,7 @@ const InventoryManagement = () => {
           price: formData.price ? parseFloat(String(formData.price)) : 0,
           currency: 'INR',
           sku: formData.sku || undefined,
-          upc: formData.upc,
+          upc: (formData.sku || formData.barcode || '').trim() || undefined,
           barcode: formData.barcode || undefined,
           sizeOrVariant: formData.variants ? formData.variants.split(',').map((s: string) => s.trim()) : [],
           weight: formData.weight ? parseFloat(String(formData.weight)) : undefined,
@@ -1886,6 +1898,12 @@ const InventoryManagement = () => {
       addingToCartRef.current.delete(productId);
     }
   }, [user?._id, store?._id, feedback]);
+
+  const openQuickAddModal = useCallback((product: any) => {
+    setSelectedProduct(product);
+    setStockAdjustment('');
+    setQuickAddVisible(true);
+  }, []);
 
   const resetForm = () => {
     setFormData({
@@ -2745,10 +2763,7 @@ const InventoryManagement = () => {
                   <View style={styles.quickControlDivider} />
                   <TouchableOpacity 
                     style={styles.quickControlButton}
-                    onPress={() => {
-                      setSelectedProduct(product);
-                      setQuickAddVisible(true);
-                    }}
+                    onPress={() => openQuickAddModal(product)}
                   >
                     <PackagePlus color="#14532d" size={16} strokeWidth={2.5} />
                   </TouchableOpacity>
@@ -2845,10 +2860,7 @@ const InventoryManagement = () => {
                   </TouchableOpacity>
                   <TouchableOpacity 
                     style={[styles.listQuickButton, styles.listQuickButtonPrimary]}
-                    onPress={() => {
-                      setSelectedProduct(product);
-                      setQuickAddVisible(true);
-                    }}
+                    onPress={() => openQuickAddModal(product)}
                   >
                     <Edit2 color="#FFFFFF" size={16} />
                   </TouchableOpacity>
@@ -2878,7 +2890,7 @@ const InventoryManagement = () => {
       </TouchableOpacity>
 
       {/* Quick Stock Adjustment Modal */}
-      <Modal visible={quickAddVisible} transparent animationType="slide" statusBarTranslucent>
+      <Modal visible={quickAddVisible} transparent animationType="fade" statusBarTranslucent>
         <View style={styles.modalOverlayWrapper}>
           <View style={styles.modalOverlayBg} />
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalOverlay} keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}>
@@ -2901,7 +2913,7 @@ const InventoryManagement = () => {
               </TouchableOpacity>
             </View>
 
-            {selectedProduct && (
+            {quickAddContentReady && selectedProduct && (
               <View style={styles.quickAddContent}>
                 {/* Product Info Card */}
                 <View style={styles.quickAddProductCard}>
@@ -3230,26 +3242,25 @@ const InventoryManagement = () => {
     setAutoPopulateVisible(true);
   }}
 >
-  <View style={styles.modalOverlay}>
-    <TouchableOpacity 
-      style={StyleSheet.absoluteFill}
+  <View style={styles.modalOverlayWrapper}>
+    <TouchableOpacity
+      style={styles.modalOverlayBg}
       activeOpacity={1}
       onPress={() => {
         setCategoryProductsSearchQuery('');
         setCategoryProductsVisible(false);
         setProductStockInputs({});
         setSelectedProducts(new Set());
-        // Reopen category modal when closing product list
         setAutoPopulateVisible(true);
       }}
     />
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={{ width: '100%' }}
+      style={[styles.modalOverlay, { backgroundColor: 'transparent' }]}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
       enabled={isKeyboardVisible}
     >
-    <View style={[styles.autoPopulateModal, { height: '85%', maxHeight: 700 }]}>
+    <View style={[styles.autoPopulateModal, styles.categoryProductsModalContent]}>
       <View style={styles.modalHeaderOptimized}>
         <TouchableOpacity
           onPress={() => {
@@ -3366,7 +3377,7 @@ const InventoryManagement = () => {
             </TouchableOpacity>
           </View>
         ) : (
-          <View style={{ flex: 1, minHeight: 0 }}>
+          <View style={{ flex: 1, minHeight: 0, backgroundColor: '#FFFFFF' }}>
             {/* Select All Button */}
             <View style={styles.selectAllContainer}>
               <TouchableOpacity
@@ -3428,7 +3439,7 @@ const InventoryManagement = () => {
               }
             />
 
-            <View style={[styles.modalActions, { paddingTop: 16, paddingHorizontal: 0 }]}>
+            <View style={[styles.modalActions, { paddingTop: 16, paddingBottom: Platform.OS === 'ios' ? 24 : 16, paddingHorizontal: 0, backgroundColor: '#FFFFFF' }]}>
               <TouchableOpacity 
                 style={styles.cancelButton}
                 onPress={() => {
@@ -3678,14 +3689,41 @@ const InventoryManagement = () => {
               />
               {isCategoryDropdownOpen && (availableCategoryOptions.length > 0 || showCreateCategoryOption) && (
                 <View style={categoryDropdownStyles.dropdownPanel}>
-                  <ScrollView
+                  <FlatList
+                    data={availableCategoryOptions}
+                    keyExtractor={(item) => item}
                     style={{ maxHeight: 220 }}
                     keyboardShouldPersistTaps="handled"
                     showsVerticalScrollIndicator={true}
-                  >
-                    {availableCategoryOptions.map((cat) => (
+                    nestedScrollEnabled={true}
+                    scrollEventThrottle={16}
+                    ListFooterComponent={
+                      showCreateCategoryOption ? (
+                        <>
+                          {availableCategoryOptions.length > 0 && <View style={categoryDropdownStyles.divider} />}
+                          <TouchableOpacity
+                            style={categoryDropdownStyles.optionRow}
+                            onPress={() => {
+                              const trimmed = (formData.category || '').trim();
+                              updateField("category", trimmed);
+                              setIsCategoryDropdownOpen(false);
+                            }}
+                            activeOpacity={0.7}
+                          >
+                            <View>
+                              <Text style={categoryDropdownStyles.optionText}>
+                                {(formData.category || '').trim()}
+                              </Text>
+                              <Text style={categoryDropdownStyles.optionSubText}>
+                                Use this as a new category
+                              </Text>
+                            </View>
+                          </TouchableOpacity>
+                        </>
+                      ) : null
+                    }
+                    renderItem={({ item: cat }) => (
                       <TouchableOpacity
-                        key={cat}
                         style={categoryDropdownStyles.optionRow}
                         onPress={() => {
                           updateField("category", cat);
@@ -3697,31 +3735,8 @@ const InventoryManagement = () => {
                           {cat.replace(/_/g, " ")}
                         </Text>
                       </TouchableOpacity>
-                    ))}
-                    {availableCategoryOptions.length > 0 && showCreateCategoryOption && (
-                      <View style={categoryDropdownStyles.divider} />
                     )}
-                    {showCreateCategoryOption && (
-                      <TouchableOpacity
-                        style={categoryDropdownStyles.optionRow}
-                        onPress={() => {
-                          const trimmed = (formData.category || '').trim();
-                          updateField("category", trimmed);
-                          setIsCategoryDropdownOpen(false);
-                        }}
-                        activeOpacity={0.7}
-                      >
-                        <View>
-                          <Text style={categoryDropdownStyles.optionText}>
-                            {(formData.category || '').trim()}
-                          </Text>
-                          <Text style={categoryDropdownStyles.optionSubText}>
-                            Use this as a new category
-                          </Text>
-                        </View>
-                      </TouchableOpacity>
-                    )}
-                  </ScrollView>
+                  />
                 </View>
               )}
             </View>

@@ -32,7 +32,10 @@ export interface IStore<_Id = string> {
   description?: string;
   location?: {
     address?: string;
+    addressLine1?: string;
+    addressLine2?: string;
     city?: string;
+    state?: string;
     zip?: string;
     geo?: {
       type?: string;
@@ -57,6 +60,8 @@ export interface IStore<_Id = string> {
     close?: string; // "22:00" 24h
   }>;
   storeManagers?: _Id[]; // Array of user IDs with STORE_MANAGER role
+  /** Company ID this store belongs to. */
+  companyId?: _Id;
   metadata?: Map<string, string>;
   inventory?: {
     inventoryId?: _Id;

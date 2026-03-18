@@ -4,6 +4,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  Pressable,
   ScrollView,
   StyleSheet,
   Platform,
@@ -11,6 +12,7 @@ import {
   Alert,
   Modal,
   StatusBar,
+  Keyboard,
   KeyboardAvoidingView,
 } from "react-native";
 import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
@@ -21,6 +23,7 @@ import {
   CheckCircle,
   Clock,
   ChevronRight,
+  ChevronDown,
   Store,
   FileText,
   ChevronLeft,
@@ -36,9 +39,11 @@ import {
   Sparkles,
   AlertTriangle,
 } from "lucide-react-native";
+import { Dropdown } from "react-native-element-dropdown";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import {styles} from "./styles"
 import { storeService, uploadService, userService, categoryService, companyService } from "../../services";
+import { locationService } from "../../services/location";
 import { useAuth } from "../../hooks/useAuth";
 import { UserRole } from "@adipeli/shared-types/src/user";
 import { useEffect } from "react";
@@ -230,9 +235,10 @@ const StoreSetupWizard = () => {
   const [categories, setCategories] = useState<string[]>([]);
   const [isLoadingCategories, setIsLoadingCategories] = useState(false);
   const [companies, setCompanies] = useState<{ id: string; name: string }[]>([]);
-  const [filteredCompanies, setFilteredCompanies] = useState<{ id: string; name: string }[]>([]);
-  const [companySearch, setCompanySearch] = useState("");
   const [isLoadingCompanies, setIsLoadingCompanies] = useState(false);
+  const [addressSuggestions, setAddressSuggestions] = useState<{ placeId: string; description: string }[]>([]);
+  const [isLoadingAddressSuggestions, setIsLoadingAddressSuggestions] = useState(false);
+  const [showAddressSuggestions, setShowAddressSuggestions] = useState(false);
   const navigation = useNavigation();
   const isInitialMount = useRef(true);
   const isRestoringState = useRef(false);
@@ -422,7 +428,6 @@ const StoreSetupWizard = () => {
           name: c.name as string,
         })).filter((c) => !!c.name);
         setCompanies(mapped);
-        setFilteredCompanies(mapped);
       } catch (err: any) {
         console.error("Error fetching companies:", err);
         const errorMessage = handleError(err, "StoreSetup");
@@ -434,6 +439,84 @@ const StoreSetupWizard = () => {
 
     fetchCompanies();
   }, [authLoading]);
+
+  // Address autocomplete - debounced fetch when user types in address
+  useEffect(() => {
+    const query = (formData.addressLine1 || "").trim();
+    if (query.length < 3) {
+      setAddressSuggestions([]);
+      setShowAddressSuggestions(false);
+      return;
+    }
+
+    let cancelled = false;
+    const timeout = setTimeout(async () => {
+      setIsLoadingAddressSuggestions(true);
+      try {
+        const results = await locationService.searchOnce(query);
+        if (!cancelled) {
+          setAddressSuggestions(results);
+          setShowAddressSuggestions(true);
+        }
+      } catch (err) {
+        if (!cancelled) setAddressSuggestions([]);
+      } finally {
+        if (!cancelled) setIsLoadingAddressSuggestions(false);
+      }
+    }, 400);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timeout);
+    };
+  }, [formData.addressLine1]);
+
+  const handleSelectAddressSuggestion = useCallback(async (suggestion: { placeId: string; description: string }) => {
+    setShowAddressSuggestions(false);
+    setAddressSuggestions([]);
+    try {
+      const details = await locationService.fetchPlaceDetailsOnce(suggestion.placeId) as { formattedAddress?: string; lat?: number; lng?: number } | undefined;
+      if (details?.lat == null || details?.lng == null) return;
+      const lat = Number(details.lat);
+      const lng = Number(details.lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+      const addressData = await reverseGeocodeStructured(lat, lng);
+      const formattedAddr = details?.formattedAddress?.trim();
+
+      let addressLine1 = formattedAddr || suggestion.description;
+      let city = addressData?.city ?? "";
+      let state = addressData?.region ?? "";
+      let zipCode = addressData?.postalCode ?? "";
+
+      if (!city || !state || !zipCode) {
+        const parts = formattedAddr ? formattedAddr.split(",").map((s) => s.trim()).filter(Boolean) : [];
+        if (parts.length >= 3 && !city) city = parts[parts.length - 3] ?? "";
+        if (parts.length >= 2 && !state) {
+          const stateZip = parts[parts.length - 2] ?? "";
+          state = stateZip.replace(/\d{5,6}/, "").trim() || stateZip;
+        }
+        if (parts.length >= 2 && !zipCode) {
+          const stateZip = parts[parts.length - 2] ?? "";
+          const zipMatch = stateZip.match(/\d{5,6}/);
+          if (zipMatch) zipCode = zipMatch[0];
+        }
+      }
+
+      setFormData((prev) => ({
+        ...prev,
+        addressLine1,
+        city,
+        state,
+        zipCode,
+        latitude: String(lat),
+        longitude: String(lng),
+      }));
+    } catch (err) {
+      console.error("Error selecting address suggestion:", err);
+      feedback.error("Failed to load address details");
+    }
+  }, [feedback]);
 
   const updateField = useCallback((field: keyof FormData, value: any) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -927,7 +1010,7 @@ const StoreSetupWizard = () => {
     setIsLoading(true);
 
     try {
-      // Combine address fields
+      // Combine address fields for backward compatibility
       const fullAddress = [
         formData.addressLine1,
         formData.addressLine2,
@@ -935,10 +1018,14 @@ const StoreSetupWizard = () => {
         formData.state
       ].filter(Boolean).join(", ");
 
-      // Map form data to API format
+      // Map form data to API format - send structured fields for pre-fill on Manage Store
       const location: any = {
         address: fullAddress,
-        zip: formData.zipCode,
+        addressLine1: formData.addressLine1?.trim() || undefined,
+        addressLine2: formData.addressLine2?.trim() || undefined,
+        city: formData.city?.trim() || undefined,
+        state: formData.state?.trim() || undefined,
+        zip: formData.zipCode?.trim() || undefined,
       };
 
       // Add geo coordinates if available
@@ -1253,62 +1340,49 @@ const StoreSetupWizard = () => {
 
       <View style={styles.inputGroup}>
         <Text style={styles.label}>Company *</Text>
-        <View style={styles.inputWrapper}>
-          <TextInput
-            style={[styles.input, styles.inputInWrapper]}
-            placeholder="Search company"
-            value={companySearch}
-            onChangeText={(text) => {
-              setCompanySearch(text);
-              const lower = text.toLowerCase();
-              setFilteredCompanies(
-                companies.filter((c) => c.name.toLowerCase().includes(lower))
-              );
-            }}
-            placeholderTextColor="#9CA3AF"
-            autoCapitalize="words"
-            blurOnSubmit={false}
-          />
-        </View>
         {isLoadingCompanies ? (
           <View style={styles.categoryLoadingContainer}>
             <ActivityIndicator size="small" color="#166534" />
             <Text style={styles.categoryLoadingText}>Loading companies...</Text>
           </View>
         ) : (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.categoryScroll}
-          >
-            {filteredCompanies.map((company) => {
-              const isSelected = formData.companyId === company.id;
-              return (
-                <TouchableOpacity
-                  key={company.id}
-                  style={[
-                    styles.categoryChip,
-                    isSelected && styles.categoryChipActive,
-                  ]}
-                  onPress={() =>
-                    updateField(
-                      "companyId",
-                      isSelected ? null : company.id
-                    )
-                  }
-                >
-                  <Text
-                    style={[
-                      styles.categoryText,
-                      isSelected && styles.categoryTextActive,
-                    ]}
-                  >
-                    {company.name}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
+          <Dropdown
+            data={companies}
+            labelField="name"
+            valueField="id"
+            placeholder="Search or select company"
+            searchPlaceholder="Search company"
+            searchPlaceholderTextColor="#9CA3AF"
+            value={formData.companyId ? companies.find((c) => c.id === formData.companyId) ?? null : null}
+            onChange={(item) => updateField("companyId", item?.id ?? null)}
+            search
+            dropdownPosition="bottom"
+            style={[
+              styles.companyDropdownTrigger,
+              validationErrors.companyId && styles.inputError,
+            ]}
+            placeholderStyle={styles.companyDropdownTriggerPlaceholder}
+            selectedTextStyle={styles.companyDropdownTriggerText}
+            inputSearchStyle={styles.companyDropdownInputSearch}
+            containerStyle={styles.companyDropdownPanel}
+            itemContainerStyle={styles.companyDropdownOption}
+            itemTextStyle={styles.companyDropdownOptionText}
+            activeColor="#ECFDF5"
+            iconColor="#6B7280"
+            maxHeight={240}
+            renderRightIcon={(visible) => (
+              <ChevronDown size={20} color={visible ? "#166534" : "#6B7280"} />
+            )}
+            renderInputSearch={(onSearch) => (
+              <TextInput
+                style={[styles.companyDropdownInputSearch, { color: "#111827" }]}
+                placeholder="Search company"
+                placeholderTextColor="#9CA3AF"
+                onChangeText={onSearch}
+                autoCorrect={false}
+              />
+            )}
+          />
         )}
         {validationErrors.companyId && (
           <Text style={styles.errorText}>{validationErrors.companyId}</Text>
@@ -1410,7 +1484,7 @@ const StoreSetupWizard = () => {
         )}
       </View>
     </View>
-  ), [formData.storeName, formData.categories, formData.companyId, formData.gasStationPriceUnit, formData.gasStationPriceRegularCash, formData.gasStationPriceRegularCredit, formData.gasStationPriceMidgradeCash, formData.gasStationPriceMidgradeCredit, formData.gasStationPriceDieselCash, formData.gasStationPriceDieselCredit, formData.storeHoursType, formData.openingHours, updateField, toggleCategory, setStoreHoursType, updateOpeningHoursDay, openTimePicker, categories, isLoadingCategories, validationErrors.storeName, validationErrors.companyId, companies, filteredCompanies, companySearch, isLoadingCompanies]);
+  ), [formData.storeName, formData.categories, formData.companyId, formData.gasStationPriceUnit, formData.gasStationPriceRegularCash, formData.gasStationPriceRegularCredit, formData.gasStationPriceMidgradeCash, formData.gasStationPriceMidgradeCredit, formData.gasStationPriceDieselCash, formData.gasStationPriceDieselCredit, formData.storeHoursType, formData.openingHours, updateField, toggleCategory, setStoreHoursType, updateOpeningHoursDay, openTimePicker, categories, isLoadingCategories, validationErrors.storeName, validationErrors.companyId, companies, isLoadingCompanies]);
 
   const Step2 = useMemo(() => (
     <View style={styles.stepContainer}>
@@ -1430,9 +1504,15 @@ const StoreSetupWizard = () => {
         ]}>
           <TextInput
             style={[styles.input, styles.inputInWrapper]}
-            placeholder="Enter address line 1"
+            placeholder="Start typing address for suggestions"
             value={formData.addressLine1}
             onChangeText={(text) => updateField("addressLine1", text)}
+            onFocus={() => addressSuggestions.length > 0 && setShowAddressSuggestions(true)}
+            onBlur={() => setTimeout(() => setShowAddressSuggestions(false), 200)}
+            onSubmitEditing={() => {
+              setShowAddressSuggestions(false);
+              Keyboard.dismiss();
+            }}
             placeholderTextColor="#9CA3AF"
             autoCapitalize="words"
             blurOnSubmit={false}
@@ -1444,6 +1524,37 @@ const StoreSetupWizard = () => {
             </View>
           )}
         </View>
+        {showAddressSuggestions && (addressSuggestions.length > 0 || isLoadingAddressSuggestions) && (
+          <View style={styles.addressSuggestionsPanel}>
+            <ScrollView
+              style={{ maxHeight: 200 }}
+              nestedScrollEnabled
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={true}
+            >
+              {isLoadingAddressSuggestions && addressSuggestions.length === 0 ? (
+                <View style={styles.addressSuggestionItem}>
+                  <ActivityIndicator size="small" color="#166534" />
+                  <Text style={styles.addressSuggestionText}>Searching...</Text>
+                </View>
+              ) : (
+                addressSuggestions.map((s, index) => (
+                  <TouchableOpacity
+                    key={`${s.placeId}-${index}`}
+                    style={styles.addressSuggestionItem}
+                    onPress={() => handleSelectAddressSuggestion(s)}
+                    activeOpacity={0.7}
+                  >
+                    <MapPin size={16} color="#6B7280" style={{ marginRight: 10 }} />
+                    <Text style={styles.addressSuggestionText} numberOfLines={2}>
+                      {s.description}
+                    </Text>
+                  </TouchableOpacity>
+                ))
+              )}
+            </ScrollView>
+          </View>
+        )}
         {validationErrors.addressLine1 && (
           <Text style={styles.errorText}>{validationErrors.addressLine1}</Text>
         )}
@@ -1648,7 +1759,11 @@ const StoreSetupWizard = () => {
     formData.latitude,
     formData.longitude,
     updateField,
-    validationErrors
+    validationErrors,
+    addressSuggestions,
+    isLoadingAddressSuggestions,
+    showAddressSuggestions,
+    handleSelectAddressSuggestion,
   ]);
 
   const Step3 = () => (
@@ -2127,7 +2242,7 @@ const StoreSetupWizard = () => {
       const all24 = openingHours.every((e) => e.is24hr === true);
       const storeHoursType: StoreHoursType = all24 ? "24x7" : "byDay";
 
-      // Location mapping
+      // Location mapping - use structured fields; fallback to parsing combined address for old stores
       const location: any = store.location || {};
       let latitude = "";
       let longitude = "";
@@ -2135,6 +2250,22 @@ const StoreSetupWizard = () => {
         longitude = String(location.geo.coordinates[0] ?? "");
         latitude = String(location.geo.coordinates[1] ?? "");
       }
+      let addressLine1 = location.addressLine1 ?? "";
+      let addressLine2 = location.addressLine2 ?? "";
+      let city = location.city ?? "";
+      let state = location.state ?? location.region ?? "";
+      const zipCode = location.zip ?? location.postalCode ?? "";
+      // Fallback: parse combined address for stores saved before structured fields existed
+      if (location.address && typeof location.address === "string") {
+        const parts = location.address.split(",").map((s: string) => s.trim()).filter(Boolean);
+        if (parts.length >= 2 && (!city || !state)) {
+          if (!state) state = parts[parts.length - 1] ?? "";
+          if (!city) city = parts[parts.length - 2] ?? "";
+          if (!addressLine1 && parts.length > 2) addressLine1 = parts.slice(0, -2).join(", ");
+        }
+        if (!addressLine1 && parts.length > 0) addressLine1 = parts[0] ?? location.address;
+      }
+      if (!addressLine1 && location.address) addressLine1 = String(location.address);
 
       // Photos and documents mapping
       const storePhotos: UploadedFile[] = Array.isArray(store.photos)
@@ -2183,14 +2314,17 @@ const StoreSetupWizard = () => {
           store.gasStationPriceDieselCredit != null
             ? String(store.gasStationPriceDieselCredit)
             : "",
-        companyId: (store as any).companyId || null,
+        companyId: (() => {
+          const cid = store.companyId ?? (store as any).company?._id;
+          return cid != null ? String(cid) : null;
+        })(),
         storeHoursType,
         openingHours,
-        addressLine1: location.address || "",
-        addressLine2: location.addressLine2 || "",
-        city: location.city || "",
-        state: location.state || location.region || "",
-        zipCode: location.zip || location.postalCode || "",
+        addressLine1,
+        addressLine2,
+        city,
+        state,
+        zipCode,
         latitude,
         longitude,
         storePhotos,
@@ -3037,6 +3171,13 @@ const StoreSetupWizard = () => {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.scrollViewContent}
         >
+          <Pressable
+            style={{ flexGrow: 1 }}
+            onPress={() => {
+              setShowAddressSuggestions(false);
+              Keyboard.dismiss();
+            }}
+          >
           {authLoading ? (
             <View style={{ paddingHorizontal: 20, paddingTop: 24 }}>
               <Skeleton width={100} height={16} borderRadius={4} style={{ marginBottom: 16 }} />
@@ -3062,6 +3203,7 @@ const StoreSetupWizard = () => {
               {currentStep === 4 && <Step4 />}
             </>
           )}
+          </Pressable>
         </ScrollView>
 
         <View style={styles.buttonContainer}>

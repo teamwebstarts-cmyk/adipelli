@@ -203,7 +203,7 @@ export class Search {
   }
 
   /**
-   * Look up product by UPC (or skuOrUPC / barcode) and return product + availability.
+  * Look up product by UPC (or barcode) and return product + availability.
    * Same response shape as getByProductId.
    */
   async getByUpc(

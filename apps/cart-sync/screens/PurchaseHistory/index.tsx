@@ -302,14 +302,15 @@ export default function PurchaseHistory() {
   };
 
   const sharePdfFile = useCallback(async (pdfUri: string, dialogTitle: string) => {
-    // On Android production APK, sharing from cache dir can fail due to FileProvider.
-    // Copy to document directory first for reliable sharing.
+    // Expo Go is more forgiving; in a standalone APK the file must exist on disk
+    // and the share intent may fail if we try to share a still-being-written cache file.
     let uriToShare = pdfUri;
     if (Platform.OS === 'android') {
+      // Copy to app document directory first for reliable sharing
       const fileName = `purchase-${Date.now()}.pdf`;
-      const srcFile = new File({ uri: pdfUri } as { uri: string });
+      const srcFile = new File(pdfUri);
       const destFile = new File(Paths.document, fileName);
-      srcFile.copy(destFile);
+      await srcFile.copy(destFile);
       uriToShare = destFile.uri;
     }
     const canShare = await Sharing.isAvailableAsync();
@@ -1092,8 +1093,10 @@ export default function PurchaseHistory() {
                 value={iosPickerTempDate}
                 mode="date"
                 display="spinner"
+                themeVariant="light"
+                textColor="#111827"
                 onChange={onDatePickerChange}
-                style={{ width: '100%' }}
+                style={{ width: '100%', height: 216, backgroundColor: '#FFFFFF' }}
               />
               <TouchableOpacity
                 style={{ backgroundColor: '#166534', borderRadius: 12, paddingVertical: 14, alignItems: 'center', marginTop: 8 }}

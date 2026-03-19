@@ -19,7 +19,13 @@ import {
   PanResponder,
   KeyboardAvoidingView,
   Keyboard,
+  LogBox,
 } from 'react-native';
+
+// Hide RN warning about FlatList inside ScrollView (dropdown/list overlays).
+LogBox.ignoreLogs([
+  'VirtualizedLists should never be nested inside plain ScrollViews with the same orientation',
+]);
 import { 
   Search, 
   SlidersHorizontal, 
@@ -743,11 +749,17 @@ const InventoryManagement = () => {
       fetchingProductsRef.current = true;
       setIsLoadingQuickAddProducts(true);
       setIsLoadingProducts(true);
-      const params = search && search.trim() ? { search: search.trim(), limit: 50 } : { limit: 50 };
+      const trimmed = search?.trim();
+      const isSearch = Boolean(trimmed);
+      // Quick Add should show all products (verified + pending) for owners/managers.
+      // Backend will only honor includeUnverified for OWNER/STORE_MANAGER/ADMIN roles.
+      const params = isSearch ? { search: trimmed, limit: 50, includeUnverified: true } : { limit: 50, includeUnverified: true };
       const products = await productService.find(params);
       let productsArray: IProduct[] = Array.isArray(products) ? products : (products as any)?.data ?? (products as any)?.products ?? [];
       setQuickAddProducts(productsArray);
-      setAllProducts(productsArray);
+      // IMPORTANT: don't overwrite the base catalog (`allProducts`) with a searched subset.
+      // Quick Add search should be temporary; clearing it must still show all products/categories.
+      if (!isSearch) setAllProducts(productsArray);
       if (productsArray.length > 0) {
         const uniqueCategories = Array.from(new Set(productsArray.map(p => p.category).filter(Boolean)));
         setCategories(uniqueCategories.sort());
@@ -758,8 +770,12 @@ const InventoryManagement = () => {
       console.error('[Inventory] Error fetching Quick Add products:', err);
       feedback.error(getUserFriendlyErrorMessage(err) || 'Failed to load products');
       setQuickAddProducts([]);
-      setAllProducts([]);
-      setCategories([]);
+      // If this was a search, keep the base catalog/categories intact.
+      // Only clear base when the base (non-search) fetch fails.
+      if (!(search && search.trim())) {
+        setAllProducts([]);
+        setCategories([]);
+      }
     } finally {
       setIsLoadingQuickAddProducts(false);
       setIsLoadingProducts(false);
@@ -1117,7 +1133,9 @@ const InventoryManagement = () => {
       loadedCategoryProductsCountRef.current = 0;
       categoryProductsFetchedRef.current = 0;
       categoryProductsHasReachedEndRef.current = false;
-      const params = q ? { category: selectedCategoryForView, search: q, limit: CATEGORY_PRODUCTS_BATCH, skip: 0 } : { category: selectedCategoryForView, limit: CATEGORY_PRODUCTS_BATCH, skip: 0 };
+      const params = q
+        ? { category: selectedCategoryForView, search: q, limit: CATEGORY_PRODUCTS_BATCH, skip: 0, includeUnverified: true }
+        : { category: selectedCategoryForView, limit: CATEGORY_PRODUCTS_BATCH, skip: 0, includeUnverified: true };
       productService.find(params)
         .then((products: IProduct[] | any) => {
           const arr = Array.isArray(products) ? products : products?.data ?? products?.products ?? [];
@@ -1161,7 +1179,7 @@ const InventoryManagement = () => {
     categoryProductsFetchedRef.current = 0;
     categoryProductsHasReachedEndRef.current = false;
     InteractionManager.runAfterInteractions(() => {
-      productService.find({ category, limit: CATEGORY_PRODUCTS_BATCH, skip: 0 })
+      productService.find({ category, limit: CATEGORY_PRODUCTS_BATCH, skip: 0, includeUnverified: true })
         .then((products: IProduct[] | any) => {
           const arr = Array.isArray(products) ? products : products?.data ?? products?.products ?? [];
           const seen = new Set<string>();
@@ -1213,7 +1231,9 @@ const InventoryManagement = () => {
       try {
         const totalInCat = getCategoryProductCount(cat) || 500;
         const limit = Math.min(2000, totalInCat + 50);
-        const params = q ? { category: cat, search: q, limit, skip: 0 } : { category: cat, limit, skip: 0 };
+        const params = q
+          ? { category: cat, search: q, limit, skip: 0, includeUnverified: true }
+          : { category: cat, limit, skip: 0, includeUnverified: true };
         const products: IProduct[] | any = await productService.find(params);
         const arr = Array.isArray(products) ? products : products?.data ?? products?.products ?? [];
         const seen = new Set<string>();
@@ -1261,8 +1281,9 @@ const InventoryManagement = () => {
     if (!cat || categoryProductsHasReachedEndRef.current || isLoadingMoreCategoryProducts) return;
     setIsLoadingMoreCategoryProducts(true);
     const skip = categoryProductsFetchedRef.current;
-    const params = q ? { category: cat, search: q, limit: CATEGORY_PRODUCTS_BATCH, skip }
-      : { category: cat, limit: CATEGORY_PRODUCTS_BATCH, skip };
+    const params = q
+      ? { category: cat, search: q, limit: CATEGORY_PRODUCTS_BATCH, skip, includeUnverified: true }
+      : { category: cat, limit: CATEGORY_PRODUCTS_BATCH, skip, includeUnverified: true };
     productService.find(params)
       .then((products: IProduct[] | any) => {
         const arr = Array.isArray(products) ? products : products?.data ?? products?.products ?? [];
@@ -1476,6 +1497,7 @@ const InventoryManagement = () => {
     minStock: '',
     maxStock: '',
     sku: '',
+    upc: '',
     barcode: '',
     variants: '',
     weight: '',
@@ -1567,7 +1589,7 @@ const InventoryManagement = () => {
         setIsLoading(false);
         return;
       }
-      if (!(formData.sku || '').trim()) {
+      if (!(formData.upc || '').trim()) {
         Alert.alert('Error', 'UPC is required');
         setIsLoading(false);
         return;
@@ -1607,7 +1629,8 @@ const InventoryManagement = () => {
           brand: formData.brand || undefined,
           price: formData.price ? parseFloat(String(formData.price)) : undefined,
           barcode: formData.barcode || undefined,
-          sku: formData.sku || undefined,
+          sku: (formData.sku || '').trim() || undefined,
+          upc: formData.upc.trim(),
           sizeOrVariant: formData.variants ? formData.variants.split(',').map((s: string) => s.trim()) : undefined,
           weight: formData.weight ? parseFloat(String(formData.weight)) : undefined,
           tags: formData.tags ? formData.tags.split(',').map((s: string) => s.trim()) : undefined,
@@ -1676,8 +1699,8 @@ const InventoryManagement = () => {
           brand: formData.brand || undefined,
           price: formData.price ? parseFloat(String(formData.price)) : 0,
           currency: 'INR',
-          sku: formData.sku || undefined,
-          upc: (formData.sku || formData.barcode || '').trim() || undefined,
+          sku: (formData.sku || '').trim() || undefined,
+          upc: formData.upc.trim(),
           barcode: formData.barcode || undefined,
           sizeOrVariant: formData.variants ? formData.variants.split(',').map((s: string) => s.trim()) : [],
           weight: formData.weight ? parseFloat(String(formData.weight)) : undefined,
@@ -1780,6 +1803,7 @@ const InventoryManagement = () => {
       minStock: product.thresholdLow?.toString() || '',
       maxStock: product.maxStock?.toString() || '',
       sku: product.sku || '',
+      upc: product.upc || '',
       barcode: product.barcode || '',
       variants: Array.isArray(product.variants) ? product.variants.join(', ') : (product.variants || ''),
       weight: product.weight?.toString() || '',
@@ -1917,6 +1941,7 @@ const InventoryManagement = () => {
       minStock: '',
       maxStock: '',
       sku: '',
+      upc: '',
       barcode: '',
       variants: '',
       weight: '',
@@ -3884,10 +3909,23 @@ const InventoryManagement = () => {
 
           <View style={styles.formRow}>
             <View style={styles.formHalf}>
-              <Text style={styles.inputLabel}>UPC *</Text>
+              <Text style={styles.inputLabel}>SKU (Optional)</Text>
               <TextInput
                 value={formData.sku}
                 onChangeText={(text) => updateField("sku", text)}
+                placeholder="Enter SKU (optional)"
+                style={styles.formInput}
+                placeholderTextColor="#9CA3AF"
+                blurOnSubmit={false}
+                returnKeyType="next"
+              />
+            </View>
+
+            <View style={styles.formHalf}>
+              <Text style={styles.inputLabel}>UPC *</Text>
+              <TextInput
+                value={formData.upc}
+                onChangeText={(text) => updateField("upc", text)}
                 placeholder="Scan or enter UPC"
                 style={styles.formInput}
                 placeholderTextColor="#9CA3AF"
@@ -3896,20 +3934,20 @@ const InventoryManagement = () => {
                 keyboardType="number-pad"
               />
             </View>
+          </View>
 
-            <View style={styles.formHalf}>
-              <Text style={styles.inputLabel}>Barcode/EAN</Text>
-              <TextInput
-                value={formData.barcode}
-                onChangeText={(text) => updateField("barcode", text)}
-                placeholder="Optional secondary barcode"
-                keyboardType="number-pad"
-                style={styles.formInput}
-                placeholderTextColor="#9CA3AF"
-                blurOnSubmit={false}
-                returnKeyType="next"
-              />
-            </View>
+          <View style={styles.formGroup}>
+            <Text style={styles.inputLabel}>Barcode/EAN</Text>
+            <TextInput
+              value={formData.barcode}
+              onChangeText={(text) => updateField("barcode", text)}
+              placeholder="Optional secondary barcode"
+              keyboardType="number-pad"
+              style={styles.formInput}
+              placeholderTextColor="#9CA3AF"
+              blurOnSubmit={false}
+              returnKeyType="next"
+            />
           </View>
 
           <View style={styles.formGroup}>

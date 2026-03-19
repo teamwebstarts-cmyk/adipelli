@@ -231,7 +231,7 @@ const SelfCartSystem = () => {
     setIsSearching(true);
     // Backend search: regex on name, brand, upc, sku, skuOrUPC, category (works for UPC/SKU/name)
     productService
-      .find({ search: q, limit: 300 })
+      .find({ search: q, limit: 300, includeUnverified: true })
       .then((products: any[]) => {
         if (searchQueryRef.current !== q) return;
         const results = products || [];
@@ -357,7 +357,7 @@ const SelfCartSystem = () => {
     
     isFetchingCountRef.current = true;
     try {
-      const countResult = await productService.count();
+      const countResult = await productService.count({ includeUnverified: true });
       if (countResult && typeof countResult.count === 'number') {
         setTotalProductsCount(countResult.count);
         console.log('[Cart] Total products count:', countResult.count);
@@ -402,7 +402,7 @@ const SelfCartSystem = () => {
         : 0;
       
       console.log('[Cart] Fetching products...', { limit, skip, loadMore, refCount: loadedProductsCountRef.current, stateLength: allProducts.length });
-      const products = await productService.find({ limit, skip });
+      const products = await productService.find({ limit, skip, includeUnverified: true });
       
       if (!products || products.length === 0) {
         console.log('[Cart] No products found', { loadMore, isRefresh });
@@ -554,13 +554,17 @@ const SelfCartSystem = () => {
 
   // Use searchResults when user has searched (backend), else filter allProducts (client-side with brand)
   const availableProducts = useMemo(() => {
-    const source = searchResults !== null ? searchResults : allProducts;
+    // Show the full catalog when search input is empty or too short.
+    // (Backend search runs only when `q.length >= 2`, so shorter queries should not hide products.)
+    const searchText = searchQuery.trim();
+    const useBackendResults = searchText.length >= 2 && searchResults !== null;
+    const source = useBackendResults ? searchResults : allProducts;
     if (source.length === 0) return [];
 
-    const q = searchQuery.toLowerCase().trim();
+    const q = searchText.length >= 2 ? searchText.toLowerCase() : '';
     const filtered = source.filter((item: any) => {
       // When searchResults from backend: already filtered by search, only apply category/status
-      if (searchResults !== null) {
+      if (useBackendResults) {
         const matchesCategory = selectedCategory === 'All' || item.category === selectedCategory;
         const matchesStatus = selectedStatus === 'All' ||
           (selectedStatus === 'In Stock' && item.status === 'in_stock') ||
@@ -592,9 +596,9 @@ const SelfCartSystem = () => {
   React.useEffect(() => {
     if (!authLoading && user?._id && store?._id) {
       const cached = prefetchCache.getCartProducts(store._id, user._id);
-      const hasCache = cached && cached.products.length > 0;
+      const hasCache = Boolean(cached?.products?.length);
 
-      if (hasCache) {
+      if (cached && cached.products && cached.products.length > 0) {
         // Show cached data instantly - no loading spinner (same as Inventory)
         setAllProducts(cached.products);
         setTotalProductsCount(cached.totalCount);

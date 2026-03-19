@@ -84,7 +84,6 @@ export const ProductForm: React.FC<ProductFormProps> = ({
         // Description is optional now
         if (!category) newErrors.category = 'Category is required';
         if (!brand.trim()) newErrors.brand = 'Brand is required';
-        if (!sku.trim()) newErrors.sku = 'SKU is required';
         if (!upc.trim()) newErrors.upc = 'UPC is required';
         // Images are now optional
 
@@ -237,7 +236,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                             {errors.category && <p className={styles.errorMessage} style={{ color: 'red', fontSize: '12px', marginTop: '4px' }}>{errors.category}</p>}
                         </div>
                         <Input
-                            label="SKU *"
+                            label="SKU (Optional)"
                             placeholder="e.g. SKU-12345"
                             value={sku}
                             onChange={(e) => {

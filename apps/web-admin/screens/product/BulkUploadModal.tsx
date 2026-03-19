@@ -141,8 +141,7 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ onClose, onSuc
                 // Description is now optional
                 // if (!description) validationErrors.push({ row: rowNum, reason: "Missing Description" });
 
-                // SKU is required
-                if (!sku) validationErrors.push({ row: rowNum, reason: "Missing SKU" });
+                // SKU is optional
 
 
                 if (!category) {
@@ -152,13 +151,13 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ onClose, onSuc
                 }
 
                 const hasUpc = upc != null && String(upc).trim() !== '';
-                if (name && brand && sku && hasUpc && category && categoryNames.has(category.toString().trim().toLowerCase())) {
+                if (name && brand && hasUpc && category && categoryNames.has(category.toString().trim().toLowerCase())) {
                     validRows.push({
                         name,
                         category: category.toString().trim(), // Normalize category to trimmed version
                         brand,
                         description: description || '',
-                        sku: sku,
+                        sku: sku || undefined,
                         upc: String(upc).trim(),
                     });
                 }
@@ -266,7 +265,6 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ onClose, onSuc
                                 <ul style={{ margin: 0, paddingLeft: '16px', color: '#065f46' }}>
                                     <li>Name</li>
                                     <li>Brand</li>
-                                    <li>SKU</li>
                                     <li>UPC</li>
                                     <li>Category</li>
                                 </ul>

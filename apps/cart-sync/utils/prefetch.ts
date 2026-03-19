@@ -74,8 +74,8 @@ export async function runPrefetch(storeId: string, userId: string): Promise<void
   try {
     const [cartRes, productsRes, countRes, inventoryRes] = await Promise.all([
       cartService.getByStoreAndOwner(storeId, userId).catch(() => undefined),
-      productService.find({ limit: 200, skip: 0 }).catch(() => []),
-      productService.count?.().catch(() => ({ count: 0 })),
+      productService.find({ limit: 200, skip: 0, includeUnverified: true }).catch(() => []),
+      productService.count?.({ includeUnverified: true }).catch(() => ({ count: 0 })),
       inventoryService.getByStore(storeId, { limit: 30, skip: 0 }).catch(() => undefined),
     ]);
 

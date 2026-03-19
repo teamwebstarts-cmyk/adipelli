@@ -411,8 +411,10 @@ export const ProductStockHistoryChart: React.FC<ProductStockHistoryChartProps> =
                 value={iosPickerTempDate}
                 mode="date"
                 display="spinner"
+                themeVariant="light"
+                textColor="#111827"
                 onChange={onPickerChange}
-                style={{ width: '100%' }}
+                style={{ width: '100%', height: 216, backgroundColor: '#FFFFFF' }}
               />
               <TouchableOpacity style={styles.pickerConfirmBtn} onPress={confirmIosPicker}>
                 <Text style={styles.pickerConfirmText}>Confirm</Text>

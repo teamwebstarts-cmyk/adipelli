@@ -307,8 +307,10 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
                 value={iosPickerTempDate}
                 mode="date"
                 display="spinner"
+                themeVariant="light"
+                textColor="#111827"
                 onChange={onChartPickerChange}
-                style={{ width: '100%' }}
+                style={{ width: '100%', height: 216, backgroundColor: '#FFFFFF' }}
               />
               <TouchableOpacity style={styles.pickerConfirmBtn} onPress={confirmIosChartPicker}>
                 <Text style={styles.pickerConfirmText}>Confirm</Text>

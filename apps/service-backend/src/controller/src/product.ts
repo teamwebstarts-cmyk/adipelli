@@ -51,6 +51,18 @@ const signProductImages = async (product: any) => {
   return p;
 };
 
+const parseBooleanQuery = (value: unknown): boolean | undefined => {
+  if (value === undefined || value === null) return undefined;
+  if (Array.isArray(value)) return parseBooleanQuery(value[0]);
+  if (typeof value === "boolean") return value;
+  if (typeof value !== "string") return undefined;
+
+  const normalized = value.trim().toLowerCase();
+  if (normalized === "true") return true;
+  if (normalized === "false") return false;
+  return undefined;
+};
+
 const add = async (req: Request) => {
   const {
     productId,
@@ -93,11 +105,13 @@ const add = async (req: Request) => {
 
   // Products require admin approval unless created by admin
   const user = (req as any).user;
-  const isAdmin = user && (user.role === UserRole.ADMIN || user.role === UserRole.OWNER || user.role === UserRole.STORE_MANAGER);
-  const isVerified = isAdmin ? true : false; // Auto-approve only for admins/owner/store manager, others need approval
+  const isAdmin = user && user.role === UserRole.ADMIN;
+  const isVerified = Boolean(isAdmin); // Auto-approve only for admins; others need approval
 
   // Set tag: "new" for admin-created products, "old" for others (will be set to "new" on approval)
-  const productTag: "new" | "old" = isAdmin ? "new" : "old";
+  const productTag: "new" | "old" = isVerified ? "new" : "old";
+  // Prefer explicit `createdBy`, but fall back to the authenticated user (enables pending/approved notifications).
+  const creatorId = createdBy || user?._id;
 
   const newProduct: Partial<IProduct> = {
     productId,
@@ -122,7 +136,7 @@ const add = async (req: Request) => {
     meta: {
       createdAt: new Date(),
       updatedAt: new Date(),
-      createdBy: createdBy || undefined,
+      createdBy: creatorId || undefined,
     },
   };
 
@@ -139,11 +153,11 @@ const add = async (req: Request) => {
     const savedProduct = await productInstance.save();
 
     // Send pending approval notification if product requires approval
-    if (!isVerified && createdBy) {
+    if (!isVerified && creatorId) {
       const User = (req as any).models.user;
       const Notification = (req as any).models.notification;
       try {
-        const creator = await User.findById(createdBy);
+        const creator = await User.findById(creatorId);
         if (creator) {
           await sendProductPendingApprovalNotification(
             Notification,
@@ -170,9 +184,12 @@ const find = async (req: Request) => {
   const Product = (req as any).models.product;
   const { productId, name, category, brand, isCoreCatalog, minPrice, maxPrice, search, includeUnverified, tag, limit, skip } = req.query;
 
-  // Check if user is admin / owner / store manager (store manager same as owner)
+  // Check if user can view unverified products (e.g. Inventory quick add for owners/managers)
   const user = (req as any).user;
-  const isAdmin = user && (user.role === UserRole.ADMIN || user.role === UserRole.OWNER || user.role === UserRole.STORE_MANAGER);
+  const isAdmin = user && user.role === UserRole.ADMIN;
+  const canViewUnverified = Boolean(
+    isAdmin || (user && (user.role === UserRole.OWNER || user.role === UserRole.STORE_MANAGER))
+  );
 
   // Build filter object
   const filter: any = {};
@@ -206,16 +223,21 @@ const find = async (req: Request) => {
   }
 
   // Filter by verification status
-  // Non-admin users only see verified products
-  // Admins can see all products unless explicitly filtered
-  if (includeUnverified === "false") {
+  // Default: non-admin users only see verified products.
+  // If includeUnverified is explicitly requested, allow returning unverified products too.
+  const includeUnverifiedBool = parseBooleanQuery(includeUnverified);
+  const includeUnverifiedRequested = includeUnverifiedBool === true;
+  if (includeUnverifiedBool === false) {
     // Explicitly request only verified products
     filter.isVerified = true;
-  } else if (!isAdmin) {
-    // Non-admin users only see verified products
+  } else if (!includeUnverifiedRequested) {
+    // Default: only show verified products
+    filter.isVerified = true;
+  } else if (!canViewUnverified) {
+    // includeUnverified=true requested but role is not allowed
     filter.isVerified = true;
   }
-  // Admins see all products by default (unless includeUnverified is explicitly set to false)
+  // Admins can see all products by default
 
   // Build query with pagination - use _id as secondary sort for stable pagination (avoids duplicates when createdAt is same/null)
   let query = Product.find(filter).sort({ 'meta.createdAt': -1, '_id': -1 });
@@ -356,8 +378,8 @@ const verify = async (req: Request) => {
   const Product = (req as any).models.product;
   const user = (req as any).user;
 
-  // Check if user is admin / owner / store manager (store manager same as owner)
-  if (!user || (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER && user.role !== UserRole.STORE_MANAGER)) {
+  // Only admins can verify products
+  if (!user || user.role !== UserRole.ADMIN) {
     throw new Exception("Only admins can verify products", Exception.Type.AuthFailed);
   }
 
@@ -403,9 +425,10 @@ const findPending = async (req: Request) => {
   const user = (req as any).user;
   const search = (req.query.search as string)?.trim();
 
-  // Check if user is admin / owner / store manager (store manager same as owner)
+  // Pending products can be viewed by admins/owners/store-managers,
+  // but ONLY admins can approve them (see /:id/verify).
   if (!user || (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER && user.role !== UserRole.STORE_MANAGER)) {
-    throw new Exception("Only admins can view pending products", Exception.Type.AuthFailed);
+    throw new Exception("Only admins, owners, and store managers can view pending products", Exception.Type.AuthFailed);
   }
 
   const filter: any = { isVerified: false };
@@ -432,8 +455,8 @@ const bulkUpdateStatus = async (req: Request) => {
   const Product = (req as any).models.product;
   const user = (req as any).user;
 
-  // Check if user is admin / owner / store manager (store manager same as owner)
-  if (!user || (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER && user.role !== UserRole.STORE_MANAGER)) {
+  // Only admins can update product status
+  if (!user || user.role !== UserRole.ADMIN) {
     throw new Exception("Only admins can update product status", Exception.Type.AuthFailed);
   }
 
@@ -469,6 +492,7 @@ const bulkAdd = async (req: Request) => {
   const productsData = req.body;
   const Product = (req as any).models.product;
   const user = (req as any).user;
+  const autoVerify = Boolean(user && user.role === UserRole.ADMIN);
 
   if (!Array.isArray(productsData) || productsData.length === 0) {
     throw new Exception("Request body must be a non-empty array of products", Exception.Type.InvalidParam);
@@ -494,8 +518,8 @@ const bulkAdd = async (req: Request) => {
       upc: upcVal,
       currency: p.currency || "INR",
       images: [], // Images are excluded from bulk upload
-      isVerified: user && (user.role === UserRole.ADMIN || user.role === UserRole.OWNER || user.role === UserRole.STORE_MANAGER) ? true : false, // Auto-verify for admins/owner/store manager
-      tag: user && (user.role === UserRole.ADMIN || user.role === UserRole.OWNER || user.role === UserRole.STORE_MANAGER) ? "new" : "old",
+        isVerified: autoVerify, // Auto-verify only for admins
+        tag: autoVerify ? "new" : "old",
       meta: {
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -518,9 +542,12 @@ const count = async (req: Request) => {
   const Product = (req as any).models.product;
   const { productId, name, category, brand, isCoreCatalog, minPrice, maxPrice, search, includeUnverified, tag } = req.query;
 
-  // Check if user is admin / owner / store manager (store manager same as owner)
+  // Check if user can view unverified products
   const user = (req as any).user;
-  const isAdmin = user && (user.role === UserRole.ADMIN || user.role === UserRole.OWNER || user.role === UserRole.STORE_MANAGER);
+  const isAdmin = user && user.role === UserRole.ADMIN;
+  const canViewUnverified = Boolean(
+    isAdmin || (user && (user.role === UserRole.OWNER || user.role === UserRole.STORE_MANAGER))
+  );
 
   // Build filter object (same as find)
   const filter: any = {};
@@ -553,9 +580,13 @@ const count = async (req: Request) => {
   }
 
   // Filter by verification status
-  if (includeUnverified === "false") {
+  const includeUnverifiedBool = parseBooleanQuery(includeUnverified);
+  const includeUnverifiedRequested = includeUnverifiedBool === true;
+  if (includeUnverifiedBool === false) {
     filter.isVerified = true;
-  } else if (!isAdmin) {
+  } else if (!includeUnverifiedRequested) {
+    filter.isVerified = true;
+  } else if (!canViewUnverified) {
     filter.isVerified = true;
   }
 
@@ -567,9 +598,12 @@ const count = async (req: Request) => {
 const getCategoryCounts = async (req: Request) => {
   const Product = (req as any).models.product;
   const user = (req as any).user;
-  const isAdmin = user && (user.role === UserRole.ADMIN || user.role === UserRole.OWNER || user.role === UserRole.STORE_MANAGER);
+  const isAdmin = user && user.role === UserRole.ADMIN;
+  const canViewUnverified = Boolean(
+    isAdmin || (user && (user.role === UserRole.OWNER || user.role === UserRole.STORE_MANAGER))
+  );
   const match: any = {};
-  if (!isAdmin) match.isVerified = true;
+  if (!canViewUnverified) match.isVerified = true;
   const pipeline: any[] = [];
   if (Object.keys(match).length) pipeline.push({ $match: match });
   pipeline.push(

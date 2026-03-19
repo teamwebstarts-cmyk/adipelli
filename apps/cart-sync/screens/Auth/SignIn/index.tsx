@@ -32,6 +32,7 @@ import SessionConflictDialog, { SessionConflictInfo } from "../../../components/
 import { useSession } from "../../../contexts/SessionContext";
 import Toast, { ToastType } from "../../../components/Toast";
 import CustomAlert from "../../../components/CustomAlert";
+import { ensureLocationEnabledAndPermissions } from "../../../utils/ensureLocationPermission";
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -214,6 +215,10 @@ const SignIn = () => {
       await session.start(authToken, forceLogin);
       // Update SessionContext immediately without an extra server round-trip
       setLoggedInFromLogin();
+
+      // Ensure we can auto-detect user location for nearby flows.
+      // OSes require the user to enable location services/permission; we guide them.
+      void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => {});
       
       const hasLoggedInKey = `user_${user._id}_has_logged_in`;
       const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));
@@ -313,6 +318,9 @@ const SignIn = () => {
       await session.start(authToken, true);
       setLoggedInFromLogin();
 
+      // Ensure we can auto-detect user location for nearby flows.
+      void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => {});
+
       const hasLoggedInKey = `user_${user._id}_has_logged_in`;
       const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));
 
@@ -366,6 +374,9 @@ const SignIn = () => {
           
           await session.start(authResponse.authToken, true);
           setLoggedInFromLogin();
+
+          // Ensure we can auto-detect user location for nearby flows.
+          void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => {});
 
           setShowSessionConflict(false);
           setPendingAuthToken(null);

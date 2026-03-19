@@ -27,6 +27,7 @@ import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
 import { authService, session, pushNotificationService } from "../../../services";
 import { AuthType, UserRole } from "@adipeli/shared-types/src/user";
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ensureLocationEnabledAndPermissions } from "../../../utils/ensureLocationPermission";
 
 const { width, height } = Dimensions.get('window');
 
@@ -223,6 +224,9 @@ const SignIn = () => {
       } else {
         await session.start(authToken);
       }
+
+      // Prompt for location permission/services on successful login.
+      void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => {});
       if (user?._id) {
         pushNotificationService.registerPushToken(user._id).catch((err) =>
           console.warn("[SignIn] Push token registration failed:", err)
@@ -278,6 +282,9 @@ const SignIn = () => {
                 throw new Error('Auth token not available to force login');
               }
               await session.start(authToken, true);
+
+              // Prompt for location permission/services on forced login.
+              void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => {});
               if (user?._id) {
                 pushNotificationService.registerPushToken(user._id).catch((err) =>
                   console.warn("[SignIn] Push token registration failed:", err)

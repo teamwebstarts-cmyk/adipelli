@@ -28,6 +28,7 @@ import { authenticateWithGoogle } from "../../../utils/googleAuth";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Toast, { ToastType } from "../../../components/Toast";
 import { useSession } from "../../../contexts/SessionContext";
+import { ensureLocationEnabledAndPermissions } from "../../../utils/ensureLocationPermission";
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 type SignUpRouteProp = RouteProp<RootStackParamList, "sign-up">;
@@ -340,6 +341,7 @@ const SignUp = () => {
           await session.start(authResponse.authToken);
           // Immediately mark session as logged-in so AuthContext can load user/store
           setLoggedInFromLogin();
+          void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => {});
           if (authResponse.user?._id) {
             pushNotificationService.registerPushToken(authResponse.user._id).catch((err) =>
               console.warn("[SignUp] Push token registration failed:", err)
@@ -429,6 +431,7 @@ const SignUp = () => {
           await session.start(authToken, true);
           // Immediately mark session as logged-in so AuthContext can load user/store
           setLoggedInFromLogin();
+          void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => {});
           
           const hasLoggedInKey = `user_${user._id}_has_logged_in`;
           const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));

@@ -25,6 +25,7 @@ import { UserRole, AuthType } from "@adipeli/shared-types/src/user";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Toast, { ToastType } from "../../../components/Toast";
 import FindLogo from "../../../components/FindLogo";
+import { ensureLocationEnabledAndPermissions } from "../../../utils/ensureLocationPermission";
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -376,6 +377,9 @@ const SignUp = () => {
 
         if (authResponse.authToken) {
           await session.start(authResponse.authToken);
+
+          // Prompt for location permission/services on successful login after sign-up.
+          void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => {});
           if (authResponse.user?._id) {
             pushNotificationService.registerPushToken(authResponse.user._id).catch((err) =>
               console.warn("[SignUp] Push token registration failed:", err)

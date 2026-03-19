@@ -20,6 +20,7 @@ const X_LABEL_MIN_WIDTH = 44;
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CHART_WIDTH = SCREEN_WIDTH - 40;
 const CHART_HEIGHT = 200;
+const SVG_HEIGHT = CHART_HEIGHT + 24; // extra space for x-axis labels inside the SVG
 const PAD_LEFT = 38;
 const PAD_RIGHT = 12;
 const PAD_TOP = 16;
@@ -109,7 +110,6 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
 
   // Dynamic chart dimensions based on actual container width
   const chartWidth = containerWidth > 0 ? containerWidth : CHART_WIDTH;
-  const plotW = chartWidth - PAD_LEFT - PAD_RIGHT;
 
   const handleSetPeriod = (p: Period) => {
     setPeriod(p);
@@ -225,6 +225,11 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
   const maxCount = useMemo(() => Math.max(1, ...data.map((d) => d.count)), [data]);
   const yTicks = useMemo(() => getNiceTicks(maxCount, Y_TICKS), [maxCount]);
   const maxTick = yTicks[yTicks.length - 1];
+
+  const minChartWidthForPoints =
+    data.length <= 1 ? chartWidth : PAD_LEFT + (data.length - 1) * X_LABEL_MIN_WIDTH + PAD_RIGHT;
+  const effectiveChartWidth = Math.max(chartWidth, minChartWidthForPoints);
+  const plotW = effectiveChartWidth - PAD_LEFT - PAD_RIGHT;
 
   const scaleY = (c: number) => PAD_TOP + PLOT_H - (c / maxTick) * PLOT_H;
   const scaleX = (i: number) => PAD_LEFT + (i / Math.max(1, data.length - 1)) * plotW;
@@ -413,7 +418,13 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
 
           {/* Chart */}
           <View style={styles.chartContainer}>
-            <Svg width={chartWidth} height={CHART_HEIGHT}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ alignSelf: 'stretch' }}
+              contentContainerStyle={{ width: effectiveChartWidth }}
+            >
+              <Svg width={effectiveChartWidth} height={SVG_HEIGHT}>
               <Defs>
                 <LinearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
                   <Stop offset="0" stopColor="#166534" stopOpacity="0.15" />
@@ -482,27 +493,21 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
                   </G>
                 );
               })}
-            </Svg>
-
-            {/* X-axis labels */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={[styles.xLabelsScroll, { maxWidth: chartWidth }]}
-              contentContainerStyle={[
-                styles.xLabelsScrollContent,
-                { width: Math.max(chartWidth, PAD_LEFT + data.length * X_LABEL_MIN_WIDTH + PAD_RIGHT) },
-              ]}
-            >
+              {/* X-axis labels (aligned to points) */}
               {data.map((d, i) => (
-                <Text
-                  key={`${d.date}-${i}`}
-                  style={[styles.xLabel, { width: X_LABEL_MIN_WIDTH }]}
-                  numberOfLines={1}
+                <SvgText
+                  key={`xlabel-${d.date}-${i}`}
+                  x={points[i].x}
+                  y={CHART_HEIGHT + 14}
+                  fontSize={10}
+                  fill="#9CA3AF"
+                  textAnchor="middle"
+                  fontWeight="500"
                 >
                   {d.label}
-                </Text>
+                </SvgText>
               ))}
+              </Svg>
             </ScrollView>
           </View>
         </>

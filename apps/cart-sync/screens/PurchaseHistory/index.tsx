@@ -228,14 +228,14 @@ export default function PurchaseHistory() {
     const time = formatTime(purchase.createdAt);
     const status = purchase.status ? purchase.status.charAt(0).toUpperCase() + purchase.status.slice(1) : 'N/A';
     const payment = purchase.payment ? String(purchase.payment).toUpperCase() : 'N/A';
-    const items = (purchase.items || []).map(
-      (item: any) =>
-        `<tr>
-          <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${escapeHtml(item.snapshot?.name || 'Product')}</td>
-          <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${item.qty ?? 0}</td>
-          <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${item.snapshot?.sku ? escapeHtml(item.snapshot.sku ?? '') : '-'}</td>
-        </tr>`
-    ).join('');
+    const items = (purchase.items || []).map((item: any) => {
+      const upcValue = item.snapshot?.upc || item.productId?.upc || '';
+      return `<tr>
+        <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${escapeHtml(item.snapshot?.name || 'Product')}</td>
+        <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${item.qty ?? 0}</td>
+        <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${upcValue ? escapeHtml(upcValue) : '-'}</td>
+      </tr>`;
+    }).join('');
     return `
   <div style="font-family:sans-serif;padding:20px;color:#1f2937;">
   <h1 style="color:#166534;margin-bottom:4px;">Purchase Receipt</h1>
@@ -1217,6 +1217,7 @@ export default function PurchaseHistory() {
                 <ScrollView style={styles.productsList} showsVerticalScrollIndicator={false}>
                   {selectedPurchase.items?.map((item: any, index: number) => {
                     const imageUrl = item.snapshot?.images && Array.isArray(item.snapshot.images) && item.snapshot.images.length > 0 ? item.snapshot.images[0] : null;
+                    const upcValue = item.snapshot?.upc || item.productId?.upc || '';
                     return (
                     <View key={index} style={styles.productItem}>
                       <View style={styles.productIconContainer}>
@@ -1238,6 +1239,9 @@ export default function PurchaseHistory() {
                         {item.snapshot?.sku && (
                           <Text style={styles.productSku}>SKU: {item.snapshot.sku}</Text>
                         )}
+                      {upcValue && (
+                        <Text style={styles.productSku}>UPC: {upcValue}</Text>
+                      )}
                       </View>
                       {/* <View style={styles.productPriceContainer}>
                         <Text style={styles.productPrice}>{formatCurrency(item.totalPrice)}</Text>

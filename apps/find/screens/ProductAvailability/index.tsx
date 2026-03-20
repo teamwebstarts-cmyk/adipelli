@@ -320,7 +320,10 @@ export default function ProductAvailabilityScreen() {
                                             if (store.stationId) {
                                                 navigation.navigate("product-details", {
                                                     productId: productId,
-                                                    stationId: store.stationId
+                                                    stationId: store.stationId,
+                                                    stockCount: Number(store.quantity ?? 0),
+                                                    thresholdLow: Number(store.thresholdLow ?? 5),
+                                                    stockStatus: store.status,
                                                 });
                                             }
                                         }}

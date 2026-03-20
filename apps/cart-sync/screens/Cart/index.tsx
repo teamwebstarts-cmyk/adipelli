@@ -1757,6 +1757,7 @@ const SelfCartSystem = () => {
           name: item.name,
           price: item.price,
           sku: item.sku || '',
+          upc: (item as any).upc || '',
           images: item.images && Array.isArray(item.images) ? item.images : undefined,
         },
         qty: item.takenQuantity,

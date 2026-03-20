@@ -42,11 +42,16 @@ const add = async (req: Request) => {
       throw new Exception(`Product ${item.productId} not found`, Exception.Type.NotFound);
     }
 
-    const snapshot = item.snapshot || {
-      name: product.name,
-      price: product.price,
-      sku: product.sku,
-      images: product.images && Array.isArray(product.images) ? product.images : undefined,
+    // Persist a complete snapshot for receipt rendering.
+    // Even if client sends a partial snapshot, we always ensure UPC comes from the product.
+    const snapshot = {
+      name: item.snapshot?.name ?? product.name,
+      price: item.snapshot?.price ?? product.price,
+      sku: item.snapshot?.sku ?? product.sku,
+      images:
+        item.snapshot?.images ??
+        (product.images && Array.isArray(product.images) ? product.images : undefined),
+      upc: item.snapshot?.upc ?? product.upc,
     };
 
     const unitPrice = item.unitPrice !== undefined ? item.unitPrice : product.price;
@@ -112,7 +117,7 @@ const find = async (req: Request) => {
     .populate('ownerId', 'name email phone')
     .populate('storeId', 'name ownerId verified')
     .populate('warehouseId', 'name location')
-    .populate('items.productId', 'name productId price')
+    .populate('items.productId', 'name productId price upc sku')
     .sort({ createdAt: -1 });
 
   return purchases;
@@ -125,7 +130,7 @@ const get = async (req: Request) => {
     .populate('ownerId', 'name email phone')
     .populate('storeId', 'name ownerId verified')
     .populate('warehouseId', 'name location')
-    .populate('items.productId', 'name productId price');
+    .populate('items.productId', 'name productId price upc sku');
 
   if (!purchase) {
     throw new Exception("Purchase not found", Exception.Type.NotFound);
@@ -209,11 +214,16 @@ const updateItems = async (req: Request) => {
       throw new Exception(`Product ${item.productId} not found`, Exception.Type.NotFound);
     }
 
-    const snapshot = item.snapshot || {
-      name: product.name,
-      price: product.price,
-      sku: product.sku,
-      images: product.images && Array.isArray(product.images) ? product.images : undefined,
+    // Persist a complete snapshot for receipt rendering.
+    // Even if client sends a partial snapshot, we always ensure UPC comes from the product.
+    const snapshot = {
+      name: item.snapshot?.name ?? product.name,
+      price: item.snapshot?.price ?? product.price,
+      sku: item.snapshot?.sku ?? product.sku,
+      images:
+        item.snapshot?.images ??
+        (product.images && Array.isArray(product.images) ? product.images : undefined),
+      upc: item.snapshot?.upc ?? product.upc,
     };
 
     const unitPrice = item.unitPrice !== undefined ? item.unitPrice : product.price;

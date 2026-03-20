@@ -25,6 +25,7 @@ import { UserRole, AuthType } from "@adipeli/shared-types/src/user";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Toast, { ToastType } from "../../../components/Toast";
 import FindLogo from "../../../components/FindLogo";
+import CountryCodePicker, { CountryCode, COUNTRY_CODES } from "../../../components/CountryCodePicker";
 import { ensureLocationEnabledAndPermissions } from "../../../utils/ensureLocationPermission";
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
@@ -68,12 +69,13 @@ const StaticDecoration = () => {
 // }
 
 const SignUp = () => {
-  const [emailOrPhone, setEmailOrPhone] = useState("");
+  const [selectedCountry, setSelectedCountry] = useState<CountryCode>(COUNTRY_CODES[0]); // India default
+  const [phoneNumber, setPhoneNumber] = useState("");
   const [password, setPassword] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [emailOrPhoneFocused, setEmailOrPhoneFocused] = useState(false);
+  const [phoneFocused, setPhoneFocused] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
   const [firstNameFocused, setFirstNameFocused] = useState(false);
   const [lastNameFocused, setLastNameFocused] = useState(false);
@@ -262,13 +264,12 @@ const SignUp = () => {
 
   const handleRegisterInitiate = async () => {
     try {
-      if (!firstName || !lastName || !emailOrPhone || !password) {
+      if (!firstName || !lastName || !phoneNumber || !password) {
         showFeedback('error', "Please fill in all fields");
         return;
       }
 
-      const trimmed = emailOrPhone.trim();
-      const digits = trimmed.replace(/\D/g, '');
+      const digits = phoneNumber.replace(/\D/g, '');
       if (digits.length < 10) {
         showFeedback('error', "Please enter a valid mobile number (at least 10 digits)");
         return;
@@ -279,20 +280,13 @@ const SignUp = () => {
         return;
       }
 
+      const fullPhone = `${selectedCountry.dialCode}${digits}`;
       setIsLoading(true);
-      // const isEmailInput = isEmail(trimmed);
-      // setContactType(isEmailInput ? 'email' : 'phone');
-      // setContactValue(isEmailInput ? trimmed.toLowerCase() : trimmed);
       setContactType('phone');
-      setContactValue(trimmed);
+      setContactValue(fullPhone);
 
-      // if (isEmailInput) {
-      //   await userService.sendVerificationCode(trimmed.toLowerCase());
-      //   showFeedback('success', `Verification code sent to ${trimmed}`);
-      // } else {
-      await userService.sendPhoneVerificationCode(trimmed);
+      await userService.sendPhoneVerificationCode(fullPhone);
       showFeedback('success', 'Verification code sent to your mobile number');
-      // }
       setStep('otp');
     } catch (err: any) {
       const errorMsg = getErrorMessage(err);
@@ -541,26 +535,25 @@ const SignUp = () => {
                   </View>
 
                   <View
-                    style={[styles.inputWrapper, emailOrPhoneFocused && styles.inputFocused]}
+                    style={[styles.inputWrapper, phoneFocused && styles.inputFocused]}
                   >
-                    <View style={styles.inputIconContainer}>
-                      <Ionicons
-                        name="mail-outline"
-                        size={20}
-                        color={emailOrPhoneFocused ? "#166534" : "#94a3b8"}
+                    <View style={styles.phoneInputRow}>
+                      <CountryCodePicker
+                        selectedCountry={selectedCountry}
+                        onSelect={setSelectedCountry}
+                      />
+                      <TextInput
+                        style={styles.input}
+                        placeholder="Mobile number"
+                        placeholderTextColor="#94a3b8"
+                        value={phoneNumber}
+                        onChangeText={setPhoneNumber}
+                        onFocus={() => setPhoneFocused(true)}
+                        onBlur={() => setPhoneFocused(false)}
+                        keyboardType="phone-pad"
+                        autoCapitalize="none"
                       />
                     </View>
-                    <TextInput
-                      style={styles.input}
-                      placeholder="Email or mobile number"
-                      placeholderTextColor="#94a3b8"
-                      value={emailOrPhone}
-                      onChangeText={setEmailOrPhone}
-                      onFocus={() => setEmailOrPhoneFocused(true)}
-                      onBlur={() => setEmailOrPhoneFocused(false)}
-                      keyboardType="email-address"
-                      autoCapitalize="none"
-                    />
                   </View>
 
                   <View

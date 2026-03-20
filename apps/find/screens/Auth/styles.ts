@@ -151,6 +151,11 @@ export const styles = StyleSheet.create({
     borderRadius: 12,
     marginRight: 4,
   },
+  phoneInputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+  },
   input: {
     flex: 1,
     fontSize: 16,

@@ -333,6 +333,7 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
+    paddingBottom: '35%',
   },
   changeContactModalCard: {
     backgroundColor: '#FFFFFF',
@@ -417,6 +418,32 @@ export const styles = StyleSheet.create({
   changeContactTypeBtnActive: {
     backgroundColor: '#DCFCE7',
     borderColor: '#166534',
+  },
+  changeContactPhoneRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 20,
+    borderWidth: 2,
+    borderColor: '#E2E8F0',
+    borderRadius: 14,
+    backgroundColor: '#F8FAFC',
+    overflow: 'hidden',
+    minHeight: 54,
+  },
+  changeContactPhoneDivider: {
+    width: 1,
+    height: 28,
+    backgroundColor: '#E2E8F0',
+  },
+  changeContactPhoneInput: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '500',
+    color: '#1E293B',
+    paddingHorizontal: 14,
+    paddingVertical: 0,
+    height: '100%',
+    backgroundColor: 'transparent',
   },
   changeContactTypeBtnText: {
     fontSize: 15,

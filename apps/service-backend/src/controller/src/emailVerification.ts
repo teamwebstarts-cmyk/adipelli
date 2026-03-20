@@ -102,6 +102,36 @@ Adipelli Team`;
   };
 };
 
+/** Send OTP to the authenticated user's phone (e.g. for account deletion). For phone-only users. */
+const sendPhoneVerificationCodeForDeletion = async (req: Request) => {
+  const user = (req as any).user;
+  if (!user?.phone) {
+    throw new Exception("You must have a phone number to request a verification code.", Exception.Type.AuthFailed);
+  }
+
+  const normalizedPhone = normalizePhone(String(user.phone).trim());
+  if (!normalizedPhone || normalizedPhone.length < 10) {
+    throw new Exception("Invalid phone number on account.", Exception.Type.InvalidParam);
+  }
+
+  const otp = await otpManager.generateOTPForPhone(normalizedPhone);
+  const message = `Your verification code for account deletion is: ${otp}. Valid for 5 minutes.`;
+  try {
+    await sendSms(normalizedPhone, message);
+  } catch (error: any) {
+    throw new Exception(
+      `Failed to send verification SMS: ${error.message}`,
+      Exception.Type.InternalError
+    );
+  }
+
+  return {
+    message: "Verification code sent to your mobile number",
+    phone: normalizedPhone,
+    expiresIn: 5,
+  };
+};
+
 // Verify OTP and mark email as verified
 const verifyEmail = async (req: Request) => {
   const { email, otp } = req.body;
@@ -190,5 +220,5 @@ router.post("/verify-email", json(verifyEmail));
 router.post("/send-phone-verification-code", json(sendPhoneVerificationCode));
 router.post("/verify-phone", json(verifyPhone));
 
-export { router, sendVerificationCode, sendVerificationCodeForDeletion, verifyEmail, sendPhoneVerificationCode, verifyPhone };
+export { router, sendVerificationCode, sendVerificationCodeForDeletion, sendPhoneVerificationCodeForDeletion, verifyEmail, sendPhoneVerificationCode, verifyPhone };
 

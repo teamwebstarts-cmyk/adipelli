@@ -506,7 +506,13 @@ const FavoritesScreen: React.FC = () => {
             </View>
             <TouchableOpacity
                 style={styles.seeAllButton}
-                onPress={() => (navigation as any).navigate("map-location", { mode: "stores" })}
+                onPress={() => {
+                const loc = location || locationService.getCurrentLocation();
+                (navigation as any).navigate("map-location", {
+                  mode: "stores",
+                  ...(loc && { latitude: loc.lat, longitude: loc.lng }),
+                });
+              }}
                 activeOpacity={0.8}
             >
                 <Text style={styles.seeAllText}>View on Map</Text>

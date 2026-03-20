@@ -38,6 +38,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { styles } from "./styles";
 import { session, pushNotificationService, userService } from '../../services';
 import CustomAlert from '../../components/CustomAlert';
+import CountryCodePicker, { CountryCode, COUNTRY_CODES } from '../../components/CountryCodePicker';
 import { IUser } from '@adipeli/shared-types/src/user';
 
 // Helper function to generate initials from name or email
@@ -126,7 +127,8 @@ const ProfileScreen = () => {
 
   // Change email/phone: modal state
   const [showChangeContactModal, setShowChangeContactModal] = useState(false);
-  const [changeContactType, setChangeContactType] = useState<'email' | 'phone'>('email');
+  const [changeContactType, setChangeContactType] = useState<'email' | 'phone'>('phone');
+  const [changeContactCountry, setChangeContactCountry] = useState<CountryCode>(COUNTRY_CODES[0]);
   const [newContactValue, setNewContactValue] = useState('');
   const [changeContactStep, setChangeContactStep] = useState<'input' | 'otp'>('input');
   const [changeContactOtpError, setChangeContactOtpError] = useState('');
@@ -245,11 +247,17 @@ const ProfileScreen = () => {
   };
 
   const handleSendOtp = async () => {
-    if (!user?.email) return;
+    const hasEmail = !!user?.email;
+    const hasPhone = !!user?.phone;
+    if (!hasEmail && !hasPhone) return;
     setIsSendingOtp(true);
     setOtpError('');
     try {
-      await userService.sendVerificationCodeForDeletion();
+      if (hasEmail) {
+        await userService.sendVerificationCodeForDeletion();
+      } else {
+        await userService.sendPhoneVerificationCodeForDeletion();
+      }
       setCountdown(60);
     } catch (error: any) {
       const msg = error?.response?.data?.message || error?.message || 'Failed to send verification code.';
@@ -262,14 +270,24 @@ const ProfileScreen = () => {
 
   const handleVerifyOtp = async () => {
     const otpString = otp.join('');
-    if (otpString.length !== 6 || !user?.email) {
-      setOtpError(otpString.length !== 6 ? 'Please enter the complete 6-digit code' : 'User email not available');
+    const hasEmail = !!user?.email;
+    const hasPhone = !!user?.phone;
+    if (otpString.length !== 6) {
+      setOtpError('Please enter the complete 6-digit code');
+      return;
+    }
+    if (!hasEmail && !hasPhone) {
+      setOtpError('User contact not available');
       return;
     }
     setIsVerifyingOtp(true);
     setOtpError('');
     try {
-      await userService.verifyEmail(user.email, otpString);
+      if (hasEmail) {
+        await userService.verifyEmail(user!.email!, otpString);
+      } else {
+        await userService.verifyPhone(user!.phone!, otpString);
+      }
       setShowOtpModal(false);
       setOtp(['', '', '', '', '', '']);
       showDeleteConfirmation();
@@ -343,7 +361,9 @@ const ProfileScreen = () => {
   };
 
   const handleDeleteAccount = () => {
-    if (!user?._id || !user?.email) {
+    const hasEmail = !!user?.email;
+    const hasPhone = !!user?.phone;
+    if (!user?._id || (!hasEmail && !hasPhone)) {
       setAlertConfig({ visible: true, title: 'Error', message: 'User information not available', type: 'error', onClose: () => setAlertConfig((p) => ({ ...p, visible: false })) });
       return;
     }
@@ -352,7 +372,8 @@ const ProfileScreen = () => {
     setCountdown(0);
     setShowOtpModal(true);
     setIsSendingOtp(true);
-    userService.sendVerificationCodeForDeletion().then(() => setCountdown(60)).catch((error: any) => {
+    const sendOtp = hasEmail ? userService.sendVerificationCodeForDeletion() : userService.sendPhoneVerificationCodeForDeletion();
+    sendOtp.then(() => setCountdown(60)).catch((error: any) => {
       const msg = error?.response?.data?.message || error?.message || 'Failed to send verification code.';
       setOtpError(msg);
       setAlertConfig({ visible: true, title: 'Error', message: msg, type: 'error', onClose: () => setAlertConfig((p) => ({ ...p, visible: false })) });
@@ -382,13 +403,23 @@ const ProfileScreen = () => {
         return;
       }
     }
+    if (changeContactType === 'phone') {
+      const digits = value.replace(/\D/g, '');
+      if (digits.length < 10) {
+        setChangeContactOtpError('Please enter a valid mobile number (at least 10 digits)');
+        return;
+      }
+    }
+    const contactValue = changeContactType === 'phone'
+      ? `${changeContactCountry.dialCode}${newContactValue.replace(/\D/g, '')}`
+      : value;
     setIsSendingChangeOtp(true);
     setChangeContactOtpError('');
     try {
       if (changeContactType === 'email') {
-        await userService.sendVerificationCode(value);
+        await userService.sendVerificationCode(contactValue);
       } else {
-        await userService.sendPhoneVerificationCode(value);
+        await userService.sendPhoneVerificationCode(contactValue);
       }
       setChangeContactStep('otp');
       setChangeContactCountdown(60);
@@ -409,7 +440,11 @@ const ProfileScreen = () => {
       return;
     }
     setChangeContactOtpError('');
-    setPendingContactUpdate({ type: changeContactType, value: newContactValue.trim(), otp: otpString });
+    const contactValue = changeContactType === 'phone'
+      ? `${changeContactCountry.dialCode}${newContactValue.replace(/\D/g, '')}`
+      : newContactValue.trim();
+    const pendingData = { type: changeContactType, value: contactValue, otp: otpString };
+    setPendingContactUpdate(pendingData);
     setAlertConfig({
       visible: true,
       title: 'Update contact',
@@ -417,7 +452,7 @@ const ProfileScreen = () => {
       type: 'confirm',
       confirmText: 'Yes, update',
       cancelText: 'Cancel',
-      onConfirm: performUpdateContact,
+      onConfirm: () => performUpdateContact(pendingData),
       onClose: () => {
         setAlertConfig((p) => ({ ...p, visible: false }));
         setPendingContactUpdate(null);
@@ -425,22 +460,30 @@ const ProfileScreen = () => {
     });
   };
 
-  const performUpdateContact = async () => {
-    if (!pendingContactUpdate || !user?._id) return;
+  const performUpdateContact = async (data?: { type: 'email' | 'phone'; value: string; otp: string } | null) => {
+    const pendingData = data ?? pendingContactUpdate;
+    if (!pendingData || !user?._id) {
+      setAlertConfig({ visible: true, title: 'Error', message: 'Session expired. Please sign in again.', type: 'error', onClose: () => setAlertConfig((p) => ({ ...p, visible: false })) });
+      return;
+    }
     setAlertConfig((p) => ({ ...p, visible: false }));
     setIsUpdatingContact(true);
     try {
-      if (pendingContactUpdate.type === 'email') {
-        await userService.updateEmail(pendingContactUpdate.value, pendingContactUpdate.otp);
-        setUser((prev) => (prev ? { ...prev, email: pendingContactUpdate!.value } : null));
+      if (pendingData.type === 'email') {
+        await userService.updateEmail(pendingData.value, pendingData.otp);
+        await session.refreshUser();
+        const freshUser = await session.getUser();
+        setUser(freshUser);
       } else {
-        await userService.updatePhone(pendingContactUpdate.value, pendingContactUpdate.otp);
-        setUser((prev) => (prev ? { ...prev, phone: pendingContactUpdate!.value } : null));
+        await userService.updatePhone(pendingData.value, pendingData.otp);
+        await session.refreshUser();
+        const freshUser = await session.getUser();
+        setUser(freshUser);
       }
       setAlertConfig({
         visible: true,
         title: 'Updated',
-        message: (pendingContactUpdate.type === 'email' ? 'Your email has' : 'Your phone number has') + ' been updated successfully.',
+        message: (pendingData.type === 'email' ? 'Your email has' : 'Your phone number has') + ' been updated successfully.',
         type: 'success',
         onClose: () => {
           setAlertConfig((p) => ({ ...p, visible: false }));
@@ -465,15 +508,6 @@ const ProfileScreen = () => {
 
   const handleCloseProfileActionModal = () => {
     setShowProfileActionModal(false);
-  };
-
-  const handleChooseChangeEmail = () => {
-    setShowProfileActionModal(false);
-    setChangeContactType('email');
-    setNewContactValue('');
-    setChangeContactStep('input');
-    setChangeContactOtpError('');
-    setShowChangeContactModal(true);
   };
 
   const handleChooseChangePhone = () => {
@@ -584,9 +618,12 @@ const ProfileScreen = () => {
   const handleMenuItemPress = (item: typeof menuItems[0]) => {
     if (item.route) {
       // Navigate to tab if it's a tab route, otherwise use stack navigation
-      if (item.route === 'rewards' || item.route === 'home' || item.route === 'alerts') {
+      if (item.route === 'rewards' || item.route === 'home') {
         // Navigate to AppTabs and then to the specific tab screen
         navigation.navigate('AppTabs', { screen: item.route });
+      } else if (item.route === 'alerts') {
+        // alerts is a Stack screen, not a tab - navigate directly
+        navigation.navigate('alerts');
       } else {
         // For stack screens like 'favorites', navigate directly
         navigation.navigate(item.route);
@@ -762,7 +799,7 @@ const ProfileScreen = () => {
               <Text style={styles.deleteModalTitle}>Verify before deleting</Text>
               <Text style={styles.deleteModalSubtitle}>
                 We sent a 6-digit code to{' '}
-                <Text style={styles.deleteModalEmailHighlight}>{user?.email}</Text>
+                <Text style={styles.deleteModalEmailHighlight}>{user?.email || user?.phone}</Text>
                 . Enter it below to confirm account deletion. This action cannot be undone.
               </Text>
               <View style={styles.otpInputRow}>
@@ -850,22 +887,8 @@ const ProfileScreen = () => {
                 </View>
                 <Text style={styles.profileActionModalTitle}>Account</Text>
                 <Text style={styles.profileActionModalSubtitle}>
-                  Update your email, phone or password
+                  Update your phone or password
                 </Text>
-                <TouchableOpacity
-                  style={styles.profileActionOption}
-                  onPress={handleChooseChangeEmail}
-                  activeOpacity={0.7}
-                >
-                  <View style={styles.profileActionOptionIcon}>
-                    <Mail size={22} color="#166534" strokeWidth={2} />
-                  </View>
-                  <View style={{ flex: 1, marginRight: 8 }}>
-                    <Text style={styles.profileActionOptionTitle}>Change Email</Text>
-                    <Text style={styles.profileActionOptionSubtitle}>Update your email with OTP verification</Text>
-                  </View>
-                  <ChevronRight size={20} color="#94A3B8" strokeWidth={2} />
-                </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.profileActionOption}
                   onPress={handleChooseChangePhone}
@@ -1001,11 +1024,7 @@ const ProfileScreen = () => {
       >
         <View style={styles.modalOverlayWrapper}>
           <View style={styles.modalOverlayBg} />
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.changeContactModalOverlay}
-          keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
-        >
+          <View style={styles.changeContactModalOverlay}>
           <View style={styles.changeContactModalCard}>
             <View style={[styles.changeContactModalAccent, { backgroundColor: '#166534' }]} />
             <View style={styles.changeContactModalBody}>
@@ -1016,45 +1035,30 @@ const ProfileScreen = () => {
               {changeContactStep === 'input' ? (
                 <>
                   <View style={styles.changeContactModalIconWrap}>
-                    {changeContactType === 'email' ? (
-                      <Mail size={28} color="#166534" strokeWidth={2} />
-                    ) : (
-                      <Phone size={28} color="#166534" strokeWidth={2} />
-                    )}
+                    <Phone size={28} color="#166534" strokeWidth={2} />
                   </View>
-                  <Text style={styles.changeContactModalTitle}>Update your contact</Text>
+                  <Text style={styles.changeContactModalTitle}>Update your phone</Text>
                   <Text style={styles.changeContactModalSubtitle}>
-                    {changeContactType === 'email'
-                      ? 'Enter your new email. We’ll send a verification code to confirm.'
-                      : 'Enter your new phone number. We’ll send a code to verify.'}
+                    Enter your new phone number. We will send a code to verify.
                   </Text>
-                  <View style={styles.changeContactTypeRow}>
-                    <TouchableOpacity
-                      style={[styles.changeContactTypeBtn, changeContactType === 'email' && styles.changeContactTypeBtnActive]}
-                      onPress={() => { setChangeContactType('email'); setChangeContactOtpError(''); setNewContactValue(''); }}
-                    >
-                      <Mail size={20} color={changeContactType === 'email' ? '#166534' : '#64748B'} strokeWidth={2} />
-                      <Text style={[styles.changeContactTypeBtnText, changeContactType === 'email' && styles.changeContactTypeBtnTextActive]}>Email</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={[styles.changeContactTypeBtn, changeContactType === 'phone' && styles.changeContactTypeBtnActive]}
-                      onPress={() => { setChangeContactType('phone'); setChangeContactOtpError(''); setNewContactValue(''); }}
-                    >
-                      <Phone size={20} color={changeContactType === 'phone' ? '#166534' : '#64748B'} strokeWidth={2} />
-                      <Text style={[styles.changeContactTypeBtnText, changeContactType === 'phone' && styles.changeContactTypeBtnTextActive]}>Phone</Text>
-                    </TouchableOpacity>
-                  </View>
-                  <TextInput
-                    style={styles.changeContactInput}
-                    placeholder={changeContactType === 'email' ? 'New email address' : 'New phone number'}
-                    placeholderTextColor="#94A3B8"
-                    value={newContactValue}
-                    onChangeText={(v) => { setNewContactValue(v); setChangeContactOtpError(''); }}
-                    keyboardType={changeContactType === 'email' ? 'email-address' : 'phone-pad'}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    editable={!isSendingChangeOtp}
-                  />
+                  <View style={styles.changeContactPhoneRow}>
+                      <CountryCodePicker
+                        selectedCountry={changeContactCountry}
+                        onSelect={setChangeContactCountry}
+                      />
+                      <View style={styles.changeContactPhoneDivider} />
+                      <TextInput
+                        style={styles.changeContactPhoneInput}
+                        placeholder="Phone number"
+                        placeholderTextColor="#94A3B8"
+                        value={newContactValue}
+                        onChangeText={(v) => { setNewContactValue(v); setChangeContactOtpError(''); }}
+                        keyboardType="phone-pad"
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        editable={!isSendingChangeOtp}
+                      />
+                    </View>
                   {changeContactOtpError ? <Text style={styles.otpErrorText}>{changeContactOtpError}</Text> : null}
                   <TouchableOpacity
                     style={[
@@ -1074,11 +1078,7 @@ const ProfileScreen = () => {
               ) : (
                 <>
                   <View style={styles.changeContactModalIconWrap}>
-                    {changeContactType === 'email' ? (
-                      <Mail size={28} color="#166534" strokeWidth={2} />
-                    ) : (
-                      <Phone size={28} color="#166534" strokeWidth={2} />
-                    )}
+                    <Phone size={28} color="#166534" strokeWidth={2} />
                   </View>
                   <View style={styles.changeContactStepPill}>
                     <Text style={styles.changeContactStepPillText}>Step 2 of 2</Text>
@@ -1117,10 +1117,13 @@ const ProfileScreen = () => {
                         setIsSendingChangeOtp(true);
                         setChangeContactOtpError('');
                         try {
+                          const contactValue = changeContactType === 'phone'
+                            ? `${changeContactCountry.dialCode}${newContactValue.replace(/\D/g, '')}`
+                            : newContactValue.trim();
                           if (changeContactType === 'email') {
-                            await userService.sendVerificationCode(newContactValue.trim());
+                            await userService.sendVerificationCode(contactValue);
                           } else {
-                            await userService.sendPhoneVerificationCode(newContactValue.trim());
+                            await userService.sendPhoneVerificationCode(contactValue);
                           }
                           setChangeContactCountdown(60);
                         } catch (err: any) {
@@ -1161,7 +1164,7 @@ const ProfileScreen = () => {
               )}
             </View>
           </View>
-        </KeyboardAvoidingView>
+          </View>
         </View>
       </Modal>
 

@@ -17,6 +17,7 @@ import {
 } from "react-native";
 import FindLogo from "../../../components/FindLogo";
 import CustomAlert from "../../../components/CustomAlert";
+import CountryCodePicker, { CountryCode, COUNTRY_CODES } from "../../../components/CountryCodePicker";
 import Toast, { ToastType } from "../../../components/Toast";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -67,7 +68,8 @@ const StaticDecoration = () => {
 };
 
 const SignIn = () => {
-  const [emailOrPhone, setEmailOrPhone] = useState("");
+  const [selectedCountry, setSelectedCountry] = useState<CountryCode>(COUNTRY_CODES[0]); // India default
+  const [phoneNumber, setPhoneNumber] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [emailOrPhoneFocused, setEmailOrPhoneFocused] = useState(false);
@@ -184,15 +186,18 @@ const SignIn = () => {
     let authToken: string | null = null;
     let user: any = null;
     try {
-      if (!emailOrPhone || !password) {
+      if (!phoneNumber || !password) {
         showFeedback('error', "Please fill all fields");
         return;
       }
 
+      const digits = phoneNumber.replace(/\D/g, '');
+      const fullPhone = `${selectedCountry.dialCode}${digits}`;
+
       setIsLoading(true);
 
       const inputParams = {
-        username: emailOrPhone.trim(),
+        username: fullPhone,
         password: password,
       };
       console.log('Input Parameters:', inputParams);
@@ -241,7 +246,7 @@ const SignIn = () => {
       }
 
       // Show professional animated success screen immediately
-      setUserName(user.name || emailOrPhone);
+      setUserName(user.name || fullPhone);
       setShowSuccessScreen(true);
 
       // Navigate after showing success screen - keep success visible during navigation
@@ -296,7 +301,7 @@ const SignIn = () => {
                 await AsyncStorage.setItem(hasLoggedInKey, 'true');
               }
               // Show professional animated success screen
-              setUserName(user?.name || emailOrPhone);
+              setUserName(user?.name || fullPhone);
               setShowSuccessScreen(true);
 
               setTimeout(() => {
@@ -385,27 +390,23 @@ const SignIn = () => {
               <View
                 style={[styles.inputWrapper, emailOrPhoneFocused && styles.inputFocused]}
               >
-                <View style={styles.inputIconContainer}>
-                  <Ionicons
-                    // name="mail-outline"
-                    name="call-outline"
-                    size={20}
-                    color={emailOrPhoneFocused ? "#166534" : "#94a3b8"}
+                <View style={styles.phoneInputRow}>
+                  <CountryCodePicker
+                    selectedCountry={selectedCountry}
+                    onSelect={setSelectedCountry}
+                  />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Mobile number"
+                    placeholderTextColor="#94a3b8"
+                    value={phoneNumber}
+                    onChangeText={setPhoneNumber}
+                    onFocus={() => setEmailOrPhoneFocused(true)}
+                    onBlur={() => setEmailOrPhoneFocused(false)}
+                    keyboardType="phone-pad"
+                    autoCapitalize="none"
                   />
                 </View>
-                <TextInput
-                  style={styles.input}
-                  // placeholder="Email or mobile number"
-                  placeholder="Mobile number"
-                  placeholderTextColor="#94a3b8"
-                  value={emailOrPhone}
-                  onChangeText={setEmailOrPhone}
-                  onFocus={() => setEmailOrPhoneFocused(true)}
-                  onBlur={() => setEmailOrPhoneFocused(false)}
-                  // keyboardType="email-address"
-                  keyboardType="phone-pad"
-                  autoCapitalize="none"
-                />
               </View>
 
               <View

@@ -1624,7 +1624,33 @@ export default function CustomerHomeScreen() {
                 ) : null;
               })()}
             </View>
-            <TouchableOpacity style={styles.seeAllButton} onPress={() => navigation.navigate("map-location", { mode: 'stores' })}>
+            <TouchableOpacity style={styles.seeAllButton} onPress={() => {
+              const loc = coordinates || locationService.getCurrentLocation();
+              // Pass displayedStations as initialStores so map shows markers immediately
+              const initialStores = displayedStations
+                .map((s) => {
+                  const coords = s.location?.geo?.coordinates ?? s.location?.coordinates ?? [];
+                  const lat = Number(coords[1]);
+                  const lng = Number(coords[0]);
+                  if (!lat || !lng || isNaN(lat) || isNaN(lng)) return null;
+                  return {
+                    id: String(s.id),
+                    name: s.name ?? 'Store',
+                    latitude: lat,
+                    longitude: lng,
+                    address: s.address ?? s.location?.address,
+                    distance: s.distance ?? 'Nearby',
+                    rating: typeof s.rating === 'number' ? { avg: s.rating, count: s.reviews ?? 0 } : undefined,
+                    category: s.category,
+                  };
+                })
+                .filter(Boolean);
+              navigation.navigate("map-location", {
+                mode: 'stores',
+                ...(loc && { latitude: loc.lat, longitude: loc.lng }),
+                ...(initialStores.length > 0 && { initialStores }),
+              });
+            }}>
               <Text style={styles.seeAllText}>View on Map</Text>
               <Map size={16} color="#166534" />
             </TouchableOpacity>

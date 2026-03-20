@@ -33,6 +33,11 @@ export class User {
     return await apiWithAuth.post(`${this.mountPath}/send-verification-code-for-deletion`, {});
   }
 
+  /** Send OTP to the current user's phone (authenticated). Use for account deletion when user has no email. */
+  async sendPhoneVerificationCodeForDeletion(): Promise<{ message: string; phone: string; expiresIn: number }> {
+    return await apiWithAuth.post(`${this.mountPath}/send-phone-verification-code-for-deletion`, {});
+  }
+
   async sendPhoneVerificationCode(phone: string): Promise<{ message: string; phone: string; expiresIn: number }> {
     const endpoint = `${this.mountPath}/send-phone-verification-code`.replace(/\/+/g, '/');
     return await apiWithoutAuth.post(endpoint, { phone });

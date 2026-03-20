@@ -129,8 +129,12 @@ const CustomAlert: React.FC<CustomAlertProps> = ({
                     <TouchableOpacity
                         style={[styles.button, styles.confirmButtonWrapper]}
                         onPress={() => {
-                            onConfirm?.();
-                            onClose();
+                            if (onConfirm) {
+                                onConfirm();
+                                // Don't call onClose - let the callback handle closing (e.g. performUpdateContact)
+                            } else {
+                                onClose();
+                            }
                         }}
                         activeOpacity={0.9}
                     >

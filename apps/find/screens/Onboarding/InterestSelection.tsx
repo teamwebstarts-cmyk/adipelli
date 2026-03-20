@@ -9,6 +9,7 @@ import {
     Alert,
     StatusBar,
     Image,
+    Dimensions,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -19,32 +20,36 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ICategory } from "@adipeli/shared-types/src/category";
 
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+
 // Constants
 const COLORS = {
     PRIMARY: '#166534',
-    PRIMARY_LIGHT: '#166534',
-    PRIMARY_LIGHTER: '#15803d',
+    PRIMARY_MID: '#15803d',
+    PRIMARY_LIGHT: '#16a34a',
     PRIMARY_BG: '#f0fdf4',
-    TEXT_PRIMARY: '#1A1A1A',
-    TEXT_SECONDARY: '#525252',
-    TEXT_MUTED: '#64748B',
-    BORDER: '#E5E5E5',
-    BORDER_LIGHT: '#F0F0F0',
-    BACKGROUND: '#FFFFFF',
-    BACKGROUND_LIGHT: '#FAFAFA',
+    PRIMARY_BG_DARK: '#dcfce7',
+    TEXT_PRIMARY: '#111827',
+    TEXT_SECONDARY: '#4B5563',
+    TEXT_MUTED: '#9CA3AF',
+    BORDER: '#E5E7EB',
+    BORDER_LIGHT: '#F3F4F6',
+    BACKGROUND: '#F8FAFC',
+    CARD_BG: '#FFFFFF',
     DISABLED: '#D1D5DB',
-    DISABLED_DARK: '#9CA3AF',
     WHITE: '#FFFFFF',
     ERROR: '#EF4444',
+    ERROR_BG: '#FEF2F2',
+    GOLD: '#F59E0B',
 } as const;
 
 const SPACING = {
-    XS: 8,
-    SM: 12,
-    MD: 16,
-    LG: 20,
-    XL: 24,
-    XXL: 32,
+    XS: 6,
+    SM: 10,
+    MD: 14,
+    LG: 18,
+    XL: 22,
+    XXL: 28,
 } as const;
 
 // Types
@@ -58,77 +63,75 @@ interface CategoryCardProps {
     onPress: (name: string) => void;
 }
 
-interface SectionHeaderProps {
-    icon: string;
-    title: string;
-}
-
 interface InterestSectionProps {
     title: string;
     icon: string;
+    accentColor: string;
     categories: CategoryWithImage[];
     selectedInterests: string[];
     onToggleInterest: (name: string) => void;
 }
 
-// Reusable Components
-const SectionHeader: React.FC<SectionHeaderProps> = ({ icon, title }) => (
-    <View style={styles.sectionHeader}>
-        <MaterialIcons name={icon as any} size={20} color={COLORS.PRIMARY} style={styles.sectionIcon} />
-        <Text style={styles.sectionTitle}>{title}</Text>
-    </View>
-);
-
+// Category Card — 3-column compact grid
 const CategoryCard: React.FC<CategoryCardProps> = ({ category, isSelected, onPress }) => (
     <TouchableOpacity
         style={[styles.card, isSelected && styles.selectedCard]}
         onPress={() => onPress(category.name)}
-        activeOpacity={0.8}
+        activeOpacity={0.75}
     >
+        {isSelected && (
+            <View style={styles.checkBadge}>
+                <MaterialIcons name="check" size={10} color={COLORS.WHITE} />
+            </View>
+        )}
         <View style={[styles.iconContainer, isSelected && styles.selectedIconContainer]}>
             {category.image ? (
                 <Image
                     source={{ uri: category.image }}
-                    style={[
-                        styles.categoryImage,
-                        isSelected && styles.selectedCategoryImage
-                    ]}
+                    style={[styles.categoryImage, isSelected && styles.selectedCategoryImage]}
                     resizeMode="contain"
                 />
             ) : (
                 <MaterialIcons
                     name="category"
-                    size={26}
+                    size={22}
                     color={isSelected ? COLORS.WHITE : COLORS.PRIMARY}
                 />
             )}
         </View>
-        <Text
-            style={[styles.cardText, isSelected && styles.selectedCardText]}
-            numberOfLines={2}
-        >
+        <Text style={[styles.cardText, isSelected && styles.selectedCardText]} numberOfLines={2}>
             {category.name}
         </Text>
-        {isSelected && (
-            <View style={styles.checkBadge}>
-                <MaterialIcons name="check" size={16} color={COLORS.WHITE} />
-            </View>
-        )}
     </TouchableOpacity>
 );
 
+// Section with accent bar
 const InterestSection: React.FC<InterestSectionProps> = ({
     title,
     icon,
+    accentColor,
     categories,
     selectedInterests,
     onToggleInterest,
 }) => {
     if (categories.length === 0) return null;
 
+    const selectedInSection = categories.filter(c => selectedInterests.includes(c.name)).length;
+
     return (
         <View style={styles.section}>
-            <SectionHeader icon={icon} title={title} />
+            <View style={styles.sectionHeader}>
+                <View style={[styles.sectionAccent, { backgroundColor: accentColor }]} />
+                <View style={[styles.sectionIconCircle, { backgroundColor: accentColor + '18' }]}>
+                    <MaterialIcons name={icon as any} size={16} color={accentColor} />
+                </View>
+                <Text style={styles.sectionTitle}>{title}</Text>
+                {selectedInSection > 0 && (
+                    <View style={[styles.sectionBadge, { backgroundColor: accentColor }]}>
+                        <Text style={styles.sectionBadgeText}>{selectedInSection}</Text>
+                    </View>
+                )}
+            </View>
             <View style={styles.grid}>
                 {categories.map((category) => (
                     <CategoryCard
@@ -139,6 +142,17 @@ const InterestSection: React.FC<InterestSectionProps> = ({
                     />
                 ))}
             </View>
+        </View>
+    );
+};
+
+// Selection counter pill
+const SelectionPill: React.FC<{ count: number }> = ({ count }) => {
+    if (count === 0) return null;
+    return (
+        <View style={styles.selectionPill}>
+            <MaterialIcons name="favorite" size={12} color={COLORS.WHITE} />
+            <Text style={styles.selectionPillText}>{count} selected</Text>
         </View>
     );
 };
@@ -155,15 +169,11 @@ export default function InterestSelectionScreen() {
 
     useEffect(() => {
         let mounted = true;
-        session.getUser().then((u) => {
-            if (mounted) setUser(u);
-        });
+        session.getUser().then((u) => { if (mounted) setUser(u); });
         return () => { mounted = false; };
     }, []);
 
-    useEffect(() => {
-        fetchCategories();
-    }, []);
+    useEffect(() => { fetchCategories(); }, []);
 
     const fetchCategories = useCallback(async () => {
         try {
@@ -199,23 +209,19 @@ export default function InterestSelectionScreen() {
 
         setLoading(true);
         try {
-            const user = await session.getUser();
-            if (!user) {
+            const currentUser = await session.getUser();
+            if (!currentUser) {
                 Alert.alert("Error", "User session not found. Please sign in again.");
                 return;
             }
 
-            await api.put(`/users/${user._id}`, {
+            await api.put(`/users/${currentUser._id}`, {
                 interests: selectedInterests,
                 onboardingCompleted: true,
             });
 
             await session.hasActiveSession(true);
-
-            navigation.reset({
-                index: 0,
-                routes: [{ name: 'AppTabs' }],
-            });
+            navigation.reset({ index: 0, routes: [{ name: 'AppTabs' }] });
         } catch (err) {
             console.error("Failed to update interests", err);
             Alert.alert(
@@ -232,440 +238,569 @@ export default function InterestSelectionScreen() {
     const storeCategories = filteredCategories.filter((c) => c.type === 'store');
     const productCategories = filteredCategories.filter((c) => c.type !== 'store');
     const hasCategories = filteredCategories.length > 0;
+    const canContinue = selectedInterests.length > 0 && !loading;
 
     return (
         <View style={styles.container}>
-            <StatusBar barStyle="light-content" backgroundColor="#166534" />
+            <StatusBar barStyle="light-content" backgroundColor={COLORS.PRIMARY} />
 
-            {/* Header with Gradient - matches Auth theme */}
-            <View style={[styles.header, { backgroundColor: '#166534' }]}>
+            {/* Header */}
+            <LinearGradient
+                colors={['#166534', '#15803d', '#16a34a']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.header}
+            >
+                {/* Decorative circles */}
+                <View style={styles.decorCircle1} />
+                <View style={styles.decorCircle2} />
+                <View style={styles.decorCircle3} />
+
                 <SafeAreaView edges={['top']} style={styles.safeAreaContent}>
-                    <View style={styles.headerContent}>
-                        <View style={styles.headerTop}>
-                            <TouchableOpacity
-                                onPress={() => navigation.goBack()}
-                                style={styles.backButton}
-                                activeOpacity={0.7}
-                            >
-                                <MaterialIcons name="chevron-left" size={28} color={COLORS.WHITE} />
-                            </TouchableOpacity>
+                    {/* Top row */}
+                    <View style={styles.headerTopRow}>
+                        <TouchableOpacity
+                            onPress={() => navigation.goBack()}
+                            style={styles.backButton}
+                            activeOpacity={0.7}
+                        >
+                            <MaterialIcons name="chevron-left" size={26} color={COLORS.WHITE} />
+                        </TouchableOpacity>
+
+                        <View style={styles.stepIndicator}>
+                            <View style={[styles.stepDot, styles.stepDotActive]} />
+                            <View style={[styles.stepDot, styles.stepDotActive]} />
+                            <View style={[styles.stepDot, styles.stepDotActive]} />
                         </View>
-                        <View style={styles.headerIconWrapper}>
-                            <MaterialIcons name="favorite" size={32} color={COLORS.WHITE} />
-                        </View>
+
+                        <SelectionPill count={selectedInterests.length} />
+                    </View>
+
+                    {/* Title block */}
+                    <View style={styles.headerBody}>
+                        <LinearGradient
+                            colors={['rgba(255,255,255,0.25)', 'rgba(255,255,255,0.12)']}
+                            style={styles.headerIconRing}
+                        >
+                            <MaterialIcons name="auto-awesome" size={30} color={COLORS.WHITE} />
+                        </LinearGradient>
+
+                        <Text style={styles.headerLabel}>PERSONALIZE YOUR FEED</Text>
                         <Text style={styles.headerTitle}>Pick Your Interests</Text>
                         <Text style={styles.headerSubtitle}>
-                            Select topics you want to see more of. You can change this later.
+                            Choose topics that excite you — we'll curate your experience around them.
                         </Text>
                     </View>
                 </SafeAreaView>
-            </View>
+            </LinearGradient>
 
-            <View style={styles.mainContainer}>
+            {/* Content card */}
+            <View style={styles.contentCard}>
                 <ScrollView
                     contentContainerStyle={styles.scrollContent}
                     showsVerticalScrollIndicator={false}
                     keyboardShouldPersistTaps="handled"
                 >
                     {fetching ? (
-                        <View style={styles.loadingContainer}>
-                            <ActivityIndicator size="large" color={COLORS.PRIMARY} />
-                            <Text style={styles.loadingText}>Loading topics...</Text>
+                        <View style={styles.centeredState}>
+                            <View style={styles.stateIconCircle}>
+                                <ActivityIndicator size="large" color={COLORS.PRIMARY} />
+                            </View>
+                            <Text style={styles.stateTitle}>Loading topics…</Text>
+                            <Text style={styles.stateSubtitle}>Finding the best categories for you</Text>
                         </View>
                     ) : error ? (
-                        <View style={styles.errorContainer}>
-                            <MaterialIcons name="error-outline" size={48} color={COLORS.ERROR} />
-                            <Text style={styles.errorText}>{error}</Text>
-                            <TouchableOpacity
-                                style={styles.retryButton}
-                                onPress={fetchCategories}
-                                activeOpacity={0.9}
-                            >
-                                <View style={[styles.retryButtonGradient, { backgroundColor: '#166534' }]}>
-                                    <Text style={styles.retryButtonText}>Try Again</Text>
-                                </View>
+                        <View style={styles.centeredState}>
+                            <View style={[styles.stateIconCircle, styles.errorCircle]}>
+                                <MaterialIcons name="wifi-off" size={32} color={COLORS.ERROR} />
+                            </View>
+                            <Text style={[styles.stateTitle, { color: COLORS.ERROR }]}>Connection issue</Text>
+                            <Text style={styles.stateSubtitle}>{error}</Text>
+                            <TouchableOpacity style={styles.retryBtn} onPress={fetchCategories} activeOpacity={0.85}>
+                                <LinearGradient
+                                    colors={[COLORS.PRIMARY, COLORS.PRIMARY_LIGHT]}
+                                    start={{ x: 0, y: 0 }}
+                                    end={{ x: 1, y: 0 }}
+                                    style={styles.retryBtnGradient}
+                                >
+                                    <MaterialIcons name="refresh" size={18} color={COLORS.WHITE} />
+                                    <Text style={styles.retryBtnText}>Try Again</Text>
+                                </LinearGradient>
                             </TouchableOpacity>
                         </View>
                     ) : !hasCategories ? (
-                        <View style={styles.emptyContainer}>
-                            <MaterialIcons name="inbox" size={48} color={COLORS.TEXT_MUTED} />
-                            <Text style={styles.emptyText}>No categories available</Text>
-                            <Text style={styles.emptySubtext}>
-                                Please check back later or contact support.
-                            </Text>
+                        <View style={styles.centeredState}>
+                            <View style={styles.stateIconCircle}>
+                                <MaterialIcons name="category" size={32} color={COLORS.TEXT_MUTED} />
+                            </View>
+                            <Text style={styles.stateTitle}>No categories yet</Text>
+                            <Text style={styles.stateSubtitle}>Please check back later or contact support.</Text>
                         </View>
                     ) : (
-                        <View style={styles.contentContainer}>
-                            <View style={styles.firstSection}>
+                        <>
+                            {storeCategories.length > 0 && (
                                 <InterestSection
                                     title="Store Interests"
                                     icon="store"
+                                    accentColor="#166534"
                                     categories={storeCategories}
                                     selectedInterests={selectedInterests}
                                     onToggleInterest={toggleInterest}
                                 />
-                            </View>
-                            <View style={styles.secondSection}>
+                            )}
+                            {productCategories.length > 0 && (
                                 <InterestSection
                                     title="Product Interests"
                                     icon="shopping-bag"
+                                    accentColor="#0369a1"
                                     categories={productCategories}
                                     selectedInterests={selectedInterests}
                                     onToggleInterest={toggleInterest}
                                 />
-                            </View>
-                        </View>
+                            )}
+                            <View style={styles.bottomPad} />
+                        </>
                     )}
                 </ScrollView>
-
-                <SafeAreaView edges={['bottom']} style={styles.footer}>
-                    <TouchableOpacity
-                        style={[styles.primaryButton, (loading || selectedInterests.length === 0) && styles.buttonDisabled]}
-                        onPress={handleContinue}
-                        disabled={loading || selectedInterests.length === 0}
-                        activeOpacity={0.9}
-                    >
-                        <View
-                            style={[
-                                styles.gradientButton,
-                                { backgroundColor: selectedInterests.length > 0 ? '#166534' : COLORS.DISABLED },
-                            ]}
-                        >
-                            {loading ? (
-                                <ActivityIndicator color={COLORS.WHITE} />
-                            ) : (
-                                <>
-                                    <Text style={styles.primaryButtonText}>
-                                        {selectedInterests.length > 0
-                                            ? `Continue (${selectedInterests.length})`
-                                            : 'Select at least one interest'}
-                                    </Text>
-                                    {selectedInterests.length > 0 && (
-                                        <MaterialIcons
-                                            name="arrow-forward"
-                                            size={20}
-                                            color={COLORS.WHITE}
-                                            style={styles.buttonIcon}
-                                        />
-                                    )}
-                                </>
-                            )}
-                        </View>
-                    </TouchableOpacity>
-                </SafeAreaView>
             </View>
+
+            {/* Footer CTA */}
+            <SafeAreaView edges={['bottom']} style={styles.footer}>
+                {selectedInterests.length === 0 && (
+                    <Text style={styles.footerHint}>Tap topics above to get started</Text>
+                )}
+                <TouchableOpacity
+                    style={[styles.ctaButton, !canContinue && styles.ctaButtonDisabled]}
+                    onPress={handleContinue}
+                    disabled={!canContinue}
+                    activeOpacity={0.88}
+                >
+                    <LinearGradient
+                        colors={canContinue
+                            ? [COLORS.PRIMARY, COLORS.PRIMARY_MID, COLORS.PRIMARY_LIGHT]
+                            : [COLORS.DISABLED, COLORS.DISABLED]}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={styles.ctaGradient}
+                    >
+                        {loading ? (
+                            <ActivityIndicator color={COLORS.WHITE} size="small" />
+                        ) : (
+                            <>
+                                {selectedInterests.length > 0 && (
+                                    <View style={styles.ctaCountBubble}>
+                                        <Text style={styles.ctaCountText}>{selectedInterests.length}</Text>
+                                    </View>
+                                )}
+                                <Text style={styles.ctaText}>
+                                    {selectedInterests.length > 0 ? 'Continue' : 'Select at least one'}
+                                </Text>
+                                {selectedInterests.length > 0 && (
+                                    <MaterialIcons name="arrow-forward" size={20} color={COLORS.WHITE} />
+                                )}
+                            </>
+                        )}
+                    </LinearGradient>
+                </TouchableOpacity>
+            </SafeAreaView>
         </View>
     );
 }
+
+// paddingHorizontal (22*2=44) + 2 gaps between 3 columns (10*2=20)
+const CARD_WIDTH = (SCREEN_WIDTH - 44 - 20) / 3;
 
 const styles = StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: COLORS.BACKGROUND,
     },
+
+    // ─── Header ─────────────────────────────────────────────
     header: {
-        minHeight: 180,
-        borderBottomLeftRadius: 32,
-        borderBottomRightRadius: 32,
-        paddingBottom: SPACING.LG,
+        paddingBottom: 40,
+        overflow: 'hidden',
+    },
+    decorCircle1: {
+        position: 'absolute',
+        width: 220,
+        height: 220,
+        borderRadius: 110,
+        backgroundColor: 'rgba(255,255,255,0.06)',
+        top: -60,
+        right: -60,
+    },
+    decorCircle2: {
+        position: 'absolute',
+        width: 140,
+        height: 140,
+        borderRadius: 70,
+        backgroundColor: 'rgba(255,255,255,0.05)',
+        bottom: 10,
+        left: -40,
+    },
+    decorCircle3: {
+        position: 'absolute',
+        width: 80,
+        height: 80,
+        borderRadius: 40,
+        backgroundColor: 'rgba(255,255,255,0.07)',
+        top: 60,
+        left: SCREEN_WIDTH * 0.4,
     },
     safeAreaContent: {
-        flex: 1,
         paddingHorizontal: SPACING.XL,
         paddingTop: SPACING.SM,
     },
-    headerContent: {
-        flex: 1,
-        justifyContent: 'center',
-    },
-    headerTop: {
+    headerTopRow: {
         flexDirection: 'row',
-        marginBottom: SPACING.MD,
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: SPACING.LG,
     },
     backButton: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        backgroundColor: 'rgba(255, 255, 255, 0.2)',
+        width: 38,
+        height: 38,
+        borderRadius: 19,
+        backgroundColor: 'rgba(255,255,255,0.2)',
         justifyContent: 'center',
         alignItems: 'center',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 4,
-        elevation: 3,
     },
-    headerIconWrapper: {
-        width: 64,
-        height: 64,
-        borderRadius: 32,
-        backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    stepIndicator: {
+        flexDirection: 'row',
+        gap: 6,
+    },
+    stepDot: {
+        width: 24,
+        height: 4,
+        borderRadius: 2,
+        backgroundColor: 'rgba(255,255,255,0.3)',
+    },
+    stepDotActive: {
+        backgroundColor: COLORS.WHITE,
+    },
+    selectionPill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        backgroundColor: 'rgba(255,255,255,0.22)',
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 20,
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.3)',
+    },
+    selectionPillText: {
+        color: COLORS.WHITE,
+        fontSize: 12,
+        fontWeight: '700',
+    },
+    headerBody: {
+        alignItems: 'center',
+        paddingHorizontal: SPACING.LG,
+    },
+    headerIconRing: {
+        width: 68,
+        height: 68,
+        borderRadius: 34,
         justifyContent: 'center',
         alignItems: 'center',
         marginBottom: SPACING.MD,
-        alignSelf: 'center',
+        borderWidth: 1.5,
+        borderColor: 'rgba(255,255,255,0.3)',
+    },
+    headerLabel: {
+        fontSize: 10,
+        fontWeight: '800',
+        color: 'rgba(255,255,255,0.7)',
+        letterSpacing: 2,
+        marginBottom: 6,
     },
     headerTitle: {
-        fontSize: 32,
+        fontSize: 30,
         fontWeight: '800',
         color: COLORS.WHITE,
-        marginBottom: SPACING.SM,
-        marginTop: SPACING.XS,
         textAlign: 'center',
         letterSpacing: -0.5,
+        marginBottom: SPACING.SM,
     },
     headerSubtitle: {
-        fontSize: 15,
-        color: 'rgba(255, 255, 255, 0.95)',
+        fontSize: 14,
+        color: 'rgba(255,255,255,0.85)',
         textAlign: 'center',
-        lineHeight: 22,
+        lineHeight: 21,
         paddingHorizontal: SPACING.MD,
-        marginBottom: SPACING.XL,
     },
-    mainContainer: {
+
+    // ─── Content Card ────────────────────────────────────────
+    contentCard: {
         flex: 1,
-        marginTop: SPACING.XL,
-        marginHorizontal: SPACING.LG,
+        marginTop: -20,
         backgroundColor: COLORS.BACKGROUND,
-        borderRadius: 28,
+        borderTopLeftRadius: 28,
+        borderTopRightRadius: 28,
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.08,
-        shadowRadius: 16,
+        shadowOffset: { width: 0, height: -4 },
+        shadowOpacity: 0.06,
+        shadowRadius: 12,
         elevation: 8,
         overflow: 'hidden',
     },
     scrollContent: {
-        padding: SPACING.XL,
-        paddingBottom: 240,
-    },
-    loadingContainer: {
-        padding: 60,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    loadingText: {
-        marginTop: SPACING.MD,
-        color: COLORS.TEXT_MUTED,
-        fontSize: 15,
-        fontWeight: '500',
-    },
-    errorContainer: {
-        padding: SPACING.XXL * 2,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    errorText: {
-        marginTop: SPACING.MD,
-        marginBottom: SPACING.LG,
-        color: COLORS.ERROR,
-        fontSize: 16,
-        fontWeight: '600',
-        textAlign: 'center',
-    },
-    retryButton: {
-        borderRadius: 18,
-        overflow: 'hidden',
-        marginTop: SPACING.MD,
-        shadowColor: '#166534',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.4,
-        shadowRadius: 20,
-        elevation: 10,
-    },
-    retryButtonGradient: {
         paddingHorizontal: SPACING.XL,
-        paddingVertical: 16,
+        paddingTop: SPACING.XL,
+        paddingBottom: 110,
+    },
+
+    // ─── States ──────────────────────────────────────────────
+    centeredState: {
         alignItems: 'center',
+        paddingVertical: 60,
+        gap: 10,
+    },
+    stateIconCircle: {
+        width: 80,
+        height: 80,
+        borderRadius: 40,
+        backgroundColor: COLORS.BORDER_LIGHT,
         justifyContent: 'center',
-    },
-    retryButtonText: {
-        color: COLORS.WHITE,
-        fontSize: 17,
-        fontWeight: '700',
-        letterSpacing: 0.5,
-    },
-    emptyContainer: {
-        padding: SPACING.XXL * 2,
         alignItems: 'center',
-        justifyContent: 'center',
+        marginBottom: 6,
     },
-    emptyText: {
-        marginTop: SPACING.MD,
-        color: COLORS.TEXT_PRIMARY,
+    errorCircle: {
+        backgroundColor: COLORS.ERROR_BG,
+    },
+    stateTitle: {
         fontSize: 18,
-        fontWeight: '600',
-        textAlign: 'center',
+        fontWeight: '700',
+        color: COLORS.TEXT_PRIMARY,
     },
-    emptySubtext: {
-        marginTop: SPACING.SM,
-        color: COLORS.TEXT_MUTED,
+    stateSubtitle: {
         fontSize: 14,
+        color: COLORS.TEXT_MUTED,
         textAlign: 'center',
         lineHeight: 20,
+        paddingHorizontal: SPACING.XXL,
     },
-    contentContainer: {
-        flex: 1,
-    },
-    section: {
-        marginBottom: SPACING.SM,
-    },
-    firstSection: {
+    retryBtn: {
+        borderRadius: 14,
+        overflow: 'hidden',
         marginTop: SPACING.MD,
-        marginBottom: SPACING.XS,
+        shadowColor: COLORS.PRIMARY,
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.3,
+        shadowRadius: 12,
+        elevation: 8,
     },
-    secondSection: {
-        marginTop: 0,
-        marginBottom: SPACING.XXL,
+    retryBtnGradient: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        paddingHorizontal: SPACING.XL,
+        paddingVertical: 14,
+    },
+    retryBtnText: {
+        color: COLORS.WHITE,
+        fontSize: 15,
+        fontWeight: '700',
+    },
+
+    // ─── Section ─────────────────────────────────────────────
+    section: {
+        marginBottom: SPACING.XL,
     },
     sectionHeader: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginBottom: SPACING.LG,
+        marginBottom: SPACING.MD,
+        gap: 8,
     },
-    sectionIcon: {
-        marginRight: SPACING.SM,
+    sectionAccent: {
+        width: 4,
+        height: 20,
+        borderRadius: 2,
+    },
+    sectionIconCircle: {
+        width: 30,
+        height: 30,
+        borderRadius: 15,
+        justifyContent: 'center',
+        alignItems: 'center',
     },
     sectionTitle: {
-        fontSize: 20,
+        flex: 1,
+        fontSize: 17,
         fontWeight: '700',
         color: COLORS.TEXT_PRIMARY,
-        letterSpacing: -0.3,
+        letterSpacing: -0.2,
     },
+    sectionBadge: {
+        minWidth: 22,
+        height: 22,
+        borderRadius: 11,
+        justifyContent: 'center',
+        alignItems: 'center',
+        paddingHorizontal: 6,
+    },
+    sectionBadgeText: {
+        color: COLORS.WHITE,
+        fontSize: 11,
+        fontWeight: '800',
+    },
+
+    // ─── Grid & Cards ─────────────────────────────────────────
     grid: {
         flexDirection: 'row',
         flexWrap: 'wrap',
-        justifyContent: 'space-between',
+        gap: SPACING.SM,
     },
     card: {
-        width: '47%',
-        backgroundColor: COLORS.BACKGROUND_LIGHT,
-        borderRadius: 24,
-        padding: 18,
-        marginBottom: SPACING.MD,
+        width: CARD_WIDTH,
+        backgroundColor: COLORS.CARD_BG,
+        borderRadius: 18,
+        paddingVertical: 14,
+        paddingHorizontal: 8,
         alignItems: 'center',
-        borderWidth: 2,
+        borderWidth: 1.5,
         borderColor: COLORS.BORDER,
         position: 'relative',
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
+        shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.04,
-        shadowRadius: 4,
+        shadowRadius: 3,
         elevation: 2,
-        minHeight: 140,
+        minHeight: 110,
     },
     selectedCard: {
         borderColor: COLORS.PRIMARY,
         backgroundColor: COLORS.PRIMARY_BG,
         shadowColor: COLORS.PRIMARY,
         shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.15,
-        shadowRadius: 8,
-        elevation: 6,
+        shadowOpacity: 0.18,
+        shadowRadius: 10,
+        elevation: 5,
     },
-    iconContainer: {
-        width: 56,
-        height: 56,
-        borderRadius: 28,
-        backgroundColor: COLORS.WHITE,
+    checkBadge: {
+        position: 'absolute',
+        top: 8,
+        right: 8,
+        width: 18,
+        height: 18,
+        borderRadius: 9,
+        backgroundColor: COLORS.PRIMARY,
         justifyContent: 'center',
         alignItems: 'center',
-        marginBottom: SPACING.SM,
-        shadowColor: '#000',
+        shadowColor: COLORS.PRIMARY,
         shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.06,
-        shadowRadius: 6,
+        shadowOpacity: 0.4,
+        shadowRadius: 3,
         elevation: 3,
+    },
+    iconContainer: {
+        width: 46,
+        height: 46,
+        borderRadius: 23,
+        backgroundColor: COLORS.PRIMARY_BG,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: 8,
         borderWidth: 1,
-        borderColor: COLORS.BORDER_LIGHT,
+        borderColor: COLORS.PRIMARY_BG_DARK,
     },
     selectedIconContainer: {
         backgroundColor: COLORS.PRIMARY,
-        borderColor: COLORS.PRIMARY,
+        borderColor: COLORS.PRIMARY_MID,
         shadowColor: COLORS.PRIMARY,
-        shadowOffset: { width: 0, height: 4 },
+        shadowOffset: { width: 0, height: 3 },
         shadowOpacity: 0.3,
-        shadowRadius: 8,
-        elevation: 6,
+        shadowRadius: 6,
+        elevation: 4,
     },
     categoryImage: {
-        width: 28,
-        height: 28,
-        resizeMode: 'contain',
+        width: 24,
+        height: 24,
     },
     selectedCategoryImage: {
         tintColor: COLORS.WHITE,
     },
     cardText: {
-        fontSize: 14,
+        fontSize: 12,
         fontWeight: '600',
         color: COLORS.TEXT_SECONDARY,
         textAlign: 'center',
-        lineHeight: 20,
-        width: '100%',
+        lineHeight: 16,
     },
     selectedCardText: {
         color: COLORS.PRIMARY,
         fontWeight: '700',
     },
-    checkBadge: {
-        position: 'absolute',
-        top: 12,
-        right: 12,
-        width: 24,
-        height: 24,
-        borderRadius: 12,
-        backgroundColor: COLORS.PRIMARY,
-        justifyContent: 'center',
-        alignItems: 'center',
-        shadowColor: COLORS.PRIMARY,
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.4,
-        shadowRadius: 4,
-        elevation: 4,
+    bottomPad: {
+        height: 20,
     },
+
+    // ─── Footer ──────────────────────────────────────────────
     footer: {
         position: 'absolute',
         bottom: 0,
         left: 0,
         right: 0,
-        paddingHorizontal: SPACING.LG,
-        paddingTop: SPACING.MD,
-        paddingBottom: SPACING.XL,
+        paddingHorizontal: SPACING.XL,
+        paddingTop: SPACING.SM,
+        paddingBottom: SPACING.LG,
         backgroundColor: COLORS.BACKGROUND,
         borderTopWidth: 1,
         borderTopColor: COLORS.BORDER_LIGHT,
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: -2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 8,
-        elevation: 8,
+        shadowOffset: { width: 0, height: -3 },
+        shadowOpacity: 0.06,
+        shadowRadius: 10,
+        elevation: 10,
+        alignItems: 'center',
+        gap: 8,
     },
-    primaryButton: {
-        borderRadius: 18,
+    footerHint: {
+        fontSize: 13,
+        color: COLORS.TEXT_MUTED,
+        fontWeight: '500',
+    },
+    ctaButton: {
+        width: '100%',
+        borderRadius: 16,
         overflow: 'hidden',
-        shadowColor: '#166534',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.4,
-        shadowRadius: 20,
+        shadowColor: COLORS.PRIMARY,
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.35,
+        shadowRadius: 14,
         elevation: 10,
     },
-    buttonDisabled: {
-        opacity: 0.6,
+    ctaButtonDisabled: {
+        shadowOpacity: 0,
+        elevation: 0,
     },
-    gradientButton: {
-        paddingVertical: 18,
+    ctaGradient: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
+        paddingVertical: 17,
+        gap: 10,
     },
-    primaryButtonText: {
+    ctaCountBubble: {
+        width: 26,
+        height: 26,
+        borderRadius: 13,
+        backgroundColor: 'rgba(255,255,255,0.25)',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    ctaCountText: {
+        color: COLORS.WHITE,
+        fontSize: 13,
+        fontWeight: '800',
+    },
+    ctaText: {
         color: COLORS.WHITE,
         fontSize: 17,
         fontWeight: '700',
-        letterSpacing: 0.5,
-    },
-    buttonIcon: {
-        marginLeft: SPACING.XS,
+        letterSpacing: 0.2,
     },
 });

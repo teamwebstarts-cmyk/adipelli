@@ -94,6 +94,15 @@ const mapStyle = [
 const StoreMarker = memo(({ store, onPress, isSelected }: { store: StoreData, onPress: (store: StoreData) => void, isSelected?: boolean }) => {
     const scaleAnim = useRef(new Animated.Value(1)).current;
     const pulseAnim = useRef(new Animated.Value(1)).current;
+    // tracksViewChanges must be true initially so the custom marker view is captured
+    // after layout. Setting false from start results in invisible markers on Android.
+    const [tracksViewChanges, setTracksViewChanges] = useState(true);
+
+    useEffect(() => {
+        // Stop tracking view changes after the marker has been rendered once
+        const t = setTimeout(() => setTracksViewChanges(false), 500);
+        return () => clearTimeout(t);
+    }, []);
 
     useEffect(() => {
         // Pulse animation
@@ -145,7 +154,7 @@ const StoreMarker = memo(({ store, onPress, isSelected }: { store: StoreData, on
                 e.stopPropagation();
                 handlePress();
             }}
-            tracksViewChanges={false}
+            tracksViewChanges={tracksViewChanges}
         >
             <Animated.View style={[
                 styles.markerContainer,
@@ -186,7 +195,7 @@ const StoreMarker = memo(({ store, onPress, isSelected }: { store: StoreData, on
                                     </Text>
                                 </View>
                             )}
-                            {store.rating?.avg && (
+                            {!!store.rating?.avg && (
                                 <View style={[styles.ratingBadgeInline, isSelected && styles.ratingBadgeInlineSelected]}>
                                     <Ionicons name="star" size={9} color={isSelected ? "#FFB800" : "#FFB800"} />
                                     <Text style={[styles.ratingTextInline, isSelected && styles.ratingTextInlineSelected]}>
@@ -225,7 +234,7 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
     const mapRef = useRef<MapView>(null);
     const rotateAnim = useRef(new Animated.Value(0)).current;
     const rotateAnimationRef = useRef<Animated.CompositeAnimation | null>(null);
-    const { latitude, longitude, name, mode: routeMode } = route.params || {};
+    const { latitude, longitude, name, mode: routeMode, initialStores } = route.params || {};
     const [mode, setMode] = useState<'stores' | 'picker'>(routeMode === 'new' || routeMode === 'picker' ? 'picker' : 'stores');
 
     const [centerAddress, setCenterAddress] = useState('');
@@ -234,7 +243,21 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
     const [refreshing, setRefreshing] = useState(false);
     const [isMoving, setIsMoving] = useState(false);
     const [showSearchAreaBtn, setShowSearchAreaBtn] = useState(false);
-    const [stores, setStores] = useState<StoreData[]>([]);
+    const [stores, setStores] = useState<StoreData[]>(() => {
+        // Use initialStores from Dashboard for immediate marker display
+        const fromNav = initialStores as StoreData[] | undefined;
+        if (Array.isArray(fromNav) && fromNav.length > 0) {
+            const valid = fromNav.filter((s) =>
+                s.latitude != null && s.longitude != null &&
+                !isNaN(Number(s.latitude)) && !isNaN(Number(s.longitude)) &&
+                Number(s.latitude) !== 0 && Number(s.longitude) !== 0
+            ).map(s => ({ ...s, latitude: Number(s.latitude), longitude: Number(s.longitude) }));
+            console.log(`[Map] initialStores: ${fromNav.length} passed, ${valid.length} valid`);
+            return valid;
+        }
+        console.log('[Map] No initialStores passed');
+        return [];
+    });
     const [user, setUser] = useState<any>(null);
     const [selectedStore, setSelectedStore] = useState<StoreData | null>(null);
     const [showStoreModal, setShowStoreModal] = useState(false);
@@ -252,6 +275,7 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
     );
     const slideAnim = useRef(new Animated.Value(height)).current;
     const hasFetchedWithUserLocation = useRef(false);
+    const isFetchingRef = useRef(false); // prevent concurrent fetchStores calls
 
     // Initial Region
     const [region, setRegion] = useState<Region>({
@@ -267,25 +291,34 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
 
     useEffect(() => {
         const initialize = async () => {
-            if (route.params?.latitude && route.params?.longitude) {
-                // If navigating with specific coordinates, center there and fetch stores
-                fetchStores();
+            let loc: { lat: number; lng: number } | null = null;
+
+            if (route.params?.latitude != null && route.params?.longitude != null) {
+                // Coordinates passed from Dashboard/Favorites "View on Map"
+                loc = { lat: route.params.latitude, lng: route.params.longitude };
             } else {
-                const location = await getUserLocation();
-                if (location) {
-                    // Immediately center map on user location — don't wait for store fetch
-                    const userRegion = {
-                        latitude: location.lat,
-                        longitude: location.lng,
-                        latitudeDelta: 0.05,
-                        longitudeDelta: 0.05,
-                    };
-                    setRegion(userRegion);
-                    mapRef.current?.animateToRegion(userRegion, 400);
-                    if (mode === 'stores') fetchStores(location);
-                } else if (mode === 'stores') {
-                    fetchStores();
+                // Fallback: use app's selected location (same as Dashboard) before trying GPS
+                const currentAddr = locationService.getCurrentLocation();
+                if (currentAddr?.lat != null && currentAddr?.lng != null) {
+                    loc = { lat: currentAddr.lat, lng: currentAddr.lng };
+                } else {
+                    loc = await getUserLocation();
                 }
+            }
+
+            if (loc) {
+                setUserLocation(loc);
+                const userRegion = {
+                    latitude: loc.lat,
+                    longitude: loc.lng,
+                    latitudeDelta: 0.05,
+                    longitudeDelta: 0.05,
+                };
+                setRegion(userRegion);
+                mapRef.current?.animateToRegion(userRegion, 400);
+                if (mode === 'stores') fetchStores(loc);
+            } else if (mode === 'stores') {
+                fetchStores();
             }
         };
         initialize();
@@ -308,20 +341,20 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
         }
     }, [showStoreModal]);
 
-    // Fetch stores when user location becomes available (if not already fetched)
+    // Update distances when user location becomes available (initialize already handles fetching)
     useEffect(() => {
-        if (userLocation && mode === 'stores' && stores.length === 0) {
-            // Only fetch if stores are empty and we have user location
-            fetchStores();
-        } else if (userLocation && stores.length > 0) {
-            // Update distances for existing stores when user location becomes available
+        if (!userLocation || mode !== 'stores') return;
+        if (stores.length > 0) {
+            // Update distances for existing markers relative to user location
             const updatedStores = stores.map(store => ({
                 ...store,
                 distance: calculateDistance(userLocation.lat, userLocation.lng, store.latitude, store.longitude),
             }));
             setStores(updatedStores);
         }
-    }, [userLocation, mode]);
+        // Do NOT call fetchStores() here — initialize() already calls it with the correct
+        // overrideLocation. Calling it again causes a race condition that can clear markers.
+    }, [userLocation]);
 
     const getUserLocation = async (): Promise<{ lat: number; lng: number } | null> => {
         try {
@@ -364,17 +397,9 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
         return `${miles.toFixed(1)} mi`;
     };
 
-    useEffect(() => {
-        if (latitude && longitude) {
-            setRegion(prev => ({
-                ...prev,
-                latitude,
-                longitude
-            }));
-            // If explicit location provided, fetch for that location immediately
-            fetchStores();
-        }
-    }, [latitude, longitude]);
+    // NOTE: The initialize useEffect already handles fetching when latitude/longitude params
+    // are provided. A separate useEffect here was redundant and caused a race condition that
+    // could clear initialStores markers by firing a second fetchStores() simultaneously.
 
     const handleModeToggle = () => {
         setMode(prev => prev === 'picker' ? 'stores' : 'picker');
@@ -386,20 +411,21 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
     };
 
     const fetchStores = async (overrideLocation?: { lat: number; lng: number }) => {
+        if (isFetchingRef.current) {
+            console.log('[Map] fetchStores skipped — already fetching');
+            return;
+        }
+        isFetchingRef.current = true;
         setLoading(true);
         setShowSearchAreaBtn(false);
         try {
-            console.log(`[Map] Fetching stores...`);
-
             // Use override location if provided, otherwise user location, otherwise map center
-            // This ensures we fetch stores near the user when the map first loads
             let centerLat = overrideLocation?.lat || userLocation?.lat || region.latitude;
             let centerLng = overrideLocation?.lng || userLocation?.lng || region.longitude;
 
             // Validate coordinates
             if (!centerLat || !centerLng || isNaN(centerLat) || isNaN(centerLng)) {
                 console.warn('[Map] Invalid coordinates, skipping fetch', { centerLat, centerLng });
-                setLoading(false);
                 return;
             }
 
@@ -408,7 +434,7 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
                 hasFetchedWithUserLocation.current = true;
             }
 
-            console.log(`[Map] Fetching stores for location:`, { centerLat, centerLng });
+            console.log(`[Map] fetchStores → lat=${centerLat}, lng=${centerLng}`);
 
             // If user location is available and we are near it, maybe we want to use that? 
             // NOTE: The user wants "Consistent Distance/Time". 
@@ -433,72 +459,73 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
             const results = await storeService.getNearestStores({
                 lat: centerLat,
                 lng: centerLng,
-                radius: 50000, // 50km - Google Places API maximum limit
-                limit: 100 // Increased limit to show more stores (backend filters from MongoDB after Google Places returns max 20)
+                radius: 100000, // 100km - match Dashboard for consistent store visibility
+                limit: 50
             });
 
-            const mappedStores: StoreData[] = results.map((s: any) => {
-                const lat = s.location?.geo?.coordinates?.[1] || 0;
-                const lng = s.location?.geo?.coordinates?.[0] || 0;
+            console.log(`[Map] API returned ${results.length} stores`);
 
-                // Calculate Air Distance from User for the Marker Label
+            const refLoc = overrideLocation || userLocation;
+            const mappedStores: StoreData[] = results.map((s: any) => {
+                // GeoJSON: [longitude, latitude] — support multiple coordinate formats
+                const coords =
+                    s.location?.geo?.coordinates ??
+                    s.location?.coordinates ??
+                    s.geo?.coordinates ?? [];
+                // Also support flat lat/lng on location object as fallback
+                const lat = Number(coords[1] ?? s.location?.lat ?? s.lat) || 0;
+                const lng = Number(coords[0] ?? s.location?.lng ?? s.lng) || 0;
+
+                // Calculate Air Distance from User/selected location for the Marker Label
                 let distance = "Nearby";
-                if (userLocation) {
-                    distance = calculateDistance(userLocation.lat, userLocation.lng, lat, lng);
+                if (refLoc && lat !== 0 && lng !== 0) {
+                    distance = calculateDistance(refLoc.lat, refLoc.lng, lat, lng);
                 }
 
                 return {
-                    id: s._id,
-                    name: s.name,
+                    id: String(s._id ?? s.id ?? Math.random()),
+                    name: s.name ?? 'Store',
                     latitude: lat,
                     longitude: lng,
                     address: s.location?.address,
-                    distance: distance, // Use Air Distance for Marker
-                    time: undefined, // Don't show time on marker yet (inaccurate via air)
+                    distance,
+                    time: undefined,
                     rating: s.rating,
                     category: s.category,
                 };
             });
 
-            // Filter invalid
+            // Filter invalid coordinates
             const validStores = mappedStores.filter(s => s.latitude !== 0 && s.longitude !== 0);
 
-            setStores(validStores);
+            console.log(`[Map] ${validStores.length} stores with valid coordinates`);
 
-            // Update map region to center on user location if available
-            if (userLocation && validStores.length > 0) {
-                // Update region state
-                setRegion({
-                    latitude: userLocation.lat,
-                    longitude: userLocation.lng,
-                    latitudeDelta: 0.05, // Closer view to show nearby stores
-                    longitudeDelta: 0.05,
-                });
-                // Animate to user location
+            // Only update stores if the API returned results; keep existing markers otherwise
+            if (validStores.length > 0) {
+                setStores(validStores);
+
+                // Always use fitToCoordinates so ALL fetched stores are visible on screen.
+                // Build coordinate list: stores + user location (if available).
+                const fitCoords = validStores.map(s => ({ latitude: s.latitude, longitude: s.longitude }));
+                const pinLoc = refLoc || userLocation;
+                if (pinLoc) {
+                    fitCoords.push({ latitude: pinLoc.lat, longitude: pinLoc.lng });
+                }
                 setTimeout(() => {
-                    mapRef.current?.animateToRegion({
-                        latitude: userLocation.lat,
-                        longitude: userLocation.lng,
-                        latitudeDelta: 0.05, // Closer view to show nearby stores
-                        longitudeDelta: 0.05,
-                    }, 500);
-                }, 100);
-            } else if (validStores.length > 0) {
-                // If no user location, center on the stores
-                const coords = validStores.map(s => ({ latitude: s.latitude, longitude: s.longitude }));
-                // Use a slight delay to allow map to render
-                setTimeout(() => {
-                    mapRef.current?.fitToCoordinates(coords, {
-                        edgePadding: { top: 100, right: 50, bottom: 200, left: 50 },
+                    mapRef.current?.fitToCoordinates(fitCoords, {
+                        edgePadding: { top: 120, right: 60, bottom: 220, left: 60 },
                         animated: true,
                     });
-                }, 500);
+                }, 600);
+            } else {
+                console.warn('[Map] No valid stores returned from API');
             }
 
         } catch (error) {
-            console.error("Failed to fetch stores", error);
+            console.error('[Map] fetchStores error:', error);
         } finally {
             setLoading(false);
+            isFetchingRef.current = false;
         }
     };
 
@@ -791,7 +818,7 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
                                                 </View>
                                             </LinearGradient>
                                             {/* Rating Badge on Icon */}
-                                            {selectedStore.rating?.avg && (
+                                            {!!selectedStore.rating?.avg && (
                                                 <View style={styles.sheetIconRatingBadge}>
                                                     <Ionicons name="star" size={10} color="#FFFFFF" />
                                                     <Text style={styles.sheetIconRatingText}>
@@ -850,7 +877,7 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
                                                 </View>
                                             </View>
                                         )}
-                                        {selectedStore.rating?.avg && selectedStore.rating?.count && (
+                                        {!!selectedStore.rating?.avg && !!selectedStore.rating?.count && (
                                             <View style={styles.sheetStatPill}>
                                                 <View style={[styles.sheetStatPillIcon, { backgroundColor: '#FEF9C3' }]}>
                                                     <Ionicons name="star" size={14} color="#CA8A04" />

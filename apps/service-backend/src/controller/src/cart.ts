@@ -417,7 +417,11 @@ const removeItem = async (req: Request) => {
     );
 
     if (itemIndex === -1) {
-      throw new Exception("Item not found in cart", Exception.Type.NotFound);
+      // Idempotent: item already removed (e.g. by parallel save-history calls) — return current cart
+      await cart.populate('ownerId', 'name email phone');
+      await cart.populate('storeId', 'name ownerId verified');
+      await cart.populate('items.productId', 'name productId price brand category description barcode variants images');
+      return await signCartProductImages(cart);
     }
 
     // Atomic update: $pull removes the item without read-modify-write, avoiding version conflicts when multiple updates run in parallel (e.g. save history).

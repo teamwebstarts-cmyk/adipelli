@@ -8,7 +8,7 @@ const getApiBaseUrl = (): string => {
   
   // Default to local development
   // In production, this should be set via environment variable
-  return "http://10.105.224.172:8000/api/v1/";
+  return "https://adipelli.com/api/v1/";
 };
 
 export const apiBaseUrl = getApiBaseUrl();

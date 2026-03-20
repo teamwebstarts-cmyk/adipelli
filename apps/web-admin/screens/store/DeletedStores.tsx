@@ -83,6 +83,15 @@ const DeletedStores: React.FC = () => {
                 {row.ownerId.email}
               </div>
             </>
+          ) : row.metadata?.ownerName ? (
+            <>
+              <div style={{ fontWeight: 500 }}>{row.metadata.ownerName}</div>
+              {row.metadata.ownerEmail && (
+                <div style={{ fontSize: '12px', color: '#6b7280' }}>
+                  {row.metadata.ownerEmail}
+                </div>
+              )}
+            </>
           ) : (
             <span style={{ color: '#9ca3af' }}>N/A</span>
           )}
@@ -102,11 +111,15 @@ const DeletedStores: React.FC = () => {
       cell: (row) => (
         <div style={{ fontSize: '13px' }}>
           <div>{formatDate(row.deletedAt)}</div>
-          {row.deletedBy && (
+          {row.deletedBy ? (
             <div style={{ fontSize: '11px', color: '#6b7280' }}>
               by {row.deletedBy.name}
             </div>
-          )}
+          ) : row.metadata?.deletedByName ? (
+            <div style={{ fontSize: '11px', color: '#6b7280' }}>
+              by {row.metadata.deletedByName}
+            </div>
+          ) : null}
         </div>
       ),
     },

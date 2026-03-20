@@ -435,9 +435,12 @@ const remove = async (req: Request) => {
   const { id } = req.params;
   const User = (req as any).models.user;
   const Store = (req as any).models.store;
+  const DeletedStore = (req as any).models.deletedStore;
   const Inventory = (req as any).models.inventory;
   const Cart = (req as any).models.cart;
   const Purchase = (req as any).models.purchase;
+  const Event = (req as any).models.event;
+  const CouponRedemption = (req as any).models.couponRedemption;
   const Session = (req as any).models.session;
 
   // Verify user exists
@@ -460,9 +463,62 @@ const remove = async (req: Request) => {
   };
 
   try {
+    // Create deleted-store history records (used by Admin "Deleted Stores")
+    // before we permanently delete the user and their stores.
+    if (storeIds.length > 0 && DeletedStore) {
+      const deletionRecords = await Promise.all(
+        stores.map(async (store: any) => {
+          const [
+            inventoryCount,
+            purchaseCount,
+            cartCount,
+            eventCount,
+            couponRedemptionCount,
+          ] = await Promise.all([
+            Inventory.countDocuments({ storeId: store._id }),
+            Purchase.countDocuments({ storeId: store._id }),
+            Cart.countDocuments({ storeId: store._id }),
+            Event?.countDocuments ? Event.countDocuments({ storeId: store._id }) : Promise.resolve(0),
+            CouponRedemption?.countDocuments
+              ? CouponRedemption.countDocuments({ storeId: store._id })
+              : Promise.resolve(0),
+          ]);
+
+          return new DeletedStore({
+            storeId: store._id,
+            storeName: store.name,
+            ownerId: store.ownerId,
+            category: store.category,
+            location: {
+              address: store.location?.address,
+              zip: store.location?.zip,
+            },
+            deletedAt: new Date(),
+            deletedBy: user?._id || user?.id,
+            metadata: {
+              totalInventoryItems: inventoryCount,
+              totalPurchases: purchaseCount,
+              totalCarts: cartCount,
+              totalEvents: eventCount,
+              totalCouponRedemptions: couponRedemptionCount,
+              verified: store.verified,
+              status: store.status,
+              // Snapshots for Admin UI (owner/deletedBy might be gone after permanent delete)
+              ownerName: user?.name,
+              ownerEmail: user?.email,
+              deletedByName: user?.name,
+              deletedByEmail: user?.email,
+            },
+          });
+        })
+      );
+
+      await Promise.all(deletionRecords.map((r: any) => r.save()));
+    }
+
     // Delete all stores owned by user
     if (storeIds.length > 0) {
-      const storeResult = await Store.deleteMany({ ownerId: id });
+      const storeResult = await Store.deleteMany({ _id: { $in: storeIds } });
       deletionResults.stores = storeResult.deletedCount || 0;
 
       // Delete all inventories for these stores
@@ -476,6 +532,14 @@ const remove = async (req: Request) => {
       // Delete all purchases for these stores
       const purchaseResult = await Purchase.deleteMany({ storeId: { $in: storeIds } });
       deletionResults.purchases = purchaseResult.deletedCount || 0;
+
+      // Extra cascade deletions to prevent orphans
+      await Promise.all([
+        Event?.deleteMany ? Event.deleteMany({ storeId: { $in: storeIds } }) : Promise.resolve(),
+        CouponRedemption?.deleteMany
+          ? CouponRedemption.deleteMany({ storeId: { $in: storeIds } })
+          : Promise.resolve(),
+      ]);
     }
 
     // Delete all carts owned by user (in case there are carts without stores)

@@ -925,4 +925,18 @@ router.put("/:id/products/:productId/status", json(updateStatus));
 router.delete("/:id/products/:productId", json(remove));
 router.delete("/:id", json(deleteInventory));
 
-export { router, add };
+/** Used when a pending catalog product is approved: add the line item using the same rules as POST /inventory. */
+const attachProductToStoreInventory = async (
+  req: Request,
+  payload: { storeId: string; productId: string; quantity: number; thresholdLow: number }
+) => {
+  const prevBody = req.body;
+  (req as any).body = payload;
+  try {
+    return await add(req);
+  } finally {
+    (req as any).body = prevBody;
+  }
+};
+
+export { router, add, attachProductToStoreInventory };

@@ -7,6 +7,7 @@ import { UserRole } from "@adipeli/shared-types/src/user";
 import { PurchaseStatus } from "@adipeli/shared-types/src/purchase";
 import { bucket, bucketName } from "../../config/storage";
 import { sendProductPendingApprovalNotification, sendProductApprovedNotification } from "./helper/pushNotification";
+import { attachProductToStoreInventory } from "./inventory";
 
 const router = express.Router();
 
@@ -63,6 +64,28 @@ const parseBooleanQuery = (value: unknown): boolean | undefined => {
   return undefined;
 };
 
+const assertCanSubmitPendingInventory = async (
+  req: Request,
+  pendingInventory: { storeId: string; quantity: number; thresholdLow?: number },
+  user: { _id: any }
+) => {
+  const Store = (req as any).models.store;
+  const store = await Store.findById(pendingInventory.storeId).lean();
+  if (!store) {
+    throw new Exception("Store not found", Exception.Type.NotFound);
+  }
+  const uid = String(user._id);
+  const ownerOk = String((store as any).ownerId) === uid;
+  const managers = (store as any).storeManagers as any[] | undefined;
+  const managerOk = Array.isArray(managers) && managers.some((m) => String(m) === uid);
+  if (!ownerOk && !managerOk) {
+    throw new Exception("You cannot attach inventory to this store", Exception.Type.AuthFailed);
+  }
+  if (pendingInventory.quantity === undefined || pendingInventory.quantity < 0) {
+    throw new Exception("Valid quantity is required for inventory", Exception.Type.InvalidParam);
+  }
+};
+
 const add = async (req: Request) => {
   const {
     productId,
@@ -82,11 +105,12 @@ const add = async (req: Request) => {
     images,
     seo,
     isCoreCatalog,
-    createdBy
+    createdBy,
+    pendingInventory,
   } = req.body;
   const Product = (req as any).models.product;
+  const PendingProduct = (req as any).models.pendingProduct;
 
-  // Validate required fields
   if (!productId) {
     throw new Exception("Product ID is required", Exception.Type.InvalidParam);
   }
@@ -103,57 +127,88 @@ const add = async (req: Request) => {
     throw new Exception("Valid price is required", Exception.Type.InvalidParam);
   }
 
-  // Products require admin approval unless created by admin
   const user = (req as any).user;
   const isAdmin = user && user.role === UserRole.ADMIN;
-  const isVerified = Boolean(isAdmin); // Auto-approve only for admins; others need approval
-
-  // Set tag: "new" for admin-created products, "old" for others (will be set to "new" on approval)
-  const productTag: "new" | "old" = isVerified ? "new" : "old";
-  // Prefer explicit `createdBy`, but fall back to the authenticated user (enables pending/approved notifications).
   const creatorId = createdBy || user?._id;
 
-  const newProduct: Partial<IProduct> = {
-    productId,
-    name,
-    description,
-    category,
-    brand,
-    price,
-    currency: currency || "INR",
-    sku,
-    upc: (upc && typeof upc === "string") ? upc.trim() : upc,
-    barcode,
-    dimensions: dimensions || {},
-    weight,
-    sizeOrVariant: sizeOrVariant || [],
-    tags: tags || [],
-    images: images || [],
-    seo: seo || {},
-    isCoreCatalog: isCoreCatalog || false,
-    isVerified: isVerified, // Set based on admin status
-    tag: productTag, // Set tag based on user role
-    meta: {
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      createdBy: creatorId || undefined,
-    },
-  };
-
   try {
-    // Check if product with same productId already exists
     const existingProduct = await Product.findOne({ productId });
-
-    if (existingProduct) {
+    const existingPending = await PendingProduct.findOne({ productId });
+    if (existingProduct || existingPending) {
       throw new Exception("Product with this ID already exists", Exception.Type.InvalidParam);
     }
 
-    // Save the product to the database
-    const productInstance = new Product(newProduct);
-    const savedProduct = await productInstance.save();
+    if (isAdmin) {
+      const newProduct: Partial<IProduct> = {
+        productId,
+        name,
+        description,
+        category,
+        brand,
+        price,
+        currency: currency || "INR",
+        sku,
+        upc: (upc && typeof upc === "string") ? upc.trim() : upc,
+        barcode,
+        dimensions: dimensions || {},
+        weight,
+        sizeOrVariant: sizeOrVariant || [],
+        tags: tags || [],
+        images: images || [],
+        seo: seo || {},
+        isCoreCatalog: isCoreCatalog || false,
+        isVerified: true,
+        tag: "new",
+        meta: {
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: creatorId || undefined,
+        },
+      };
+      const savedProduct = await new Product(newProduct).save();
+      return await signProductImages(savedProduct);
+    }
 
-    // Send pending approval notification if product requires approval
-    if (!isVerified && creatorId) {
+    if (pendingInventory?.storeId) {
+      await assertCanSubmitPendingInventory(req, pendingInventory, user);
+    }
+
+    const pendingDoc: Record<string, unknown> = {
+      productId,
+      name,
+      description,
+      category,
+      brand,
+      price,
+      currency: currency || "INR",
+      sku,
+      upc: (upc && typeof upc === "string") ? upc.trim() : upc,
+      barcode,
+      dimensions: dimensions || {},
+      weight,
+      sizeOrVariant: sizeOrVariant || [],
+      tags: tags || [],
+      images: images || [],
+      seo: seo || {},
+      isCoreCatalog: isCoreCatalog || false,
+      tag: "old",
+      meta: {
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        createdBy: creatorId || undefined,
+      },
+    };
+    if (pendingInventory?.storeId) {
+      pendingDoc.pendingInventory = {
+        storeId: pendingInventory.storeId,
+        quantity: pendingInventory.quantity,
+        thresholdLow: pendingInventory.thresholdLow !== undefined ? pendingInventory.thresholdLow : 0,
+      };
+    }
+
+    const savedPending = await new PendingProduct(pendingDoc).save();
+
+    if (creatorId) {
       const User = (req as any).models.user;
       const Notification = (req as any).models.notification;
       try {
@@ -163,17 +218,19 @@ const add = async (req: Request) => {
             Notification,
             creator._id.toString(),
             creator.pushToken,
-            savedProduct.name
+            savedPending.name
           );
         }
       } catch (notifErr) {
         console.error('[Product Add] Error sending pending approval notification:', notifErr);
-        // Don't throw - notification failure shouldn't block product creation
       }
     }
 
-    return await signProductImages(savedProduct);
+    const signed = await signProductImages(savedPending);
+    const out = signed.toObject ? signed.toObject() : { ...signed };
+    return { ...out, pendingApproval: true, isVerified: false };
   } catch (err: any) {
+    if (err instanceof Exception) throw err;
     console.error(err);
     throw new Exception(`Product creation failed: ${err.message}`, Exception.Type.InternalError);
   }
@@ -363,6 +420,12 @@ const updatePrice = async (req: Request) => {
 const remove = async (req: Request) => {
   const { id } = req.params;
   const Product = (req as any).models.product;
+  const PendingProduct = (req as any).models.pendingProduct;
+
+  const pending = await PendingProduct.findByIdAndDelete(id);
+  if (pending) {
+    return pending;
+  }
 
   const product = await Product.findByIdAndDelete(id);
   if (!product) {
@@ -372,15 +435,74 @@ const remove = async (req: Request) => {
   return product;
 };
 
-// Admin endpoint to verify a product
+// Admin endpoint to verify a product (pending collection or legacy unverified catalog row)
 const verify = async (req: Request) => {
   const { id } = req.params;
   const Product = (req as any).models.product;
+  const PendingProduct = (req as any).models.pendingProduct;
   const user = (req as any).user;
 
-  // Only admins can verify products
   if (!user || user.role !== UserRole.ADMIN) {
     throw new Exception("Only admins can verify products", Exception.Type.AuthFailed);
+  }
+
+  const pending = await PendingProduct.findById(id);
+  if (pending) {
+    const dup = await Product.findOne({ productId: pending.productId });
+    if (dup) {
+      throw new Exception("Product with this ID already exists in catalog", Exception.Type.InvalidParam);
+    }
+
+    const plain: any = pending.toObject();
+    const inv = plain.pendingInventory;
+    delete plain._id;
+    delete plain.pendingInventory;
+    delete plain.__v;
+
+    const newProduct = new Product({
+      ...plain,
+      isVerified: true,
+      tag: "new",
+      meta: {
+        ...plain.meta,
+        updatedAt: new Date(),
+      },
+    });
+    const savedProduct = await newProduct.save();
+    await PendingProduct.findByIdAndDelete(id);
+
+    if (inv?.storeId) {
+      try {
+        await attachProductToStoreInventory(req, {
+          storeId: String(inv.storeId),
+          productId: String(savedProduct._id),
+          quantity: inv.quantity,
+          thresholdLow: inv.thresholdLow !== undefined ? inv.thresholdLow : 0,
+        });
+      } catch (invErr) {
+        console.error("[Product Verify] Failed to attach inventory after approval:", invErr);
+      }
+    }
+
+    if (savedProduct.meta?.createdBy) {
+      const User = (req as any).models.user;
+      const Notification = (req as any).models.notification;
+      try {
+        const creator = await User.findById(savedProduct.meta.createdBy);
+        if (creator) {
+          await sendProductApprovedNotification(
+            Notification,
+            creator._id.toString(),
+            creator.pushToken,
+            savedProduct.name
+          );
+        }
+      } catch (notifErr) {
+        console.error('[Product Verify] Error sending approval notification:', notifErr);
+      }
+    }
+
+    return await signProductImages(savedProduct);
   }
 
   const product = await Product.findById(id);
@@ -389,14 +511,12 @@ const verify = async (req: Request) => {
   }
 
   product.isVerified = true;
-  // When admin approves, set tag to "new" as per requirement
   product.tag = "new";
-  if (!product.meta) product.meta = {};
+  if (!product.meta) product.meta = {} as any;
   product.meta.updatedAt = new Date();
 
   const updatedProduct = await product.save();
 
-  // Send approval notification to product creator
   if (product.meta?.createdBy) {
     const User = (req as any).models.user;
     const Notification = (req as any).models.notification;
@@ -412,42 +532,72 @@ const verify = async (req: Request) => {
       }
     } catch (notifErr) {
       console.error('[Product Verify] Error sending approval notification:', notifErr);
-      // Don't throw - notification failure shouldn't block product approval
     }
   }
 
   return await signProductImages(updatedProduct);
 };
 
-// Admin endpoint to get pending (unverified) products. Optional query param: search (filters by name, category).
+const buildPendingSearchFilter = (search?: string) => {
+  if (!search || search.length === 0) return {};
+  const regex = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+  return {
+    $or: [{ name: regex }, { category: regex }, { brand: regex }],
+  };
+};
+
+// Pending queue (pendingproducts) + legacy unverified rows in Product. Owners/managers only see their own.
 const findPending = async (req: Request) => {
   const Product = (req as any).models.product;
+  const PendingProduct = (req as any).models.pendingProduct;
   const user = (req as any).user;
   const search = (req.query.search as string)?.trim();
+  const searchFilter = buildPendingSearchFilter(search);
 
-  // Pending products can be viewed by admins/owners/store-managers,
-  // but ONLY admins can approve them (see /:id/verify).
   if (!user || (user.role !== UserRole.ADMIN && user.role !== UserRole.OWNER && user.role !== UserRole.STORE_MANAGER)) {
     throw new Exception("Only admins, owners, and store managers can view pending products", Exception.Type.AuthFailed);
   }
 
-  const filter: any = { isVerified: false };
-  if (search && search.length > 0) {
-    const regex = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-    filter.$or = [
-      { name: regex },
-      { category: regex },
-      { brand: regex },
-    ];
+  const sort = { "meta.createdAt": -1 as const, _id: -1 as const };
+
+  if (user.role === UserRole.ADMIN) {
+    const [fromPending, legacy] = await Promise.all([
+      PendingProduct.find(searchFilter).populate("meta.createdBy", "name email").sort(sort),
+      Product.find({ isVerified: false, ...searchFilter }).populate("meta.createdBy", "name email").sort(sort),
+    ]);
+    const signedA = await Promise.all(fromPending.map(async (p: any) => signProductImages(p)));
+    const signedB = await Promise.all(legacy.map(async (p: any) => signProductImages(p)));
+    const merged = [...signedA, ...signedB].sort((a: any, b: any) => {
+      const ta = new Date(a.meta?.createdAt || 0).getTime();
+      const tb = new Date(b.meta?.createdAt || 0).getTime();
+      return tb - ta;
+    });
+    return merged;
   }
 
-  const products = await Product.find(filter)
-    .populate('meta.createdBy', 'name email')
-    .sort({ 'meta.createdAt': -1 }); // Sort by creation date, newest first
+  const uid = user._id;
+  const ownPending = await PendingProduct.find({
+    "meta.createdBy": uid,
+    ...searchFilter,
+  })
+    .populate("meta.createdBy", "name email")
+    .sort(sort);
 
-  const signedProducts = await Promise.all(products.map(async (p: any) => await signProductImages(p)));
+  const ownLegacy = await Product.find({
+    isVerified: false,
+    "meta.createdBy": uid,
+    ...searchFilter,
+  })
+    .populate("meta.createdBy", "name email")
+    .sort(sort);
 
-  return signedProducts;
+  const signedA = await Promise.all(ownPending.map(async (p: any) => signProductImages(p)));
+  const signedB = await Promise.all(ownLegacy.map(async (p: any) => signProductImages(p)));
+  return [...signedA, ...signedB].sort((a: any, b: any) => {
+    const ta = new Date(a.meta?.createdAt || 0).getTime();
+    const tb = new Date(b.meta?.createdAt || 0).getTime();
+    return tb - ta;
+  });
 };
 
 const bulkUpdateStatus = async (req: Request) => {
@@ -594,18 +744,11 @@ const count = async (req: Request) => {
   return { count: totalCount };
 };
 
-// Get product counts per category (for Quick Add UI). Same visibility as find (non-admin: verified only).
+// Get product counts per category (for Quick Add UI). Only verified catalog products (pending queue excluded).
 const getCategoryCounts = async (req: Request) => {
   const Product = (req as any).models.product;
-  const user = (req as any).user;
-  const isAdmin = user && user.role === UserRole.ADMIN;
-  const canViewUnverified = Boolean(
-    isAdmin || (user && (user.role === UserRole.OWNER || user.role === UserRole.STORE_MANAGER))
-  );
-  const match: any = {};
-  if (!canViewUnverified) match.isVerified = true;
-  const pipeline: any[] = [];
-  if (Object.keys(match).length) pipeline.push({ $match: match });
+  const match: any = { isVerified: true };
+  const pipeline: any[] = [{ $match: match }];
   pipeline.push(
     { $group: { _id: "$category", count: { $sum: 1 } } },
     { $match: { _id: { $exists: true, $nin: [null, ""] } } },

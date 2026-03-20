@@ -3,6 +3,7 @@ import { organization } from "./organization";
 import { user } from "./user";
 import { store } from "./store";
 import { product } from "./product";
+import { pendingProduct } from "./pendingProduct";
 import { inventory } from "./inventory";
 import { cart } from "./cart";
 import { purchase } from "./purchase";
@@ -28,6 +29,7 @@ export class Models {
   readonly user;
   readonly store;
   readonly product;
+  readonly pendingProduct;
   readonly inventory;
   readonly cart;
   readonly purchase;
@@ -53,6 +55,7 @@ export class Models {
     this.user = user(this.connection);
     this.store = store(this.connection);
     this.product = product(this.connection);
+    this.pendingProduct = pendingProduct(this.connection);
     this.inventory = inventory(this.connection);
     this.cart = cart(this.connection);
     this.purchase = purchase(this.connection);

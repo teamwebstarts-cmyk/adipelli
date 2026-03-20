@@ -48,6 +48,8 @@ export interface IProduct<_Id = string> {
   };
   isCoreCatalog: boolean;
   isVerified?: boolean; // Admin verification flag - default false, true if admin adds product
+  /** Present on POST /product response when the row is stored in the pending queue (owner/manager submit). */
+  pendingApproval?: boolean;
   tag?: "new" | "old"; // Product tag - "new" for admin-added products, "old" for others, default "old"
   meta?: {
     createdAt?: Date;

@@ -277,6 +277,10 @@ const addItem = async (req: Request) => {
     throw new Exception(`Product not found with ID: ${productId}`, Exception.Type.NotFound);
   }
 
+  if (!product.isVerified) {
+    throw new Exception("This product is not available yet", Exception.Type.InvalidParam);
+  }
+
   // Check if item already exists in cart
   const existingItemIndex = cart.items.findIndex(
     (item: any) => item.productId.toString() === productId

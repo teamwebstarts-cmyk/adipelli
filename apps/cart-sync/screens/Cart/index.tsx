@@ -231,7 +231,7 @@ const SelfCartSystem = () => {
     setIsSearching(true);
     // Backend search: regex on name, brand, upc, sku, skuOrUPC, category (works for UPC/SKU/name)
     productService
-      .find({ search: q, limit: 300, includeUnverified: true })
+      .find({ search: q, limit: 300 })
       .then((products: any[]) => {
         if (searchQueryRef.current !== q) return;
         const results = products || [];
@@ -357,7 +357,7 @@ const SelfCartSystem = () => {
     
     isFetchingCountRef.current = true;
     try {
-      const countResult = await productService.count({ includeUnverified: true });
+      const countResult = await productService.count({});
       if (countResult && typeof countResult.count === 'number') {
         setTotalProductsCount(countResult.count);
         console.log('[Cart] Total products count:', countResult.count);
@@ -402,7 +402,7 @@ const SelfCartSystem = () => {
         : 0;
       
       console.log('[Cart] Fetching products...', { limit, skip, loadMore, refCount: loadedProductsCountRef.current, stateLength: allProducts.length });
-      const products = await productService.find({ limit, skip, includeUnverified: true });
+      const products = await productService.find({ limit, skip });
       
       if (!products || products.length === 0) {
         console.log('[Cart] No products found', { loadMore, isRefresh });

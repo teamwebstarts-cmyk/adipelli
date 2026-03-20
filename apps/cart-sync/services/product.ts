@@ -29,7 +29,12 @@ export class Product {
   async add(properties: { [key: string]: any }): Promise<IProduct> {
     this.clearCache();
     return await apiWithAuth.post(this.mountPath, properties) as IProduct;
-  } 
+  }
+
+  /** Owner/manager: own pending submissions; admin: all pending (via backend rules). */
+  async findPending(params?: { search?: string }): Promise<IProduct[]> {
+    return await apiWithAuth.get(`${this.mountPath}/pending`, { params }) as IProduct[];
+  }
 
   async get(entityId: string): Promise<IProduct | undefined> {
     // Use apiWithoutAuth directly instead of memoized function (which uses apiWithAuth)

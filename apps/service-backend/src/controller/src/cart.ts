@@ -316,6 +316,7 @@ const updateItem = async (req: Request) => {
   const { id, productId } = req.params;
   const { qty, status } = req.body;
   const Cart = (req as any).models.cart;
+  const Product = (req as any).models.product;
 
   if (!productId || typeof productId !== 'string' || !/^[0-9a-fA-F]{24}$/.test(productId)) {
     throw new Exception(`Invalid product ID format: ${productId}. Must be a valid MongoDB ObjectId.`, Exception.Type.InvalidParam);
@@ -332,7 +333,28 @@ const updateItem = async (req: Request) => {
   );
 
   if (itemIndex === -1) {
-    throw new Exception("Item not found in cart", Exception.Type.NotFound);
+    // Item not in cart - upsert: add it with requested qty (handles client sync/race conditions)
+    const product = await Product.findById(productIdStr);
+    if (!product) {
+      throw new Exception(`Product not found with ID: ${productId}`, Exception.Type.NotFound);
+    }
+    if (!product.isVerified) {
+      throw new Exception("This product is not available yet", Exception.Type.InvalidParam);
+    }
+    const newQty = qty !== undefined && qty > 0 ? qty : 1;
+    const newStatus = status && Object.values(CartItemStatus).includes(status) ? status : CartItemStatus.PENDING;
+    cart.items.push({
+      productId: productIdStr,
+      qty: newQty,
+      status: newStatus,
+      addedAt: new Date(),
+      updatedAt: new Date(),
+    });
+    await cart.save();
+    await cart.populate('ownerId', 'name email phone');
+    await cart.populate('storeId', 'name ownerId verified');
+    await cart.populate('items.productId', 'name productId price brand category description barcode variants images');
+    return await signCartProductImages(cart);
   }
 
   // Build atomic update: use $set with arrayFilters so we don't rely on document version (avoids conflicts when save history runs many updates in parallel).

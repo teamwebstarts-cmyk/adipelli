@@ -69,7 +69,18 @@ export class PushNotificationService {
         return null;
       }
 
-      // Request permissions first (required for getting push token)
+      // Android: Create notification channel BEFORE permission request (required for Android 13+)
+      // Channel name "Link Store" is shown in notification settings; must exist before permission prompt appears
+      if (Platform.OS === 'android') {
+        await Notifications.setNotificationChannelAsync('default', {
+          name: 'Link Store',
+          importance: Notifications.AndroidImportance.HIGH,
+          vibrationPattern: [0, 250, 250, 250],
+          lightColor: '#166534',
+        });
+      }
+
+      // Request permissions (required for getting push token)
       const hasPermission = await this.requestPermissions();
       if (!hasPermission) {
         console.warn('[PushNotifications] Cannot get push token without permissions');

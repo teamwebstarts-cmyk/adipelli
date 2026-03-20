@@ -38,6 +38,18 @@ export class PushNotificationService {
   async getExpoPushToken(): Promise<string | null> {
     try {
       if (!Device.isDevice) return null;
+
+      // Android: Create notification channel BEFORE permission request (required for Android 13+)
+      // Channel name "Find" is shown in notification settings; must exist before permission prompt appears
+      if (Platform.OS === 'android') {
+        await Notifications.setNotificationChannelAsync('default', {
+          name: 'Find',
+          importance: Notifications.AndroidImportance.HIGH,
+          vibrationPattern: [0, 250, 250, 250],
+          lightColor: '#166534',
+        });
+      }
+
       const hasPermission = await this.requestPermissions();
       if (!hasPermission) return null;
       const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;

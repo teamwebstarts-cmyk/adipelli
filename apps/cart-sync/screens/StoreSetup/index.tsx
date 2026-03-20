@@ -1382,6 +1382,11 @@ const StoreSetupWizard = () => {
                 autoCorrect={false}
               />
             )}
+            renderItem={(item) => (
+              <Text style={styles.companyDropdownOptionText} numberOfLines={1}>
+                {item.name}
+              </Text>
+            )}
           />
         )}
         {validationErrors.companyId && (
@@ -2425,18 +2430,21 @@ const StoreSetupWizard = () => {
             <Text style={styles.infoLabelText}>STORE NAME</Text>
             <Text style={styles.storeName}>{existingStore?.name || formData.storeName || 'Store All'}</Text>
           </View>
-
-          <View style={styles.divider} />
-
-          <TouchableOpacity
-            style={styles.approvalButton}
-            onPress={handleManageStorePress}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.approvalButtonText}>Manage Store</Text>
-            <ChevronRight size={20} color="#fff" />
-          </TouchableOpacity>
         </View>
+
+        <TouchableOpacity
+          style={styles.approvalButton}
+          onPress={handleManageStorePress}
+          activeOpacity={0.85}
+        >
+          <View style={styles.approvalButtonIconWrap}>
+            <Store size={18} color="#166534" strokeWidth={2.25} />
+          </View>
+          <Text style={styles.approvalButtonText}>Manage Store</Text>
+          <View style={styles.approvalButtonArrow}>
+            <ChevronRight size={18} color="#166534" strokeWidth={2.5} />
+          </View>
+        </TouchableOpacity>
       </View>
 
       {/* Store Managers Section - Owner only; hidden from store managers */}
@@ -2512,12 +2520,12 @@ const StoreSetupWizard = () => {
 
       {/* Go to Dashboard Button */}
       <TouchableOpacity
-        style={styles.approvalButton}
+        style={[styles.approvalButton, { justifyContent: 'center', gap: 8 }]}
         onPress={() => navigation.goBack()}
         activeOpacity={0.8}
       >
-        <Text style={styles.approvalButtonText}>Go to Dashboard</Text>
-        <ChevronRight size={20} color="#fff" />
+        <Text style={[styles.approvalButtonText, { flex: 0 }]}>Go to Dashboard</Text>
+        <ChevronRight size={18} color="#166534" strokeWidth={2.5} />
       </TouchableOpacity>
     </>
   );
@@ -3140,7 +3148,15 @@ const StoreSetupWizard = () => {
         <View style={styles.headerContent}>
           <TouchableOpacity
             style={styles.globalButton}
-            onPress={() => navigation.goBack()}
+            onPress={() => {
+              if (currentStep > 1) {
+                prevStep();
+              } else if (isEditingExistingStore) {
+                setIsEditingExistingStore(false);
+              } else {
+                navigation.goBack();
+              }
+            }}
           >
             <ChevronLeft size={28} color="#FFFFFF" strokeWidth={2.5} />
           </TouchableOpacity>

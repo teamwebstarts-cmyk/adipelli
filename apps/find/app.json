@@ -23,8 +23,9 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/icon.png",
+          "icon": "./assets/find-notif-white.png",
           "color": "#166534",
+          "defaultChannel": "default",
           "mode": "production"
         }
       ],
@@ -44,6 +45,11 @@
 
     "android": {
       "package": "com.anonymous.find",
+
+      "notification": {
+        "icon": "./assets/find-notif-white.png",
+        "color": "#166534"
+      },
 
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",

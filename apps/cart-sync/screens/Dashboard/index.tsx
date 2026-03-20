@@ -2146,7 +2146,7 @@ export default function SellerDashboard() {
           )}
         </View>
 
-        {/* Banner: only when there are active campaigns; no hardcoded fallback */}
+        {/* Banner: only when there are active campaigns; no blank placeholder when none */}
         {adBanners.length > 0 && <DynamicBanner banners={adBanners} />}
 
         {/* Quick Actions */}

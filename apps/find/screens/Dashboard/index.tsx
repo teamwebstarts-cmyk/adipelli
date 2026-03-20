@@ -1595,7 +1595,7 @@ export default function CustomerHomeScreen() {
           />
         }
       >
-        {/* Dynamic ad banners from API (image + optional link); show nothing if none */}
+        {/* Dynamic ad banners from API (image + optional link); no blank placeholder when none */}
         {adBanners.length > 0 && <AdBanner />}
 
         {/* Nearby Stores Section */}

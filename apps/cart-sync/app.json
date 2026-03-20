@@ -35,8 +35,9 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/link-stores-notif.png",
+          "icon": "./assets/link-stores-notif-white.png",
           "color": "#166534",
+          "defaultChannel": "default",
           "mode": "production"
         }
       ],
@@ -65,6 +66,10 @@
       }
     },
     "android": {
+      "notification": {
+        "icon": "./assets/link-stores-notif-white.png",
+        "color": "#166534"
+      },
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.READ_EXTERNAL_STORAGE",

@@ -595,24 +595,29 @@ const addStoreManager = async (req: Request) => {
 
   // Check if user with email already exists
   const existingUser = await User.findOne({ email: email.toLowerCase() });
+  let savedUser;
+
   if (existingUser) {
-    throw new Exception("User with this email already exists", Exception.Type.InvalidParam);
+    // Add existing user as store manager (don't create new account)
+    if (store.storeManagers?.some((mId: any) => mId.toString() === existingUser._id.toString())) {
+      throw new Exception("This user is already a store manager for this store", Exception.Type.InvalidParam);
+    }
+    savedUser = existingUser;
+  } else {
+    // Create new store manager user
+    const userCode = await generateUserCode(User, UserRole.STORE_MANAGER);
+    const newUser = new User({
+      role: UserRole.STORE_MANAGER,
+      userCode,
+      email: email.toLowerCase(),
+      name,
+      authType: AuthType.local,
+      local: {
+        password: await crypt.encrypt(password),
+      },
+    });
+    savedUser = await newUser.save();
   }
-
-  // Create store manager user
-  const userCode = await generateUserCode(User, UserRole.STORE_MANAGER);
-  const newUser = new User({
-    role: UserRole.STORE_MANAGER,
-    userCode,
-    email: email.toLowerCase(),
-    name,
-    authType: AuthType.local,
-    local: {
-      password: await crypt.encrypt(password),
-    },
-  });
-
-  const savedUser = await newUser.save();
 
   // Add store manager to store
   if (!store.storeManagers) {

@@ -760,6 +760,11 @@ const SelfCartSystem = () => {
           await AsyncStorage.setItem(storageKey, JSON.stringify(cartData));
           return;
         }
+        if (cart && cart._id) {
+          setCartItems([]);
+          updateCurrentCartId(cart._id);
+          return;
+        }
       } catch (backendErr) {
         console.log('[Cart] Backend cart not found, loading from storage');
       }
@@ -1191,16 +1196,17 @@ const SelfCartSystem = () => {
               return latestItems; // Don't change state
             });
             console.log('[Cart] Item quantity synced successfully');
-          }).catch((err: any) => {
+          })          .catch((err: any) => {
             console.error('[Cart] Error syncing item update:', err);
-            setError(err?.response?.data?.message || err?.message || 'Failed to sync cart');
-            // Revert optimistic update on error
-            setCartItems(prev => {
-              const reverted = prev.map(i => 
+            const msg = err?.response?.data?.message || err?.message || '';
+            setError(msg || 'Failed to sync cart');
+            if (msg?.toLowerCase().includes('item not found in cart')) {
+              loadCartFromStorage();
+            } else {
+              setCartItems(prev => prev.map(i =>
                 i.productId === productId ? { ...i, quantity: existingItem.quantity } : i
-              );
-              return reverted;
-            });
+              ));
+            }
           });
           
           return prevItems; // Return unchanged for this update
@@ -1316,10 +1322,13 @@ const SelfCartSystem = () => {
         })
           .then(() => saveCartToStorage(updatedItems, currentCartId))
           .catch((err: any) => {
-            // Silent error - toast notification will be shown via setError
-            setError(err?.response?.data?.message || err?.message || 'Failed to update cart');
-            // Revert optimistic update on error
-            setCartItems(previousItems);
+            const msg = err?.response?.data?.message || err?.message || '';
+            setError(msg || 'Failed to update cart');
+            if (msg?.toLowerCase().includes('item not found in cart')) {
+              loadCartFromStorage();
+            } else {
+              setCartItems(previousItems);
+            }
           });
       }
     }
@@ -1370,10 +1379,13 @@ const SelfCartSystem = () => {
         })
           .then(() => saveCartToStorage(updatedItems, currentCartId))
           .catch((err: any) => {
-            // Silent error - toast notification will be shown via setError
-            setError(err?.response?.data?.message || err?.message || 'Failed to update cart');
-            // Revert optimistic update on error
-            setCartItems(previousItems);
+            const msg = err?.response?.data?.message || err?.message || '';
+            setError(msg || 'Failed to update cart');
+            if (msg?.toLowerCase().includes('item not found in cart')) {
+              loadCartFromStorage();
+            } else {
+              setCartItems(previousItems);
+            }
           });
       }
     }
@@ -1416,8 +1428,11 @@ const SelfCartSystem = () => {
           qty: newTaken,
           status: newTaken > 0 ? CartItemStatus.TAKEN : CartItemStatus.PENDING
         }).catch((err: any) => {
-          // Silent error - toast notification will be shown via setError
-          setError(err?.response?.data?.message || err?.message || 'Failed to update quantity');
+          const msg = err?.response?.data?.message || err?.message || '';
+          setError(msg || 'Failed to update quantity');
+          if (msg?.toLowerCase().includes('item not found in cart')) {
+            loadCartFromStorage();
+          }
         });
       }
 
@@ -1637,14 +1652,17 @@ const SelfCartSystem = () => {
         }
         
         cartService.updateItem(currentCartId, item.productId, updatePayload).catch((err: any) => {
-          // Silent error - toast notification will be shown via setError
-          setError(err?.response?.data?.message || err?.message || 'Failed to update item status');
+          const msg = err?.response?.data?.message || err?.message || '';
+          setError(msg || 'Failed to update item status');
+          if (msg?.toLowerCase().includes('item not found in cart')) {
+            loadCartFromStorage();
+          }
         });
       }
       
       return updatedItems;
     });
-  }, [currentCartId]);
+  }, [currentCartId, loadCartFromStorage]);
 
   const updateTakenQuantity = useCallback((id: string, delta: number) => {
     // Don't set loading state - it blocks UI interactions
@@ -1674,14 +1692,17 @@ const SelfCartSystem = () => {
           qty: newTaken,
           status: newTaken > 0 ? CartItemStatus.TAKEN : CartItemStatus.PENDING
         }).catch((err: any) => {
-          // Silent error - toast notification will be shown via setError
-          setError(err?.response?.data?.message || err?.message || 'Failed to update quantity');
+          const msg = err?.response?.data?.message || err?.message || '';
+          setError(msg || 'Failed to update quantity');
+          if (msg?.toLowerCase().includes('item not found in cart')) {
+            loadCartFromStorage();
+          }
         });
       }
       
       return updatedItems;
     });
-  }, [currentCartId]);
+  }, [currentCartId, loadCartFromStorage]);
 
   const proceedToCheckout = () => {
     // Check if there are any items marked as 'available' with quantity 0
@@ -1704,7 +1725,10 @@ const SelfCartSystem = () => {
   const getNotAvailableItems = () => shoppingItems.filter(item => item.status === 'notAvailable');
   const getForgottenItems = () => shoppingItems.filter(item => item.status === 'unmarked' || (item.status === 'available' && item.takenQuantity === 0));
 
-  const getTotalCartItems = () => cartItems.reduce((sum, item) => sum + item.quantity, 0);
+  const getTotalCartItems = () => {
+    const total = cartItems.reduce((sum, item) => sum + (Number(item?.quantity) || 0), 0);
+    return Number.isFinite(total) ? total : 0;
+  };
 
   const saveHistory = async () => {
     try {

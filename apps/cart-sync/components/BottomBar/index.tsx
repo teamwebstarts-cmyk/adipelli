@@ -71,7 +71,7 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
       try {
         const cart = await cartService.getByStoreAndOwner(storeId, userId);
         if (cart && cart.items) {
-          totalCount = cart.items.reduce((sum: number, item: any) => sum + (item.qty || item.quantity || 0), 0);
+          totalCount = cart.items.reduce((sum: number, item: any) => sum + (Number(item?.qty ?? item?.quantity) || 0), 0);
         }
       } catch (backendError) {
         // Fall back to storage if backend fails
@@ -84,20 +84,21 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
         if (cartData) {
           const parsed = JSON.parse(cartData);
           const items = parsed.cartItems || parsed.items || [];
-          totalCount = items.reduce((sum: number, item: any) => sum + (item.quantity || item.qty || 0), 0);
+          totalCount = items.reduce((sum: number, item: any) => sum + (Number(item?.quantity ?? item?.qty) || 0), 0);
         }
       }
 
-      // Only update if count changed to prevent unnecessary re-renders
-      if (lastCartCountRef.current !== totalCount) {
-        lastCartCountRef.current = totalCount;
-        setCartBadgeCount(totalCount);
+      // Only update if count changed to prevent unnecessary re-renders (guard against NaN)
+      const safeCount = Number.isFinite(totalCount) ? totalCount : 0;
+      if (lastCartCountRef.current !== safeCount) {
+        lastCartCountRef.current = safeCount;
+        setCartBadgeCount(safeCount);
         
         // Also update navigation params (access from closure, not dependencies)
         try {
           const cartRoute = state.routes.find((r: any) => r.name === 'cart');
           if (cartRoute) {
-            (navigation as any).setParams({ badgeCount: totalCount });
+            (navigation as any).setParams({ badgeCount: safeCount });
           }
         } catch (err) {
           // Ignore navigation errors
@@ -122,9 +123,10 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
     ? (cartRoute.params as any).badgeCount
     : undefined;
   useEffect(() => {
-    if (cartBadgeFromParams !== undefined && lastCartCountRef.current !== cartBadgeFromParams) {
-      lastCartCountRef.current = cartBadgeFromParams;
-      setCartBadgeCount(cartBadgeFromParams);
+    const safeParam = Number.isFinite(cartBadgeFromParams) ? cartBadgeFromParams : 0;
+    if (cartBadgeFromParams !== undefined && lastCartCountRef.current !== safeParam) {
+      lastCartCountRef.current = safeParam;
+      setCartBadgeCount(safeParam);
     }
   }, [cartBadgeFromParams]);
 
@@ -180,7 +182,7 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
   const allNavItems = [
     { id: 'home', icon: 'home', iconOutline: 'home-outline', label: 'Home' },
     { id: 'inventory', icon: 'cube', iconOutline: 'cube-outline', label: 'Inventory' },
-    { id: 'cart', icon: 'cart', iconOutline: 'cart-outline', label: 'Cart', badge: cartBadgeCount > 0 ? cartBadgeCount : undefined },
+    { id: 'cart', icon: 'cart', iconOutline: 'cart-outline', label: 'Cart', badge: Number.isFinite(cartBadgeCount) && cartBadgeCount > 0 ? cartBadgeCount : undefined },
     { id: 'purchase-history', icon: 'trending-up', iconOutline: 'trending-up-outline', label: 'Purchases' },
     { id: 'profile', icon: 'person', iconOutline: 'person-outline', label: 'Profile' },
   ];

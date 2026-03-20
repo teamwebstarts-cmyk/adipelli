@@ -1056,17 +1056,68 @@ export default function PurchaseHistory() {
       >
         <View style={styles.modalOverlay}>
           <View style={styles.graphModalContent}>
-            <View style={styles.modalHandle} />
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Purchase History</Text>
-              <TouchableOpacity
-                onPress={() => setGraphModalVisible(false)}
-                style={styles.closeButton}
-              >
-                <Ionicons name="close-circle" size={28} color="#D1D5DB" />
-              </TouchableOpacity>
+            {/* Drag handle */}
+            <View style={{ alignItems: 'center', paddingTop: 10, paddingBottom: 2 }}>
+              <View style={styles.modalHandle} />
             </View>
-            <ScrollView style={styles.graphModalScroll} showsVerticalScrollIndicator={false}>
+
+            {/* Header */}
+            <View style={styles.graphModalHeader}>
+              <View style={styles.graphModalHeaderTop}>
+                <View style={styles.graphModalHeaderLeft}>
+                  <View style={styles.graphModalIconWrap}>
+                    <BarChart3 color="#166534" size={20} strokeWidth={2} />
+                  </View>
+                  <View>
+                    <Text style={styles.graphModalTitle}>Purchase History</Text>
+                    <Text style={styles.graphModalSubtitle}>Activity over time</Text>
+                  </View>
+                </View>
+                <TouchableOpacity
+                  onPress={() => setGraphModalVisible(false)}
+                  style={styles.graphModalCloseBtn}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Ionicons name="close" size={18} color="#6B7280" />
+                </TouchableOpacity>
+              </View>
+
+              {/* Stats row */}
+              <View style={styles.graphModalStatsRow}>
+                <View style={styles.graphModalStatItem}>
+                  <Text style={styles.graphModalStatValue}>{purchases.length}</Text>
+                  <Text style={styles.graphModalStatLabel}>Total Orders</Text>
+                </View>
+                <View style={styles.graphModalStatDivider} />
+                <View style={styles.graphModalStatItem}>
+                  <Text style={styles.graphModalStatValue}>
+                    {purchases.filter((p) => {
+                      const d = new Date(p.createdAt || 0);
+                      return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+                    }).length}
+                  </Text>
+                  <Text style={styles.graphModalStatLabel}>This Month</Text>
+                </View>
+                <View style={styles.graphModalStatDivider} />
+                <View style={styles.graphModalStatItem}>
+                  <Text style={styles.graphModalStatValue}>
+                    {purchases.filter((p) => {
+                      const d = new Date(p.createdAt || 0);
+                      const today = new Date();
+                      return d.toDateString() === today.toDateString();
+                    }).length}
+                  </Text>
+                  <Text style={styles.graphModalStatLabel}>Today</Text>
+                </View>
+              </View>
+            </View>
+
+            {/* Chart area */}
+            <ScrollView
+              style={styles.graphModalScroll}
+              contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
+              showsVerticalScrollIndicator={false}
+            >
               <PurchaseHistoryChart purchases={purchases} />
             </ScrollView>
           </View>
@@ -1911,17 +1962,17 @@ const styles = StyleSheet.create({
     maxHeight: '85%',
   },
   graphModalContent: {
-    backgroundColor: '#fff',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingTop: 12,
-    paddingHorizontal: 16,
-    paddingBottom: 32,
-    maxHeight: '88%',
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingTop: 0,
+    paddingHorizontal: 0,
+    paddingBottom: 0,
+    maxHeight: '90%',
+    overflow: 'hidden',
   },
   graphModalScroll: {
     flexGrow: 0,
-    paddingBottom: 24,
   },
   modalHandle: {
     width: 36,
@@ -1929,7 +1980,87 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     backgroundColor: '#E5E7EB',
     alignSelf: 'center',
+    marginBottom: 6,
+  },
+  graphModalHeader: {
+    paddingHorizontal: 18,
+    paddingTop: 8,
+    paddingBottom: 16,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  graphModalHeaderTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: 16,
+  },
+  graphModalHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  graphModalIconWrap: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: '#F0FDF4',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#D1FAE5',
+  },
+  graphModalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#111827',
+    letterSpacing: -0.3,
+  },
+  graphModalSubtitle: {
+    fontSize: 12,
+    color: '#9CA3AF',
+    marginTop: 2,
+    fontWeight: '500',
+  },
+  graphModalCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  graphModalStatsRow: {
+    flexDirection: 'row',
+    backgroundColor: '#F9FAFB',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    paddingVertical: 12,
+  },
+  graphModalStatItem: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  graphModalStatValue: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#111827',
+    letterSpacing: -0.5,
+  },
+  graphModalStatLabel: {
+    fontSize: 11,
+    color: '#9CA3AF',
+    fontWeight: '600',
+    marginTop: 2,
+    letterSpacing: 0.2,
+  },
+  graphModalStatDivider: {
+    width: 1,
+    height: 32,
+    backgroundColor: '#E5E7EB',
+    alignSelf: 'center',
   },
   modalHeader: {
     flexDirection: 'row',

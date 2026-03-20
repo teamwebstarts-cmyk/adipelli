@@ -376,7 +376,6 @@ const InventoryManagement = () => {
   const [loadingPendingQueue, setLoadingPendingQueue] = useState(false);
   const [quickAddVisible, setQuickAddVisible] = useState(false);
   const [quickAddContentReady, setQuickAddContentReady] = useState(false);
-  const [detailQuickEditOpen, setDetailQuickEditOpen] = useState(false);
   const [autoPopulateVisible, setAutoPopulateVisible] = useState(false);
   const [categoryProductsVisible, setCategoryProductsVisible] = useState(false);
   const [reportIssueVisible, setReportIssueVisible] = useState(false);
@@ -508,13 +507,6 @@ const InventoryManagement = () => {
       setQuickAddContentReady(false);
     }
   }, [quickAddVisible]);
-
-  // Close inline editor when leaving product details
-  useEffect(() => {
-    if (currentScreen !== 'detail') {
-      setDetailQuickEditOpen(false);
-    }
-  }, [currentScreen]);
 
   // Keyboard visibility - only enable KeyboardAvoidingView when keyboard is open (avoids bottom gap when closed)
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
@@ -1891,7 +1883,17 @@ const InventoryManagement = () => {
               await inventoryService.removeProduct(inventoryId, productId);
               feedback.success('Product removed from inventory successfully');
               try {
-                await fetchInventory();
+                loadedInventoryCountRef.current = 0;
+                inventoryHasReachedEndRef.current = false;
+                hasFetchedInventoryRef.current = false;
+                await fetchInventory(false, true, false, true);
+                // If search is active, refetch search results so deleted item disappears
+                const q = searchQueryRef.current?.trim();
+                if (q && q.length >= 2 && store?._id) {
+                  inventoryService.getByStore(store._id, { search: q })
+                    .then((inv) => setInventorySearchResult(inv ? [inv] : []))
+                    .catch(() => setInventorySearchResult([]));
+                }
               } catch (refreshErr) {
                 console.error('[Inventory] Error refreshing after delete:', refreshErr);
                 // Don't show error - product was deleted successfully
@@ -1977,12 +1979,12 @@ const InventoryManagement = () => {
   }, []);
 
   const openDetailQuickStockEditor = useCallback(() => {
-    // For the product details page, we show an inline editor (not the full-screen Modal).
-    setQuickAddVisible(false);
-    setQuickAddContentReady(false);
-    setStockAdjustment('');
-    setDetailQuickEditOpen(true);
-  }, []);
+    // Same as inventory page: open the full-screen Quick Stock Update modal
+    if (selectedProduct) {
+      setStockAdjustment('');
+      setQuickAddVisible(true);
+    }
+  }, [selectedProduct]);
 
   const resetForm = () => {
     setFormData({
@@ -2676,11 +2678,12 @@ const InventoryManagement = () => {
           ref={listRef}
           data={filteredProducts}
           keyExtractor={(item) => {
-            // Use stable identity per row so deleting one item doesn't reuse a swiped-open row (index-based id would shift)
+            // Prefer item.id (inv._id-index) — guaranteed unique per row; inventoryId-productId can duplicate when same product appears multiple times
+            if (item.id) return item.id;
             if (item.inventoryId && (item.productInventoryId || item.productId)) {
               return `${item.inventoryId}-${item.productInventoryId || item.productId}`;
             }
-            return item.id || item.productId || String(item.productId);
+            return item.productId || String(item.productId);
           }}
           numColumns={viewMode === 'grid' ? 2 : 1}
           key={viewMode}
@@ -3351,7 +3354,7 @@ const InventoryManagement = () => {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={[styles.modalOverlay, { backgroundColor: 'transparent' }]}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
-      enabled={isKeyboardVisible}
+      enabled={false}
     >
     <View style={[styles.autoPopulateModal, styles.categoryProductsModalContent]}>
       <View style={styles.modalHeaderOptimized}>
@@ -3641,86 +3644,112 @@ const InventoryManagement = () => {
 
       <Modal visible={pendingQueueVisible} transparent animationType="slide">
         <View style={styles.modalOverlay}>
-          <View style={styles.filterModal}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Pending products</Text>
+          <View style={[styles.filterModal, { paddingHorizontal: 0, paddingBottom: 0, paddingTop: 0 }]}>
+            {/* Drag handle */}
+            <View style={{ alignItems: 'center', paddingTop: 10, paddingBottom: 2 }}>
+              <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: '#E5E7EB' }} />
+            </View>
+
+            {/* Header */}
+            <View style={{ paddingHorizontal: 18, paddingTop: 14, paddingBottom: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+                <View style={{ width: 46, height: 46, borderRadius: 13, backgroundColor: '#FEF3C7', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#FDE68A' }}>
+                  <Clock color="#D97706" size={22} strokeWidth={2.25} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Text style={{ fontSize: 18, fontWeight: '700', color: '#111827', letterSpacing: -0.3 }}>
+                      Pending Review
+                    </Text>
+                    {!loadingPendingQueue && pendingQueueItems.length > 0 && (
+                      <View style={{ backgroundColor: '#FEF3C7', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 20, borderWidth: 1, borderColor: '#FDE68A' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: '#D97706' }}>{pendingQueueItems.length}</Text>
+                      </View>
+                    )}
+                  </View>
+                  <Text style={{ fontSize: 12, color: '#9CA3AF', marginTop: 2, fontWeight: '500' }}>Waiting for admin approval</Text>
+                </View>
+              </View>
               <TouchableOpacity
                 onPress={() => setPendingQueueVisible(false)}
-                style={styles.closeButton}
+                style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: '#F3F4F6', alignItems: 'center', justifyContent: 'center' }}
               >
-                <X color="#6B7280" size={24} />
+                <X color="#6B7280" size={18} />
               </TouchableOpacity>
             </View>
-            <Text style={{ paddingHorizontal: 20, paddingBottom: 12, fontSize: 14, color: '#6B7280', lineHeight: 20 }}>
-              These items are waiting for admin approval. After approval they are added to the catalog and to your inventory with the stock you entered.
-            </Text>
+
+            {/* Info banner */}
+            <View style={{ marginHorizontal: 16, marginBottom: 14, backgroundColor: '#FFFBEB', borderRadius: 12, padding: 12, flexDirection: 'row', alignItems: 'flex-start', gap: 10, borderWidth: 1, borderColor: '#FDE68A' }}>
+              <AlertCircle color="#D97706" size={15} style={{ marginTop: 1 }} />
+              <Text style={{ flex: 1, fontSize: 13, color: '#92400E', lineHeight: 19 }}>
+                Once approved, these products appear in your catalog with the stock you entered.
+              </Text>
+            </View>
+
+            {/* Divider */}
+            <View style={{ height: 1, backgroundColor: '#F3F4F6' }} />
+
             {loadingPendingQueue ? (
-              <View style={{ paddingVertical: 40, alignItems: 'center' }}>
-                <ActivityIndicator size="large" color="#166534" />
+              <View style={{ paddingVertical: 52, alignItems: 'center', gap: 14 }}>
+                <ActivityIndicator size="large" color="#D97706" />
+                <Text style={{ fontSize: 14, color: '#9CA3AF', fontWeight: '500' }}>Loading pending items…</Text>
               </View>
             ) : pendingQueueItems.length === 0 ? (
-              <View style={{ paddingVertical: 32, paddingHorizontal: 20, alignItems: 'center' }}>
-                <Package color="#9CA3AF" size={40} />
-                <Text style={{ marginTop: 12, fontSize: 15, color: '#6B7280', textAlign: 'center' }}>
-                  No pending products
+              <View style={{ paddingVertical: 52, paddingHorizontal: 24, alignItems: 'center' }}>
+                <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: '#F9FAFB', alignItems: 'center', justifyContent: 'center', marginBottom: 16, borderWidth: 1, borderColor: '#F3F4F6' }}>
+                  <Package color="#D1D5DB" size={36} />
+                </View>
+                <Text style={{ fontSize: 16, fontWeight: '700', color: '#374151', textAlign: 'center' }}>All clear!</Text>
+                <Text style={{ fontSize: 13, color: '#9CA3AF', textAlign: 'center', marginTop: 6, lineHeight: 20 }}>
+                  No products are pending approval right now.
                 </Text>
               </View>
             ) : (
               <FlatList
                 data={pendingQueueItems}
                 keyExtractor={(item) => String(item._id)}
-                style={{ maxHeight: Dimensions.get('window').height * 0.5 }}
-                contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 16 }}
+                style={{ maxHeight: Dimensions.get('window').height * 0.45 }}
+                contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12 }}
+                showsVerticalScrollIndicator={false}
+                ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
                 renderItem={({ item }) => (
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      paddingVertical: 12,
-                      borderBottomWidth: 1,
-                      borderBottomColor: '#F3F4F6',
-                    }}
-                  >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: '#F3F4F6', shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 1 }}>
                     {item.images?.[0] ? (
-                      <Image source={{ uri: item.images[0] }} style={{ width: 48, height: 48, borderRadius: 8, marginRight: 12 }} />
+                      <Image source={{ uri: item.images[0] }} style={{ width: 52, height: 52, borderRadius: 11, marginRight: 12 }} />
                     ) : (
-                      <View
-                        style={{
-                          width: 48,
-                          height: 48,
-                          borderRadius: 8,
-                          marginRight: 12,
-                          backgroundColor: '#F3F4F6',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        <Package color="#9CA3AF" size={22} />
+                      <View style={{ width: 52, height: 52, borderRadius: 11, marginRight: 12, backgroundColor: '#F9FAFB', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#E5E7EB' }}>
+                        <Package color="#D1D5DB" size={24} />
                       </View>
                     )}
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={{ fontSize: 15, fontWeight: '600', color: '#111827' }} numberOfLines={2}>
+                      <Text style={{ fontSize: 14, fontWeight: '600', color: '#111827', lineHeight: 20 }} numberOfLines={2}>
                         {item.name}
                       </Text>
-                      <Text style={{ fontSize: 13, color: '#6B7280', marginTop: 2 }} numberOfLines={1}>
-                        {item.category}
-                        {item.upc ? ` · UPC ${item.upc}` : ''}
-                      </Text>
-                      <Text style={{ fontSize: 12, color: '#CA8A04', marginTop: 4, fontWeight: '500' }}>
-                        Awaiting admin approval
-                      </Text>
+                      {(item.category || item.upc) ? (
+                        <Text style={{ fontSize: 12, color: '#9CA3AF', marginTop: 2 }} numberOfLines={1}>
+                          {item.category}{item.upc ? ` · ${item.upc}` : ''}
+                        </Text>
+                      ) : null}
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6 }}>
+                        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#F59E0B' }} />
+                        <Text style={{ fontSize: 11, color: '#D97706', fontWeight: '700', letterSpacing: 0.3 }}>
+                          PENDING APPROVAL
+                        </Text>
+                      </View>
                     </View>
                   </View>
                 )}
               />
             )}
-            <View style={styles.modalActions}>
+
+            {/* Done button */}
+            <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: Platform.OS === 'ios' ? 36 : 20, borderTopWidth: 1, borderTopColor: '#F3F4F6' }}>
               <TouchableOpacity
-                style={styles.applyButton}
+                style={{ backgroundColor: '#166534', borderRadius: 14, paddingVertical: 14, alignItems: 'center', justifyContent: 'center', shadowColor: '#166534', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.25, shadowRadius: 8, elevation: 4 }}
                 onPress={() => setPendingQueueVisible(false)}
+                activeOpacity={0.8}
               >
-                <Check color="#FFFFFF" size={20} />
-                <Text style={styles.applyButtonText}>Done</Text>
+                <Text style={{ fontSize: 16, fontWeight: '700', color: '#FFFFFF' }}>Done</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -4371,18 +4400,6 @@ const InventoryManagement = () => {
                 <View style={styles.detailQuickStock}>
                   <View style={styles.detailQuickStockHeader}>
                     <Text style={styles.detailQuickStockTitle}>Quick Stock Management</Text>
-                    <TouchableOpacity
-                      style={styles.detailQuickStockEditButton}
-                      onPress={openDetailQuickStockEditor}
-                      disabled={
-                        isLoading ||
-                        !selectedProduct?.inventoryId ||
-                        !(selectedProduct?.productInventoryId || selectedProduct?.productId)
-                      }
-                      accessibilityLabel="Edit stock quantity"
-                    >
-                      <Edit2 color="#FFFFFF" size={18} />
-                    </TouchableOpacity>
                   </View>
                   <View style={styles.detailQuickButtons}>
                     <TouchableOpacity 
@@ -4402,39 +4419,23 @@ const InventoryManagement = () => {
                       <PackageMinus color="#EF4444" size={20} />
                       <Text style={styles.detailStockButtonText}>-10</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity 
-                      style={styles.detailStockButton}
-                      onPress={() => {
-                        const inventoryId = selectedProduct?.inventoryId;
-                        const productId = selectedProduct?.productInventoryId || selectedProduct?.productId;
-                        if (inventoryId && productId) {
-                          handleQuickStockUpdate(inventoryId, productId, -5);
-                        } else {
-                          console.error('[Detail] Missing inventoryId or productId:', { inventoryId, productId, selectedProduct });
-                          feedback.error('Unable to update stock: Missing product information');
-                        }
-                      }}
-                      disabled={isLoading || !selectedProduct?.inventoryId || !(selectedProduct?.productInventoryId || selectedProduct?.productId)}
+                    <TouchableOpacity
+                      style={[
+                        styles.detailQuickStockEditButton,
+                        (isLoading || !selectedProduct?.inventoryId || !(selectedProduct?.productInventoryId || selectedProduct?.productId)) &&
+                          { opacity: 0.5 },
+                      ]}
+                      onPress={openDetailQuickStockEditor}
+                      disabled={
+                        isLoading ||
+                        !selectedProduct?.inventoryId ||
+                        !(selectedProduct?.productInventoryId || selectedProduct?.productId)
+                      }
+                      activeOpacity={0.8}
+                      accessibilityLabel="Edit stock quantity"
                     >
-                      <PackageMinus color="#EF4444" size={20} />
-                      <Text style={styles.detailStockButtonText}>-5</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity 
-                      style={styles.detailStockButton}
-                      onPress={() => {
-                        const inventoryId = selectedProduct?.inventoryId;
-                        const productId = selectedProduct?.productInventoryId || selectedProduct?.productId;
-                        if (inventoryId && productId) {
-                          handleQuickStockUpdate(inventoryId, productId, 5);
-                        } else {
-                          console.error('[Detail] Missing inventoryId or productId:', { inventoryId, productId, selectedProduct });
-                          feedback.error('Unable to update stock: Missing product information');
-                        }
-                      }}
-                      disabled={isLoading || !selectedProduct?.inventoryId || !(selectedProduct?.productInventoryId || selectedProduct?.productId)}
-                    >
-                      <PackagePlus color="#10B981" size={20} />
-                      <Text style={styles.detailStockButtonText}>+5</Text>
+                      <Edit2 color="#111827" size={16} strokeWidth={2.5} />
+                      <Text style={styles.detailQuickStockEditButtonText}>Edit Stock</Text>
                     </TouchableOpacity>
                     <TouchableOpacity 
                       style={styles.detailStockButton}
@@ -4454,168 +4455,6 @@ const InventoryManagement = () => {
                       <Text style={styles.detailStockButtonText}>+10</Text>
                     </TouchableOpacity>
                   </View>
-
-                  {detailQuickEditOpen && selectedProduct && (
-                    <View
-                      style={[
-                        styles.detailCard,
-                        { marginTop: 12, padding: 0, overflow: 'hidden' },
-                      ]}
-                    >
-                      <View style={styles.modalHeader}>
-                        <Text style={styles.modalTitle}>Quick Stock Update</Text>
-                        <TouchableOpacity
-                          onPress={() => {
-                            setDetailQuickEditOpen(false);
-                            setStockAdjustment('');
-                          }}
-                          style={styles.closeButton}
-                        >
-                          <X color="#6B7280" size={24} />
-                        </TouchableOpacity>
-                      </View>
-
-                      <View style={styles.quickAddContent}>
-                        <View style={styles.quickAddProductCard}>
-                          <View style={styles.quickAddProductIcon}>
-                            <Package color="#166534" size={24} strokeWidth={2} />
-                          </View>
-                          <View style={styles.quickAddProductInfo}>
-                            <Text style={styles.quickAddProductName} numberOfLines={2}>
-                              {selectedProduct.name}
-                            </Text>
-                            <View style={styles.quickAddStockInfo}>
-                              <Text style={styles.quickAddCurrentStock}>
-                                Current: <Text style={styles.quickAddStockValue}>{selectedProduct.stock} units</Text>
-                              </Text>
-                            </View>
-                          </View>
-                        </View>
-
-                        <View style={styles.quickAddInputSection}>
-                          <View style={styles.quickAddLabelRow}>
-                            <PackagePlus color="#14532d" size={18} strokeWidth={2} />
-                            <Text style={styles.quickAddLabel}>Adjust Stock Quantity</Text>
-                          </View>
-
-                          <View style={styles.quickAddPresetContainer}>
-                            <TouchableOpacity
-                              style={[styles.quickAddPreset, styles.quickAddPresetMinus]}
-                              onPress={() => {
-                                const current = parseInt(stockAdjustment) || 0;
-                                const newValue = current - 10;
-                                setStockAdjustment(String(Math.max(-999, newValue)));
-                              }}
-                              activeOpacity={0.7}
-                            >
-                              <Text style={[styles.quickAddPresetText, styles.quickAddPresetTextMinus]}>-10</Text>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                              style={[styles.quickAddPreset, styles.quickAddPresetMinus]}
-                              onPress={() => {
-                                const current = parseInt(stockAdjustment) || 0;
-                                const newValue = current - 5;
-                                setStockAdjustment(String(Math.max(-999, newValue)));
-                              }}
-                              activeOpacity={0.7}
-                            >
-                              <Text style={[styles.quickAddPresetText, styles.quickAddPresetTextMinus]}>-5</Text>
-                            </TouchableOpacity>
-
-                            <View style={styles.quickAddInputWrapper}>
-                              <TextInput
-                                style={styles.quickAddInput}
-                                placeholder="0"
-                                placeholderTextColor="#9CA3AF"
-                                keyboardType="numeric"
-                                value={stockAdjustment}
-                                onChangeText={(text) => {
-                                  const cleaned = text.replace(/[^0-9-]/g, '');
-                                  const final = cleaned.startsWith('-') ? cleaned : cleaned.replace(/-/g, '');
-                                  setStockAdjustment(final);
-                                }}
-                              />
-                            </View>
-
-                            <TouchableOpacity
-                              style={[styles.quickAddPreset, styles.quickAddPresetPlus]}
-                              onPress={() => {
-                                const current = parseInt(stockAdjustment) || 0;
-                                setStockAdjustment(String(current + 5));
-                              }}
-                              activeOpacity={0.7}
-                            >
-                              <Text style={[styles.quickAddPresetText, styles.quickAddPresetTextPlus]}>+5</Text>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                              style={[styles.quickAddPreset, styles.quickAddPresetPlus]}
-                              onPress={() => {
-                                const current = parseInt(stockAdjustment) || 0;
-                                setStockAdjustment(String(current + 10));
-                              }}
-                              activeOpacity={0.7}
-                            >
-                              <Text style={[styles.quickAddPresetText, styles.quickAddPresetTextPlus]}>+10</Text>
-                            </TouchableOpacity>
-                          </View>
-
-                          {stockAdjustment && !isNaN(parseInt(stockAdjustment)) && (
-                            <View style={styles.quickAddPreview}>
-                              <Text style={styles.quickAddPreviewLabel}>New Stock:</Text>
-                              <Text style={styles.quickAddPreviewValue}>
-                                {Math.max(0, parseInt(String(selectedProduct.stock)) + parseInt(stockAdjustment))} units
-                              </Text>
-                            </View>
-                          )}
-                        </View>
-
-                        <View style={styles.quickAddActions}>
-                          <TouchableOpacity
-                            style={styles.quickAddCancel}
-                            onPress={() => {
-                              setDetailQuickEditOpen(false);
-                              setStockAdjustment('');
-                            }}
-                            activeOpacity={0.7}
-                          >
-                            <X color="#6B7280" size={18} strokeWidth={2.5} />
-                            <Text style={styles.quickAddCancelText}>Cancel</Text>
-                          </TouchableOpacity>
-
-                          <TouchableOpacity
-                            style={[styles.quickAddConfirm, !stockAdjustment && styles.quickAddConfirmDisabled]}
-                            onPress={async () => {
-                              const inventoryId = selectedProduct?.inventoryId;
-                              const productId = selectedProduct?.productInventoryId || selectedProduct?.productId;
-                              const adjustment = parseInt(stockAdjustment);
-                              if (!inventoryId || !productId || isNaN(adjustment) || adjustment === 0) return;
-
-                              try {
-                                await handleQuickStockUpdate(inventoryId, productId, adjustment);
-                                setDetailQuickEditOpen(false);
-                                setStockAdjustment('');
-                              } catch (_) {
-                                // Errors handled inside handleQuickStockUpdate
-                              }
-                            }}
-                            disabled={
-                              !stockAdjustment ||
-                              !selectedProduct ||
-                              !selectedProduct.inventoryId ||
-                              !(selectedProduct.productInventoryId || selectedProduct.productId) ||
-                              parseInt(stockAdjustment.replace(/[+-]/g, '')) === 0
-                            }
-                            activeOpacity={0.8}
-                          >
-                            <Check color="#FFFFFF" size={20} strokeWidth={2.5} />
-                            <Text style={styles.quickAddConfirmText}>Update Stock</Text>
-                          </TouchableOpacity>
-                        </View>
-                      </View>
-                    </View>
-                  )}
                 </View>
               </>
             )}
@@ -4666,6 +4505,164 @@ const InventoryManagement = () => {
           entityId={String(selectedProduct.productInventoryId || selectedProduct.productId || (selectedProduct as any)._id || '')}
           entityTitle={selectedProduct.name}
         />
+
+        {/* Quick Stock Update Modal - same as list view, must be in detail view to show when edit is clicked */}
+        <Modal visible={quickAddVisible} transparent animationType="fade" statusBarTranslucent>
+          <View style={styles.modalOverlayWrapper}>
+            <View style={styles.modalOverlayBg} />
+            <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalOverlay} keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}>
+              <ScrollView
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }}
+              >
+                <View style={styles.quickAddModal}>
+                  <View style={styles.modalHeader}>
+                    <Text style={styles.modalTitle}>Quick Stock Update</Text>
+                    <TouchableOpacity
+                      onPress={() => {
+                        setQuickAddVisible(false);
+                        setStockAdjustment('');
+                      }}
+                      style={styles.closeButton}
+                    >
+                      <X color="#6B7280" size={24} />
+                    </TouchableOpacity>
+                  </View>
+                  {quickAddContentReady && selectedProduct && (
+                    <View style={styles.quickAddContent}>
+                      <View style={styles.quickAddProductCard}>
+                        <View style={styles.quickAddProductIcon}>
+                          <Package color="#166534" size={24} strokeWidth={2} />
+                        </View>
+                        <View style={styles.quickAddProductInfo}>
+                          <Text style={styles.quickAddProductName} numberOfLines={2}>{selectedProduct.name}</Text>
+                          <View style={styles.quickAddStockInfo}>
+                            <Text style={styles.quickAddCurrentStock}>
+                              Current: <Text style={styles.quickAddStockValue}>{selectedProduct.stock} units</Text>
+                            </Text>
+                          </View>
+                        </View>
+                      </View>
+                      <View style={styles.quickAddInputSection}>
+                        <View style={styles.quickAddLabelRow}>
+                          <PackagePlus color="#14532d" size={18} strokeWidth={2} />
+                          <Text style={styles.quickAddLabel}>Adjust Stock Quantity</Text>
+                        </View>
+                        <View style={styles.quickAddPresetContainer}>
+                          <TouchableOpacity
+                            style={[styles.quickAddPreset, styles.quickAddPresetMinus]}
+                            onPress={() => {
+                              const current = parseInt(stockAdjustment) || 0;
+                              setStockAdjustment(String(Math.max(-999, current - 10)));
+                            }}
+                            activeOpacity={0.7}
+                          >
+                            <Text style={[styles.quickAddPresetText, styles.quickAddPresetTextMinus]}>-10</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            style={[styles.quickAddPreset, styles.quickAddPresetMinus]}
+                            onPress={() => {
+                              const current = parseInt(stockAdjustment) || 0;
+                              setStockAdjustment(String(Math.max(-999, current - 5)));
+                            }}
+                            activeOpacity={0.7}
+                          >
+                            <Text style={[styles.quickAddPresetText, styles.quickAddPresetTextMinus]}>-5</Text>
+                          </TouchableOpacity>
+                          <View style={styles.quickAddInputWrapper}>
+                            <TextInput
+                              style={styles.quickAddInput}
+                              placeholder="0"
+                              placeholderTextColor="#9CA3AF"
+                              keyboardType="numeric"
+                              value={stockAdjustment}
+                              onChangeText={(text) => {
+                                const cleaned = text.replace(/[^0-9-]/g, '');
+                                const final = cleaned.startsWith('-') ? cleaned : cleaned.replace(/-/g, '');
+                                setStockAdjustment(final);
+                              }}
+                            />
+                          </View>
+                          <TouchableOpacity
+                            style={[styles.quickAddPreset, styles.quickAddPresetPlus]}
+                            onPress={() => {
+                              const current = parseInt(stockAdjustment) || 0;
+                              setStockAdjustment(String(current + 5));
+                            }}
+                            activeOpacity={0.7}
+                          >
+                            <Text style={[styles.quickAddPresetText, styles.quickAddPresetTextPlus]}>+5</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            style={[styles.quickAddPreset, styles.quickAddPresetPlus]}
+                            onPress={() => {
+                              const current = parseInt(stockAdjustment) || 0;
+                              setStockAdjustment(String(current + 10));
+                            }}
+                            activeOpacity={0.7}
+                          >
+                            <Text style={[styles.quickAddPresetText, styles.quickAddPresetTextPlus]}>+10</Text>
+                          </TouchableOpacity>
+                        </View>
+                        {stockAdjustment && !isNaN(parseInt(stockAdjustment)) && (
+                          <View style={styles.quickAddPreview}>
+                            <Text style={styles.quickAddPreviewLabel}>New Stock:</Text>
+                            <Text style={styles.quickAddPreviewValue}>
+                              {Math.max(0, parseInt(String(selectedProduct.stock)) + parseInt(stockAdjustment))} units
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                      <View style={styles.quickAddActions}>
+                        <TouchableOpacity
+                          style={styles.quickAddCancel}
+                          onPress={() => {
+                            setQuickAddVisible(false);
+                            setStockAdjustment('');
+                          }}
+                          activeOpacity={0.7}
+                        >
+                          <X color="#6B7280" size={18} strokeWidth={2.5} />
+                          <Text style={styles.quickAddCancelText}>Cancel</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[styles.quickAddConfirm, !stockAdjustment && styles.quickAddConfirmDisabled]}
+                          onPress={async () => {
+                            if (stockAdjustment && selectedProduct?.inventoryId && (selectedProduct.productInventoryId || selectedProduct.productId)) {
+                              const adjustment = parseInt(stockAdjustment);
+                              if (!isNaN(adjustment) && adjustment !== 0) {
+                                try {
+                                  await handleQuickStockUpdate(
+                                    selectedProduct.inventoryId,
+                                    selectedProduct.productInventoryId || selectedProduct.productId,
+                                    adjustment
+                                  );
+                                  setQuickAddVisible(false);
+                                  setStockAdjustment('');
+                                } catch (_) {}
+                              }
+                            }
+                          }}
+                          disabled={
+                            !stockAdjustment ||
+                            !selectedProduct?.inventoryId ||
+                            !(selectedProduct.productInventoryId || selectedProduct.productId) ||
+                            parseInt(String(stockAdjustment).replace(/[+-]/g, '')) === 0
+                          }
+                          activeOpacity={0.8}
+                        >
+                          <Check color="#FFFFFF" size={20} strokeWidth={2.5} />
+                          <Text style={styles.quickAddConfirmText}>Update Stock</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  )}
+                </View>
+              </ScrollView>
+            </KeyboardAvoidingView>
+          </View>
+        </Modal>
       </View>
     </View>
     );

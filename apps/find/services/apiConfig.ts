@@ -49,14 +49,14 @@ const getApiBaseUrl = (): string => {
   }
   if (__DEV__) {
     if (Platform.OS === "android") {
-      return "https://adipelli.com/api/v1/";
+      return "https://api.adipelli.com/api/v1/";
     } else if (Platform.OS === "ios") {
-      return "https://adipelli.com/api/v1/";
+      return "https://api.adipelli.com/api/v1/";
     } else {
-      return "https://adipelli.com/api/v1/";
+      return "https://api.adipelli.com/api/v1/";
     }
   }
-  return "https://adipelli.com/api/v1/";
+  return "https://api.adipelli.com/api/v1/";
 };
 
 export const apiBaseUrl = getApiBaseUrl();

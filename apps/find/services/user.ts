@@ -92,13 +92,12 @@ export class User {
     }
   }
 
-  /** Send OTP for forgot password. Use type 'email' or 'phone' and pass the value in contact. */
-  async sendForgotPasswordCode(contact: string, type: 'email' | 'phone'): Promise<{ message: string; email?: string; phone?: string; expiresIn: number }> {
-    const payload = type === 'email' ? { email: contact } : { phone: contact };
-    return await apiWithoutAuth.post(`${this.mountPath}/send-forgot-password-code`, payload);
+  /** Send OTP for forgot password. Pass phone number with country code. */
+  async sendForgotPasswordCode(phone: string): Promise<{ message: string; phone?: string; expiresIn: number }> {
+    return await apiWithoutAuth.post(`${this.mountPath}/send-forgot-password-code`, { phone });
   }
 
-  async resetPassword(data: { email?: string; phone?: string; otp: string; newPassword: string }): Promise<{ message: string }> {
+  async resetPassword(data: { phone: string; otp: string; newPassword: string }): Promise<{ message: string }> {
     return await apiWithoutAuth.post(`${this.mountPath}/reset-password`, data);
   }
 

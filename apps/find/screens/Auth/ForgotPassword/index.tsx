@@ -18,8 +18,6 @@ import Toast, { ToastType } from "../../../components/Toast";
 import CountryCodePicker, { CountryCode, COUNTRY_CODES } from "../../../components/CountryCodePicker";
 import { styles as sharedStyles } from "../styles";
 
-type ContactType = "email" | "phone";
-
 const StaticDecoration = () => {
   const circles = [
     { size: 120, top: -20, left: -40, opacity: 0.08 },
@@ -56,9 +54,8 @@ const StaticDecoration = () => {
 const ForgotScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const [step, setStep] = useState<"contact" | "reset">("contact");
-  const [contactType, setContactType] = useState<ContactType>("email");
   const [selectedCountry, setSelectedCountry] = useState<CountryCode>(COUNTRY_CODES[0]);
-  const [contact, setContact] = useState("");
+  const [phone, setPhone] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
@@ -124,21 +121,16 @@ const ForgotScreen: React.FC = () => {
   };
 
   const handleSendCode = async () => {
-    const label = contactType === "email" ? "email" : "phone number";
-    if (!contact.trim()) return showFeedback("error", `Please enter your ${label}`);
+    if (!phone.trim()) return showFeedback("error", "Please enter your phone number");
 
-    if (contactType === "phone") {
-      const digits = contact.replace(/\D/g, "");
-      if (digits.length < 10) return showFeedback("error", "Please enter a valid mobile number (at least 10 digits)");
-    }
+    const digits = phone.replace(/\D/g, "");
+    if (digits.length < 10) return showFeedback("error", "Please enter a valid mobile number (at least 10 digits)");
 
-    const contactValue = contactType === "phone"
-      ? `${selectedCountry.dialCode}${contact.replace(/\D/g, "")}`
-      : contact.trim();
+    const phoneValue = `${selectedCountry.dialCode}${digits}`;
 
     setIsLoading(true);
     try {
-      await userService.sendForgotPasswordCode(contactValue, contactType);
+      await userService.sendForgotPasswordCode(phoneValue);
       setStep("reset");
       showFeedback("success", "Verification code sent!");
     } catch (e: any) {
@@ -155,17 +147,11 @@ const ForgotScreen: React.FC = () => {
     if (newPassword.length < 6) return showFeedback("error", "Password must be at least 6 characters");
     if (newPassword !== confirmPassword) return showFeedback("error", "Passwords do not match");
 
-    const contactValue = contactType === "phone"
-      ? `${selectedCountry.dialCode}${contact.replace(/\D/g, "")}`
-      : contact.trim();
+    const phoneValue = `${selectedCountry.dialCode}${phone.replace(/\D/g, "")}`;
 
     setIsLoading(true);
     try {
-      const payload =
-        contactType === "email"
-          ? { email: contactValue, otp: otpCode, newPassword }
-          : { phone: contactValue, otp: otpCode, newPassword };
-      await userService.resetPassword(payload);
+      await userService.resetPassword({ phone: phoneValue, otp: otpCode, newPassword });
       showFeedback("success", "Password updated! Please sign in.");
       navigation.navigate("sign-in");
     } catch (e: any) {
@@ -175,8 +161,7 @@ const ForgotScreen: React.FC = () => {
     }
   };
 
-  const maskContact = (value: string) => {
-    if (contactType === "email") return value;
+  const maskPhone = (value: string) => {
     const digits = value.replace(/\D/g, "");
     if (digits.length <= 4) return value;
     return "***" + digits.slice(-4);
@@ -242,7 +227,7 @@ const ForgotScreen: React.FC = () => {
             </Text>
             <Text style={sharedStyles.headerSubtitle}>
               {step === "contact"
-                ? "Enter your email or phone to get a verification code"
+                ? "Enter your phone number to get a verification code"
                 : "Enter the code and choose a new password"}
             </Text>
           </View>
@@ -251,104 +236,35 @@ const ForgotScreen: React.FC = () => {
         <View style={sharedStyles.formContainer}>
           <View style={sharedStyles.formCard}>
             {step === "contact" ? (
-              <>
-                <View style={sharedStyles.contactTypeRow}>
-                  <TouchableOpacity
-                    style={[
-                      sharedStyles.contactTypeTab,
-                      contactType === "email" && sharedStyles.contactTypeTabActive,
-                    ]}
-                    onPress={() => setContactType("email")}
-                  >
-                    <Ionicons
-                      name="mail-outline"
-                      size={20}
-                      color={contactType === "email" ? "#fff" : "#64748b"}
-                    />
-                    <Text
-                      style={[
-                        sharedStyles.contactTypeText,
-                        contactType === "email" && sharedStyles.contactTypeTextActive,
-                      ]}
-                    >
-                      Email
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[
-                      sharedStyles.contactTypeTab,
-                      contactType === "phone" && sharedStyles.contactTypeTabActive,
-                    ]}
-                    onPress={() => setContactType("phone")}
-                  >
-                    <Ionicons
-                      name="call-outline"
-                      size={20}
-                      color={contactType === "phone" ? "#fff" : "#64748b"}
-                    />
-                    <Text
-                      style={[
-                        sharedStyles.contactTypeText,
-                        contactType === "phone" && sharedStyles.contactTypeTextActive,
-                      ]}
-                    >
-                      Phone
-                    </Text>
-                  </TouchableOpacity>
+              <View
+                style={[
+                  sharedStyles.inputWrapper,
+                  contactFocused && sharedStyles.inputFocused,
+                  { marginTop: 16 },
+                ]}
+              >
+                <View style={sharedStyles.phoneInputRow}>
+                  <CountryCodePicker
+                    selectedCountry={selectedCountry}
+                    onSelect={setSelectedCountry}
+                  />
+                  <TextInput
+                    style={sharedStyles.input}
+                    placeholder="Phone number"
+                    placeholderTextColor="#94a3b8"
+                    value={phone}
+                    onChangeText={setPhone}
+                    onFocus={() => setContactFocused(true)}
+                    onBlur={() => setContactFocused(false)}
+                    keyboardType="phone-pad"
+                    autoCapitalize="none"
+                  />
                 </View>
-                <View
-                  style={[
-                    sharedStyles.inputWrapper,
-                    contactFocused && sharedStyles.inputFocused,
-                    { marginTop: 16 },
-                  ]}
-                >
-                  {contactType === "phone" ? (
-                    <View style={sharedStyles.phoneInputRow}>
-                      <CountryCodePicker
-                        selectedCountry={selectedCountry}
-                        onSelect={setSelectedCountry}
-                      />
-                      <TextInput
-                        style={sharedStyles.input}
-                        placeholder="Phone number"
-                        placeholderTextColor="#94a3b8"
-                        value={contact}
-                        onChangeText={setContact}
-                        onFocus={() => setContactFocused(true)}
-                        onBlur={() => setContactFocused(false)}
-                        keyboardType="phone-pad"
-                        autoCapitalize="none"
-                      />
-                    </View>
-                  ) : (
-                    <>
-                      <View style={sharedStyles.inputIconContainer}>
-                        <Ionicons
-                          name="mail-outline"
-                          size={20}
-                          color={contactFocused ? "#166534" : "#94a3b8"}
-                        />
-                      </View>
-                      <TextInput
-                        style={sharedStyles.input}
-                        placeholder="Email address"
-                      placeholderTextColor="#94a3b8"
-                      value={contact}
-                      onChangeText={setContact}
-                      onFocus={() => setContactFocused(true)}
-                      onBlur={() => setContactFocused(false)}
-                      keyboardType="email-address"
-                      autoCapitalize="none"
-                    />
-                    </>
-                  )}
-                </View>
-              </>
+              </View>
             ) : (
               <>
                 <Text style={sharedStyles.codeSentTo}>
-                  Code sent to {maskContact(contact)}
+                  Code sent to {maskPhone(`${selectedCountry.dialCode}${phone.replace(/\D/g, "")}`)}
                 </Text>
                 <View style={sharedStyles.forgotOtpContainer}>
                   {otp.map((digit, index) => (

@@ -70,10 +70,10 @@ export class PushNotificationService {
       }
 
       // Android: Create notification channel BEFORE permission request (required for Android 13+)
-      // Channel name "Link Store" is shown in notification settings; must exist before permission prompt appears
+      // Channel name "Link Stores" is shown in notification settings; must exist before permission prompt appears
       if (Platform.OS === 'android') {
         await Notifications.setNotificationChannelAsync('default', {
-          name: 'Link Store',
+          name: 'Link Stores',
           importance: Notifications.AndroidImportance.HIGH,
           vibrationPattern: [0, 250, 250, 250],
           lightColor: '#166534',

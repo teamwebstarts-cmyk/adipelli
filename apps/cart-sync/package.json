@@ -8,7 +8,10 @@
     "android": "expo run:android",
     "android:release": "cd android && NODE_ENV=production ./gradlew assembleRelease",
     "ios": "expo run:ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "eas:login": "eas login",
+    "eas:credentials": "eas credentials",
+    "eas:build": "eas build --platform android --profile production"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
@@ -52,6 +55,7 @@
   "devDependencies": {
     "@types/lodash.memoize": "^4",
     "@types/react": "~19.1.0",
+    "eas-cli": "^16.0.0",
     "typescript": "~5.9.2"
   },
   "private": true

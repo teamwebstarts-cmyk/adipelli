@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Link Store",
+    "name": "Link Stores",
     "slug": "Link-Store",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -48,7 +48,7 @@
       "googleMapsApiKey": "AIzaSyBz4gCOQXBA5bW8sgR9HTNJ2Og6TqhRuKw",
       "googleClientId": "237635410193-a73ngt4deocj9dsrlchgvn1cah8eneda.apps.googleusercontent.com",
       "eas": {
-        "projectId": "073e8edd-0c86-43df-a1c7-e1ada671ec5c"
+        "projectId": "d8819a24-48f9-4125-bd4e-f54d6ecf72df"
       }
     },
     "scheme": "Cart-Sync",
@@ -66,6 +66,7 @@
       }
     },
     "android": {
+      "versionCode": 3,
       "notification": {
         "icon": "./assets/link-stores-notif-white.png",
         "color": "#166534"
@@ -89,11 +90,14 @@
       "predictiveBackGestureEnabled": false,
       "package": "com.anonymous.cartSync",
       "config": {
-        "googleMapsApiKey": "AIzaSyBz4gCOQXBA5bW8sgR9HTNJ2Og6TqhRuKw"
+        "googleMaps": {
+          "apiKey": "AIzaSyBz4gCOQXBA5bW8sgR9HTNJ2Og6TqhRuKw"
+        }
       }
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "owner": "anuragmourya975"
   }
 }

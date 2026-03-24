@@ -484,17 +484,15 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
   }
 
   // --- RENDER ---
-  // Use the status directly from the product data (same as what's shown in list views)
-  const stockStatus = product.stockStatus || (product.inStock ? "IN_STOCK" : "OUT_OF_STOCK");
-  const isInStock = stockStatus === "IN_STOCK" || stockStatus === "LOW_STOCK";
-  const isLowStock = stockStatus === "LOW_STOCK";
-  const isOutOfStock = stockStatus === "OUT_OF_STOCK";
-  const stockCount = Number(product.stockCount ?? 0);
-  
-  // Status label and colors (matching what's shown in list views)
-  const stockLabel = isOutOfStock ? "Out of Stock" : isLowStock ? "Low Stock" : "In Stock";
-  const stockColor = isOutOfStock ? "#EF4444" : isLowStock ? "#F59E0B" : "#10B981";
-  const stockBgColor = isOutOfStock ? "#FEE2E2" : isLowStock ? "#FEF3C7" : "#DCFCE7";
+  // Product stock status UI commented out
+  // const stockStatus = product.stockStatus || (product.inStock ? "IN_STOCK" : "OUT_OF_STOCK");
+  // const isInStock = stockStatus === "IN_STOCK" || stockStatus === "LOW_STOCK";
+  // const isLowStock = stockStatus === "LOW_STOCK";
+  // const isOutOfStock = stockStatus === "OUT_OF_STOCK";
+  // const stockCount = Number(product.stockCount ?? 0);
+  // const stockLabel = isOutOfStock ? "Out of Stock" : isLowStock ? "Low Stock" : "In Stock";
+  // const stockColor = isOutOfStock ? "#EF4444" : isLowStock ? "#F59E0B" : "#10B981";
+  // const stockBgColor = isOutOfStock ? "#FEE2E2" : isLowStock ? "#FEF3C7" : "#DCFCE7";
 
   return (
     <View style={styles.container}>
@@ -580,6 +578,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
               </View>
             )}
 
+            {/* Product stock status hidden
             {isInStock && !isOutOfStock && (
               <View style={[styles.stockBadgeAbsolute, isLowStock && styles.stockBadgeAbsoluteLow, { backgroundColor: stockBgColor }]}>
                 <View style={[isLowStock ? styles.stockDotYellow : styles.stockDotGreen, { backgroundColor: stockColor }]} />
@@ -588,6 +587,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
                 </Text>
               </View>
             )}
+            */}
           </View>
 
           {/* Title & Category */}
@@ -601,7 +601,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
 
           <Text style={styles.title}>{product.name}</Text>
 
-          {/* Stock Status */}
+          {/* Stock Status — hidden
           <View style={styles.stockRow}>
             <View style={[styles.stockTag, isOutOfStock && styles.stockTagOut, isLowStock && styles.stockTagLow, { backgroundColor: stockBgColor }]}>
               <View style={[isOutOfStock ? styles.stockDotRed : isLowStock ? styles.stockDotYellow : styles.stockDotGreen, { backgroundColor: stockColor }]} />
@@ -610,6 +610,7 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
               </Text>
             </View>
           </View>
+          */}
         </View>
 
         {/* 3. MAIN CONTENT BODY */}

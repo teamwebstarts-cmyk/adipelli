@@ -18,14 +18,12 @@ import {
     Package,
     MapPin,
     Clock,
-    CheckCircle2,
-    XCircle,
     ArrowRight,
 } from "lucide-react-native";
 import { styles } from "./styles";
 import { searchService, locationService } from "../../services";
 import { Header } from "../../components/Header";
-import { calculateStockStatus, resolveImageUrl } from "../../services/utils";
+import { resolveImageUrl } from "../../services/utils";
 
 export default function ProductAvailabilityScreen() {
     const navigation = useNavigation<any>();
@@ -310,7 +308,7 @@ export default function ProductAvailabilityScreen() {
                             {availability.map((store, idx) => {
                                 const storeStock = Number(store.quantity ?? 0);
                                 const thresholdLow = Number(store.thresholdLow ?? 5);
-                                const stockInfo = calculateStockStatus(storeStock, thresholdLow, store.status);
+                                // const stockInfo = calculateStockStatus(storeStock, thresholdLow, store.status);
 
                                 return (
                                     <TouchableOpacity
@@ -349,6 +347,7 @@ export default function ProductAvailabilityScreen() {
                                                 <Text style={styles.storeNameValue} numberOfLines={1}>
                                                     {store.stationName || "Unknown Store"}
                                                 </Text>
+                                                {/* Product stock status hidden
                                                 <View style={[
                                                     styles.stockBadge,
                                                     stockInfo.isOutOfStock ? styles.stockBadgeOut : styles.stockBadgeAvailable,
@@ -367,6 +366,7 @@ export default function ProductAvailabilityScreen() {
                                                         {stockInfo.label}
                                                     </Text>
                                                 </View>
+                                                */}
                                             </View>
 
                                             <View style={styles.storeMeta}>

@@ -1042,9 +1042,8 @@ const StationProfile: React.FC = () => {
   );
 
   const renderProduct = ({ item }: { item: any }) => {
-    // Use stockInfo if available, otherwise calculate it with the correct threshold
-    const threshold = item.thresholdLow ?? 5;
-    const stockInfo = item.stockInfo || calculateStockStatus(item.stock ?? 0, threshold, item.status);
+    // const threshold = item.thresholdLow ?? 5;
+    // const stockInfo = item.stockInfo || calculateStockStatus(item.stock ?? 0, threshold, item.status);
 
     // Resolve and validate image URL
     const imageUrl = item.image ? (resolveImageUrl(item.image) || item.image) : null;
@@ -1090,21 +1089,22 @@ const StationProfile: React.FC = () => {
         <View style={styles.prodContent}>
           <Text style={styles.prodName} numberOfLines={1}>{item.name}</Text>
           <Text style={styles.prodCategory}>{item.category}</Text>
+          {/* Product stock status hidden
           <View style={styles.prodPriceRow}>
             <View style={[styles.stockBadgeInline, { backgroundColor: stockInfo.bgColor }]}>
               <View style={[styles.stockDot, { backgroundColor: stockInfo.color }]} />
               <Text style={[styles.stockLabelInline, { color: stockInfo.color }]}>{stockInfo.label}</Text>
             </View>
           </View>
+          */}
         </View>
       </TouchableOpacity>
     );
   };
 
   const renderProductList = ({ item }: { item: any }) => {
-    // Use stockInfo if available,  const renderProductList = ({ item }: { item: any }) => {
-    const threshold = item.thresholdLow ?? 5;
-    const stockInfo = item.stockInfo || calculateStockStatus(item.stock ?? 0, threshold, item.status);
+    // const threshold = item.thresholdLow ?? 5;
+    // const stockInfo = item.stockInfo || calculateStockStatus(item.stock ?? 0, threshold, item.status);
 
     // Resolve and validate image URL
     const imageUrl = item.image ? (resolveImageUrl(item.image) || item.image) : null;
@@ -1152,12 +1152,14 @@ const StationProfile: React.FC = () => {
           <View style={styles.prodListContent}>
             <Text style={styles.prodListTitle} numberOfLines={1}>{item.name}</Text>
             <Text style={styles.prodListCategory}>{item.category}</Text>
+            {/* Product stock status hidden
             <View style={styles.prodListMeta}>
               <View style={[styles.stockBadgeInline, { backgroundColor: stockInfo.bgColor }]}>
                 <View style={[styles.stockDot, { backgroundColor: stockInfo.color }]} />
                 <Text style={[styles.stockLabelInline, { color: stockInfo.color }]}>{stockInfo.label}</Text>
               </View>
             </View>
+            */}
           </View>
           <View style={styles.prodListArrow}>
             <View style={styles.arrowContainer}>

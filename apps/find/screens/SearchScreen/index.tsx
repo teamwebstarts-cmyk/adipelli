@@ -33,7 +33,7 @@ import { DeviceEventEmitter } from "react-native";
 
 import { styles } from "./styles";
 import { searchService, locationService, storeService, productService, session } from "../../services";
-import { resolveImageUrl, calculateStockStatus } from "../../services/utils";
+import { resolveImageUrl } from "../../services/utils";
 import { filterStationsForUser, filterProductsForUser } from "../../services/ageRestriction";
 import { StationSuggestion, ProductSuggestion } from "../../services/search";
 
@@ -434,6 +434,7 @@ export default function SearchScreen() {
                                         <View style={[styles.typePill, { backgroundColor: iconBg, borderWidth: 1, borderColor: iconBorder }]}>
                                             <Text style={[styles.typePillText, { color: iconColor }]}>{typeLabel}</Text>
                                         </View>
+                                        {/* Product availability status hidden
                                         {isProduct && (
                                             <View style={[
                                                 styles.availabilityBadge,
@@ -453,6 +454,7 @@ export default function SearchScreen() {
                                                 </Text>
                                             </View>
                                         )}
+                                        */}
                                     </View>
                                 </View>
                                 <ArrowUpLeft size={18} color="#CBD5E1" style={{ marginRight: 4 }} />
@@ -511,14 +513,14 @@ export default function SearchScreen() {
 
                     const displayName = [p.brand, p.name, p.variant].filter(Boolean).join(" ");
 
-                    const productAny = p as any;
-                    const hasStockInfo = productAny.quantity !== undefined || productAny.status !== undefined || productAny.inStock !== undefined;
-                    let stockInfo = null;
-                    if (hasStockInfo) {
-                        const quantity = Number(productAny.quantity ?? 0);
-                        const thresholdLow = Number(productAny.thresholdLow ?? 5);
-                        stockInfo = calculateStockStatus(quantity, thresholdLow, productAny.status);
-                    }
+                    // const productAny = p as any;
+                    // const hasStockInfo = productAny.quantity !== undefined || productAny.status !== undefined || productAny.inStock !== undefined;
+                    // let stockInfo = null;
+                    // if (hasStockInfo) {
+                    //     const quantity = Number(productAny.quantity ?? 0);
+                    //     const thresholdLow = Number(productAny.thresholdLow ?? 5);
+                    //     stockInfo = calculateStockStatus(quantity, thresholdLow, productAny.status);
+                    // }
 
                     return (
                         <TouchableOpacity
@@ -551,6 +553,7 @@ export default function SearchScreen() {
                                         <View style={styles.categoryBadge}>
                                             <Text style={styles.categoryText}>{p.category || "Product"}</Text>
                                         </View>
+                                        {/* Product stock status hidden
                                         {stockInfo && (
                                             <View style={[styles.stockBadgeInline, { backgroundColor: stockInfo.bgColor }]}>
                                                 <View style={[styles.stockDotInline, { backgroundColor: stockInfo.color }]} />
@@ -559,6 +562,7 @@ export default function SearchScreen() {
                                                 </Text>
                                             </View>
                                         )}
+                                        */}
                                     </View>
                                 </View>
                             </View>

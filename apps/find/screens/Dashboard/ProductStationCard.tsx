@@ -2,7 +2,7 @@ import React from "react";
 import { View, Text, TouchableOpacity, StyleSheet, Image } from "react-native";
 import { MapPin, Clock, Star, Info, Navigation, Fuel } from "lucide-react-native";
 import { useNavigation } from "@react-navigation/native";
-import { serverBaseUrl, resolveImageUrl, calculateStockStatus } from "../../services/utils";
+import { serverBaseUrl, resolveImageUrl } from "../../services/utils";
 
 // Component to display product availability at a store
 export const ProductStationCard = ({
@@ -115,6 +115,7 @@ export const ProductStationCard = ({
 
                 <View style={styles.productStationFooter}>
                     <View style={styles.priceStockSection}>
+                        {/* Product stock status hidden
                         {(() => {
                             const quantity = Number(station.quantity ?? 0);
                             const thresholdLow = Number(station.thresholdLow ?? 5);
@@ -141,6 +142,7 @@ export const ProductStationCard = ({
                                 </View>
                             );
                         })()}
+                        */}
                     </View>
 
                     <View style={styles.actionButtons}>

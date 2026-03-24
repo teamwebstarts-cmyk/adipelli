@@ -160,69 +160,26 @@ const StoreMarker = memo(({ store, onPress, isSelected }: { store: StoreData, on
                 styles.markerContainer,
                 { transform: [{ scale: scaleAnim }] }
             ]}>
-                {/* PROMINENT STORE NAME LABEL - ALWAYS VISIBLE */}
-                <View style={styles.markerLabelContainer}>
-                    <LinearGradient
-                        colors={isSelected ? ['#166534', '#166534', '#14532d'] : ['#FFFFFF', '#F8FAFC', '#FFFFFF']}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 1 }}
-                        style={styles.labelGradient}
-                    >
-                        {/* Store Name - Large and Bold */}
-                        <View style={styles.storeNameContainer}>
-                            <MaterialCommunityIcons
-                                name="store"
-                                size={14}
-                                color={isSelected ? "#FFFFFF" : "#166534"}
-                                style={styles.storeNameIcon}
-                            />
-                            <Text
-                                style={[styles.markerLabelText, isSelected && styles.markerLabelTextSelected]}
-                                numberOfLines={2}
-                                ellipsizeMode="tail"
-                            >
-                                {store.name}
-                            </Text>
-                        </View>
-
-                        {/* Additional Info Row */}
-                        <View style={styles.labelInfoRow}>
-                            {store.distance && (
-                                <View style={[styles.distanceBadge, isSelected && styles.distanceBadgeSelected]}>
-                                    <Feather name="navigation" size={9} color={isSelected ? "#FFFFFF" : "#166534"} />
-                                    <Text style={[styles.distanceText, isSelected && styles.distanceTextSelected]}>
-                                        {store.distance}
-                                    </Text>
-                                </View>
-                            )}
-                            {!!store.rating?.avg && (
-                                <View style={[styles.ratingBadgeInline, isSelected && styles.ratingBadgeInlineSelected]}>
-                                    <Ionicons name="star" size={9} color={isSelected ? "#FFB800" : "#FFB800"} />
-                                    <Text style={[styles.ratingTextInline, isSelected && styles.ratingTextInlineSelected]}>
-                                        {store.rating.avg.toFixed(1)}
-                                    </Text>
-                                </View>
-                            )}
-                        </View>
-                    </LinearGradient>
+                {/* GREEN PILL LABEL */}
+                <View style={[styles.markerPill, isSelected && styles.markerPillSelected]}>
+                    <MaterialCommunityIcons name="store" size={13} color="#FFFFFF" />
+                    <Text style={styles.markerPillText} numberOfLines={1} ellipsizeMode="tail">
+                        {store.name}
+                    </Text>
+                    {isSelected && !!store.rating?.avg && (
+                        <>
+                            <View style={styles.pillDivider} />
+                            <Ionicons name="star" size={10} color="#FFD700" />
+                            <Text style={styles.pillRatingText}>{store.rating.avg.toFixed(1)}</Text>
+                        </>
+                    )}
                 </View>
 
-                {/* ENHANCED PIN WITH GRADIENT AND PULSE */}
-                <View style={styles.pinContainer}>
-                    <Animated.View style={[
-                        styles.pulseRing,
-                        { transform: [{ scale: pulseAnim }] }
-                    ]} />
-                    <LinearGradient
-                        colors={isSelected ? ['#15803d', '#166534', '#166534'] : ['#166534', '#166534', '#14532d']}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 1 }}
-                        style={styles.pinCircle}
-                    >
-                        <MaterialCommunityIcons name="store" size={22} color="#FFFFFF" />
-                    </LinearGradient>
-                    <View style={styles.pinBaseShadow} />
-                </View>
+                {/* DOWNWARD TRIANGLE CONNECTOR */}
+                <View style={[styles.markerTip, isSelected && styles.markerTipSelected]} />
+
+                {/* GROUND SHADOW DOT */}
+                <View style={styles.markerDot} />
             </Animated.View>
         </Marker>
     );
@@ -1134,165 +1091,69 @@ const styles = StyleSheet.create({
         letterSpacing: 1,
     },
 
-    // Enhanced Store Marker - Prominent Name Display
+    // Store Marker
     markerContainer: {
         alignItems: 'center',
     },
-    markerLabelContainer: {
-        marginBottom: 12,
-        borderRadius: 16,
-        overflow: 'hidden',
-        shadowColor: '#166534',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.5,
-        shadowRadius: 16,
-        elevation: 10,
+    markerPill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        backgroundColor: '#166534',
+        paddingHorizontal: 10,
+        paddingVertical: 7,
+        borderRadius: 8,
         borderWidth: 2.5,
         borderColor: '#FFFFFF',
-        maxWidth: 200,
-        minWidth: 150,
-    },
-    labelGradient: {
-        paddingHorizontal: 14,
-        paddingVertical: 12,
-        gap: 8,
-    },
-    storeNameContainer: {
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-        gap: 8,
-    },
-    storeNameIcon: {
-        marginTop: 2,
-    },
-    markerLabelText: {
-        fontSize: 14,
-        fontWeight: '900',
-        color: '#0f172a',
-        letterSpacing: 0.2,
-        flex: 1,
-        lineHeight: 18,
-    },
-    markerLabelTextSelected: {
-        color: '#FFFFFF',
-    },
-    labelInfoRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        flexWrap: 'wrap',
-    },
-    distanceBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 3,
-        backgroundColor: 'rgba(22, 101, 52, 0.08)',
-        paddingHorizontal: 6,
-        paddingVertical: 3,
-        borderRadius: 6,
-        borderWidth: 1,
-        borderColor: 'rgba(22, 101, 52, 0.15)',
-    },
-    distanceBadgeSelected: {
-        backgroundColor: 'rgba(255, 255, 255, 0.25)',
-        borderColor: 'rgba(255, 255, 255, 0.3)',
-    },
-    distanceText: {
-        fontSize: 9,
-        fontWeight: '800',
-        color: '#166534',
-    },
-    distanceTextSelected: {
-        color: '#FFFFFF',
-    },
-    ratingBadgeInline: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 2,
-        backgroundColor: 'rgba(255, 184, 0, 0.15)',
-        paddingHorizontal: 6,
-        paddingVertical: 3,
-        borderRadius: 6,
-        borderWidth: 1,
-        borderColor: 'rgba(255, 184, 0, 0.3)',
-    },
-    ratingBadgeInlineSelected: {
-        backgroundColor: 'rgba(255, 184, 0, 0.25)',
-        borderColor: 'rgba(255, 184, 0, 0.4)',
-    },
-    ratingTextInline: {
-        fontSize: 9,
-        fontWeight: '800',
-        color: '#0f172a',
-    },
-    ratingTextInlineSelected: {
-        color: '#FFFFFF',
-    },
-    pinContainer: {
-        alignItems: 'center',
-        position: 'relative',
-    },
-    pulseRing: {
-        position: 'absolute',
-        width: 60,
-        height: 60,
-        borderRadius: 30,
-        backgroundColor: 'rgba(22, 101, 52, 0.2)',
-        top: -8,
-        left: -8,
-    },
-    pinCircle: {
-        width: 48,
-        height: 48,
-        borderRadius: 24,
-        borderWidth: 4,
-        borderColor: '#FFFFFF',
-        alignItems: 'center',
-        justifyContent: 'center',
-        shadowColor: '#166534',
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.4,
-        shadowRadius: 10,
-        elevation: 8,
-        position: 'relative',
-        zIndex: 1,
-    },
-    ratingBadge: {
-        position: 'absolute',
-        top: -6,
-        right: -6,
-        backgroundColor: '#FFFFFF',
-        borderRadius: 10,
-        paddingHorizontal: 5,
-        paddingVertical: 2,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 2,
-        borderWidth: 2,
-        borderColor: '#FFB800',
+        maxWidth: 150,
+        elevation: 6,
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.2,
-        shadowRadius: 4,
-        elevation: 3,
-        zIndex: 2,
-    },
-    ratingText: {
-        fontSize: 9,
-        fontWeight: '800',
-        color: '#0f172a',
-    },
-    pinBaseShadow: {
-        width: 22,
-        height: 8,
-        borderRadius: 11,
-        backgroundColor: 'rgba(15, 23, 42, 0.35)',
-        marginTop: 4,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
+        shadowOffset: { width: 0, height: 3 },
         shadowOpacity: 0.35,
-        shadowRadius: 4,
-        elevation: 4,
+        shadowRadius: 5,
+    },
+    markerPillSelected: {
+        backgroundColor: '#14532d',
+        borderColor: '#DCFCE7',
+        elevation: 8,
+    },
+    markerPillText: {
+        color: '#FFFFFF',
+        fontSize: 12,
+        fontWeight: '700',
+        maxWidth: 110,
+    },
+    pillDivider: {
+        width: 1,
+        height: 10,
+        backgroundColor: 'rgba(255,255,255,0.4)',
+        marginHorizontal: 1,
+    },
+    pillRatingText: {
+        color: '#FFFFFF',
+        fontSize: 10,
+        fontWeight: '700',
+    },
+    markerTip: {
+        width: 0,
+        height: 0,
+        borderLeftWidth: 7,
+        borderRightWidth: 7,
+        borderTopWidth: 9,
+        borderLeftColor: 'transparent',
+        borderRightColor: 'transparent',
+        borderTopColor: '#166534',
+        marginTop: -1,
+    },
+    markerTipSelected: {
+        borderTopColor: '#14532d',
+    },
+    markerDot: {
+        width: 8,
+        height: 4,
+        borderRadius: 4,
+        backgroundColor: 'rgba(0,0,0,0.2)',
+        marginTop: 2,
     },
 
     // Center Pin (Picker Mode)

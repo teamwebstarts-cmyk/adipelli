@@ -85,13 +85,16 @@ export async function processScanReceipt(
   const maxDays = parseInt(process.env.STREAK_MAX_DAYS || '7', 10);
   const confidenceThreshold = parseFloat(process.env.STREAK_AI_CONFIDENCE_THRESHOLD || '0.60');
 
+  logger.info(`[Streak] processScanReceipt — userId=${userId}, timezone=${timezone}, platform=${deviceInfo.platform}`);
+
   // ---- Step 1: Call AI Vision ----
   const aiResult = await analyzeReceipt(imageBuffer, mimeType);
   if (!aiResult.success || !aiResult.parsed) {
-    logger.error('[Streak] AI analysis failed:', aiResult.error);
+    logger.error(`[Streak] AI analysis failed for userId=${userId}: ${aiResult.error}`);
     return { success: false, rejectionReason: 'AI_FAILED', message: 'Could not analyze your receipt. Please try again with a clearer photo.' };
   }
   const ai = aiResult.parsed;
+  logger.info(`[Streak] AI extracted — store="${ai.storeName}", coffee="${ai.coffeeDetected}", txnId="${ai.transactionId}", date="${ai.receiptDate}", confidence=${ai.confidence}`);
 
   // ---- Step 2: Match store (fuzzy) ----
   const partnerStores = await models.store.find({ isStreakPartner: true, 'streakConfig.isActive': true }).lean();
@@ -101,9 +104,11 @@ export async function processScanReceipt(
 
   const matchedStore = matchStore(ai.storeName, partnerStores);
   if (!matchedStore) {
+    logger.warn(`[Streak] Store not matched — receipt store="${ai.storeName}", userId=${userId}, ${partnerStores.length} partners available`);
     return { success: false, rejectionReason: 'STORE_NOT_PARTNER', message: "This store isn't in the program yet." };
   }
   const storeId = matchedStore._id.toString();
+  logger.info(`[Streak] Store matched — "${ai.storeName}" => "${matchedStore.name}" (${storeId})`);
 
   // ---- Step 3: Get or create StreakRecord for this user+store ----
   let streakRecord = await models.streakRecord.findOne({ userId, storeId });
@@ -199,8 +204,11 @@ export async function processScanReceipt(
   );
 
   if (!updateResult) {
+    logger.warn(`[Streak] Atomic guard triggered — double-tap detected for userId=${userId}, storeId=${storeId}`);
     return { success: false, rejectionReason: 'ALREADY_SCANNED_TODAY', message: "You already scanned a receipt today. Come back tomorrow to keep your streak!" };
   }
+
+  logger.info(`[Streak] Streak incremented — userId=${userId}, storeId=${storeId}, day=${newDay}/${maxDays}, completed=${streakCompleted}, flagged=${flaggedForReview}`);
 
   // ---- Step 13: Create ReceiptScan record ----
   const receiptScan = new models.receiptScan({
@@ -307,8 +315,11 @@ export async function confirmReward(
   ownerUserId: string,
   models: ModelsParam
 ): Promise<{ success: boolean; message: string }> {
+  logger.info(`[Streak] confirmReward — streakRecordId=${streakRecordId}, ownerUserId=${ownerUserId}`);
+
   const record = await models.streakRecord.findById(streakRecordId).populate('storeId', 'ownerId name');
   if (!record) {
+    logger.warn(`[Streak] confirmReward failed — record not found: ${streakRecordId}`);
     return { success: false, message: 'Streak record not found.' };
   }
 
@@ -352,6 +363,7 @@ export async function confirmReward(
     logger.warn('[Streak] Failed to send reward confirmed push:', err.message);
   }
 
+  logger.info(`[Streak] Reward confirmed — streakRecordId=${streakRecordId}, customerId=${record.userId}, storeId=${(store as any)._id}`);
   return { success: true, message: 'Free coffee confirmed! Customer streak has been reset.' };
 }
 

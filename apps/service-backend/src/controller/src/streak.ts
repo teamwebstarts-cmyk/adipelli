@@ -4,7 +4,8 @@ import { json } from "../../middleware/src/middlewareFactory";
 import { UserRole } from "@adipeli/shared-types/src/user";
 import { upload } from "../../config/storage";
 import { uploadToGCS } from "../../config/storage";
-import { processScanReceipt, confirmReward, getOwnerCompletions, handleStoreStreakOff } from "../../services/src/streakService";
+import { processScanReceipt, confirmReward, getOwnerCompletions } from "../../services/src/streakService";
+import logger from "../../utils/src/logger";
 
 const router = express.Router();
 
@@ -41,6 +42,7 @@ const getStatus = async (req: Request) => {
  */
 const scanReceipt = async (req: Request) => {
   const user = (req as any).user;
+  const userId = user._id.toString();
 
   if (user.role !== UserRole.CUSTOMER) {
     throw new Exception("Only customers can scan receipts", Exception.Type.AuthFailed);
@@ -51,8 +53,17 @@ const scanReceipt = async (req: Request) => {
     throw new Exception("Receipt image is required", Exception.Type.InvalidParam);
   }
 
+  logger.info(`[StreakCtrl] scanReceipt — userId=${userId}, fileSize=${Math.round(file.size / 1024)}KB, mimeType=${file.mimetype}`);
+
   // Upload image to GCS for audit trail
-  const imageUrl = await uploadToGCS(file, 'streak-receipts');
+  let imageUrl: string;
+  try {
+    imageUrl = await uploadToGCS(file, 'streak-receipts');
+    logger.info(`[StreakCtrl] GCS upload complete — userId=${userId}, url=${imageUrl.substring(0, 80)}...`);
+  } catch (err: any) {
+    logger.error(`[StreakCtrl] GCS upload failed — userId=${userId}: ${err.message}`);
+    throw new Exception("Failed to upload receipt image. Please try again.", Exception.Type.InternalError);
+  }
 
   const timezone = req.body.timezone || user.timezone || 'UTC';
   const deviceInfo = {
@@ -60,9 +71,10 @@ const scanReceipt = async (req: Request) => {
     appVersion: req.body.appVersion || 'unknown',
   };
 
+  const startMs = Date.now();
   const result = await processScanReceipt(
     {
-      userId: user._id.toString(),
+      userId,
       imageBuffer: file.buffer,
       mimeType: file.mimetype,
       imageUrl,
@@ -78,12 +90,14 @@ const scanReceipt = async (req: Request) => {
       notification: (req as any).models.notification,
     }
   );
+  const elapsed = Date.now() - startMs;
 
   if (!result.success) {
-    // Return 200 with rejection info (not 4xx — the request was valid, the receipt wasn't)
+    logger.warn(`[StreakCtrl] Scan rejected — userId=${userId}, reason=${result.rejectionReason}, elapsed=${elapsed}ms`);
     return result;
   }
 
+  logger.info(`[StreakCtrl] Scan success — userId=${userId}, day=${result.streakDay}/${result.totalDays}, completed=${result.streakCompleted}, elapsed=${elapsed}ms`);
   return result;
 };
 
@@ -163,6 +177,8 @@ const ownerConfirmReward = async (req: Request) => {
   if (!streakRecordId) {
     throw new Exception("streakRecordId is required", Exception.Type.InvalidParam);
   }
+
+  logger.info(`[StreakCtrl] ownerConfirmReward — ownerId=${user._id}, streakRecordId=${streakRecordId}`);
 
   const result = await confirmReward(streakRecordId, user._id.toString(), {
     streakRecord: (req as any).models.streakRecord,
@@ -277,6 +293,8 @@ const adminReviewReceipt = async (req: Request) => {
   const { id } = req.params;
   const { approved, reason } = req.body;
 
+  logger.info(`[StreakCtrl] adminReviewReceipt — adminId=${user._id}, receiptId=${id}, approved=${approved}`);
+
   const scan = await ReceiptScan.findById(id);
   if (!scan) {
     throw new Exception("Receipt scan not found", Exception.Type.NotFound);
@@ -286,6 +304,7 @@ const adminReviewReceipt = async (req: Request) => {
     scan.validationStatus = 'valid';
     scan.scanMethod = 'manual_review_override';
     await scan.save();
+    logger.info(`[StreakCtrl] Receipt approved — receiptId=${id}, userId=${scan.userId}, day=${scan.streakDayAwarded}`);
     return { message: 'Receipt approved. Streak day awarded.' };
   } else {
     scan.validationStatus = 'rejected';
@@ -302,9 +321,11 @@ const adminReviewReceipt = async (req: Request) => {
           record.rewardIssuedAt = null;
         }
         await record.save();
+        logger.info(`[StreakCtrl] Streak day reverted — receiptId=${id}, userId=${scan.userId}, newStreak=${record.currentStreak}`);
       }
     }
 
+    logger.info(`[StreakCtrl] Receipt rejected — receiptId=${id}, reason=${reason || 'MANUAL_REJECTION'}`);
     return { message: 'Receipt rejected. Streak day reverted.' };
   }
 };

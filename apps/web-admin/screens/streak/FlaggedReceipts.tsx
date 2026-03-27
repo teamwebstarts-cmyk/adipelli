@@ -5,7 +5,6 @@ import { Card } from '../../components/common/Card';
 import { Table, type Column } from '../../components/common/Table';
 import { Button } from '../../components/common/Button';
 import { Modal } from '../../components/common/Modal';
-import { Loader } from '../../components/Loader/Loader';
 import { streakService, type FlaggedReceipt } from '../../services/streak';
 import { formatDate } from '../../utils/date';
 import toast from 'react-hot-toast';

@@ -96,18 +96,26 @@ export async function analyzeReceipt(imageBuffer: Buffer, mimeType: string): Pro
   }
 
   const dataUrl = `data:${mimeType};base64,${imageBuffer.toString('base64')}`;
+  const imageSizeKB = Math.round(imageBuffer.length / 1024);
+  logger.info(`[ReceiptAI] Starting analysis — image ${imageSizeKB}KB, type=${mimeType}`);
 
   // Try primary model, then fallback
   for (const model of [primaryModel, fallbackModel]) {
     try {
+      const startMs = Date.now();
       const result = await callOpenRouter(model, dataUrl, apiKey, siteUrl, appName);
-      if (result.success) return result;
-      logger.warn(`[ReceiptAI] Model ${model} failed, trying next...`);
+      const elapsed = Date.now() - startMs;
+      if (result.success) {
+        logger.info(`[ReceiptAI] Success — model=${model}, store="${result.parsed?.storeName}", txnId="${result.parsed?.transactionId}", confidence=${result.parsed?.confidence}, elapsed=${elapsed}ms`);
+        return result;
+      }
+      logger.warn(`[ReceiptAI] Model ${model} returned non-success after ${elapsed}ms, trying next...`);
     } catch (err: any) {
-      logger.error(`[ReceiptAI] Model ${model} threw:`, err.message);
+      logger.error(`[ReceiptAI] Model ${model} threw: ${err.message}`);
     }
   }
 
+  logger.error('[ReceiptAI] All models failed for receipt analysis');
   return { success: false, parsed: null, raw: '', model: fallbackModel, error: 'All models failed' };
 }
 

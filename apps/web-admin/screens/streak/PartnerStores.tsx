@@ -3,7 +3,6 @@ import { Coffee, MapPin, Calendar } from 'lucide-react';
 import SectionHeader from '../../components/Header/SectionHeader';
 import { Card } from '../../components/common/Card';
 import { Table, type Column } from '../../components/common/Table';
-import { Loader } from '../../components/Loader/Loader';
 import { storeService } from '../../services/store';
 import type { IStore } from '@adipeli/shared-types/src/store';
 import { formatDate } from '../../utils/date';

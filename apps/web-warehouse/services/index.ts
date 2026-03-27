@@ -15,3 +15,5 @@ export {
     sendPasswordResetOTP,
     resetPasswordWithOTP,
 };
+
+export { streakService } from "./streak";

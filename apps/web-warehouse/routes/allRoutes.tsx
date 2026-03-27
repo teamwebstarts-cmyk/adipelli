@@ -24,6 +24,7 @@ const AllCategories = lazy(() => import('../screens/Dashboard/AllCategories'));
 const StoreInsights = lazy(() => import('../screens/Dashboard/StoreInsights'));
 const StoreDetails = lazy(() => import('../screens/Dashboard/StoreDetails'));
 const UserManagement = lazy(() => import('../screens/userManagement/UserManagement'));
+const StreakCompletions = lazy(() => import('../screens/streak/StreakCompletions'));
 
 // Placeholder components for demo
 // Placeholder components for demo
@@ -82,6 +83,12 @@ export const privateRoutes: IRoute[] = [
         path: 'analytics/ads',
         element: <div style={{ padding: 24 }}><AnalyticsDashboard /></div>,
         roles: [UserRole.WAREHOUSE, UserRole.MANUFACTURER]
+    },
+    // Streak (Loyalty Program - Owner/Store Manager only)
+    {
+        path: 'streak/completions',
+        element: <StreakCompletions />,
+        roles: [UserRole.OWNER, UserRole.STORE_MANAGER]
     },
     {
         path: 'user/management',

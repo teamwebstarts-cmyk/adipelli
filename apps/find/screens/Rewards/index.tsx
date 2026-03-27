@@ -31,6 +31,8 @@ import Barcode from 'react-native-barcode-svg';
 import type { ICoupon } from '@adipeli/shared-types/src/coupon';
 import type { ICouponRedemption } from '@adipeli/shared-types/src/couponRedemption';
 import { Header } from '../../components/Header';
+import { Coffee, ChevronRight as ChevronRightIcon } from 'lucide-react-native';
+import { type IStreakRecord } from '@adipeli/shared-types/src/streakRecord';
 
 const { width } = Dimensions.get('window');
 
@@ -52,6 +54,7 @@ const RewardsScreen = () => {
     visible: false,
     redemption: null,
   });
+  const [streakData, setStreakData] = useState<IStreakRecord | null>(null);
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -78,6 +81,29 @@ const RewardsScreen = () => {
 
   useEffect(() => {
     fetchCoupons();
+    // Fetch streak data
+    (async () => {
+      try {
+        const { streakService } = await import('../../services/streak');
+        const data = await streakService.getStatus();
+        const active = data.records.find((r: any) => r.status === 'active' && r.currentStreak > 0)
+          || data.records.find((r: any) => r.status === 'completed');
+        setStreakData(active || null);
+      } catch (_) { /* streak is optional */ }
+    })();
+  }, []);
+
+  useEffect(() => {
+    const sub = DeviceEventEmitter.addListener('streak_updated', async () => {
+      try {
+        const { streakService } = await import('../../services/streak');
+        const data = await streakService.getStatus();
+        const active = data.records.find((r: any) => r.status === 'active' && r.currentStreak > 0)
+          || data.records.find((r: any) => r.status === 'completed');
+        setStreakData(active || null);
+      } catch (_) {}
+    });
+    return () => sub.remove();
   }, []);
 
   // Auto-switch to "My Coupons" tab if user is not a customer
@@ -464,6 +490,34 @@ const RewardsScreen = () => {
   return (
     <View style={styles.container}>
       <Header title="Rewards & Offers" icon={Sparkles} />
+
+      {/* Coffee Streak Section */}
+      <TouchableOpacity
+        style={{
+          flexDirection: 'row', alignItems: 'center', backgroundColor: '#dcfce7',
+          marginHorizontal: 16, marginTop: 8, marginBottom: 4, borderRadius: 12,
+          padding: 12, borderWidth: 1, borderColor: '#bbf7d0',
+        }}
+        onPress={() => (navigation as any).navigate('CoffeeStreak')}
+        activeOpacity={0.8}
+      >
+        <Coffee size={20} color="#166534" />
+        <View style={{ flex: 1, marginLeft: 10 }}>
+          <Text style={{ fontSize: 14, fontWeight: '700', color: '#166534' }}>
+            {streakData?.status === 'completed'
+              ? '🎉 Free coffee earned!'
+              : streakData && streakData.currentStreak > 0
+              ? `Coffee Streak — Day ${streakData.currentStreak}/7`
+              : 'Coffee Streak — Start earning!'}
+          </Text>
+          <Text style={{ fontSize: 12, color: '#15803d', marginTop: 2 }}>
+            {streakData?.status === 'completed'
+              ? 'Tap to claim your reward'
+              : 'Buy coffee 7 days → get 1 FREE'}
+          </Text>
+        </View>
+        <ChevronRightIcon size={16} color="#166534" />
+      </TouchableOpacity>
 
       {/* Tabs */}
       <View style={styles.tabContainer}>

@@ -33,6 +33,8 @@ import HelpCenterScreen from "./screens/HelpCenter";
 import ContactSupportScreen from "./screens/ContactSupport";
 import TermsAndConditionsScreen from "./screens/TermsAndConditions";
 import PrivacyPolicyScreen from "./screens/PrivacyPolicy";
+import CoffeeStreakScreen from "./screens/CoffeeStreak";
+import ScanReceiptScreen from "./screens/CoffeeStreak/ScanReceipt";
 
 const Stack = createNativeStackNavigator();
 
@@ -177,7 +179,10 @@ export default function App() {
           try {
             const data = response.notification.request.content.data as Record<string, string> | undefined;
             if (!data || !navigationRef.current?.isReady()) return;
-            const screen = data.screen ?? (data.type === 'coupon_revealed' || data.type === 'coupon_redeemed' ? 'rewards' : null);
+            const screen = data.screen
+              ?? (data.type === 'coupon_revealed' || data.type === 'coupon_redeemed' ? 'rewards' : null)
+              ?? (data.type === 'streak_completed' || data.type === 'streak_reward_confirmed' ? 'CoffeeStreak' : null)
+              ?? (data.type === 'streak_reminder' ? 'CoffeeStreak' : null);
             if (typeof screen === 'string') {
               navigationRef.current.navigate(screen as string, data.params ?? undefined);
             }
@@ -294,6 +299,8 @@ export default function App() {
         <Stack.Screen name="ContactSupport" component={ContactSupportScreen} />
         <Stack.Screen name="TermsAndConditions" component={TermsAndConditionsScreen} />
         <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
+        <Stack.Screen name="CoffeeStreak" component={CoffeeStreakScreen} />
+        <Stack.Screen name="ScanReceipt" component={ScanReceiptScreen} />
       </Stack.Navigator>
       <Toast
         visible={networkErrorToast.visible}

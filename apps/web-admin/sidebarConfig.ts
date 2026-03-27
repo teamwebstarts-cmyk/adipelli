@@ -9,7 +9,9 @@ import {
     Ticket,
     Trash2,
     Users,
-    AlertCircle
+    AlertCircle,
+    TrendingUp,
+    Coffee
 } from 'lucide-react';
 
 export interface SidebarItem {
@@ -46,6 +48,11 @@ export const sidebarConfig: SidebarItem[] = [
     { title: 'COUPON MANAGEMENT', isHeader: true },
     { title: 'Create Coupon', to: '/coupon/create', icon: Ticket },
     { title: 'Coupon List', to: '/coupon/list', icon: List },
+
+    { title: 'LOYALTY PROGRAM', isHeader: true },
+    { title: 'Streak Analytics', to: '/streak/analytics', icon: TrendingUp },
+    { title: 'Partner Stores', to: '/streak/partner-stores', icon: Coffee },
+    { title: 'Flagged Receipts', to: '/streak/flagged', icon: AlertCircle },
 
     { title: 'USER MANAGEMENT', isHeader: true },
     { title: 'User Management', to: '/user/management', icon: Users },

@@ -1,45 +1,209 @@
-**Edit a file, create a new file, and clone from Bitbucket in under 2 minutes**
+# Adipelli Monorepo
 
-When you're done, you can delete the content in this README and update the file with details for others getting started with your repository.
+Monorepo for the Adipelli apps and backend services.
 
-*We recommend that you open this README in another tab as you perform the tasks below. You can [watch our video](https://youtu.be/0ocf7u76WSo) for a full demo of all the steps in this tutorial. Open the video in a new tab to avoid leaving Bitbucket.*
+## What Is In This Repo
 
----
+- `apps/find` - customer mobile app
+- `apps/cart-sync` - owner mobile app
+- `apps/web-admin` - admin web app
+- `apps/web-warehouse` - warehouse web app
+- `apps/web-manufacturer` - manufacturer web app
+- `apps/service-backend` - API and backend services
+- `testing/receipt-comparison` - local test harness for AI vs OCR receipt extraction
 
-## Edit a file
+## Prerequisites
 
-You’ll start by editing this README file to learn how to edit a file in Bitbucket.
+- Node.js 20 or newer
+- pnpm 10.x
+- VS Code
 
-1. Click **Source** on the left side.
-2. Click the README.md link from the list of files.
-3. Click the **Edit** button.
-4. Delete the following text: *Delete this line to make a change to the README from Bitbucket.*
-5. After making your change, click **Commit** and then **Commit** again in the dialog. The commit page will open and you’ll see the change you just made.
-6. Go back to the **Source** page.
+If you use Expo apps, install dependencies first and run the mobile apps from a terminal or device emulator.
 
----
+## Install Dependencies
 
-## Create a file
+From the repo root:
 
-Next, you’ll add a new file to this repository.
+```bash
+pnpm install
+```
 
-1. Click the **New file** button at the top of the **Source** page.
-2. Give the file a filename of **contributors.txt**.
-3. Enter your name in the empty file space.
-4. Click **Commit** and then **Commit** again in the dialog.
-5. Go back to the **Source** page.
+## Recommended Run Order For Coffee Streak Work
 
-Before you move on, go ahead and explore the repository. You've already seen the **Source** page, but check out the **Commits**, **Branches**, and **Settings** pages.
+If you are working on the Coffee Streak feature, start these in separate terminals:
 
----
+1. Backend
+2. FIND mobile app
+3. Cart-Sync mobile app
+4. Web Admin if you need admin flows
 
-## Clone a repository
+## Run Commands
 
-Use these steps to clone from SourceTree, our client for using the repository command-line free. Cloning allows you to work on your files locally. If you don't yet have SourceTree, [download and install first](https://www.sourcetreeapp.com/). If you prefer to clone from the command line, see [Clone a repository](https://confluence.atlassian.com/x/4whODQ).
+### Backend
 
-1. You’ll see the clone button under the **Source** heading. Click that button.
-2. Now click **Check out in SourceTree**. You may need to create a SourceTree account or log in.
-3. When you see the **Clone New** dialog in SourceTree, update the destination path and name if you’d like to and then click **Clone**.
-4. Open the directory you just created to see your repository’s files.
+From the repo root:
 
-Now that you're more familiar with your Bitbucket repository, go ahead and add a new file locally. You can [push your change back to Bitbucket with SourceTree](https://confluence.atlassian.com/x/iqyBMg), or you can [add, commit,](https://confluence.atlassian.com/x/8QhODQ) and [push from the command line](https://confluence.atlassian.com/x/NQ0zDQ).
+```bash
+pnpm --filter service-backend dev
+```
+
+### FIND Mobile App
+
+From the repo root:
+
+```bash
+pnpm --filter find start
+```
+
+If you are already inside `apps/find`:
+
+```bash
+pnpm start
+```
+
+### Cart-Sync Mobile App
+
+From the repo root:
+
+```bash
+pnpm --filter cart-sync start
+```
+
+If you are already inside `apps/cart-sync`:
+
+```bash
+pnpm start
+```
+
+### Web Admin
+
+From the repo root:
+
+```bash
+pnpm --filter web-admin dev
+```
+
+### Web Warehouse
+
+From the repo root:
+
+```bash
+pnpm --filter web-warehouse dev
+```
+
+### Web Manufacturer
+
+From the repo root:
+
+```bash
+pnpm --filter web-manufacturer dev
+```
+
+### Start Several Apps Together
+
+From the repo root:
+
+```bash
+pnpm dev
+```
+
+That root command currently starts:
+
+- `web-admin`
+- `web-warehouse`
+- `web-manufacturer`
+- `service-backend`
+
+It does not start `find` or `cart-sync`, so those still need their own terminal windows.
+
+## What To Use For The Coffee Streak Feature
+
+For the receipt and streak work, the important apps are:
+
+- `find` - customer scan flow and streak UI
+- `cart-sync` - owner-side support if needed
+- `service-backend` - receipt validation, streak logic, routes, models
+- `web-admin` - admin review and analytics screens
+
+The `web-warehouse` and `web-manufacturer` apps are not part of the Coffee Streak flow unless you specifically add warehouse or manufacturer admin work.
+
+## Receipt Comparison Test Harness
+
+The local test harness compares AI receipt extraction against OCR on the same image.
+
+### Files
+
+- `testing/receipt-comparison/ai-receipt-extract.js`
+- `testing/receipt-comparison/ocr-receipt-extract.js`
+- `testing/receipt-comparison/README.md`
+
+### AI Test Command
+
+Run from `testing/receipt-comparison`:
+
+```bash
+$env:OPENROUTER_API_KEY="your_key_here"; node .\ai-receipt-extract.js --image .\image.png
+```
+
+Or run from the repo root:
+
+```bash
+$env:OPENROUTER_API_KEY="your_key_here"; node .\testing\receipt-comparison\ai-receipt-extract.js --image .\image.png
+```
+
+You can also point `--image` at any full path, for example:
+
+```bash
+$env:OPENROUTER_API_KEY="your_key_here"; node .\testing\receipt-comparison\ai-receipt-extract.js --image C:\Users\lenovo\source\repos\adipelli\image.png
+```
+
+### OCR Test Command
+
+Run from `testing/receipt-comparison`:
+
+```bash
+node .\ocr-receipt-extract.js --image .\image.png
+```
+
+Or run from the repo root:
+
+```bash
+node .\testing\receipt-comparison\ocr-receipt-extract.js --image .\image.png
+```
+
+### What The Test Does
+
+- AI script sends the receipt image to OpenRouter and returns structured JSON.
+- OCR script sends the same receipt to OCR.space and returns parsed text plus a summary.
+- You compare the outputs to see which one is more reliable for your receipts.
+
+## Environment Variables
+
+### AI Receipt Test
+
+- `OPENROUTER_API_KEY` - required for the AI receipt test
+- `OPENROUTER_MODEL` - optional, defaults to `nvidia/nemotron-nano-12b-v2-vl`
+- `OPENROUTER_SITE_URL` - optional
+- `OPENROUTER_APP_NAME` - optional
+
+### OCR Receipt Test
+
+- `OCRSPACE_API_KEY` - optional for OCR.space
+- `OCRSPACE_LANGUAGE` - optional, defaults to `eng`
+
+## Notes
+
+- Do not commit API keys into the repo.
+- If a command fails, check that you are in the right folder and that the image path exists.
+- The root `package.json` has scripts for `mobile-customer` and `mobile-owner`, but those folders do not currently have runnable package manifests in this workspace.
+
+## Suggested VS Code Setup
+
+Open separate terminals for:
+
+1. `pnpm --filter service-backend dev`
+2. `pnpm --filter find start`
+3. `pnpm --filter cart-sync start`
+4. `pnpm --filter web-admin dev` if you need the admin UI
+
+That gives you the fastest path to test the Coffee Streak flow end to end.

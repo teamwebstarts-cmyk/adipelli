@@ -8,6 +8,7 @@ export { productService } from "./product";
 export { issueService } from "./issue";
 export { categoryService } from "./category";
 export { dashboardService } from "./dashboard";
+export { streakService } from "./streak";
 export { userService } from "./user";
 
 import { Auth } from "./auth";

@@ -49,4 +49,61 @@ export const startScheduler = (models: Models) => {
     });
 
     logger.info('[Scheduler] Campaign scheduler started.');
+
+    // ===== Coffee Streak Cron Jobs =====
+
+    // Run at 1:00 AM daily — break stale streaks (missed a day)
+    cron.schedule('0 1 * * *', async () => {
+        logger.info('[Scheduler] Running daily streak expiry check...');
+        try {
+            // Find active streaks where lastScanDate is older than yesterday
+            // We use a conservative approach: any active streak not scanned in 2 days is broken
+            const twoDaysAgo = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
+
+            const staleStreaks = await models.streakRecord.find({
+                status: 'active',
+                currentStreak: { $gt: 0 },
+                lastScanDate: { $lt: twoDaysAgo, $ne: null },
+            });
+
+            if (staleStreaks.length > 0) {
+                logger.info(`[Scheduler] Found ${staleStreaks.length} broken streaks to reset.`);
+                for (const record of staleStreaks) {
+                    record.status = 'broken';
+                    record.currentStreak = 0;
+                    record.streakStartDate = null;
+                    await record.save();
+                    logger.info(`[Scheduler] Broke streak for user ${record.userId} at store ${record.storeId}`);
+                }
+            }
+        } catch (error) {
+            logger.error('[Scheduler] Error running streak expiry check:', error);
+        }
+    });
+
+    // Run at 2:00 AM daily — expire 90-day old unclaimed rewards (safety net)
+    cron.schedule('0 2 * * *', async () => {
+        logger.info('[Scheduler] Running streak reward safety-net expiry check...');
+        try {
+            const ninetyDaysAgo = new Date(Date.now() - 90 * 86400000);
+
+            const expiredRewards = await models.streakRecord.find({
+                status: 'completed',
+                rewardIssuedAt: { $lt: ninetyDaysAgo, $ne: null },
+            });
+
+            if (expiredRewards.length > 0) {
+                logger.info(`[Scheduler] Found ${expiredRewards.length} expired reward streaks (90-day safety net).`);
+                for (const record of expiredRewards) {
+                    record.status = 'expired';
+                    await record.save();
+                    logger.info(`[Scheduler] Expired 90-day reward for user ${record.userId}`);
+                }
+            }
+        } catch (error) {
+            logger.error('[Scheduler] Error running reward expiry check:', error);
+        }
+    });
+
+    logger.info('[Scheduler] Streak cron jobs registered.');
 };

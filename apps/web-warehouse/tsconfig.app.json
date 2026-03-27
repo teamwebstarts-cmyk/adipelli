@@ -23,6 +23,9 @@
         "paths": {
             "@adipeli/shared-types": [
                 "../../packages/shared-types/src"
+            ],
+            "@adipeli/shared-types/*": [
+                "../../packages/shared-types/src/*"
             ]
         },
         /* Linting */

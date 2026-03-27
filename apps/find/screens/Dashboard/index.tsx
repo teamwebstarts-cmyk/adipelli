@@ -65,6 +65,7 @@ import { ICategory } from "@adipeli/shared-types/src/category";
 import { StationSuggestion } from "../../services/search";
 import { Image, type ImageStyle } from "react-native";
 import { resolveImageUrl } from "../../services/utils";
+import StreakCard from "./StreakCard";
 
 // Enable LayoutAnimation on Android
 if (
@@ -512,6 +513,7 @@ export default function CustomerHomeScreen() {
   const [user, setUser] = useState<any>(null);
   const [adBanners, setAdBanners] = useState<any[]>([]);
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
+  const [streakData, setStreakData] = useState<any>(null);
 
   const [stations, setStations] = useState<StationSuggestion[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -543,6 +545,25 @@ export default function CustomerHomeScreen() {
       if (mounted) setUser(u);
     });
     return () => { mounted = false; };
+  }, []);
+
+  // --- Load streak data for StreakCard ---
+  useEffect(() => {
+    let mounted = true;
+    const loadStreak = async () => {
+      try {
+        const { streakService } = await import('../../services');
+        const data = await streakService.getStatus();
+        if (mounted) {
+          const active = data.records.find((r: any) => r.status === 'active' && r.currentStreak > 0)
+            || data.records.find((r: any) => r.status === 'completed');
+          setStreakData(active || null);
+        }
+      } catch (_) { /* streak is optional */ }
+    };
+    loadStreak();
+    const sub = DeviceEventEmitter.addListener('streak_updated', loadStreak);
+    return () => { mounted = false; sub.remove(); };
   }, []);
 
   // --- Load unread notification count for header ---
@@ -1597,6 +1618,14 @@ export default function CustomerHomeScreen() {
       >
         {/* Dynamic ad banners from API (image + optional link); no blank placeholder when none */}
         {adBanners.length > 0 && <AdBanner />}
+
+        {/* Coffee Streak Card */}
+        <StreakCard
+          streak={streakData}
+          onScanPress={() => navigation.navigate('ScanReceipt')}
+          onClaimPress={() => navigation.navigate('CoffeeStreak')}
+          onStartPress={() => navigation.navigate('CoffeeStreak')}
+        />
 
         {/* Nearby Stores Section */}
         <View style={styles.stationsGrid}>

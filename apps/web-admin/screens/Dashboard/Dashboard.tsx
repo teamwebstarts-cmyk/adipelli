@@ -5,17 +5,23 @@ import {
   Package,
   ArrowUpRight,
   ArrowDownRight,
-  Bell
+  Bell,
+  TrendingUp,
+  Coffee,
+  Award,
+  AlertTriangle
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import SectionHeader from '../../components/Header/SectionHeader';
 import { Loader } from '../../components/Loader/Loader';
 import { dashboardService, type DashboardStats } from '../../services/dashboard';
+import { streakService, type StreakAnalytics } from '../../services/streak';
 import { Select } from '../../components/common/Select';
 import styles from './Dashboard.module.css';
 
 const Dashboard: React.FC = () => {
   const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [streakStats, setStreakStats] = useState<StreakAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
@@ -68,8 +74,12 @@ const Dashboard: React.FC = () => {
   useEffect(() => {
     const fetchStats = async () => {
       try {
-        const data = await dashboardService.getStats();
+        const [data, streak] = await Promise.all([
+          dashboardService.getStats(),
+          streakService.getAnalytics().catch(() => null),
+        ]);
         setStats(data);
+        setStreakStats(streak);
       } catch (error) {
         console.error("Failed to fetch dashboard stats", error);
       } finally {
@@ -173,6 +183,40 @@ const Dashboard: React.FC = () => {
           </div>
         ))}
       </div>
+
+      {/* Streak Analytics Widget */}
+      {streakStats && (
+        <div style={{ marginTop: '24px' }}>
+          <div style={{ fontSize: '16px', fontWeight: 600, color: '#111827', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Coffee size={18} color="#166534" />
+            Coffee Streak Program
+          </div>
+          <div className={styles.statsGrid}>
+            {[
+              { title: 'Active Streaks', value: streakStats.activeStreaks, icon: TrendingUp, color: 'blue', onClick: () => navigate('/streak/analytics') },
+              { title: 'Pending Rewards', value: streakStats.completionsToday, icon: Coffee, color: 'orange', onClick: () => navigate('/streak/analytics') },
+              { title: 'Total Redeemed', value: streakStats.totalRedeemed, icon: Award, color: 'green', onClick: () => navigate('/streak/analytics') },
+              { title: 'Flagged Receipts', value: streakStats.flaggedReceipts, icon: AlertTriangle, color: 'purple', onClick: () => navigate('/streak/flagged') },
+            ].map((stat, index) => (
+              <div key={index} className={styles.statCard} onClick={stat.onClick} style={{ cursor: 'pointer' }}>
+                <div className={styles.statHeader}>
+                  <div style={{
+                    width: '36px', height: '36px', borderRadius: '8px',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    background: stat.color === 'blue' ? '#EFF6FF' : stat.color === 'purple' ? '#F3E8FF' : stat.color === 'orange' ? '#FFF7ED' : '#F0FDF4',
+                    color: stat.color === 'blue' ? '#3B82F6' : stat.color === 'purple' ? '#A855F7' : stat.color === 'orange' ? '#F97316' : '#22C55E'
+                  }}>
+                    <stat.icon size={18} />
+                  </div>
+                </div>
+                <div className={styles.statValue} style={{ marginTop: '16px' }}>{(stat.value || 0).toLocaleString()}</div>
+                <div className={styles.statLabel}>{stat.title}</div>
+                <div className={styles.statAccent} style={{ background: stat.color === 'blue' ? '#3B82F6' : stat.color === 'purple' ? '#A855F7' : stat.color === 'orange' ? '#F97316' : '#22C55E' }} />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Content Grid (Charts) */}
       <div className={styles.contentGrid}>

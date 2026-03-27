@@ -8,7 +8,7 @@ import { Badge } from '../../components/common/Badge';
 import { Input } from '../../components/common/Input';
 import { Select } from '../../components/common/Select';
 import { Loader } from '../../components/Loader/Loader';
-import { Search, CheckCircle, AlertCircle, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
+import { Search, CheckCircle, AlertCircle, ArrowUpDown, ArrowUp, ArrowDown, Coffee } from 'lucide-react';
 import { storeService } from '../../services/store';
 import { type IStore } from '@adipeli/shared-types/src/store';
 import styles from './StoreList.module.css';
@@ -224,6 +224,19 @@ const StoreList: React.FC = () => {
       }
     },
     {
+      header: 'Streak',
+      cell: (row: any) => {
+        const isPartner = row.isStreakPartner && row.streakConfig?.isActive;
+        return isPartner ? (
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '3px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 600, background: '#dcfce7', color: '#166534' }}>
+            <Coffee size={12} /> Active
+          </span>
+        ) : (
+          <span style={{ fontSize: '11px', color: '#9ca3af' }}>—</span>
+        );
+      }
+    },
+    {
       header: (
         <div style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }} onClick={() => handleSort('rating')}>
           Rating <SortIcon columnKey="rating" />
@@ -395,6 +408,62 @@ const StoreList: React.FC = () => {
                     <div className={styles.docBox} style={{ color: '#9ca3af' }}>No documents uploaded</div>
                   )}
                 </div>
+              </div>
+
+              {/* Streak Partner Section */}
+              <div className={styles.detailCard}>
+                <div className={styles.detailLabel} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <Coffee size={14} color="#166534" /> Coffee Streak Partner
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '8px' }}>
+                  <div style={{ fontSize: '13px', color: '#6b7280' }}>
+                    {(selectedStore as any).isStreakPartner
+                      ? 'This store is enrolled in the Coffee Streak program'
+                      : 'Not enrolled in Coffee Streak'}
+                  </div>
+                  <label className={styles.switch}>
+                    <input
+                      type="checkbox"
+                      checked={!!(selectedStore as any).isStreakPartner && (selectedStore as any).streakConfig?.isActive}
+                      onChange={async () => {
+                        const storeId = (selectedStore as any)._id || (selectedStore as any).id;
+                        const currentlyActive = (selectedStore as any).isStreakPartner && (selectedStore as any).streakConfig?.isActive;
+                        try {
+                          await storeService.update(storeId, {
+                            isStreakPartner: !currentlyActive,
+                            streakConfig: {
+                              ...((selectedStore as any).streakConfig || {}),
+                              isActive: !currentlyActive,
+                              enrolledAt: !currentlyActive ? new Date() : (selectedStore as any).streakConfig?.enrolledAt,
+                            }
+                          } as any);
+                          toast.success(currentlyActive ? 'Streak partner disabled' : 'Streak partner enabled');
+                          fetchData(false);
+                          setSelectedStore(null);
+                        } catch (err) {
+                          toast.error('Failed to update streak status');
+                        }
+                      }}
+                    />
+                    <span className={styles.slider}></span>
+                  </label>
+                </div>
+                {(selectedStore as any).isStreakPartner && (selectedStore as any).streakConfig && (
+                  <div style={{ marginTop: '12px', padding: '10px', background: '#f9fafb', borderRadius: '8px', fontSize: '13px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                      <span style={{ color: '#6b7280' }}>Min Purchase</span>
+                      <span style={{ fontWeight: 500 }}>${(selectedStore as any).streakConfig.minPurchaseAmount?.toFixed(2) || '0.00'}</span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                      <span style={{ color: '#6b7280' }}>Aliases</span>
+                      <span style={{ fontWeight: 500 }}>{(selectedStore as any).streakConfig.aliases?.join(', ') || 'None'}</span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: '#6b7280' }}>Enrolled</span>
+                      <span style={{ fontWeight: 500 }}>{(selectedStore as any).streakConfig.enrolledAt ? new Date((selectedStore as any).streakConfig.enrolledAt).toLocaleDateString() : '—'}</span>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>

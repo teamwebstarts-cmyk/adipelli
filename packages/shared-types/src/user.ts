@@ -59,12 +59,6 @@ export interface IUser<_Id = string> {
   createdBy?: _Id;
   /** Temporary plain password (only for admin-created users, shown once) */
   tempPassword?: string;
-  timezone?: string;
-  streakStats?: {
-    currentStreak: number;
-    totalCyclesCompleted: number;
-    lastStreakActivity: Date | null;
-  };
 }
 
 export interface IRecentLocation {

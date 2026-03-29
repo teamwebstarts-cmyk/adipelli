@@ -30,7 +30,6 @@ import { router as demandRouter } from "./demand";
 import { router as issueRouter } from "./issue";
 
 import { router as searchRouter } from "./search"
-import { router as streakRouter } from "./streak"
 
 const router = express.Router({ mergeParams: true });
 
@@ -127,9 +126,6 @@ router.use("/upload", uploadRouter); // Use upload router
 
 router.use("/demand", demandRouter);
 router.use("/issues", issueRouter);
-
-// Protected streak management routes (Coffee Streak Reward)
-router.use("/streak", streakRouter);
 
 
 

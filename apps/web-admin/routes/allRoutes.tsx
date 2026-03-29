@@ -30,10 +30,6 @@ const CreateCoupon = lazy(() => import('../screens/coupon/CreateCoupon.tsx'));
 
 const UserManagement = lazy(() => import('../screens/userManagement/UserManagement.tsx'));
 
-const StreakAnalytics = lazy(() => import('../screens/streak/StreakAnalytics'));
-const PartnerStores = lazy(() => import('../screens/streak/PartnerStores'));
-const FlaggedReceipts = lazy(() => import('../screens/streak/FlaggedReceipts'));
-
 // Login for public routes
 const Login = lazy(() => import('../screens/LogIn/Login'));
 
@@ -67,11 +63,6 @@ export const privateRoutes: IRoute[] = [
     { path: 'coupon/list', element: <CouponList /> },
     { path: 'coupon/create', element: <CreateCoupon /> },
     { path: 'coupon/edit/:id', element: <CreateCoupon /> },
-
-    // Loyalty Program (Streak)
-    { path: 'streak/analytics', element: <StreakAnalytics /> },
-    { path: 'streak/partner-stores', element: <PartnerStores /> },
-    { path: 'streak/flagged', element: <FlaggedReceipts /> },
 
     // User Management
     { path: 'user/management', element: <UserManagement /> },

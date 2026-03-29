@@ -2,7 +2,7 @@
 export const COUPON_STATUSES = ["active", "inactive", "expired", "used"] as const;
 export type CouponStatus = typeof COUPON_STATUSES[number];
 
-export const COUPON_TYPES = ["percentage", "fixed", "free_shipping", "streak_reward"] as const;
+export const COUPON_TYPES = ["percentage", "fixed", "free_shipping"] as const;
 export type CouponType = typeof COUPON_TYPES[number];
 
 // ---- Interfaces ----
@@ -25,10 +25,6 @@ export interface ICoupon<_Id = string> {
   usedCount?: number; // Number of times coupon has been used
   status: CouponStatus; // Current status of the coupon
   createdBy: _Id; // Admin user who created the coupon
-  streakRewardConfig?: {
-    maxRedemptionValue: number | null;
-    partnerStoreOnly: boolean;
-  };
   createdAt?: Date;
   updatedAt?: Date;
 }

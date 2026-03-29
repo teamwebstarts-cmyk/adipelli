@@ -79,12 +79,6 @@ const UserSchema = new Schema(
     inventoryTourViewed: { type: Boolean, default: false },
     createdBy: { type: Schema.Types.ObjectId, ref: "User", index: true },
     tempPassword: { type: String, select: false }, // Temporary plain password for admin-created users
-    timezone: { type: String, default: "UTC" },
-    streakStats: {
-      currentStreak: { type: Number, default: 0 },
-      totalCyclesCompleted: { type: Number, default: 0 },
-      lastStreakActivity: { type: Date, default: null },
-    },
   },
   {
     timestamps: { createdAt: "createdAt", updatedAt: "updatedAt" },

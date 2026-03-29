@@ -23,8 +23,6 @@ import { gasStationPriceReport } from "./gasStationPriceReport";
 import { inventoryHistory } from "./inventoryHistory";
 import { issue } from "./issue";
 import { company } from "./company";
-import { streakRecord } from "./streakRecord";
-import { receiptScan } from "./receiptScan";
 
 export class Models {
   readonly organization;
@@ -51,8 +49,6 @@ export class Models {
   readonly inventoryHistory;
   readonly issue;
   readonly company;
-  readonly streakRecord;
-  readonly receiptScan;
 
   constructor(readonly connection: Connection) {
     this.organization = organization(this.connection);
@@ -79,8 +75,6 @@ export class Models {
     this.inventoryHistory = inventoryHistory(this.connection);
     this.issue = issue(this.connection);
     this.company = company(this.connection);
-    this.streakRecord = streakRecord(this.connection);
-    this.receiptScan = receiptScan(this.connection);
   }
 }
 

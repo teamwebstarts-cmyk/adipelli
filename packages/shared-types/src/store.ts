@@ -66,13 +66,6 @@ export interface IStore<_Id = string> {
   inventory?: {
     inventoryId?: _Id;
   };
-  isStreakPartner?: boolean;
-  streakConfig?: {
-    aliases: string[];
-    minPurchaseAmount: number;
-    enrolledAt: Date | null;
-    isActive: boolean;
-  };
   createdAt?: Date;
   updatedAt?: Date;
 }

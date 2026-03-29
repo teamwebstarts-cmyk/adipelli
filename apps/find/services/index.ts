@@ -54,4 +54,3 @@ export const favoriteService = new FavoriteService(favoriteMountPath); // <-- ne
 export const reviewService = new Review(reviewMountPath); // <-- newly added
 export const notificationService = new Notification(notificationMountPath);
 export const adCampaignService = new AdCampaign(adCampaignMountPath);
-export { streakService } from "./streak";

@@ -2,11 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { demandService, type IDemandAnalytics } from '../../services/demand';
 import { storeService } from '../../services/store';
-import { streakService, type OwnerActivity } from '../../services/streak';
-import { useSession } from '../../contexts/SessionContext';
 import { Button } from '../../components/common/Button';
-import { ShoppingCart, RefreshCw, Coffee, ChevronRight } from 'lucide-react';
-import { UserRole } from '@adipeli/shared-types/src/user';
+import { ShoppingCart, RefreshCw } from 'lucide-react';
 import {
     BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
     PieChart, Pie, Cell, Legend
@@ -24,10 +21,7 @@ const DemandAnalytics: React.FC = () => {
     const [selectedCity, setSelectedCity] = useState("");
     const [availableLocations, setAvailableLocations] = useState<{ pincode: string; city: string }[]>([]);
     const [isMobile, setIsMobile] = useState(false);
-    const [streakActivity, setStreakActivity] = useState<OwnerActivity | null>(null);
-    const { user } = useSession();
     const navigate = useNavigate();
-    const isOwner = user?.role === UserRole.OWNER || user?.role === UserRole.STORE_MANAGER;
 
     // Derived state for unique cities
     const uniqueCities = React.useMemo(() => {
@@ -38,9 +32,6 @@ const DemandAnalytics: React.FC = () => {
     useEffect(() => {
         loadData(true);
         fetchLocations();
-        if (isOwner) {
-            streakService.getOwnerActivity().then(setStreakActivity).catch(() => {});
-        }
         const checkMobile = () => setIsMobile(window.innerWidth < 768);
         checkMobile();
         window.addEventListener('resize', checkMobile);
@@ -154,37 +145,6 @@ const DemandAnalytics: React.FC = () => {
                     {refreshing ? 'Refreshing...' : 'Refresh'}
                 </Button>
             </div>
-
-            {/* Streak Banner (Owner only) */}
-            {isOwner && streakActivity && (streakActivity.stats.activeStreaks > 0 || streakActivity.stores.length > 0) && (
-                <div
-                    onClick={() => navigate('/streak/completions')}
-                    style={{
-                        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                        padding: '16px 20px', borderRadius: '12px', cursor: 'pointer',
-                        background: 'linear-gradient(135deg, #166534, #15803d)',
-                        color: '#fff', marginBottom: '20px',
-                    }}
-                >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                        <Coffee size={24} />
-                        <div>
-                            <div style={{ fontWeight: 600, fontSize: '15px' }}>
-                                Coffee Streak Program
-                            </div>
-                            <div style={{ fontSize: '13px', opacity: 0.85 }}>
-                                {streakActivity.stats.activeStreaks} active streak{streakActivity.stats.activeStreaks !== 1 ? 's' : ''}
-                                {' · '}
-                                {streakActivity.stats.completedRewards} reward{streakActivity.stats.completedRewards !== 1 ? 's' : ''} given
-                            </div>
-                        </div>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: 500 }}>
-                        View Completions
-                        <ChevronRight size={16} />
-                    </div>
-                </div>
-            )}
 
             {/* Summary Grid */}
             <div className={styles.summaryGrid}>

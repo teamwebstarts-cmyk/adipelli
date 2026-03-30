@@ -3,6 +3,7 @@ import {
   View,
   Text,
   TextInput,
+  Switch,
   TouchableOpacity,
   ScrollView,
   FlatList,
@@ -436,6 +437,7 @@ const InventoryManagement = () => {
   const [detailProductPrice, setDetailProductPrice] = useState('');
   const [detailDealPrice, setDetailDealPrice] = useState('');
   const [detailDealDescription, setDetailDealDescription] = useState('');
+  const [detailDealEnabled, setDetailDealEnabled] = useState(false);
   const [detailProductDescription, setDetailProductDescription] = useState('');
   const [detailStoreConfigLoading, setDetailStoreConfigLoading] = useState(false);
   const [detailStoreConfigSaving, setDetailStoreConfigSaving] = useState(false);
@@ -453,6 +455,12 @@ const InventoryManagement = () => {
 
   const canViewPendingQueue =
     user?.role === UserRole.OWNER || user?.role === UserRole.STORE_MANAGER;
+
+  const canViewStoreProductConfigs =
+    user?.role === UserRole.ADMIN || user?.role === UserRole.OWNER || user?.role === UserRole.STORE_MANAGER;
+
+  const [storeProductPriceByProductId, setStoreProductPriceByProductId] = useState<Record<string, number>>({});
+  const storeProductPriceFetchedRef = useRef<Set<string>>(new Set());
 
   // Use smooth loader to prevent flickering
   const inventoryQuery = useInventoryQuery(store?._id);
@@ -523,11 +531,15 @@ const InventoryManagement = () => {
         if (cancelled) return;
         if (doc != null && typeof doc === 'object' && 'storeId' in doc) {
           setDetailProductPrice(doc.productPrice != null ? String(doc.productPrice) : '');
-          setDetailDealPrice(doc.dealPrice != null ? String(doc.dealPrice) : '');
-          setDetailDealDescription(doc.dealDescription ?? '');
+          const enabled =
+            doc.dealPrice != null || (doc.dealDescription ?? '').trim().length > 0;
+          setDetailDealEnabled(enabled);
+          setDetailDealPrice(enabled && doc.dealPrice != null ? String(doc.dealPrice) : '');
+          setDetailDealDescription(enabled ? (doc.dealDescription ?? '') : '');
           setDetailProductDescription(doc.productDescription ?? '');
         } else {
           setDetailProductPrice('');
+          setDetailDealEnabled(false);
           setDetailDealPrice('');
           setDetailDealDescription('');
           setDetailProductDescription('');
@@ -536,6 +548,7 @@ const InventoryManagement = () => {
       .catch(() => {
         if (!cancelled) {
           setDetailProductPrice('');
+          setDetailDealEnabled(false);
           setDetailDealPrice('');
           setDetailDealDescription('');
           setDetailProductDescription('');
@@ -657,6 +670,8 @@ const InventoryManagement = () => {
                                  product.name === 'Unknown Product' ||
                                  (!product.brand && !product.name);
         
+        const configPrice = storeProductPriceByProductId[productId];
+
         return {
           id: `${inv._id}-${index}`,
           inventoryId: inv._id || '',
@@ -667,7 +682,9 @@ const InventoryManagement = () => {
           brand: product.brand || '', // Use empty string instead of 'Unknown' to prevent "Unknown Unknown"
           upc: product.upc || '',
           sizeOrVariant: product.sizeOrVariant || '',
-          price: product.price?.toString() || '0.00',
+          // Show price only when the store has configured it.
+          // When storeProductConfig has no productPrice, we keep it empty to avoid showing "$0".
+          price: configPrice != null ? String(configPrice) : '',
           stock: invProduct.quantity?.toString() || '0',
           barcode: product.barcode || '',
           image: '📦',
@@ -1563,7 +1580,64 @@ const InventoryManagement = () => {
     () => (searchQuery.trim() ? inventorySearchResult : inventoryItems),
     [searchQuery, inventorySearchResult, inventoryItems]
   );
-  const products = useMemo(() => inventoryToProducts(displayInventoryItems), [displayInventoryItems]);
+
+  // Load store-specific product prices for the currently visible inventory items (cards in list + grid).
+  useEffect(() => {
+    if (!store?._id) return;
+    if (!canViewStoreProductConfigs) return;
+
+    const visibleProductIds = new Set<string>();
+    (displayInventoryItems || []).forEach((inv: any) => {
+      (inv?.products || []).forEach((invProduct: any) => {
+        const pid =
+          typeof invProduct?.productId === 'string'
+            ? invProduct.productId
+            : invProduct?.productId?._id || invProduct?.productId;
+        if (pid) visibleProductIds.add(String(pid));
+      });
+    });
+
+    const idsToFetch = Array.from(visibleProductIds).filter((pid) => !storeProductPriceFetchedRef.current.has(pid));
+    if (idsToFetch.length === 0) return;
+
+    let cancelled = false;
+    Promise.all(
+      idsToFetch.map((pid) =>
+        storeProductConfigService
+          .get(store._id, pid)
+          .then((doc) => ({ pid, doc }))
+          .catch(() => ({ pid, doc: null }))
+      )
+    ).then((results) => {
+      if (cancelled) return;
+      setStoreProductPriceByProductId((prev) => {
+        const next = { ...prev };
+        results.forEach(({ pid, doc }) => {
+          if (doc && doc.productPrice != null) {
+            next[pid] = doc.productPrice;
+          }
+          // If doc exists but productPrice is null, we intentionally keep it unset
+          // so UI shows no price (instead of "$0").
+        });
+        return next;
+      });
+      idsToFetch.forEach((pid) => storeProductPriceFetchedRef.current.add(pid));
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [displayInventoryItems, store?._id, canViewStoreProductConfigs]);
+
+  // Reset per-store pricing cache when the store changes.
+  useEffect(() => {
+    setStoreProductPriceByProductId({});
+    storeProductPriceFetchedRef.current = new Set();
+  }, [store?._id]);
+  const products = useMemo(
+    () => inventoryToProducts(displayInventoryItems),
+    [displayInventoryItems, storeProductPriceByProductId]
+  );
 
   const [formData, setFormData] = useState({
     name: '',
@@ -2049,9 +2123,16 @@ const InventoryManagement = () => {
       return Number.isFinite(n) ? n : undefined;
     };
     const pp = parsePrice(detailProductPrice);
-    const dp = parsePrice(detailDealPrice);
-    if (pp === undefined || dp === undefined) {
-      feedback.error('Enter valid prices or leave them empty.');
+    const dp = detailDealEnabled ? parsePrice(detailDealPrice) : null;
+    const dealPriceToSave: number | null = detailDealEnabled ? (dp ?? null) : null;
+    const dealDescription = detailDealEnabled ? detailDealDescription.trim() : '';
+
+    if (pp === undefined) {
+      feedback.error('Enter a valid product price or leave it empty.');
+      return;
+    }
+    if (detailDealEnabled && dp === undefined) {
+      feedback.error('Enter a valid deal price or leave it empty.');
       return;
     }
     setDetailStoreConfigSaving(true);
@@ -2060,9 +2141,24 @@ const InventoryManagement = () => {
         storeId: store._id,
         productId: detailInventoryProductId,
         productPrice: pp,
-        dealPrice: dp,
-        dealDescription: detailDealDescription.trim(),
+        dealPrice: dealPriceToSave,
+        dealDescription,
         productDescription: detailProductDescription.trim(),
+      });
+      // Update UI instantly in list/grid by updating local price override cache.
+      setStoreProductPriceByProductId((prev) => {
+        const next = { ...prev };
+        if (pp == null) {
+          delete next[detailInventoryProductId];
+        } else {
+          next[detailInventoryProductId] = pp;
+        }
+        return next;
+      });
+      setSelectedProduct((prev: any) => {
+        if (!prev) return prev;
+        // `prev` is the selected card object used in the detail screen; keep its displayed price in sync.
+        return { ...prev, price: pp == null ? '' : String(pp) };
       });
       feedback.success('Stock and pricing saved');
     } catch (err: any) {
@@ -2076,6 +2172,7 @@ const InventoryManagement = () => {
     detailInventoryProductId,
     detailProductPrice,
     detailDealPrice,
+    detailDealEnabled,
     detailDealDescription,
     detailProductDescription,
     feedback,
@@ -2920,7 +3017,7 @@ const InventoryManagement = () => {
                     <Text style={styles.cardTitle} numberOfLines={2}>{formatProductName(product)}</Text>
                     <Text style={styles.cardCategory}>{product.category.replace(/_/g, ' ')}{product.sizeOrVariant ? ` • ${product.sizeOrVariant}` : ''}</Text>
                     <View style={styles.cardFooter}>
-                      {/* <Text style={styles.cardPrice}>${product.price}</Text> */}
+                      {product.price ? <Text style={styles.cardPrice}>${product.price}</Text> : null}
                       <Text style={styles.cardStock}>{product.stock} units</Text>
                     </View>
                   </View>
@@ -3004,6 +3101,9 @@ const InventoryManagement = () => {
                     <Text style={styles.listCardTitle}>{formatProductName(product)}</Text>
                     <Text style={styles.listCardSKU}>{product.category.replace(/_/g, ' ')}{product.sizeOrVariant ? ` • ${product.sizeOrVariant}` : ''}</Text>
                     {/* <Text style={styles.listCardPrice}>${product.price}</Text> */}
+                    {product.price ? (
+                      <Text style={styles.listCardPrice}>${product.price}</Text>
+                    ) : null}
                   </View>
                   
                   <View style={styles.listCardRight}>
@@ -4567,6 +4667,25 @@ const InventoryManagement = () => {
                     />
                   </View>
                   <View style={styles.formGroup}>
+                    <View style={styles.dealToggleRow}>
+                      <View style={styles.dealToggleTextBlock}>
+                        <Text style={styles.inputLabel}>Deal</Text>
+                        <Text style={styles.dealToggleHint}>Toggle to show/hide deal price + description</Text>
+                      </View>
+                      <Switch
+                        value={detailDealEnabled}
+                        onValueChange={(v) => {
+                          setDetailDealEnabled(v);
+                          if (!v) {
+                            setDetailDealPrice('');
+                            setDetailDealDescription('');
+                          }
+                        }}
+                        disabled={detailStoreConfigLoading || detailStoreConfigSaving}
+                      />
+                    </View>
+                  </View>
+                  <View style={styles.formGroup}>
                     <Text style={styles.inputLabel}>Deal price</Text>
                     <TextInput
                       value={detailDealPrice}
@@ -4574,8 +4693,8 @@ const InventoryManagement = () => {
                       placeholder="Optional promotional price"
                       placeholderTextColor="#9CA3AF"
                       keyboardType="decimal-pad"
-                      style={styles.formInput}
-                      editable={!detailStoreConfigLoading && !detailStoreConfigSaving}
+                      style={[styles.formInput, !detailDealEnabled && { opacity: 0.6 }]}
+                      editable={detailDealEnabled && !detailStoreConfigLoading && !detailStoreConfigSaving}
                     />
                   </View>
                   <View style={styles.formGroup}>
@@ -4585,11 +4704,11 @@ const InventoryManagement = () => {
                       onChangeText={setDetailDealDescription}
                       placeholder="Short deal text for customers"
                       placeholderTextColor="#9CA3AF"
-                      style={[styles.formInput, styles.textArea]}
+                      style={[styles.formInput, styles.textArea, !detailDealEnabled && { opacity: 0.6 }]}
                       multiline
                       numberOfLines={3}
                       textAlignVertical="top"
-                      editable={!detailStoreConfigLoading && !detailStoreConfigSaving}
+                      editable={detailDealEnabled && !detailStoreConfigLoading && !detailStoreConfigSaving}
                     />
                   </View>
                   <View style={styles.formGroup}>

@@ -5,7 +5,7 @@ import { Plus, Minus, ShoppingCart, Check, X, AlertCircle, ArrowLeft, Search, Pa
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {styles} from "./styles"
 import { LinearGradient } from 'expo-linear-gradient';
-import { cartService, inventoryService, purchaseService, productService } from '../../services';
+import { cartService, inventoryService, purchaseService, productService, storeProductConfigService } from '../../services';
 import { ICart, ICartItem, CartItemStatus } from '@adipeli/shared-types/src/cart';
 import { InventoryStatus } from '@adipeli/shared-types/src/inventory'; // Import Inventory types
 import { IPurchaseItem, PaymentType, PurchaseStatus } from '@adipeli/shared-types/src/purchase';
@@ -17,6 +17,7 @@ import { Skeleton } from '../../components/SkeletonLoader';
 import { cartEvents } from '../../utils/cartEvents';
 import { UPCScannerModal } from '../../components/UPCScannerModal';
 import { useSession } from '../../contexts/SessionContext';
+import { UserRole } from '@adipeli/shared-types/src/user';
 
 const STATUSBAR_HEIGHT = Platform.OS === 'ios' ? 44 : StatusBar.currentHeight || 0;
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -34,6 +35,8 @@ const formatProductName = (product: any): string => {
 const ProductCardGrid = memo(({ item, isInCart, onAddToCart }: { item: any; isInCart: boolean; onAddToCart: (item: any) => void }) => {
   const isOutOfStock = item.status === 'out_of_stock' || item.stock === 0;
   const isLowStock = item.stock && item.stock > 0 && item.stock <= 10;
+  const priceNumber = typeof item.price === 'number' ? item.price : parseFloat(String(item.price ?? 0));
+  const priceText = Number.isFinite(priceNumber) && priceNumber > 0 ? priceNumber.toFixed(2) : '';
   
   const handlePress = useCallback(() => {
     if (isOutOfStock) return;
@@ -86,6 +89,7 @@ const ProductCardGrid = memo(({ item, isInCart, onAddToCart }: { item: any; isIn
         {item.sizeOrVariant && (
           <Text style={styles.productVariant} numberOfLines={1}>{item.sizeOrVariant}</Text>
         )}
+        {priceText ? <Text style={styles.productPriceGrid}>${priceText}</Text> : null}
         {(isLowStock || item.stock) && !isOutOfStock && (
           <Text style={styles.productStock}>
             {item.stock ? `${item.stock} left` : 'In stock'}
@@ -99,7 +103,8 @@ const ProductCardGrid = memo(({ item, isInCart, onAddToCart }: { item: any; isIn
   return prevProps.item.productId === nextProps.item.productId &&
          prevProps.isInCart === nextProps.isInCart &&
          prevProps.item.status === nextProps.item.status &&
-         prevProps.item.stock === nextProps.item.stock;
+         prevProps.item.stock === nextProps.item.stock &&
+         prevProps.item.price === nextProps.item.price;
 });
 ProductCardGrid.displayName = 'ProductCardGrid';
 
@@ -124,6 +129,11 @@ const ProductCardList = memo(({ item, isInCart, onAddToCart }: { item: any; isIn
         {item.sku && ` • SKU: ${item.sku}`}
         {item.upc && ` • UPC: ${item.upc}`}
       </Text>
+      {(() => {
+        const pn = typeof item.price === 'number' ? item.price : parseFloat(String(item.price ?? 0));
+        if (!Number.isFinite(pn) || pn <= 0) return null;
+        return <Text style={styles.productPriceList}>${pn.toFixed(2)}</Text>;
+      })()}
     </View>
     <TouchableOpacity 
       style={[styles.addToCartBtnList, item.status === 'out_of_stock' && styles.addToCartBtnDisabled]}
@@ -138,7 +148,8 @@ const ProductCardList = memo(({ item, isInCart, onAddToCart }: { item: any; isIn
   // Custom comparison function for better memoization
   return prevProps.item.productId === nextProps.item.productId &&
          prevProps.isInCart === nextProps.isInCart &&
-         prevProps.item.status === nextProps.item.status;
+         prevProps.item.status === nextProps.item.status &&
+         prevProps.item.price === nextProps.item.price;
 });
 ProductCardList.displayName = 'ProductCardList';
 
@@ -231,7 +242,7 @@ const SelfCartSystem = () => {
     setIsSearching(true);
     // Backend search: regex on name, brand, upc, sku, skuOrUPC, category (works for UPC/SKU/name)
     productService
-      .find({ search: q, limit: 300 })
+      .find({ search: q, limit: 300, ...(canViewStoreProductConfigs ? { includeUnverified: true } : {}) })
       .then((products: any[]) => {
         if (searchQueryRef.current !== q) return;
         const results = products || [];
@@ -318,6 +329,18 @@ const SelfCartSystem = () => {
   const scrollThrottleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastScrollYRef = useRef(0);
 
+  // Store-specific pricing (productPrice, dealPrice...) is stored in StoreProductConfig.
+  // Only owners/managers/admins are allowed to read those configs in the backend.
+  const canViewStoreProductConfigs =
+    user?.role === UserRole.ADMIN ||
+    user?.role === UserRole.OWNER ||
+    user?.role === UserRole.STORE_MANAGER;
+
+  const storeProductConfigPriceFetchedRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    storeProductConfigPriceFetchedRef.current = new Set();
+  }, [store?._id]);
+
   // Calculate total cart items count (memoized to prevent recalculation)
   const totalCartItems = useMemo(() => {
     return cartItems.reduce((sum, item) => sum + (item.quantity || 0), 0);
@@ -347,6 +370,13 @@ const SelfCartSystem = () => {
     }, [totalCartItems, navigation])
   );
 
+  // Refresh store-specific pricing when returning to Self Cart.
+  useFocusEffect(
+    useCallback(() => {
+      storeProductConfigPriceFetchedRef.current = new Set();
+    }, [])
+  );
+
  
   // Fetch products count
   const fetchProductsCount = useCallback(async () => {
@@ -357,7 +387,7 @@ const SelfCartSystem = () => {
     
     isFetchingCountRef.current = true;
     try {
-      const countResult = await productService.count({});
+      const countResult = await productService.count(canViewStoreProductConfigs ? { includeUnverified: true } : {});
       if (countResult && typeof countResult.count === 'number') {
         setTotalProductsCount(countResult.count);
         console.log('[Cart] Total products count:', countResult.count);
@@ -370,6 +400,121 @@ const SelfCartSystem = () => {
       isFetchingCountRef.current = false;
     }
   }, []);
+
+  // Override catalog pricing using storeProductConfigs for the current store.
+  // If storeProductConfig.productPrice is not set, we fall back to Product.price.
+  useEffect(() => {
+    if (!store?._id) return;
+    if (!canViewStoreProductConfigs) return;
+    if (!allProducts || allProducts.length === 0) return;
+
+    const productIds = Array.from(
+      new Set(
+        allProducts
+          .map((p: any) => (p?.productId ? String(p.productId) : p?.id ? String(p.id) : null))
+          .filter(Boolean) as string[]
+      )
+    );
+
+    const idsToFetch = productIds.filter((pid) => !storeProductConfigPriceFetchedRef.current.has(pid));
+    if (idsToFetch.length === 0) return;
+
+    let cancelled = false;
+    Promise.all(
+      idsToFetch.map((pid) =>
+        storeProductConfigService
+          .get(store._id, pid)
+          .then((doc) => ({ pid, doc }))
+          .catch(() => ({ pid, doc: null }))
+      )
+    )
+      .then((results) => {
+        if (cancelled) return;
+        const priceById: Record<string, number> = {};
+        results.forEach(({ pid, doc }) => {
+          if (doc && doc.productPrice != null) priceById[pid] = doc.productPrice;
+        });
+
+        if (Object.keys(priceById).length > 0) {
+          setAllProducts((prev) =>
+            prev.map((p: any) => {
+              const pid = p?.productId ? String(p.productId) : p?.id ? String(p.id) : '';
+              if (pid && priceById[pid] != null) {
+                return { ...p, price: priceById[pid] };
+              }
+              return p;
+            })
+          );
+        }
+
+        idsToFetch.forEach((pid) => storeProductConfigPriceFetchedRef.current.add(pid));
+      })
+      .catch(() => {
+        idsToFetch.forEach((pid) => storeProductConfigPriceFetchedRef.current.add(pid));
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [allProducts, canViewStoreProductConfigs, store?._id]);
+
+  // When using backend search results, apply store-specific pricing there too.
+  useEffect(() => {
+    if (!store?._id) return;
+    if (!canViewStoreProductConfigs) return;
+    if (searchResults === null || !searchResults || searchResults.length === 0) return;
+
+    const productIds = Array.from(
+      new Set(
+        searchResults
+          .map((p: any) => (p?.productId ? String(p.productId) : p?.id ? String(p.id) : null))
+          .filter(Boolean) as string[]
+      )
+    );
+
+    const idsToFetch = productIds.filter((pid) => !storeProductConfigPriceFetchedRef.current.has(pid));
+    if (idsToFetch.length === 0) return;
+
+    let cancelled = false;
+    Promise.all(
+      idsToFetch.map((pid) =>
+        storeProductConfigService
+          .get(store._id, pid)
+          .then((doc) => ({ pid, doc }))
+          .catch(() => ({ pid, doc: null }))
+      )
+    )
+      .then((results) => {
+        if (cancelled) return;
+        const priceById: Record<string, number> = {};
+        results.forEach(({ pid, doc }) => {
+          if (doc && doc.productPrice != null) priceById[pid] = doc.productPrice;
+        });
+
+        if (Object.keys(priceById).length > 0) {
+          setSearchResults((prev) =>
+            prev
+              ? prev.map((p: any) => {
+                  const pid = p?.productId ? String(p.productId) : p?.id ? String(p.id) : '';
+                  if (pid && priceById[pid] != null) {
+                    return { ...p, price: priceById[pid] };
+                  }
+                  return p;
+                })
+              : prev
+          );
+        }
+
+        idsToFetch.forEach((pid) => storeProductConfigPriceFetchedRef.current.add(pid));
+      })
+      .catch(() => {
+        idsToFetch.forEach((pid) => storeProductConfigPriceFetchedRef.current.add(pid));
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [searchResults, canViewStoreProductConfigs, store?._id]);
 
   // Fetch products in batches. silentBackground = true: no loading spinner (for prefetch/background refresh)
   const fetchAllProducts = useCallback(async (isRefresh: boolean = false, loadMore: boolean = false, silentBackground: boolean = false) => {
@@ -402,7 +547,7 @@ const SelfCartSystem = () => {
         : 0;
       
       console.log('[Cart] Fetching products...', { limit, skip, loadMore, refCount: loadedProductsCountRef.current, stateLength: allProducts.length });
-      const products = await productService.find({ limit, skip });
+      const products = await productService.find({ limit, skip, ...(canViewStoreProductConfigs ? { includeUnverified: true } : {}) });
       
       if (!products || products.length === 0) {
         console.log('[Cart] No products found', { loadMore, isRefresh });
@@ -545,7 +690,7 @@ const SelfCartSystem = () => {
       isFetchingProductsRef.current = false;
       isLoadingMoreRef.current = false;
     }
-  }, [allProducts.length]);
+  }, [allProducts.length, canViewStoreProductConfigs]);
 
   // Memoize cart item IDs set for O(1) lookup instead of O(n) .some() calls
   const cartItemIds = useMemo(() => {

@@ -88,6 +88,10 @@
     "./src/storeProductConfig": {
       "types": "./dist/storeProductConfig.d.ts",
       "default": "./dist/storeProductConfig.js"
+    },
+    "./src/storeProductConfig": {
+      "types": "./dist/storeProductConfig.d.ts",
+      "default": "./dist/storeProductConfig.js"
     }
   },
   "scripts": {

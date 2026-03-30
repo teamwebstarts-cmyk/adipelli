@@ -585,6 +585,13 @@ export const styles = StyleSheet.create({
     letterSpacing: -0.3,
     marginTop: 2,
   },
+  productPriceGrid: {
+    fontSize: isSmallScreen ? 13 : 14,
+    fontWeight: '700',
+    color: '#15803d',
+    letterSpacing: -0.3,
+    marginTop: 6,
+  },
   addToCartBtnList: {
     width: isSmallScreen ? 40 : 44,
     height: isSmallScreen ? 40 : 44,

@@ -1737,6 +1737,21 @@ export const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: '#F3F4F6',
   },
+  dealToggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  dealToggleTextBlock: {
+    flex: 1,
+    paddingRight: 10,
+  },
+  dealToggleHint: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginTop: 2,
+  },
   detailStockManagementSaveButton: {
     marginTop: 14,
     flexDirection: 'row',

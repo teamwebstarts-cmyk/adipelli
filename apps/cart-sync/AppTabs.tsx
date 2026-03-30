@@ -26,7 +26,7 @@ export default function AppTabs() {
   useEffect(() => {
     if (isLoading || !user?._id || !store?._id || hasPrefetchedRef.current) return;
     hasPrefetchedRef.current = true;
-    runPrefetch(store._id, user._id);
+    runPrefetch(store._id, user._id, user.role);
   }, [isLoading, user?._id, store?._id]);
 
   // Get the screen param from parent navigator (currently unused to avoid nested navigation loops)

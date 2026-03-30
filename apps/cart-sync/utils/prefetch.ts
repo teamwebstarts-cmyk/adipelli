@@ -7,6 +7,7 @@ import { prefetchCache } from './prefetchCache';
 import { queryClient } from '../lib/queryClient';
 import { inventoryQueryKeys } from '../hooks/useInventoryQuery';
 import { cartQueryKeys } from '../hooks/useCartQuery';
+import { UserRole } from '@adipeli/shared-types/src/user';
 
 function mapCartItems(cart: any): { mappedItems: any[]; cartId: string | null } {
   if (!cart || !cart.items || !Array.isArray(cart.items)) {
@@ -70,12 +71,18 @@ function mapProducts(products: any[]): any[] {
  * Run prefetch for Cart and Inventory in background. Call when user + store are available (e.g. from AppTabs).
  * Does not throw; failures are logged only.
  */
-export async function runPrefetch(storeId: string, userId: string): Promise<void> {
+export async function runPrefetch(storeId: string, userId: string, userRole?: string): Promise<void> {
   try {
+    const catalogIncludeUnverified =
+      userRole === UserRole.ADMIN ||
+      userRole === UserRole.OWNER ||
+      userRole === UserRole.STORE_MANAGER;
+    const catalogParams = catalogIncludeUnverified ? { includeUnverified: true as const } : {};
+
     const [cartRes, productsRes, countRes, inventoryRes] = await Promise.all([
       cartService.getByStoreAndOwner(storeId, userId).catch(() => undefined),
-      productService.find({ limit: 200, skip: 0 }).catch(() => []),
-      productService.count?.({}).catch(() => ({ count: 0 })),
+      productService.find({ limit: 200, skip: 0, ...catalogParams }).catch(() => []),
+      productService.count?.({ ...catalogParams }).catch(() => ({ count: 0 })),
       inventoryService.getByStore(storeId, { limit: 30, skip: 0 }).catch(() => undefined),
     ]);
 

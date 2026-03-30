@@ -49,6 +49,72 @@ function isAiFailure(aiResult: AIReceiptResult) {
   );
 }
 
+function isDuplicateKeyError(error: any) {
+  return error?.code === 11000;
+}
+
+function buildRestoreUpdate(previous: any) {
+  const update: any = {
+    $set: {
+      currentStreak: previous.currentStreak || 0,
+      longestStreak: previous.longestStreak || 0,
+      totalCompletedCycles: previous.totalCompletedCycles || 0,
+      status: previous.status || "active",
+      ...(previous.lastScanDate != null ? { lastScanDate: previous.lastScanDate } : {}),
+      ...(previous.streakStartDate != null ? { streakStartDate: previous.streakStartDate } : {}),
+      ...(previous.rewardIssuedAt != null ? { rewardIssuedAt: previous.rewardIssuedAt } : {}),
+    },
+  };
+
+  const unset: Record<string, 1> = {
+    ...(previous.lastScanDate == null ? { lastScanDate: 1 } : {}),
+    ...(previous.streakStartDate == null ? { streakStartDate: 1 } : {}),
+    ...(previous.rewardIssuedAt == null ? { rewardIssuedAt: 1 } : {}),
+  };
+
+  if (Object.keys(unset).length > 0) {
+    update.$unset = unset;
+  }
+
+  return update;
+}
+
+async function restoreStreakRecord(models: Models, previous: any) {
+  await models.streakRecord.findByIdAndUpdate(
+    previous._id,
+    buildRestoreUpdate(previous),
+    { new: false }
+  );
+}
+
+async function findOrCreateStreakRecord(
+  models: Models,
+  userId: Types.ObjectId,
+  storeId: Types.ObjectId
+) {
+  const existing = await models.streakRecord.findOne({ userId, storeId });
+  if (existing) {
+    return existing;
+  }
+
+  try {
+    return await models.streakRecord.create({
+      userId,
+      storeId,
+      currentStreak: 0,
+      longestStreak: 0,
+      totalCompletedCycles: 0,
+      status: "active",
+    });
+  } catch (error) {
+    if (!isDuplicateKeyError(error)) {
+      throw error;
+    }
+
+    return models.streakRecord.findOne({ userId, storeId });
+  }
+}
+
 export function getTodayInTimezone(timezone?: string) {
   try {
     const now = new Date();
@@ -108,7 +174,9 @@ async function saveRejectedScan(
     | "DUPLICATE_RECEIPT"
     | "ALREADY_SCANNED_TODAY"
     | "STORE_NOT_PARTNER"
+    | "STORE_MISMATCH"
     | "DATE_MISMATCH"
+    | "DATE_NOT_FOUND"
     | "COFFEE_NOT_FOUND"
     | "LOW_IMAGE_QUALITY"
     | "AI_FAILED",
@@ -223,7 +291,65 @@ export async function processReceiptScan(
     };
   }
 
-  if (aiResult.receiptDate && aiResult.receiptDate !== today) {
+  // Priority 1: Check if receipt is readable (date must be present)
+  if (!aiResult.receiptDate) {
+    await saveRejectedScan(
+      models,
+      userId,
+      storeId,
+      imageUrl,
+      aiResult,
+      "DATE_NOT_FOUND",
+      today
+    );
+    return {
+      success: false,
+      message: "We couldn't find the date on this receipt. Make sure the full receipt including the date is visible in the photo.",
+      rejectionReason: "DATE_NOT_FOUND",
+    };
+  }
+
+  // Priority 2: Check confidence threshold
+  if (aiResult.confidence < AI_CONFIDENCE_THRESHOLD) {
+    await saveRejectedScan(
+      models,
+      userId,
+      storeId,
+      imageUrl,
+      aiResult,
+      "LOW_IMAGE_QUALITY",
+      today
+    );
+    return {
+      success: false,
+      message: "We couldn't verify this receipt clearly enough. Please retake the photo in better lighting.",
+      rejectionReason: "LOW_IMAGE_QUALITY",
+    };
+  }
+
+  // Priority 3: Check store name match (most important user-actionable error)
+  const aliases = Array.isArray(store.streakConfig?.aliases)
+    ? store.streakConfig.aliases
+    : [];
+  if (!aiResult.storeName || !matchStoreName(aiResult.storeName, store.name, aliases)) {
+    await saveRejectedScan(
+      models,
+      userId,
+      storeId,
+      imageUrl,
+      aiResult,
+      "STORE_MISMATCH",
+      today
+    );
+    return {
+      success: false,
+      message: `This receipt is from "${aiResult.storeName || "an unknown store"}", not ${store.name}.`,
+      rejectionReason: "STORE_MISMATCH",
+    };
+  }
+
+  // Priority 4: Check date match
+  if (aiResult.receiptDate !== today) {
     await saveRejectedScan(
       models,
       userId,
@@ -235,31 +361,12 @@ export async function processReceiptScan(
     );
     return {
       success: false,
-      message: "Only receipts from today count toward your streak.",
+      message: `This receipt is from ${aiResult.receiptDate}, but only today's receipts (${today}) count toward your streak.`,
       rejectionReason: "DATE_MISMATCH",
     };
   }
 
-  const aliases = Array.isArray(store.streakConfig?.aliases)
-    ? store.streakConfig.aliases
-    : [];
-  if (!aiResult.storeName || !matchStoreName(aiResult.storeName, store.name, aliases)) {
-    await saveRejectedScan(
-      models,
-      userId,
-      storeId,
-      imageUrl,
-      aiResult,
-      "STORE_NOT_PARTNER",
-      today
-    );
-    return {
-      success: false,
-      message: "We couldn't verify that this receipt belongs to the selected store.",
-      rejectionReason: "STORE_NOT_PARTNER",
-    };
-  }
-
+  // Priority 5: Check for coffee item
   if (!aiResult.coffeeDetected) {
     await saveRejectedScan(
       models,
@@ -282,6 +389,8 @@ export async function processReceiptScan(
     const duplicateTxn = await models.receiptScan.findOne({
       normalizedTxnId,
       storeId: normalizedStoreId,
+      receiptDate: aiResult.receiptDate,
+      validationStatus: "valid",
     });
     if (duplicateTxn) {
       await saveRejectedScan(
@@ -301,16 +410,15 @@ export async function processReceiptScan(
     }
   }
 
-  let record = streakRecord;
+  const record =
+    streakRecord ||
+    (await findOrCreateStreakRecord(models, normalizedUserId, normalizedStoreId));
+
   if (!record) {
-    record = await models.streakRecord.create({
-      userId: normalizedUserId,
-      storeId: normalizedStoreId,
-      currentStreak: 0,
-      longestStreak: 0,
-      totalCompletedCycles: 0,
-      status: "active",
-    });
+    throw new Exception(
+      "Unable to initialize a streak record for this store",
+      Exception.Type.InternalError
+    );
   }
 
   let newStreak = 1;
@@ -344,30 +452,65 @@ export async function processReceiptScan(
   };
 
   const updatedRecord = await models.streakRecord.findOneAndUpdate(
-    { _id: record._id },
+    {
+      _id: record._id,
+      status: record.status,
+      currentStreak: record.currentStreak || 0,
+      totalCompletedCycles: record.totalCompletedCycles || 0,
+      lastScanDate: record.lastScanDate ?? null,
+    },
     { $set: updatePayload },
     { new: true }
   );
 
-  await models.receiptScan.create({
-    userId: normalizedUserId,
-    storeId: normalizedStoreId,
-    streakRecordId: updatedRecord._id,
-    imageUrl,
-    merchantName: aiResult.storeName,
-    receiptDate: aiResult.receiptDate || today,
-    receiptTime: aiResult.receiptTime,
-    items: aiResult.items,
-    totalAmount: aiResult.totalAmount,
-    coffeeDetected: aiResult.coffeeDetected,
-    transactionId: aiResult.transactionId,
-    normalizedTxnId,
-    aiConfidenceScore: aiResult.confidence,
-    txnIdConfidence: getTxnConfidence(aiResult.transactionId, aiResult.confidence),
-    validationStatus: "valid",
-    flaggedForReview: aiResult.confidence < AI_CONFIDENCE_THRESHOLD,
-    dayNumber: newStreak,
-  });
+  if (!updatedRecord) {
+    return {
+      success: false,
+      message: "Today's receipt was already processed for this store.",
+      rejectionReason: "ALREADY_SCANNED_TODAY",
+    };
+  }
+
+  try {
+    await models.receiptScan.create({
+      userId: normalizedUserId,
+      storeId: normalizedStoreId,
+      streakRecordId: updatedRecord._id,
+      imageUrl,
+      merchantName: aiResult.storeName,
+      receiptDate: aiResult.receiptDate || today,
+      receiptTime: aiResult.receiptTime,
+      items: aiResult.items,
+      totalAmount: aiResult.totalAmount,
+      coffeeDetected: aiResult.coffeeDetected,
+      transactionId: aiResult.transactionId,
+      normalizedTxnId,
+      aiConfidenceScore: aiResult.confidence,
+      txnIdConfidence: getTxnConfidence(aiResult.transactionId, aiResult.confidence),
+      validationStatus: "valid",
+      flaggedForReview: false,
+      dayNumber: newStreak,
+    });
+  } catch (error: any) {
+    await restoreStreakRecord(models, record);
+
+    if (isDuplicateKeyError(error)) {
+      const duplicateReason = error?.keyPattern?.normalizedTxnId
+        ? "DUPLICATE_RECEIPT"
+        : "ALREADY_SCANNED_TODAY";
+      return {
+        success: false,
+        message:
+          duplicateReason === "DUPLICATE_RECEIPT"
+            ? "That receipt has already been used for Coffee Streak."
+            : "You already scanned a valid receipt for this store today.",
+        rejectionReason: duplicateReason,
+      };
+    }
+
+    logger.error("[StreakService] Failed to create valid receipt scan", error);
+    throw error;
+  }
 
   if (streakCompleted) {
     const customer = await models.user.findById(normalizedUserId).select("name").lean();
@@ -395,8 +538,12 @@ export async function processReceiptScan(
 export async function confirmReward(
   models: Models,
   streakRecordId: string,
-  actorUserId: string
+  actorUser: any
 ) {
+  if (!actorUser?._id) {
+    throw new Exception("Authentication required", Exception.Type.AuthFailed);
+  }
+
   const streakRecord = await models.streakRecord.findById(streakRecordId);
   if (!streakRecord) {
     throw new Exception("Streak record not found", Exception.Type.NotFound);
@@ -414,7 +561,9 @@ export async function confirmReward(
     throw new Exception("Store not found", Exception.Type.NotFound);
   }
 
+  const actorUserId = actorUser._id.toString();
   const isAuthorized =
+    actorUser.role === UserRole.ADMIN ||
     isObjectIdEqual(store.ownerId, actorUserId) ||
     (Array.isArray(store.storeManagers) &&
       store.storeManagers.some((managerId: any) =>

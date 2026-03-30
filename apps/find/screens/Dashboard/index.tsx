@@ -261,6 +261,20 @@ const StationCard = memo(({ station, navigation, onRefreshStations }: { station:
         activeOpacity={0.93}
         onPress={() => navigation.navigate("station-profile", { stationId: station.id })}
       >
+        {/* Diagonal offer ribbon – top-right corner for streak partners */}
+        {(station as any).isStreakPartner ? (
+          <View style={styles.offerRibbonWrap} pointerEvents="none">
+            <LinearGradient
+              colors={["#F97316", "#EA580C"]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.offerRibbon}
+            >
+              <Text style={styles.offerRibbonText}>☕ Free Coffee</Text>
+            </LinearGradient>
+          </View>
+        ) : null}
+
         {/* Card Header: Icon | Info | Navigate CTA */}
         <View style={styles.cardHeader}>
           {/* Store logo / icon with live status dot */}
@@ -304,24 +318,6 @@ const StationCard = memo(({ station, navigation, onRefreshStations }: { station:
                         <Text style={styles.categoryTextMore}>+{remainingCount}</Text>
                       </View>
                     )}
-                    {(station as any).isStreakPartner ? (
-                      <View
-                        style={[
-                          styles.categoryBadge,
-                          {
-                            backgroundColor: "#ECFDF5",
-                            borderColor: "#A7F3D0",
-                            flexDirection: "row",
-                            alignItems: "center",
-                          },
-                        ]}
-                      >
-                        <Coffee size={12} color="#166534" strokeWidth={2.4} />
-                        <Text style={[styles.categoryText, { color: "#166534", marginLeft: 4 }]}>
-                          Coffee Streak
-                        </Text>
-                      </View>
-                    ) : null}
                   </>
                 );
               })()}
@@ -835,6 +831,7 @@ export default function CustomerHomeScreen() {
               gasStationPriceUnit: raw.gasStationPriceUnit === "GALLON" ? "GALLON" : "LTR",
               effectiveGasStationPrice: raw.effectiveGasStationPrice,
               effectiveGasStationPrices: effectivePrices,
+              isStreakPartner: !!raw.isStreakPartner,
             };
           });
           setStations(mapped);
@@ -1597,6 +1594,7 @@ export default function CustomerHomeScreen() {
                     gasStationPrice: (s as any).effectiveGasStationPrice ?? (s as any).gasStationPrice,
                     gasStationPriceUnit: (s as any).gasStationPriceUnit === "GALLON" ? "GALLON" : "LTR",
                     effectiveGasStationPrices: (s as any).effectiveGasStationPrices,
+                    isStreakPartner: !!(s as any).isStreakPartner,
                   }));
                   setStations(mapped);
                 } catch (err) {

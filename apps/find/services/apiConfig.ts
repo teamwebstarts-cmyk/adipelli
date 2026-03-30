@@ -4,6 +4,7 @@
  */
 import axios, { AxiosInstance, AxiosError, AxiosResponse } from "axios";
 import { Platform } from "react-native";
+import Constants from "expo-constants";
 
 export const AUTHINFO_KEY = "authInfo";
 
@@ -43,20 +44,58 @@ function getNetworkErrorMessage(error: AxiosError): string {
   return "Please check your internet connection and try again.";
 }
 
-const getApiBaseUrl = (): string => {
-  if (typeof process !== "undefined" && process.env?.EXPO_PUBLIC_API_BASE_URL) {
-    return process.env.EXPO_PUBLIC_API_BASE_URL;
+const PROD_API_BASE_URL = "https://api.adipelli.com/api/v1/";
+const LOCAL_API_PORT = "8000";
+
+function normalizeApiBaseUrl(value: string) {
+  const trimmed = value.trim().replace(/\/+$/, "");
+  if (!trimmed) return PROD_API_BASE_URL;
+  if (/\/api\/v1$/i.test(trimmed)) {
+    return `${trimmed}/`;
   }
-  if (__DEV__) {
-    if (Platform.OS === "android") {
-      return "https://api.adipelli.com/api/v1/";
-    } else if (Platform.OS === "ios") {
-      return "https://api.adipelli.com/api/v1/";
-    } else {
-      return "https://api.adipelli.com/api/v1/";
+  return `${trimmed}/api/v1/`;
+}
+
+function getExpoHost() {
+  const candidates = [
+    (Constants.expoConfig as any)?.hostUri,
+    (Constants.expoConfig as any)?.extra?.expoGo?.debuggerHost,
+    (Constants as any)?.manifest2?.extra?.expoClient?.hostUri,
+    (Constants as any)?.manifest?.debuggerHost,
+    (Constants as any)?.manifest?.hostUri,
+  ];
+
+  for (const candidate of candidates) {
+    if (typeof candidate !== "string" || !candidate.trim()) continue;
+    const withoutProtocol = candidate.replace(/^[a-z]+:\/\//i, "");
+    const host = withoutProtocol.split("/")[0].split(":")[0];
+    if (host && host !== "localhost" && host !== "127.0.0.1") {
+      return host;
     }
   }
-  return "https://api.adipelli.com/api/v1/";
+
+  return null;
+}
+
+const getApiBaseUrl = (): string => {
+  if (typeof process !== "undefined" && process.env?.EXPO_PUBLIC_API_BASE_URL) {
+    return normalizeApiBaseUrl(process.env.EXPO_PUBLIC_API_BASE_URL);
+  }
+
+  if (__DEV__) {
+    const expoHost = getExpoHost();
+    if (expoHost) {
+      return `http://${expoHost}:${LOCAL_API_PORT}/api/v1/`;
+    }
+
+    if (Platform.OS === "android") {
+      return `http://10.0.2.2:${LOCAL_API_PORT}/api/v1/`;
+    }
+
+    return `http://localhost:${LOCAL_API_PORT}/api/v1/`;
+  }
+
+  return PROD_API_BASE_URL;
 };
 
 export const apiBaseUrl = getApiBaseUrl();

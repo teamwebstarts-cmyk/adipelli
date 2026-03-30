@@ -62,3 +62,5 @@ export class StreakService {
     return res?.data ?? res;
   }
 }
+
+export const streakService = new StreakService("streak");

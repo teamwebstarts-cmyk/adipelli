@@ -17,6 +17,7 @@ import { LocationService } from "./location"; // <-- newly added
 import { FavoriteService } from "./favorite"; // <-- newly added
 import { Review } from "./review"; // <-- newly added
 import { StreakService } from "./streak";
+export type { StreakHistoryItem, StreakStatusResponse, ScanReceiptResponse } from "./streak";
 
 export * from "./utils";
 export { session } from "./sessionManager";

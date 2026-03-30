@@ -1,7 +1,34 @@
 #!/usr/bin/env node
 
-import fs from 'node:fs';
-import path from 'node:path';
+const fs = require('node:fs');
+const path = require('node:path');
+
+function loadEnvFile(filePath) {
+    if (!fs.existsSync(filePath)) {
+        return;
+    }
+
+    const contents = fs.readFileSync(filePath, 'utf8');
+    for (const line of contents.split(/\r?\n/)) {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith('#')) {
+            continue;
+        }
+
+        const equalsIndex = trimmed.indexOf('=');
+        if (equalsIndex === -1) {
+            continue;
+        }
+
+        const key = trimmed.slice(0, equalsIndex).trim();
+        const value = trimmed.slice(equalsIndex + 1).trim().replace(/^"|"$/g, '');
+        if (key && !process.env[key]) {
+            process.env[key] = value;
+        }
+    }
+}
+
+loadEnvFile(path.resolve(process.cwd(), 'packages/config/.env'));
 
 function getArg(name, fallback = null) {
     const index = process.argv.indexOf(`--${name}`);
@@ -68,12 +95,38 @@ function normalizeRawJsonOutput(content) {
     return rewritten.join('\n');
 }
 
+function normalizeModelName(model) {
+    return model.trim().replace(/^models\//, '');
+}
+
+function parseDataUrl(dataUrl) {
+    const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/s);
+    if (!match) {
+        return {
+            mimeType: 'image/jpeg',
+            data: dataUrl,
+        };
+    }
+
+    return {
+        mimeType: match[1] || 'image/jpeg',
+        data: match[2] || '',
+    };
+}
+
+function extractGeminiText(payload) {
+    const parts = payload?.candidates?.[0]?.content?.parts;
+    if (Array.isArray(parts)) {
+        return parts.map((part) => (typeof part?.text === 'string' ? part.text : '')).join('');
+    }
+
+    return payload?.text || '';
+}
+
 async function main() {
     const imagePath = getArg('image');
-    const model = getArg('model', process.env.OPENROUTER_MODEL || 'nvidia/nemotron-nano-12b-v2-vl');
-    const apiKey = process.env.OPENROUTER_API_KEY;
-    const siteUrl = process.env.OPENROUTER_SITE_URL || 'http://localhost';
-    const appName = process.env.OPENROUTER_APP_NAME || 'adipelli-receipt-comparison';
+    const model = getArg('model', process.env.GEMINI_MODEL || 'gemini-2.5-flash');
+    const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_STUDIO_API_KEY;
 
     if (!imagePath) {
         console.error('Usage: node ai-receipt-extract.js --image path/to/receipt.jpg');
@@ -81,47 +134,50 @@ async function main() {
     }
 
     if (!apiKey) {
-        console.error('Missing OPENROUTER_API_KEY environment variable.');
+        console.error('Missing GEMINI_API_KEY environment variable.');
         process.exit(1);
     }
 
     const imageUrl = fileToDataUrl(imagePath);
+    const { mimeType, data } = parseDataUrl(imageUrl);
 
-    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(normalizeModelName(model))}:generateContent?key=${apiKey}`, {
         method: 'POST',
         headers: {
-            Authorization: `Bearer ${apiKey}`,
-            'HTTP-Referer': siteUrl,
-            'X-OpenRouter-Title': appName,
             'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-            model,
-            messages: [
-                {
-                    role: 'system',
-                    content: 'You are a receipt analysis engine for Coffee Streak validation. Read the receipt image carefully and return ONLY valid JSON. Try hard to extract every visible field and do not miss details, but keep the JSON concise enough to complete in one response. Required keys: storeName, merchantAddress, transactionId, transactionIdLabel, receiptDate, receiptTime, subtotal, tax, totalAmount, paymentMethod, items, loyaltyProgram, coffeeDetected, confidence, evidence, missingFields, alternateCandidates, notes. items must be an array of objects with name, quantity, and price when possible. alternateCandidates must be an array of at most 3 objects with label, value, and reason. evidence must be an array of at most 5 short strings explaining which visible text supported each key field. If a field is uncertain, set it to null and explain why in notes or missingFields. Do not invent values. For transactionId selection, use this priority: 1) a clearly labeled receipt/bill/transaction number near the top header, 2) a clearly labeled transaction/bill/receipt number anywhere before the item list, 3) the strongest receipt identifier that is not a card, loyalty, auth, trace, store, or tax number. Do not use invoice, trace, auth, card, loyalty, or store reference numbers as transactionId unless they are the only clearly labeled receipt identifier. If multiple possible IDs exist, pick the best candidate for transactionId and put the others in alternateCandidates. Do not wrap the JSON in markdown.',
-                },
+            systemInstruction: {
+                parts: [
+                    {
+                        text: 'You are a receipt analysis engine for Coffee Streak validation. Return ONLY valid JSON and do not invent values.',
+                    },
+                ],
+            },
+            contents: [
                 {
                     role: 'user',
-                    content: [
-                        { type: 'text', text: 'Read this receipt image and return a detailed, strict JSON object for receipt validation. Check the top header first, then the body, then the footer. Prioritize the top receipt number over invoice or loyalty numbers. Verify the transactionId before answering.' },
-                        { type: 'image_url', image_url: { url: imageUrl, detail: 'original' } },
+                    parts: [
+                        { text: 'Extract storeName, merchantAddress, transactionId, transactionIdLabel, receiptDate, receiptTime, subtotal, tax, totalAmount, paymentMethod, items, coffeeDetected, confidence, evidence, missingFields, alternateCandidates, and notes.' },
+                        { inline_data: { mime_type: mimeType, data } },
                     ],
                 },
             ],
-            temperature: 0,
-            max_tokens: 2048,
+            generationConfig: {
+                temperature: 0,
+                maxOutputTokens: 2048,
+                responseMimeType: 'application/json',
+            },
         }),
     });
 
     if (!response.ok) {
         const errorText = await response.text();
-        throw new Error(`OpenRouter request failed (${response.status}): ${errorText}`);
+        throw new Error(`Gemini request failed (${response.status}): ${errorText}`);
     }
 
     const payload = await response.json();
-    const content = payload?.choices?.[0]?.message?.content ?? '';
+    const content = extractGeminiText(payload);
     const normalizedContent = normalizeRawJsonOutput(content);
     const parsed = extractJson(normalizedContent);
 

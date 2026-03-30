@@ -11,7 +11,7 @@ const skipRateLimit = (req: Request) => {
     logger.debug(`Rate limiting bypassed in development mode for: ${req.path}`);
     return true;
   }
-  return true;
+  return false;
 };
 
 // General API rate limiter
@@ -63,3 +63,26 @@ export const passwordResetLimiter = rateLimit({
   },
 });
 
+// Stricter rate limiter for AI-powered receipt scanning
+export const streakScanLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 50, // Max 50 scans per hour per user
+  message: "Too many receipt scans. Please try again in 1 hour.",
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: skipRateLimit, // Bypass in development
+  keyGenerator: (req: Request) => {
+    // Rate limit by user ID instead of IP for better accuracy
+    const userId = (req as any).user?._id?.toString();
+    return userId || req.ip || 'anonymous';
+  },
+  handler: (req: Request, res: Response) => {
+    const userId = (req as any).user?._id?.toString();
+    logger.warn(`Streak scan rate limit exceeded`, { userId, ip: req.ip });
+    res.status(429).json({
+      success: false,
+      message: "Too many receipt scans. Please try again later.",
+      rejectionReason: "RATE_LIMIT_EXCEEDED",
+    });
+  },
+});

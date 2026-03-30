@@ -48,8 +48,23 @@ const ReceiptScanSchema = new Schema<_ReceiptScan>(
 );
 
 ReceiptScanSchema.index({ userId: 1, createdAt: -1 });
-ReceiptScanSchema.index({ normalizedTxnId: 1, storeId: 1, receiptDate: 1 }, { unique: true, sparse: true });
-ReceiptScanSchema.index({ userId: 1, storeId: 1, receiptDate: 1 });
+ReceiptScanSchema.index(
+  { normalizedTxnId: 1, storeId: 1, receiptDate: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      validationStatus: "valid",
+      normalizedTxnId: { $exists: true },
+    },
+  }
+);
+ReceiptScanSchema.index(
+  { userId: 1, storeId: 1, receiptDate: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { validationStatus: "valid" },
+  }
+);
 ReceiptScanSchema.index({ flaggedForReview: 1 });
 
 export const receiptScan = (connection: Connection): Model<_ReceiptScan> =>

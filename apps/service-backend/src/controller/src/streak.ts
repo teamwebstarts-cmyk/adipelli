@@ -13,6 +13,7 @@ import {
   handleStoreStreakOff,
   processReceiptScan,
 } from "../../services/src/streakService";
+import { streakScanLimiter } from "../../middleware/src/rateLimiter";
 
 const router = express.Router({ mergeParams: true });
 
@@ -49,6 +50,24 @@ function sendError(res: Response, error: any) {
   return res
     .status(500)
     .json({ message: error?.message || "Something went wrong" });
+}
+
+function getStoreIdParam(req: Request) {
+  const storeId = req.params.storeId;
+
+  if (Array.isArray(storeId)) {
+    if (!storeId[0]) {
+      throw new Exception("storeId is required", Exception.Type.InvalidParam);
+    }
+
+    return storeId[0];
+  }
+
+  if (!storeId) {
+    throw new Exception("storeId is required", Exception.Type.InvalidParam);
+  }
+
+  return storeId;
 }
 
 async function buildStatusPayload(
@@ -117,13 +136,13 @@ async function buildStatusPayload(
 }
 
 const getStatus = async (req: Request) => {
-  return buildStatusPayload(req, req.params.storeId);
+  return buildStatusPayload(req, getStoreIdParam(req));
 };
 
 const getHistory = async (req: Request) => {
   const models = (req as any).models;
   const user = (req as any).user;
-  const storeId = req.params.storeId;
+  const storeId = getStoreIdParam(req);
 
   const store = await models.store.findById(storeId).select("_id").lean();
   if (!store) {
@@ -133,7 +152,7 @@ const getHistory = async (req: Request) => {
   const history = await models.receiptScan
     .find({ userId: user._id, storeId })
     .sort({ createdAt: -1 })
-    .limit(30)
+    .limit(4)
     .select(
       "merchantName receiptDate receiptTime totalAmount validationStatus rejectionReason dayNumber createdAt imageUrl flaggedForReview"
     )
@@ -245,8 +264,8 @@ const toggleStoreProgram = async (req: Request) => {
           ...(maxRedemptionValue != null
             ? { maxRedemptionValue: Number(maxRedemptionValue) }
             : store.streakConfig?.maxRedemptionValue != null
-            ? { maxRedemptionValue: store.streakConfig.maxRedemptionValue }
-            : {}),
+              ? { maxRedemptionValue: store.streakConfig.maxRedemptionValue }
+              : {}),
         },
       },
     },
@@ -274,7 +293,7 @@ const confirmRewardRoute = async (req: Request) => {
     throw new Exception("streakRecordId is required", Exception.Type.InvalidParam);
   }
 
-  const streakRecord = await confirmReward(models, streakRecordId, user._id.toString());
+  const streakRecord = await confirmReward(models, streakRecordId, user);
   return { streakRecord, message: "Free coffee confirmed successfully." };
 };
 
@@ -285,7 +304,7 @@ router.get("/owner/dashboard", json(getOwnerDashboard));
 router.patch("/owner/toggle", json(toggleStoreProgram));
 router.post("/owner/confirm-reward", json(confirmRewardRoute));
 
-router.post("/scan", upload.single("receipt"), async (req: Request, res: Response) => {
+router.post("/scan", streakScanLimiter, upload.single("receipt"), async (req: Request, res: Response) => {
   try {
     const models = (req as any).models;
     const user = (req as any).user;
@@ -301,6 +320,12 @@ router.post("/scan", upload.single("receipt"), async (req: Request, res: Respons
     }
     if (!file) {
       throw new Exception("Receipt image is required", Exception.Type.InvalidParam);
+    }
+    if (!file.mimetype?.startsWith("image/")) {
+      throw new Exception(
+        "Receipt must be uploaded as an image file",
+        Exception.Type.InvalidParam
+      );
     }
     if (file.size > STREAK_IMAGE_MAX_SIZE_MB * 1024 * 1024) {
       throw new Exception(

@@ -1,9 +1,46 @@
 import logger from "../../utils/src/logger";
 
-const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || "";
-const PRIMARY_MODEL =
-  process.env.OPENROUTER_PRIMARY_MODEL || "nvidia/nemotron-nano-12b-v2-vl";
-const FALLBACK_MODEL = process.env.OPENROUTER_FALLBACK_MODEL || "";
+function normalizeModelName(model: string) {
+  return model.trim().replace(/^models\//, "");
+}
+
+function parseDataUrl(dataUrl: string) {
+  const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/s);
+  if (!match) {
+    return {
+      mimeType: "image/jpeg",
+      data: dataUrl,
+    };
+  }
+
+  return {
+    mimeType: match[1] || "image/jpeg",
+    data: match[2] || "",
+  };
+}
+
+function firstString(...values: unknown[]) {
+  for (const value of values) {
+    if (typeof value === "string" && value.trim()) {
+      return value.trim();
+    }
+  }
+
+  return null;
+}
+
+const GEMINI_API_KEY =
+  process.env.GEMINI_API_KEY ||
+  process.env.GOOGLE_AI_STUDIO_API_KEY ||
+  process.env.GOOGLE_GEMINI_API_KEY ||
+  "";
+const PRIMARY_MODEL = normalizeModelName(
+  process.env.GEMINI_MODEL || process.env.GEMINI_PRIMARY_MODEL || "gemini-2.5-flash"
+);
+const FALLBACK_MODEL = normalizeModelName(
+  process.env.GEMINI_FALLBACK_MODEL || "gemini-2.0-flash"
+);
+const GEMINI_API_VERSION = process.env.GEMINI_API_VERSION || "v1beta";
 
 export interface AIReceiptResult {
   storeName: string | null;
@@ -30,15 +67,46 @@ export function fileBufferToDataUrl(buffer: Buffer, mimeType?: string) {
 
 function extractJson(text: string): any | null {
   if (!text) return null;
-  const fenced = text.match(/```json\s*([\s\S]*?)```/i);
-  const payload = fenced ? fenced[1] : text;
+
+  // Try multiple markdown code fence patterns
+  const fencePatterns = [
+    /```json\s*([\s\S]*?)```/i,
+    /```\s*([\s\S]*?)```/,
+    /`([\s\S]*?)`/,
+  ];
+
+  let payload = text;
+  for (const pattern of fencePatterns) {
+    const match = text.match(pattern);
+    if (match && match[1]?.includes("{")) {
+      payload = match[1];
+      break;
+    }
+  }
+
   const start = payload.indexOf("{");
   const end = payload.lastIndexOf("}");
   if (start === -1 || end === -1 || end <= start) return null;
+
+  let jsonStr = payload.slice(start, end + 1);
+
+  // Attempt to fix common JSON issues from LLMs
+  // Remove trailing commas before } or ]
+  jsonStr = jsonStr.replace(/,\s*([}\]])/g, "$1");
+  // Fix unquoted keys (simple cases)
+  jsonStr = jsonStr.replace(/(\{|,)\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*:/g, '$1"$2":');
+
   try {
-    return JSON.parse(payload.slice(start, end + 1));
+    return JSON.parse(jsonStr);
   } catch {
-    return null;
+    // Second attempt: try to be more aggressive with cleanup
+    try {
+      // Remove any control characters
+      const cleaned = jsonStr.replace(/[\x00-\x1F\x7F]/g, " ");
+      return JSON.parse(cleaned);
+    } catch {
+      return null;
+    }
   }
 }
 
@@ -72,6 +140,71 @@ function toNumber(value: unknown): number | null {
   return null;
 }
 
+function normalizeDateToken(value: string) {
+  return value.trim().replace(/\./g, "/").replace(/\s+/g, "");
+}
+
+function toIsoDate(year: number, month: number, day: number) {
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+function isValidDateParts(year: number, month: number, day: number) {
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const candidate = new Date(Date.UTC(year, month - 1, day));
+  return (
+    candidate.getUTCFullYear() === year &&
+    candidate.getUTCMonth() === month - 1 &&
+    candidate.getUTCDate() === day
+  );
+}
+
+function normalizeReceiptDate(raw: unknown): string | null {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  const value = normalizeDateToken(raw);
+
+  const isoMatch = value.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/);
+  if (isoMatch) {
+    const [, year, month, day] = isoMatch;
+    const yearNumber = Number(year);
+    const monthNumber = Number(month);
+    const dayNumber = Number(day);
+    return isValidDateParts(yearNumber, monthNumber, dayNumber)
+      ? toIsoDate(yearNumber, monthNumber, dayNumber)
+      : null;
+  }
+
+  const shortMatch = value.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})$/);
+  if (shortMatch) {
+    let [, first, second, year] = shortMatch;
+    if (year.length === 2) {
+      year = `20${year}`;
+    }
+
+    const a = Number(first);
+    const b = Number(second);
+    const yearNumber = Number(year);
+    if (!Number.isFinite(a) || !Number.isFinite(b) || !Number.isFinite(yearNumber)) {
+      return null;
+    }
+
+    if (a > 12 && b <= 12 && isValidDateParts(yearNumber, b, a)) {
+      return toIsoDate(yearNumber, b, a);
+    }
+
+    if (b > 12 && a <= 12 && isValidDateParts(yearNumber, a, b)) {
+      return toIsoDate(yearNumber, a, b);
+    }
+
+    // When the model ignores the prompt and returns an ambiguous short date,
+    // prefer month/day/year to match the primary market for this app.
+    if (a <= 12 && b <= 12 && isValidDateParts(yearNumber, a, b)) {
+      return toIsoDate(yearNumber, a, b);
+    }
+  }
+
+  return null;
+}
+
 function normalizeItems(items: unknown) {
   if (!Array.isArray(items)) return [];
   return items
@@ -79,10 +212,10 @@ function normalizeItems(items: unknown) {
       if (!item || typeof item !== "object") return null;
       const entry = item as Record<string, unknown>;
       const name =
-        typeof entry.name === "string" && entry.name.trim() ? entry.name.trim() : null;
+        firstString(entry.name, entry.description, entry.item, entry.label) || null;
       if (!name) return null;
-      const price = toNumber(entry.price) ?? undefined;
-      const quantity = toNumber(entry.quantity) ?? undefined;
+      const price = toNumber(entry.price ?? entry.amount ?? entry.total ?? entry.lineTotal) ?? undefined;
+      const quantity = toNumber(entry.quantity ?? entry.qty ?? entry.count) ?? undefined;
       return {
         name,
         ...(price != null ? { price } : {}),
@@ -97,6 +230,11 @@ function inferCoffeeDetected(
   items: Array<{ name: string; price?: number; quantity?: number }>
 ) {
   if (typeof explicit === "boolean") return explicit;
+  if (typeof explicit === "string") {
+    const normalized = explicit.trim().toLowerCase();
+    if (normalized === "true") return true;
+    if (normalized === "false") return false;
+  }
   const pattern =
     /\b(coffee|cappuccino|latte|espresso|americano|mocha|macchiato|flat white|cold brew|tea|chai)\b/i;
   return items.some((item) => pattern.test(item.name));
@@ -104,108 +242,142 @@ function inferCoffeeDetected(
 
 function buildPrompt() {
   return [
-    "You are a receipt analysis engine for Coffee Streak validation.",
-    "Return ONLY valid JSON and do not wrap it in markdown.",
-    "Required keys: storeName, merchantAddress, transactionId, transactionIdLabel, receiptDate, receiptTime, totalAmount, items, coffeeDetected, confidence.",
-    "items must be an array of objects with name, quantity, and price when possible.",
+    "Extract receipt data as JSON with keys: storeName, merchantAddress, transactionId, transactionIdLabel, receiptDate, receiptTime, subtotal, tax, totalAmount, paymentMethod, items, coffeeDetected, confidence, evidence, missingFields, alternateCandidates, notes.",
+    "CRITICAL: Look carefully for the receipt date - it may appear near the top, bottom, or next to the time. Common formats include MM/DD/YYYY, MM-DD-YY, YYYY-MM-DD, or written out like 'Mar 30, 2026'. If you see any date-like text on the receipt, extract it.",
     "Use YYYY-MM-DD for receiptDate and HH:mm for receiptTime when visible.",
-    "If a field is uncertain, set it to null instead of inventing it.",
-    "For coffeeDetected: true if any item contains coffee, cappuccino, latte, espresso, americano, mocha, macchiato, flat white, cold brew, tea, or chai.",
-    "For transactionId, prefer a clearly labeled receipt, bill, transaction, or order number and do not use card, auth, trace, loyalty, or store reference numbers unless no better receipt identifier exists.",
+    "If the date is partially visible or unclear, make your best guess and note it in the 'notes' field.",
+    "items must be an array of objects with name, quantity, and price when possible.",
+    "coffeeDetected should be true only when the receipt clearly shows coffee, espresso, latte, cappuccino, mocha, macchiato, flat white, cold brew, tea, or chai.",
+    "confidence should be a number between 0 and 1 when possible.",
+    "Return JSON only, with no markdown or commentary.",
   ].join(" ");
 }
 
 async function requestModel(model: string, imageBase64DataUrl: string) {
-  const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${OPENROUTER_API_KEY}`,
-      "Content-Type": "application/json",
-      "HTTP-Referer": process.env.OPENROUTER_SITE_URL || "http://localhost",
-      "X-Title": process.env.OPENROUTER_APP_NAME || "adipelli-coffee-streak",
-      "X-OpenRouter-Title":
-        process.env.OPENROUTER_APP_NAME || "adipelli-coffee-streak",
-    },
-    body: JSON.stringify({
-      model,
-      messages: [
-        {
-          role: "system",
-          content: buildPrompt(),
+  const { mimeType, data } = parseDataUrl(imageBase64DataUrl);
+  const endpoint = `https://generativelanguage.googleapis.com/${GEMINI_API_VERSION}/models/${encodeURIComponent(normalizeModelName(model))}:generateContent?key=${GEMINI_API_KEY}`;
+  
+  // Create timeout controller to prevent infinite hangs
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 30000); // 30 second timeout
+  
+  try {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      signal: controller.signal,
+      body: JSON.stringify({
+        systemInstruction: {
+          parts: [{ text: buildPrompt() }],
         },
-        {
-          role: "user",
-          content: [
-            {
-              type: "text",
-              text: "Read this receipt image carefully and return the JSON payload only.",
-            },
-            {
-              type: "image_url",
-              image_url: {
-                url: imageBase64DataUrl,
-                detail: "original",
+        contents: [
+          {
+            role: "user",
+            parts: [
+              {
+                text: "Read this receipt image carefully and return the JSON payload only.",
               },
-            },
-          ],
+              {
+                inline_data: {
+                  mime_type: mimeType,
+                  data,
+                },
+              },
+            ],
+          },
+        ],
+        generationConfig: {
+          temperature: 0,
+          maxOutputTokens: 3000,
+          responseMimeType: "application/json",
         },
-      ],
-      temperature: 0,
-      max_tokens: 1500,
-    }),
-  });
+      }),
+    });
+    
+    clearTimeout(timeoutId);
+    clearTimeout(timeoutId);
 
   if (!response.ok) {
     const body = await response.text();
-    throw new Error(`OpenRouter request failed (${response.status}): ${body}`);
+    throw new Error(`Gemini request failed (${response.status}): ${body}`);
   }
 
   const payload = (await response.json()) as any;
-  const content = payload?.choices?.[0]?.message?.content ?? "";
+  const content =
+    payload?.candidates?.[0]?.content?.parts
+      ?.map((part: any) => (typeof part?.text === "string" ? part.text : ""))
+      .join("") ||
+    payload?.text ||
+    "";
+  
+  // Debug: Log raw AI response for troubleshooting
+  logger.debug("[ReceiptAI] Raw response from model", {
+    model,
+    contentLength: content.length,
+    contentPreview: content.substring(0, 500),
+    finishReason: payload?.candidates?.[0]?.finishReason,
+  });
+
   const normalizedContent = normalizeRawJsonOutput(content);
   const parsed = extractJson(normalizedContent);
 
   if (!parsed) {
-    throw new Error("Failed to parse JSON from OpenRouter response");
+    logger.warn("[ReceiptAI] Failed to parse JSON", {
+      model,
+      rawContent: content.substring(0, 1000),
+    });
+    throw new Error("Failed to parse JSON from Gemini response");
   }
 
   return parsed;
+  } catch (error: any) {
+    clearTimeout(timeoutId);
+    
+    // Handle timeout specifically
+    if (error.name === 'AbortError') {
+      logger.error("[ReceiptAI] Request timeout", { model, timeout: '30s' });
+      throw new Error(`Gemini API request timed out after 30 seconds (model: ${model})`);
+    }
+    
+    throw error;
+  }
+}
+
+function normalizeConfidence(raw: unknown) {
+  const numeric = toNumber(raw);
+  if (numeric != null) {
+    if (numeric > 1 && numeric <= 100) {
+      return Math.max(0, Math.min(1, numeric / 100));
+    }
+
+    return Math.max(0, Math.min(1, numeric));
+  }
+
+  if (typeof raw === "string") {
+    const normalized = raw.trim().toLowerCase();
+    if (normalized === "high" || normalized === "very high") return 0.9;
+    if (normalized === "medium" || normalized === "moderate") return 0.6;
+    if (normalized === "low" || normalized === "uncertain") return 0.3;
+  }
+
+  return 0;
 }
 
 function mapResult(parsed: any): AIReceiptResult {
   const items = normalizeItems(parsed?.items);
   return {
-    storeName:
-      typeof parsed?.storeName === "string" && parsed.storeName.trim()
-        ? parsed.storeName.trim()
-        : null,
-    merchantAddress:
-      typeof parsed?.merchantAddress === "string" && parsed.merchantAddress.trim()
-        ? parsed.merchantAddress.trim()
-        : null,
-    transactionId:
-      typeof parsed?.transactionId === "string" && parsed.transactionId.trim()
-        ? parsed.transactionId.trim()
-        : null,
-    transactionIdLabel:
-      typeof parsed?.transactionIdLabel === "string" && parsed.transactionIdLabel.trim()
-        ? parsed.transactionIdLabel.trim()
-        : null,
-    receiptDate:
-      typeof parsed?.receiptDate === "string" && parsed.receiptDate.trim()
-        ? parsed.receiptDate.trim()
-        : null,
-    receiptTime:
-      typeof parsed?.receiptTime === "string" && parsed.receiptTime.trim()
-        ? parsed.receiptTime.trim()
-        : null,
+    storeName: firstString(parsed?.storeName, parsed?.merchantName, parsed?.store),
+    merchantAddress: firstString(parsed?.merchantAddress, parsed?.address),
+    transactionId: firstString(parsed?.transactionId, parsed?.transactionNumber, parsed?.receiptNumber),
+    transactionIdLabel: firstString(parsed?.transactionIdLabel, parsed?.transactionLabel),
+    receiptDate: normalizeReceiptDate(firstString(parsed?.receiptDate, parsed?.date)),
+    receiptTime: firstString(parsed?.receiptTime, parsed?.time),
     items,
-    totalAmount: toNumber(parsed?.totalAmount),
+    totalAmount: toNumber(parsed?.totalAmount ?? parsed?.total),
     coffeeDetected: inferCoffeeDetected(parsed?.coffeeDetected, items),
-    confidence:
-      typeof parsed?.confidence === "number" && Number.isFinite(parsed.confidence)
-        ? parsed.confidence
-        : 0,
+    confidence: normalizeConfidence(parsed?.confidence),
   };
 }
 
@@ -218,8 +390,8 @@ export function normalizeTransactionId(raw: string | null | undefined) {
 export async function analyzeReceipt(
   imageBase64DataUrl: string
 ): Promise<AIReceiptResult> {
-  if (!OPENROUTER_API_KEY) {
-    logger.error("[ReceiptAI] OPENROUTER_API_KEY not configured");
+  if (!GEMINI_API_KEY) {
+    logger.error("[ReceiptAI] GEMINI_API_KEY not configured");
     return {
       storeName: null,
       merchantAddress: null,

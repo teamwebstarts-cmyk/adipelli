@@ -46,6 +46,7 @@ import {
   LayoutGrid,
   List,
   ChevronDown,
+  ChevronRight,
   Pencil,
   Fuel,
   X
@@ -68,62 +69,40 @@ const writeReviewOverlayBg = StyleSheet.create({
 const coffeeStreakBanner = StyleSheet.create({
   card: {
     marginTop: 16,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: "#A7F3D0",
-    backgroundColor: "#ECFDF5",
-    padding: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  textWrap: {
-    flex: 1,
-    marginRight: 12,
-  },
-  pill: {
-    alignSelf: "flex-start",
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#DCFCE7",
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: "#86EFAC",
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  pillText: {
-    marginLeft: 6,
-    color: "#166534",
-    fontSize: 12,
-    fontWeight: "800",
-    textTransform: "uppercase",
-  },
-  title: {
-    marginTop: 10,
-    color: "#14532D",
-    fontSize: 16,
-    fontWeight: "800",
-  },
-  subtitle: {
-    marginTop: 4,
-    color: "#166534",
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  cta: {
-    minWidth: 94,
     borderRadius: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: "#DCFCE7",
+    backgroundColor: "#F0FDF4",
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  iconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
     backgroundColor: "#166534",
     alignItems: "center",
     justifyContent: "center",
+    marginRight: 12,
   },
-  ctaText: {
-    color: "#FFFFFF",
-    fontSize: 14,
+  textWrap: {
+    flex: 1,
+  },
+  title: {
+    color: "#14532D",
+    fontSize: 15,
     fontWeight: "800",
+  },
+  subtitle: {
+    marginTop: 2,
+    color: "#166534",
+    fontSize: 13,
+    fontWeight: "500",
+  },
+  chevron: {
+    marginLeft: 8,
   },
 });
 
@@ -1032,19 +1011,14 @@ const StationProfile: React.FC = () => {
               })
             }
           >
+            <View style={coffeeStreakBanner.iconBox}>
+              <Coffee size={22} color="#FFFFFF" strokeWidth={2.2} />
+            </View>
             <View style={coffeeStreakBanner.textWrap}>
-              <View style={coffeeStreakBanner.pill}>
-                <Coffee size={14} color="#166534" strokeWidth={2.4} />
-                <Text style={coffeeStreakBanner.pillText}>Coffee Streak Partner</Text>
-              </View>
-              <Text style={coffeeStreakBanner.title}>Buy daily, earn a free coffee</Text>
-              <Text style={coffeeStreakBanner.subtitle}>
-                Scan one coffee receipt per day for 7 days and claim your reward here.
-              </Text>
+              <Text style={coffeeStreakBanner.title}>Coffee Streak</Text>
+              <Text style={coffeeStreakBanner.subtitle}>Buy 7 days in a row → get 1 FREE coffee!</Text>
             </View>
-            <View style={coffeeStreakBanner.cta}>
-              <Text style={coffeeStreakBanner.ctaText}>Open</Text>
-            </View>
+            <ChevronRight size={18} color="#166534" strokeWidth={2.5} style={coffeeStreakBanner.chevron} />
           </TouchableOpacity>
         ) : null}
       </View>

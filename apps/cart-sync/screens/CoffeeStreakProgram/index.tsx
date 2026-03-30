@@ -3,12 +3,12 @@ import {
   ActivityIndicator,
   Alert,
   RefreshControl,
-  SafeAreaView,
   ScrollView,
   StatusBar,
   StyleSheet,
   Switch,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -21,9 +21,11 @@ import {
   Store,
   Users,
 } from "lucide-react-native";
-import { streakService, OwnerPendingReward } from "../../services/streak";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { streakService } from "../../services";
+import type { OwnerPendingReward, OwnerStreakDashboard } from "../../services/streak";
 
-type DashboardState = Awaited<ReturnType<typeof streakService.getOwnerDashboard>> | null;
+type DashboardState = OwnerStreakDashboard | null;
 
 const statMeta = [
   { key: "active", label: "Active", icon: Users },
@@ -38,6 +40,8 @@ export default function CoffeeStreakProgramScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [toggleLoading, setToggleLoading] = useState<Record<string, boolean>>({});
+  const [configLoading, setConfigLoading] = useState<Record<string, boolean>>({});
+  const [aliasDrafts, setAliasDrafts] = useState<Record<string, string>>({});
   const [confirmLoading, setConfirmLoading] = useState<string | null>(null);
 
   const loadDashboard = useCallback(async (showSpinner = true) => {
@@ -45,6 +49,14 @@ export default function CoffeeStreakProgramScreen() {
       if (showSpinner) setLoading(true);
       const data = await streakService.getOwnerDashboard();
       setDashboard(data);
+      setAliasDrafts(
+        Object.fromEntries(
+          (data?.stores || []).map((store) => [
+            store._id?.toString() || "",
+            (store.streakConfig?.aliases || []).join(", "),
+          ])
+        )
+      );
     } catch (error: any) {
       Alert.alert(
         "Coffee Streak",
@@ -123,6 +135,28 @@ export default function CoffeeStreakProgramScreen() {
     }
   };
 
+  const handleSaveAliases = async (storeId: string) => {
+    const aliases = (aliasDrafts[storeId] || "")
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean);
+
+    try {
+      setConfigLoading((current) => ({ ...current, [storeId]: true }));
+      await streakService.toggleStore(storeId, true, { aliases });
+      await loadDashboard(false);
+    } catch (error: any) {
+      Alert.alert(
+        "Coffee Streak",
+        error?.response?.data?.message ||
+          error?.message ||
+          "Failed to save receipt aliases."
+      );
+    } finally {
+      setConfigLoading((current) => ({ ...current, [storeId]: false }));
+    }
+  };
+
   const handleConfirmReward = (reward: OwnerPendingReward) => {
     Alert.alert(
       "Confirm Free Coffee",
@@ -156,7 +190,7 @@ export default function CoffeeStreakProgramScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView edges={["top"]} style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#166534" />
         <View style={styles.header}>
           <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
@@ -174,7 +208,7 @@ export default function CoffeeStreakProgramScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView edges={["top"]} style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#166534" />
 
       <View style={styles.header}>
@@ -193,6 +227,7 @@ export default function CoffeeStreakProgramScreen() {
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
         }
@@ -243,25 +278,60 @@ export default function CoffeeStreakProgramScreen() {
             stores.map((store) => {
               const storeId = store._id?.toString() || "";
               return (
-                <View key={storeId} style={styles.storeRow}>
-                  <View style={styles.storeInfo}>
-                    <Text style={styles.storeName}>{store.name || "Unnamed Store"}</Text>
-                    <Text style={styles.storeStatus}>
-                      {store.isStreakPartner
-                        ? "Visible in FIND as a Coffee Streak partner"
-                        : "Coffee Streak is currently off"}
-                    </Text>
+                <View key={storeId} style={styles.storeCard}>
+                  <View style={styles.storeRow}>
+                    <View style={styles.storeInfo}>
+                      <Text style={styles.storeName}>{store.name || "Unnamed Store"}</Text>
+                      <Text style={styles.storeStatus}>
+                        {store.isStreakPartner
+                          ? "Visible in FIND as a Coffee Streak partner"
+                          : "Coffee Streak is currently off"}
+                      </Text>
+                    </View>
+                    {toggleLoading[storeId] ? (
+                      <ActivityIndicator size="small" color="#166534" />
+                    ) : (
+                      <Switch
+                        value={!!store.isStreakPartner}
+                        onValueChange={(enabled) => handleToggle(storeId, enabled)}
+                        trackColor={{ false: "#D1D5DB", true: "#86EFAC" }}
+                        thumbColor={store.isStreakPartner ? "#166534" : "#F9FAFB"}
+                      />
+                    )}
                   </View>
-                  {toggleLoading[storeId] ? (
-                    <ActivityIndicator size="small" color="#166534" />
-                  ) : (
-                    <Switch
-                      value={!!store.isStreakPartner}
-                      onValueChange={(enabled) => handleToggle(storeId, enabled)}
-                      trackColor={{ false: "#D1D5DB", true: "#86EFAC" }}
-                      thumbColor={store.isStreakPartner ? "#166534" : "#F9FAFB"}
-                    />
-                  )}
+
+                  {store.isStreakPartner ? (
+                    <View style={styles.aliasWrap}>
+                      <Text style={styles.aliasLabel}>Receipt name aliases</Text>
+                      <TextInput
+                        style={styles.aliasInput}
+                        value={aliasDrafts[storeId] || ""}
+                        onChangeText={(value) =>
+                          setAliasDrafts((current) => ({ ...current, [storeId]: value }))
+                        }
+                        placeholder="Comma separated names printed on receipts"
+                        placeholderTextColor="#9CA3AF"
+                        autoCapitalize="words"
+                      />
+                      <Text style={styles.aliasHint}>
+                        Example: Starbucks MG Road, Starbucks Reserve, SBX MG Road
+                      </Text>
+                      <TouchableOpacity
+                        style={[
+                          styles.aliasSaveButton,
+                          configLoading[storeId] && styles.aliasSaveButtonDisabled,
+                        ]}
+                        onPress={() => handleSaveAliases(storeId)}
+                        disabled={configLoading[storeId]}
+                      >
+                        {configLoading[storeId] ? (
+                          <ActivityIndicator size="small" color="#FFFFFF" />
+                        ) : (
+                          <Text style={styles.aliasSaveButtonText}>Save Matching Names</Text>
+                        )}
+                      </TouchableOpacity>
+                    </View>
+                  ) : null}
                 </View>
               );
             })
@@ -323,9 +393,9 @@ const styles = StyleSheet.create({
   },
   header: {
     backgroundColor: "#166534",
-    paddingHorizontal: 18,
-    paddingTop: 18,
-    paddingBottom: 18,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 16,
     flexDirection: "row",
     alignItems: "center",
     borderBottomLeftRadius: 26,
@@ -347,12 +417,12 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     color: "#FFFFFF",
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: "800",
   },
   headerSubtitle: {
     color: "rgba(255,255,255,0.88)",
-    fontSize: 12,
+    fontSize: 11,
     marginTop: 2,
   },
   headerSpacer: {
@@ -362,49 +432,51 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 16,
-    paddingBottom: 40,
-    gap: 16,
+    padding: 14,
+    paddingBottom: 32,
+    gap: 14,
   },
   statsGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 12,
+    justifyContent: "space-between",
+    gap: 10,
   },
   statCard: {
-    width: "47%",
+    width: "48%",
     backgroundColor: "#FFFFFF",
-    borderRadius: 18,
-    padding: 16,
+    borderRadius: 16,
+    padding: 14,
     borderWidth: 1,
     borderColor: "#E5E7EB",
+    minHeight: 132,
   },
   statIconWrap: {
-    width: 34,
-    height: 34,
-    borderRadius: 12,
+    width: 32,
+    height: 32,
+    borderRadius: 11,
     backgroundColor: "#DCFCE7",
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 10,
+    marginBottom: 8,
   },
   statValue: {
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: "800",
     color: "#111827",
   },
   statLabel: {
-    fontSize: 12,
+    fontSize: 11,
     color: "#6B7280",
     marginTop: 4,
     textTransform: "uppercase",
-    letterSpacing: 0.7,
+    letterSpacing: 0.5,
     fontWeight: "700",
   },
   sectionCard: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 16,
+    borderRadius: 18,
+    padding: 15,
     borderWidth: 1,
     borderColor: "#E5E7EB",
   },
@@ -450,6 +522,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingVertical: 14,
+  },
+  storeCard: {
     borderTopWidth: 1,
     borderTopColor: "#F3F4F6",
   },
@@ -467,6 +541,50 @@ const styles = StyleSheet.create({
     color: "#6B7280",
     marginTop: 4,
     lineHeight: 18,
+  },
+  aliasWrap: {
+    paddingBottom: 14,
+  },
+  aliasLabel: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#166534",
+    marginBottom: 8,
+  },
+  aliasInput: {
+    minHeight: 46,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#D1D5DB",
+    backgroundColor: "#F9FAFB",
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    color: "#111827",
+    fontSize: 14,
+  },
+  aliasHint: {
+    marginTop: 8,
+    fontSize: 12,
+    lineHeight: 18,
+    color: "#6B7280",
+  },
+  aliasSaveButton: {
+    marginTop: 12,
+    minHeight: 42,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    backgroundColor: "#166534",
+    alignItems: "center",
+    justifyContent: "center",
+    alignSelf: "flex-start",
+  },
+  aliasSaveButtonDisabled: {
+    opacity: 0.7,
+  },
+  aliasSaveButtonText: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "800",
   },
   rewardCard: {
     borderTopWidth: 1,

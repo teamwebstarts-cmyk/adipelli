@@ -85,7 +85,7 @@ const list = async (req: Request) => {
 
     const Favorite = (req as any).models.favorite;
     let favorites = await Favorite.find({ user: user._id })
-        .populate("station", "name location rating photos imageUrl image categories category status verified") // Populate basic station info including categories
+        .populate("station", "name location rating photos imageUrl image categories category status verified isStreakPartner") // Populate basic station info including categories
         .sort({ createdAt: -1 })
         .lean();
 

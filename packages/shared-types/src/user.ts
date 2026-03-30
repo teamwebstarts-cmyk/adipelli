@@ -59,6 +59,8 @@ export interface IUser<_Id = string> {
   createdBy?: _Id;
   /** Temporary plain password (only for admin-created users, shown once) */
   tempPassword?: string;
+  /** IANA timezone string from user's device */
+  timezone?: string;
 }
 
 export interface IRecentLocation {

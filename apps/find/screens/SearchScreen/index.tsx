@@ -28,6 +28,7 @@ import {
     Star,
     SearchX,
     ScanBarcode,
+    Coffee,
 } from "lucide-react-native";
 import { DeviceEventEmitter } from "react-native";
 
@@ -632,6 +633,12 @@ export default function SearchScreen() {
                                             <Text style={styles.distanceText}>{s.distance}</Text>
                                         </View>
                                     )}
+                                    {s.isStreakPartner ? (
+                                        <View style={[styles.categoryBadge, { backgroundColor: "#ECFDF5", borderColor: "#A7F3D0", flexDirection: "row", alignItems: "center" }]}>
+                                            <Coffee size={12} color="#166534" strokeWidth={2.3} />
+                                            <Text style={[styles.categoryText, { color: "#166534", marginLeft: 4 }]}>Coffee Streak</Text>
+                                        </View>
+                                    ) : null}
                                 </View>
                                 {(s.address || s.location) && (
                                     <Text style={[styles.rowSubtitle, { marginTop: 4 }]} numberOfLines={1}>
@@ -706,6 +713,12 @@ export default function SearchScreen() {
                                             <Text style={styles.distanceText}>{distance}</Text>
                                         </View>
                                     )}
+                                    {s.isStreakPartner ? (
+                                        <View style={[styles.categoryBadge, { backgroundColor: "#ECFDF5", borderColor: "#A7F3D0", flexDirection: "row", alignItems: "center" }]}>
+                                            <Coffee size={12} color="#166534" strokeWidth={2.3} />
+                                            <Text style={[styles.categoryText, { color: "#166534", marginLeft: 4 }]}>Coffee Streak</Text>
+                                        </View>
+                                    ) : null}
                                     {s.category && (
                                         <View style={styles.categoryBadge}>
                                             <Text style={styles.categoryText}>{s.category}</Text>

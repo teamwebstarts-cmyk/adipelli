@@ -17,6 +17,7 @@ import { PasswordReset } from "./passwordReset";
 import { CategoryService } from "./category";
 import { CompanyService } from "./company";
 import { issueService } from "./issue";
+import { StreakService } from "./streak";
 
 export * from "./utils";
 export { session } from "./sessionManager";
@@ -39,6 +40,7 @@ const adCampaignMountPath = "ad-campaigns";
 const passwordResetMountPath = "password-reset";
 const categoryMountPath = "categories";
 const companyMountPath = "companies";
+const streakMountPath = "streak";
 
 // Export APIs centrally
 
@@ -56,5 +58,6 @@ export const uploadService = new Upload("upload");
 export const passwordResetService = new PasswordReset(passwordResetMountPath);
 export const categoryService = new CategoryService(categoryMountPath);
 export const companyService = new CompanyService(companyMountPath);
+export const streakService = new StreakService(streakMountPath);
 export { issueService };
 

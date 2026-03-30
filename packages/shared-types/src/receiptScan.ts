@@ -1,0 +1,42 @@
+// ---- Constants ----
+export const VALIDATION_STATUSES = ["valid", "rejected", "pending_review"] as const;
+export type ValidationStatus = typeof VALIDATION_STATUSES[number];
+
+export const CONFIDENCE_LEVELS = ["HIGH", "MEDIUM", "LOW", "NONE"] as const;
+export type ConfidenceLevel = typeof CONFIDENCE_LEVELS[number];
+
+export const REJECTION_REASONS = [
+  "DUPLICATE_RECEIPT",
+  "ALREADY_SCANNED_TODAY",
+  "STORE_NOT_PARTNER",
+  "DATE_MISMATCH",
+  "COFFEE_NOT_FOUND",
+  "LOW_IMAGE_QUALITY",
+  "AI_FAILED",
+] as const;
+export type RejectionReason = typeof REJECTION_REASONS[number];
+
+// ---- Interfaces ----
+export interface IReceiptScan<_Id = string> {
+  _id: _Id;
+  userId: _Id;
+  storeId?: _Id;
+  streakRecordId?: _Id;
+  imageUrl: string;
+  merchantName?: string;
+  receiptDate?: string;
+  receiptTime?: string;
+  items?: Array<{ name: string; price?: number; quantity?: number }>;
+  totalAmount?: number;
+  coffeeDetected?: boolean;
+  transactionId?: string;
+  normalizedTxnId?: string;
+  aiConfidenceScore?: number;
+  txnIdConfidence?: ConfidenceLevel;
+  validationStatus: ValidationStatus;
+  rejectionReason?: RejectionReason;
+  flaggedForReview?: boolean;
+  dayNumber?: number;
+  createdAt?: Date;
+  updatedAt?: Date;
+}

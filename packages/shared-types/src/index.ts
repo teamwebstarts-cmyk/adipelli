@@ -7,3 +7,5 @@ export type User = {
 // Export all shared types
 export * from './deletedStore';
 export * from './issue';
+export * from './streakRecord';
+export * from './receiptScan';

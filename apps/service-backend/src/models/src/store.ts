@@ -69,6 +69,11 @@ const StoreSchema = new Schema<_Store>(
     },
     storeManagers: [{ type: Schema.Types.ObjectId, ref: "User" }], // Array of store manager user IDs
     companyId: { type: Schema.Types.ObjectId, ref: "Company" },
+    isStreakPartner: { type: Boolean, default: false, index: true },
+    streakConfig: {
+      aliases: [{ type: String }],
+      maxRedemptionValue: { type: Number },
+    },
   },
   {
     timestamps: { createdAt: "createdAt", updatedAt: "updatedAt" },

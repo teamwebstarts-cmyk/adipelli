@@ -1,0 +1,116 @@
+import { IStore } from "@adipeli/shared-types/src/store";
+import { apiWithAuth } from "./utils";
+
+export interface StreakStatusResponse {
+  store: Pick<IStore, "_id" | "name" | "photos" | "location" | "isStreakPartner">;
+  streak: {
+    currentStreak: number;
+    longestStreak: number;
+    totalCompletedCycles: number;
+    status: "active" | "completed" | "broken" | "redeemed" | "expired";
+    lastScanDate?: string | null;
+    rewardIssuedAt?: string | null;
+    canScanToday: boolean;
+    daysRemaining: number;
+    maxDays: number;
+    completedDays: number[];
+    today: string;
+  };
+}
+
+export interface StreakHistoryItem {
+  _id?: string;
+  merchantName?: string;
+  receiptDate?: string;
+  receiptTime?: string;
+  totalAmount?: number;
+  validationStatus: "valid" | "rejected" | "pending_review";
+  rejectionReason?: string;
+  dayNumber?: number;
+  createdAt?: string;
+  imageUrl?: string;
+  flaggedForReview?: boolean;
+}
+
+export interface ScanReceiptFile {
+  uri: string;
+  name?: string;
+  type?: string;
+}
+
+export interface ScanReceiptResponse {
+  success: boolean;
+  dayNumber?: number;
+  streakCompleted?: boolean;
+  message: string;
+  rejectionReason?: string;
+  status?: StreakStatusResponse;
+}
+
+export class StreakService {
+  constructor(private readonly mountPath: string) {}
+
+  async getStatus(storeId: string, timezone?: string): Promise<StreakStatusResponse> {
+    const params = new URLSearchParams();
+    if (timezone) params.append("timezone", timezone);
+    const url =
+      `${this.mountPath}/status/${encodeURIComponent(storeId)}` +
+      (params.toString() ? `?${params.toString()}` : "");
+    const res = await apiWithAuth.get(url);
+    return (res?.data ?? res) as StreakStatusResponse;
+  }
+
+  async getHistory(storeId: string): Promise<{ history: StreakHistoryItem[] }> {
+    const res = await apiWithAuth.get(
+      `${this.mountPath}/history/${encodeURIComponent(storeId)}`
+    );
+    return (res?.data ?? res) as { history: StreakHistoryItem[] };
+  }
+
+  async getPartnerStores(): Promise<{
+    stores: Array<
+      Pick<
+        IStore,
+        "_id" | "name" | "photos" | "location" | "category" | "categories" | "isStreakPartner"
+      >
+    >;
+  }> {
+    const res = await apiWithAuth.get(`${this.mountPath}/partner-stores`);
+    return (res?.data ?? res) as {
+      stores: Array<
+        Pick<
+          IStore,
+          "_id" | "name" | "photos" | "location" | "category" | "categories" | "isStreakPartner"
+        >
+      >;
+    };
+  }
+
+  async scanReceipt(
+    storeId: string,
+    file: ScanReceiptFile,
+    timezone?: string
+  ): Promise<ScanReceiptResponse> {
+    const formData = new FormData();
+    formData.append("storeId", storeId);
+    if (timezone) {
+      formData.append("timezone", timezone);
+    }
+    formData.append(
+      "receipt",
+      {
+        uri: file.uri,
+        name: file.name || `receipt-${Date.now()}.jpg`,
+        type: file.type || "image/jpeg",
+      } as any
+    );
+
+    const res = await apiWithAuth.post(`${this.mountPath}/scan`, formData, {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+      timeout: 120000,
+    });
+    return (res?.data ?? res) as ScanReceiptResponse;
+  }
+}

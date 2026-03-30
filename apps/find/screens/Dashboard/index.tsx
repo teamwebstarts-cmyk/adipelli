@@ -304,6 +304,24 @@ const StationCard = memo(({ station, navigation, onRefreshStations }: { station:
                         <Text style={styles.categoryTextMore}>+{remainingCount}</Text>
                       </View>
                     )}
+                    {(station as any).isStreakPartner ? (
+                      <View
+                        style={[
+                          styles.categoryBadge,
+                          {
+                            backgroundColor: "#ECFDF5",
+                            borderColor: "#A7F3D0",
+                            flexDirection: "row",
+                            alignItems: "center",
+                          },
+                        ]}
+                      >
+                        <Coffee size={12} color="#166534" strokeWidth={2.4} />
+                        <Text style={[styles.categoryText, { color: "#166534", marginLeft: 4 }]}>
+                          Coffee Streak
+                        </Text>
+                      </View>
+                    ) : null}
                   </>
                 );
               })()}

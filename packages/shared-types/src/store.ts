@@ -66,6 +66,13 @@ export interface IStore<_Id = string> {
   inventory?: {
     inventoryId?: _Id;
   };
+  /** Whether this store participates in the Coffee Streak program */
+  isStreakPartner?: boolean;
+  /** Coffee Streak configuration */
+  streakConfig?: {
+    aliases?: string[];
+    maxRedemptionValue?: number;
+  };
   createdAt?: Date;
   updatedAt?: Date;
 }

@@ -1,45 +1,186 @@
-**Edit a file, create a new file, and clone from Bitbucket in under 2 minutes**
+# Adipelli Monorepo
 
-When you're done, you can delete the content in this README and update the file with details for others getting started with your repository.
+This repository contains the Adipelli product workspace: a shared backend, multiple web apps, and Expo-based mobile apps that all talk to the same API.
 
-*We recommend that you open this README in another tab as you perform the tasks below. You can [watch our video](https://youtu.be/0ocf7u76WSo) for a full demo of all the steps in this tutorial. Open the video in a new tab to avoid leaving Bitbucket.*
+## What is here
 
----
+- `apps/service-backend` - Express API, authentication, MongoDB access, storage integrations, and scheduled jobs.
+- `apps/web-admin` - Vite + React admin portal.
+- `apps/web-warehouse` - Vite + React warehouse portal.
+- `apps/web-manufacturer` - Vite + React manufacturer portal.
+- `apps/cart-sync` - Expo mobile app for cart synchronization.
+- `apps/find` - Expo mobile app for product and store discovery.
+- `packages/shared-types` - Shared TypeScript models and contracts used by the backend and clients.
 
-## Edit a file
+Note: `apps/mobile-customer` and `apps/mobile-owner` currently contain only `expo-env.d.ts` files in this workspace snapshot. They do not have standalone `package.json` files yet, so they are not runnable packages at the moment.
 
-You’ll start by editing this README file to learn how to edit a file in Bitbucket.
+## Prerequisites
 
-1. Click **Source** on the left side.
-2. Click the README.md link from the list of files.
-3. Click the **Edit** button.
-4. Delete the following text: *Delete this line to make a change to the README from Bitbucket.*
-5. After making your change, click **Commit** and then **Commit** again in the dialog. The commit page will open and you’ll see the change you just made.
-6. Go back to the **Source** page.
+- Node.js and pnpm 10.x, matching the workspace package manager version.
+- MongoDB access for the backend.
+- Expo tooling for the mobile apps if you want to run them on a device or simulator.
+- Environment variables for the backend and client apps.
 
----
+## Install
 
-## Create a file
+From the repository root:
 
-Next, you’ll add a new file to this repository.
+```bash
+pnpm install
+```
 
-1. Click the **New file** button at the top of the **Source** page.
-2. Give the file a filename of **contributors.txt**.
-3. Enter your name in the empty file space.
-4. Click **Commit** and then **Commit** again in the dialog.
-5. Go back to the **Source** page.
+If you are changing shared types or want to verify the shared package independently, build it with:
 
-Before you move on, go ahead and explore the repository. You've already seen the **Source** page, but check out the **Commits**, **Branches**, and **Settings** pages.
+```bash
+pnpm --filter @adipeli/shared-types build
+```
 
----
+## Environment setup
 
-## Clone a repository
+Create local `.env` files in the relevant app folders. The exact variables depend on which app you are running.
 
-Use these steps to clone from SourceTree, our client for using the repository command-line free. Cloning allows you to work on your files locally. If you don't yet have SourceTree, [download and install first](https://www.sourcetreeapp.com/). If you prefer to clone from the command line, see [Clone a repository](https://confluence.atlassian.com/x/4whODQ).
+### Backend
 
-1. You’ll see the clone button under the **Source** heading. Click that button.
-2. Now click **Check out in SourceTree**. You may need to create a SourceTree account or log in.
-3. When you see the **Clone New** dialog in SourceTree, update the destination path and name if you’d like to and then click **Clone**.
-4. Open the directory you just created to see your repository’s files.
+The backend requires a client URL and a MongoDB URI for the current `NODE_ENV`.
 
-Now that you're more familiar with your Bitbucket repository, go ahead and add a new file locally. You can [push your change back to Bitbucket with SourceTree](https://confluence.atlassian.com/x/iqyBMg), or you can [add, commit,](https://confluence.atlassian.com/x/8QhODQ) and [push from the command line](https://confluence.atlassian.com/x/NQ0zDQ).
+Minimum development setup:
+
+```env
+NODE_ENV=development
+PORT=8000
+CLIENT_URL=http://localhost:5173
+MONGO_DEV_URI=mongodb://127.0.0.1:27017/adipelli
+AUTH_JWT_SECRET=change-me
+```
+
+Useful optional variables:
+
+- `ALLOWED_ORIGINS` for production CORS restrictions.
+- `GOOGLE_MAPS_API_KEY` for Google Maps-related features.
+- `GOOGLE_CLIENT_ID`, `GOOGLE_ANDROID_CLIENT_ID`, `GOOGLE_IOS_CLIENT_ID` for Google auth flows.
+- `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER` for SMS flows.
+- `GCS_PROJECT_ID`, `GCS_BUCKET_NAME`, and either `GCS_KEY_FILE` or `GCS_CLIENT_EMAIL` plus `GCS_PRIVATE_KEY` for Google Cloud Storage.
+
+The backend selects the MongoDB URI by environment:
+
+- `development` -> `MONGO_DEV_URI`
+- `staging` -> `MONGO_STAGE_URI`
+- `loadtest` -> `MONGO_LOADTEST_URI`
+- `production` -> `MONGO_PROD_URI`
+
+### Web apps
+
+- `apps/web-admin` expects `VITE_API_BASE_URL`, usually `http://localhost:8000/api/v1`.
+- `apps/web-warehouse` expects `VITE_BACKEND_URL`, and may also use `VITE_GOOGLE_CLIENT_ID`.
+- `apps/web-manufacturer` expects `VITE_BACKEND_URL`.
+
+Example:
+
+```env
+VITE_API_BASE_URL=http://localhost:8000/api/v1
+VITE_BACKEND_URL=http://localhost:8000/api/v1
+VITE_GOOGLE_CLIENT_ID=your-google-client-id
+```
+
+### Expo apps
+
+- `apps/cart-sync` uses `EXPO_PUBLIC_API_BASE_URL` and Google auth variables such as `EXPO_PUBLIC_GOOGLE_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`, and `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`.
+- `apps/find` uses `EXPO_PUBLIC_API_BASE_URL`.
+
+Example:
+
+```env
+EXPO_PUBLIC_API_BASE_URL=http://localhost:8000/api/v1
+EXPO_PUBLIC_GOOGLE_CLIENT_ID=your-google-client-id
+EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID=your-android-client-id
+EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID=your-ios-client-id
+```
+
+## Run the apps
+
+### Full local stack
+
+The root dev script starts the backend plus the three web apps that currently have workspace packages:
+
+```bash
+pnpm dev
+```
+
+This runs:
+
+- `web-admin`
+- `web-warehouse`
+- `web-manufacturer`
+- `service-backend`
+
+If you want the backend by itself:
+
+```bash
+pnpm --filter service-backend dev
+```
+
+If you want each web app by itself:
+
+```bash
+pnpm --filter web-admin dev
+pnpm --filter web-warehouse dev
+pnpm --filter web-manufacturer dev
+```
+
+If you want the Expo apps by themselves:
+
+```bash
+pnpm --filter cart-sync start
+pnpm --filter find start
+```
+
+Expo also supports platform-specific commands where available:
+
+```bash
+pnpm --filter cart-sync web
+pnpm --filter cart-sync android
+pnpm --filter cart-sync ios
+pnpm --filter find web
+pnpm --filter find android
+pnpm --filter find ios
+```
+
+## Build, lint, and test
+
+From the repository root:
+
+```bash
+pnpm build
+pnpm lint
+pnpm test
+```
+
+`pnpm build` uses Turbo to build the workspace packages in dependency order. `pnpm lint` runs the workspace lint pipeline. `pnpm test` only succeeds for packages that have a real test script; the backend currently ships with a placeholder test command.
+
+## Troubleshooting
+
+- If the backend exits immediately with `CLIENT_URL is not defined in the .env file`, set `CLIENT_URL` in the backend environment file.
+- If the backend reports missing production variables, set `MONGO_PROD_URI`, `AUTH_JWT_SECRET`, and `CLIENT_URL` before starting it in production mode.
+- If the backend cannot connect to MongoDB, verify the `MONGO_DEV_URI` or `MONGO_PROD_URI` value and confirm the database is reachable from your machine.
+- If a web app loads but API calls fail, confirm the app is pointing at `http://localhost:8000/api/v1` and that the backend is actually running.
+- If an Expo app starts but cannot reach the API, set `EXPO_PUBLIC_API_BASE_URL` and restart with a clean cache. For cart-sync, `pnpm --filter cart-sync start:clear` is the quickest reset.
+- If a feature fails only when you use it, the likely cause is a missing optional integration variable such as Google Maps, GCS, Twilio, or Google auth credentials.
+- If `pnpm dev` fails on the mobile customer or owner scripts, that is expected in this workspace snapshot because those packages do not currently exist as runnable app packages.
+
+## Quick launch order
+
+If you are starting everything manually, use this order:
+
+1. Install dependencies with `pnpm install`.
+2. Configure the backend and client `.env` files.
+3. Start the backend with `pnpm --filter service-backend dev`.
+4. Start the web apps or run `pnpm dev` for the main local stack.
+5. Start Expo apps only after the API is reachable.
+
+## API endpoints
+
+- Backend base URL: `http://localhost:8000`
+- Backend API prefix: `/api/v1`
+- Health check: `http://localhost:8000/health`
+
+If you need to inspect implementation details, the backend entry point is `apps/service-backend/src/index.ts` and the shared configuration loader is `apps/service-backend/src/utils/src/config.ts`.

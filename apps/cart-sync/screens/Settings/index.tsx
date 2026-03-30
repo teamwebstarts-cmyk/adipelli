@@ -218,6 +218,7 @@ import {
   X,
   QrCode,
   Receipt,
+  Coffee,
   Mail,
   Lock,
 } from 'lucide-react-native';
@@ -1065,6 +1066,12 @@ const SettingsScreen = () => {
             title="Coupon Redemptions"
             subtitle="View all coupons redeemed at your store"
             onPress={() => navigation.navigate('CouponRedemptions')}
+          />
+          <SettingsItem
+            IconComponent={Coffee}
+            title="Coffee Streak Program"
+            subtitle="Manage store loyalty streaks and free coffee rewards"
+            onPress={() => navigation.navigate('CoffeeStreakProgram')}
           />
         </SettingsSection>
 

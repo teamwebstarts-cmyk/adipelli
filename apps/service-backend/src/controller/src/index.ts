@@ -28,6 +28,7 @@ import { yesno } from "../../utils/src/misc";
 import { apiLimiter, authLimiter, passwordResetLimiter } from "../../middleware/src/rateLimiter";
 import { router as demandRouter } from "./demand";
 import { router as issueRouter } from "./issue";
+import { router as streakRouter } from "./streak";
 
 import { router as searchRouter } from "./search"
 
@@ -126,6 +127,7 @@ router.use("/upload", uploadRouter); // Use upload router
 
 router.use("/demand", demandRouter);
 router.use("/issues", issueRouter);
+router.use("/streak", streakRouter);
 
 
 

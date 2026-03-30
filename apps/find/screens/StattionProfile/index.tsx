@@ -65,6 +65,67 @@ const writeReviewOverlayWrapper = StyleSheet.create({
 const writeReviewOverlayBg = StyleSheet.create({
   root: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.5)" },
 }).root;
+const coffeeStreakBanner = StyleSheet.create({
+  card: {
+    marginTop: 16,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: "#A7F3D0",
+    backgroundColor: "#ECFDF5",
+    padding: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  textWrap: {
+    flex: 1,
+    marginRight: 12,
+  },
+  pill: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#DCFCE7",
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "#86EFAC",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  pillText: {
+    marginLeft: 6,
+    color: "#166534",
+    fontSize: 12,
+    fontWeight: "800",
+    textTransform: "uppercase",
+  },
+  title: {
+    marginTop: 10,
+    color: "#14532D",
+    fontSize: 16,
+    fontWeight: "800",
+  },
+  subtitle: {
+    marginTop: 4,
+    color: "#166534",
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  cta: {
+    minWidth: 94,
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: "#166534",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  ctaText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "800",
+  },
+});
 
 // Opening hours: API uses lowercase day names and "HH:mm" 24h
 const WEEK_DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] as const;
@@ -959,6 +1020,33 @@ const StationProfile: React.FC = () => {
             <Text style={styles.actionBtnOutlineText}>Share</Text>
           </TouchableOpacity>
         </View>
+
+        {stationData?.raw?.isStreakPartner ? (
+          <TouchableOpacity
+            style={coffeeStreakBanner.card}
+            activeOpacity={0.88}
+            onPress={() =>
+              (navigation as any).navigate("coffee-streak", {
+                storeId: stationId,
+                storeName: stationData?.name,
+              })
+            }
+          >
+            <View style={coffeeStreakBanner.textWrap}>
+              <View style={coffeeStreakBanner.pill}>
+                <Coffee size={14} color="#166534" strokeWidth={2.4} />
+                <Text style={coffeeStreakBanner.pillText}>Coffee Streak Partner</Text>
+              </View>
+              <Text style={coffeeStreakBanner.title}>Buy daily, earn a free coffee</Text>
+              <Text style={coffeeStreakBanner.subtitle}>
+                Scan one coffee receipt per day for 7 days and claim your reward here.
+              </Text>
+            </View>
+            <View style={coffeeStreakBanner.cta}>
+              <Text style={coffeeStreakBanner.ctaText}>Open</Text>
+            </View>
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       {/* 3. SEARCH & FILTERS - Integrated into Drawer */}

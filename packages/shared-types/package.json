@@ -84,6 +84,10 @@
     "./src/issue": {
       "types": "./dist/issue.d.ts",
       "default": "./dist/issue.js"
+    },
+    "./src/storeProductConfig": {
+      "types": "./dist/storeProductConfig.d.ts",
+      "default": "./dist/storeProductConfig.js"
     }
   },
   "scripts": {

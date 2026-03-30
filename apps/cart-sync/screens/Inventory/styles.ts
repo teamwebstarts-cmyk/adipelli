@@ -1730,6 +1730,31 @@ export const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#111827',
   },
+
+  detailStockManagementSection: {
+    marginTop: 16,
+    paddingTop: 18,
+    borderTopWidth: 1,
+    borderTopColor: '#F3F4F6',
+  },
+  detailStockManagementSaveButton: {
+    marginTop: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#166534',
+    paddingVertical: 12,
+    borderRadius: 12,
+  },
+  detailStockManagementSaveButtonDisabled: {
+    opacity: 0.55,
+  },
+  detailStockManagementSaveButtonText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
   
   sectionTitle: {
     fontSize: isSmallScreen ? 16 : 18,

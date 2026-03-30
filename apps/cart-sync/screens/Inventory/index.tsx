@@ -59,7 +59,7 @@ import {
   Flag
 } from 'lucide-react-native';
 import {styles} from "./styles"
-import { inventoryService, productService, uploadService, categoryService, cartService } from '../../services';
+import { inventoryService, productService, uploadService, categoryService, cartService, storeProductConfigService } from '../../services';
 import { IInventory, InventoryStatus } from '@adipeli/shared-types/src/inventory';
 import { IProduct } from '@adipeli/shared-types/src/product';
 import { UserRole } from '@adipeli/shared-types/src/user';
@@ -433,11 +433,23 @@ const InventoryManagement = () => {
   );
   const [selectedProduct, setSelectedProduct] = useState<any>(null);
   const [stockAdjustment, setStockAdjustment] = useState('');
+  const [detailProductPrice, setDetailProductPrice] = useState('');
+  const [detailDealPrice, setDetailDealPrice] = useState('');
+  const [detailDealDescription, setDetailDealDescription] = useState('');
+  const [detailProductDescription, setDetailProductDescription] = useState('');
+  const [detailStoreConfigLoading, setDetailStoreConfigLoading] = useState(false);
+  const [detailStoreConfigSaving, setDetailStoreConfigSaving] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [isLoadingMoreInventory, setIsLoadingMoreInventory] = useState(false);
   const feedback = useFeedback();
+
+  const detailInventoryProductId = useMemo(() => {
+    if (!selectedProduct) return '';
+    const id = selectedProduct.productInventoryId ?? selectedProduct.productId ?? selectedProduct._id;
+    return id ? String(id) : '';
+  }, [selectedProduct]);
 
   const canViewPendingQueue =
     user?.role === UserRole.OWNER || user?.role === UserRole.STORE_MANAGER;
@@ -497,6 +509,45 @@ const InventoryManagement = () => {
       setShowTourGuide(false);
     }
   }, [isFocused, showTourGuide]);
+
+  // Load per-store pricing / deal config on product detail (inventory items only)
+  useEffect(() => {
+    if (currentScreen !== 'detail' || !store?._id || !selectedProduct?.inventoryId || !detailInventoryProductId) {
+      return;
+    }
+    let cancelled = false;
+    setDetailStoreConfigLoading(true);
+    storeProductConfigService
+      .get(store._id, detailInventoryProductId)
+      .then((doc) => {
+        if (cancelled) return;
+        if (doc != null && typeof doc === 'object' && 'storeId' in doc) {
+          setDetailProductPrice(doc.productPrice != null ? String(doc.productPrice) : '');
+          setDetailDealPrice(doc.dealPrice != null ? String(doc.dealPrice) : '');
+          setDetailDealDescription(doc.dealDescription ?? '');
+          setDetailProductDescription(doc.productDescription ?? '');
+        } else {
+          setDetailProductPrice('');
+          setDetailDealPrice('');
+          setDetailDealDescription('');
+          setDetailProductDescription('');
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setDetailProductPrice('');
+          setDetailDealPrice('');
+          setDetailDealDescription('');
+          setDetailProductDescription('');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setDetailStoreConfigLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentScreen, store?._id, selectedProduct?.inventoryId, detailInventoryProductId]);
 
   // Defer Quick Add modal content to next tick - prevents UI freeze when opening (overlay renders first)
   useEffect(() => {
@@ -1985,6 +2036,50 @@ const InventoryManagement = () => {
       setQuickAddVisible(true);
     }
   }, [selectedProduct]);
+
+  const handleSaveStoreProductConfig = useCallback(async () => {
+    if (!store?._id || !selectedProduct?.inventoryId || !detailInventoryProductId) {
+      feedback.error('Missing store or product information.');
+      return;
+    }
+    const parsePrice = (s: string): number | null | undefined => {
+      const t = s.trim();
+      if (!t) return null;
+      const n = parseFloat(t.replace(/,/g, ''));
+      return Number.isFinite(n) ? n : undefined;
+    };
+    const pp = parsePrice(detailProductPrice);
+    const dp = parsePrice(detailDealPrice);
+    if (pp === undefined || dp === undefined) {
+      feedback.error('Enter valid prices or leave them empty.');
+      return;
+    }
+    setDetailStoreConfigSaving(true);
+    try {
+      await storeProductConfigService.upsert({
+        storeId: store._id,
+        productId: detailInventoryProductId,
+        productPrice: pp,
+        dealPrice: dp,
+        dealDescription: detailDealDescription.trim(),
+        productDescription: detailProductDescription.trim(),
+      });
+      feedback.success('Stock and pricing saved');
+    } catch (err: any) {
+      feedback.error(getUserFriendlyErrorMessage(err) || 'Could not save');
+    } finally {
+      setDetailStoreConfigSaving(false);
+    }
+  }, [
+    store?._id,
+    selectedProduct?.inventoryId,
+    detailInventoryProductId,
+    detailProductPrice,
+    detailDealPrice,
+    detailDealDescription,
+    detailProductDescription,
+    feedback,
+  ]);
 
   const resetForm = () => {
     setFormData({
@@ -4396,10 +4491,13 @@ const InventoryManagement = () => {
                   </View>
                 </View>
 
-                {/* Quick Stock Management */}
+                {/* Stock management: quantity shortcuts + store price / deal / descriptions (saved to store product config) */}
                 <View style={styles.detailQuickStock}>
                   <View style={styles.detailQuickStockHeader}>
-                    <Text style={styles.detailQuickStockTitle}>Quick Stock Management</Text>
+                    <Text style={styles.detailQuickStockTitle}>Stock Management</Text>
+                    {detailStoreConfigLoading ? (
+                      <ActivityIndicator size="small" color="#166534" />
+                    ) : null}
                   </View>
                   <View style={styles.detailQuickButtons}>
                     <TouchableOpacity 
@@ -4454,6 +4552,74 @@ const InventoryManagement = () => {
                       <PackagePlus color="#10B981" size={20} />
                       <Text style={styles.detailStockButtonText}>+10</Text>
                     </TouchableOpacity>
+                  </View>
+                  <View style={styles.detailStockManagementSection}>
+                  <View style={styles.formGroup}>
+                    <Text style={styles.inputLabel}>Price</Text>
+                    <TextInput
+                      value={detailProductPrice}
+                      onChangeText={setDetailProductPrice}
+                      placeholder="e.g. 99.99"
+                      placeholderTextColor="#9CA3AF"
+                      keyboardType="decimal-pad"
+                      style={styles.formInput}
+                      editable={!detailStoreConfigLoading && !detailStoreConfigSaving}
+                    />
+                  </View>
+                  <View style={styles.formGroup}>
+                    <Text style={styles.inputLabel}>Deal price</Text>
+                    <TextInput
+                      value={detailDealPrice}
+                      onChangeText={setDetailDealPrice}
+                      placeholder="Optional promotional price"
+                      placeholderTextColor="#9CA3AF"
+                      keyboardType="decimal-pad"
+                      style={styles.formInput}
+                      editable={!detailStoreConfigLoading && !detailStoreConfigSaving}
+                    />
+                  </View>
+                  <View style={styles.formGroup}>
+                    <Text style={styles.inputLabel}>Deal description</Text>
+                    <TextInput
+                      value={detailDealDescription}
+                      onChangeText={setDetailDealDescription}
+                      placeholder="Short deal text for customers"
+                      placeholderTextColor="#9CA3AF"
+                      style={[styles.formInput, styles.textArea]}
+                      multiline
+                      numberOfLines={3}
+                      textAlignVertical="top"
+                      editable={!detailStoreConfigLoading && !detailStoreConfigSaving}
+                    />
+                  </View>
+                  <View style={styles.formGroup}>
+                    <Text style={styles.inputLabel}>Product description</Text>
+                    <TextInput
+                      value={detailProductDescription}
+                      onChangeText={setDetailProductDescription}
+                      placeholder="How you describe this product in your store"
+                      placeholderTextColor="#9CA3AF"
+                      style={[styles.formInput, styles.textArea]}
+                      multiline
+                      numberOfLines={4}
+                      textAlignVertical="top"
+                      editable={!detailStoreConfigLoading && !detailStoreConfigSaving}
+                    />
+                  </View>
+                  <TouchableOpacity
+                    style={[
+                      styles.detailStockManagementSaveButton,
+                      (detailStoreConfigLoading || detailStoreConfigSaving) && styles.detailStockManagementSaveButtonDisabled,
+                    ]}
+                    onPress={handleSaveStoreProductConfig}
+                    disabled={detailStoreConfigLoading || detailStoreConfigSaving}
+                    activeOpacity={0.85}
+                  >
+                    <Check color="#FFFFFF" size={20} />
+                    <Text style={styles.detailStockManagementSaveButtonText}>
+                      {detailStoreConfigSaving ? 'Saving…' : 'Save'}
+                    </Text>
+                  </TouchableOpacity>
                   </View>
                 </View>
               </>

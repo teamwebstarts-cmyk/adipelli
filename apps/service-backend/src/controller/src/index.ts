@@ -28,6 +28,7 @@ import { yesno } from "../../utils/src/misc";
 import { apiLimiter, authLimiter, passwordResetLimiter } from "../../middleware/src/rateLimiter";
 import { router as demandRouter } from "./demand";
 import { router as issueRouter } from "./issue";
+import { router as storeProductConfigRouter } from "./storeProductConfig";
 
 import { router as searchRouter } from "./search"
 
@@ -82,6 +83,9 @@ router.use("/products", productRouter);
 
 // Protected inventory management routes
 router.use("/inventories", inventoryRouter);
+
+// Per-store product pricing / deal config (inventory product details)
+router.use("/store-product-configs", storeProductConfigRouter);
 
 // Protected cart management routes
 router.use("/carts", cartRouter);

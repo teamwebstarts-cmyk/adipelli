@@ -9,6 +9,11 @@ export interface IAdCampaign<_Id = string> {
   _id: _Id;
   creatorId: _Id; // specific owner (manufacturer or warehouse owner)
   ownerType?: "manufacturer" | "warehouse"; // Optional helper if needed, or infer from user role
+  /**
+   * Optional: the specific store this ad belongs to (primarily for store owners/managers).
+   * When present, it allows store-scoped ad fetching in cart-sync.
+   */
+  storeId?: _Id;
   name: string;
   target?: {
     audience?: Audience[];

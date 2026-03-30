@@ -3,9 +3,11 @@ import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
 import { IAdCampaign, AD_CAMPAIGN_STATUSES } from "@adipeli/shared-types/src/adCampaign";
 import { UserRole } from "@adipeli/shared-types/src/user";
+import axios from "axios";
+import path from "path";
 
 const router = express.Router();
-import { bucket, bucketName } from "../../config/storage";
+import { bucket, bucketName, uploadToGCS } from "../../config/storage";
 
 // DEBUG MIDDLEWARE
 router.use((req, res, next) => {
@@ -54,10 +56,281 @@ const signCampaignCreatives = async (campaign: any) => {
   return c;
 };
 
+// -----------------------------
+// Google Vertex AI (Imagen) helpers
+// -----------------------------
+const VERTEX_PROJECT_ID =
+  process.env.VERTEX_AI_PROJECT_ID || process.env.GOOGLE_CLOUD_PROJECT || "";
+const VERTEX_LOCATION = process.env.VERTEX_AI_LOCATION || "us-central1";
+
+const VERTEX_IMAGE_GENERATE_MODEL = "imagen-3.0-generate-002";
+const VERTEX_IMAGE_EDIT_MODEL = "imagen-3.0-capability-001";
+
+const getVertexAccessToken = async (): Promise<string> => {
+  const { GoogleAuth } = require("google-auth-library");
+
+  const scopes = ["https://www.googleapis.com/auth/cloud-platform"];
+
+  // Reuse the same service-account key that we already use for GCS uploads,
+  // so Vertex auth works even when GOOGLE_APPLICATION_CREDENTIALS isn't set.
+  const keyFile = process.env.GCS_KEY_FILE;
+  const keyFilename = keyFile
+    ? path.isAbsolute(keyFile)
+      ? keyFile
+      : path.resolve(__dirname, "../../../", keyFile)
+    : undefined;
+
+  const auth = new GoogleAuth(
+    keyFilename
+      ? {
+          scopes,
+          keyFilename,
+        }
+      : {
+          scopes,
+        }
+  );
+  const client = await auth.getClient();
+  const tokenResponse = await client.getAccessToken();
+  const token = tokenResponse?.token;
+  if (!token) throw new Error("Failed to obtain Vertex AI access token");
+  return token;
+};
+
+const vertexPredict = async (model: string, body: any): Promise<any> => {
+  if (!VERTEX_PROJECT_ID) {
+    throw new Error("Missing VERTEX_AI_PROJECT_ID (or GOOGLE_CLOUD_PROJECT) env var");
+  }
+
+  const token = await getVertexAccessToken();
+  const url = `https://${VERTEX_LOCATION}-aiplatform.googleapis.com/v1/projects/${VERTEX_PROJECT_ID}/locations/${VERTEX_LOCATION}/publishers/google/models/${model}:predict`;
+  try {
+    const resp = await axios.post(url, body, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      timeout: 120000,
+    });
+    return resp.data;
+  } catch (err: any) {
+    const status = err?.response?.status;
+    const data = err?.response?.data;
+    console.error("[VertexAI] Predict error", {
+      model,
+      location: VERTEX_LOCATION,
+      projectId: VERTEX_PROJECT_ID,
+      status,
+      responseData: data,
+    });
+
+    // Include Vertex error body so you can fix IAM/API quickly.
+    const msg =
+      (typeof data === "string" && data) ||
+      data?.error?.message ||
+      data?.message ||
+      err?.message ||
+      "Vertex AI request failed";
+
+    throw new Error(`Vertex AI predict failed (${status || "unknown"}): ${msg}`);
+  }
+};
+
+const mimeTypeToExt = (mimeType?: string) => {
+  const mt = String(mimeType || "").toLowerCase();
+  if (mt.includes("jpeg") || mt.includes("jpg")) return "jpg";
+  return "png";
+};
+
+const bufferFromBase64 = (b64: string) => Buffer.from(b64, "base64");
+
+const uploadAiImageBuffer = async ({
+  buffer,
+  mimeType,
+  folder,
+  index,
+}: {
+  buffer: Buffer;
+  mimeType: string | undefined;
+  folder: string;
+  index: number;
+}): Promise<string> => {
+  const ext = mimeTypeToExt(mimeType);
+  const originalname = `ai-${Date.now()}-${index}.${ext}`;
+
+  // `uploadToGCS` only uses mimetype, originalname, and buffer.
+  const mockFile = {
+    originalname,
+    mimetype: mimeType || "image/png",
+    buffer,
+  } as any;
+
+  return await uploadToGCS(mockFile, folder);
+};
+
+// -----------------------------
+// AI endpoints
+// -----------------------------
+const generateImages = async (req: Request) => {
+  const { prompt, sampleCount, aspectRatio } = req.body || {};
+
+  if (!prompt || typeof prompt !== "string" || !prompt.trim()) {
+    throw new Exception("prompt is required", Exception.Type.InvalidParam);
+  }
+
+  const count = Math.max(1, Math.min(4, Number(sampleCount ?? 4)));
+  const ratio = typeof aspectRatio === "string" ? aspectRatio : undefined;
+
+  const body = {
+    instances: [{ prompt: prompt.trim() }],
+    parameters: {
+      sampleCount: count,
+      ...(ratio ? { aspectRatio: ratio } : {}),
+      outputOptions: {
+        mimeType: "image/png",
+        compressionQuality: 75,
+      },
+    },
+  };
+
+  try {
+    const data = await vertexPredict(VERTEX_IMAGE_GENERATE_MODEL, body);
+    const predictions = Array.isArray(data?.predictions) ? data.predictions : [];
+    if (!predictions.length) {
+      throw new Error("Vertex AI returned no predictions");
+    }
+
+    const results: string[] = [];
+    for (let i = 0; i < predictions.length; i++) {
+      const p = predictions[i];
+      const b64 = p?.bytesBase64Encoded;
+      if (!b64) continue;
+      const imgBuffer = bufferFromBase64(b64);
+      const url = await uploadAiImageBuffer({
+        buffer: imgBuffer,
+        mimeType: p?.mimeType,
+        folder: "ad-campaign-ai/generated",
+        index: i,
+      });
+      results.push(url);
+    }
+
+    if (!results.length) {
+      throw new Error("No images were returned by Vertex AI");
+    }
+
+    return { images: results };
+  } catch (err: any) {
+    console.error("[AdCampaign AI] generateImages error:", err);
+    throw new Exception(err?.message || "Failed to generate images", Exception.Type.InternalError);
+  }
+};
+
+const editImages = async (req: Request) => {
+  const { prompt, imageUrls, sampleCount } = req.body || {};
+
+  if (!prompt || typeof prompt !== "string" || !prompt.trim()) {
+    throw new Exception("prompt is required", Exception.Type.InvalidParam);
+  }
+  if (!Array.isArray(imageUrls) || imageUrls.length === 0) {
+    throw new Exception("imageUrls (array) is required", Exception.Type.InvalidParam);
+  }
+
+  const count = Math.max(1, Math.min(4, Number(sampleCount ?? 1)));
+
+  try {
+    const outputs: Array<{ inputImageUrl: string; images: string[] }> = [];
+
+    for (let inputIndex = 0; inputIndex < imageUrls.length; inputIndex++) {
+      const inputImageUrl = imageUrls[inputIndex];
+
+      const dl = await axios.get(inputImageUrl, { responseType: "arraybuffer", timeout: 60000 });
+      const bytes = Buffer.from(dl.data);
+      const mimeType = (dl.headers?.["content-type"] as string | undefined) || "image/png";
+      const b64 = bytes.toString("base64");
+
+      const body = {
+        instances: [
+          {
+            prompt: prompt.trim(),
+            referenceImages: [
+              {
+                referenceType: "REFERENCE_TYPE_RAW",
+                referenceId: 1,
+                referenceImage: { bytesBase64Encoded: b64 },
+              },
+              {
+                referenceType: "REFERENCE_TYPE_MASK",
+                referenceId: 2,
+                referenceImage: { bytesBase64Encoded: b64 },
+                // Use auto background segmentation for the masked region.
+                // This avoids us needing to generate an explicit mask on-device.
+                maskImageConfig: { maskMode: "MASK_MODE_BACKGROUND" },
+              },
+            ],
+          },
+        ],
+        parameters: {
+          editConfig: { baseSteps: 35 },
+          editMode: "EDIT_MODE_BGSWAP",
+          sampleCount: count,
+          outputOptions: {
+            mimeType: "image/png",
+            compressionQuality: 75,
+          },
+        },
+      };
+
+      const data = await vertexPredict(VERTEX_IMAGE_EDIT_MODEL, body);
+      const predictions = Array.isArray(data?.predictions) ? data.predictions : [];
+
+      const urls: string[] = [];
+      for (let i = 0; i < predictions.length; i++) {
+        const p = predictions[i];
+        const outB64 = p?.bytesBase64Encoded;
+        if (!outB64) continue;
+        const outBuffer = bufferFromBase64(outB64);
+        const url = await uploadAiImageBuffer({
+          buffer: outBuffer,
+          mimeType: p?.mimeType || mimeType,
+          folder: "ad-campaign-ai/edited",
+          index: i + inputIndex * 10,
+        });
+        urls.push(url);
+      }
+
+      outputs.push({ inputImageUrl, images: urls });
+    }
+
+    // Flatten convenience too (so UI can just take `.images`)
+    const flat = outputs.flatMap((o) => o.images);
+    if (!flat.length) {
+      throw new Error("Vertex AI returned no edited images");
+    }
+
+    return { images: flat, outputs };
+  } catch (err: any) {
+    console.error("[AdCampaign AI] editImages error:", err);
+    throw new Exception(err?.message || "Failed to edit images", Exception.Type.InternalError);
+  }
+};
+
 const add = async (req: Request) => {
-  const { name, target, creatives, startAt, endAt, status, trackingPixels, conversionUrl, bannerConfig } = req.body;
+  const {
+    name,
+    target,
+    creatives,
+    startAt,
+    endAt,
+    status,
+    trackingPixels,
+    conversionUrl,
+    bannerConfig,
+    storeId,
+  } = req.body;
   const AdCampaign = (req as any).models.adCampaign;
   const user = (req as any).user;
+  const Store = (req as any).models.store;
 
   // Validate required fields
   // Enforce creatorId from authenticated user
@@ -65,6 +338,36 @@ const add = async (req: Request) => {
 
   if (!name) {
     throw new Exception("Campaign name is required", Exception.Type.InvalidParam);
+  }
+
+  let resolvedStoreId: any = storeId;
+  const canSetStoreId = user.role === UserRole.OWNER || user.role === UserRole.STORE_MANAGER || user.role === UserRole.ADMIN;
+
+  // Owner/store manager can only create ads for their own store.
+  if (resolvedStoreId && !canSetStoreId) {
+    throw new Exception("storeId is only allowed for store owners/managers", Exception.Type.AuthFailed);
+  }
+
+  if (!resolvedStoreId && (user.role === UserRole.OWNER || user.role === UserRole.STORE_MANAGER)) {
+    // Best-effort default: if client didn't send storeId, derive the current store.
+    if (user.role === UserRole.OWNER) {
+      const s = await Store.findOne({ ownerId: user._id }).select("_id").lean();
+      resolvedStoreId = s?._id;
+    } else if (user.role === UserRole.STORE_MANAGER) {
+      const s = await Store.findOne({ storeManagers: user._id }).select("_id").lean();
+      resolvedStoreId = s?._id;
+    }
+  }
+
+  if (resolvedStoreId && (user.role === UserRole.OWNER || user.role === UserRole.STORE_MANAGER)) {
+    const storeMatch = await Store.findOne({
+      _id: resolvedStoreId,
+      ...(user.role === UserRole.OWNER ? { ownerId: user._id } : { storeManagers: user._id }),
+    }).select("_id").lean();
+
+    if (!storeMatch) {
+      throw new Exception("You can only create ads for your own store", Exception.Type.AuthFailed);
+    }
   }
 
   const newAdCampaign: Partial<IAdCampaign> = {
@@ -82,7 +385,8 @@ const add = async (req: Request) => {
     status: status || "draft",
     trackingPixels,
     conversionUrl,
-    bannerConfig
+    bannerConfig,
+    storeId: resolvedStoreId,
   };
 
   try {
@@ -262,7 +566,7 @@ const updateMetrics = async (req: Request) => {
 
 const getActive = async (req: Request) => {
   const AdCampaign = (req as any).models.adCampaign;
-  const { audience, region, category, storeType } = req.query;
+  const { audience, region, category, storeType, storeId, adminOnly } = req.query;
 
   const now = new Date();
 
@@ -299,6 +603,22 @@ const getActive = async (req: Request) => {
   if (storeType) {
     // MongoDB will match if target.storeTypes array contains this storeType
     filter["target.storeTypes"] = storeType;
+  }
+
+  // Express parses query params as string/ParsedQs, so normalize to string.
+  const adminOnlyVal = Array.isArray(adminOnly) ? adminOnly[0] : adminOnly;
+  const adminOnlyStr = String(adminOnlyVal ?? "").toLowerCase();
+  const isAdminOnly = adminOnlyStr === "true" || adminOnlyStr === "1";
+
+  if (isAdminOnly) {
+    // "Admin campaigns" are the global ones created without a storeId.
+    filter.$and = filter.$and || [];
+    filter.$and.push({
+      $or: [{ storeId: { $exists: false } }, { storeId: null }],
+    });
+  } else if (storeId) {
+    // Store-scoped ads (used by find store details).
+    filter.storeId = storeId;
   }
 
   const activeAdCampaigns = await AdCampaign.find(filter)
@@ -517,6 +837,8 @@ const estimateAudience = async (req: Request) => {
 };
 
 router.post("/estimate-audience", json(estimateAudience));
+router.post("/generate-images", json(generateImages));
+router.post("/edit-images", json(editImages));
 router.post("/", json(add));
 router.get("/", json(find));
 router.get("/active", json(getActive));

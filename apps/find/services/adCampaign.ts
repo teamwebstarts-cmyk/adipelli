@@ -16,7 +16,7 @@ export class AdCampaign {
     return await this.mfind(queryParams);
   }
 
-  async getActive(queryParams?: { audience?: string, region?: string, category?: string, storeType?: string }): Promise<IAdCampaign[]> {
+  async getActive(queryParams?: { audience?: string; region?: string; category?: string; storeType?: string; storeId?: string; adminOnly?: boolean }): Promise<IAdCampaign[]> {
     try {
       const resp = await apiWithAuth.get(`${this.mountPath}/active`, { params: queryParams });
       return (resp?.data ?? resp) as IAdCampaign[];

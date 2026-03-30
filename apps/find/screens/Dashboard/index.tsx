@@ -621,7 +621,7 @@ export default function CustomerHomeScreen() {
   useEffect(() => {
     const fetchBanners = async () => {
       try {
-        const raw = await adCampaignService.getActive({ audience: "customers" });
+        const raw = await adCampaignService.getActive({ audience: "customers", adminOnly: true });
         const campaigns = Array.isArray(raw) ? raw : (raw as any)?.data ?? [];
         if (!campaigns.length) {
           setAdBanners([]);
@@ -1627,21 +1627,24 @@ export default function CustomerHomeScreen() {
             <TouchableOpacity style={styles.seeAllButton} onPress={() => {
               const loc = coordinates || locationService.getCurrentLocation();
               // Pass displayedStations as initialStores so map shows markers immediately
-              const initialStores = displayedStations
-                .map((s) => {
+              const initialStores = (displayedStations as any[])
+                .map((s: any) => {
                   const coords = s.location?.geo?.coordinates ?? s.location?.coordinates ?? [];
                   const lat = Number(coords[1]);
                   const lng = Number(coords[0]);
                   if (!lat || !lng || isNaN(lat) || isNaN(lng)) return null;
                   return {
-                    id: String(s.id),
-                    name: s.name ?? 'Store',
+                    id: String(s.id ?? s._id),
+                    name: s.name ?? s._name ?? 'Store',
                     latitude: lat,
                     longitude: lng,
                     address: s.address ?? s.location?.address,
-                    distance: s.distance ?? 'Nearby',
-                    rating: typeof s.rating === 'number' ? { avg: s.rating, count: s.reviews ?? 0 } : undefined,
-                    category: s.category,
+                    distance: s.distance ?? s._distanceText ?? 'Nearby',
+                    rating:
+                      typeof s.rating === 'number'
+                        ? { avg: s.rating, count: s.reviews ?? 0 }
+                        : (typeof s.rating?.avg === 'number' ? { avg: s.rating.avg, count: s.rating.count ?? 0 } : undefined),
+                    category: s.category ?? s.categoryId,
                   };
                 })
                 .filter(Boolean);

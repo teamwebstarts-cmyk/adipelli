@@ -19,7 +19,7 @@ import { Header } from "../../components/Header";
 import StandaloneBottomBar from "../../components/StandaloneBottomBar";
 import { styles } from "./styles";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
-import { productService, searchService } from "../../services";
+import { productService, searchService, storeProductConfigService } from "../../services";
 import { resolveImageUrl, calculateStockStatus } from "../../services/utils";
 
 const { width } = Dimensions.get("window");
@@ -32,6 +32,10 @@ type RouteParams = {
     stockCount?: number;
     thresholdLow?: number;
     stockStatus?: string;
+    productPrice?: number | null;
+    dealPrice?: number | null;
+    dealDescription?: string;
+    productDescription?: string;
   };
 };
 
@@ -331,6 +335,33 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
       };
     }
 
+    const stationIdForConfig = routeStationId ?? finalProduct.stationId;
+    if (stationIdForConfig) {
+      try {
+        const cfg = await storeProductConfigService.get(String(stationIdForConfig), String(routeProductId));
+        if (cfg) {
+          finalProduct = {
+            ...finalProduct,
+            productPrice: cfg.productPrice ?? null,
+            dealPrice: cfg.dealPrice ?? null,
+            dealDescription: cfg.dealDescription ?? "",
+            productDescription: cfg.productDescription ?? "",
+          };
+        }
+      } catch {
+        // Keep base product data if config fetch fails.
+      }
+    } else if (route?.params) {
+      // Fallback from navigation params (if provided by store profile list cards).
+      finalProduct = {
+        ...finalProduct,
+        productPrice: route.params.productPrice ?? null,
+        dealPrice: route.params.dealPrice ?? null,
+        dealDescription: route.params.dealDescription ?? "",
+        productDescription: route.params.productDescription ?? "",
+      };
+    }
+
     setProduct(finalProduct);
     setLoading(false);
   };
@@ -600,6 +631,11 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
           </View>
 
           <Text style={styles.title}>{product.name}</Text>
+          {product.productPrice != null && Number(product.productPrice) > 0 ? (
+            <View style={styles.priceContainer}>
+              <Text style={styles.priceText}>${Number(product.productPrice).toFixed(2)}</Text>
+            </View>
+          ) : null}
 
           {/* Stock Status — hidden
           <View style={styles.stockRow}>
@@ -650,16 +686,37 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
             </ScrollView>
           </View> */}
 
-          {/* Description */}
+          {(product.dealPrice != null && Number(product.dealPrice) > 0) || (product.dealDescription && String(product.dealDescription).trim().length > 0) ? (
+            <View style={styles.section}>
+              <View style={styles.sectionHeaderContainer}>
+                <View style={styles.sectionIconContainer}>
+                  <Feather name="tag" size={16} color="#166534" />
+                </View>
+                <Text style={styles.sectionHeader}>Deal Info</Text>
+              </View>
+              <View style={styles.descriptionCard}>
+                {product.dealPrice != null && Number(product.dealPrice) > 0 ? (
+                  <Text style={styles.descriptionText}>Deal Price: ${Number(product.dealPrice).toFixed(2)}</Text>
+                ) : null}
+                {product.dealDescription && String(product.dealDescription).trim().length > 0 ? (
+                  <Text style={styles.descriptionText}>{String(product.dealDescription).trim()}</Text>
+                ) : null}
+              </View>
+            </View>
+          ) : null}
+
+          {/* Product Description */}
           <View style={styles.section}>
             <View style={styles.sectionHeaderContainer}>
               <View style={styles.sectionIconContainer}>
                 <Feather name="file-text" size={16} color="#166534" />
               </View>
-              <Text style={styles.sectionHeader}>Description</Text>
+              <Text style={styles.sectionHeader}>Product Description</Text>
             </View>
             <View style={styles.descriptionCard}>
-              <Text style={styles.descriptionText}>{product.description || STATIC_DESCRIPTION_FALLBACK}</Text>
+              <Text style={styles.descriptionText}>
+                {product.productDescription || product.description || STATIC_DESCRIPTION_FALLBACK}
+              </Text>
             </View>
           </View>
 

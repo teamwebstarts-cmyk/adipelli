@@ -805,23 +805,39 @@ export default function SellerDashboard() {
   // Show skeleton only when we have no data at all and are still loading
   const isInitialDashboardLoading = !hasAnyData && (authLoading || dashboardQuery.isLoading || !dashboardQuery.isFetched);
 
-  // --- Dynamic Ad Banners (audience: owners; show campaigns with banner image + optional link) ---
+  // --- Dynamic Ad Banners (audience: customers) ---
   useEffect(() => {
     let cancelled = false;
     const fetchBanners = async () => {
       try {
-        const campaigns = await adCampaignService.getActive({ audience: 'owners' });
+        const campaigns = await adCampaignService.getActive({
+          audience: 'customers',
+          adminOnly: true,
+        });
         const list = Array.isArray(campaigns) ? campaigns : [];
-        const withImage = list.filter((c: IAdCampaign) => (c.bannerConfig as any)?.backgroundImage);
-        const mapped: BannerItem[] = withImage.map((c: IAdCampaign) => {
+
+        // Flatten `creatives[]` so multiple uploaded/generated photos become a carousel.
+        const mapped: BannerItem[] = [];
+        for (const c of list as IAdCampaign[]) {
           const cfg = c.bannerConfig as { backgroundImage?: string; bannerLink?: string; buttonLink?: string } | undefined;
           const link = cfg?.bannerLink || cfg?.buttonLink;
-          return {
-            id: (c as any)._id,
-            imageUrl: cfg?.backgroundImage || '',
-            link: typeof link === 'string' && (link.startsWith('http://') || link.startsWith('https://')) ? link : undefined,
-          };
-        });
+
+          const creatives = Array.isArray(c.creatives) ? (c.creatives as string[]).filter(Boolean) : [];
+          const fallbackImage = cfg?.backgroundImage;
+          const images = creatives.length > 0 ? creatives : (fallbackImage ? [fallbackImage] : []);
+
+          images.forEach((imageUrl, idx) => {
+            mapped.push({
+              id: `${(c as any)._id}:${idx}`,
+              imageUrl,
+              link:
+                typeof link === 'string' && (link.startsWith('http://') || link.startsWith('https://'))
+                  ? link
+                  : undefined,
+            });
+          });
+        }
+
         if (!cancelled) setAdBanners(mapped);
       } catch (e) {
         if (!cancelled) setAdBanners([]);
@@ -829,7 +845,7 @@ export default function SellerDashboard() {
     };
     fetchBanners();
     return () => { cancelled = true; };
-  }, [authStore?._id]);
+  }, [user?._id]);
 
   // Fetch dashboard data. silentRefetch = true: no loading spinners (background refetch on focus).
   const fetchDashboardData = async (isRefresh = false, silentRefetch = false) => {

@@ -220,6 +220,7 @@ import {
   Receipt,
   Mail,
   Lock,
+  Sparkles,
 } from 'lucide-react-native';
 import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { styles } from './styles';
@@ -1065,6 +1066,12 @@ const SettingsScreen = () => {
             title="Coupon Redemptions"
             subtitle="View all coupons redeemed at your store"
             onPress={() => navigation.navigate('CouponRedemptions')}
+          />
+          <SettingsItem
+            IconComponent={Sparkles}
+            title="Create Special Deals and Store ad"
+            subtitle="Upload photos or generate with AI"
+            onPress={() => navigation.navigate('StoreAdCreator')}
           />
         </SettingsSection>
 

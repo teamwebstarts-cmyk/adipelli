@@ -16,6 +16,7 @@ import { CategoryService } from "./category"; // <-- newly added
 import { LocationService } from "./location"; // <-- newly added
 import { FavoriteService } from "./favorite"; // <-- newly added
 import { Review } from "./review"; // <-- newly added
+import { StoreProductConfigService } from "./storeProductConfig";
 
 export * from "./utils";
 export { session } from "./sessionManager";
@@ -37,6 +38,7 @@ const favoriteMountPath = "favorites"; // <-- newly added
 const reviewMountPath = "reviews"; // <-- newly added
 const notificationMountPath = "notifications";
 const adCampaignMountPath = "ad-campaigns";
+const storeProductConfigMountPath = "store-product-configs";
 
 // Export APIs centrally
 
@@ -54,3 +56,4 @@ export const favoriteService = new FavoriteService(favoriteMountPath); // <-- ne
 export const reviewService = new Review(reviewMountPath); // <-- newly added
 export const notificationService = new Notification(notificationMountPath);
 export const adCampaignService = new AdCampaign(adCampaignMountPath);
+export const storeProductConfigService = new StoreProductConfigService(storeProductConfigMountPath);

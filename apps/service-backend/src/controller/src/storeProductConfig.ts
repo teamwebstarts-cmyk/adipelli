@@ -54,7 +54,8 @@ const getOne = async (req: Request) => {
 
   const store = await Store.findById(storeId).lean();
   if (!store) throw new Exception("Store not found", Exception.Type.NotFound);
-  if (!canManageStore(user, store)) throw new Exception("Forbidden", Exception.Type.AuthFailed);
+  // Read is allowed for authenticated users (customer/find app needs store pricing & deal info).
+  // Write remains restricted in `upsert` via `canManageStore`.
 
   const product = await resolveProduct(Product, productIdParam);
   const canonicalProductId = product._id;

@@ -51,7 +51,7 @@ import {
   X
 } from "lucide-react-native";
 import { styles } from "./styles";
-import { storeService, inventoryService, favoriteService, locationService, reviewService } from "../../services";
+import { storeService, inventoryService, favoriteService, locationService, reviewService, adCampaignService, storeProductConfigService } from "../../services";
 import { session } from "../../services/sessionManager";
 import { formatDuration } from "../../utils/formatters";
 import { resolveImageUrl, calculateStockStatus } from "../../services/utils";
@@ -225,6 +225,11 @@ const StationProfile: React.FC = () => {
   const fadeAnim = useRef(new Animated.Value(1)).current;
   const scrollY = useRef(new Animated.Value(0)).current;
 
+  // Store-scoped ads (owner-created) for this station profile.
+  const [storeAdItems, setStoreAdItems] = useState<Array<{ id: string; imageUrl: string; link?: string }>>([]);
+  const [loadingStoreAds, setLoadingStoreAds] = useState(false);
+  const [currentStoreAdIndex, setCurrentStoreAdIndex] = useState(0);
+
   // Carousel cycle effect
   useEffect(() => {
     if (stationData?.images && stationData.images.length > 1) {
@@ -360,15 +365,50 @@ const StationProfile: React.FC = () => {
             const thresholdLow = Number(p.thresholdLow ?? 5);
             const stockInfo = calculateStockStatus(quantity, thresholdLow, null);
             const id = String(productObj?._id ?? p.productId ?? `${Date.now()}-${idx}`);
-            return { id, name: pName, category, image: imageUrl, stock: quantity, status: stockInfo.status, statusLabel: stockInfo.label, stockInfo, thresholdLow };
+            return {
+              id,
+              name: pName,
+              category,
+              image: imageUrl,
+              stock: quantity,
+              status: stockInfo.status,
+              statusLabel: stockInfo.label,
+              stockInfo,
+              thresholdLow,
+              price: null,
+              dealPrice: null,
+              dealDescription: "",
+              productDescription: "",
+            };
           });
         };
 
         inventoryService.getByStore(stationId)
-          .then((inv) => {
+          .then(async (inv) => {
             if (!mounted) return;
             const combined = mapInvToItems(inv);
-            setItems(deduplicateItems(combined));
+            const deduped = deduplicateItems(combined);
+
+            // Attach store-specific pricing/deal/description for each product card.
+            const withStoreConfig = await Promise.all(
+              deduped.map(async (item: any) => {
+                try {
+                  const cfg = await storeProductConfigService.get(String(stationId), String(item.id));
+                  if (!cfg) return item;
+                  return {
+                    ...item,
+                    price: cfg.productPrice ?? null,
+                    dealPrice: cfg.dealPrice ?? null,
+                    dealDescription: cfg.dealDescription ?? "",
+                    productDescription: cfg.productDescription ?? "",
+                  };
+                } catch {
+                  return item;
+                }
+              })
+            );
+
+            setItems(withStoreConfig);
           })
           .catch((e) => { if (mounted) setItems([]); })
           .finally(() => { if (mounted) setLoadingProducts(false); });
@@ -404,6 +444,134 @@ const StationProfile: React.FC = () => {
     load();
     return () => { mounted = false; };
   }, [stationId, navigation]);
+
+  // --- Store Ads Carousel (owner-created, storeId-scoped) ---
+  useEffect(() => {
+    let mounted = true;
+    const loadStoreAds = async () => {
+      if (!stationId) return;
+      setLoadingStoreAds(true);
+      try {
+        const campaigns = await adCampaignService.getActive({
+          audience: "customers",
+          storeId: stationId,
+        });
+
+        const mapped: Array<{ id: string; imageUrl: string; link?: string }> = [];
+        const list = Array.isArray(campaigns) ? campaigns : [];
+
+        for (const c of list as any[]) {
+          const cfg = c.bannerConfig as { backgroundImage?: string; bannerLink?: string; buttonLink?: string } | undefined;
+          const link = cfg?.bannerLink || cfg?.buttonLink;
+
+          const creatives = Array.isArray(c.creatives) ? (c.creatives as string[]).filter(Boolean) : [];
+          const fallbackImage = cfg?.backgroundImage;
+          const images = creatives.length > 0 ? creatives : (fallbackImage ? [fallbackImage] : []);
+
+          images.forEach((imageUrl, idx) => {
+            mapped.push({
+              id: `${c._id}:${idx}`,
+              imageUrl,
+              link:
+                typeof link === "string" && (link.startsWith("http://") || link.startsWith("https://"))
+                  ? link
+                  : undefined,
+            });
+          });
+        }
+
+        if (mounted) setStoreAdItems(mapped);
+      } catch (e) {
+        if (mounted) setStoreAdItems([]);
+      } finally {
+        if (mounted) setLoadingStoreAds(false);
+      }
+    };
+
+    loadStoreAds();
+    return () => {
+      mounted = false;
+    };
+  }, [stationId]);
+
+  const hasFuelPrices = useMemo(() => {
+    const raw = stationData?.raw;
+    if (!raw) return false;
+    const cats = raw?.categories || (raw?.category ? [raw.category] : []);
+    const isGasStation = Array.isArray(cats) ? cats.some(isGasStationCategory) : false;
+    if (!isGasStation) return false;
+
+    const prices = raw?.effectiveGasStationPrices;
+    const fallback = raw?.effectiveGasStationPrice ?? raw?.gasStationPrice;
+
+    const regularCash = prices?.regularCash ?? (fallback != null ? Number(fallback) : undefined);
+    const midgradeCash = prices?.midgradeCash;
+    const dieselCash = prices?.dieselCash;
+
+    const any =
+      [regularCash, midgradeCash, dieselCash].some(
+        (v) => v != null && Number.isFinite(Number(v))
+      );
+
+    return any;
+  }, [stationData]);
+
+  const renderStoreAdsCarousel = () => {
+    if (!storeAdItems.length) return null;
+
+    const s: any = styles;
+    const adCardWidth = Math.max(260, width - 44);
+    const snapInterval = adCardWidth + 12;
+
+    return (
+      <View style={s.storeAdsCarouselWrapper}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          snapToInterval={snapInterval}
+          decelerationRate="fast"
+          onMomentumScrollEnd={(e) => {
+            const x = e.nativeEvent.contentOffset.x;
+            const idx = Math.round(x / snapInterval);
+            setCurrentStoreAdIndex(Math.max(0, Math.min(storeAdItems.length - 1, idx)));
+          }}
+          contentContainerStyle={s.storeAdsCarouselContent}
+        >
+          {storeAdItems.map((ad, idx) => (
+            <View key={ad.id} style={[s.storeAdsCard, { width: adCardWidth }]}>
+              {ad.link ? (
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={() => Linking.openURL(ad.link!).catch(() => {})}
+                >
+                  <Image source={{ uri: ad.imageUrl }} style={s.storeAdsImage} resizeMode="cover" />
+                </TouchableOpacity>
+              ) : (
+                <Image source={{ uri: ad.imageUrl }} style={s.storeAdsImage} resizeMode="cover" />
+              )}
+              {storeAdItems.length > 1 && idx === currentStoreAdIndex && (
+                <View style={s.storeAdsEdgeGlow} pointerEvents="none" />
+              )}
+            </View>
+          ))}
+        </ScrollView>
+
+        {storeAdItems.length > 1 && (
+          <View style={s.storeAdsDotsContainer}>
+            {storeAdItems.map((_, i) => (
+              <View
+                key={i}
+                style={[
+                  s.storeAdsDot,
+                  i === currentStoreAdIndex && s.storeAdsDotActive,
+                ]}
+              />
+            ))}
+          </View>
+        )}
+      </View>
+    );
+  };
 
   // Fetch user profile
   useEffect(() => {
@@ -828,6 +996,9 @@ const StationProfile: React.FC = () => {
                 })()}
               </View>
 
+              {/* Owner-created store ad carousel under Hours when no fuel prices */}
+              {storeAdItems.length > 0 && !hasFuelPrices && renderStoreAdsCarousel()}
+
               {/* Gas station prices: Regular / Midgrade / Diesel cash, US format $X.XX⁹ */}
               {(() => {
                 const raw = stationData?.raw;
@@ -897,6 +1068,9 @@ const StationProfile: React.FC = () => {
                         </TouchableOpacity>
                       ))}
                     </View>
+
+                    {/* Owner-created store ad carousel under prices when fuel prices exist */}
+                    {storeAdItems.length > 0 && hasFuelPrices && renderStoreAdsCarousel()}
                   </View>
                 );
               })()}
@@ -1059,6 +1233,10 @@ const StationProfile: React.FC = () => {
           stockCount: item.stock,
           thresholdLow: item.thresholdLow ?? 5,
           stockStatus: item.status,
+          productPrice: item.price ?? null,
+          dealPrice: item.dealPrice ?? null,
+          dealDescription: item.dealDescription ?? "",
+          productDescription: item.productDescription ?? "",
         })}
         activeOpacity={0.8}
       >
@@ -1089,6 +1267,9 @@ const StationProfile: React.FC = () => {
         <View style={styles.prodContent}>
           <Text style={styles.prodName} numberOfLines={1}>{item.name}</Text>
           <Text style={styles.prodCategory}>{item.category}</Text>
+          {item.price != null && Number(item.price) > 0 ? (
+            <Text style={styles.prodPriceText}>${Number(item.price).toFixed(2)}</Text>
+          ) : null}
           {/* Product stock status hidden
           <View style={styles.prodPriceRow}>
             <View style={[styles.stockBadgeInline, { backgroundColor: stockInfo.bgColor }]}>
@@ -1121,6 +1302,10 @@ const StationProfile: React.FC = () => {
             stockCount: item.stock,
             thresholdLow: item.thresholdLow ?? 5,
             stockStatus: item.status,
+            productPrice: item.price ?? null,
+            dealPrice: item.dealPrice ?? null,
+            dealDescription: item.dealDescription ?? "",
+            productDescription: item.productDescription ?? "",
           })}
           activeOpacity={0.8}
         >
@@ -1152,6 +1337,9 @@ const StationProfile: React.FC = () => {
           <View style={styles.prodListContent}>
             <Text style={styles.prodListTitle} numberOfLines={1}>{item.name}</Text>
             <Text style={styles.prodListCategory}>{item.category}</Text>
+            {item.price != null && Number(item.price) > 0 ? (
+              <Text style={styles.prodListPrice}>${Number(item.price).toFixed(2)}</Text>
+            ) : null}
             {/* Product stock status hidden
             <View style={styles.prodListMeta}>
               <View style={[styles.stockBadgeInline, { backgroundColor: stockInfo.bgColor }]}>

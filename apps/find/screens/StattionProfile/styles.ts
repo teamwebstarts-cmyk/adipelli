@@ -1060,6 +1060,13 @@ export const styles = StyleSheet.create({
     textTransform: 'capitalize',
     marginBottom: 8,
   },
+  prodPriceText: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#166534',
+    marginTop: 2,
+    marginBottom: 4,
+  },
   prodTitle: {
     fontSize: 15,
     fontWeight: '700',
@@ -1172,6 +1179,12 @@ export const styles = StyleSheet.create({
     fontWeight: '500',
     textTransform: 'capitalize',
     marginBottom: 10,
+  },
+  prodListPrice: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#166534',
+    marginBottom: 6,
   },
   prodListMeta: {
     flexDirection: 'row',
@@ -1963,6 +1976,51 @@ export const styles = StyleSheet.create({
     height: 6,
     borderRadius: 3,
     backgroundColor: '#FFFFFF',
+  },
+
+  // --- STORE ADS CAROUSEL (owner-created, storeId-scoped) ---
+  storeAdsCarouselWrapper: {
+    marginTop: 10,
+    marginBottom: 6,
+  },
+  storeAdsCarouselContent: {
+    paddingHorizontal: 4,
+  },
+  storeAdsCard: {
+    height: 110,
+    borderRadius: 16,
+    overflow: 'hidden',
+    backgroundColor: '#F1F5F9',
+    marginRight: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: '#E5E7EB',
+  },
+  storeAdsImage: {
+    width: '100%',
+    height: '100%',
+  },
+  storeAdsEdgeGlow: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
+  storeAdsDotsContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  storeAdsDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: 'rgba(15,23,42,0.25)',
+    marginHorizontal: 4,
+  },
+  storeAdsDotActive: {
+    width: 22,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#166534',
   },
 
   // --- INLINE RATING ROW (under store title) ---

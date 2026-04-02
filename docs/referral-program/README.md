@@ -114,6 +114,7 @@ This folder contains all technical documentation for the referral invitation pro
 **Referral Invitation Program** - A complete reward system where:
 - Users generate unique referral codes (`FIND-XXXXXX`)
 - Share codes via WhatsApp, SMS, or copy-paste
+- **New users enter referral code during signup** ← NEW!
 - Earn **$20 per successful referral**
 - Referred users get **$20 welcome bonus**
 - Track earnings in digital wallet
@@ -127,6 +128,7 @@ This folder contains all technical documentation for the referral invitation pro
 - Share functionality
 - Transaction history
 - Withdrawal flow
+- **Referral code input in signup form** ← NEW!
 
 **Backend (Service-Backend API):**
 - 4 MongoDB models (Referral, Wallet, WalletTransaction, Withdrawal)
@@ -140,8 +142,8 @@ This folder contains all technical documentation for the referral invitation pro
 ## 🎯 User Flow
 
 1. **User A** generates referral code in app
-2. **User A** shares link with **User B**
-3. **User B** signs up using referral code
+2. **User A** shares code with **User B** (or copies code manually)
+3. **User B** enters code during signup (optional field with +$20 badge)
 4. **User B** scans first receipt at coffee shop
 5. **Both users** automatically receive $20 in wallet
 6. **Both users** can withdraw earnings to bank

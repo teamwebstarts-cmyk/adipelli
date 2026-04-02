@@ -8,30 +8,17 @@ export interface OwnerStreakStats {
   pending: number;
 }
 
-export interface OwnerPendingReward {
-  _id: string;
-  currentStreak: number;
-  totalCompletedCycles: number;
-  rewardIssuedAt?: string;
-  lastScanDate?: string;
-  user?: {
-    _id: string;
-    name?: string;
-    email?: string;
-    phone?: string;
-  };
-  store?: {
-    _id: string;
-    name?: string;
-  };
-}
-
 export interface OwnerStreakDashboard {
   stats: OwnerStreakStats;
   stores: Array<
     Pick<IStore, "_id" | "name" | "location" | "isStreakPartner" | "streakConfig">
   >;
-  pendingRewards: OwnerPendingReward[];
+}
+
+export interface RedeemBarcodeResult {
+  success: boolean;
+  message: string;
+  customerName?: string;
 }
 
 export class StreakService {
@@ -55,11 +42,11 @@ export class StreakService {
     return res?.data ?? res;
   }
 
-  async confirmReward(streakRecordId: string) {
-    const res = await apiWithAuth.post(`${this.mountPath}/owner/confirm-reward`, {
-      streakRecordId,
+  async redeemByBarcode(rewardCode: string): Promise<RedeemBarcodeResult> {
+    const res = await apiWithAuth.post(`${this.mountPath}/owner/redeem-barcode`, {
+      rewardCode,
     });
-    return res?.data ?? res;
+    return (res?.data ?? res) as RedeemBarcodeResult;
   }
 }
 

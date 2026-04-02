@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState, useRef } from "react";
 import {
   ActivityIndicator,
+  Animated,
   RefreshControl,
   ScrollView,
   StatusBar,
@@ -8,9 +9,32 @@ import {
   Text,
   TouchableOpacity,
   View,
+  Dimensions,
+  Platform,
+  UIManager,
+  Easing,
 } from "react-native";
+import Barcode from "react-native-barcode-svg";
 import { useNavigation, useRoute } from "@react-navigation/native";
-import { ChevronLeft, Coffee, History, Receipt, Trophy } from "lucide-react-native";
+import {
+  ChevronLeft,
+  Coffee,
+  Flame,
+  Gift,
+  MapPin,
+  Receipt,
+  Star,
+  Timer,
+  TrendingUp,
+  Trophy,
+  Zap,
+  CheckCircle,
+  Circle,
+  AlertCircle,
+  Info,
+  Calendar,
+  Award,
+} from "lucide-react-native";
 
 import {
   streakService,
@@ -18,12 +42,29 @@ import {
   type StreakStatusResponse,
 } from "../../services";
 
+if (
+  Platform.OS === "android" &&
+  UIManager.setLayoutAnimationEnabledExperimental
+) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
+const { width: SCREEN_WIDTH } = Dimensions.get("window");
+const DAY_CIRCLE_SIZE = Math.floor((SCREEN_WIDTH - 28 - 56) / 7);
+
 function formatDate(value?: string | null) {
   if (!value) return "Not yet";
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const [y, m, d] = value.split("-");
+    return `${d}/${m}/${y}`;
+  }
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return value;
-  return parsed.toLocaleDateString();
+  return parsed.toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 function getTimezone() {
@@ -34,6 +75,281 @@ function getTimezone() {
   }
 }
 
+type TabKey = "overview" | "history" | "guide";
+
+/* ─── Animated Flame Icon ─── */
+function AnimatedFlame({
+  size,
+  active,
+}: {
+  size: number;
+  active: boolean;
+}) {
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+  const opacityAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    if (!active) return;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.parallel([
+          Animated.timing(scaleAnim, {
+            toValue: 1.18,
+            duration: 700,
+            easing: Easing.inOut(Easing.sin),
+            useNativeDriver: true,
+          }),
+          Animated.timing(opacityAnim, {
+            toValue: 0.8,
+            duration: 700,
+            useNativeDriver: true,
+          }),
+        ]),
+        Animated.parallel([
+          Animated.timing(scaleAnim, {
+            toValue: 1,
+            duration: 700,
+            easing: Easing.inOut(Easing.sin),
+            useNativeDriver: true,
+          }),
+          Animated.timing(opacityAnim, {
+            toValue: 1,
+            duration: 700,
+            useNativeDriver: true,
+          }),
+        ]),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [active]);
+
+  return (
+    <Animated.View
+      style={{ transform: [{ scale: scaleAnim }], opacity: opacityAnim }}
+    >
+      <Flame
+        size={size}
+        color={active ? "#F97316" : "#94A3B8"}
+        strokeWidth={2}
+        fill={active ? "#FED7AA" : "none"}
+      />
+    </Animated.View>
+  );
+}
+
+/* ─── Day Circle ─── */
+function DayCircle({
+  day,
+  isDone,
+  isToday,
+  isReward,
+  index,
+}: {
+  day: number;
+  isDone: boolean;
+  isToday: boolean;
+  isReward: boolean;
+  index: number;
+}) {
+  const entryAnim = useRef(new Animated.Value(0)).current;
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+  const glowAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.timing(entryAnim, {
+      toValue: 1,
+      duration: 350,
+      delay: index * 55,
+      easing: Easing.out(Easing.back(1.2)),
+      useNativeDriver: true,
+    }).start();
+  }, []);
+
+  useEffect(() => {
+    if (!isToday) return;
+    const pulse = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 1.12,
+          duration: 900,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 1,
+          duration: 900,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    const glow = Animated.loop(
+      Animated.sequence([
+        Animated.timing(glowAnim, {
+          toValue: 1,
+          duration: 900,
+          useNativeDriver: true,
+        }),
+        Animated.timing(glowAnim, {
+          toValue: 0.3,
+          duration: 900,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    pulse.start();
+    glow.start();
+    return () => {
+      pulse.stop();
+      glow.stop();
+    };
+  }, [isToday]);
+
+  const circleStyle = [
+    styles.dayCircle,
+    isDone && styles.dayCircleDone,
+    isToday && styles.dayCircleToday,
+    isReward && !isDone && styles.dayCircleReward,
+    isReward && isDone && styles.dayCircleRewardDone,
+  ];
+
+  return (
+    <View style={styles.dayItem}>
+      {isToday && (
+        <Animated.View style={[styles.todayGlow, { opacity: glowAnim }]} />
+      )}
+      <Animated.View
+        style={[
+          ...circleStyle,
+          {
+            transform: [
+              { scale: Animated.multiply(entryAnim, isToday ? pulseAnim : new Animated.Value(1)) },
+            ],
+            opacity: entryAnim,
+          },
+        ]}
+      >
+        {isReward ? (
+          <Gift
+            size={DAY_CIRCLE_SIZE * 0.38}
+            color={isDone ? "#FFF" : "#F97316"}
+            strokeWidth={2.5}
+          />
+        ) : isDone ? (
+          <Star
+            size={DAY_CIRCLE_SIZE * 0.32}
+            color="#FFF"
+            strokeWidth={2.5}
+            fill="#FFF"
+          />
+        ) : (
+          <Text
+            style={[
+              styles.dayNumber,
+              isToday && styles.dayNumberToday,
+            ]}
+          >
+            {day}
+          </Text>
+        )}
+      </Animated.View>
+      {isToday && <View style={styles.todayPip} />}
+    </View>
+  );
+}
+
+/* ─── Animated Progress Bar ─── */
+function ProgressBar({
+  progress,
+  total,
+}: {
+  progress: number;
+  total: number;
+}) {
+  const fillAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.timing(fillAnim, {
+      toValue: progress / total,
+      duration: 900,
+      delay: 300,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
+  }, [progress, total]);
+
+  const width = fillAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ["0%", "100%"],
+  });
+
+  return (
+    <View style={styles.progressTrack}>
+      <Animated.View style={[styles.progressFill, { width }]} />
+    </View>
+  );
+}
+
+/* ─── Stat Box ─── */
+function StatBox({
+  icon,
+  value,
+  label,
+  accent,
+  delay = 0,
+}: {
+  icon: React.ReactNode;
+  value: number;
+  label: string;
+  accent?: boolean;
+  delay?: number;
+}) {
+  const slideAnim = useRef(new Animated.Value(16)).current;
+  const opacityAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 400,
+        delay,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(opacityAnim, {
+        toValue: 1,
+        duration: 400,
+        delay,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, []);
+
+  return (
+    <Animated.View
+      style={[
+        styles.statBox,
+        accent && styles.statBoxAccent,
+        { transform: [{ translateY: slideAnim }], opacity: opacityAnim },
+      ]}
+    >
+      <View style={[styles.statIconWrap, accent && styles.statIconWrapAccent]}>
+        {icon}
+      </View>
+      <Text style={[styles.statValue, accent && styles.statValueAccent]}>
+        {value}
+      </Text>
+      <Text style={[styles.statLabel, accent && styles.statLabelAccent]}>
+        {label}
+      </Text>
+    </Animated.View>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════
+   MAIN SCREEN
+═══════════════════════════════════════════════════════════ */
 export default function CoffeeStreakScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
@@ -45,6 +361,92 @@ export default function CoffeeStreakScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<TabKey>("overview");
+
+  const headerEntryAnim = useRef(new Animated.Value(-20)).current;
+  const headerOpacity = useRef(new Animated.Value(0)).current;
+  const cardEntryAnim = useRef(new Animated.Value(30)).current;
+  const cardOpacity = useRef(new Animated.Value(0)).current;
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+  const tabIndicatorAnim = useRef(new Animated.Value(0)).current;
+
+  const tabs: { key: TabKey; label: string; icon: React.ReactNode }[] = [
+    {
+      key: "overview",
+      label: "Overview",
+      icon: <TrendingUp size={13} color="currentColor" strokeWidth={2.5} />,
+    },
+    {
+      key: "history",
+      label: "History",
+      icon: <Calendar size={13} color="currentColor" strokeWidth={2.5} />,
+    },
+    {
+      key: "guide",
+      label: "Guide",
+      icon: <Info size={13} color="currentColor" strokeWidth={2.5} />,
+    },
+  ];
+
+  const tabIndex = tabs.findIndex((t) => t.key === activeTab);
+  const TAB_WIDTH = (SCREEN_WIDTH - 28 - 6) / tabs.length;
+
+  useEffect(() => {
+    Animated.timing(tabIndicatorAnim, {
+      toValue: tabIndex * TAB_WIDTH,
+      duration: 220,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [activeTab, tabIndex]);
+
+  useEffect(() => {
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 1.1,
+          duration: 1100,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 1,
+          duration: 1100,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ])
+    ).start();
+  }, []);
+
+  const runEntryAnimation = () => {
+    Animated.parallel([
+      Animated.timing(headerEntryAnim, {
+        toValue: 0,
+        duration: 450,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(headerOpacity, {
+        toValue: 1,
+        duration: 450,
+        useNativeDriver: true,
+      }),
+      Animated.timing(cardEntryAnim, {
+        toValue: 0,
+        duration: 500,
+        delay: 120,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(cardOpacity, {
+        toValue: 1,
+        duration: 500,
+        delay: 120,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
 
   const loadData = async (showSpinner = true) => {
     if (!storeId) {
@@ -52,22 +454,17 @@ export default function CoffeeStreakScreen() {
       setLoading(false);
       return;
     }
-
-    if (showSpinner) {
-      setLoading(true);
-    }
-
+    if (showSpinner) setLoading(true);
     try {
       const timezone = getTimezone();
       const [statusResponse, historyResponse] = await Promise.all([
         streakService.getStatus(storeId, timezone),
         streakService.getHistory(storeId),
       ]);
-      console.log("[CoffeeStreak] Loaded status:", JSON.stringify(statusResponse?.streak, null, 2));
       setStatusData(statusResponse);
       setHistory(historyResponse?.history || []);
       setError(null);
-    } catch (_err: any) {
+    } catch {
       setStatusData({
         store: {
           _id: storeId,
@@ -83,6 +480,7 @@ export default function CoffeeStreakScreen() {
           status: "active",
           lastScanDate: null,
           rewardIssuedAt: null,
+          rewardCode: null,
           canScanToday: true,
           daysRemaining: 7,
           maxDays: 7,
@@ -95,6 +493,7 @@ export default function CoffeeStreakScreen() {
     } finally {
       setLoading(false);
       setRefreshing(false);
+      runEntryAnimation();
     }
   };
 
@@ -103,121 +502,392 @@ export default function CoffeeStreakScreen() {
   }, [storeId]);
 
   useEffect(() => {
-    const unsubscribe = navigation.addListener("focus", () => {
-      loadData(false);
-    });
-    return unsubscribe;
+    const unsub = navigation.addListener("focus", () => loadData(false));
+    return unsub;
   }, [navigation, storeId]);
 
   useEffect(() => {
-    if (route?.params?.refreshToken) {
-      loadData(false);
-    }
+    if (route?.params?.refreshToken) loadData(false);
   }, [route?.params?.refreshToken]);
 
   const streak = statusData?.streak;
   const store = statusData?.store;
   const maxDays = streak?.maxDays || 7;
+  const currentStreak = streak?.currentStreak || 0;
+  const isHot = currentStreak >= 3;
+
   const progressDays = useMemo(
-    () => Array.from({ length: maxDays }, (_, index) => index + 1),
+    () => Array.from({ length: maxDays }, (_, i) => i + 1),
     [maxDays]
   );
 
   const banner = (() => {
-    if (!streak) {
+    if (!streak)
       return {
         title: "Daily coffee rewards",
-        description: "Scan one receipt per day for seven days to earn a free coffee.",
-        buttonLabel: "Scan Receipt",
+        sub: "Scan one receipt per day for 7 days to earn a free coffee.",
+        label: "Scan Receipt",
         disabled: false,
       };
-    }
-
-    if (store && !store.isStreakPartner) {
+    if (store && !store.isStreakPartner)
       return {
         title: "Program not active",
-        description: "This store does not have Coffee Streak enabled right now.",
-        buttonLabel: "Unavailable",
+        sub: "This store does not have Coffee Streak enabled.",
+        label: "Unavailable",
         disabled: true,
       };
-    }
-
-    if (streak.status === "completed") {
+    if (streak.status === "completed")
       return {
-        title: "Reward ready",
-        description: "Show this screen at the store. A staff member will confirm your free coffee.",
-        buttonLabel: "Awaiting Confirmation",
+        title: "Reward ready! ☕",
+        sub: "Show the barcode below to the store owner to claim your free coffee.",
+        label: "Reward Barcode Below",
         disabled: true,
       };
-    }
-
-    if (streak.status === "redeemed" && !streak.canScanToday) {
+    if (streak.status === "redeemed" && !streak.canScanToday)
       return {
         title: "Reward confirmed",
-        description: "Your next Coffee Streak can start with tomorrow's receipt.",
-        buttonLabel: "Next scan tomorrow",
+        sub: "Your next streak begins with tomorrow's receipt.",
+        label: "Next scan tomorrow",
         disabled: true,
       };
-    }
-
-    if (streak.status === "redeemed" && streak.canScanToday) {
+    if (streak.status === "redeemed" && streak.canScanToday)
       return {
         title: "Start your next streak",
-        description: "Your last free coffee was confirmed. Scan today's new receipt to begin the next 7-day run.",
-        buttonLabel: "Scan Today's Receipt",
+        sub: "Scan today's receipt to begin the next 7-day run.",
+        label: "Scan Today's Receipt",
         disabled: false,
       };
-    }
-
-    if (!streak.canScanToday) {
+    if (!streak.canScanToday)
       return {
-        title: "Today's scan already counted",
-        description: "Come back tomorrow with a new receipt to keep the streak going.",
-        buttonLabel: "Already scanned",
+        title: "Already scanned today",
+        sub: "Come back tomorrow to keep the streak going.",
+        label: "Next scan tomorrow",
         disabled: true,
       };
-    }
-
     return {
-      title: `Day ${Math.max(1, streak.currentStreak + 1)} is ready`,
-      description: "Buy coffee or tea, then scan today's receipt to keep the streak alive.",
-      buttonLabel: "Scan Today's Receipt",
+      title: `Day ${Math.max(1, currentStreak + 1)} is ready`,
+      sub: "Buy coffee or tea, then scan today's receipt.",
+      label: "Scan Today's Receipt",
       disabled: false,
     };
   })();
 
+  const getStatusMeta = () => {
+    if (!streak) return { text: "Get started", color: "#64748B" };
+    if (streak.status === "completed")
+      return { text: "Reward unlocked", color: "#16A34A" };
+    if (streak.status === "redeemed")
+      return { text: "Redeemed", color: "#8B5CF6" };
+    if (!streak.canScanToday)
+      return { text: "Scanned today", color: "#0EA5E9" };
+    return { text: "Ready to scan", color: "#F97316" };
+  };
+
+  const statusMeta = getStatusMeta();
+
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <StatusBar barStyle="light-content" backgroundColor="#14532D" />
-        <View style={styles.loadingIconWrap}>
+        <StatusBar barStyle="light-content" backgroundColor="#0F2E1A" />
+        <Animated.View
+          style={[styles.loadingIcon, { transform: [{ scale: pulseAnim }] }]}
+        >
           <Coffee size={28} color="#166534" strokeWidth={2} />
-        </View>
-        <ActivityIndicator size="large" color="#166534" style={{ marginTop: 20 }} />
-        <Text style={styles.loadingText}>Loading Coffee Streak...</Text>
+        </Animated.View>
+        <ActivityIndicator
+          size="large"
+          color="#166534"
+          style={{ marginTop: 16 }}
+        />
+        <Text style={styles.loadingText}>Loading your streak...</Text>
       </View>
     );
   }
 
+  /* ─── Tab Content ─── */
+  const renderTabContent = () => {
+    switch (activeTab) {
+      /* ── OVERVIEW ── */
+      case "overview":
+        return (
+          <View style={styles.tabPane}>
+            {/* Stats */}
+            <View style={styles.statsRow}>
+              <StatBox
+                icon={
+                  <AnimatedFlame size={16} active={isHot} />
+                }
+                value={currentStreak}
+                label="Current"
+                accent
+                delay={0}
+              />
+              <StatBox
+                icon={<Trophy size={16} color="#8B5CF6" strokeWidth={2} />}
+                value={streak?.longestStreak || 0}
+                label="Best"
+                delay={80}
+              />
+              <StatBox
+                icon={<Award size={16} color="#0EA5E9" strokeWidth={2} />}
+                value={streak?.totalCompletedCycles || 0}
+                label="Rewards"
+                delay={160}
+              />
+            </View>
+
+            {/* Progress */}
+            <View style={styles.sectionBlock}>
+              <View style={styles.sectionHeaderRow}>
+                <Text style={styles.sectionHeading}>7-Day Progress</Text>
+                <View style={styles.pill}>
+                  <Timer size={10} color="#166534" strokeWidth={2.5} />
+                  <Text style={styles.pillText}>
+                    {Math.max(0, streak?.daysRemaining ?? maxDays)}d left
+                  </Text>
+                </View>
+              </View>
+
+              <ProgressBar progress={currentStreak} total={maxDays} />
+
+              <View style={styles.daysRow}>
+                {progressDays.map((day, index) => {
+                  const completedDaysArray = streak?.completedDays || [];
+                  const isDone =
+                    completedDaysArray.includes(day) || day <= currentStreak;
+                  const isRewardNode = day === maxDays;
+                  const isToday =
+                    !isDone &&
+                    (streak?.canScanToday ?? false) &&
+                    day === currentStreak + 1;
+                  return (
+                    <DayCircle
+                      key={day}
+                      day={day}
+                      isDone={isDone}
+                      isToday={isToday}
+                      isReward={isRewardNode}
+                      index={index}
+                    />
+                  );
+                })}
+              </View>
+
+              <View style={styles.dayLegendRow}>
+                <View style={styles.legendItem}>
+                  <View style={[styles.legendDot, { backgroundColor: "#166534" }]} />
+                  <Text style={styles.legendText}>Completed</Text>
+                </View>
+                <View style={styles.legendItem}>
+                  <View style={[styles.legendDot, { backgroundColor: "#F59E0B" }]} />
+                  <Text style={styles.legendText}>Today</Text>
+                </View>
+                <View style={styles.legendItem}>
+                  <View style={[styles.legendDot, { backgroundColor: "#E2E8F0" }]} />
+                  <Text style={styles.legendText}>Upcoming</Text>
+                </View>
+              </View>
+            </View>
+
+            {/* Last scan */}
+            {streak?.lastScanDate && (
+              <View style={styles.infoRow}>
+                <Calendar size={13} color="#64748B" strokeWidth={2} />
+                <Text style={styles.infoText}>
+                  Last scan:{" "}
+                  <Text style={styles.infoTextBold}>
+                    {formatDate(streak.lastScanDate)}
+                  </Text>
+                </Text>
+              </View>
+            )}
+          </View>
+        );
+
+      /* ── HISTORY ── */
+      case "history":
+        return (
+          <View style={styles.tabPane}>
+            {history.length === 0 ? (
+              <View style={styles.emptyState}>
+                <View style={styles.emptyIconWrap}>
+                  <Receipt size={24} color="#94A3B8" strokeWidth={1.5} />
+                </View>
+                <Text style={styles.emptyTitle}>No scans yet</Text>
+                <Text style={styles.emptyText}>
+                  Scan your first receipt to begin your streak.
+                </Text>
+              </View>
+            ) : (
+              <View style={styles.historyList}>
+                {history.map((item, index) => {
+                  const isValid = item.validationStatus === "valid";
+                  return (
+                    <View
+                      key={item._id || `${item.receiptDate}-${index}`}
+                      style={[
+                        styles.historyRow,
+                        index === history.length - 1 && { borderBottomWidth: 0 },
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.historyIconBox,
+                          isValid
+                            ? styles.historyIconBoxValid
+                            : styles.historyIconBoxInvalid,
+                        ]}
+                      >
+                        {isValid ? (
+                          <CheckCircle size={14} color="#16A34A" strokeWidth={2.5} />
+                        ) : (
+                          <AlertCircle size={14} color="#DC2626" strokeWidth={2.5} />
+                        )}
+                      </View>
+                      <View style={styles.historyMid}>
+                        <Text style={styles.historyDate}>
+                          {formatDate(item.receiptDate || item.createdAt)}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.historyBadge,
+                            isValid
+                              ? styles.historyBadgeValid
+                              : styles.historyBadgeInvalid,
+                          ]}
+                        >
+                          {isValid
+                            ? `Day ${item.dayNumber || 1} counted`
+                            : "Rejected"}
+                        </Text>
+                      </View>
+                      <Text style={styles.historyAmount}>
+                        {item.totalAmount != null
+                          ? `$${Number(item.totalAmount).toFixed(2)}`
+                          : "—"}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+            )}
+          </View>
+        );
+
+      /* ── GUIDE ── */
+      case "guide":
+        return (
+          <View style={styles.tabPane}>
+            <View style={styles.guideList}>
+              {[
+                {
+                  icon: <Coffee size={15} color="#166534" strokeWidth={2.5} />,
+                  title: "Buy coffee or tea",
+                  desc: "Any drink qualifies at a partner store.",
+                },
+                {
+                  icon: <Receipt size={15} color="#166534" strokeWidth={2.5} />,
+                  title: "Scan the same day",
+                  desc: "Receipt must be scanned on the day of purchase.",
+                },
+                {
+                  icon: <Flame size={15} color="#F97316" strokeWidth={2.5} />,
+                  title: "Keep your streak alive",
+                  desc: "Scan every day. Missing a day resets to zero.",
+                },
+                {
+                  icon: <Gift size={15} color="#8B5CF6" strokeWidth={2.5} />,
+                  title: "Earn a free coffee on day 7",
+                  desc: "Show the reward screen at the counter to redeem.",
+                },
+              ].map((step, i) => (
+                <View key={i} style={styles.guideStep}>
+                  <View style={styles.guideStepLeft}>
+                    <View style={styles.guideIconWrap}>{step.icon}</View>
+                    {i < 3 && <View style={styles.guideConnector} />}
+                  </View>
+                  <View style={styles.guideStepBody}>
+                    <Text style={styles.guideStepTitle}>{step.title}</Text>
+                    <Text style={styles.guideStepDesc}>{step.desc}</Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+
+            <View style={styles.tipsGrid}>
+              {[
+                { icon: <Zap size={12} color="#D97706" strokeWidth={2.5} />, text: "Any drink counts" },
+                { icon: <Timer size={12} color="#D97706" strokeWidth={2.5} />, text: "Same-day only" },
+                { icon: <MapPin size={12} color="#D97706" strokeWidth={2.5} />, text: "Partner stores" },
+                { icon: <Star size={12} color="#D97706" strokeWidth={2.5} />, text: "Stacks rewards" },
+              ].map((tip, i) => (
+                <View key={i} style={styles.tipCard}>
+                  {tip.icon}
+                  <Text style={styles.tipCardText}>{tip.text}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        );
+    }
+  };
+
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#14532D" />
+      <StatusBar barStyle="light-content" backgroundColor="#0F2E1A" />
 
       {/* ── Header ── */}
-      <View style={styles.header}>
-        <View style={styles.headerInner}>
-          <TouchableOpacity style={styles.headerIconButton} onPress={() => navigation.goBack()}>
+      <Animated.View
+        style={[
+          styles.header,
+          {
+            transform: [{ translateY: headerEntryAnim }],
+            opacity: headerOpacity,
+          },
+        ]}
+      >
+        <View style={styles.headerTop}>
+          <TouchableOpacity
+            style={styles.backBtn}
+            onPress={() => navigation.goBack()}
+            activeOpacity={0.7}
+          >
             <ChevronLeft size={20} color="#FFFFFF" strokeWidth={2.5} />
           </TouchableOpacity>
-          <View style={styles.headerTextWrap}>
+
+          <View style={styles.headerCenter}>
             <Text style={styles.headerTitle}>Coffee Streak</Text>
-            <Text style={styles.headerSubtitle}>
+            <Text style={styles.headerSub} numberOfLines={1}>
               {store?.name || fallbackStoreName || "Partner store"}
             </Text>
           </View>
-          <View style={styles.headerIconButtonPlaceholder} />
+
+          <View style={styles.headerRight}>
+            {currentStreak > 0 && (
+              <View style={styles.streakChip}>
+                <AnimatedFlame size={13} active={isHot} />
+                <Text style={styles.streakChipText}>{currentStreak}</Text>
+              </View>
+            )}
+          </View>
         </View>
-      </View>
+
+        {/* Status strip */}
+        <View style={styles.statusStrip}>
+          <View
+            style={[
+              styles.statusDot,
+              { backgroundColor: statusMeta.color },
+            ]}
+          />
+          <Text style={styles.statusStripText}>{statusMeta.text}</Text>
+          <View style={styles.statusStripSep} />
+          <MapPin size={11} color="rgba(255,255,255,0.5)" strokeWidth={2} />
+          <Text style={styles.statusStripText} numberOfLines={1}>
+            {store?.name || fallbackStoreName || "Partner store"}
+          </Text>
+        </View>
+      </Animated.View>
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -233,113 +903,58 @@ export default function CoffeeStreakScreen() {
           />
         }
       >
-        {error ? (
+        {error && (
           <View style={styles.errorCard}>
-            <Text style={styles.errorTitle}>Unable to load streak</Text>
+            <AlertCircle size={15} color="#DC2626" strokeWidth={2} />
             <Text style={styles.errorText}>{error}</Text>
           </View>
-        ) : null}
+        )}
 
-        {/* ── Hero Card ── */}
-        <View style={styles.heroCard}>
-          <View style={styles.heroBadge}>
-            <Coffee size={14} color="#166534" strokeWidth={2.5} />
-            <Text style={styles.heroBadgeText}>
-              {store?.isStreakPartner ? "Partner Reward" : "Program Paused"}
-            </Text>
-          </View>
-
-          <Text style={styles.heroTitle}>{banner.title}</Text>
-          <Text style={styles.heroDescription}>{banner.description}</Text>
-
-          <View style={styles.heroActions}>
-            <TouchableOpacity
-              style={styles.secondaryActionButton}
-              onPress={() => navigation.navigate("station-profile", { stationId: storeId })}
-              disabled={!storeId}
-            >
-              <Text style={styles.secondaryActionText}>View Store</Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* ── Stats ── */}
-          <View style={styles.statsRow}>
-            <View style={[styles.statCard, styles.statCardAccent]}>
-              <Text style={[styles.statValue, styles.statValueAccent]}>{streak?.currentStreak || 0}</Text>
-              <Text style={styles.statLabel}>Current</Text>
+        {/* ── Hero Banner ── */}
+        <Animated.View
+          style={[
+            styles.heroBanner,
+            {
+              transform: [{ translateY: cardEntryAnim }],
+              opacity: cardOpacity,
+            },
+          ]}
+        >
+          <View style={styles.heroBannerLeft}>
+            <View style={styles.heroBadgeRow}>
+              <View style={[styles.chip, isHot && styles.chipHot]}>
+                {isHot ? (
+                  <Zap size={10} color="#D97706" strokeWidth={2.5} />
+                ) : (
+                  <Coffee size={10} color="#166534" strokeWidth={2.5} />
+                )}
+                <Text style={[styles.chipText, isHot && styles.chipTextHot]}>
+                  {isHot ? "Hot streak" : "Partner reward"}
+                </Text>
+              </View>
             </View>
-            <View style={styles.statCard}>
-              <Text style={styles.statValue}>{streak?.longestStreak || 0}</Text>
-              <Text style={styles.statLabel}>Best</Text>
-            </View>
-            <View style={styles.statCard}>
-              <Text style={styles.statValue}>{streak?.totalCompletedCycles || 0}</Text>
-              <Text style={styles.statLabel}>Rewards</Text>
+            <Text style={styles.heroTitle}>{banner.title}</Text>
+            <Text style={styles.heroSub}>{banner.sub}</Text>
+          </View>
+          <View style={styles.heroBannerRight}>
+            <View style={styles.heroCircle}>
+              <Text style={styles.heroCircleNum}>{currentStreak}</Text>
+              <Text style={styles.heroCircleLabel}>/ {maxDays}</Text>
             </View>
           </View>
+        </Animated.View>
 
-          {/* ── Progress ── */}
-          <View style={styles.progressWrap}>
-            <View style={styles.progressHeader}>
-              <Text style={styles.sectionTitle}>7-day progress</Text>
-              <Text style={styles.progressMeta}>
-                {Math.max(0, streak?.daysRemaining ?? maxDays)} day
-                {(streak?.daysRemaining ?? maxDays) === 1 ? "" : "s"} left
-              </Text>
-            </View>
-
-            {/* Track line behind dots */}
-            <View style={styles.progressTrack}>
-              <View
-                style={[
-                  styles.progressTrackFill,
-                  { width: `${((streak?.currentStreak || 0) / maxDays) * 100}%` },
-                ]}
-              />
-            </View>
-
-            <View style={styles.progressRow}>
-              {progressDays.map((day) => {
-                const completedDaysArray = streak?.completedDays || [];
-                const isDone =
-                  completedDaysArray.includes(day) || day <= (streak?.currentStreak || 0);
-                const isRewardNode = day === maxDays;
-                const isToday =
-                  !isDone &&
-                  streak?.canScanToday &&
-                  day === (streak?.currentStreak || 0) + 1;
-                return (
-                  <View key={day} style={styles.progressDayWrap}>
-                    <View
-                      style={[
-                        styles.progressDay,
-                        isDone && styles.progressDayDone,
-                        isToday && styles.progressDayToday,
-                        isRewardNode && !isDone && styles.progressDayReward,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.progressDayText,
-                          isDone && styles.progressDayTextDone,
-                          isToday && styles.progressDayTextToday,
-                        ]}
-                      >
-                        {isRewardNode ? "🎁" : isDone ? "✓" : day}
-                      </Text>
-                    </View>
-                    {isToday && <View style={styles.todayDot} />}
-                  </View>
-                );
-              })}
-            </View>
-          </View>
-
-          {/* ── CTA ── */}
+        {/* ── CTA ── */}
+        <Animated.View
+          style={{
+            transform: [{ translateY: cardEntryAnim }],
+            opacity: cardOpacity,
+          }}
+        >
           <TouchableOpacity
-            style={[styles.primaryButton, banner.disabled && styles.primaryButtonDisabled]}
+            style={[styles.ctaBtn, banner.disabled && styles.ctaBtnDisabled]}
             disabled={banner.disabled || !storeId}
-            activeOpacity={0.8}
+            activeOpacity={0.82}
             onPress={() =>
               navigation.navigate("scan-receipt", {
                 storeId,
@@ -347,594 +962,854 @@ export default function CoffeeStreakScreen() {
               })
             }
           >
-            <Receipt size={18} color="#FFFFFF" strokeWidth={2.4} />
-            <Text style={styles.primaryButtonText}>{banner.buttonLabel}</Text>
+            <Receipt size={15} color="#FFF" strokeWidth={2.5} />
+            <Text style={styles.ctaBtnText}>{banner.label}</Text>
           </TouchableOpacity>
-        </View>
+        </Animated.View>
 
-        {/* ── How it works ── */}
-        <View style={styles.infoCard}>
-          <View style={styles.infoHeader}>
-            <View style={styles.infoIconWrap}>
-              <Trophy size={16} color="#166534" strokeWidth={2.3} />
+        {/* ── Reward Barcode (only when streak is completed) ── */}
+        {streak?.status === "completed" && streak?.rewardCode && (
+          <Animated.View
+            style={[
+              styles.barcodeCard,
+              {
+                transform: [{ translateY: cardEntryAnim }],
+                opacity: cardOpacity,
+              },
+            ]}
+          >
+            <View style={styles.barcodeCardHeader}>
+              <Gift size={16} color="#7C3AED" strokeWidth={2.5} />
+              <Text style={styles.barcodeCardTitle}>Your Free Coffee Barcode</Text>
             </View>
-            <Text style={styles.sectionTitle}>How it works</Text>
-          </View>
-          <View style={styles.stepsWrap}>
-            <View style={styles.stepRow}>
-              <View style={styles.stepNumber}>
-                <Text style={styles.stepNumberText}>1</Text>
-              </View>
-              <Text style={styles.infoLine}>Buy coffee or tea from this partner store once per day.</Text>
+            <Text style={styles.barcodeCardSub}>
+              Show this to the store owner and they will scan it to confirm your reward.
+            </Text>
+            <View style={styles.barcodeWrap}>
+              <Barcode
+                value={streak.rewardCode}
+                format="CODE128"
+                width={2}
+                height={72}
+                lineColor="#111827"
+                background="#FFFFFF"
+              />
             </View>
-            <View style={styles.stepRow}>
-              <View style={styles.stepNumber}>
-                <Text style={styles.stepNumberText}>2</Text>
-              </View>
-              <Text style={styles.infoLine}>Scan the receipt on the same day to count it.</Text>
+            <View style={styles.barcodeCodeRow}>
+              <Text style={styles.barcodeCodeLabel}>Code:</Text>
+              <Text style={styles.barcodeCodeValue}>{streak.rewardCode}</Text>
             </View>
-            <View style={styles.stepRow}>
-              <View style={styles.stepNumber}>
-                <Text style={styles.stepNumberText}>3</Text>
-              </View>
-              <Text style={styles.infoLine}>Complete 7 valid days and claim one free coffee.</Text>
-            </View>
-          </View>
-        </View>
+            <Text style={styles.barcodeCardNote}>
+              One-time use · Valid at {store?.name || "this store"} only
+            </Text>
+          </Animated.View>
+        )}
 
-        {/* ── History ── */}
-        <View style={styles.infoCard}>
-          <View style={styles.infoHeader}>
-            <View style={styles.infoIconWrap}>
-              <History size={16} color="#166534" strokeWidth={2.3} />
-            </View>
-            <Text style={styles.sectionTitle}>Recent receipt history</Text>
-          </View>
-          {history.length === 0 ? (
-            <View style={styles.emptyHistoryWrap}>
-              <Text style={styles.emptyHistoryText}>
-                No receipt scans yet. Your next scan will show up here.
-              </Text>
-            </View>
-          ) : (
-            history.map((item, index) => {
-              const isValid = item.validationStatus === "valid";
-              const statusText = isValid
-                ? `Day ${item.dayNumber || 1} counted`
-                : item.rejectionReason
-                ? item.rejectionReason.replace(/_/g, " ")
-                : "Rejected";
-
+        {/* ── Tab Bar ── */}
+        <Animated.View
+          style={[
+            styles.tabBarWrap,
+            {
+              transform: [{ translateY: cardEntryAnim }],
+              opacity: cardOpacity,
+            },
+          ]}
+        >
+          <View style={styles.tabBar}>
+            <Animated.View
+              style={[
+                styles.tabIndicator,
+                {
+                  width: TAB_WIDTH - 4,
+                  transform: [
+                    {
+                      translateX: Animated.add(
+                        tabIndicatorAnim,
+                        new Animated.Value(2)
+                      ),
+                    },
+                  ],
+                },
+              ]}
+            />
+            {tabs.map((tab) => {
+              const isActive = activeTab === tab.key;
               return (
-                <View key={item._id || `${item.receiptDate}-${index}`} style={styles.historyCard}>
-                  <View style={styles.historyTopRow}>
+                <TouchableOpacity
+                  key={tab.key}
+                  style={[styles.tabItem, { width: TAB_WIDTH }]}
+                  onPress={() => setActiveTab(tab.key)}
+                  activeOpacity={0.7}
+                >
+                  <View style={styles.tabItemInner}>
                     <View
+                      style={{ color: isActive ? "#166534" : "#94A3B8" } as any}
+                    >
+                      {React.cloneElement(tab.icon as React.ReactElement, {
+                        color: isActive ? "#166534" : "#94A3B8",
+                      })}
+                    </View>
+                    <Text
                       style={[
-                        styles.historyStatusPill,
-                        isValid ? styles.historyStatusPillSuccess : styles.historyStatusPillRejected,
+                        styles.tabLabel,
+                        isActive && styles.tabLabelActive,
                       ]}
                     >
-                      <Text
-                        style={[
-                          styles.historyStatusText,
-                          isValid ? styles.historyStatusTextSuccess : styles.historyStatusTextRejected,
-                        ]}
-                      >
-                        {statusText}
-                      </Text>
-                    </View>
-                    <Text style={styles.historyDate}>{formatDate(item.receiptDate || item.createdAt)}</Text>
-                  </View>
-                  <Text style={styles.historyMerchant}>
-                    {item.merchantName || store?.name || fallbackStoreName || "Store receipt"}
-                  </Text>
-                  <View style={styles.historyMetaRow}>
-                    <Text style={styles.historyMetaText}>
-                      {item.totalAmount != null ? `$${Number(item.totalAmount).toFixed(2)}` : "Amount unavailable"}
+                      {tab.label}
                     </Text>
-                    {item.flaggedForReview ? (
-                      <View style={styles.reviewBadge}>
-                        <Text style={styles.reviewBadgeText}>Needs review</Text>
-                      </View>
-                    ) : null}
                   </View>
-                </View>
+                </TouchableOpacity>
               );
-            })
-          )}
-        </View>
+            })}
+          </View>
+        </Animated.View>
+
+        {/* ── Tab Content Card ── */}
+        <Animated.View
+          style={[
+            styles.contentCard,
+            {
+              transform: [{ translateY: cardEntryAnim }],
+              opacity: cardOpacity,
+            },
+          ]}
+        >
+          {renderTabContent()}
+        </Animated.View>
+
+        {/* ── Store Button ── */}
+        <TouchableOpacity
+          style={styles.storeBtn}
+          onPress={() =>
+            navigation.navigate("station-profile", { stationId: storeId })
+          }
+          disabled={!storeId}
+          activeOpacity={0.75}
+        >
+          <MapPin size={13} color="#166534" strokeWidth={2.5} />
+          <Text style={styles.storeBtnText}>View Store</Text>
+        </TouchableOpacity>
       </ScrollView>
     </View>
   );
 }
 
-/* ═══════════════════════════════════════════════
-   STYLES — Premium / Engaging / Same color theme
-   ═══════════════════════════════════════════════ */
+/* ═══════════════════════════════════════════════════════════
+   STYLES
+═══════════════════════════════════════════════════════════ */
 const styles = StyleSheet.create({
-  /* ── Layout ── */
-  container: {
-    flex: 1,
-    backgroundColor: "#F1F5F0",
-  },
+  container: { flex: 1, backgroundColor: "#F1F5F9" },
+
+  /* Loading */
   loadingContainer: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#F1F5F0",
-    paddingHorizontal: 24,
+    backgroundColor: "#F1F5F9",
   },
-  loadingIconWrap: {
-    width: 64,
-    height: 64,
-    borderRadius: 20,
+  loadingIcon: {
+    width: 60,
+    height: 60,
+    borderRadius: 18,
     backgroundColor: "#ECFDF5",
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "#A7F3D0",
+    borderWidth: 1.5,
+    borderColor: "#BBF7D0",
+    shadowColor: "#166534",
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 4,
   },
   loadingText: {
-    marginTop: 14,
-    fontSize: 15,
-    color: "#475569",
+    marginTop: 12,
+    fontSize: 13,
+    color: "#64748B",
     fontWeight: "600",
-    letterSpacing: 0.2,
+    letterSpacing: 0.1,
   },
 
-  /* ── Header ── */
+  /* Header */
   header: {
-    backgroundColor: "#14532D",
-    paddingTop: 48,
-    paddingBottom: 16,
-    paddingHorizontal: 16,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
-    shadowColor: "#0F2E1A",
-    shadowOpacity: 0.3,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 8,
+    backgroundColor: "#0F2E1A",
+    paddingTop: Platform.OS === "ios" ? 52 : 36,
+    paddingBottom: 0,
+    paddingHorizontal: 14,
+    shadowColor: "#000",
+    shadowOpacity: 0.22,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 10,
   },
-  headerInner: {
+  headerTop: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    paddingBottom: 10,
   },
-  headerIconButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+  backBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: "rgba(255,255,255,0.1)",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.12)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.08)",
   },
-  headerIconButtonPlaceholder: {
-    width: 40,
-    height: 40,
-  },
-  headerTextWrap: {
+  headerCenter: {
     flex: 1,
-    marginHorizontal: 14,
+    marginHorizontal: 10,
   },
   headerTitle: {
     color: "#FFFFFF",
-    fontSize: 20,
+    fontSize: 17,
     fontWeight: "800",
-    letterSpacing: -0.3,
-  },
-  headerSubtitle: {
-    marginTop: 2,
-    color: "rgba(255,255,255,0.7)",
-    fontSize: 13,
-    fontWeight: "500",
-    letterSpacing: 0.1,
-  },
-
-  /* ── Scroll ── */
-  scrollContent: {
-    padding: 14,
-    paddingTop: 16,
-    paddingBottom: 32,
-    gap: 12,
-  },
-
-  /* ── Error ── */
-  errorCard: {
-    backgroundColor: "#FEF2F2",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#FECACA",
-    padding: 16,
-  },
-  errorTitle: {
-    color: "#991B1B",
-    fontSize: 16,
-    fontWeight: "800",
-  },
-  errorText: {
-    marginTop: 6,
-    color: "#B91C1C",
-    fontSize: 14,
-    lineHeight: 20,
-  },
-
-  /* ── Hero Card ── */
-  heroCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 24,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: "#D1FAE5",
-    shadowColor: "#0F2E1A",
-    shadowOpacity: 0.08,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 4,
-  },
-  heroBadge: {
-    alignSelf: "flex-start",
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#ECFDF5",
-    borderColor: "#A7F3D0",
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  heroBadgeText: {
-    marginLeft: 5,
-    color: "#166534",
-    fontSize: 11,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 0.6,
-  },
-  heroTitle: {
-    marginTop: 14,
-    color: "#0F172A",
-    fontSize: 22,
-    fontWeight: "900",
     letterSpacing: -0.4,
   },
-  heroDescription: {
-    marginTop: 6,
-    color: "#64748B",
-    fontSize: 14,
-    lineHeight: 21,
-    letterSpacing: 0.1,
+  headerSub: {
+    color: "rgba(255,255,255,0.55)",
+    fontSize: 11,
+    fontWeight: "500",
+    marginTop: 1,
   },
-  heroActions: {
-    marginTop: 12,
+  headerRight: {
+    width: 56,
+    alignItems: "flex-end",
+  },
+  streakChip: {
     flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "rgba(249,115,22,0.18)",
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderWidth: 1,
+    borderColor: "rgba(249,115,22,0.3)",
   },
-  secondaryActionButton: {
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: "#A7F3D0",
-    backgroundColor: "#F0FDF4",
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-  },
-  secondaryActionText: {
-    color: "#166534",
+  streakChipText: {
+    color: "#FDBA74",
     fontSize: 13,
+    fontWeight: "900",
+    letterSpacing: -0.2,
+  },
+  statusStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(255,255,255,0.07)",
+    paddingVertical: 8,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  statusStripText: {
+    color: "rgba(255,255,255,0.55)",
+    fontSize: 11,
+    fontWeight: "500",
+  },
+  statusStripSep: {
+    flex: 1,
+  },
+
+  /* Scroll */
+  scrollContent: {
+    padding: 14,
+    paddingTop: 12,
+    paddingBottom: 32,
+    gap: 10,
+  },
+
+  /* Error */
+  errorCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#FEF2F2",
+    borderRadius: 10,
+    padding: 11,
+    borderWidth: 1,
+    borderColor: "#FECACA",
+  },
+  errorText: {
+    flex: 1,
+    color: "#B91C1C",
+    fontSize: 12,
+    fontWeight: "600",
+  },
+
+  /* Hero Banner */
+  heroBanner: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 18,
+    padding: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.07,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
+  },
+  heroBannerLeft: { flex: 1, paddingRight: 12 },
+  heroBadgeRow: {
+    flexDirection: "row",
+    marginBottom: 8,
+  },
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "#F0FDF4",
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderWidth: 1,
+    borderColor: "#BBF7D0",
+  },
+  chipHot: {
+    backgroundColor: "#FFFBEB",
+    borderColor: "#FDE68A",
+  },
+  chipText: {
+    color: "#166534",
+    fontSize: 10,
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+  chipTextHot: {
+    color: "#D97706",
+  },
+  heroTitle: {
+    color: "#0F172A",
+    fontSize: 19,
+    fontWeight: "900",
+    letterSpacing: -0.4,
+    marginBottom: 4,
+  },
+  heroSub: {
+    color: "#64748B",
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: "500",
+  },
+  heroBannerRight: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  heroCircle: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: "#F0FDF4",
+    borderWidth: 2.5,
+    borderColor: "#86EFAC",
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#166534",
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
+  },
+  heroCircleNum: {
+    color: "#166534",
+    fontSize: 24,
+    fontWeight: "900",
+    letterSpacing: -0.5,
+    lineHeight: 26,
+  },
+  heroCircleLabel: {
+    color: "#86EFAC",
+    fontSize: 10,
     fontWeight: "700",
     letterSpacing: 0.2,
   },
 
-  /* ── Stats ── */
-  statsRow: {
+  /* CTA */
+  ctaBtn: {
+    backgroundColor: "#16A34A",
+    borderRadius: 14,
+    paddingVertical: 14,
     flexDirection: "row",
-    marginTop: 16,
-    gap: 8,
-  },
-  statCard: {
-    flex: 1,
-    backgroundColor: "#F8FAFC",
-    borderRadius: 16,
-    paddingVertical: 12,
     alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    shadowColor: "#16A34A",
+    shadowOpacity: 0.28,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 5,
+  },
+  ctaBtnDisabled: {
+    backgroundColor: "#CBD5E1",
+    shadowOpacity: 0,
+    elevation: 0,
+  },
+  ctaBtnText: {
+    color: "#FFF",
+    fontSize: 14,
+    fontWeight: "800",
+    letterSpacing: 0.2,
+  },
+
+  /* Tab Bar */
+  tabBarWrap: {},
+  tabBar: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 3,
     borderWidth: 1,
     borderColor: "#E2E8F0",
+    position: "relative",
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
   },
-  statCardAccent: {
+  tabIndicator: {
+    position: "absolute",
+    height: "100%",
+    top: 3,
+    borderRadius: 10,
+    backgroundColor: "#F0FDF4",
+    borderWidth: 1,
+    borderColor: "#BBF7D0",
+  },
+  tabItem: {
+    alignItems: "center",
+    paddingVertical: 8,
+    zIndex: 1,
+  },
+  tabItemInner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  tabLabel: {
+    color: "#94A3B8",
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  tabLabelActive: {
+    color: "#166534",
+    fontWeight: "800",
+  },
+
+  /* Content Card */
+  contentCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    overflow: "hidden",
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
+  },
+  tabPane: {
+    padding: 14,
+    gap: 12,
+  },
+
+  /* Stats */
+  statsRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  statBox: {
+    flex: 1,
+    alignItems: "center",
+    backgroundColor: "#F8FAFC",
+    borderRadius: 12,
+    paddingVertical: 11,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    gap: 3,
+  },
+  statBoxAccent: {
     backgroundColor: "#F0FDF4",
     borderColor: "#BBF7D0",
   },
+  statIconWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: "#FFF",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    marginBottom: 2,
+  },
+  statIconWrapAccent: {
+    backgroundColor: "#ECFDF5",
+    borderColor: "#A7F3D0",
+  },
   statValue: {
-    color: "#166534",
-    fontSize: 22,
+    color: "#334155",
+    fontSize: 20,
     fontWeight: "900",
     letterSpacing: -0.5,
   },
   statValueAccent: {
-    color: "#14532D",
+    color: "#166534",
   },
   statLabel: {
-    marginTop: 2,
     color: "#94A3B8",
-    fontSize: 11,
+    fontSize: 9,
     fontWeight: "700",
     textTransform: "uppercase",
-    letterSpacing: 0.8,
+    letterSpacing: 0.6,
+  },
+  statLabelAccent: {
+    color: "#4ADE80",
   },
 
-  /* ── Progress ── */
-  progressWrap: {
-    marginTop: 18,
-  },
-  progressHeader: {
+  /* Progress Section */
+  sectionBlock: { gap: 8 },
+  sectionHeaderRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 10,
   },
-  progressMeta: {
-    color: "#94A3B8",
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 0.3,
-  },
-  sectionTitle: {
+  sectionHeading: {
     color: "#0F172A",
-    fontSize: 16,
+    fontSize: 13,
     fontWeight: "800",
     letterSpacing: -0.2,
   },
+  pill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "#F0FDF4",
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderWidth: 1,
+    borderColor: "#BBF7D0",
+  },
+  pillText: {
+    color: "#166534",
+    fontSize: 10,
+    fontWeight: "700",
+  },
   progressTrack: {
-    height: 4,
-    borderRadius: 2,
+    height: 5,
+    borderRadius: 3,
     backgroundColor: "#E2E8F0",
-    marginBottom: 10,
     overflow: "hidden",
   },
-  progressTrackFill: {
-    height: 4,
-    borderRadius: 2,
+  progressFill: {
+    height: 5,
+    borderRadius: 3,
     backgroundColor: "#22C55E",
   },
-  progressRow: {
+  daysRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    gap: 6,
+    alignItems: "flex-start",
   },
-  progressDayWrap: {
-    flex: 1,
-    alignItems: "center",
+  dayItem: { alignItems: "center", position: "relative" },
+  todayGlow: {
+    position: "absolute",
+    top: -4,
+    left: -4,
+    right: -4,
+    bottom: -4,
+    borderRadius: 999,
+    backgroundColor: "#FEF3C7",
   },
-  progressDay: {
-    width: "100%",
-    aspectRatio: 1,
-    borderRadius: 14,
+  dayCircle: {
+    width: DAY_CIRCLE_SIZE,
+    height: DAY_CIRCLE_SIZE,
+    borderRadius: DAY_CIRCLE_SIZE / 2,
     borderWidth: 1.5,
     borderColor: "#E2E8F0",
     backgroundColor: "#F8FAFC",
     alignItems: "center",
     justifyContent: "center",
-    maxHeight: 44,
   },
-  progressDayDone: {
+  dayCircleDone: {
     backgroundColor: "#166534",
     borderColor: "#166534",
     shadowColor: "#166534",
     shadowOpacity: 0.25,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 3 },
+    shadowRadius: 5,
+    shadowOffset: { width: 0, height: 2 },
     elevation: 3,
   },
-  progressDayText: {
-    color: "#94A3B8",
-    fontSize: 14,
-    fontWeight: "800",
-  },
-  progressDayTextDone: {
-    color: "#FFFFFF",
-  },
-  progressDayToday: {
+  dayCircleToday: {
     backgroundColor: "#FFFBEB",
     borderColor: "#F59E0B",
     borderWidth: 2,
-    shadowColor: "#F59E0B",
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 3,
   },
-  progressDayTextToday: {
-    color: "#B45309",
-  },
-  progressDayReward: {
+  dayCircleReward: {
     backgroundColor: "#FFF7ED",
-    borderColor: "#FDBA74",
+    borderColor: "#FB923C",
     borderWidth: 1.5,
   },
-  todayDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 3,
+  dayCircleRewardDone: {
+    backgroundColor: "#166534",
+    borderColor: "#166534",
+  },
+  dayNumber: {
+    color: "#CBD5E1",
+    fontSize: DAY_CIRCLE_SIZE * 0.34,
+    fontWeight: "800",
+  },
+  dayNumberToday: { color: "#D97706" },
+  todayPip: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
     backgroundColor: "#F59E0B",
     marginTop: 4,
   },
+  dayLegendRow: {
+    flexDirection: "row",
+    gap: 14,
+    justifyContent: "center",
+    marginTop: 2,
+  },
+  legendItem: { flexDirection: "row", alignItems: "center", gap: 4 },
+  legendDot: { width: 6, height: 6, borderRadius: 3 },
+  legendText: { color: "#94A3B8", fontSize: 10, fontWeight: "600" },
 
-  /* ── Primary CTA ── */
-  primaryButton: {
-    marginTop: 18,
-    backgroundColor: "#EA580C",
-    borderRadius: 16,
-    paddingVertical: 15,
+  /* Info Row */
+  infoRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#EA580C",
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 5,
-  },
-  primaryButtonDisabled: {
-    backgroundColor: "#94A3B8",
-    shadowOpacity: 0,
-    elevation: 0,
-  },
-  primaryButtonText: {
-    marginLeft: 8,
-    color: "#FFFFFF",
-    fontSize: 15,
-    fontWeight: "800",
-    letterSpacing: 0.2,
-  },
-
-  /* ── Info Cards ── */
-  infoCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 16,
+    gap: 6,
+    backgroundColor: "#F8FAFC",
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
     borderWidth: 1,
     borderColor: "#E2E8F0",
-    shadowColor: "#0F172A",
-    shadowOpacity: 0.03,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 1,
   },
-  infoHeader: {
-    flexDirection: "row",
+  infoText: { color: "#64748B", fontSize: 11, fontWeight: "500" },
+  infoTextBold: { color: "#334155", fontWeight: "700" },
+
+  /* History */
+  emptyState: {
     alignItems: "center",
-    marginBottom: 12,
+    paddingVertical: 24,
     gap: 8,
   },
-  infoIconWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    backgroundColor: "#ECFDF5",
+  emptyIconWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: "#F1F5F9",
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "#D1FAE5",
-  },
-  stepsWrap: {
-    gap: 10,
-  },
-  stepRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 10,
-  },
-  stepNumber: {
-    width: 24,
-    height: 24,
-    borderRadius: 8,
-    backgroundColor: "#F0FDF4",
-    borderWidth: 1,
-    borderColor: "#BBF7D0",
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 1,
-  },
-  stepNumberText: {
-    color: "#166534",
-    fontSize: 12,
-    fontWeight: "800",
-  },
-  infoLine: {
-    flex: 1,
-    color: "#475569",
-    fontSize: 14,
-    lineHeight: 21,
-  },
-  emptyHistoryWrap: {
-    backgroundColor: "#F8FAFC",
-    borderRadius: 12,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  emptyHistoryText: {
-    color: "#94A3B8",
-    fontSize: 14,
-    lineHeight: 21,
-    textAlign: "center",
-  },
-
-  /* ── History Cards ── */
-  historyCard: {
-    borderRadius: 16,
-    padding: 14,
-    backgroundColor: "#FAFBFC",
     borderWidth: 1,
     borderColor: "#E2E8F0",
-    marginTop: 10,
   },
-  historyTopRow: {
+  emptyTitle: {
+    color: "#334155",
+    fontSize: 14,
+    fontWeight: "800",
+    marginTop: 4,
+  },
+  emptyText: {
+    color: "#94A3B8",
+    fontSize: 12,
+    fontWeight: "500",
+    textAlign: "center",
+  },
+  historyList: { gap: 0 },
+  historyRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: "#F1F5F9",
+    gap: 10,
   },
-  historyStatusPill: {
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+  historyIconBox: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+    alignItems: "center",
+    justifyContent: "center",
     borderWidth: 1,
   },
-  historyStatusPillSuccess: {
-    backgroundColor: "#ECFDF5",
-    borderColor: "#A7F3D0",
+  historyIconBoxValid: {
+    backgroundColor: "#F0FDF4",
+    borderColor: "#BBF7D0",
   },
-  historyStatusPillRejected: {
+  historyIconBoxInvalid: {
     backgroundColor: "#FEF2F2",
     borderColor: "#FECACA",
   },
-  historyStatusText: {
-    fontSize: 11,
-    fontWeight: "800",
-    textTransform: "capitalize",
-    letterSpacing: 0.3,
-  },
-  historyStatusTextSuccess: {
-    color: "#166534",
-  },
-  historyStatusTextRejected: {
-    color: "#B91C1C",
-  },
-  historyDate: {
-    color: "#94A3B8",
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  historyMerchant: {
-    marginTop: 8,
-    color: "#0F172A",
-    fontSize: 15,
-    fontWeight: "700",
-    letterSpacing: -0.1,
-  },
-  historyMetaRow: {
-    marginTop: 6,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  historyMetaText: {
-    color: "#94A3B8",
+  historyMid: { flex: 1, gap: 2 },
+  historyDate: { color: "#0F172A", fontSize: 12, fontWeight: "700" },
+  historyBadge: { fontSize: 10, fontWeight: "700" },
+  historyBadgeValid: { color: "#16A34A" },
+  historyBadgeInvalid: { color: "#DC2626" },
+  historyAmount: {
+    color: "#334155",
     fontSize: 13,
-    fontWeight: "600",
+    fontWeight: "800",
+    letterSpacing: -0.2,
   },
-  reviewBadge: {
+
+  /* Guide */
+  guideList: { gap: 0 },
+  guideStep: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  guideStepLeft: { alignItems: "center" },
+  guideIconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: "#F0FDF4",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "#BBF7D0",
+  },
+  guideConnector: {
+    width: 1.5,
+    flex: 1,
+    backgroundColor: "#E2E8F0",
+    marginVertical: 3,
+    minHeight: 16,
+  },
+  guideStepBody: { flex: 1, paddingBottom: 14 },
+  guideStepTitle: {
+    color: "#0F172A",
+    fontSize: 13,
+    fontWeight: "800",
+    marginBottom: 2,
+  },
+  guideStepDesc: {
+    color: "#64748B",
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: "500",
+  },
+  tipsGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  tipCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
     backgroundColor: "#FFFBEB",
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    borderRadius: 9,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
     borderWidth: 1,
     borderColor: "#FDE68A",
   },
-  reviewBadgeText: {
-    color: "#B45309",
+  tipCardText: {
+    color: "#92400E",
     fontSize: 11,
+    fontWeight: "700",
+  },
+
+  /* Reward Barcode Card */
+  barcodeCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 18,
+    padding: 18,
+    borderWidth: 1.5,
+    borderColor: "#C4B5FD",
+    shadowColor: "#7C3AED",
+    shadowOpacity: 0.1,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
+    gap: 10,
+    alignItems: "center",
+  },
+  barcodeCardHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    alignSelf: "flex-start",
+  },
+  barcodeCardTitle: {
+    color: "#5B21B6",
+    fontSize: 15,
+    fontWeight: "800",
+    letterSpacing: -0.2,
+  },
+  barcodeCardSub: {
+    color: "#6B7280",
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: "500",
+    textAlign: "center",
+  },
+  barcodeWrap: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 12,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    alignItems: "center",
+    width: "100%",
+  },
+  barcodeCodeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  barcodeCodeLabel: {
+    color: "#9CA3AF",
+    fontSize: 11,
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+  barcodeCodeValue: {
+    color: "#111827",
+    fontSize: 14,
+    fontWeight: "900",
+    letterSpacing: 2,
+    fontFamily: Platform.OS === "ios" ? "Courier" : "monospace",
+  },
+  barcodeCardNote: {
+    color: "#A78BFA",
+    fontSize: 10,
+    fontWeight: "700",
+    textAlign: "center",
+  },
+
+  /* Store Button */
+  storeBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 12,
+    paddingVertical: 12,
+    borderWidth: 1.5,
+    borderColor: "#E2E8F0",
+  },
+  storeBtnText: {
+    color: "#166534",
+    fontSize: 13,
     fontWeight: "700",
   },
 });

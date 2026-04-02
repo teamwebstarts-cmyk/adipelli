@@ -158,7 +158,7 @@ function isValidDateParts(year: number, month: number, day: number) {
   );
 }
 
-function normalizeReceiptDate(raw: unknown): string | null {
+function normalizeReceiptDate(raw: unknown, today?: string): string | null {
   if (typeof raw !== "string" || !raw.trim()) return null;
   const value = normalizeDateToken(raw);
 
@@ -168,9 +168,19 @@ function normalizeReceiptDate(raw: unknown): string | null {
     const yearNumber = Number(year);
     const monthNumber = Number(month);
     const dayNumber = Number(day);
-    return isValidDateParts(yearNumber, monthNumber, dayNumber)
-      ? toIsoDate(yearNumber, monthNumber, dayNumber)
-      : null;
+    if (!isValidDateParts(yearNumber, monthNumber, dayNumber)) return null;
+
+    const isoDate = toIsoDate(yearNumber, monthNumber, dayNumber);
+
+    // If today is known and this ISO date doesn't match today, check if
+    // swapping month and day would match today (Gemini may have misread
+    // an ambiguous date like 01/04/26 as January 4 instead of April 1).
+    if (today && isoDate !== today && isValidDateParts(yearNumber, dayNumber, monthNumber)) {
+      const swapped = toIsoDate(yearNumber, dayNumber, monthNumber);
+      if (swapped === today) return swapped;
+    }
+
+    return isoDate;
   }
 
   const shortMatch = value.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})$/);
@@ -188,17 +198,26 @@ function normalizeReceiptDate(raw: unknown): string | null {
     }
 
     if (a > 12 && b <= 12 && isValidDateParts(yearNumber, b, a)) {
-      return toIsoDate(yearNumber, b, a);
+      return toIsoDate(yearNumber, b, a); // DD/MM/YY — unambiguous
     }
 
     if (b > 12 && a <= 12 && isValidDateParts(yearNumber, a, b)) {
-      return toIsoDate(yearNumber, a, b);
+      return toIsoDate(yearNumber, a, b); // MM/DD/YY — unambiguous
     }
 
-    // When the model ignores the prompt and returns an ambiguous short date,
-    // prefer month/day/year to match the primary market for this app.
-    if (a <= 12 && b <= 12 && isValidDateParts(yearNumber, a, b)) {
-      return toIsoDate(yearNumber, a, b);
+    // Ambiguous: both a and b are ≤ 12 so either MM/DD or DD/MM is possible.
+    if (a <= 12 && b <= 12) {
+      const mmdd = isValidDateParts(yearNumber, a, b) ? toIsoDate(yearNumber, a, b) : null;
+      const ddmm = isValidDateParts(yearNumber, b, a) ? toIsoDate(yearNumber, b, a) : null;
+
+      // When today is known, prefer whichever interpretation matches today.
+      if (today) {
+        if (mmdd === today) return mmdd;
+        if (ddmm === today) return ddmm;
+      }
+
+      // Fallback: prefer MM/DD/YY (US format) as the primary market default.
+      return mmdd || ddmm || null;
     }
   }
 
@@ -240,10 +259,14 @@ function inferCoffeeDetected(
   return items.some((item) => pattern.test(item.name));
 }
 
-function buildPrompt() {
+function buildPrompt(today?: string) {
+  const dateContext = today
+    ? `Today's date is ${today}. Receipts use many date formats (MM/DD/YY, DD/MM/YY, YYYY-MM-DD, etc.). When the date is ambiguous (e.g., both numbers ≤ 12, like 01/04/26), prefer the interpretation that matches today's date (${today}). For example, if today is 2026-04-01 and the receipt shows 01/04/26, interpret it as April 1st (2026-04-01), not January 4th.`
+    : "Receipts use many date formats (MM/DD/YY, DD/MM/YY, YYYY-MM-DD, etc.). When the date is ambiguous, prefer MM/DD/YY (US format).";
+
   return [
     "Extract receipt data as JSON with keys: storeName, merchantAddress, transactionId, transactionIdLabel, receiptDate, receiptTime, subtotal, tax, totalAmount, paymentMethod, items, coffeeDetected, confidence, evidence, missingFields, alternateCandidates, notes.",
-    "CRITICAL: Look carefully for the receipt date - it may appear near the top, bottom, or next to the time. Common formats include MM/DD/YYYY, MM-DD-YY, YYYY-MM-DD, or written out like 'Mar 30, 2026'. If you see any date-like text on the receipt, extract it.",
+    `CRITICAL: Look carefully for the receipt date - it may appear near the top, bottom, or next to the time. Common formats include MM/DD/YYYY, DD/MM/YYYY, MM-DD-YY, YYYY-MM-DD, or written out like 'Mar 30, 2026'. If you see any date-like text on the receipt, extract it. ${dateContext}`,
     "Use YYYY-MM-DD for receiptDate and HH:mm for receiptTime when visible.",
     "If the date is partially visible or unclear, make your best guess and note it in the 'notes' field.",
     "items must be an array of objects with name, quantity, and price when possible.",
@@ -253,14 +276,14 @@ function buildPrompt() {
   ].join(" ");
 }
 
-async function requestModel(model: string, imageBase64DataUrl: string) {
+async function requestModel(model: string, imageBase64DataUrl: string, today?: string) {
   const { mimeType, data } = parseDataUrl(imageBase64DataUrl);
   const endpoint = `https://generativelanguage.googleapis.com/${GEMINI_API_VERSION}/models/${encodeURIComponent(normalizeModelName(model))}:generateContent?key=${GEMINI_API_KEY}`;
-  
+
   // Create timeout controller to prevent infinite hangs
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 30000); // 30 second timeout
-  
+
   try {
     const response = await fetch(endpoint, {
       method: "POST",
@@ -270,7 +293,7 @@ async function requestModel(model: string, imageBase64DataUrl: string) {
       signal: controller.signal,
       body: JSON.stringify({
         systemInstruction: {
-          parts: [{ text: buildPrompt() }],
+          parts: [{ text: buildPrompt(today) }],
         },
         contents: [
           {
@@ -365,14 +388,14 @@ function normalizeConfidence(raw: unknown) {
   return 0;
 }
 
-function mapResult(parsed: any): AIReceiptResult {
+function mapResult(parsed: any, today?: string): AIReceiptResult {
   const items = normalizeItems(parsed?.items);
   return {
     storeName: firstString(parsed?.storeName, parsed?.merchantName, parsed?.store),
     merchantAddress: firstString(parsed?.merchantAddress, parsed?.address),
     transactionId: firstString(parsed?.transactionId, parsed?.transactionNumber, parsed?.receiptNumber),
     transactionIdLabel: firstString(parsed?.transactionIdLabel, parsed?.transactionLabel),
-    receiptDate: normalizeReceiptDate(firstString(parsed?.receiptDate, parsed?.date)),
+    receiptDate: normalizeReceiptDate(firstString(parsed?.receiptDate, parsed?.date), today),
     receiptTime: firstString(parsed?.receiptTime, parsed?.time),
     items,
     totalAmount: toNumber(parsed?.totalAmount ?? parsed?.total),
@@ -388,7 +411,8 @@ export function normalizeTransactionId(raw: string | null | undefined) {
 }
 
 export async function analyzeReceipt(
-  imageBase64DataUrl: string
+  imageBase64DataUrl: string,
+  today?: string
 ): Promise<AIReceiptResult> {
   if (!GEMINI_API_KEY) {
     logger.error("[ReceiptAI] GEMINI_API_KEY not configured");
@@ -410,8 +434,8 @@ export async function analyzeReceipt(
 
   for (const model of modelsToTry) {
     try {
-      const parsed = await requestModel(model, imageBase64DataUrl);
-      const mapped = mapResult(parsed);
+      const parsed = await requestModel(model, imageBase64DataUrl, today);
+      const mapped = mapResult(parsed, today);
       logger.info("[ReceiptAI] Receipt analyzed successfully", {
         model,
         storeName: mapped.storeName,

@@ -14,6 +14,7 @@ export interface IStreakRecord<_Id = string> {
   lastScanDate?: string; // "YYYY-MM-DD" in user's local timezone
   streakStartDate?: Date;
   rewardIssuedAt?: Date;
+  rewardCode?: string; // one-time barcode code; present only when status === "completed"
   createdAt?: Date;
   updatedAt?: Date;
 }

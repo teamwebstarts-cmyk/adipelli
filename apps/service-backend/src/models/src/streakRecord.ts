@@ -20,6 +20,7 @@ const StreakRecordSchema = new Schema<_StreakRecord>(
     lastScanDate: { type: String },
     streakStartDate: { type: Date },
     rewardIssuedAt: { type: Date },
+    rewardCode: { type: String },
   },
   {
     timestamps: { createdAt: "createdAt", updatedAt: "updatedAt" },
@@ -29,6 +30,7 @@ const StreakRecordSchema = new Schema<_StreakRecord>(
 StreakRecordSchema.index({ userId: 1, storeId: 1 }, { unique: true });
 StreakRecordSchema.index({ storeId: 1, status: 1 });
 StreakRecordSchema.index({ status: 1, lastScanDate: 1 });
+StreakRecordSchema.index({ rewardCode: 1 }, { unique: true, sparse: true });
 
 export const streakRecord = (connection: Connection): Model<_StreakRecord> =>
   connection.model<_StreakRecord>("StreakRecord", StreakRecordSchema);

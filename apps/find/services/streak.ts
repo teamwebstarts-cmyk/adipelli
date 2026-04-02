@@ -10,6 +10,7 @@ export interface StreakStatusResponse {
     status: "active" | "completed" | "broken" | "redeemed" | "expired";
     lastScanDate?: string | null;
     rewardIssuedAt?: string | null;
+    rewardCode?: string | null;
     canScanToday: boolean;
     daysRemaining: number;
     maxDays: number;

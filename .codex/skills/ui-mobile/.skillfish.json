@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "name": "ui-mobile",
+  "owner": "artofrawr",
+  "repo": "claude-control",
+  "path": "skills/ui-mobile",
+  "branch": "main",
+  "sha": "db96320c329c4291fafdafadbc3d536ae53d1acd",
+  "source": "manual"
+}

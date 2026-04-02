@@ -1,3 +1,4 @@
+import { randomBytes } from "crypto";
 import { Types } from "mongoose";
 import { UserRole } from "@adipeli/shared-types/src/user";
 import logger from "../../utils/src/logger";
@@ -17,6 +18,16 @@ const AI_CONFIDENCE_THRESHOLD = parseFloat(
 );
 
 type Models = any;
+
+// Generates a unique 12-character reward code using only unambiguous uppercase chars.
+// Uses crypto-quality randomness. Example: "A3K8M2N7P4Q1"
+const REWARD_CODE_CHARS = "ABCDEFGHJKMNPQRSTVWXYZ23456789";
+function generateRewardCode(): string {
+  const bytes = randomBytes(12);
+  return Array.from(bytes)
+    .map((b) => REWARD_CODE_CHARS[b % REWARD_CODE_CHARS.length])
+    .join("");
+}
 
 function toObjectId(value: string | Types.ObjectId) {
   return value instanceof Types.ObjectId ? value : new Types.ObjectId(value);
@@ -447,6 +458,7 @@ export async function processReceiptScan(
       ? {
           rewardIssuedAt: new Date(),
           totalCompletedCycles: (record.totalCompletedCycles || 0) + 1,
+          rewardCode: generateRewardCode(),
         }
       : {}),
   };
@@ -513,16 +525,38 @@ export async function processReceiptScan(
   }
 
   if (streakCompleted) {
-    const customer = await models.user.findById(normalizedUserId).select("name").lean();
-    await notifyStoreRecipients(models, store, {
-      title: "Coffee Streak Completed",
-      body: `${customer?.name || "A customer"} completed their ${STREAK_MAX_DAYS}-day coffee streak at ${store.name}.`,
-      data: {
-        type: "streak_completed",
-        storeId: normalizedStoreId.toString(),
-        streakRecordId: updatedRecord._id.toString(),
-      },
-    });
+    const customer = await models.user
+      .findById(normalizedUserId)
+      .select("name pushToken")
+      .lean();
+
+    await Promise.all([
+      notifyStoreRecipients(models, store, {
+        title: "Coffee Streak Completed",
+        body: `${(customer as any)?.name || "A customer"} completed their ${STREAK_MAX_DAYS}-day coffee streak at ${store.name}.`,
+        data: {
+          type: "streak_completed",
+          storeId: normalizedStoreId.toString(),
+          streakRecordId: updatedRecord._id.toString(),
+        },
+      }),
+      customer
+        ? sendNotificationToUser(
+            models.notification,
+            (customer as any)._id.toString(),
+            (customer as any).pushToken,
+            {
+              title: "Reward Unlocked! ☕",
+              body: `You completed your ${STREAK_MAX_DAYS}-day Coffee Streak at ${store.name}. Open the app to see your reward barcode.`,
+              data: {
+                type: "streak_completed",
+                storeId: normalizedStoreId.toString(),
+                streakRecordId: updatedRecord._id.toString(),
+              },
+            }
+          )
+        : Promise.resolve(),
+    ]);
   }
 
   return {
@@ -535,28 +569,56 @@ export async function processReceiptScan(
   };
 }
 
-export async function confirmReward(
+
+export async function redeemByBarcode(
   models: Models,
-  streakRecordId: string,
+  rewardCode: string,
   actorUser: any
-) {
+): Promise<{ success: boolean; message: string; customerName?: string }> {
   if (!actorUser?._id) {
     throw new Exception("Authentication required", Exception.Type.AuthFailed);
   }
 
-  const streakRecord = await models.streakRecord.findById(streakRecordId);
-  if (!streakRecord) {
-    throw new Exception("Streak record not found", Exception.Type.NotFound);
+  if (!rewardCode || typeof rewardCode !== "string" || rewardCode.trim() === "") {
+    throw new Exception("Reward code is required", Exception.Type.InvalidParam);
   }
 
-  if (streakRecord.status !== "completed") {
+  const normalizedCode = rewardCode.trim().toUpperCase();
+
+  // First do a read-only lookup to return specific error messages by status.
+  const existing = await models.streakRecord
+    .findOne({ rewardCode: normalizedCode })
+    .lean();
+
+  if (!existing) {
     throw new Exception(
-      "This streak is not waiting for reward confirmation",
+      "Invalid barcode. This reward code does not exist.",
+      Exception.Type.NotFound
+    );
+  }
+
+  if (existing.status === "redeemed") {
+    throw new Exception(
+      "This reward has already been claimed.",
+      Exception.Type.AlreadyExists
+    );
+  }
+
+  if (existing.status === "expired") {
+    throw new Exception(
+      "This reward has expired and is no longer valid.",
       Exception.Type.InvalidParam
     );
   }
 
-  const store = await models.store.findById(streakRecord.storeId);
+  if (existing.status !== "completed") {
+    throw new Exception(
+      "This customer has not completed their streak yet.",
+      Exception.Type.InvalidParam
+    );
+  }
+
+  const store = await models.store.findById(existing.storeId);
   if (!store) {
     throw new Exception("Store not found", Exception.Type.NotFound);
   }
@@ -572,35 +634,66 @@ export async function confirmReward(
 
   if (!isAuthorized) {
     throw new Exception(
-      "You are not allowed to confirm rewards for this store",
+      "You are not authorised to redeem rewards for this store.",
       Exception.Type.AuthFailed
     );
   }
 
-  streakRecord.status = "redeemed";
-  streakRecord.currentStreak = 0;
-  streakRecord.rewardIssuedAt = streakRecord.rewardIssuedAt || new Date();
-  await streakRecord.save();
+  // Atomic update: the condition `{ rewardCode, status: "completed" }` ensures only one
+  // concurrent request wins. If another request already redeemed it between the read above
+  // and this write, `findOneAndUpdate` returns null and we throw a clear error.
+  const redeemed = await models.streakRecord.findOneAndUpdate(
+    { rewardCode: normalizedCode, status: "completed" },
+    {
+      $set: {
+        status: "redeemed",
+        currentStreak: 0,
+        rewardIssuedAt: existing.rewardIssuedAt || new Date(),
+      },
+      $unset: { rewardCode: 1 },
+    },
+    { new: false }
+  );
 
-  const customer = await models.user.findById(streakRecord.userId).lean();
+  if (!redeemed) {
+    throw new Exception(
+      "This reward has already been claimed.",
+      Exception.Type.AlreadyExists
+    );
+  }
+
+  const customer = await models.user
+    .findById(existing.userId)
+    .select("name pushToken")
+    .lean();
+
   if (customer) {
     await sendNotificationToUser(
       models.notification,
-      customer._id.toString(),
-      customer.pushToken,
+      (customer as any)._id.toString(),
+      (customer as any).pushToken,
       {
-        title: "Free Coffee Confirmed",
+        title: "Free Coffee Confirmed! ☕",
         body: `Your free coffee at ${store.name} has been confirmed. Your next streak can start tomorrow.`,
         data: {
           type: "streak_redeemed",
           storeId: store._id.toString(),
-          streakRecordId: streakRecord._id.toString(),
+          streakRecordId: existing._id.toString(),
         },
       }
     );
   }
 
-  return streakRecord;
+  const customerName: string = (customer as any)?.name || "Customer";
+  logger.info(
+    `[StreakService] Reward redeemed via barcode for ${customerName} at store ${store.name}`
+  );
+
+  return {
+    success: true,
+    message: `Reward confirmed! ${customerName} has been given their free coffee.`,
+    customerName,
+  };
 }
 
 export async function handleStoreStreakOff(

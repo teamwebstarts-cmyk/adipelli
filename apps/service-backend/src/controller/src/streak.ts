@@ -7,11 +7,11 @@ import {
   fileBufferToDataUrl,
 } from "../../services/src/receiptAIService";
 import {
-  confirmReward,
   getOwnerAccessibleStores,
   getTodayInTimezone,
   handleStoreStreakOff,
   processReceiptScan,
+  redeemByBarcode,
 } from "../../services/src/streakService";
 import { streakScanLimiter } from "../../middleware/src/rateLimiter";
 
@@ -117,6 +117,7 @@ async function buildStatusPayload(
       status: streakRecord?.status || "active",
       lastScanDate: streakRecord?.lastScanDate || null,
       rewardIssuedAt: streakRecord?.rewardIssuedAt || null,
+      rewardCode: streakRecord?.status === "completed" ? (streakRecord?.rewardCode ?? null) : null,
       canScanToday:
         !!store.isStreakPartner &&
         !scannedToday &&
@@ -181,12 +182,11 @@ const getOwnerDashboard = async (req: Request) => {
     return {
       stats: { active: 0, today: 0, redeemed: 0, pending: 0 },
       stores: [],
-      pendingRewards: [],
     };
   }
 
   const ownerToday = getTodayInTimezone(user?.timezone);
-  const [active, today, redeemed, pending, pendingRewards] = await Promise.all([
+  const [active, today, redeemed, pending] = await Promise.all([
     models.streakRecord.countDocuments({
       storeId: { $in: storeIds },
       status: "active",
@@ -204,15 +204,6 @@ const getOwnerDashboard = async (req: Request) => {
       storeId: { $in: storeIds },
       status: "completed",
     }),
-    models.streakRecord
-      .find({
-        storeId: { $in: storeIds },
-        status: "completed",
-      })
-      .sort({ rewardIssuedAt: -1, updatedAt: -1 })
-      .populate("userId", "name email phone")
-      .populate("storeId", "name")
-      .lean(),
   ]);
 
   return {
@@ -223,15 +214,6 @@ const getOwnerDashboard = async (req: Request) => {
       isStreakPartner: !!store.isStreakPartner,
       streakConfig: store.streakConfig || {},
       location: store.location,
-    })),
-    pendingRewards: pendingRewards.map((record: any) => ({
-      _id: record._id,
-      currentStreak: record.currentStreak,
-      totalCompletedCycles: record.totalCompletedCycles,
-      rewardIssuedAt: record.rewardIssuedAt,
-      lastScanDate: record.lastScanDate,
-      user: record.userId,
-      store: record.storeId,
     })),
   };
 };
@@ -284,17 +266,16 @@ const toggleStoreProgram = async (req: Request) => {
   };
 };
 
-const confirmRewardRoute = async (req: Request) => {
+const redeemBarcodeRoute = async (req: Request) => {
   const models = (req as any).models;
   const user = (req as any).user;
-  const { streakRecordId } = req.body || {};
+  const { rewardCode } = req.body || {};
 
-  if (!streakRecordId) {
-    throw new Exception("streakRecordId is required", Exception.Type.InvalidParam);
+  if (!rewardCode) {
+    throw new Exception("rewardCode is required", Exception.Type.InvalidParam);
   }
 
-  const streakRecord = await confirmReward(models, streakRecordId, user);
-  return { streakRecord, message: "Free coffee confirmed successfully." };
+  return redeemByBarcode(models, rewardCode, user);
 };
 
 router.get("/status/:storeId", json(getStatus));
@@ -302,7 +283,7 @@ router.get("/history/:storeId", json(getHistory));
 router.get("/partner-stores", json(getPartnerStores));
 router.get("/owner/dashboard", json(getOwnerDashboard));
 router.patch("/owner/toggle", json(toggleStoreProgram));
-router.post("/owner/confirm-reward", json(confirmRewardRoute));
+router.post("/owner/redeem-barcode", json(redeemBarcodeRoute));
 
 router.post("/scan", streakScanLimiter, upload.single("receipt"), async (req: Request, res: Response) => {
   try {
@@ -338,16 +319,19 @@ router.post("/scan", streakScanLimiter, upload.single("receipt"), async (req: Re
       await models.user.findByIdAndUpdate(user._id, { $set: { timezone } });
     }
 
+    const userTimezone = timezone || user.timezone;
+    const todayForAI = getTodayInTimezone(userTimezone);
     const imageUrl = await uploadToGCS(file, "receipt-scans");
     const imageDataUrl = fileBufferToDataUrl(file.buffer, file.mimetype);
-    const aiResult = await analyzeReceipt(imageDataUrl);
+    const aiResult = await analyzeReceipt(imageDataUrl, todayForAI);
+
     const result = await processReceiptScan(
       models,
       user._id.toString(),
       storeId,
       aiResult,
       imageUrl,
-      timezone || user.timezone
+      userTimezone
     );
 
     const statusPayload = await buildStatusPayload(

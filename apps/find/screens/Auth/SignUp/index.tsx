@@ -19,7 +19,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
-import { userService, authService, session, pushNotificationService } from "../../../services";
+import { userService, authService, session, pushNotificationService, referralService } from "../../../services";
 import { styles } from "../styles";
 import { UserRole, AuthType } from "@adipeli/shared-types/src/user";
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -74,11 +74,13 @@ const SignUp = () => {
   const [password, setPassword] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
+  const [referralCode, setReferralCode] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [phoneFocused, setPhoneFocused] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
   const [firstNameFocused, setFirstNameFocused] = useState(false);
   const [lastNameFocused, setLastNameFocused] = useState(false);
+  const [referralFocused, setReferralFocused] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
   // OTP State: form | otp; contactType set when moving to OTP
@@ -363,6 +365,17 @@ const SignUp = () => {
 
       showFeedback('success', `Account created successfully! Welcome ${fullName}!`);
 
+      // Track referral if code was provided
+      if (referralCode && referralCode.trim()) {
+        try {
+          await referralService.trackReferral(referralCode.trim().toUpperCase());
+          console.log("[SignUp] Referral tracked successfully:", referralCode);
+        } catch (refErr: any) {
+          console.warn("[SignUp] Referral tracking failed:", refErr?.message || refErr);
+          // Don't block signup if referral fails - just log it
+        }
+      }
+
       try {
         const authResponse = await authService.authenticate(AuthType.local, {
           username: contactValue,
@@ -590,6 +603,43 @@ const SignUp = () => {
                       />
                     </TouchableOpacity>
                   </View>
+
+                  {/* Referral Code Input (Optional) */}
+                  <View
+                    style={[styles.inputWrapper, referralFocused && styles.inputFocused, { marginBottom: 8 }]}
+                  >
+                    <View style={styles.inputIconContainer}>
+                      <Ionicons
+                        name="gift-outline"
+                        size={20}
+                        color={referralFocused ? "#166534" : "#94a3b8"}
+                      />
+                    </View>
+                    <TextInput
+                      style={styles.input}
+                      placeholder="Referral Code (Optional)"
+                      placeholderTextColor="#94a3b8"
+                      value={referralCode}
+                      onChangeText={(text) => setReferralCode(text.toUpperCase())}
+                      onFocus={() => setReferralFocused(true)}
+                      onBlur={() => setReferralFocused(false)}
+                      autoCapitalize="characters"
+                      autoCorrect={false}
+                    />
+                    {referralCode.length > 0 && (
+                      <View style={styles.referralBadge}>
+                        <Text style={styles.referralBadgeText}>+$20</Text>
+                      </View>
+                    )}
+                  </View>
+                  {referralCode.length > 0 && (
+                    <View style={styles.referralHint}>
+                      <Ionicons name="information-circle" size={14} color="#16A34A" />
+                      <Text style={styles.referralHintText}>
+                        You'll get $20 after your first receipt scan!
+                      </Text>
+                    </View>
+                  )}
 
                   <TouchableOpacity
                     style={[styles.primaryButton, styles.gradientButton, { backgroundColor: '#166534' }, isLoading && styles.buttonDisabled]}

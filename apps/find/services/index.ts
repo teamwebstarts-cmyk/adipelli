@@ -18,6 +18,17 @@ import { FavoriteService } from "./favorite"; // <-- newly added
 import { Review } from "./review"; // <-- newly added
 import { StreakService } from "./streak";
 export type { StreakHistoryItem, StreakStatusResponse, ScanReceiptResponse } from "./streak";
+import { ReferralService } from "./referral";
+export type { ReferralStats, ReferralRecord, ReferralStatus } from "./referral";
+import { WalletService } from "./wallet";
+export type {
+  WalletBalance,
+  WalletTransaction,
+  TransactionType,
+  BankAccount,
+  WithdrawalRecord,
+  WalletInfoResponse,
+} from "./wallet";
 
 export * from "./utils";
 export { session } from "./sessionManager";
@@ -58,3 +69,9 @@ export const reviewService = new Review(reviewMountPath); // <-- newly added
 export const notificationService = new Notification(notificationMountPath);
 export const adCampaignService = new AdCampaign(adCampaignMountPath);
 export const streakService = new StreakService(streakMountPath);
+
+// Referral & Wallet services
+const referralMountPath = "referral";
+const walletMountPath = "wallet";
+export const referralService = new ReferralService(referralMountPath);
+export const walletService = new WalletService(walletMountPath);

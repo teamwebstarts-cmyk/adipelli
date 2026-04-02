@@ -48,6 +48,21 @@
 - **Verification:** Read paths across `apps/find`, `apps/cart-sync`, and `apps/service-backend` and validated route/service/UI wiring in code.
 - **Follow-ups:** Implement pending reward UI + multi-store owner management + alias-save toggle fix.
 
+### 2026-04-01 — Referral Program UI implementation
+
+- **Scope:** Implement complete Referral Program frontend in the FIND app (customer-facing) allowing users to share referral codes, track stats, manage wallet balance, and withdraw earnings.
+- **Changes:**
+  - `apps/find/services/referral.ts` — new API service: generateReferralCode, getStats, getMyReferrals, trackReferral
+  - `apps/find/services/wallet.ts` — new API service: getBalance, getTransactions, createPlaidLinkToken, exchangePlaidToken, requestWithdrawal
+  - `apps/find/services/index.ts` — exported referralService and walletService with types
+  - `apps/find/screens/Referral/index.tsx` + `styles.ts` — referral dashboard with animated stats cards, share functionality, referral list, "How It Works" section
+  - `apps/find/screens/Wallet/index.tsx` + `styles.ts` — wallet screen with animated balance counter, transaction history, withdrawal modal
+  - `apps/find/App.tsx` — registered "referral" and "wallet" routes
+  - `apps/find/screens/Profile/index.tsx` — added "Invite & Earn $20" menu item with NEW badge
+- **Design:** Follows DESIGN.md tokens (primary=#166534, accent=#ea580c), bold cards with 20-24px radius, entry animations with staggered delays
+- **Verification:** TypeScript compiles with no new errors in referral/wallet files
+- **Follow-ups:** Backend endpoints needed: `/referral/generate`, `/referral/stats`, `/referral/my-referrals`, `/wallet/balance`, `/wallet/transactions`, `/wallet/withdraw`, Plaid integration for bank linking
+
 ### 2026-04-01 — Agent memory bootstrap
 
 - **Scope:** Establish in-repo agent memory so multiple agents can share context without full codebase reads.

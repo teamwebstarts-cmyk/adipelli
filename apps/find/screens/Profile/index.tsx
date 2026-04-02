@@ -32,6 +32,7 @@ import {
   Lock,
   User,
   Shield,
+  Users, // For Referral/Invite
 } from 'lucide-react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -606,6 +607,7 @@ const ProfileScreen = () => {
 
   const menuItems = [
     { icon: Heart, label: 'My Favorites', badge: null, route: 'favorites' },
+    { icon: Users, label: 'Invite & Earn $20', badge: 'NEW', route: 'referral' },
     { icon: Gift, label: 'Rewards & Offers', badge: getRewardsBadge(), route: 'rewards' },
     { icon: Bell, label: 'Notifications', hasToggle: true, route: 'alerts' },
     { icon: FileText, label: 'Terms and Conditions', badge: null, route: 'TermsAndConditions' },

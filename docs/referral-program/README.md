@@ -20,6 +20,24 @@ This folder contains all technical documentation for the referral invitation pro
 
 ---
 
+## 🆕 Version 2 Updates (2026-04-02)
+
+### Major Changes in v2:
+
+1. **Code-Only Sharing** - Removed share URL, users now only share referral codes
+2. **2-Step Claim Process:**
+   - Step 1: User signs up with referral code
+   - Step 2: User scans first receipt → Both get $20!
+3. **One-Time Claim Per User** - Each user can only claim ONE referral code ever
+4. **Visual Step Tracker** - Referral dashboard shows step progress for each referred user
+5. **Login Flow Update** - First-time users see modal to enter referral code after login
+
+### New API Endpoints (v2):
+- `GET /referral/can-claim` - Check if user can still claim a referral
+- `GET /referral/claim-status` - Get user's referral claim progress
+
+---
+
 ## 📄 Files in This Folder
 
 ### 1. [`QUICK_TEST_GUIDE.md`](./QUICK_TEST_GUIDE.md)
@@ -48,7 +66,7 @@ This folder contains all technical documentation for the referral invitation pro
 - 🎯 **Purpose:** Complete API endpoint testing
 - ✅ **What's inside:**
   - Full Postman collection (ready to import)
-  - All 11 endpoints with request/response examples
+  - All 14 endpoints with request/response examples
   - Authentication setup
   - Test scenarios for each endpoint
   - Error cases and edge cases
@@ -69,8 +87,8 @@ This folder contains all technical documentation for the referral invitation pro
 - ✅ **What's inside:**
   - Architecture overview
   - 4 MongoDB model schemas with field descriptions
-  - 11 API endpoints with full request/response specs
-  - Service layer documentation (17 functions)
+  - 14 API endpoints with full request/response specs
+  - Service layer documentation (20+ functions)
   - Integration points (User model, Streak service)
   - Environment variables reference
   - Security implementation details
@@ -113,8 +131,9 @@ This folder contains all technical documentation for the referral invitation pro
 
 **Referral Invitation Program** - A complete reward system where:
 - Users generate unique referral codes (`FIND-XXXXXX`)
-- Share codes via WhatsApp, SMS, or copy-paste
-- **New users enter referral code during signup** ← NEW!
+- Share codes to friends (no URL needed)
+- **New users enter referral code during signup OR login** ← v2
+- **2-Step claim:** Signup + Scan receipt = $20 each! ← v2
 - Earn **$20 per successful referral**
 - Referred users get **$20 welcome bonus**
 - Track earnings in digital wallet
@@ -123,30 +142,47 @@ This folder contains all technical documentation for the referral invitation pro
 ### Key Components
 
 **Frontend (Find App):**
-- Referral Dashboard screen with animated stats
+- Referral Dashboard with step-by-step referral tracker ← v2
 - Wallet management screen
-- Share functionality
+- Copy-code functionality (no share URL) ← v2
 - Transaction history
 - Withdrawal flow
-- **Referral code input in signup form** ← NEW!
+- **Referral code input in signup form** ← v1
+- **Referral code modal in sign-in flow** ← v2
 
 **Backend (Service-Backend API):**
 - 4 MongoDB models (Referral, Wallet, WalletTransaction, Withdrawal)
-- 11 RESTful API endpoints
+- 14 RESTful API endpoints (3 new in v2)
 - Auto-completion on first receipt scan
+- One-time claim per user enforcement ← v2
 - Daily withdrawal limits
 - Fraud prevention
 
 ---
 
-## 🎯 User Flow
+## 🎯 User Flow (v2)
 
+### For Referrer:
 1. **User A** generates referral code in app
-2. **User A** shares code with **User B** (or copies code manually)
-3. **User B** enters code during signup (optional field with +$20 badge)
-4. **User B** scans first receipt at coffee shop
-5. **Both users** automatically receive $20 in wallet
-6. **Both users** can withdraw earnings to bank
+2. **User A** copies and shares code with **User B**
+3. **User A** sees step-by-step progress for each referral
+
+### For Referred User:
+1. **User B** enters code during signup OR on first login
+2. **User B** scans first receipt at coffee shop
+3. **Both users** automatically receive $20 in wallet
+
+### 2-Step Claim Process:
+```
+┌──────────────────────────────────────────────────┐
+│  Step 1: Sign Up       Step 2: Scan Receipt      │
+│    ✅ Complete      →     ⏳ Pending         →  🎉 │
+│                                                   │
+│  When BOTH steps complete:                        │
+│  • Referrer gets $20                              │
+│  • Referred user gets $20                         │
+└──────────────────────────────────────────────────┘
+```
 
 ---
 
@@ -164,17 +200,18 @@ This folder contains all technical documentation for the referral invitation pro
 ## 📊 Implementation Stats
 
 - **Files Created:** 15
-- **Files Modified:** 5
-- **Lines of Code:** ~4,000+
-- **API Endpoints:** 11
+- **Files Modified:** 12
+- **Lines of Code:** ~5,000+
+- **API Endpoints:** 14 (11 original + 3 new in v2)
 - **Database Models:** 4
-- **Service Functions:** 17
-- **Git Commits:** 4
+- **Service Functions:** 20+
+- **Git Commits:** 9
 
 ---
 
 ## ✅ Status: Production Ready
 
+**Version:** 2.0  
 **Last Updated:** 2026-04-02  
 **Branch:** `Referral-invition`  
 **Build Status:** ✅ Compiles successfully  
@@ -198,8 +235,8 @@ A: Use [`API_TESTING_GUIDE.md`](./API_TESTING_GUIDE.md) for the complete Postman
 **Q: Is everything working?**  
 A: Check [`VALIDATION_REPORT.md`](./VALIDATION_REPORT.md) for full validation status.
 
-**Q: How does the referral completion work?**  
-A: See [`BACKEND_IMPLEMENTATION_SUMMARY.md`](./BACKEND_IMPLEMENTATION_SUMMARY.md) → Integration Guide section.
+**Q: How does the 2-step claim work?**  
+A: Step 1 = Enter code during signup/login. Step 2 = Scan first receipt. Both steps must complete for rewards.
 
 ---
 
@@ -224,7 +261,7 @@ These docs contain everything you need to understand, test, and deploy the refer
 
 ---
 
-**Version:** 1.0  
+**Version:** 2.0  
 **Date:** 2026-04-02  
 **Author:** Implementation Team  
 **Status:** Complete & Production Ready ✅

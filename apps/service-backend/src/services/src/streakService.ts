@@ -524,6 +524,27 @@ export async function processReceiptScan(
     throw error;
   }
 
+  // Check for referral completion (first scan ever)
+  if (newStreak === 1) {
+    try {
+      const { completeReferral } = await import("./referralService");
+      const referralResult = await completeReferral(models, userId);
+      if (referralResult.success) {
+        logger.info("[StreakService] Referral rewards credited on first scan", {
+          userId,
+          referrerReward: referralResult.referrerReward,
+          referredReward: referralResult.referredReward,
+        });
+      }
+    } catch (referralError) {
+      // Don't fail the streak if referral processing fails
+      logger.error("[StreakService] Failed to process referral completion", {
+        userId,
+        error: referralError instanceof Error ? referralError.message : "Unknown error",
+      });
+    }
+  }
+
   if (streakCompleted) {
     const customer = await models.user
       .findById(normalizedUserId)

@@ -80,6 +80,19 @@ const UserSchema = new Schema(
     createdBy: { type: Schema.Types.ObjectId, ref: "User", index: true },
     tempPassword: { type: String, select: false }, // Temporary plain password for admin-created users
     timezone: { type: String },
+    
+    // Referral Program
+    referralProfile: {
+      referralCode: { type: String, unique: true, sparse: true, index: true },
+      referralLink: { type: String },
+      totalReferrals: { type: Number, default: 0 },
+      successfulReferrals: { type: Number, default: 0 },
+      totalEarned: { type: Number, default: 0 },
+      referredBy: { type: String }, // Code of the user who referred this user
+      referredByUserId: { type: String },
+      joinedViaReferral: { type: Boolean, default: false },
+      welcomeBonusCredited: { type: Boolean, default: false },
+    },
   },
   {
     timestamps: { createdAt: "createdAt", updatedAt: "updatedAt" },
@@ -89,6 +102,7 @@ const UserSchema = new Schema(
 // ---- Indexes ----
 UserSchema.index({ "profile.address.geo": "2dsphere" });
 UserSchema.index({ role: 1, email: 1 }, { unique: false });
+UserSchema.index({ "referralProfile.referralCode": 1 }, { unique: true, sparse: true });
 
 // ---- Exported Model Factory ----
 export const user = (connection: Connection): Model<_User> =>

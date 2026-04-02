@@ -8,6 +8,8 @@ import {
   getMyReferrals,
   trackReferralSignup,
   validateReferralCode,
+  canClaimReferral,
+  getReferralClaimStatus,
 } from "../../services/src/referralService";
 import logger from "../../utils/src/logger";
 
@@ -197,6 +199,64 @@ router.get(
       };
     } catch (error) {
       logger.error("[referral] Validate code failed", { code, error });
+      throw error;
+    }
+  })
+);
+
+/**
+ * GET /referral/can-claim
+ * Check if the current user can still claim a referral code
+ * (One-time claim per user)
+ */
+router.get(
+  "/can-claim",
+  apiLimiter,
+  json(async (req: Request) => {
+    const user = (req as any).user;
+    const models = (req as any).models;
+    const userId = user._id.toString();
+    
+    logger.info("[referral] Can claim check", { userId });
+    
+    try {
+      const result = await canClaimReferral(models, userId);
+      
+      return {
+        success: true,
+        ...result,
+      };
+    } catch (error) {
+      logger.error("[referral] Can claim check failed", { userId, error });
+      throw error;
+    }
+  })
+);
+
+/**
+ * GET /referral/claim-status
+ * Get the current user's referral claim status (for referred users)
+ * Shows progress through the 2-step claim process
+ */
+router.get(
+  "/claim-status",
+  apiLimiter,
+  json(async (req: Request) => {
+    const user = (req as any).user;
+    const models = (req as any).models;
+    const userId = user._id.toString();
+    
+    logger.info("[referral] Claim status request", { userId });
+    
+    try {
+      const result = await getReferralClaimStatus(models, userId);
+      
+      return {
+        success: true,
+        ...result,
+      };
+    } catch (error) {
+      logger.error("[referral] Claim status request failed", { userId, error });
       throw error;
     }
   })

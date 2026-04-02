@@ -11,7 +11,7 @@ export type ReferralStatus =
   | "FAILED";
 
 /**
- * Individual referral record
+ * Individual referral record with step tracking
  */
 export interface ReferralRecord {
   _id: string;
@@ -23,6 +23,12 @@ export interface ReferralRecord {
   rewardCreditedAt?: string;
   createdAt: string;
   updatedAt: string;
+  // Step tracking for UI
+  step1Complete: boolean;
+  step2Complete: boolean;
+  rewardCredited: boolean;
+  signedUpAt?: string;
+  firstScanAt?: string;
 }
 
 /**
@@ -69,6 +75,30 @@ export interface MyReferralsResponse {
 }
 
 /**
+ * Response from can-claim check
+ */
+export interface CanClaimResponse {
+  canClaim: boolean;
+  reason?: string;
+  alreadyClaimedCode?: string;
+  claimStatus?: "claimed" | "pending_scan" | "completed";
+}
+
+/**
+ * Response from claim-status check
+ */
+export interface ClaimStatusResponse {
+  isReferred: boolean;
+  referredByCode?: string;
+  referredByUserId?: string;
+  step1Complete: boolean;
+  step2Complete: boolean;
+  rewardCredited: boolean;
+  rewardAmount?: number;
+  referrerName?: string;
+}
+
+/**
  * Referral Service - Handles all referral-related API calls
  */
 export class ReferralService {
@@ -109,5 +139,31 @@ export class ReferralService {
   async trackReferral(referralCode: string): Promise<TrackReferralResponse> {
     const res = await apiWithAuth.post(`${this.mountPath}/track`, { referralCode });
     return (res?.data ?? res) as TrackReferralResponse;
+  }
+
+  /**
+   * Check if the current user can still claim a referral code
+   * (One-time claim per user lifetime)
+   */
+  async canClaim(): Promise<CanClaimResponse> {
+    const res = await apiWithAuth.get(`${this.mountPath}/can-claim`);
+    return (res?.data ?? res) as CanClaimResponse;
+  }
+
+  /**
+   * Get the current user's referral claim status
+   * (For users who were referred - shows their progress through 2-step claim)
+   */
+  async getClaimStatus(): Promise<ClaimStatusResponse> {
+    const res = await apiWithAuth.get(`${this.mountPath}/claim-status`);
+    return (res?.data ?? res) as ClaimStatusResponse;
+  }
+
+  /**
+   * Validate a referral code before using it
+   */
+  async validateCode(code: string): Promise<{ valid: boolean; referrerName?: string; rewardAmount?: number }> {
+    const res = await apiWithAuth.get(`${this.mountPath}/validate/${encodeURIComponent(code)}`);
+    return (res?.data ?? res) as { valid: boolean; referrerName?: string; rewardAmount?: number };
   }
 }

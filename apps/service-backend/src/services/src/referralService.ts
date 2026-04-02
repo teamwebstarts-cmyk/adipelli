@@ -160,6 +160,10 @@ export async function getMyReferrals(
     signedUpAt?: Date;
     firstScanAt?: Date;
     rewardCreditedAt?: Date;
+    // Step tracking for UI
+    step1Complete: boolean;  // Signed up
+    step2Complete: boolean;  // Scanned receipt
+    rewardCredited: boolean;
   }>;
   pagination: {
     page: number;
@@ -192,6 +196,10 @@ export async function getMyReferrals(
       signedUpAt: r.signedUpAt,
       firstScanAt: r.firstScanAt,
       rewardCreditedAt: r.rewardCreditedAt,
+      // Step tracking
+      step1Complete: ["signed_up", "scan_completed", "reward_credited"].includes(r.status),
+      step2Complete: ["scan_completed", "reward_credited"].includes(r.status),
+      rewardCredited: r.status === "reward_credited",
     })),
     pagination: {
       page,
@@ -437,6 +445,108 @@ export async function validateReferralCode(
     valid: true,
     referrerName: `${referrer.firstName || ""} ${referrer.lastName?.[0] || ""}`.trim() || "A friend",
     rewardAmount: REFERRAL_WELCOME_BONUS,
+  };
+}
+
+/**
+ * Check if a user can still claim a referral code
+ * Returns false if user has already used a referral code (one-time claim per user)
+ */
+export async function canClaimReferral(
+  models: Models,
+  userId: string
+): Promise<{
+  canClaim: boolean;
+  reason?: string;
+  alreadyClaimedCode?: string;
+  claimStatus?: string;
+}> {
+  const user = await models.user.findById(userId, "referralProfile").lean();
+  
+  if (!user) {
+    return { canClaim: false, reason: "User not found" };
+  }
+
+  // Check if user has already used a referral code
+  if (user.referralProfile?.referredBy) {
+    // Find the referral record to get status
+    const existingReferral = await models.referral.findOne({
+      referredUserId: toObjectId(userId),
+    }).lean();
+
+    let claimStatus = "claimed";
+    if (existingReferral) {
+      if (existingReferral.status === "reward_credited") {
+        claimStatus = "completed";
+      } else if (existingReferral.status === "signed_up") {
+        claimStatus = "pending_scan";
+      }
+    }
+
+    return {
+      canClaim: false,
+      reason: "You have already used a referral code",
+      alreadyClaimedCode: user.referralProfile.referredBy,
+      claimStatus,
+    };
+  }
+
+  return { canClaim: true };
+}
+
+/**
+ * Get referral claim status for a referred user
+ * Shows which step they're on in the 2-step claim process
+ */
+export async function getReferralClaimStatus(
+  models: Models,
+  userId: string
+): Promise<{
+  isReferred: boolean;
+  referredByCode?: string;
+  referredByUserId?: string;
+  step1Complete: boolean;  // Signed up
+  step2Complete: boolean;  // Scanned first receipt
+  rewardCredited: boolean;
+  rewardAmount?: number;
+  referrerName?: string;
+}> {
+  const user = await models.user.findById(userId, "referralProfile").lean();
+  
+  if (!user || !user.referralProfile?.referredBy) {
+    return {
+      isReferred: false,
+      step1Complete: false,
+      step2Complete: false,
+      rewardCredited: false,
+    };
+  }
+
+  // Get the referral record
+  const referral = await models.referral.findOne({
+    referredUserId: toObjectId(userId),
+  }).lean();
+
+  // Get referrer info
+  const referrer = await models.user.findOne({
+    "referralProfile.referralCode": user.referralProfile.referredBy,
+  }, "name firstName lastName").lean();
+
+  const referrerName = referrer?.name || 
+    `${referrer?.firstName || ""} ${referrer?.lastName?.[0] || ""}`.trim() || 
+    "A friend";
+
+  const status = referral?.status || "signed_up";
+
+  return {
+    isReferred: true,
+    referredByCode: user.referralProfile.referredBy,
+    referredByUserId: user.referralProfile.referredByUserId,
+    step1Complete: true, // They must have signed up to be here
+    step2Complete: ["scan_completed", "reward_credited"].includes(status),
+    rewardCredited: status === "reward_credited",
+    rewardAmount: referral?.rewardAmount || REFERRAL_WELCOME_BONUS,
+    referrerName,
   };
 }
 

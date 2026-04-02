@@ -25,7 +25,7 @@ import { useNavigation } from "@react-navigation/native";
 import { styles } from "../styles"
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
-import { authService, session, pushNotificationService } from "../../../services";
+import { authService, session, pushNotificationService, referralService } from "../../../services";
 import { AuthType, UserRole } from "@adipeli/shared-types/src/user";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ensureLocationEnabledAndPermissions } from "../../../utils/ensureLocationPermission";
@@ -78,6 +78,15 @@ const SignIn = () => {
   const [showSuccessScreen, setShowSuccessScreen] = useState(false);
   const [userName, setUserName] = useState("");
   const navigation = useNavigation<NavProp>();
+
+  // Referral Code Modal State (for first-time users who can claim)
+  const [showReferralModal, setShowReferralModal] = useState(false);
+  const [referralCode, setReferralCode] = useState("");
+  const [referralLoading, setReferralLoading] = useState(false);
+  const [pendingNavigation, setPendingNavigation] = useState<{
+    onboardingCompleted: boolean;
+    fullPhone: string;
+  } | null>(null);
 
   // Toast State
   const [toast, setToast] = useState<{
@@ -138,6 +147,70 @@ const SignIn = () => {
 
   const hideToast = () => {
     setToast(prev => ({ ...prev, visible: false }));
+  };
+
+  // Handle referral modal submission
+  const handleReferralSubmit = async () => {
+    if (!pendingNavigation) return;
+
+    setReferralLoading(true);
+    try {
+      if (referralCode.trim()) {
+        // Validate and track the referral
+        await referralService.trackReferral(referralCode.trim().toUpperCase());
+        console.log("[SignIn] Referral tracked successfully:", referralCode);
+        setToast({
+          visible: true,
+          message: "🎉 Referral code applied! Complete your first receipt scan to claim $20!",
+          type: "success" as ToastType,
+        });
+      }
+    } catch (refErr: any) {
+      console.warn("[SignIn] Referral tracking failed:", refErr?.message || refErr);
+      // Show warning but don't block login
+      if (refErr?.message?.includes("Invalid")) {
+        setToast({
+          visible: true,
+          message: "Invalid referral code, but you can still continue!",
+          type: "warning" as ToastType,
+        });
+      }
+    } finally {
+      setReferralLoading(false);
+      setShowReferralModal(false);
+      proceedWithLogin();
+    }
+  };
+
+  // Skip referral and continue login
+  const handleSkipReferral = () => {
+    setShowReferralModal(false);
+    proceedWithLogin();
+  };
+
+  // Continue with the login flow after referral modal
+  const proceedWithLogin = () => {
+    if (!pendingNavigation) return;
+
+    setShowSuccessScreen(true);
+
+    setTimeout(() => {
+      if (pendingNavigation.onboardingCompleted) {
+        navigation.reset({
+          index: 0,
+          routes: [{ name: "AppTabs", params: { screen: "home" } }],
+        });
+      } else {
+        navigation.reset({
+          index: 0,
+          routes: [{ name: "AgeVerification" }],
+        });
+      }
+      setTimeout(() => {
+        setShowSuccessScreen(false);
+        setPendingNavigation(null);
+      }, 500);
+    }, 2000);
   };
 
   // Animated Success Screen
@@ -245,6 +318,24 @@ const SignIn = () => {
         await AsyncStorage.setItem(hasLoggedInKey, 'true');
       }
 
+      // Check if user can claim a referral (one-time per user)
+      try {
+        const canClaimResult = await referralService.canClaim();
+        if (canClaimResult.canClaim) {
+          // User hasn't used a referral code yet - show modal to let them enter one
+          setPendingNavigation({
+            onboardingCompleted: user.onboardingCompleted,
+            fullPhone: fullPhone,
+          });
+          setUserName(user.name || fullPhone);
+          setShowReferralModal(true);
+          return; // Don't proceed with normal flow, wait for modal
+        }
+      } catch (refErr) {
+        // If check fails, just continue without showing modal
+        console.warn("[SignIn] Referral can-claim check failed:", refErr);
+      }
+
       // Show professional animated success screen immediately
       setUserName(user.name || fullPhone);
       setShowSuccessScreen(true);
@@ -301,7 +392,7 @@ const SignIn = () => {
                 await AsyncStorage.setItem(hasLoggedInKey, 'true');
               }
               // Show professional animated success screen
-              setUserName(user?.name || fullPhone);
+              setUserName(user?.name || user?.phone || phoneNumber);
               setShowSuccessScreen(true);
 
               setTimeout(() => {
@@ -502,6 +593,86 @@ const SignIn = () => {
         cancelText="Cancel"
       />
 
+      {/* Referral Code Modal - Shown to users who can claim a referral */}
+      <Modal
+        visible={showReferralModal}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={handleSkipReferral}
+        statusBarTranslucent={true}
+      >
+        <View style={referralModalStyles.overlay}>
+          <View style={referralModalStyles.modalContainer}>
+            {/* Gift Icon */}
+            <View style={referralModalStyles.iconContainer}>
+              <Ionicons name="gift" size={40} color="#FFFFFF" />
+            </View>
+
+            {/* Title */}
+            <Text style={referralModalStyles.title}>Have a Referral Code?</Text>
+            <Text style={referralModalStyles.subtitle}>
+              Enter a friend's code to earn $20 when you scan your first receipt!
+            </Text>
+
+            {/* Input */}
+            <View style={referralModalStyles.inputContainer}>
+              <Ionicons name="ticket-outline" size={20} color="#64748B" style={{ marginRight: 12 }} />
+              <TextInput
+                style={referralModalStyles.input}
+                placeholder="Enter referral code (e.g., FIND-ABC123)"
+                placeholderTextColor="#94A3B8"
+                value={referralCode}
+                onChangeText={(text) => setReferralCode(text.toUpperCase())}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                maxLength={15}
+              />
+            </View>
+
+            {/* Hint */}
+            {referralCode.length > 0 && (
+              <View style={referralModalStyles.hintContainer}>
+                <Ionicons name="information-circle" size={16} color="#16A34A" />
+                <Text style={referralModalStyles.hintText}>
+                  You'll get $20 after your first receipt scan!
+                </Text>
+              </View>
+            )}
+
+            {/* Buttons */}
+            <View style={referralModalStyles.buttonRow}>
+              <TouchableOpacity
+                style={referralModalStyles.skipButton}
+                onPress={handleSkipReferral}
+                disabled={referralLoading}
+              >
+                <Text style={referralModalStyles.skipButtonText}>Skip</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  referralModalStyles.applyButton,
+                  (!referralCode.trim() || referralLoading) && referralModalStyles.buttonDisabled,
+                ]}
+                onPress={handleReferralSubmit}
+                disabled={!referralCode.trim() || referralLoading}
+              >
+                {referralLoading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={referralModalStyles.applyButtonText}>Apply Code</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+
+            {/* Skip hint */}
+            <Text style={referralModalStyles.skipHint}>
+              Don't have a code? You can skip this step.
+            </Text>
+          </View>
+        </View>
+      </Modal>
+
       {/* Professional Animated Success Screen */}
       <Modal
         visible={showSuccessScreen}
@@ -638,6 +809,134 @@ const successStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+});
+
+// Referral Modal Styles
+const referralModalStyles = StyleSheet.create({
+  overlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  modalContainer: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: 28,
+    width: '100%',
+    maxWidth: 380,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.15,
+    shadowRadius: 24,
+    elevation: 10,
+  },
+  iconContainer: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: '#166534',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 20,
+    shadowColor: '#166534',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+  title: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#0F172A',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  subtitle: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#64748B',
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 24,
+  },
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    borderWidth: 2,
+    borderColor: '#E2E8F0',
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    width: '100%',
+    marginBottom: 12,
+  },
+  input: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#0F172A',
+    letterSpacing: 1,
+  },
+  hintContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#DCFCE7',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    marginBottom: 20,
+    gap: 6,
+  },
+  hintText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#16A34A',
+  },
+  buttonRow: {
+    flexDirection: 'row',
+    gap: 12,
+    width: '100%',
+    marginBottom: 16,
+  },
+  skipButton: {
+    flex: 1,
+    paddingVertical: 16,
+    borderRadius: 14,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  skipButtonText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  applyButton: {
+    flex: 1,
+    paddingVertical: 16,
+    borderRadius: 14,
+    backgroundColor: '#166534',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  applyButtonText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  buttonDisabled: {
+    opacity: 0.5,
+  },
+  skipHint: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#94A3B8',
+    textAlign: 'center',
   },
 });
 

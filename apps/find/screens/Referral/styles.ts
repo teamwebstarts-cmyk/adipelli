@@ -61,6 +61,10 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
+  headerSpacer: {
+    width: 44,
+    height: 44,
+  },
 
   // Hero
   heroSection: {
@@ -347,9 +351,7 @@ export const styles = StyleSheet.create({
     elevation: 3,
   },
   referralItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: "column",
     padding: 16,
     borderBottomWidth: 1,
     borderBottomColor: "#F1F5F9",

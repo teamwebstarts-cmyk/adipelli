@@ -228,7 +228,72 @@ function StatCard({
   );
 }
 
-// Referral Item Component
+// Step Indicator Component for referral progress
+function StepIndicator({ 
+  step, 
+  label, 
+  isComplete, 
+  isActive,
+  isLast = false 
+}: { 
+  step: number; 
+  label: string; 
+  isComplete: boolean; 
+  isActive: boolean;
+  isLast?: boolean;
+}) {
+  return (
+    <View style={{ alignItems: "center", flex: 1 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", width: "100%" }}>
+        <View style={{ flex: 1 }}>
+          {step > 1 && (
+            <View style={{
+              height: 2,
+              backgroundColor: isComplete || isActive ? "#16A34A" : "#E2E8F0",
+              marginRight: 4,
+            }} />
+          )}
+        </View>
+        <View style={{
+          width: 28,
+          height: 28,
+          borderRadius: 14,
+          backgroundColor: isComplete ? "#16A34A" : isActive ? "#F59E0B" : "#E2E8F0",
+          alignItems: "center",
+          justifyContent: "center",
+        }}>
+          {isComplete ? (
+            <Check size={14} color="#FFFFFF" strokeWidth={3} />
+          ) : (
+            <Text style={{
+              fontSize: 12,
+              fontWeight: "700",
+              color: isActive ? "#FFFFFF" : "#94A3B8",
+            }}>{step}</Text>
+          )}
+        </View>
+        <View style={{ flex: 1 }}>
+          {!isLast && (
+            <View style={{
+              height: 2,
+              backgroundColor: "#E2E8F0",
+              marginLeft: 4,
+            }} />
+          )}
+        </View>
+      </View>
+      <Text style={{
+        fontSize: 10,
+        fontWeight: "600",
+        color: isComplete ? "#16A34A" : isActive ? "#F59E0B" : "#94A3B8",
+        marginTop: 4,
+        textAlign: "center",
+      }}>{label}</Text>
+    </View>
+  );
+}
+
+// Referral Item Component with Step Tracker
 function ReferralItem({ referral, index }: { referral: ReferralRecord; index: number }) {
   const slideAnim = useRef(new Animated.Value(30)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
@@ -252,21 +317,13 @@ function ReferralItem({ referral, index }: { referral: ReferralRecord; index: nu
     return () => clearTimeout(timeout);
   }, [index]);
 
-  const getStatusConfig = (status: string) => {
-    switch (status) {
-      case "REWARD_CREDITED":
-        return { color: "#16A34A", label: "Completed", icon: Check };
-      case "SCAN_COMPLETED":
-        return { color: "#F59E0B", label: "Pending Reward", icon: Zap };
-      case "SIGNED_UP":
-        return { color: "#3B82F6", label: "Signed Up", icon: UserPlus };
-      default:
-        return { color: "#94A3B8", label: "Pending", icon: Target };
-    }
-  };
-
-  const statusConfig = getStatusConfig(referral.status);
-  const StatusIcon = statusConfig.icon;
+  // Determine step status from referral data
+  const step1Complete = referral.step1Complete ?? 
+    ["signed_up", "scan_completed", "reward_credited", "SIGNED_UP", "SCAN_COMPLETED", "REWARD_CREDITED"].includes(referral.status);
+  const step2Complete = referral.step2Complete ?? 
+    ["scan_completed", "reward_credited", "SCAN_COMPLETED", "REWARD_CREDITED"].includes(referral.status);
+  const rewardCredited = referral.rewardCredited ?? 
+    ["reward_credited", "REWARD_CREDITED"].includes(referral.status);
 
   return (
     <Animated.View
@@ -278,32 +335,92 @@ function ReferralItem({ referral, index }: { referral: ReferralRecord; index: nu
         },
       ]}
     >
-      <View style={styles.referralItemLeft}>
-        <View style={[styles.referralAvatar, { backgroundColor: statusConfig.color + "20" }]}>
-          <StatusIcon size={18} color={statusConfig.color} strokeWidth={2} />
+      {/* User Info Header */}
+      <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 12 }}>
+        <View style={{
+          width: 40,
+          height: 40,
+          borderRadius: 20,
+          backgroundColor: rewardCredited ? "#DCFCE7" : step1Complete ? "#FEF3C7" : "#F1F5F9",
+          alignItems: "center",
+          justifyContent: "center",
+          marginRight: 12,
+        }}>
+          {rewardCredited ? (
+            <Award size={20} color="#16A34A" strokeWidth={2} />
+          ) : (
+            <UserPlus size={20} color={step1Complete ? "#F59E0B" : "#94A3B8"} strokeWidth={2} />
+          )}
         </View>
-        <View style={styles.referralInfo}>
+        <View style={{ flex: 1 }}>
           <Text style={styles.referralName}>
             {referral.referredUserName || "Friend"}
           </Text>
           <Text style={styles.referralDate}>
-            {new Date(referral.createdAt).toLocaleDateString("en-US", {
+            Joined {new Date(referral.createdAt).toLocaleDateString("en-US", {
               month: "short",
               day: "numeric",
-              year: "numeric",
             })}
           </Text>
         </View>
-      </View>
-      <View style={styles.referralItemRight}>
-        {referral.status === "REWARD_CREDITED" && (
-          <Text style={styles.referralReward}>+${referral.rewardAmount}</Text>
+        {rewardCredited && (
+          <View style={{
+            backgroundColor: "#DCFCE7",
+            paddingHorizontal: 10,
+            paddingVertical: 4,
+            borderRadius: 12,
+          }}>
+            <Text style={{ color: "#16A34A", fontWeight: "700", fontSize: 14 }}>
+              +${referral.rewardAmount}
+            </Text>
+          </View>
         )}
-        <View style={[styles.statusBadge, { backgroundColor: statusConfig.color + "15" }]}>
-          <Text style={[styles.statusText, { color: statusConfig.color }]}>
-            {statusConfig.label}
-          </Text>
-        </View>
+      </View>
+
+      {/* Step Progress Tracker */}
+      <View style={{
+        flexDirection: "row",
+        backgroundColor: "#F8FAFC",
+        borderRadius: 12,
+        padding: 12,
+        alignItems: "flex-start",
+      }}>
+        <StepIndicator 
+          step={1} 
+          label="Sign Up" 
+          isComplete={step1Complete}
+          isActive={!step1Complete}
+        />
+        <StepIndicator 
+          step={2} 
+          label="Scan Receipt" 
+          isComplete={step2Complete}
+          isActive={step1Complete && !step2Complete}
+        />
+        <StepIndicator 
+          step={3} 
+          label="Reward" 
+          isComplete={rewardCredited}
+          isActive={step2Complete && !rewardCredited}
+          isLast
+        />
+      </View>
+
+      {/* Status Message */}
+      <View style={{ marginTop: 8, alignItems: "center" }}>
+        <Text style={{
+          fontSize: 12,
+          color: rewardCredited ? "#16A34A" : "#64748B",
+          fontWeight: "500",
+        }}>
+          {rewardCredited
+            ? "🎉 Reward credited!"
+            : step2Complete
+            ? "⏳ Processing reward..."
+            : step1Complete
+            ? "📱 Waiting for first receipt scan"
+            : "⏳ Pending signup"}
+        </Text>
       </View>
     </Animated.View>
   );
@@ -465,9 +582,10 @@ export default function ReferralScreen() {
   const handleShare = async () => {
     if (!stats) return;
     try {
+      // Share only the code (no link per client request)
       await Share.share({
-        message: `🎉 Join FIND App and get $20! Use my referral code: ${stats.referralCode}\n\n${stats.referralLink}`,
-        title: "Join FIND App - Get $20!",
+        message: `🎉 Join FIND App and get $20! Use my referral code: ${stats.referralCode}\n\nDownload the app and enter this code during signup to claim your bonus!`,
+        title: "Your FIND Referral Code",
       });
     } catch (err) {
       console.error("[Referral] Share failed:", err);
@@ -724,7 +842,7 @@ export default function ReferralScreen() {
                 )}
               </View>
 
-              {/* How It Works */}
+              {/* How It Works - Updated for 2-Step Process */}
               <View style={styles.howItWorksSection}>
                 <Text style={styles.sectionTitle}>How It Works</Text>
                 <View style={styles.stepsContainer}>
@@ -735,7 +853,21 @@ export default function ReferralScreen() {
                     <View style={styles.stepContent}>
                       <Text style={styles.stepTitle}>Share Your Code</Text>
                       <Text style={styles.stepDescription}>
-                        Send your unique referral code to friends via WhatsApp, SMS, or any app
+                        Copy and share your unique referral code with friends
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.stepConnector} />
+
+                  <View style={styles.step}>
+                    <View style={[styles.stepNumber, { backgroundColor: "#8B5CF6" }]}>
+                      <Text style={styles.stepNumberText}>2</Text>
+                    </View>
+                    <View style={styles.stepContent}>
+                      <Text style={styles.stepTitle}>Friend Signs Up</Text>
+                      <Text style={styles.stepDescription}>
+                        Friend enters your code during signup (Step 1 of claim)
                       </Text>
                     </View>
                   </View>
@@ -744,12 +876,12 @@ export default function ReferralScreen() {
 
                   <View style={styles.step}>
                     <View style={[styles.stepNumber, { backgroundColor: "#EA580C" }]}>
-                      <Text style={styles.stepNumberText}>2</Text>
+                      <Text style={styles.stepNumberText}>3</Text>
                     </View>
                     <View style={styles.stepContent}>
-                      <Text style={styles.stepTitle}>Friend Signs Up</Text>
+                      <Text style={styles.stepTitle}>Friend Scans Receipt</Text>
                       <Text style={styles.stepDescription}>
-                        Your friend downloads FIND App and creates an account using your code
+                        Friend scans their first receipt (Step 2 - triggers reward!)
                       </Text>
                     </View>
                   </View>
@@ -758,12 +890,12 @@ export default function ReferralScreen() {
 
                   <View style={styles.step}>
                     <View style={[styles.stepNumber, { backgroundColor: "#16A34A" }]}>
-                      <Text style={styles.stepNumberText}>3</Text>
+                      <Text style={styles.stepNumberText}>🎉</Text>
                     </View>
                     <View style={styles.stepContent}>
                       <Text style={styles.stepTitle}>Both Earn $20!</Text>
                       <Text style={styles.stepDescription}>
-                        When your friend scans their first receipt, you both get $20 in your wallet
+                        You and your friend each receive $20 in your wallet
                       </Text>
                     </View>
                   </View>

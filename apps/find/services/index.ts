@@ -19,7 +19,13 @@ import { Review } from "./review"; // <-- newly added
 import { StreakService } from "./streak";
 export type { StreakHistoryItem, StreakStatusResponse, ScanReceiptResponse } from "./streak";
 import { ReferralService } from "./referral";
-export type { ReferralStats, ReferralRecord, ReferralStatus } from "./referral";
+export type { 
+  ReferralStats, 
+  ReferralRecord, 
+  ReferralStatus, 
+  CanClaimResponse, 
+  ClaimStatusResponse 
+} from "./referral";
 import { WalletService } from "./wallet";
 export type {
   WalletBalance,

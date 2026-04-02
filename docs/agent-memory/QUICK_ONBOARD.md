@@ -2,7 +2,9 @@
 
 ## What is Adipelli?
 
-Monorepo with multiple apps. Primary active feature area: **Coffee Streak Program** — customers (FIND app) scan receipts; store owners (cart-sync) enable the program per store and confirm free-coffee rewards; **service-backend** validates scans (AI + rules), stores state, sends notifications.
+Monorepo with multiple apps. Primary active feature areas:
+1. **Coffee Streak Program** — customers (FIND app) scan receipts; store owners (cart-sync) enable the program per store and confirm free-coffee rewards
+2. **Referral Program v2** — customers invite friends via referral codes; 2-step claim process (signup + first receipt scan = $20 each)
 
 ## Three surfaces (Coffee Streak)
 
@@ -12,10 +14,27 @@ Monorepo with multiple apps. Primary active feature area: **Coffee Streak Progra
 | Store owner app | `apps/cart-sync/` | Settings → Coffee Streak Program, toggles, dashboard, confirm reward |
 | API | `apps/service-backend/` | `/streak/*` routes, `streakService`, `receiptAIService`, models |
 
+## Referral Program v2 (new!)
+
+| Surface | Key Files | Role |
+|---------|-----------|------|
+| Customer app | `apps/find/screens/Referral/`, `SignIn/index.tsx` | Referral dashboard, step tracker, code modal on login |
+| API | `referralService.ts`, `/referral/*` routes | Code generation, claim tracking, 2-step validation |
+
+### Referral v2 Flow:
+1. **Referrer** copies code (FIND-XXXXXX) and shares
+2. **Friend** enters code during signup OR first login (modal prompt)
+3. **Friend** scans first receipt → **Both** get $20
+
+### Key APIs:
+- `GET /referral/can-claim` — check if user can claim (one-time only)
+- `GET /referral/claim-status` — get step progress
+
 ## Backend hotspots (read these before changing behavior)
 
 - `apps/service-backend/src/services/src/streakService.ts` — validation chain, streak updates, owner flows
 - `apps/service-backend/src/services/src/receiptAIService.ts` — vision AI, date normalization, confidence
+- `apps/service-backend/src/services/src/referralService.ts` — referral logic, claim validation, reward crediting
 - `apps/service-backend/src/controller/src/streak.ts` — HTTP, upload, timezone/status helpers
 
 ## Product source of truth (spec level)

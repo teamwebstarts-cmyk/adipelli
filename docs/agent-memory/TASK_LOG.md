@@ -6,6 +6,39 @@
 
 ## Entries
 
+### 2026-04-02 — Referral Program v2: Two-Step Claim Implementation
+
+- **Scope:** Major update to referral system — remove share URLs (code-only), implement one-time claim per user, 2-step claim process (signup + scan receipt), and visual step tracking.
+- **Changes:**
+  - **Backend (referralService.ts):**
+    - Added `canClaimReferral(userId)` — checks if user already claimed a referral (uses `referralProfile.referredBy`)
+    - Added `getReferralClaimStatus(userId)` — returns step progress (step1Complete, step2Complete, rewardCredited)
+    - Updated `getMyReferrals()` — returns step tracking fields for each referred user
+  - **Backend (referral.ts controller):**
+    - Added `GET /referral/can-claim` — returns `{ canClaim: boolean, reason?: string }`
+    - Added `GET /referral/claim-status` — returns claim progress with steps
+  - **Frontend (referral.ts service):**
+    - Added `canClaim()`, `getClaimStatus()`, `validateCode()` methods
+    - Updated `ReferralRecord` interface with `step1Complete`, `step2Complete`, `rewardCredited` fields
+  - **Frontend (Referral/index.tsx):**
+    - Added `StepIndicator` component — visual step progress (checkmark/number/colors)
+    - Redesigned `ReferralItem` with 3-step tracker: Sign Up → Scan Receipt → Reward
+    - Updated `handleShare()` — code-only sharing (removed URL per client request)
+    - Expanded "How It Works" section from 3 to 4 steps
+  - **Frontend (SignIn/index.tsx):**
+    - Added referral code modal after successful login
+    - Modal checks `canClaim()` — only shows if user hasn't claimed yet
+    - User can enter code or skip; proceeds to success screen after
+  - **Documentation (docs/referral-program/README.md):**
+    - Added Version 2 Updates section
+    - Documented 2-step claim process and new endpoints
+- **2-Step Claim Process:**
+  1. User enters referral code during signup OR first login
+  2. User scans first receipt → Both referrer and referred get $20
+- **Security:** One-time claim per user enforced via `referralProfile.referredBy` field
+- **Verification:** TypeScript compiles successfully; git commits: `de45318`, `fec18b9`
+- **Follow-ups:** Test end-to-end flow; monitor for edge cases with re-login attempts
+
 ### 2026-04-01 — Barcode reward redemption: post-implementation audit + fixes
 
 - **Scope:** Full plan-vs-code audit; two gaps found and corrected.

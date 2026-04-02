@@ -30,8 +30,8 @@ export const styles = StyleSheet.create({
     paddingTop: Platform.OS === "ios" ? 60 : 48,
     paddingBottom: 24,
     paddingHorizontal: 16,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
   },
   headerTop: {
     flexDirection: "row",
@@ -184,10 +184,11 @@ export const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    minHeight: 44,
     backgroundColor: "#F1F5F9",
-    borderRadius: 8,
+    borderRadius: 10,
   },
   copyText: {
     fontSize: 13,
@@ -196,7 +197,7 @@ export const styles = StyleSheet.create({
   },
   codeDisplay: {
     backgroundColor: "#F6F8F7",
-    borderRadius: 16,
+    borderRadius: 14,
     paddingVertical: 20,
     paddingHorizontal: 24,
     alignItems: "center",
@@ -525,5 +526,40 @@ export const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "500",
     color: "#64748B",
+  },
+
+  // Skeleton Loading
+  skeletonCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 20,
+    padding: 20,
+    marginBottom: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  skeletonRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginBottom: 12,
+  },
+  skeletonCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: "#E2E8F0",
+  },
+  skeletonLine: {
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: "#E2E8F0",
+  },
+  skeletonLineLarge: {
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "#E2E8F0",
   },
 });

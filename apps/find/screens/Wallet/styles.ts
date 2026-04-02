@@ -30,8 +30,8 @@ export const styles = StyleSheet.create({
     paddingTop: Platform.OS === "ios" ? 60 : 48,
     paddingBottom: 24,
     paddingHorizontal: 16,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
   },
   headerTop: {
     flexDirection: "row",
@@ -462,8 +462,8 @@ export const styles = StyleSheet.create({
   },
   modalContainer: {
     backgroundColor: "#FFFFFF",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     maxHeight: "85%",
   },
   modalHeader: {
@@ -482,9 +482,9 @@ export const styles = StyleSheet.create({
     color: "#0F172A",
   },
   modalClose: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     backgroundColor: "#F1F5F9",
     justifyContent: "center",
     alignItems: "center",
@@ -562,7 +562,9 @@ export const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#F1F5F9",
     borderRadius: 12,
-    paddingVertical: 12,
+    paddingVertical: 14,
+    minHeight: 44,
+    justifyContent: "center",
     alignItems: "center",
   },
   quickAmountDisabled: {
@@ -638,5 +640,34 @@ export const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: "800",
     color: "#FFFFFF",
+  },
+
+  // Skeleton Loading
+  skeletonCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 20,
+    padding: 18,
+    marginBottom: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  skeletonRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  skeletonCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: "#E2E8F0",
+  },
+  skeletonLine: {
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: "#E2E8F0",
   },
 });

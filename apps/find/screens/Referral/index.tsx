@@ -30,6 +30,7 @@ import {
   Target,
   Award,
   Zap,
+  Heart,
 } from "lucide-react-native";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
 
@@ -37,6 +38,62 @@ import { referralService, type ReferralStats, type ReferralRecord } from "../../
 import { styles } from "./styles";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
+
+// Shimmer skeleton component for loading states
+function ShimmerSkeleton({ width, height, style }: { width: number | string; height: number; style?: any }) {
+  const shimmerAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const shimmer = Animated.loop(
+      Animated.timing(shimmerAnim, {
+        toValue: 1,
+        duration: 1500,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      })
+    );
+    shimmer.start();
+    return () => shimmer.stop();
+  }, []);
+
+  const translateX = shimmerAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-SCREEN_WIDTH, SCREEN_WIDTH],
+  });
+
+  return (
+    <View
+      style={[
+        {
+          width,
+          height,
+          borderRadius: height / 2,
+          backgroundColor: "#E2E8F0",
+          overflow: "hidden",
+        },
+        style,
+      ]}
+    >
+      <Animated.View
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          transform: [{ translateX }],
+        }}
+      >
+        <LinearGradient
+          colors={["transparent", "rgba(255,255,255,0.4)", "transparent"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={{ flex: 1, width: SCREEN_WIDTH * 0.5 }}
+        />
+      </Animated.View>
+    </View>
+  );
+}
 
 // Animated pulse component for the share button
 function PulseAnimation({ children }: { children: React.ReactNode }) {
@@ -248,6 +305,76 @@ function ReferralItem({ referral, index }: { referral: ReferralRecord; index: nu
           </Text>
         </View>
       </View>
+    </Animated.View>
+  );
+}
+
+// Animated Empty State with floating effect
+function AnimatedEmptyState() {
+  const floatAnim = useRef(new Animated.Value(0)).current;
+  const scaleAnim = useRef(new Animated.Value(0.8)).current;
+  const opacityAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    // Entry animation
+    Animated.parallel([
+      Animated.spring(scaleAnim, {
+        toValue: 1,
+        tension: 50,
+        friction: 7,
+        useNativeDriver: true,
+      }),
+      Animated.timing(opacityAnim, {
+        toValue: 1,
+        duration: 400,
+        useNativeDriver: true,
+      }),
+    ]).start();
+
+    // Continuous floating animation
+    const float = Animated.loop(
+      Animated.sequence([
+        Animated.timing(floatAnim, {
+          toValue: 1,
+          duration: 2000,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(floatAnim, {
+          toValue: 0,
+          duration: 2000,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    float.start();
+
+    return () => float.stop();
+  }, []);
+
+  const translateY = floatAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, -8],
+  });
+
+  return (
+    <Animated.View
+      style={[
+        styles.emptyState,
+        {
+          transform: [{ scale: scaleAnim }, { translateY }],
+          opacity: opacityAnim,
+        },
+      ]}
+    >
+      <View style={styles.emptyIconContainer}>
+        <Users size={40} color="#94A3B8" strokeWidth={1.5} />
+      </View>
+      <Text style={styles.emptyTitle}>No referrals yet</Text>
+      <Text style={styles.emptySubtitle}>
+        Share your code and start earning{"\n"}$20 for each friend who joins!
+      </Text>
     </Animated.View>
   );
 }
@@ -558,15 +685,7 @@ export default function ReferralScreen() {
                 </View>
 
                 {referrals.length === 0 ? (
-                  <View style={styles.emptyState}>
-                    <View style={styles.emptyIconContainer}>
-                      <Users size={40} color="#94A3B8" strokeWidth={1.5} />
-                    </View>
-                    <Text style={styles.emptyTitle}>No referrals yet</Text>
-                    <Text style={styles.emptySubtitle}>
-                      Share your code and start earning $20 for each friend who joins!
-                    </Text>
-                  </View>
+                  <AnimatedEmptyState />
                 ) : (
                   <View style={styles.referralsList}>
                     {referrals.map((referral, index) => (

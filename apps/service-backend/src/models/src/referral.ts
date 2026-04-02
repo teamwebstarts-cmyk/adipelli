@@ -1,5 +1,5 @@
 import { Connection, Model, Schema, Types } from "mongoose";
-import { IReferral, REFERRAL_STATUSES } from "@adipeli/shared-types/src/referral";
+import { IReferral, REFERRAL_STATUSES } from "@adipeli/shared-types";
 
 type _Referral = IReferral<Types.ObjectId>;
 

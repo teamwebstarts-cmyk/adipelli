@@ -478,16 +478,52 @@ export default function ReferralScreen() {
     navigation.navigate("wallet");
   };
 
-  if (loading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <StatusBar barStyle="light-content" backgroundColor="#166534" />
-        <LinearGradient colors={["#166534", "#14532D"]} style={styles.loadingGradient}>
-          <ActivityIndicator size="large" color="#FFFFFF" />
-          <Text style={styles.loadingText}>Loading your referrals...</Text>
-        </LinearGradient>
+  // Skeleton loader for initial load
+  const renderSkeleton = () => (
+    <View style={styles.container}>
+      <StatusBar barStyle="light-content" backgroundColor="#166534" />
+      <LinearGradient colors={["#166534", "#14532D"]} style={styles.header}>
+        <View style={styles.headerTop}>
+          <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+            <ArrowLeft size={24} color="#FFFFFF" strokeWidth={2} />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Invite & Earn</Text>
+          <View style={styles.headerSpacer} />
+        </View>
+        <View style={styles.heroSection}>
+          <ShimmerSkeleton width={60} height={60} style={{ borderRadius: 30, marginBottom: 12 }} />
+          <ShimmerSkeleton width={180} height={28} style={{ borderRadius: 14, marginBottom: 8 }} />
+          <ShimmerSkeleton width={240} height={20} style={{ borderRadius: 10 }} />
+        </View>
+      </LinearGradient>
+
+      <View style={styles.content}>
+        <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
+          <View style={styles.codeCard}>
+            <ShimmerSkeleton width={140} height={16} style={{ borderRadius: 8, marginBottom: 12 }} />
+            <ShimmerSkeleton width="100%" height={60} style={{ borderRadius: 12, marginBottom: 16 }} />
+            <ShimmerSkeleton width="100%" height={52} style={{ borderRadius: 14 }} />
+          </View>
+
+          <View style={styles.statsSection}>
+            <ShimmerSkeleton width={100} height={24} style={{ borderRadius: 12, marginBottom: 16 }} />
+            <View style={styles.statsGrid}>
+              {[0, 1, 2].map((i) => (
+                <View key={i} style={styles.statCard}>
+                  <ShimmerSkeleton width={40} height={40} style={{ borderRadius: 20, marginBottom: 8 }} />
+                  <ShimmerSkeleton width={50} height={32} style={{ borderRadius: 8, marginBottom: 6 }} />
+                  <ShimmerSkeleton width={80} height={16} style={{ borderRadius: 8 }} />
+                </View>
+              ))}
+            </View>
+          </View>
+        </ScrollView>
       </View>
-    );
+    </View>
+  );
+
+  if (loading) {
+    return renderSkeleton();
   }
 
   return (
@@ -623,25 +659,18 @@ export default function ReferralScreen() {
                 <Text style={styles.sectionTitle}>Your Stats</Text>
                 <View style={styles.statsGrid}>
                   <StatCard
-                    icon={Users}
-                    label="Link Clicks"
-                    value={stats?.totalClaims || 0}
-                    color="#3B82F6"
-                    delay={0}
-                  />
-                  <StatCard
                     icon={UserPlus}
                     label="Sign Ups"
                     value={stats?.totalSignups || 0}
                     color="#8B5CF6"
-                    delay={80}
+                    delay={0}
                   />
                   <StatCard
                     icon={Award}
                     label="Successful"
                     value={stats?.successfulReferrals || 0}
                     color="#16A34A"
-                    delay={160}
+                    delay={80}
                   />
                   <StatCard
                     icon={DollarSign}
@@ -649,7 +678,7 @@ export default function ReferralScreen() {
                     value={stats?.totalEarned || 0}
                     prefix="$"
                     color="#EA580C"
-                    delay={240}
+                    delay={160}
                   />
                 </View>
 

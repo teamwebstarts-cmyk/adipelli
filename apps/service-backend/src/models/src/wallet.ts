@@ -8,7 +8,7 @@ import {
   TRANSACTION_STATUSES,
   WITHDRAWAL_STATUSES,
   KYC_STATUSES,
-} from "@adipeli/shared-types/src/wallet";
+} from "@adipeli/shared-types";
 
 // MongoDB-specific types
 type _Wallet = IWallet<Types.ObjectId>;

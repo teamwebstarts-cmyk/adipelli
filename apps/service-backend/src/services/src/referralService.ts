@@ -7,7 +7,7 @@ import {
   ReferralStatus, 
   DEFAULT_REFERRAL_CONFIG,
   IUserReferralProfile 
-} from "@adipeli/shared-types/src/referral";
+} from "@adipeli/shared-types";
 
 // Configuration
 const REFERRAL_REWARD_AMOUNT = parseFloat(process.env.REFERRAL_REWARD_AMOUNT || "20");

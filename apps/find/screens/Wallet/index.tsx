@@ -52,6 +52,62 @@ import { styles } from "./styles";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
+// Shimmer skeleton component for loading states
+function ShimmerSkeleton({ width, height, style }: { width: number | string; height: number; style?: any }) {
+  const shimmerAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const shimmer = Animated.loop(
+      Animated.timing(shimmerAnim, {
+        toValue: 1,
+        duration: 1500,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      })
+    );
+    shimmer.start();
+    return () => shimmer.stop();
+  }, []);
+
+  const translateX = shimmerAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-SCREEN_WIDTH, SCREEN_WIDTH],
+  });
+
+  return (
+    <View
+      style={[
+        {
+          width,
+          height,
+          borderRadius: height / 2,
+          backgroundColor: "#E2E8F0",
+          overflow: "hidden",
+        },
+        style,
+      ]}
+    >
+      <Animated.View
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          transform: [{ translateX }],
+        }}
+      >
+        <LinearGradient
+          colors={["transparent", "rgba(255,255,255,0.4)", "transparent"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={{ flex: 1, width: SCREEN_WIDTH * 0.5 }}
+        />
+      </Animated.View>
+    </View>
+  );
+}
+
 // Animated balance counter
 function AnimatedBalance({ value }: { value: number }) {
   const [displayValue, setDisplayValue] = useState(0);
@@ -439,16 +495,64 @@ export default function WalletScreen() {
     );
   };
 
-  if (loading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <StatusBar barStyle="light-content" backgroundColor="#166534" />
-        <LinearGradient colors={["#166534", "#14532D"]} style={styles.loadingGradient}>
-          <ActivityIndicator size="large" color="#FFFFFF" />
-          <Text style={styles.loadingText}>Loading wallet...</Text>
-        </LinearGradient>
+  // Skeleton loader for initial load
+  const renderSkeleton = () => (
+    <View style={styles.container}>
+      <StatusBar barStyle="light-content" backgroundColor="#166534" />
+      <LinearGradient colors={["#166534", "#14532D"]} style={styles.header}>
+        <View style={styles.headerTop}>
+          <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+            <ArrowLeft size={24} color="#FFFFFF" strokeWidth={2} />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>My Wallet</Text>
+          <View style={styles.headerSpacer} />
+        </View>
+        <View style={styles.balanceCard}>
+          <ShimmerSkeleton width={140} height={20} style={{ borderRadius: 10, marginBottom: 12 }} />
+          <ShimmerSkeleton width={160} height={44} style={{ borderRadius: 12, marginBottom: 16 }} />
+          <View style={styles.quickStats}>
+            <View style={styles.quickStat}>
+              <ShimmerSkeleton width={60} height={16} style={{ borderRadius: 8, marginBottom: 4 }} />
+              <ShimmerSkeleton width={70} height={20} style={{ borderRadius: 10 }} />
+            </View>
+            <View style={styles.quickStatDivider} />
+            <View style={styles.quickStat}>
+              <ShimmerSkeleton width={70} height={16} style={{ borderRadius: 8, marginBottom: 4 }} />
+              <ShimmerSkeleton width={70} height={20} style={{ borderRadius: 10 }} />
+            </View>
+          </View>
+        </View>
+      </LinearGradient>
+
+      <View style={styles.content}>
+        <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
+          <View style={styles.actionButtons}>
+            <ShimmerSkeleton width={(SCREEN_WIDTH - 48) / 2} height={52} style={{ borderRadius: 14 }} />
+            <ShimmerSkeleton width={(SCREEN_WIDTH - 48) / 2} height={52} style={{ borderRadius: 14 }} />
+          </View>
+
+          <View style={styles.section}>
+            <ShimmerSkeleton width={120} height={22} style={{ borderRadius: 11, marginBottom: 12 }} />
+            <ShimmerSkeleton width="100%" height={80} style={{ borderRadius: 16 }} />
+          </View>
+
+          <View style={styles.section}>
+            <ShimmerSkeleton width={160} height={22} style={{ borderRadius: 11, marginBottom: 12 }} />
+            <View style={styles.transactionsList}>
+              {[0, 1, 2].map((i) => (
+                <View key={i} style={{ marginBottom: 12 }}>
+                  <ShimmerSkeleton width="100%" height={72} style={{ borderRadius: 16 }} />
+                </View>
+              ))}
+            </View>
+          </View>
+        </ScrollView>
       </View>
-    );
+    </View>
+  );
+
+  if (loading) {
+    return renderSkeleton();
   }
 
   const balance = walletInfo?.balance?.balance || 0;
@@ -652,32 +756,83 @@ export default function WalletScreen() {
               {walletInfo?.limits && (
                 <View style={styles.limitsCard}>
                   <View style={styles.limitsHeader}>
-                    <Info size={18} color="#3B82F6" strokeWidth={2} />
+                    <View style={styles.limitsIconContainer}>
+                      <Info size={20} color="#3B82F6" strokeWidth={2.5} />
+                    </View>
                     <Text style={styles.limitsTitle}>Withdrawal Limits</Text>
                   </View>
-                  <View style={styles.limitsGrid}>
-                    <View style={styles.limitItem}>
-                      <Text style={styles.limitItemLabel}>Minimum</Text>
-                      <Text style={styles.limitItemValue}>
+                  
+                  <View style={styles.limitsContent}>
+                    {/* Min & Max */}
+                    <View style={styles.limitRow}>
+                      <View style={styles.limitRowLeft}>
+                        <DollarSign size={18} color="#64748B" strokeWidth={2} />
+                        <Text style={styles.limitRowLabel}>Minimum Amount</Text>
+                      </View>
+                      <Text style={styles.limitRowValue}>
                         ${walletInfo.limits.minWithdrawalAmount}
                       </Text>
                     </View>
-                    <View style={styles.limitItem}>
-                      <Text style={styles.limitItemLabel}>Maximum</Text>
-                      <Text style={styles.limitItemValue}>
+
+                    <View style={styles.limitRow}>
+                      <View style={styles.limitRowLeft}>
+                        <DollarSign size={18} color="#64748B" strokeWidth={2} />
+                        <Text style={styles.limitRowLabel}>Maximum Amount</Text>
+                      </View>
+                      <Text style={styles.limitRowValue}>
                         ${walletInfo.limits.maxWithdrawalAmount}
                       </Text>
                     </View>
-                    <View style={styles.limitItem}>
-                      <Text style={styles.limitItemLabel}>Daily Limit</Text>
-                      <Text style={styles.limitItemValue}>
-                        ${walletInfo.limits.dailyWithdrawalLimit}
-                      </Text>
+
+                    {/* Daily Limit Progress */}
+                    <View style={styles.dailyLimitSection}>
+                      <View style={styles.dailyLimitHeader}>
+                        <View style={styles.limitRowLeft}>
+                          <Clock size={18} color="#16A34A" strokeWidth={2} />
+                          <Text style={styles.limitRowLabel}>Daily Limit</Text>
+                        </View>
+                        <Text style={styles.dailyLimitTotal}>
+                          ${walletInfo.limits.dailyWithdrawalLimit}
+                        </Text>
+                      </View>
+
+                      <View style={styles.progressBarContainer}>
+                        <View style={styles.progressBarBg}>
+                          <View
+                            style={[
+                              styles.progressBarFill,
+                              {
+                                width: `${
+                                  ((walletInfo.limits.dailyWithdrawalLimit -
+                                    walletInfo.limits.remainingDailyLimit) /
+                                    walletInfo.limits.dailyWithdrawalLimit) *
+                                  100
+                                }%`,
+                              },
+                            ]}
+                          />
+                        </View>
+                      </View>
+
+                      <View style={styles.progressLabels}>
+                        <Text style={styles.progressLabelLeft}>
+                          Used: $
+                          {(
+                            walletInfo.limits.dailyWithdrawalLimit -
+                            walletInfo.limits.remainingDailyLimit
+                          ).toFixed(2)}
+                        </Text>
+                        <Text style={styles.progressLabelRight}>
+                          Remaining: ${walletInfo.limits.remainingDailyLimit.toFixed(2)}
+                        </Text>
+                      </View>
                     </View>
-                    <View style={styles.limitItem}>
-                      <Text style={styles.limitItemLabel}>Remaining Today</Text>
-                      <Text style={[styles.limitItemValue, { color: "#16A34A" }]}>
-                        ${walletInfo.limits.remainingDailyLimit.toFixed(2)}
+
+                    {/* Reset Notice */}
+                    <View style={styles.resetNotice}>
+                      <Clock size={14} color="#94A3B8" strokeWidth={2} />
+                      <Text style={styles.resetNoticeText}>
+                        Daily limit resets at midnight
                       </Text>
                     </View>
                   </View>

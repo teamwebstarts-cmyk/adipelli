@@ -8,7 +8,7 @@ import {
   WithdrawalStatus,
   IBankAccount,
   IWalletLimits,
-} from "@adipeli/shared-types/src/wallet";
+} from "@adipeli/shared-types";
 
 // Configuration
 const MIN_WITHDRAWAL_AMOUNT = parseFloat(process.env.MIN_WITHDRAWAL_AMOUNT || "2");
@@ -33,6 +33,29 @@ function getTodayString(): string {
   return new Date().toISOString().split("T")[0];
 }
 
+/** Mongo duplicate key (E11000) — match root, nested cause, bulk writeErrors, or message text (Mongoose 8 / driver variants). */
+function isMongoDuplicateKeyError(err: unknown): boolean {
+  const e = err as { code?: number; message?: string; cause?: unknown; writeErrors?: Array<{ code?: number }> };
+  if (!e) return false;
+  if (e.code === 11000 || e.code === 11001) return true;
+  if (typeof e.message === "string" && e.message.includes("E11000")) return true;
+  if (e.cause && isMongoDuplicateKeyError(e.cause)) return true;
+  const w = e.writeErrors?.[0];
+  if (w?.code === 11000) return true;
+  return false;
+}
+
+const WALLET_INSERT_DEFAULTS = {
+  balance: 0,
+  totalEarned: 0,
+  totalSpent: 0,
+  totalWithdrawn: 0,
+  pendingWithdrawals: 0,
+  currency: "USD",
+  kycStatus: "none" as const,
+  dailyWithdrawalUsed: 0,
+};
+
 /**
  * Get or create a wallet for a user
  */
@@ -40,22 +63,31 @@ export async function getOrCreateWallet(
   models: Models,
   userId: string
 ): Promise<IWallet<Types.ObjectId>> {
-  let wallet = await models.wallet.findOne({ userId: toObjectId(userId) });
+  const uid = toObjectId(userId);
+  let wallet = await models.wallet.findOne({ userId: uid });
 
   if (!wallet) {
-    wallet = await models.wallet.create({
-      userId: toObjectId(userId),
-      balance: 0,
-      totalEarned: 0,
-      totalSpent: 0,
-      totalWithdrawn: 0,
-      pendingWithdrawals: 0,
-      currency: "USD",
-      kycStatus: "none",
-      dailyWithdrawalUsed: 0,
-    });
+    try {
+      // Single atomic upsert narrows the race vs find-then-create; still catch E11000 if two upserts collide.
+      wallet = await models.wallet.findOneAndUpdate(
+        { userId: uid },
+        { $setOnInsert: { userId: uid, ...WALLET_INSERT_DEFAULTS } },
+        { upsert: true, new: true, runValidators: true }
+      );
+    } catch (err: unknown) {
+      if (!isMongoDuplicateKeyError(err)) {
+        throw err;
+      }
+      wallet = await models.wallet.findOne({ userId: uid });
+      if (!wallet) {
+        throw err;
+      }
+      logger.info("[wallet] Resolved concurrent wallet upsert via duplicate key", { userId });
+    }
+  }
 
-    logger.info("[wallet] Created new wallet", { userId, walletId: wallet._id });
+  if (!wallet) {
+    throw new Exception("Wallet not found after get-or-create", Exception.Type.InternalError);
   }
 
   return wallet;

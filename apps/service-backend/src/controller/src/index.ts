@@ -29,6 +29,8 @@ import { apiLimiter, authLimiter, passwordResetLimiter } from "../../middleware/
 import { router as demandRouter } from "./demand";
 import { router as issueRouter } from "./issue";
 import { router as streakRouter } from "./streak";
+import { router as referralRouter } from "./referral";
+import { router as walletRouter } from "./wallet";
 
 import { router as searchRouter } from "./search"
 
@@ -128,6 +130,8 @@ router.use("/upload", uploadRouter); // Use upload router
 router.use("/demand", demandRouter);
 router.use("/issues", issueRouter);
 router.use("/streak", streakRouter);
+router.use("/referral", referralRouter);
+router.use("/wallet", walletRouter);
 
 
 

@@ -675,17 +675,17 @@ export const styles = StyleSheet.create({
     marginBottom: 20,
     gap: 8,
   },
-  limitRow: {
+  limitsInfoRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
-  limitLabel: {
+  limitsInfoLabel: {
     fontSize: 13,
     fontWeight: "500",
     color: "#64748B",
   },
-  limitValue: {
+  limitsInfoValue: {
     fontSize: 14,
     fontWeight: "700",
     color: "#0F172A",

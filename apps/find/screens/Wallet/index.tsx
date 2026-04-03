@@ -47,8 +47,10 @@ import {
   type WalletInfoResponse,
   type WalletTransaction,
   type WithdrawalRecord,
+  type StripeAccountStatus,
 } from "../../services";
 import { styles } from "./styles";
+import * as Linking from "expo-linking";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
@@ -403,6 +405,8 @@ export default function WalletScreen() {
   const [error, setError] = useState<string | null>(null);
   const [withdrawModalVisible, setWithdrawModalVisible] = useState(false);
   const [withdrawLoading, setWithdrawLoading] = useState(false);
+  const [stripeStatus, setStripeStatus] = useState<StripeAccountStatus | null>(null);
+  const [stripeLoading, setStripeLoading] = useState(false);
 
   // Entry animations
   const headerAnim = useRef(new Animated.Value(-100)).current;
@@ -412,12 +416,14 @@ export default function WalletScreen() {
   const fetchData = useCallback(async () => {
     try {
       setError(null);
-      const [walletRes, transactionsRes] = await Promise.all([
+      const [walletRes, transactionsRes, stripeRes] = await Promise.all([
         walletService.getBalance(),
         walletService.getTransactions(1, 20),
+        walletService.getStripeAccountStatus().catch(() => null),
       ]);
       setWalletInfo(walletRes);
       setTransactions(transactionsRes.transactions);
+      if (stripeRes) setStripeStatus(stripeRes);
     } catch (err: any) {
       console.error("[Wallet] Failed to fetch data:", err);
       setError(err?.message || "Failed to load wallet data");
@@ -463,11 +469,15 @@ export default function WalletScreen() {
   };
 
   const handleWithdraw = async (amount: number) => {
-    if (!walletInfo?.bankAccount) {
+    // Check if Stripe payout is enabled
+    if (!stripeStatus?.payoutsEnabled) {
       Alert.alert(
-        "Bank Account Required",
-        "Please link a bank account before withdrawing.",
-        [{ text: "OK" }]
+        "Payout Setup Required",
+        "Please complete your payout account setup before withdrawing.",
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Set Up Now", onPress: handleSetupStripe },
+        ]
       );
       return;
     }
@@ -479,7 +489,7 @@ export default function WalletScreen() {
         setWithdrawModalVisible(false);
         Alert.alert(
           "Withdrawal Initiated",
-          `$${amount.toFixed(2)} will be sent to your bank account ending in ${walletInfo.bankAccount.mask}.\n\nEstimated arrival: ${result.estimatedArrival || "1-2 business days"}`,
+          `$${amount.toFixed(2)} will be sent to your connected account.\n\nEstimated arrival: ${result.estimatedArrival || "1-2 business days"}`,
           [{ text: "OK", onPress: fetchData }]
         );
       } else {
@@ -499,6 +509,42 @@ export default function WalletScreen() {
       "This feature requires Plaid integration. Please contact support for assistance.",
       [{ text: "OK" }]
     );
+  };
+
+  // Handle Stripe Connect setup
+  const handleSetupStripe = async () => {
+    setStripeLoading(true);
+    try {
+      // Check if user already has an account
+      if (stripeStatus?.hasAccount && stripeStatus?.onboardingUrl) {
+        // Open existing onboarding URL
+        await Linking.openURL(stripeStatus.onboardingUrl);
+        return;
+      }
+      
+      // Create new Stripe Connect account
+      const result = await walletService.createStripeAccount();
+      if (result.success && result.onboardingUrl) {
+        await Linking.openURL(result.onboardingUrl);
+        // Refresh status after returning
+        setTimeout(fetchData, 2000);
+      } else {
+        Alert.alert(
+          "Setup Failed",
+          result.message || "Could not create payment account. Please try again.",
+          [{ text: "OK" }]
+        );
+      }
+    } catch (err: any) {
+      console.error("[Wallet] Stripe setup error:", err);
+      Alert.alert(
+        "Error",
+        err?.message || "Failed to set up payment account",
+        [{ text: "OK" }]
+      );
+    } finally {
+      setStripeLoading(false);
+    }
   };
 
   // Skeleton loader for initial load
@@ -726,6 +772,84 @@ export default function WalletScreen() {
                     <ChevronRight size={24} color="#64748B" strokeWidth={2} />
                   </TouchableOpacity>
                 )}
+              </View>
+
+              {/* Stripe Payout Setup Section */}
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Payout Account</Text>
+                {stripeStatus?.payoutsEnabled ? (
+                  <View style={styles.bankCard}>
+                    <View style={styles.bankCardLeft}>
+                      <View style={[styles.bankIcon, { backgroundColor: "#DCFCE7" }]}>
+                        <CheckCircle size={24} color="#16A34A" strokeWidth={2} />
+                      </View>
+                      <View style={styles.bankInfo}>
+                        <Text style={styles.bankName}>Payout Ready</Text>
+                        <Text style={styles.bankMask}>
+                          Withdrawals will be sent via Stripe
+                        </Text>
+                      </View>
+                    </View>
+                    <View style={styles.bankVerified}>
+                      <ShieldCheck size={16} color="#16A34A" strokeWidth={2} />
+                      <Text style={styles.bankVerifiedText}>Active</Text>
+                    </View>
+                  </View>
+                ) : stripeStatus?.hasAccount && stripeStatus?.requiresAction ? (
+                  <TouchableOpacity
+                    style={[styles.linkBankCard, { borderColor: "#FCD34D", backgroundColor: "#FFFBEB" }]}
+                    onPress={handleSetupStripe}
+                    activeOpacity={0.8}
+                    disabled={stripeLoading}
+                  >
+                    <View style={[styles.linkBankIcon, { backgroundColor: "#FEF3C7" }]}>
+                      {stripeLoading ? (
+                        <ActivityIndicator size="small" color="#F59E0B" />
+                      ) : (
+                        <AlertCircle size={24} color="#F59E0B" strokeWidth={2} />
+                      )}
+                    </View>
+                    <View style={styles.linkBankContent}>
+                      <Text style={[styles.linkBankTitle, { color: "#92400E" }]}>
+                        Complete Setup
+                      </Text>
+                      <Text style={[styles.linkBankSubtitle, { color: "#B45309" }]}>
+                        Finish verification to receive payouts
+                      </Text>
+                    </View>
+                    <ChevronRight size={24} color="#F59E0B" strokeWidth={2} />
+                  </TouchableOpacity>
+                ) : (
+                  <TouchableOpacity
+                    style={styles.linkBankCard}
+                    onPress={handleSetupStripe}
+                    activeOpacity={0.8}
+                    disabled={stripeLoading}
+                  >
+                    <View style={styles.linkBankIcon}>
+                      {stripeLoading ? (
+                        <ActivityIndicator size="small" color="#166534" />
+                      ) : (
+                        <CreditCard size={24} color="#166534" strokeWidth={2} />
+                      )}
+                    </View>
+                    <View style={styles.linkBankContent}>
+                      <Text style={styles.linkBankTitle}>Set Up Payouts</Text>
+                      <Text style={styles.linkBankSubtitle}>
+                        Connect with Stripe to withdraw your earnings
+                      </Text>
+                    </View>
+                    <ChevronRight size={24} color="#64748B" strokeWidth={2} />
+                  </TouchableOpacity>
+                )}
+                
+                {/* Stripe info note */}
+                <View style={styles.infoNote}>
+                  <Info size={14} color="#64748B" strokeWidth={2} />
+                  <Text style={styles.infoNoteText}>
+                    Powered by Stripe. Your financial information is secure.
+                  </Text>
+                </View>
               </View>
 
               {/* Transaction History */}

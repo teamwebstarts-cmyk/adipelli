@@ -758,4 +758,19 @@ export const styles = StyleSheet.create({
     borderRadius: 7,
     backgroundColor: "#E2E8F0",
   },
+
+  // Info Note
+  infoNote: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 12,
+    paddingHorizontal: 4,
+  },
+  infoNoteText: {
+    fontSize: 12,
+    fontWeight: "500",
+    color: "#64748B",
+    flex: 1,
+  },
 });

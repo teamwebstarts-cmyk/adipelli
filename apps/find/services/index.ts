@@ -34,6 +34,8 @@ export type {
   BankAccount,
   WithdrawalRecord,
   WalletInfoResponse,
+  StripeAccountStatus,
+  StripeAccountResponse,
 } from "./wallet";
 
 export * from "./utils";

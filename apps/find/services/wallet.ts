@@ -155,6 +155,28 @@ export interface WithdrawalHistoryResponse {
 }
 
 /**
+ * Stripe Connect account status
+ */
+export interface StripeAccountStatus {
+  hasAccount: boolean;
+  accountId?: string;
+  isVerified: boolean;
+  payoutsEnabled: boolean;
+  requiresAction: boolean;
+  onboardingUrl?: string;
+}
+
+/**
+ * Stripe Connect account creation response
+ */
+export interface StripeAccountResponse {
+  success: boolean;
+  accountId?: string;
+  onboardingUrl?: string;
+  message?: string;
+}
+
+/**
  * Wallet Service - Handles all wallet and withdrawal-related API calls
  */
 export class WalletService {
@@ -270,5 +292,23 @@ export class WalletService {
   async cancelWithdrawal(withdrawalId: string): Promise<{ success: boolean; message: string }> {
     const res = await apiWithAuth.post(`${this.mountPath}/withdraw/${withdrawalId}/cancel`, {});
     return (res?.data ?? res) as { success: boolean; message: string };
+  }
+
+  // ==================== STRIPE CONNECT ====================
+
+  /**
+   * Create a Stripe Connect Express account for receiving payouts
+   */
+  async createStripeAccount(): Promise<StripeAccountResponse> {
+    const res = await apiWithAuth.post(`${this.mountPath}/stripe/create-account`, {});
+    return (res?.data ?? res) as StripeAccountResponse;
+  }
+
+  /**
+   * Get Stripe Connect account status and onboarding URL if needed
+   */
+  async getStripeAccountStatus(): Promise<StripeAccountStatus> {
+    const res = await apiWithAuth.get(`${this.mountPath}/stripe/account-status`);
+    return (res?.data ?? res) as StripeAccountStatus;
   }
 }

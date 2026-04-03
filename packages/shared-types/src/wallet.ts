@@ -109,6 +109,10 @@ export interface IWallet<T = string> {
   // Bank account (for withdrawals)
   bankAccount?: IBankAccount | null;
   
+  // Stripe Connect (for payouts)
+  stripeConnectedAccountId?: string | null;
+  stripeCustomerId?: string | null;
+  
   // KYC status
   kycStatus: KYCStatus;
   kycVerifiedAt?: Date;

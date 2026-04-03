@@ -56,6 +56,10 @@ const WalletSchema = new Schema<_Wallet>(
     // Bank account
     bankAccount: { type: BankAccountSchema, default: null },
     
+    // Stripe Connect account ID for payouts
+    stripeConnectedAccountId: { type: String, default: null },
+    stripeCustomerId: { type: String, default: null },
+    
     // KYC
     kycStatus: {
       type: String,

@@ -1,4 +1,5 @@
 import { Types } from "mongoose";
+import Stripe from "stripe";
 import logger from "../../utils/src/logger";
 import { Exception } from "../../utils/src/exception";
 import {
@@ -22,6 +23,21 @@ const PLAID_ENV = process.env.PLAID_ENV || "sandbox";
 
 // Stripe configuration
 const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY;
+
+// Initialize Stripe client (lazy loaded)
+let stripeClient: any = null;
+
+function getStripeClient(): any {
+  if (!stripeClient) {
+    if (!STRIPE_SECRET_KEY) {
+      throw new Exception("Stripe secret key not configured", Exception.Type.InternalError);
+    }
+    stripeClient = new (Stripe as any)(STRIPE_SECRET_KEY, {
+      apiVersion: "2025-03-31.basil",
+    });
+  }
+  return stripeClient;
+}
 
 type Models = any;
 
@@ -517,6 +533,252 @@ export async function exchangePlaidToken(
 }
 
 /**
+ * Create or get Stripe Connect Express account for user
+ * This allows us to send payouts to the user's bank account
+ */
+export async function createStripeConnectAccount(
+  models: Models,
+  userId: string,
+  email: string
+): Promise<{ accountId: string; onboardingUrl?: string }> {
+  const stripe = getStripeClient();
+  
+  // Check if user already has a Stripe account
+  const wallet = await getOrCreateWallet(models, userId) as any;
+  
+  if (wallet.stripeConnectedAccountId) {
+    // Return existing account
+    return { accountId: wallet.stripeConnectedAccountId };
+  }
+
+  try {
+    // Create Express account for easier onboarding
+    const account = await stripe.accounts.create({
+      type: "express",
+      country: "US",
+      email: email,
+      capabilities: {
+        transfers: { requested: true },
+      },
+      metadata: {
+        userId: userId,
+        walletId: wallet._id.toString(),
+      },
+    });
+
+    // Save to wallet
+    await models.wallet.findByIdAndUpdate(wallet._id, {
+      $set: { stripeConnectedAccountId: account.id },
+    });
+
+    // Create onboarding link
+    const accountLink = await stripe.accountLinks.create({
+      account: account.id,
+      refresh_url: `${process.env.CLIENT_URL}/wallet/stripe-refresh`,
+      return_url: `${process.env.CLIENT_URL}/wallet/stripe-complete`,
+      type: "account_onboarding",
+    });
+
+    logger.info("[wallet] Created Stripe Connect account", {
+      userId,
+      accountId: account.id,
+    });
+
+    return {
+      accountId: account.id,
+      onboardingUrl: accountLink.url,
+    };
+  } catch (error) {
+    logger.error("[wallet] Failed to create Stripe Connect account", {
+      userId,
+      error: error instanceof Error ? error.message : "Unknown error",
+    });
+    throw new Exception("Failed to create payment account", Exception.Type.InternalError);
+  }
+}
+
+/**
+ * Get Stripe Connect account status
+ */
+export async function getStripeAccountStatus(
+  models: Models,
+  userId: string
+): Promise<{
+  hasAccount: boolean;
+  accountId?: string;
+  isVerified: boolean;
+  payoutsEnabled: boolean;
+  requiresAction: boolean;
+  onboardingUrl?: string;
+}> {
+  const wallet = await getOrCreateWallet(models, userId) as any;
+  
+  if (!wallet.stripeConnectedAccountId) {
+    return {
+      hasAccount: false,
+      isVerified: false,
+      payoutsEnabled: false,
+      requiresAction: true,
+    };
+  }
+
+  try {
+    const stripe = getStripeClient();
+    const account = await stripe.accounts.retrieve(wallet.stripeConnectedAccountId);
+
+    const requiresAction = !account.details_submitted || !account.payouts_enabled;
+    
+    let onboardingUrl: string | undefined;
+    if (requiresAction) {
+      const accountLink = await stripe.accountLinks.create({
+        account: wallet.stripeConnectedAccountId,
+        refresh_url: `${process.env.CLIENT_URL}/wallet/stripe-refresh`,
+        return_url: `${process.env.CLIENT_URL}/wallet/stripe-complete`,
+        type: "account_onboarding",
+      });
+      onboardingUrl = accountLink.url;
+    }
+
+    return {
+      hasAccount: true,
+      accountId: wallet.stripeConnectedAccountId,
+      isVerified: account.details_submitted || false,
+      payoutsEnabled: account.payouts_enabled || false,
+      requiresAction,
+      onboardingUrl,
+    };
+  } catch (error) {
+    logger.error("[wallet] Failed to get Stripe account status", {
+      userId,
+      error: error instanceof Error ? error.message : "Unknown error",
+    });
+    return {
+      hasAccount: true,
+      accountId: wallet.stripeConnectedAccountId,
+      isVerified: false,
+      payoutsEnabled: false,
+      requiresAction: true,
+    };
+  }
+}
+
+/**
+ * Handle Stripe webhook events for payout status updates
+ */
+export async function handleStripeWebhook(
+  models: Models,
+  event: any // Stripe.Event - using any for compatibility
+): Promise<{ handled: boolean; message: string }> {
+  logger.info("[wallet] Processing Stripe webhook", {
+    type: event.type,
+    id: event.id,
+  });
+
+  switch (event.type) {
+    case "transfer.created":
+    case "transfer.reversed":
+    case "transfer.updated": {
+      const transfer = event.data.object as any; // Stripe.Transfer
+      const withdrawalId = transfer.metadata?.withdrawalId;
+      
+      if (!withdrawalId) {
+        logger.warn("[wallet] Transfer webhook missing withdrawalId", { transferId: transfer.id });
+        return { handled: false, message: "Missing withdrawal reference" };
+      }
+
+      const status = event.type === "transfer.reversed" ? "failed" : "completed";
+      
+      await models.withdrawal.findByIdAndUpdate(withdrawalId, {
+        $set: {
+          status,
+          stripeTransferId: transfer.id,
+          ...(status === "completed" ? { processedAt: new Date() } : {}),
+          ...(status === "failed" ? { failureReason: "Transfer reversed" } : {}),
+        },
+      });
+
+      logger.info("[wallet] Updated withdrawal from webhook", {
+        withdrawalId,
+        status,
+        transferId: transfer.id,
+      });
+
+      return { handled: true, message: `Withdrawal ${status}` };
+    }
+
+    case "payout.paid":
+    case "payout.failed": {
+      const payout = event.data.object as any; // Stripe.Payout
+      const withdrawalId = payout.metadata?.withdrawalId;
+      
+      if (!withdrawalId) {
+        return { handled: false, message: "Missing withdrawal reference" };
+      }
+
+      const status = event.type === "payout.paid" ? "completed" : "failed";
+      
+      await models.withdrawal.findByIdAndUpdate(withdrawalId, {
+        $set: {
+          status,
+          stripePayoutId: payout.id,
+          ...(status === "completed" ? { processedAt: new Date() } : {}),
+          ...(status === "failed" ? { failureReason: payout.failure_message || "Payout failed" } : {}),
+        },
+      });
+
+      // If failed, release pending amount
+      if (status === "failed") {
+        const withdrawal = await models.withdrawal.findById(withdrawalId);
+        if (withdrawal) {
+          await models.wallet.findByIdAndUpdate(withdrawal.walletId, {
+            $inc: { pendingWithdrawals: -withdrawal.amount },
+          });
+          
+          await models.walletTransaction.findOneAndUpdate(
+            { referenceId: withdrawalId, referenceType: "withdrawal" },
+            { $set: { status: "failed" } }
+          );
+        }
+      }
+
+      logger.info("[wallet] Processed payout webhook", {
+        withdrawalId,
+        status,
+        payoutId: payout.id,
+      });
+
+      return { handled: true, message: `Payout ${status}` };
+    }
+
+    case "account.updated": {
+      const account = event.data.object as any; // Stripe.Account
+      
+      // Update wallet with account status
+      await models.wallet.findOneAndUpdate(
+        { stripeConnectedAccountId: account.id },
+        {
+          $set: {
+            kycStatus: account.details_submitted ? "verified" : "pending",
+            ...(account.details_submitted ? { kycVerifiedAt: new Date() } : {}),
+          },
+        }
+      );
+
+      logger.info("[wallet] Updated account status from webhook", {
+        accountId: account.id,
+        detailsSubmitted: account.details_submitted,
+        payoutsEnabled: account.payouts_enabled,
+      });
+
+      return { handled: true, message: "Account updated" };
+    }
+
+    default:
+      return { handled: false, message: `Unhandled event type: ${event.type}` };
+  }
+}
+
+/**
  * Request a withdrawal
  */
 export async function requestWithdrawal(
@@ -641,12 +903,13 @@ export async function requestWithdrawal(
 }
 
 /**
- * Process a Stripe payout (called asynchronously or by webhook)
+ * Process a Stripe payout for withdrawal
+ * Uses Stripe Connect to transfer funds to user's connected account
  */
 export async function processStripeWithdrawal(
   models: Models,
   withdrawalId: string
-): Promise<{ success: boolean; message: string }> {
+): Promise<{ success: boolean; message: string; stripePayoutId?: string }> {
   const withdrawal = await models.withdrawal.findById(withdrawalId);
   
   if (!withdrawal) {
@@ -657,33 +920,88 @@ export async function processStripeWithdrawal(
     return { success: false, message: "Withdrawal already processed" };
   }
 
+  // Get wallet with bank account details
+  const wallet = await models.wallet.findById(withdrawal.walletId).select("+bankAccount.stripeExternalAccountId");
+  
+  if (!wallet) {
+    throw new Exception("Wallet not found", Exception.Type.NotFound);
+  }
+
   try {
     // Update status to processing
     await models.withdrawal.findByIdAndUpdate(withdrawalId, {
       $set: { status: "processing" },
     });
 
-    // In production, process via Stripe here
-    // const stripe = new Stripe(STRIPE_SECRET_KEY);
-    // const payout = await stripe.transfers.create({...});
-
-    // For now, simulate success after delay
-    // In production, this would be handled by Stripe webhooks
+    const stripe = getStripeClient();
     
-    // Mark as completed (simulated)
+    // Convert amount to cents (Stripe uses smallest currency unit)
+    const amountInCents = Math.round(withdrawal.amount * 100);
+    
+    let stripePayoutId: string;
+    let estimatedArrival: Date;
+
+    // Check if user has a Stripe connected account
+    if (wallet.stripeConnectedAccountId) {
+      // Transfer to connected account, then payout
+      const transfer = await stripe.transfers.create({
+        amount: amountInCents,
+        currency: "usd",
+        destination: wallet.stripeConnectedAccountId,
+        metadata: {
+          withdrawalId: withdrawalId,
+          userId: wallet.userId.toString(),
+          walletId: wallet._id.toString(),
+        },
+      });
+
+      logger.info("[wallet] Stripe transfer created", {
+        withdrawalId,
+        transferId: transfer.id,
+        amount: withdrawal.amount,
+      });
+
+      stripePayoutId = transfer.id;
+      // Estimate 2-3 business days for payout
+      estimatedArrival = new Date();
+      estimatedArrival.setDate(estimatedArrival.getDate() + 3);
+    } else {
+      // For users without connected accounts, we'll create a pending record
+      // Admin will need to process manually or user needs to set up Stripe Connect
+      logger.warn("[wallet] No Stripe connected account for user", {
+        withdrawalId,
+        walletId: wallet._id.toString(),
+      });
+
+      // In test mode, simulate the payout
+      if (STRIPE_SECRET_KEY?.startsWith("sk_test_")) {
+        logger.info("[wallet] TEST MODE: Simulating Stripe payout", { withdrawalId });
+        stripePayoutId = `sim_payout_${withdrawalId}`;
+        estimatedArrival = new Date();
+        estimatedArrival.setDate(estimatedArrival.getDate() + 3);
+      } else {
+        throw new Exception(
+          "Bank account not connected to Stripe. Please link your bank account.",
+          Exception.Type.InvalidParam
+        );
+      }
+    }
+
+    // Mark as completed (in production, this would be done via webhook)
     await models.withdrawal.findByIdAndUpdate(withdrawalId, {
       $set: {
         status: "completed",
         processedAt: new Date(),
-        // stripePayoutId: payout.id,
+        stripePayoutId: stripePayoutId,
+        estimatedArrival: estimatedArrival,
       },
     });
 
-    // Update wallet
-    const wallet = await models.wallet.findById(withdrawal.walletId);
+    // Update wallet balances
+    const newBalance = Math.max(0, wallet.balance - withdrawal.amount);
     await models.wallet.findByIdAndUpdate(withdrawal.walletId, {
+      $set: { balance: newBalance },
       $inc: {
-        balance: -withdrawal.amount,
         pendingWithdrawals: -withdrawal.amount,
         totalWithdrawn: withdrawal.amount,
       },
@@ -692,19 +1010,26 @@ export async function processStripeWithdrawal(
     // Update transaction status
     await models.walletTransaction.findOneAndUpdate(
       { referenceId: withdrawalId, referenceType: "withdrawal" },
-      { $set: { status: "completed", balanceAfter: wallet.balance - withdrawal.amount } }
+      { $set: { status: "completed", balanceAfter: newBalance } }
     );
 
-    logger.info("[wallet] Withdrawal completed", {
+    logger.info("[wallet] Withdrawal completed via Stripe", {
       withdrawalId,
+      stripePayoutId,
       amount: withdrawal.amount,
+      estimatedArrival,
     });
 
-    return { success: true, message: "Withdrawal completed" };
+    return { 
+      success: true, 
+      message: "Withdrawal processed successfully",
+      stripePayoutId,
+    };
   } catch (error) {
-    logger.error("[wallet] Failed to process withdrawal", {
+    logger.error("[wallet] Failed to process Stripe withdrawal", {
       withdrawalId,
       error: error instanceof Error ? error.message : "Unknown error",
+      stack: error instanceof Error ? error.stack : undefined,
     });
 
     // Mark as failed
@@ -715,7 +1040,7 @@ export async function processStripeWithdrawal(
       },
     });
 
-    // Release pending amount
+    // Release pending amount back to available balance
     await models.wallet.findByIdAndUpdate(withdrawal.walletId, {
       $inc: { pendingWithdrawals: -withdrawal.amount },
     });
@@ -725,6 +1050,14 @@ export async function processStripeWithdrawal(
       { referenceId: withdrawalId, referenceType: "withdrawal" },
       { $set: { status: "failed" } }
     );
+
+    // Re-throw if it's a Stripe error so caller can handle
+    if (error && typeof error === "object" && "type" in error && String((error as any).type)?.startsWith("Stripe")) {
+      throw new Exception(
+        `Payment failed: ${(error as any).message || "Unknown error"}`,
+        Exception.Type.InternalError
+      );
+    }
 
     return { success: false, message: "Withdrawal failed" };
   }

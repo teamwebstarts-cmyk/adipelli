@@ -9,6 +9,9 @@ import {
   exchangePlaidToken,
   requestWithdrawal,
   getWithdrawals,
+  createStripeConnectAccount,
+  getStripeAccountStatus,
+  handleStripeWebhook,
 } from "../../services/src/walletService";
 import logger from "../../utils/src/logger";
 
@@ -240,6 +243,115 @@ router.get(
       throw error;
     }
   })
+);
+
+/**
+ * POST /wallet/stripe/create-account
+ * Create a Stripe Connect account for the user
+ */
+router.post(
+  "/stripe/create-account",
+  apiLimiter,
+  json(async (req: Request) => {
+    const user = (req as any).user;
+    const models = (req as any).models;
+    const userId = user._id.toString();
+    
+    logger.info("[wallet] Creating Stripe Connect account", { userId });
+    
+    try {
+      const result = await createStripeConnectAccount(models, userId, user.email);
+      
+      return {
+        success: true,
+        ...result,
+      };
+    } catch (error) {
+      logger.error("[wallet] Stripe account creation failed", { userId, error });
+      throw error;
+    }
+  })
+);
+
+/**
+ * GET /wallet/stripe/account-status
+ * Get Stripe Connect account status and onboarding URL if needed
+ */
+router.get(
+  "/stripe/account-status",
+  apiLimiter,
+  json(async (req: Request) => {
+    const user = (req as any).user;
+    const models = (req as any).models;
+    const userId = user._id.toString();
+    
+    logger.info("[wallet] Getting Stripe account status", { userId });
+    
+    try {
+      const result = await getStripeAccountStatus(models, userId);
+      
+      return {
+        success: true,
+        ...result,
+      };
+    } catch (error) {
+      logger.error("[wallet] Stripe account status failed", { userId, error });
+      throw error;
+    }
+  })
+);
+
+/**
+ * POST /wallet/stripe/webhook
+ * Handle Stripe webhook events (unauthenticated - uses webhook signature)
+ */
+router.post(
+  "/stripe/webhook",
+  express.raw({ type: "application/json" }),
+  async (req: Request, res: Response) => {
+    const sig = req.headers["stripe-signature"] as string;
+    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+    
+    if (!webhookSecret) {
+      logger.error("[wallet] Stripe webhook secret not configured");
+      return res.status(500).json({ error: "Webhook not configured" });
+    }
+
+    let event: any; // Stripe.Event
+
+    try {
+      // Use dynamic import to avoid TypeScript issues with Stripe constructor
+      const Stripe = require("stripe").default || require("stripe");
+      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
+        apiVersion: "2025-03-31.basil",
+      });
+      
+      event = stripe.webhooks.constructEvent(req.body, sig, webhookSecret);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Unknown error";
+      logger.error("[wallet] Stripe webhook signature verification failed", { error: message });
+      return res.status(400).json({ error: `Webhook Error: ${message}` });
+    }
+
+    try {
+      const models = (req as any).models;
+      const result = await handleStripeWebhook(models, event);
+      
+      logger.info("[wallet] Webhook processed", { 
+        eventType: event.type,
+        handled: result.handled,
+        message: result.message,
+      });
+      
+      return res.json({ received: true, ...result });
+    } catch (error) {
+      logger.error("[wallet] Webhook processing failed", { 
+        eventType: event.type,
+        error: error instanceof Error ? error.message : "Unknown error",
+      });
+      return res.status(500).json({ error: "Webhook processing failed" });
+    }
+  }
 );
 
 export { router };

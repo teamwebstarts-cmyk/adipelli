@@ -6,180 +6,208 @@ export const styles = StyleSheet.create({
   // Container
   container: {
     flex: 1,
-    backgroundColor: "#F6F8F7",
+    backgroundColor: "#0F172A",
   },
-
-  // Loading
-  loadingContainer: {
+  backgroundGradient: {
     flex: 1,
-  },
-  loadingGradient: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  loadingText: {
-    color: "#FFFFFF",
-    fontSize: 16,
-    fontWeight: "600",
-    marginTop: 16,
   },
 
   // Header
-  header: {
-    paddingTop: Platform.OS === "ios" ? 60 : 48,
-    paddingBottom: 24,
-    paddingHorizontal: 16,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
-  },
   headerTop: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 20,
+    paddingTop: Platform.OS === "ios" ? 60 : 48,
+    paddingHorizontal: 16,
+    paddingBottom: 16,
   },
   backButton: {
     width: 44,
     height: 44,
     borderRadius: 14,
-    backgroundColor: "rgba(255, 255, 255, 0.15)",
+    backgroundColor: "rgba(255, 255, 255, 0.1)",
     justifyContent: "center",
     alignItems: "center",
   },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: "#FFFFFF",
-    letterSpacing: 0.5,
+  walletBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(255, 255, 255, 0.1)",
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    gap: 6,
+    marginRight: 12,
   },
-  walletButton: {
+  walletBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  helpButton: {
     width: 44,
     height: 44,
     borderRadius: 14,
-    backgroundColor: "rgba(255, 255, 255, 0.15)",
+    backgroundColor: "rgba(255, 255, 255, 0.1)",
     justifyContent: "center",
     alignItems: "center",
-  },
-  headerSpacer: {
-    width: 44,
-    height: 44,
   },
 
-  // Hero
+  // Hero Section
   heroSection: {
     alignItems: "center",
-    marginBottom: 16,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 24,
+    position: "relative",
   },
-  heroIconContainer: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: "rgba(255, 255, 255, 0.15)",
+  floatingElements: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  floatingCoin: {
+    position: "absolute",
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "rgba(252, 211, 77, 0.15)",
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 16,
   },
   heroTitle: {
     fontSize: 28,
-    fontWeight: "900",
-    color: "#FFFFFF",
-    textAlign: "center",
-    letterSpacing: 0.5,
-    marginBottom: 8,
-  },
-  heroSubtitle: {
-    fontSize: 15,
-    fontWeight: "500",
-    color: "rgba(255, 255, 255, 0.85)",
-    textAlign: "center",
-  },
-
-  // Earned Banner
-  earnedBanner: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(255, 255, 255, 0.12)",
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 14,
-    marginTop: 8,
-    gap: 8,
-  },
-  earnedText: {
-    fontSize: 14,
     fontWeight: "600",
     color: "#FFFFFF",
+    marginBottom: 8,
+    letterSpacing: 0.5,
   },
-  earnedAmount: {
+  heroAmountContainer: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    position: "relative",
+  },
+  heroAmountText: {
+    fontSize: 36,
+    fontWeight: "300",
+    color: "#FCD34D",
+    marginTop: 8,
+  },
+  heroAmountNumber: {
+    fontSize: 72,
     fontWeight: "900",
+    color: "#FCD34D",
+    letterSpacing: -2,
+  },
+  heroAmountCircle: {
+    position: "absolute",
+    right: -70,
+    top: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    borderWidth: 2,
+    borderColor: "#FCD34D",
+    transform: [{ rotate: "12deg" }],
+  },
+  heroAmountCircleText: {
+    fontSize: 12,
+    fontWeight: "700",
     color: "#FCD34D",
   },
 
-  // Content
-  content: {
-    flex: 1,
-    marginTop: -16,
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingTop: 24,
-    paddingHorizontal: 16,
-  },
-
-  // Error
-  errorContainer: {
-    backgroundColor: "#FFFFFF",
+  // How It Works Card
+  howItWorksCard: {
+    backgroundColor: "rgba(30, 41, 59, 0.8)",
+    marginHorizontal: 16,
     borderRadius: 20,
-    padding: 32,
-    alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 3,
+    padding: 20,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.1)",
   },
-  errorText: {
-    fontSize: 15,
-    color: "#EF4444",
-    textAlign: "center",
-    marginBottom: 16,
-  },
-  retryButton: {
-    backgroundColor: "#166534",
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    borderRadius: 12,
-  },
-  retryText: {
-    color: "#FFFFFF",
+  howItWorksTitle: {
+    fontSize: 16,
     fontWeight: "700",
-    fontSize: 14,
+    color: "#FFFFFF",
+    textAlign: "center",
+    marginBottom: 20,
+  },
+  progressTiers: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+  },
+  progressTier: {
+    alignItems: "center",
+    flex: 1,
+  },
+  tierBadge: {
+    backgroundColor: "#3B82F6",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    marginBottom: 12,
+  },
+  tierBadgeText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#FFFFFF",
+  },
+  tierIconContainer: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: "rgba(252, 211, 77, 0.15)",
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 10,
+  },
+  tierLabel: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#94A3B8",
+  },
+  tierDescription: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#FFFFFF",
+  },
+  progressLine: {
+    flex: 0.3,
+    height: 2,
+    backgroundColor: "rgba(255, 255, 255, 0.2)",
+    marginTop: 50,
+    marginHorizontal: -4,
+  },
+  progressLineFill: {
+    width: "100%",
+    height: "100%",
+    backgroundColor: "#FCD34D",
   },
 
   // Code Card
   codeCard: {
     backgroundColor: "#FFFFFF",
+    marginHorizontal: 16,
     borderRadius: 24,
-    padding: 24,
+    padding: 20,
+    marginBottom: 20,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    elevation: 5,
-    marginBottom: 24,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.15,
+    shadowRadius: 24,
+    elevation: 8,
   },
   codeHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 16,
+    marginBottom: 14,
   },
   codeLabel: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "700",
     color: "#64748B",
     letterSpacing: 1.2,
@@ -187,25 +215,24 @@ export const styles = StyleSheet.create({
   copyButton: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    minHeight: 44,
+    gap: 5,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
     backgroundColor: "#F1F5F9",
     borderRadius: 10,
   },
   copyText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: "600",
-    color: "#166534",
+    color: "#3B82F6",
   },
   codeDisplay: {
-    backgroundColor: "#F6F8F7",
-    borderRadius: 14,
-    paddingVertical: 20,
+    backgroundColor: "#F8FAFC",
+    borderRadius: 16,
+    paddingVertical: 18,
     paddingHorizontal: 24,
     alignItems: "center",
-    marginBottom: 20,
+    marginBottom: 16,
     borderWidth: 2,
     borderColor: "#E2E8F0",
     borderStyle: "dashed",
@@ -213,15 +240,15 @@ export const styles = StyleSheet.create({
   codeText: {
     fontSize: 28,
     fontWeight: "900",
-    color: "#166534",
-    letterSpacing: 2,
+    color: "#0F172A",
+    letterSpacing: 3,
   },
 
   // Share Button
   shareButton: {
     borderRadius: 16,
     overflow: "hidden",
-    shadowColor: "#EA580C",
+    shadowColor: "#22C55E",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 12,
@@ -231,136 +258,126 @@ export const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 18,
+    paddingVertical: 16,
     paddingHorizontal: 24,
-    gap: 12,
+    gap: 10,
   },
   shareButtonText: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: "800",
     color: "#FFFFFF",
-    letterSpacing: 0.5,
   },
 
-  // Stats Section
-  statsSection: {
-    marginBottom: 24,
+  // Milestones Section
+  milestonesSection: {
+    paddingHorizontal: 16,
+    marginBottom: 20,
   },
   sectionTitle: {
     fontSize: 18,
     fontWeight: "800",
-    color: "#0F172A",
-    marginBottom: 16,
+    color: "#FFFFFF",
+    marginBottom: 14,
   },
-  statsGrid: {
+  milestonesRow: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 12,
-    justifyContent: "space-between",
+    marginHorizontal: -6,
   },
-  statCard: {
-    width: (SCREEN_WIDTH - 44) / 3 - 8,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 18,
+  milestoneCard: {
+    borderRadius: 16,
     padding: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 3,
+    alignItems: "center",
+    minHeight: 140,
+    position: "relative",
+  },
+  milestoneLockContainer: {
+    position: "absolute",
+    top: 10,
+    right: 10,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: "rgba(255, 255, 255, 0.1)",
+    justifyContent: "center",
     alignItems: "center",
   },
-  statIconContainer: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+  milestoneIconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 10,
+    marginTop: 8,
   },
-  statValue: {
-    fontSize: 24,
+  milestoneAmount: {
+    fontSize: 20,
     fontWeight: "900",
-    color: "#0F172A",
     marginBottom: 4,
   },
-  statLabel: {
-    fontSize: 12,
+  milestoneDescription: {
+    fontSize: 11,
     fontWeight: "600",
-    color: "#64748B",
     textAlign: "center",
   },
 
-  // Conversion Card
-  conversionCard: {
+  // Stats Banner
+  statsBanner: {
     flexDirection: "row",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    marginHorizontal: 16,
     borderRadius: 16,
-    padding: 18,
-    marginTop: 12,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 3,
+    padding: 16,
+    marginBottom: 20,
   },
-  conversionItem: {
+  statBannerItem: {
     flex: 1,
     alignItems: "center",
   },
-  conversionLabel: {
+  statBannerValue: {
+    fontSize: 24,
+    fontWeight: "900",
+    color: "#FFFFFF",
+  },
+  statBannerLabel: {
     fontSize: 12,
     fontWeight: "600",
     color: "#64748B",
-    marginBottom: 4,
+    marginTop: 2,
   },
-  conversionValue: {
-    fontSize: 22,
-    fontWeight: "900",
-    color: "#166534",
-  },
-  conversionDivider: {
+  statBannerDivider: {
     width: 1,
-    backgroundColor: "#E2E8F0",
-    marginHorizontal: 16,
+    backgroundColor: "rgba(255, 255, 255, 0.1)",
+    marginHorizontal: 12,
   },
 
   // Referrals Section
   referralsSection: {
-    marginBottom: 24,
+    paddingHorizontal: 16,
+    marginBottom: 20,
   },
   sectionHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 16,
+    marginBottom: 14,
   },
   viewAllText: {
     fontSize: 14,
-    fontWeight: "700",
-    color: "#166534",
+    fontWeight: "600",
+    color: "#3B82F6",
   },
   referralsList: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    borderRadius: 16,
     overflow: "hidden",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 3,
   },
   referralItem: {
-    flexDirection: "column",
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
-  },
-  referralItemLeft: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    flex: 1,
+    padding: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(255, 255, 255, 0.05)",
   },
   referralAvatar: {
     width: 44,
@@ -369,57 +386,89 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
+  referralAvatarText: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: "#FFFFFF",
+  },
   referralInfo: {
     flex: 1,
+    marginLeft: 12,
   },
   referralName: {
     fontSize: 15,
     fontWeight: "700",
-    color: "#0F172A",
-    marginBottom: 2,
+    color: "#FFFFFF",
+    marginBottom: 6,
   },
-  referralDate: {
-    fontSize: 12,
-    fontWeight: "500",
-    color: "#94A3B8",
+  referralStepsRow: {
+    flexDirection: "row",
+    alignItems: "center",
   },
-  referralItemRight: {
+  referralStepDot: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: "rgba(255, 255, 255, 0.2)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  referralStepDotComplete: {
+    backgroundColor: "#10B981",
+  },
+  referralStepLine: {
+    width: 24,
+    height: 2,
+    backgroundColor: "rgba(255, 255, 255, 0.2)",
+    marginHorizontal: 4,
+  },
+  referralStepLineComplete: {
+    backgroundColor: "#10B981",
+  },
+  referralRight: {
     alignItems: "flex-end",
-    gap: 4,
   },
   referralReward: {
     fontSize: 16,
     fontWeight: "800",
-    color: "#16A34A",
+    color: "#10B981",
+    marginBottom: 4,
   },
-  statusBadge: {
+  referralStatusBadge: {
     paddingVertical: 4,
     paddingHorizontal: 10,
     borderRadius: 8,
   },
-  statusText: {
+  referralStatusText: {
     fontSize: 11,
     fontWeight: "700",
-    letterSpacing: 0.3,
+  },
+  viewMoreButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 14,
+    backgroundColor: "rgba(59, 130, 246, 0.1)",
+  },
+  viewMoreText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#3B82F6",
+    marginRight: 4,
   },
 
   // Empty State
   emptyState: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 40,
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    borderRadius: 16,
+    padding: 32,
     alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 3,
   },
   emptyIconContainer: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: "#F1F5F9",
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: "rgba(255, 255, 255, 0.1)",
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 16,
@@ -427,7 +476,7 @@ export const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 18,
     fontWeight: "800",
-    color: "#0F172A",
+    color: "#FFFFFF",
     marginBottom: 8,
   },
   emptySubtitle: {
@@ -435,61 +484,41 @@ export const styles = StyleSheet.create({
     fontWeight: "500",
     color: "#64748B",
     textAlign: "center",
-    lineHeight: 20,
   },
 
-  // How It Works
-  howItWorksSection: {
-    marginBottom: 24,
+  // FAQ Section
+  faqSection: {
+    paddingHorizontal: 16,
+    marginBottom: 20,
   },
-  stepsContainer: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 20,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 3,
+  faqContainer: {
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    borderRadius: 16,
+    overflow: "hidden",
   },
-  step: {
+  faqItem: {
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(255, 255, 255, 0.05)",
+  },
+  faqHeader: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 16,
-  },
-  stepNumber: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    justifyContent: "center",
+    justifyContent: "space-between",
     alignItems: "center",
   },
-  stepNumberText: {
-    fontSize: 16,
-    fontWeight: "800",
+  faqQuestion: {
+    fontSize: 14,
+    fontWeight: "600",
     color: "#FFFFFF",
-  },
-  stepContent: {
     flex: 1,
+    marginRight: 12,
   },
-  stepTitle: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: "#0F172A",
-    marginBottom: 4,
-  },
-  stepDescription: {
+  faqAnswer: {
     fontSize: 13,
     fontWeight: "500",
-    color: "#64748B",
-    lineHeight: 18,
-  },
-  stepConnector: {
-    width: 2,
-    height: 24,
-    backgroundColor: "#E2E8F0",
-    marginLeft: 17,
-    marginVertical: 8,
+    color: "#94A3B8",
+    lineHeight: 20,
+    marginTop: 12,
   },
 
   // Wallet CTA
@@ -497,99 +526,35 @@ export const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 20,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 3,
-    borderWidth: 2,
-    borderColor: "#166534",
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    marginHorizontal: 16,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.1)",
   },
   walletCTALeft: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 16,
+    gap: 14,
   },
   walletCTAIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: 16,
-    backgroundColor: "#DCFCE7",
+    width: 48,
+    height: 48,
+    borderRadius: 14,
     justifyContent: "center",
     alignItems: "center",
   },
   walletCTATitle: {
     fontSize: 16,
-    fontWeight: "800",
-    color: "#0F172A",
+    fontWeight: "700",
+    color: "#FFFFFF",
     marginBottom: 2,
   },
   walletCTASubtitle: {
     fontSize: 13,
     fontWeight: "500",
     color: "#64748B",
-  },
-
-  // Skeleton Loading
-  skeletonCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 20,
-    marginBottom: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  skeletonRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    marginBottom: 12,
-  },
-  skeletonCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: "#E2E8F0",
-  },
-  skeletonLine: {
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: "#E2E8F0",
-  },
-  skeletonLineLarge: {
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "#E2E8F0",
-  },
-
-  // View More Button
-  viewMoreButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 14,
-    backgroundColor: "#F0FDF4",
-    borderTopWidth: 1,
-    borderTopColor: "#DCFCE7",
-  },
-  viewMoreText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#166534",
-    marginRight: 4,
-  },
-
-  // How It Works Header
-  howItWorksHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 16,
   },
 });

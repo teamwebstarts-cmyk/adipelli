@@ -360,20 +360,22 @@ const SignUp = () => {
         phoneVerified: true,
       };
 
-      const response = await userService.add(userDetail);
+      // Pass referral code to backend during signup - backend handles tracking atomically
+      const trimmedReferralCode = referralCode?.trim()?.toUpperCase() || undefined;
+      const response = await userService.add(userDetail, trimmedReferralCode);
       console.log("response", response);
 
-      showFeedback('success', `Account created successfully! Welcome ${fullName}!`);
-
-      // Track referral if code was provided
-      if (referralCode && referralCode.trim()) {
-        try {
-          await referralService.trackReferral(referralCode.trim().toUpperCase());
-          console.log("[SignUp] Referral tracked successfully:", referralCode);
-        } catch (refErr: any) {
-          console.warn("[SignUp] Referral tracking failed:", refErr?.message || refErr);
-          // Don't block signup if referral fails - just log it
+      // Log referral result from backend
+      if (response.referral) {
+        console.log("[SignUp] Referral result from backend:", response.referral);
+        if (response.referral.success) {
+          showFeedback('success', `Account created! You'll get $20 when you scan your first receipt!`);
+        } else {
+          showFeedback('success', `Account created successfully! Welcome ${fullName}!`);
+          console.warn("[SignUp] Referral not applied:", response.referral.message);
         }
+      } else {
+        showFeedback('success', `Account created successfully! Welcome ${fullName}!`);
       }
 
       try {

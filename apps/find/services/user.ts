@@ -5,9 +5,9 @@ export class User {
   constructor(private readonly mountPath: string) { }
 
   //FIXME: change this to apiWithAuth when selfService is split from userService
-  async add(userDetails: { [key: string]: any }): Promise<{ user: IUser }> {
-    console.log("userDetails", userDetails)
-    return await apiWithoutAuth.post(this.mountPath, { userDetails });
+  async add(userDetails: { [key: string]: any }, referralCode?: string): Promise<{ user: IUser; referral?: any }> {
+    console.log("userDetails", userDetails, "referralCode", referralCode);
+    return await apiWithoutAuth.post(this.mountPath, { userDetails, referralCode });
   }
   async bulkAdd(users: any): Promise<IUser[]> {
     return await apiWithAuth.post(`${this.mountPath}/bulk`, { users }) as IUser[];

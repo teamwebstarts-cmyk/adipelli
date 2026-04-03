@@ -185,7 +185,7 @@ function MilestoneCard({
   description, 
   isUnlocked, 
   index,
-  color = "#3B82F6"
+  color = "#166534"
 }: { 
   amount: string; 
   description: string; 
@@ -231,9 +231,9 @@ function MilestoneCard({
         {/* Lock icon */}
         <View style={styles.milestoneLockContainer}>
           {isUnlocked ? (
-            <Unlock size={14} color="#10B981" strokeWidth={2.5} />
+            <Unlock size={14} color="#16A34A" strokeWidth={2.5} />
           ) : (
-            <Lock size={14} color="#6B7280" strokeWidth={2.5} />
+            <Lock size={14} color="#64748B" strokeWidth={2.5} />
           )}
         </View>
         
@@ -254,7 +254,7 @@ function MilestoneCard({
         {/* Description */}
         <Text style={[
           styles.milestoneDescription,
-          { color: isUnlocked ? "rgba(255,255,255,0.8)" : "#6B7280" }
+          { color: isUnlocked ? "rgba(255,255,255,0.8)" : "#64748B" }
         ]}>{description}</Text>
       </LinearGradient>
     </Animated.View>
@@ -305,7 +305,7 @@ function ReferralItem({ referral, index }: { referral: ReferralRecord; index: nu
       ]}
     >
       <LinearGradient
-        colors={rewardCredited ? ["#16A34A", "#15803D"] : step1Complete ? ["#F59E0B", "#D97706"] : ["#6B7280", "#4B5563"]}
+        colors={rewardCredited ? ["#16A34A", "#15803D"] : step1Complete ? ["#F59E0B", "#D97706"] : ["#64748B", "#4B5563"]}
         style={styles.referralAvatar}
       >
         <Text style={styles.referralAvatarText}>{initial}</Text>
@@ -336,7 +336,7 @@ function ReferralItem({ referral, index }: { referral: ReferralRecord; index: nu
         ]}>
           <Text style={[
             styles.referralStatusText,
-            { color: rewardCredited ? "#166534" : step2Complete ? "#92400E" : "#6B7280" }
+            { color: rewardCredited ? "#166534" : step2Complete ? "#92400E" : "#64748B" }
           ]}>
             {rewardCredited ? "Complete" : step2Complete ? "Pending" : step1Complete ? "Scan Needed" : "Pending"}
           </Text>
@@ -403,7 +403,7 @@ function FAQItem({ question, answer }: { question: string; answer: string }) {
       <View style={styles.faqHeader}>
         <Text style={styles.faqQuestion}>{question}</Text>
         <Animated.View style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }}>
-          <ChevronDown size={20} color="#6B7280" strokeWidth={2} />
+          <ChevronDown size={20} color="#64748B" strokeWidth={2} />
         </Animated.View>
       </View>
       {expanded && (
@@ -506,20 +506,20 @@ export default function ReferralScreen() {
     }
   };
 
-  // Calculate milestones
+  // Calculate milestones - using brand colors
   const totalEarned = stats?.totalEarned || 0;
   const milestones = [
-    { amount: "$20", description: "First Referral", target: 20, color: "#3B82F6" },
-    { amount: "$100", description: "5 Friends", target: 100, color: "#8B5CF6" },
-    { amount: "$500+", description: "Unlimited!", target: 500, color: "#F59E0B" },
+    { amount: "$20", description: "First Referral", target: 20, color: "#166534" },
+    { amount: "$100", description: "5 Friends", target: 100, color: "#15803D" },
+    { amount: "$500+", description: "Unlimited!", target: 500, color: "#EA580C" },
   ];
 
   // Skeleton loader
   if (loading) {
     return (
       <View style={styles.container}>
-        <StatusBar barStyle="light-content" backgroundColor="#0F172A" />
-        <LinearGradient colors={["#0F172A", "#1E293B", "#0F172A"]} style={{ flex: 1 }}>
+        <StatusBar barStyle="light-content" backgroundColor="#166534" />
+        <LinearGradient colors={["#166534", "#15803D", "#14532D"]} style={{ flex: 1 }}>
           <View style={styles.headerTop}>
             <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
               <ArrowLeft size={24} color="#FFFFFF" strokeWidth={2} />
@@ -541,26 +541,13 @@ export default function ReferralScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#0F172A" />
+      <StatusBar barStyle="light-content" backgroundColor="#166534" />
       
-      {/* Dark gradient background */}
+      {/* Green gradient header section */}
       <LinearGradient
-        colors={["#0F172A", "#1E293B", "#0F172A"]}
-        style={styles.backgroundGradient}
+        colors={["#166534", "#15803D", "#14532D"]}
+        style={{ paddingBottom: 20 }}
       >
-        <ScrollView
-          style={{ flex: 1 }}
-          contentContainerStyle={{ paddingBottom: 100 }}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={handleRefresh}
-              colors={["#3B82F6"]}
-              tintColor="#3B82F6"
-            />
-          }
-        >
           {/* Header */}
           <Animated.View style={[styles.headerTop, { transform: [{ translateY: headerAnim }] }]}>
             <TouchableOpacity
@@ -579,9 +566,9 @@ export default function ReferralScreen() {
               onPress={() => navigation.navigate("wallet")}
               activeOpacity={0.8}
             >
-              <DollarSign size={14} color="#10B981" strokeWidth={2.5} />
+              <DollarSign size={14} color="#FCD34D" strokeWidth={2.5} />
               <Text style={styles.walletBadgeText}>${totalEarned.toFixed(2)}</Text>
-              <ChevronRight size={14} color="#6B7280" strokeWidth={2} />
+              <ChevronRight size={14} color="rgba(255,255,255,0.6)" strokeWidth={2} />
             </TouchableOpacity>
             
             {/* Help Button */}
@@ -603,22 +590,22 @@ export default function ReferralScreen() {
             <View style={styles.floatingElements}>
               <FloatingElement delay={0} duration={3000} translateY={12}>
                 <View style={[styles.floatingCoin, { left: 20, top: 10 }]}>
-                  <DollarSign size={16} color="#FCD34D" strokeWidth={2.5} />
+                  <DollarSign size={16} color="#FFFFFF" strokeWidth={2.5} />
                 </View>
               </FloatingElement>
               <FloatingElement delay={500} duration={3500} translateY={15}>
                 <View style={[styles.floatingCoin, { right: 30, top: 0 }]}>
-                  <Sparkles size={18} color="#FCD34D" strokeWidth={2} />
+                  <Sparkles size={18} color="#FFFFFF" strokeWidth={2} />
                 </View>
               </FloatingElement>
               <FloatingElement delay={800} duration={2800} translateY={10}>
                 <View style={[styles.floatingCoin, { left: 50, top: 60 }]}>
-                  <Star size={14} color="#FCD34D" strokeWidth={2} />
+                  <Star size={14} color="#FFFFFF" strokeWidth={2} />
                 </View>
               </FloatingElement>
               <FloatingElement delay={300} duration={3200} translateY={14}>
                 <View style={[styles.floatingCoin, { right: 50, top: 50 }]}>
-                  <Gift size={16} color="#FCD34D" strokeWidth={2} />
+                  <Gift size={16} color="#FFFFFF" strokeWidth={2} />
                 </View>
               </FloatingElement>
             </View>
@@ -633,11 +620,26 @@ export default function ReferralScreen() {
               </View>
             </View>
           </Animated.View>
+        </LinearGradient>
 
-          {/* How It Works Card - Dark overlay style */}
+        {/* Scrollable content on light background */}
+        <ScrollView
+          style={{ flex: 1, backgroundColor: "#F6F8F7" }}
+          contentContainerStyle={{ paddingBottom: 100 }}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              colors={["#166534"]}
+              tintColor="#166534"
+            />
+          }
+        >
+          {/* How It Works Card */}
           <Animated.View style={[
             styles.howItWorksCard,
-            { opacity: contentOpacity, transform: [{ translateY: contentAnim }] }
+            { opacity: contentOpacity, transform: [{ translateY: contentAnim }], marginTop: 16 }
           ]}>
             <Text style={styles.howItWorksTitle}>How it works?</Text>
             
@@ -648,7 +650,7 @@ export default function ReferralScreen() {
                   <Text style={styles.tierBadgeText}>Earn $20</Text>
                 </View>
                 <View style={styles.tierIconContainer}>
-                  <UserPlus size={24} color="#FCD34D" strokeWidth={2} />
+                  <UserPlus size={24} color="#166534" strokeWidth={2} />
                 </View>
                 <Text style={styles.tierLabel}>Friend</Text>
                 <Text style={styles.tierDescription}>Signs Up</Text>
@@ -665,7 +667,7 @@ export default function ReferralScreen() {
                   <Text style={styles.tierBadgeText}>+ Scan</Text>
                 </View>
                 <View style={styles.tierIconContainer}>
-                  <Receipt size={24} color="#FCD34D" strokeWidth={2} />
+                  <Receipt size={24} color="#166534" strokeWidth={2} />
                 </View>
                 <Text style={styles.tierLabel}>First</Text>
                 <Text style={styles.tierDescription}>Receipt</Text>
@@ -678,11 +680,11 @@ export default function ReferralScreen() {
 
               {/* Tier 3 */}
               <View style={styles.progressTier}>
-                <View style={[styles.tierBadge, { backgroundColor: "#10B981" }]}>
+                <View style={[styles.tierBadge, { backgroundColor: "#16A34A" }]}>
                   <Text style={styles.tierBadgeText}>🎉 Done!</Text>
                 </View>
                 <View style={styles.tierIconContainer}>
-                  <Gift size={24} color="#FCD34D" strokeWidth={2} />
+                  <Gift size={24} color="#166534" strokeWidth={2} />
                 </View>
                 <Text style={styles.tierLabel}>Both Get</Text>
                 <Text style={styles.tierDescription}>$20!</Text>
@@ -704,13 +706,13 @@ export default function ReferralScreen() {
               >
                 {copied ? (
                   <>
-                    <Check size={14} color="#10B981" strokeWidth={2.5} />
-                    <Text style={[styles.copyText, { color: "#10B981" }]}>Copied!</Text>
+                    <Check size={14} color="#16A34A" strokeWidth={2.5} />
+                    <Text style={[styles.copyText, { color: "#16A34A" }]}>Copied!</Text>
                   </>
                 ) : (
                   <>
-                    <Copy size={14} color="#3B82F6" strokeWidth={2} />
-                    <Text style={styles.copyText}>Copy</Text>
+                    <Copy size={14} color="#166534" strokeWidth={2} />
+                    <Text style={[styles.copyText, { color: "#166534" }]}>Copy</Text>
                   </>
                 )}
               </TouchableOpacity>
@@ -771,7 +773,7 @@ export default function ReferralScreen() {
               </View>
               <View style={styles.statBannerDivider} />
               <View style={styles.statBannerItem}>
-                <Text style={[styles.statBannerValue, { color: "#10B981" }]}>${stats.totalEarned}</Text>
+                <Text style={[styles.statBannerValue, { color: "#16A34A" }]}>${stats.totalEarned}</Text>
                 <Text style={styles.statBannerLabel}>Earned</Text>
               </View>
             </View>
@@ -807,7 +809,7 @@ export default function ReferralScreen() {
                     <Text style={styles.viewMoreText}>
                       +{referrals.length - 2} more referrals
                     </Text>
-                    <ChevronRight size={16} color="#3B82F6" strokeWidth={2} />
+                    <ChevronRight size={16} color="#166534" strokeWidth={2} />
                   </TouchableOpacity>
                 )}
               </View>
@@ -847,7 +849,7 @@ export default function ReferralScreen() {
           >
             <View style={styles.walletCTALeft}>
               <LinearGradient
-                colors={["#3B82F6", "#2563EB"]}
+                colors={["#166534", "#15803D"]}
                 style={styles.walletCTAIcon}
               >
                 <Wallet size={22} color="#FFFFFF" strokeWidth={2} />
@@ -857,10 +859,9 @@ export default function ReferralScreen() {
                 <Text style={styles.walletCTASubtitle}>View balance & history</Text>
               </View>
             </View>
-            <ChevronRight size={22} color="#6B7280" strokeWidth={2} />
+            <ChevronRight size={22} color="#64748B" strokeWidth={2} />
           </TouchableOpacity>
         </ScrollView>
-      </LinearGradient>
     </View>
   );
 }

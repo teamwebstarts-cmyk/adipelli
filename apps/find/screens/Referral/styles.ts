@@ -3,10 +3,10 @@ import { StyleSheet, Dimensions, Platform } from "react-native";
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
 export const styles = StyleSheet.create({
-  // Container
+  // Container - Light theme
   container: {
     flex: 1,
-    backgroundColor: "#0F172A",
+    backgroundColor: "#F6F8F7",
   },
   backgroundGradient: {
     flex: 1,
@@ -24,14 +24,14 @@ export const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 14,
-    backgroundColor: "rgba(255, 255, 255, 0.1)",
+    backgroundColor: "rgba(255, 255, 255, 0.2)",
     justifyContent: "center",
     alignItems: "center",
   },
   walletBadge: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "rgba(255, 255, 255, 0.1)",
+    backgroundColor: "rgba(255, 255, 255, 0.2)",
     paddingVertical: 8,
     paddingHorizontal: 14,
     borderRadius: 20,
@@ -47,7 +47,7 @@ export const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 14,
-    backgroundColor: "rgba(255, 255, 255, 0.1)",
+    backgroundColor: "rgba(255, 255, 255, 0.2)",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -72,7 +72,7 @@ export const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: "rgba(252, 211, 77, 0.15)",
+    backgroundColor: "rgba(255, 255, 255, 0.25)",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -91,13 +91,13 @@ export const styles = StyleSheet.create({
   heroAmountText: {
     fontSize: 36,
     fontWeight: "300",
-    color: "#FCD34D",
+    color: "#FFFFFF",
     marginTop: 8,
   },
   heroAmountNumber: {
     fontSize: 72,
     fontWeight: "900",
-    color: "#FCD34D",
+    color: "#FFFFFF",
     letterSpacing: -2,
   },
   heroAmountCircle: {
@@ -108,29 +108,32 @@ export const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 20,
     borderWidth: 2,
-    borderColor: "#FCD34D",
+    borderColor: "#FFFFFF",
     transform: [{ rotate: "12deg" }],
   },
   heroAmountCircleText: {
     fontSize: 12,
     fontWeight: "700",
-    color: "#FCD34D",
+    color: "#FFFFFF",
   },
 
-  // How It Works Card
+  // How It Works Card - Light theme
   howItWorksCard: {
-    backgroundColor: "rgba(30, 41, 59, 0.8)",
+    backgroundColor: "#FFFFFF",
     marginHorizontal: 16,
     borderRadius: 20,
     padding: 20,
     marginBottom: 20,
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.1)",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 4,
   },
   howItWorksTitle: {
     fontSize: 16,
     fontWeight: "700",
-    color: "#FFFFFF",
+    color: "#0F172A",
     textAlign: "center",
     marginBottom: 20,
   },
@@ -144,7 +147,7 @@ export const styles = StyleSheet.create({
     flex: 1,
   },
   tierBadge: {
-    backgroundColor: "#3B82F6",
+    backgroundColor: "#166534",
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
@@ -159,7 +162,7 @@ export const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: "rgba(252, 211, 77, 0.15)",
+    backgroundColor: "#DCFCE7",
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 10,
@@ -167,24 +170,24 @@ export const styles = StyleSheet.create({
   tierLabel: {
     fontSize: 13,
     fontWeight: "600",
-    color: "#94A3B8",
+    color: "#64748B",
   },
   tierDescription: {
     fontSize: 13,
     fontWeight: "700",
-    color: "#FFFFFF",
+    color: "#0F172A",
   },
   progressLine: {
     flex: 0.3,
     height: 2,
-    backgroundColor: "rgba(255, 255, 255, 0.2)",
+    backgroundColor: "#E2E8F0",
     marginTop: 50,
     marginHorizontal: -4,
   },
   progressLineFill: {
     width: "100%",
     height: "100%",
-    backgroundColor: "#FCD34D",
+    backgroundColor: "#166534",
   },
 
   // Code Card
@@ -276,7 +279,7 @@ export const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 18,
     fontWeight: "800",
-    color: "#FFFFFF",
+    color: "#0F172A",
     marginBottom: 14,
   },
   milestonesRow: {
@@ -297,7 +300,7 @@ export const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: "rgba(255, 255, 255, 0.1)",
+    backgroundColor: "rgba(255, 255, 255, 0.2)",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -321,14 +324,19 @@ export const styles = StyleSheet.create({
     textAlign: "center",
   },
 
-  // Stats Banner
+  // Stats Banner - Light theme
   statsBanner: {
     flexDirection: "row",
-    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    backgroundColor: "#FFFFFF",
     marginHorizontal: 16,
     borderRadius: 16,
     padding: 16,
     marginBottom: 20,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 3,
   },
   statBannerItem: {
     flex: 1,
@@ -337,7 +345,7 @@ export const styles = StyleSheet.create({
   statBannerValue: {
     fontSize: 24,
     fontWeight: "900",
-    color: "#FFFFFF",
+    color: "#0F172A",
   },
   statBannerLabel: {
     fontSize: 12,
@@ -347,7 +355,7 @@ export const styles = StyleSheet.create({
   },
   statBannerDivider: {
     width: 1,
-    backgroundColor: "rgba(255, 255, 255, 0.1)",
+    backgroundColor: "#E2E8F0",
     marginHorizontal: 12,
   },
 
@@ -365,19 +373,24 @@ export const styles = StyleSheet.create({
   viewAllText: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#3B82F6",
+    color: "#166534",
   },
   referralsList: {
-    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    backgroundColor: "#FFFFFF",
     borderRadius: 16,
     overflow: "hidden",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 3,
   },
   referralItem: {
     flexDirection: "row",
     alignItems: "center",
     padding: 14,
     borderBottomWidth: 1,
-    borderBottomColor: "rgba(255, 255, 255, 0.05)",
+    borderBottomColor: "#F1F5F9",
   },
   referralAvatar: {
     width: 44,
@@ -398,7 +411,7 @@ export const styles = StyleSheet.create({
   referralName: {
     fontSize: 15,
     fontWeight: "700",
-    color: "#FFFFFF",
+    color: "#0F172A",
     marginBottom: 6,
   },
   referralStepsRow: {
@@ -409,21 +422,21 @@ export const styles = StyleSheet.create({
     width: 16,
     height: 16,
     borderRadius: 8,
-    backgroundColor: "rgba(255, 255, 255, 0.2)",
+    backgroundColor: "#E2E8F0",
     justifyContent: "center",
     alignItems: "center",
   },
   referralStepDotComplete: {
-    backgroundColor: "#10B981",
+    backgroundColor: "#16A34A",
   },
   referralStepLine: {
     width: 24,
     height: 2,
-    backgroundColor: "rgba(255, 255, 255, 0.2)",
+    backgroundColor: "#E2E8F0",
     marginHorizontal: 4,
   },
   referralStepLineComplete: {
-    backgroundColor: "#10B981",
+    backgroundColor: "#16A34A",
   },
   referralRight: {
     alignItems: "flex-end",
@@ -431,7 +444,7 @@ export const styles = StyleSheet.create({
   referralReward: {
     fontSize: 16,
     fontWeight: "800",
-    color: "#10B981",
+    color: "#16A34A",
     marginBottom: 4,
   },
   referralStatusBadge: {
@@ -448,27 +461,34 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     padding: 14,
-    backgroundColor: "rgba(59, 130, 246, 0.1)",
+    backgroundColor: "#F0FDF4",
+    borderTopWidth: 1,
+    borderTopColor: "#DCFCE7",
   },
   viewMoreText: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#3B82F6",
+    color: "#166534",
     marginRight: 4,
   },
 
-  // Empty State
+  // Empty State - Light theme
   emptyState: {
-    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    backgroundColor: "#FFFFFF",
     borderRadius: 16,
     padding: 32,
     alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 3,
   },
   emptyIconContainer: {
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: "rgba(255, 255, 255, 0.1)",
+    backgroundColor: "#F1F5F9",
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 16,
@@ -476,7 +496,7 @@ export const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 18,
     fontWeight: "800",
-    color: "#FFFFFF",
+    color: "#0F172A",
     marginBottom: 8,
   },
   emptySubtitle: {
@@ -486,20 +506,25 @@ export const styles = StyleSheet.create({
     textAlign: "center",
   },
 
-  // FAQ Section
+  // FAQ Section - Light theme
   faqSection: {
     paddingHorizontal: 16,
     marginBottom: 20,
   },
   faqContainer: {
-    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    backgroundColor: "#FFFFFF",
     borderRadius: 16,
     overflow: "hidden",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 3,
   },
   faqItem: {
     padding: 16,
     borderBottomWidth: 1,
-    borderBottomColor: "rgba(255, 255, 255, 0.05)",
+    borderBottomColor: "#F1F5F9",
   },
   faqHeader: {
     flexDirection: "row",
@@ -509,30 +534,35 @@ export const styles = StyleSheet.create({
   faqQuestion: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#FFFFFF",
+    color: "#0F172A",
     flex: 1,
     marginRight: 12,
   },
   faqAnswer: {
     fontSize: 13,
     fontWeight: "500",
-    color: "#94A3B8",
+    color: "#64748B",
     lineHeight: 20,
     marginTop: 12,
   },
 
-  // Wallet CTA
+  // Wallet CTA - Light theme
   walletCTA: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    backgroundColor: "#FFFFFF",
     marginHorizontal: 16,
     borderRadius: 16,
     padding: 16,
     marginBottom: 20,
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.1)",
+    borderWidth: 2,
+    borderColor: "#166534",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 3,
   },
   walletCTALeft: {
     flexDirection: "row",
@@ -549,7 +579,7 @@ export const styles = StyleSheet.create({
   walletCTATitle: {
     fontSize: 16,
     fontWeight: "700",
-    color: "#FFFFFF",
+    color: "#0F172A",
     marginBottom: 2,
   },
   walletCTASubtitle: {

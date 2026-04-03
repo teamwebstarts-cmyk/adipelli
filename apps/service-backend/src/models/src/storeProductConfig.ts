@@ -10,6 +10,7 @@ const StoreProductConfigSchema = new Schema<_Doc>(
     productId: { type: Schema.Types.ObjectId, ref: "Product", required: true, index: true },
     ownerId: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
     productPrice: { type: Number, default: null },
+    costPrice: { type: Number, default: null },
     dealPrice: { type: Number, default: null },
     dealDescription: { type: String, default: "" },
     productDescription: { type: String, default: "" },

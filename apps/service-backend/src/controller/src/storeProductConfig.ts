@@ -68,7 +68,7 @@ const getOne = async (req: Request) => {
   return doc ?? null;
 };
 
-/** PUT body: storeId, productId, productPrice?, dealPrice?, dealDescription?, productDescription? */
+/** PUT body: storeId, productId, productPrice?, costPrice?, dealPrice?, dealDescription?, productDescription? */
 const upsert = async (req: Request) => {
   const user = (req as any).user;
   if (!user?._id) throw new Exception("Unauthorized", Exception.Type.AuthFailed);
@@ -77,6 +77,7 @@ const upsert = async (req: Request) => {
     storeId,
     productId: productIdParam,
     productPrice: rawProductPrice,
+    costPrice: rawCostPrice,
     dealPrice: rawDealPrice,
     dealDescription,
     productDescription,
@@ -111,12 +112,14 @@ const upsert = async (req: Request) => {
 
   const productPrice =
     rawProductPrice === undefined ? null : parseOptionalNumber(rawProductPrice);
+  const costPrice = rawCostPrice === undefined ? null : parseOptionalNumber(rawCostPrice);
   const dealPrice = rawDealPrice === undefined ? null : parseOptionalNumber(rawDealPrice);
 
   const filter = { storeId: new Types.ObjectId(storeId), productId: canonicalProductId };
   const setDoc = {
     ownerId: store.ownerId,
     productPrice,
+    costPrice,
     dealPrice,
     dealDescription: typeof dealDescription === "string" ? dealDescription : "",
     productDescription: typeof productDescription === "string" ? productDescription : "",

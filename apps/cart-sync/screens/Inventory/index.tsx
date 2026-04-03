@@ -57,7 +57,9 @@ import {
   ArrowRight,
   Clock,
   ScanBarcode,
-  Flag
+  Flag,
+  Tag,
+  FileText,
 } from 'lucide-react-native';
 import {styles} from "./styles"
 import { inventoryService, productService, uploadService, categoryService, cartService, storeProductConfigService } from '../../services';
@@ -435,6 +437,7 @@ const InventoryManagement = () => {
   const [selectedProduct, setSelectedProduct] = useState<any>(null);
   const [stockAdjustment, setStockAdjustment] = useState('');
   const [detailProductPrice, setDetailProductPrice] = useState('');
+  const [detailCostPrice, setDetailCostPrice] = useState('');
   const [detailDealPrice, setDetailDealPrice] = useState('');
   const [detailDealDescription, setDetailDealDescription] = useState('');
   const [detailDealEnabled, setDetailDealEnabled] = useState(false);
@@ -531,6 +534,7 @@ const InventoryManagement = () => {
         if (cancelled) return;
         if (doc != null && typeof doc === 'object' && 'storeId' in doc) {
           setDetailProductPrice(doc.productPrice != null ? String(doc.productPrice) : '');
+          setDetailCostPrice(doc.costPrice != null ? String(doc.costPrice) : '');
           const enabled =
             doc.dealPrice != null || (doc.dealDescription ?? '').trim().length > 0;
           setDetailDealEnabled(enabled);
@@ -539,6 +543,7 @@ const InventoryManagement = () => {
           setDetailProductDescription(doc.productDescription ?? '');
         } else {
           setDetailProductPrice('');
+          setDetailCostPrice('');
           setDetailDealEnabled(false);
           setDetailDealPrice('');
           setDetailDealDescription('');
@@ -548,6 +553,7 @@ const InventoryManagement = () => {
       .catch(() => {
         if (!cancelled) {
           setDetailProductPrice('');
+          setDetailCostPrice('');
           setDetailDealEnabled(false);
           setDetailDealPrice('');
           setDetailDealDescription('');
@@ -2123,12 +2129,17 @@ const InventoryManagement = () => {
       return Number.isFinite(n) ? n : undefined;
     };
     const pp = parsePrice(detailProductPrice);
+    const cp = parsePrice(detailCostPrice);
     const dp = detailDealEnabled ? parsePrice(detailDealPrice) : null;
     const dealPriceToSave: number | null = detailDealEnabled ? (dp ?? null) : null;
     const dealDescription = detailDealEnabled ? detailDealDescription.trim() : '';
 
     if (pp === undefined) {
-      feedback.error('Enter a valid product price or leave it empty.');
+      feedback.error('Enter a valid selling price or leave it empty.');
+      return;
+    }
+    if (cp === undefined) {
+      feedback.error('Enter a valid cost price or leave it empty.');
       return;
     }
     if (detailDealEnabled && dp === undefined) {
@@ -2141,6 +2152,7 @@ const InventoryManagement = () => {
         storeId: store._id,
         productId: detailInventoryProductId,
         productPrice: pp,
+        costPrice: cp,
         dealPrice: dealPriceToSave,
         dealDescription,
         productDescription: detailProductDescription.trim(),
@@ -2171,6 +2183,7 @@ const InventoryManagement = () => {
     selectedProduct?.inventoryId,
     detailInventoryProductId,
     detailProductPrice,
+    detailCostPrice,
     detailDealPrice,
     detailDealEnabled,
     detailDealDescription,
@@ -2382,6 +2395,16 @@ const InventoryManagement = () => {
     const margin = (profit / price) * 100;
     return { profit: profit.toFixed(2), margin: margin.toFixed(1) };
   }, [formData.price, formData.costPrice]);
+
+  const detailProfitMargin = useMemo(() => {
+    if (!detailProductPrice.trim() || !detailCostPrice.trim()) return null;
+    const price = parseFloat(detailProductPrice.replace(/,/g, '')) || 0;
+    const cost = parseFloat(detailCostPrice.replace(/,/g, '')) || 0;
+    if (price === 0) return null;
+    const profit = price - cost;
+    const margin = (profit / price) * 100;
+    return { profit: profit.toFixed(2), margin: margin.toFixed(1) };
+  }, [detailProductPrice, detailCostPrice]);
 
   // Main render - using conditional rendering instead of function components
   if (currentScreen === 'list') {
@@ -4654,91 +4677,155 @@ const InventoryManagement = () => {
                     </TouchableOpacity>
                   </View>
                   <View style={styles.detailStockManagementSection}>
-                  <View style={styles.formGroup}>
-                    <Text style={styles.inputLabel}>Price</Text>
-                    <TextInput
-                      value={detailProductPrice}
-                      onChangeText={setDetailProductPrice}
-                      placeholder="e.g. 99.99"
-                      placeholderTextColor="#9CA3AF"
-                      keyboardType="decimal-pad"
-                      style={styles.formInput}
-                      editable={!detailStoreConfigLoading && !detailStoreConfigSaving}
-                    />
-                  </View>
-                  <View style={styles.formGroup}>
-                    <View style={styles.dealToggleRow}>
-                      <View style={styles.dealToggleTextBlock}>
-                        <Text style={styles.inputLabel}>Deal</Text>
-                        <Text style={styles.dealToggleHint}>Toggle to show/hide deal price + description</Text>
-                      </View>
-                      <Switch
-                        value={detailDealEnabled}
-                        onValueChange={(v) => {
-                          setDetailDealEnabled(v);
-                          if (!v) {
-                            setDetailDealPrice('');
-                            setDetailDealDescription('');
-                          }
-                        }}
-                        disabled={detailStoreConfigLoading || detailStoreConfigSaving}
-                      />
-                    </View>
-                  </View>
-                  <View style={styles.formGroup}>
-                    <Text style={styles.inputLabel}>Deal price</Text>
-                    <TextInput
-                      value={detailDealPrice}
-                      onChangeText={setDetailDealPrice}
-                      placeholder="Optional promotional price"
-                      placeholderTextColor="#9CA3AF"
-                      keyboardType="decimal-pad"
-                      style={[styles.formInput, !detailDealEnabled && { opacity: 0.6 }]}
-                      editable={detailDealEnabled && !detailStoreConfigLoading && !detailStoreConfigSaving}
-                    />
-                  </View>
-                  <View style={styles.formGroup}>
-                    <Text style={styles.inputLabel}>Deal description</Text>
-                    <TextInput
-                      value={detailDealDescription}
-                      onChangeText={setDetailDealDescription}
-                      placeholder="Short deal text for customers"
-                      placeholderTextColor="#9CA3AF"
-                      style={[styles.formInput, styles.textArea, !detailDealEnabled && { opacity: 0.6 }]}
-                      multiline
-                      numberOfLines={3}
-                      textAlignVertical="top"
-                      editable={detailDealEnabled && !detailStoreConfigLoading && !detailStoreConfigSaving}
-                    />
-                  </View>
-                  <View style={styles.formGroup}>
-                    <Text style={styles.inputLabel}>Product description</Text>
-                    <TextInput
-                      value={detailProductDescription}
-                      onChangeText={setDetailProductDescription}
-                      placeholder="How you describe this product in your store"
-                      placeholderTextColor="#9CA3AF"
-                      style={[styles.formInput, styles.textArea]}
-                      multiline
-                      numberOfLines={4}
-                      textAlignVertical="top"
-                      editable={!detailStoreConfigLoading && !detailStoreConfigSaving}
-                    />
-                  </View>
-                  <TouchableOpacity
-                    style={[
-                      styles.detailStockManagementSaveButton,
-                      (detailStoreConfigLoading || detailStoreConfigSaving) && styles.detailStockManagementSaveButtonDisabled,
-                    ]}
-                    onPress={handleSaveStoreProductConfig}
-                    disabled={detailStoreConfigLoading || detailStoreConfigSaving}
-                    activeOpacity={0.85}
-                  >
-                    <Check color="#FFFFFF" size={20} />
-                    <Text style={styles.detailStockManagementSaveButtonText}>
-                      {detailStoreConfigSaving ? 'Saving…' : 'Save'}
+                    <Text style={[styles.inputLabel, { marginBottom: 12, fontSize: 14 }]}>
+                      Store listing and pricing
                     </Text>
-                  </TouchableOpacity>
+
+                    <View style={[styles.formCard, { marginBottom: 14 }]}>
+                      <View style={styles.formSectionHeader}>
+                        <Tag color="#14532d" size={20} />
+                        <Text style={styles.formSectionTitle}>Deal</Text>
+                      </View>
+                      <View style={styles.formGroup}>
+                        <View style={styles.dealToggleRow}>
+                          <View style={styles.dealToggleTextBlock}>
+                            <Text style={styles.inputLabel}>Enable deal</Text>
+                            <Text style={styles.dealToggleHint}>
+                              When on, customers can see deal price and deal text for this product.
+                            </Text>
+                          </View>
+                          <Switch
+                            value={detailDealEnabled}
+                            onValueChange={(v) => {
+                              setDetailDealEnabled(v);
+                              if (!v) {
+                                setDetailDealPrice('');
+                                setDetailDealDescription('');
+                              }
+                            }}
+                            disabled={detailStoreConfigLoading || detailStoreConfigSaving}
+                            trackColor={{ false: '#E5E7EB', true: '#86efac' }}
+                            thumbColor={detailDealEnabled ? '#166534' : '#f4f4f5'}
+                          />
+                        </View>
+                      </View>
+                      <View style={styles.formGroup}>
+                        <Text style={[styles.inputLabel, !detailDealEnabled && { opacity: 0.55 }]}>Deal price</Text>
+                        <View style={styles.inputWithIcon}>
+                          <Text style={styles.inputIcon}>$</Text>
+                          <TextInput
+                            value={detailDealPrice}
+                            onChangeText={setDetailDealPrice}
+                            placeholder="0.00"
+                            placeholderTextColor="#9CA3AF"
+                            keyboardType="decimal-pad"
+                            style={[
+                              styles.formInput,
+                              styles.inputWithPadding,
+                              !detailDealEnabled && { opacity: 0.6 },
+                            ]}
+                            editable={detailDealEnabled && !detailStoreConfigLoading && !detailStoreConfigSaving}
+                            blurOnSubmit={false}
+                          />
+                        </View>
+                      </View>
+                      <View style={[styles.formGroup, { marginBottom: 0 }]}>
+                        <Text style={[styles.inputLabel, !detailDealEnabled && { opacity: 0.55 }]}>Deal description</Text>
+                        <TextInput
+                          value={detailDealDescription}
+                          onChangeText={setDetailDealDescription}
+                          placeholder="Short promotional text (e.g. Buy 2 get 1)"
+                          placeholderTextColor="#9CA3AF"
+                          style={[styles.formInput, styles.textArea, !detailDealEnabled && { opacity: 0.6 }]}
+                          multiline
+                          numberOfLines={3}
+                          textAlignVertical="top"
+                          editable={detailDealEnabled && !detailStoreConfigLoading && !detailStoreConfigSaving}
+                        />
+                      </View>
+                    </View>
+
+                    <View style={[styles.formCard, { marginBottom: 12 }]}>
+                      <View style={styles.formSectionHeader}>
+                        <TrendingUp color="#14532d" size={20} />
+                        <Text style={styles.formSectionTitle}>Pricing information</Text>
+                      </View>
+                      <View style={styles.formRow}>
+                        <View style={styles.formHalf}>
+                          <Text style={styles.inputLabel}>Selling price</Text>
+                          <View style={styles.inputWithIcon}>
+                            <Text style={styles.inputIcon}>$</Text>
+                            <TextInput
+                              value={detailProductPrice}
+                              onChangeText={setDetailProductPrice}
+                              placeholder="0.00"
+                              style={[styles.formInput, styles.inputWithPadding]}
+                              keyboardType="decimal-pad"
+                              placeholderTextColor="#9CA3AF"
+                              editable={!detailStoreConfigLoading && !detailStoreConfigSaving}
+                              blurOnSubmit={false}
+                            />
+                          </View>
+                        </View>
+                        <View style={styles.formHalf}>
+                          <Text style={styles.inputLabel}>Cost price</Text>
+                          <View style={styles.inputWithIcon}>
+                            <Text style={styles.inputIcon}>$</Text>
+                            <TextInput
+                              value={detailCostPrice}
+                              onChangeText={setDetailCostPrice}
+                              placeholder="0.00"
+                              style={[styles.formInput, styles.inputWithPadding]}
+                              keyboardType="decimal-pad"
+                              placeholderTextColor="#9CA3AF"
+                              editable={!detailStoreConfigLoading && !detailStoreConfigSaving}
+                              blurOnSubmit={false}
+                            />
+                          </View>
+                        </View>
+                      </View>
+                      {detailProfitMargin ? (
+                        <View style={styles.profitMarginCard}>
+                          <Text style={styles.profitMarginLabel}>Profit margin</Text>
+                          <Text style={styles.profitMarginValue}>
+                            ${detailProfitMargin.profit} ({detailProfitMargin.margin}%)
+                          </Text>
+                        </View>
+                      ) : null}
+                      <View style={[styles.formSectionHeader, { marginTop: 8, marginBottom: 14 }]}>
+                        <FileText color="#14532d" size={20} />
+                        <Text style={styles.formSectionTitle}>Product description</Text>
+                      </View>
+                      <View style={[styles.formGroup, { marginBottom: 0 }]}>
+                        <Text style={styles.inputLabel}>Store listing copy</Text>
+                        <TextInput
+                          value={detailProductDescription}
+                          onChangeText={setDetailProductDescription}
+                          placeholder="How you describe this product in your store"
+                          placeholderTextColor="#9CA3AF"
+                          style={[styles.formInput, styles.textArea]}
+                          multiline
+                          numberOfLines={4}
+                          textAlignVertical="top"
+                          editable={!detailStoreConfigLoading && !detailStoreConfigSaving}
+                        />
+                      </View>
+                    </View>
+
+                    <TouchableOpacity
+                      style={[
+                        styles.detailStockManagementSaveButton,
+                        (detailStoreConfigLoading || detailStoreConfigSaving) && styles.detailStockManagementSaveButtonDisabled,
+                      ]}
+                      onPress={handleSaveStoreProductConfig}
+                      disabled={detailStoreConfigLoading || detailStoreConfigSaving}
+                      activeOpacity={0.85}
+                    >
+                      <Check color="#FFFFFF" size={20} />
+                      <Text style={styles.detailStockManagementSaveButtonText}>
+                        {detailStoreConfigSaving ? 'Saving…' : 'Save pricing and deal'}
+                      </Text>
+                    </TouchableOpacity>
                   </View>
                 </View>
               </>

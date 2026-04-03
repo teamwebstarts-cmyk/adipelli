@@ -16,7 +16,8 @@ export enum PurchaseStatus {
 
 // ---- Interfaces ----
 export interface IPurchaseItem<_Id = string> {
-  productId: _Id;
+  /** When missing, the line is recorded from a receipt only (name/price snapshot), not linked to catalog. */
+  productId?: _Id;
   snapshot?: {
     name?: string;
     price?: number;

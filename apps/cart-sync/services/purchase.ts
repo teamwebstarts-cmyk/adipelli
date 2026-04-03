@@ -37,6 +37,36 @@ export class Purchase {
     return await apiWithAuth.post(this.mountPath, properties) as IPurchase;
   }
 
+  /** Server-side receipt OCR (OpenRouter). Updates inventory when items match catalog. */
+  async fromReceipt(properties: {
+    storeId: string;
+    imageBase64: string;
+    mimeType?: string;
+  }): Promise<{
+    purchase: IPurchase;
+    summary: {
+      linesParsed: number;
+      matchedCatalog: number;
+      inventoryAdded: number;
+      inventoryUpdated: number;
+      manualOnly: number;
+    };
+  }> {
+    this.clearCache();
+    return await apiWithAuth.post(`${this.mountPath}/from-receipt`, properties, {
+      timeout: 180000,
+    }) as {
+      purchase: IPurchase;
+      summary: {
+        linesParsed: number;
+        matchedCatalog: number;
+        inventoryAdded: number;
+        inventoryUpdated: number;
+        manualOnly: number;
+      };
+    };
+  }
+
   async get(entityId: string): Promise<IPurchase | undefined> {
     return await apiWithAuth.get(`${this.mountPath}/${entityId}`) as IPurchase | undefined;
   }

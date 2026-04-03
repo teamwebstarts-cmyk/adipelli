@@ -409,7 +409,8 @@ const add = async (req: Request) => {
 
 const find = async (req: Request) => {
   const AdCampaign = (req as any).models.adCampaign;
-  const { creatorId, name, status, audience } = req.query;
+  const Store = (req as any).models.store;
+  const { creatorId, name, status, audience, storeId } = req.query;
   const user = (req as any).user;
 
   // Build filter object
@@ -435,6 +436,21 @@ const find = async (req: Request) => {
   if (name) filter.name = { $regex: new RegExp(name as string, 'i') };
   if (status) filter.status = status;
   if (audience) filter["target.audience"] = audience;
+
+  if (storeId) {
+    if (user.role === UserRole.OWNER || user.role === UserRole.STORE_MANAGER) {
+      const storeMatch = await Store.findOne({
+        _id: storeId,
+        ...(user.role === UserRole.OWNER ? { ownerId: user._id } : { storeManagers: user._id }),
+      })
+        .select("_id")
+        .lean();
+      if (!storeMatch) {
+        throw new Exception("You can only list deals for your own store", Exception.Type.AuthFailed);
+      }
+    }
+    filter.storeId = storeId;
+  }
 
   const adCampaigns = await AdCampaign.find(filter)
     .populate('creatorId', 'name email phone')

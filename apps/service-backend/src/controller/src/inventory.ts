@@ -939,4 +939,4 @@ const attachProductToStoreInventory = async (
   }
 };
 
-export { router, add, attachProductToStoreInventory };
+export { router, add, attachProductToStoreInventory, updateQuantity };

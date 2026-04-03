@@ -24,11 +24,12 @@ import * as Print from 'expo-print';
 import { purchaseService } from '../../services';
 import { IPurchase, PurchaseStatus } from '@adipeli/shared-types/src/purchase';
 import { useAuth } from '../../hooks/useAuth';
-import { Package, AlertCircle, Store, ArrowRight, Info, Clock, BarChart3, FileDown } from 'lucide-react-native';
+import { Package, AlertCircle, Store, ArrowRight, Info, Clock, BarChart3, FileDown, ScanLine } from 'lucide-react-native';
 import { useFeedback } from '../../components/FeedbackSystem';
 import { Skeleton, SkeletonCard } from '../../components/SkeletonLoader';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 import { PurchaseHistoryChart } from './PurchaseHistoryChart';
+import { ReceiptScanModal } from './ReceiptScanModal';
 
 // Memoized Search Input Component to prevent re-renders and fix typing issues
 const SearchInput = React.memo(({ 
@@ -73,6 +74,7 @@ export default function PurchaseHistory() {
   const [selectedPurchase, setSelectedPurchase] = useState<any>(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [graphModalVisible, setGraphModalVisible] = useState(false);
+  const [receiptScanVisible, setReceiptScanVisible] = useState(false);
   const now = new Date();
   const [exportStartDate, setExportStartDate] = useState<Date>(() => {
     const d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); return d;
@@ -744,20 +746,29 @@ export default function PurchaseHistory() {
             <Text style={styles.headerTitle}>Purchase History</Text>
             <Text style={styles.headerSubtitle}>Track all your orders</Text>
           </View>
-          {purchases.length > 0 && (
-            <View style={styles.headerRight}>
-              <TouchableOpacity
-                style={styles.graphButton}
-                onPress={() => setGraphModalVisible(true)}
-                accessibilityLabel="View purchase history graph"
-              >
-                <BarChart3 color="#FFFFFF" size={22} strokeWidth={2} />
-              </TouchableOpacity>
-              <View style={styles.headerBadge}>
-                <Text style={styles.headerBadgeText}>{purchases.length}</Text>
-              </View>
-            </View>
-          )}
+          <View style={styles.headerRight}>
+            <TouchableOpacity
+              style={styles.graphButton}
+              onPress={() => setReceiptScanVisible(true)}
+              accessibilityLabel="Scan receipt with OCR"
+            >
+              <ScanLine color="#FFFFFF" size={22} strokeWidth={2} />
+            </TouchableOpacity>
+            {purchases.length > 0 && (
+              <>
+                <TouchableOpacity
+                  style={styles.graphButton}
+                  onPress={() => setGraphModalVisible(true)}
+                  accessibilityLabel="View purchase history graph"
+                >
+                  <BarChart3 color="#FFFFFF" size={22} strokeWidth={2} />
+                </TouchableOpacity>
+                <View style={styles.headerBadge}>
+                  <Text style={styles.headerBadgeText}>{purchases.length}</Text>
+                </View>
+              </>
+            )}
+          </View>
         </View>
       </View>
 
@@ -1021,6 +1032,15 @@ export default function PurchaseHistory() {
 
         <View style={{ height: 20 }} />
       </ScrollView>
+
+      <ReceiptScanModal
+        visible={receiptScanVisible}
+        storeId={store?._id}
+        onClose={() => setReceiptScanVisible(false)}
+        onCompleted={() => {
+          void fetchPurchases(true);
+        }}
+      />
 
       {/* Purchase History Graph Modal */}
       <Modal

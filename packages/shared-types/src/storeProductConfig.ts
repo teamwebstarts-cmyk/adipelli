@@ -5,6 +5,8 @@ export interface IStoreProductConfig<_Id = string> {
   productId: _Id;
   ownerId: _Id;
   productPrice?: number | null;
+  /** Store-specific cost (for margin); not shown to customers in find app. */
+  costPrice?: number | null;
   dealPrice?: number | null;
   dealDescription?: string;
   productDescription?: string;

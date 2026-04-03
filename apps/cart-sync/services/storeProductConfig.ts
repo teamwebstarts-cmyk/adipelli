@@ -5,9 +5,9 @@ export class StoreProductConfigService {
   constructor(private readonly mountPath: string) {}
 
   async get(storeId: string, productId: string): Promise<IStoreProductConfig | null> {
-    const data = await apiWithAuth.get(this.mountPath, {
+    const data = (await apiWithAuth.get(this.mountPath, {
       params: { storeId, productId },
-    });
+    })) as unknown;
     return (data as IStoreProductConfig | null) ?? null;
   }
 
@@ -15,10 +15,12 @@ export class StoreProductConfigService {
     storeId: string;
     productId: string;
     productPrice: number | null;
+    costPrice: number | null;
     dealPrice: number | null;
     dealDescription: string;
     productDescription: string;
   }): Promise<IStoreProductConfig> {
-    return (await apiWithAuth.put(this.mountPath, body)) as IStoreProductConfig;
+    const data = (await apiWithAuth.put(this.mountPath, body)) as unknown;
+    return data as IStoreProductConfig;
   }
 }

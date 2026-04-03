@@ -514,12 +514,17 @@ export default function ReferralScreen() {
     { amount: "$500+", description: "Unlimited!", target: 500, color: "#EA580C" },
   ];
 
-  // Skeleton loader
+  // Loading state - show same layout with skeleton loaders (no full green screen)
   if (loading) {
     return (
       <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#166534" />
-        <LinearGradient colors={["#166534", "#15803D", "#14532D"]} style={{ flex: 1 }}>
+        
+        {/* Green header - same as main */}
+        <LinearGradient
+          colors={["#166534", "#15803D", "#14532D"]}
+          style={{ paddingBottom: 20 }}
+        >
           <View style={styles.headerTop}>
             <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
               <ArrowLeft size={24} color="#FFFFFF" strokeWidth={2} />
@@ -529,12 +534,20 @@ export default function ReferralScreen() {
               <ShimmerSkeleton width={60} height={24} style={{ borderRadius: 12 }} />
             </View>
           </View>
-          <View style={{ alignItems: "center", paddingTop: 20, paddingHorizontal: 20 }}>
-            <ShimmerSkeleton width={280} height={36} style={{ borderRadius: 8, marginBottom: 12 }} />
-            <ShimmerSkeleton width={200} height={48} style={{ borderRadius: 8, marginBottom: 24 }} />
-            <ShimmerSkeleton width="100%" height={180} style={{ borderRadius: 20 }} />
+          
+          {/* Hero skeleton */}
+          <View style={{ alignItems: "center", paddingTop: 10, paddingBottom: 24 }}>
+            <ShimmerSkeleton width={180} height={32} style={{ borderRadius: 8, marginBottom: 12 }} />
+            <ShimmerSkeleton width={120} height={60} style={{ borderRadius: 8 }} />
           </View>
         </LinearGradient>
+        
+        {/* White content area with skeleton cards */}
+        <View style={{ flex: 1, backgroundColor: "#F6F8F7", padding: 16 }}>
+          <ShimmerSkeleton width="100%" height={160} style={{ borderRadius: 20, marginBottom: 16 }} />
+          <ShimmerSkeleton width="100%" height={140} style={{ borderRadius: 16, marginBottom: 16 }} />
+          <ShimmerSkeleton width="100%" height={100} style={{ borderRadius: 16 }} />
+        </View>
       </View>
     );
   }

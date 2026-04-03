@@ -369,6 +369,12 @@ export const styles = StyleSheet.create({
     color: "#0F172A",
     marginBottom: 2,
   },
+  transactionDescription: {
+    fontSize: 12,
+    fontWeight: "500",
+    color: "#64748B",
+    marginBottom: 2,
+  },
   transactionDate: {
     fontSize: 12,
     fontWeight: "500",

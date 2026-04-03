@@ -504,6 +504,7 @@ export default function ReferralScreen() {
   const [referrals, setReferrals] = useState<ReferralRecord[]>([]);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [howItWorksExpanded, setHowItWorksExpanded] = useState(false);
 
   // Entry animation
   const headerAnim = useRef(new Animated.Value(-100)).current;
@@ -820,13 +821,16 @@ export default function ReferralScreen() {
                 )}
               </View>
 
-              {/* Recent Referrals */}
+              {/* Recent Referrals - Show only first 2 */}
               <View style={styles.referralsSection}>
                 <View style={styles.sectionHeader}>
                   <Text style={styles.sectionTitle}>Recent Referrals</Text>
-                  {referrals.length > 0 && (
-                    <TouchableOpacity activeOpacity={0.7}>
-                      <Text style={styles.viewAllText}>View All</Text>
+                  {referrals.length > 2 && (
+                    <TouchableOpacity 
+                      activeOpacity={0.7}
+                      onPress={() => navigation.navigate("ReferralHistory")}
+                    >
+                      <Text style={styles.viewAllText}>View All ({referrals.length})</Text>
                     </TouchableOpacity>
                   )}
                 </View>
@@ -835,16 +839,40 @@ export default function ReferralScreen() {
                   <AnimatedEmptyState />
                 ) : (
                   <View style={styles.referralsList}>
-                    {referrals.map((referral, index) => (
+                    {referrals.slice(0, 2).map((referral, index) => (
                       <ReferralItem key={referral._id} referral={referral} index={index} />
                     ))}
+                    {referrals.length > 2 && (
+                      <TouchableOpacity 
+                        style={styles.viewMoreButton}
+                        onPress={() => navigation.navigate("ReferralHistory")}
+                        activeOpacity={0.7}
+                      >
+                        <Text style={styles.viewMoreText}>
+                          +{referrals.length - 2} more referrals
+                        </Text>
+                        <ChevronRight size={16} color="#166534" strokeWidth={2} />
+                      </TouchableOpacity>
+                    )}
                   </View>
                 )}
               </View>
 
               {/* How It Works - Updated for 2-Step Process */}
               <View style={styles.howItWorksSection}>
-                <Text style={styles.sectionTitle}>How It Works</Text>
+                <TouchableOpacity 
+                  style={styles.howItWorksHeader}
+                  onPress={() => setHowItWorksExpanded(!howItWorksExpanded)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.sectionTitle}>How It Works</Text>
+                  <Animated.View style={{ 
+                    transform: [{ rotate: howItWorksExpanded ? '180deg' : '0deg' }] 
+                  }}>
+                    <ChevronRight size={20} color="#64748B" strokeWidth={2} style={{ transform: [{ rotate: '90deg' }] }} />
+                  </Animated.View>
+                </TouchableOpacity>
+                {howItWorksExpanded && (
                 <View style={styles.stepsContainer}>
                   <View style={styles.step}>
                     <View style={[styles.stepNumber, { backgroundColor: "#166534" }]}>
@@ -900,6 +928,7 @@ export default function ReferralScreen() {
                     </View>
                   </View>
                 </View>
+                )}
               </View>
 
               {/* Wallet CTA */}

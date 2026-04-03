@@ -567,4 +567,29 @@ export const styles = StyleSheet.create({
     borderRadius: 14,
     backgroundColor: "#E2E8F0",
   },
+
+  // View More Button
+  viewMoreButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 14,
+    backgroundColor: "#F0FDF4",
+    borderTopWidth: 1,
+    borderTopColor: "#DCFCE7",
+  },
+  viewMoreText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#166534",
+    marginRight: 4,
+  },
+
+  // How It Works Header
+  howItWorksHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 16,
+  },
 });

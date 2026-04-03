@@ -169,7 +169,8 @@ function TransactionItem({
   }, [index]);
 
   const getTransactionConfig = (type: string) => {
-    switch (type) {
+    const normalizedType = type?.toUpperCase() || '';
+    switch (normalizedType) {
       case "REFERRAL_BONUS":
         return { icon: Gift, color: "#16A34A", label: "Referral Bonus" };
       case "WELCOME_BONUS":
@@ -205,6 +206,11 @@ function TransactionItem({
         </View>
         <View style={styles.transactionInfo}>
           <Text style={styles.transactionLabel}>{config.label}</Text>
+          {transaction.description && (
+            <Text style={styles.transactionDescription} numberOfLines={1}>
+              {transaction.description}
+            </Text>
+          )}
           <Text style={styles.transactionDate}>
             {new Date(transaction.createdAt).toLocaleDateString("en-US", {
               month: "short",

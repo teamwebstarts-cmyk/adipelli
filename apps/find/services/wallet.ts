@@ -165,7 +165,28 @@ export class WalletService {
    */
   async getBalance(): Promise<WalletInfoResponse> {
     const res = await apiWithAuth.get(`${this.mountPath}/balance`);
-    return (res?.data ?? res) as WalletInfoResponse;
+    const data = res?.data ?? res;
+    
+    // Map flat API response to expected nested structure
+    return {
+      balance: {
+        balance: data.balance ?? data.availableBalance ?? 0,
+        totalEarned: data.totalEarned ?? 0,
+        totalSpent: data.totalSpent ?? 0,
+        totalWithdrawn: data.totalWithdrawn ?? 0,
+        pendingWithdrawals: data.pendingWithdrawals ?? 0,
+        currency: data.currency ?? 'USD',
+      },
+      limits: data.limits ?? {
+        minWithdrawalAmount: 2,
+        maxWithdrawalAmount: 100,
+        dailyWithdrawalLimit: 50,
+        withdrawalsToday: 0,
+        remainingDailyLimit: 50,
+      },
+      bankAccount: data.bankAccount ?? null,
+      kycStatus: data.kycStatus ?? 'none',
+    };
   }
 
   /**

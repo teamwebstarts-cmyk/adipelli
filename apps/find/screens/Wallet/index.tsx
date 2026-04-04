@@ -15,6 +15,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Alert,
+  Linking,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import {
@@ -24,7 +25,6 @@ import {
   TrendingDown,
   Gift,
   CreditCard,
-  Building2,
   ChevronRight,
   Clock,
   CheckCircle,
@@ -33,7 +33,6 @@ import {
   DollarSign,
   ArrowDownToLine,
   ArrowUpFromLine,
-  Plus,
   History,
   X,
   Info,
@@ -50,7 +49,6 @@ import {
   type StripeAccountStatus,
 } from "../../services";
 import { styles } from "./styles";
-import * as Linking from "expo-linking";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
@@ -502,16 +500,7 @@ export default function WalletScreen() {
     }
   };
 
-  const handleLinkBank = () => {
-    // In production, this would open Plaid Link
-    Alert.alert(
-      "Link Bank Account",
-      "This feature requires Plaid integration. Please contact support for assistance.",
-      [{ text: "OK" }]
-    );
-  };
-
-  // Handle Stripe Connect setup
+  // Handle Stripe Connect setup - includes bank account linking in Stripe's onboarding
   const handleSetupStripe = async () => {
     setStripeLoading(true);
     try {
@@ -722,59 +711,7 @@ export default function WalletScreen() {
                 </TouchableOpacity>
               </View>
 
-              {/* Bank Account Section */}
-              <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Bank Account</Text>
-                {bankAccount ? (
-                  <View style={styles.bankCard}>
-                    <View style={styles.bankCardLeft}>
-                      <View style={styles.bankIcon}>
-                        <Building2 size={24} color="#166534" strokeWidth={2} />
-                      </View>
-                      <View style={styles.bankInfo}>
-                        <Text style={styles.bankName}>
-                          {bankAccount.institutionName || bankAccount.name}
-                        </Text>
-                        <Text style={styles.bankMask}>****{bankAccount.mask}</Text>
-                      </View>
-                    </View>
-                    <View style={styles.bankVerified}>
-                      {bankAccount.isVerified ? (
-                        <>
-                          <ShieldCheck size={16} color="#16A34A" strokeWidth={2} />
-                          <Text style={styles.bankVerifiedText}>Verified</Text>
-                        </>
-                      ) : (
-                        <>
-                          <AlertCircle size={16} color="#F59E0B" strokeWidth={2} />
-                          <Text style={[styles.bankVerifiedText, { color: "#F59E0B" }]}>
-                            Pending
-                          </Text>
-                        </>
-                      )}
-                    </View>
-                  </View>
-                ) : (
-                  <TouchableOpacity
-                    style={styles.linkBankCard}
-                    onPress={handleLinkBank}
-                    activeOpacity={0.8}
-                  >
-                    <View style={styles.linkBankIcon}>
-                      <Plus size={24} color="#166534" strokeWidth={2} />
-                    </View>
-                    <View style={styles.linkBankContent}>
-                      <Text style={styles.linkBankTitle}>Link Bank Account</Text>
-                      <Text style={styles.linkBankSubtitle}>
-                        Connect your bank to withdraw earnings
-                      </Text>
-                    </View>
-                    <ChevronRight size={24} color="#64748B" strokeWidth={2} />
-                  </TouchableOpacity>
-                )}
-              </View>
-
-              {/* Stripe Payout Setup Section */}
+              {/* Stripe Payout Setup Section - Handles bank linking via Stripe onboarding */}
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>Payout Account</Text>
                 {stripeStatus?.payoutsEnabled ? (
@@ -786,7 +723,7 @@ export default function WalletScreen() {
                       <View style={styles.bankInfo}>
                         <Text style={styles.bankName}>Payout Ready</Text>
                         <Text style={styles.bankMask}>
-                          Withdrawals will be sent via Stripe
+                          Withdrawals will be sent to your linked bank
                         </Text>
                       </View>
                     </View>
@@ -814,7 +751,7 @@ export default function WalletScreen() {
                         Complete Setup
                       </Text>
                       <Text style={[styles.linkBankSubtitle, { color: "#B45309" }]}>
-                        Finish verification to receive payouts
+                        Add your bank account to receive payouts
                       </Text>
                     </View>
                     <ChevronRight size={24} color="#F59E0B" strokeWidth={2} />
@@ -876,7 +813,7 @@ export default function WalletScreen() {
                 ) : (
                   <View style={styles.transactionsList}>
                     {transactions.map((tx, index) => (
-                      <TransactionItem key={tx._id} transaction={tx} index={index} />
+                      <TransactionItem key={tx.id ?? tx._id ?? index} transaction={tx} index={index} />
                     ))}
                   </View>
                 )}

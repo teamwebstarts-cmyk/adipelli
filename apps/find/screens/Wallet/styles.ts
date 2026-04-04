@@ -121,6 +121,24 @@ export const styles = StyleSheet.create({
     marginHorizontal: 16,
   },
 
+  // Pending withdrawal notice
+  pendingNotice: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#FEF3C7",
+    borderRadius: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    marginBottom: 12,
+    gap: 6,
+  },
+  pendingNoticeText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#B45309",
+  },
+
   // Content
   content: {
     flex: 1,

@@ -57,6 +57,7 @@ export interface BankAccount {
  */
 export interface WalletBalance {
   balance: number;
+  availableBalance: number;
   totalEarned: number;
   totalSpent: number;
   totalWithdrawn: number;

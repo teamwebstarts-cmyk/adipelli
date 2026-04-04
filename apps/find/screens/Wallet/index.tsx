@@ -491,9 +491,13 @@ export default function WalletScreen() {
           [{ text: "OK", onPress: fetchData }]
         );
       } else {
+        // Refresh data to get accurate balance even on failure
+        fetchData();
         Alert.alert("Withdrawal Failed", result.message || "Please try again later.");
       }
     } catch (err: any) {
+      // Refresh data to get accurate balance even on error
+      fetchData();
       Alert.alert("Error", err?.message || "Failed to process withdrawal");
     } finally {
       setWithdrawLoading(false);
@@ -597,6 +601,8 @@ export default function WalletScreen() {
   }
 
   const balance = walletInfo?.balance?.balance || 0;
+  const availableBalance = walletInfo?.balance?.availableBalance ?? balance;
+  const pendingWithdrawals = walletInfo?.balance?.pendingWithdrawals || 0;
   const bankAccount = walletInfo?.bankAccount;
 
   return (
@@ -626,7 +632,17 @@ export default function WalletScreen() {
               </View>
               <Text style={styles.balanceLabel}>Available Balance</Text>
             </View>
-            <AnimatedBalance value={balance} />
+            <AnimatedBalance value={availableBalance} />
+            
+            {/* Show pending notice if there are pending withdrawals */}
+            {pendingWithdrawals > 0 && (
+              <View style={styles.pendingNotice}>
+                <Clock size={14} color="#F59E0B" strokeWidth={2} />
+                <Text style={styles.pendingNoticeText}>
+                  ${pendingWithdrawals.toFixed(2)} pending withdrawal
+                </Text>
+              </View>
+            )}
 
             {/* Quick Stats */}
             <View style={styles.quickStats}>
@@ -688,7 +704,7 @@ export default function WalletScreen() {
                   style={[styles.actionButton, styles.withdrawActionButton]}
                   onPress={() => setWithdrawModalVisible(true)}
                   activeOpacity={0.8}
-                  disabled={balance < (walletInfo?.limits?.minWithdrawalAmount || 2)}
+                  disabled={availableBalance < (walletInfo?.limits?.minWithdrawalAmount || 2)}
                 >
                   <LinearGradient
                     colors={["#EA580C", "#F97316"]}
@@ -929,7 +945,7 @@ export default function WalletScreen() {
           max: walletInfo?.limits?.maxWithdrawalAmount || 100,
           remaining: walletInfo?.limits?.remainingDailyLimit || 50,
         }}
-        balance={balance}
+        balance={availableBalance}
         loading={withdrawLoading}
       />
     </View>

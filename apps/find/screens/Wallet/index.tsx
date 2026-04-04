@@ -713,7 +713,17 @@ export default function WalletScreen() {
 
               {/* Stripe Payout Setup Section - Handles bank linking via Stripe onboarding */}
               <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Payout Account</Text>
+                {/* Header with status badge */}
+                <View style={styles.sectionHeader}>
+                  <Text style={styles.sectionTitle}>Payout Account</Text>
+                  {stripeStatus?.payoutsEnabled && (
+                    <View style={styles.activeStatusBadge}>
+                      <ShieldCheck size={14} color="#16A34A" strokeWidth={2} />
+                      <Text style={styles.activeStatusText}>Active</Text>
+                    </View>
+                  )}
+                </View>
+                
                 {stripeStatus?.payoutsEnabled ? (
                   <View style={styles.bankCard}>
                     <View style={styles.bankCardLeft}>
@@ -726,10 +736,6 @@ export default function WalletScreen() {
                           Withdrawals will be sent to your linked bank
                         </Text>
                       </View>
-                    </View>
-                    <View style={styles.bankVerified}>
-                      <ShieldCheck size={16} color="#16A34A" strokeWidth={2} />
-                      <Text style={styles.bankVerifiedText}>Active</Text>
                     </View>
                   </View>
                 ) : stripeStatus?.hasAccount && stripeStatus?.requiresAction ? (

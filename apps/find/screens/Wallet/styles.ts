@@ -225,12 +225,28 @@ export const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: "800",
     color: "#0F172A",
-    marginBottom: 16,
+    marginBottom: 0,
   },
   viewAllText: {
     fontSize: 14,
     fontWeight: "700",
     color: "#166534",
+  },
+
+  // Active Status Badge (next to section title)
+  activeStatusBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "#DCFCE7",
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
+  },
+  activeStatusText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#16A34A",
   },
 
   // Bank Card

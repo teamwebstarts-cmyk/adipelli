@@ -88,6 +88,8 @@ export interface IUser<_Id = string> {
     totalSpending: number;
     payoutIssued: boolean;
   };
+  /** IANA timezone string from user's device */
+  timezone?: string;
 }
 
 export interface IRecentLocation {

@@ -23,6 +23,8 @@ import FavoritesScreen from "./screens/Favorites";
 import SearchScreen from "./screens/SearchScreen";
 import UPCScannerScreen from "./screens/UPCScanner";
 import ProductAvailabilityScreen from "./screens/ProductAvailability";
+import CoffeeStreakScreen from "./screens/CoffeeStreak";
+import ScanReceiptScreen from "./screens/CoffeeStreak/ScanReceipt";
 import LocationSelectScreen from "./screens/Location/LocationSelectScreen";
 import MapLocationScreen from "./screens/Location/MapLocationScreen";
 import NavigationScreen from "./screens/Location/NavigationScreen";
@@ -276,6 +278,7 @@ export default function App() {
 
         {/* Detail Screens (Pushed on top of Tabs) */}
         <Stack.Screen name="station-profile" component={StattionProfile} />
+        <Stack.Screen name="coffee-streak" component={CoffeeStreakScreen} />
         <Stack.Screen name="ProductDetails" component={ProductDetailsScreen as any} />
         <Stack.Screen name="product-details" component={ProductDetailsScreen as any} />
         <Stack.Screen name="favorites" component={FavoritesScreen} />
@@ -287,6 +290,7 @@ export default function App() {
           options={{ animation: 'fade_from_bottom' }}
         />
         <Stack.Screen name="upc-scanner" component={UPCScannerScreen} />
+        <Stack.Screen name="scan-receipt" component={ScanReceiptScreen} />
 
         <Stack.Screen name="Rewards" component={RewardsScreen} />
         <Stack.Screen name="rewards" component={RewardsScreen} />

@@ -16,6 +16,8 @@ import { CategoryService } from "./category"; // <-- newly added
 import { LocationService } from "./location"; // <-- newly added
 import { FavoriteService } from "./favorite"; // <-- newly added
 import { Review } from "./review"; // <-- newly added
+import { StreakService } from "./streak";
+export type { StreakHistoryItem, StreakStatusResponse, ScanReceiptResponse } from "./streak";
 import { StoreProductConfigService } from "./storeProductConfig";
 import { taskCustomerService } from "./task";
 import { purchaseRewardsService } from "./purchaseRewards";
@@ -40,6 +42,7 @@ const favoriteMountPath = "favorites"; // <-- newly added
 const reviewMountPath = "reviews"; // <-- newly added
 const notificationMountPath = "notifications";
 const adCampaignMountPath = "ad-campaigns";
+const streakMountPath = "streak";
 const storeProductConfigMountPath = "store-product-configs";
 
 // Export APIs centrally
@@ -58,6 +61,8 @@ export const favoriteService = new FavoriteService(favoriteMountPath); // <-- ne
 export const reviewService = new Review(reviewMountPath); // <-- newly added
 export const notificationService = new Notification(notificationMountPath);
 export const adCampaignService = new AdCampaign(adCampaignMountPath);
+export const streakService = new StreakService(streakMountPath);
+
 export const storeProductConfigService = new StoreProductConfigService(storeProductConfigMountPath);
 export { taskCustomerService, purchaseRewardsService };
 export type { RewardsWallet } from "./task";

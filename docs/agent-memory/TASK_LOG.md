@@ -1,0 +1,76 @@
+# Task log (append-only)
+
+**How to use:** Add a new section under `## Entries` with **Date**, **Agent/human**, **Scope**, **Changes**, **Verification**, **Follow-ups**. Do not delete historical entries; add corrections as new entries if needed.
+
+---
+
+## Entries
+
+### 2026-04-01 — Barcode reward redemption: post-implementation audit + fixes
+
+- **Scope:** Full plan-vs-code audit; two gaps found and corrected.
+- **Changes:**
+  - `apps/service-backend/src/services/src/streakService.ts`:
+    - Added customer push notification on streak completion ("Reward Unlocked! ☕") — was missing, only store was notified.
+    - Made `redeemByBarcode` atomic: replaced separate `findOne` + `findByIdAndUpdate` with `findOneAndUpdate({ rewardCode, status: "completed" })` to prevent double-redemption race condition.
+    - Removed the unused `confirmReward` export entirely (was dead code).
+- **Verification:** Zero lint errors; all plan checklist items confirmed implemented.
+- **Follow-ups:** E2E test with real streak completion → barcode appears → owner scans → status becomes redeemed.
+
+### 2026-04-01 — Barcode reward redemption: full implementation
+
+- **Scope:** Replace manual owner confirm-reward flow with barcode-based self-service redemption across all three apps.
+- **Changes:**
+  - `packages/shared-types/src/streakRecord.ts` — added `rewardCode?: string`
+  - `apps/service-backend/src/models/src/streakRecord.ts` — added `rewardCode` field + unique sparse index
+  - `apps/service-backend/src/services/src/streakService.ts` — added `generateRewardCode()`, `redeemByBarcode()`, assigned code on streak completion; fixed alias-save to preserve enabled state
+  - `apps/service-backend/src/controller/src/streak.ts` — replaced `confirm-reward` with `redeem-barcode`, exposed `rewardCode` in status payload, removed `pendingRewards` population
+  - `apps/find/services/streak.ts` — added `rewardCode` to `StreakStatusResponse` type
+  - `apps/find/screens/CoffeeStreak/index.tsx` — added barcode display (CODE128) when `status=completed`; imports `react-native-barcode-svg`
+  - `apps/cart-sync/services/streak.ts` — replaced `confirmReward` with `redeemByBarcode`; removed `OwnerPendingReward` type
+  - `apps/cart-sync/screens/CoffeeStreakProgram/index.tsx` — removed pending rewards logic; added Scan Reward button; fixed alias save to preserve current enabled state
+  - `apps/cart-sync/screens/StreakRewardScanner/index.tsx` — new screen (Camera + result modal + manual code entry)
+  - `apps/cart-sync/App.tsx` — registered `StreakRewardScanner` route
+- **Verification:** Zero lint errors across all changed files.
+- **Follow-ups:** E2E test with real streak completion → barcode appears → owner scans → status becomes redeemed.
+
+### 2026-04-01 — Barcode reward redemption: planning document
+
+- **Scope:** Design replacement for the manual owner-confirm-reward flow with a barcode-based self-service system.
+- **Changes:** Added `docs/agent-memory/COFFEE_STREAK_BARCODE_REWARD_PLAN.md` covering new flow, per-layer technical changes, files to add/modify/remove, open questions, and implementation order.
+- **Status:** PLANNING ONLY — awaiting user review before any code changes.
+- **Follow-ups:** User to review open questions (alias config placement, manual code fallback, confirm-reward deprecation strategy).
+
+### 2026-04-01 — Coffee Streak code-state audit report
+
+- **Scope:** Build a single report from implemented Coffee Streak code only (no docs/spec references).
+- **Changes:** Added `docs/agent-memory/COFFEE_STREAK_CODE_STATE_REPORT.md` with UI flow, user flow, backend data flow, implemented vs partial vs missing, and risk/bug list.
+- **Verification:** Read paths across `apps/find`, `apps/cart-sync`, and `apps/service-backend` and validated route/service/UI wiring in code.
+- **Follow-ups:** Implement pending reward UI + multi-store owner management + alias-save toggle fix.
+
+### 2026-04-01 — Agent memory bootstrap
+
+- **Scope:** Establish in-repo agent memory so multiple agents can share context without full codebase reads.
+- **Changes:** Added `docs/agent-memory/` (`MEMORY.md`, `QUICK_ONBOARD.md`, `PROCESS_AND_CONTEXT.md`, `COFFEE_STREAK_CONTEXT.md`, `GLOSSARY.md`, `TASK_LOG.md`).
+- **Verification:** Files render as normal Markdown; links internal to folder are consistent.
+- **Follow-ups:** Point `CLAUDE.md` readers at `docs/agent-memory/MEMORY.md` if local `.claude/.../memory/` is empty.
+
+### 2026-04-01 — Receipt date ambiguity (reference)
+
+- **Scope:** Coffee Streak receipts with ambiguous printed dates mis-resolved vs user’s “today.”
+- **Changes (prior work on branch):** `receiptAIService.ts`, `streak.ts` — today’s date in AI context + parsing improvements per `CLAUDE.md` Active Task.
+- **Verification:** Manual scans with ambiguous dates; logs for date mismatch vs success.
+- **Follow-ups:** Monitor production logs; consider surfacing DATE_MISMATCH on owner dashboard (idea in `CLAUDE.md`).
+
+---
+
+## Template (copy for new entries)
+
+```
+### YYYY-MM-DD — Short title
+
+- **Scope:**
+- **Changes:** (files / behavior)
+- **Verification:** (tests, manual steps)
+- **Follow-ups:**
+```

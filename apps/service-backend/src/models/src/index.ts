@@ -23,6 +23,8 @@ import { gasStationPriceReport } from "./gasStationPriceReport";
 import { inventoryHistory } from "./inventoryHistory";
 import { issue } from "./issue";
 import { company } from "./company";
+import { streakRecord } from "./streakRecord";
+import { receiptScan } from "./receiptScan";
 import { storeProductConfig } from "./storeProductConfig";
 import { task } from "./task";
 
@@ -51,6 +53,8 @@ export class Models {
   readonly inventoryHistory;
   readonly issue;
   readonly company;
+  readonly streakRecord;
+  readonly receiptScan;
   readonly storeProductConfig;
   readonly task;
 
@@ -79,6 +83,8 @@ export class Models {
     this.inventoryHistory = inventoryHistory(this.connection);
     this.issue = issue(this.connection);
     this.company = company(this.connection);
+    this.streakRecord = streakRecord(this.connection);
+    this.receiptScan = receiptScan(this.connection);
     this.storeProductConfig = storeProductConfig(this.connection);
     this.task = task(this.connection);
   }

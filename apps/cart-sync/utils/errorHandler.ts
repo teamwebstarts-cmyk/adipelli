@@ -15,12 +15,22 @@ export function getUserFriendlyErrorMessage(error: any): string {
     const status = error.response.status;
     const data = error.response.data;
     const serverMessage = data?.message || data?.error || '';
+    const url = error?.config?.url || '';
+    const isPublicAuthRequest =
+      url.includes('auth') ||
+      url.includes('password-reset') ||
+      url.includes('send-verification-code') ||
+      url.includes('verify-email') ||
+      url.includes('verify-phone');
 
     // Map HTTP status codes to user-friendly messages
     switch (status) {
       case 400:
         return serverMessage || 'Invalid request. Please check your input and try again.';
       case 401:
+        if (isPublicAuthRequest && serverMessage) {
+          return serverMessage;
+        }
         return 'Your session has expired. Please log in again.';
       case 403:
         return serverMessage || 'You don\'t have permission to perform this action.';

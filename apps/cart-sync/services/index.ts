@@ -17,6 +17,7 @@ import { PasswordReset } from "./passwordReset";
 import { CategoryService } from "./category";
 import { CompanyService } from "./company";
 import { issueService } from "./issue";
+import { streakService } from "./streak";
 import { StoreProductConfigService } from "./storeProductConfig";
 
 export * from "./utils";
@@ -60,4 +61,5 @@ export const categoryService = new CategoryService(categoryMountPath);
 export const companyService = new CompanyService(companyMountPath);
 export const storeProductConfigService = new StoreProductConfigService(storeProductConfigMountPath);
 export { issueService };
+export { streakService };
 

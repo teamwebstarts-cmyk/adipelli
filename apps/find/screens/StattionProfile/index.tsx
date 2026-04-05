@@ -46,6 +46,7 @@ import {
   LayoutGrid,
   List,
   ChevronDown,
+  ChevronRight,
   Pencil,
   Fuel,
   X
@@ -65,6 +66,45 @@ const writeReviewOverlayWrapper = StyleSheet.create({
 const writeReviewOverlayBg = StyleSheet.create({
   root: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.5)" },
 }).root;
+const coffeeStreakBanner = StyleSheet.create({
+  card: {
+    marginTop: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#DCFCE7",
+    backgroundColor: "#F0FDF4",
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  iconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: "#166534",
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 12,
+  },
+  textWrap: {
+    flex: 1,
+  },
+  title: {
+    color: "#14532D",
+    fontSize: 15,
+    fontWeight: "800",
+  },
+  subtitle: {
+    marginTop: 2,
+    color: "#166534",
+    fontSize: 13,
+    fontWeight: "500",
+  },
+  chevron: {
+    marginLeft: 8,
+  },
+});
 
 // Opening hours: API uses lowercase day names and "HH:mm" 24h
 const WEEK_DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] as const;
@@ -1133,6 +1173,28 @@ const StationProfile: React.FC = () => {
             <Text style={styles.actionBtnOutlineText}>Share</Text>
           </TouchableOpacity>
         </View>
+
+        {stationData?.raw?.isStreakPartner ? (
+          <TouchableOpacity
+            style={coffeeStreakBanner.card}
+            activeOpacity={0.88}
+            onPress={() =>
+              (navigation as any).navigate("coffee-streak", {
+                storeId: stationId,
+                storeName: stationData?.name,
+              })
+            }
+          >
+            <View style={coffeeStreakBanner.iconBox}>
+              <Coffee size={22} color="#FFFFFF" strokeWidth={2.2} />
+            </View>
+            <View style={coffeeStreakBanner.textWrap}>
+              <Text style={coffeeStreakBanner.title}>Coffee Streak</Text>
+              <Text style={coffeeStreakBanner.subtitle}>Buy 7 days in a row → get 1 FREE coffee!</Text>
+            </View>
+            <ChevronRight size={18} color="#166534" strokeWidth={2.5} style={coffeeStreakBanner.chevron} />
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       {/* 3. SEARCH & FILTERS - Integrated into Drawer */}

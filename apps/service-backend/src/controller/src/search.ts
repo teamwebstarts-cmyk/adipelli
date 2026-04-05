@@ -210,7 +210,7 @@ export const getSuggestions = async (req: Request) => {
       status: "active",
       verified: true // Only return verified stores to users
     })
-      .select("_id name location status rating metadata")
+      .select("_id name location status rating metadata isStreakPartner")
       .lean();
 
     const { matchedStoreIds, placeMap } =
@@ -276,7 +276,17 @@ export const getSuggestions = async (req: Request) => {
         }
       },
       { $limit: 50 },
-      { $project: { _id: 1, name: 1, location: 1, status: 1, rating: 1, metadata: 1 } }
+      {
+        $project: {
+          _id: 1,
+          name: 1,
+          location: 1,
+          status: 1,
+          rating: 1,
+          metadata: 1,
+          isStreakPartner: 1,
+        }
+      }
     ]);
 
     if (geoStores.length > 0) {
@@ -307,7 +317,8 @@ export const getSuggestions = async (req: Request) => {
           openNow: true,
           distance: "Nearby",
           lat: s.location?.geo?.coordinates?.[1],
-          lng: s.location?.geo?.coordinates?.[0]
+          lng: s.location?.geo?.coordinates?.[0],
+          isStreakPartner: !!s.isStreakPartner,
         };
       });
   }

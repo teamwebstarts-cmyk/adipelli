@@ -2,7 +2,7 @@ import React, { useEffect, useState, useRef, useMemo } from "react";
 import { View, Text, FlatList, TouchableOpacity, Animated, Easing, Image, Alert, DeviceEventEmitter } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation } from "@react-navigation/native";
-import { MapPin, Star, Clock, Navigation, Heart, Map } from "lucide-react-native";
+import { MapPin, Star, Clock, Navigation, Heart, Map, Coffee } from "lucide-react-native";
 import * as Location from "expo-location";
 import { styles } from "./styles";
 import { favoriteService, locationService, session } from "../../services";
@@ -392,6 +392,24 @@ const FavoritesScreen: React.FC = () => {
                         </View>
 
                         <View style={styles.badgeRow}>
+                            {station.isStreakPartner ? (
+                                <View
+                                    style={[
+                                        styles.categoryBadge,
+                                        {
+                                            backgroundColor: "#ECFDF5",
+                                            borderColor: "#A7F3D0",
+                                            flexDirection: "row",
+                                            alignItems: "center",
+                                        },
+                                    ]}
+                                >
+                                    <Coffee size={12} color="#166534" strokeWidth={2.3} />
+                                    <Text style={[styles.categoryText, { color: "#166534", marginLeft: 4 }]}>
+                                        Coffee Streak
+                                    </Text>
+                                </View>
+                            ) : null}
                             {categoriesToShow.map((cat: string, index: number) => (
                                 <View key={index} style={styles.categoryBadge}>
                                     <Text style={styles.categoryText} numberOfLines={1}>

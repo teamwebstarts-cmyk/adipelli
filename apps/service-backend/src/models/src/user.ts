@@ -114,6 +114,7 @@ const UserSchema = new Schema(
       },
       default: undefined,
     },
+    timezone: { type: String },
   },
   {
     timestamps: { createdAt: "createdAt", updatedAt: "updatedAt" },

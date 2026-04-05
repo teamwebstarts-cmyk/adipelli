@@ -4,6 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "claude": "claude --plugin-dir ./.agent-skills",
     "dev": "concurrently \"pnpm --filter web-admin dev\" \"pnpm --filter web-warehouse dev\" \"pnpm --filter web-manufacturer dev\" \"pnpm --filter service-backend dev\"",
     "build": "turbo run build",
     "lint": "turbo run lint",

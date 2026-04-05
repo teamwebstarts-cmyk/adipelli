@@ -17,6 +17,8 @@ import EmailVerification from "./screens/Auth/EmailVerification";
 import ResetPassword from "./screens/Auth/ResetPassword";
 import CouponScannerScreen from "./screens/CouponScanner";
 import CouponRedemptionsScreen from "./screens/CouponRedemptions";
+import CoffeeStreakProgramScreen from "./screens/CoffeeStreakProgram";
+import StreakRewardScannerScreen from "./screens/StreakRewardScanner";
 import StoreAdCreatorScreen from "./screens/StoreAdCreator";
 import HelpCenterScreen from "./screens/HelpCenter";
 import ContactSupportScreen from "./screens/ContactSupport";
@@ -288,6 +290,8 @@ function AppContent() {
           />
           <Stack.Screen name="CouponScanner" component={CouponScannerScreen} />
           <Stack.Screen name="CouponRedemptions" component={CouponRedemptionsScreen} />
+          <Stack.Screen name="CoffeeStreakProgram" component={CoffeeStreakProgramScreen} />
+          <Stack.Screen name="StreakRewardScanner" component={StreakRewardScannerScreen} />
           <Stack.Screen name="StoreAdCreator" component={StoreAdCreatorScreen} />
           <Stack.Screen name="HelpCenter" component={HelpCenterScreen} />
           <Stack.Screen name="ContactSupport" component={ContactSupportScreen} />

@@ -85,13 +85,17 @@
       "types": "./dist/review.d.ts",
       "default": "./dist/review.js"
     },
+    "./src/streakRecord": {
+      "types": "./dist/streakRecord.d.ts",
+      "default": "./dist/streakRecord.js"
+    },
+    "./src/receiptScan": {
+      "types": "./dist/receiptScan.d.ts",
+      "default": "./dist/receiptScan.js"
+    },
     "./src/issue": {
       "types": "./dist/issue.d.ts",
       "default": "./dist/issue.js"
-    },
-    "./src/storeProductConfig": {
-      "types": "./dist/storeProductConfig.d.ts",
-      "default": "./dist/storeProductConfig.js"
     },
     "./src/storeProductConfig": {
       "types": "./dist/storeProductConfig.d.ts",

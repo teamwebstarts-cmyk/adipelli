@@ -602,6 +602,28 @@ export const styles = StyleSheet.create({
     paddingBottom: rs(16),
     marginBottom: 4,
   },
+  // Diagonal ribbon – top-right corner of card
+  offerRibbonWrap: {
+    position: "absolute",
+    top: rs(8),
+    right: -rs(22),
+    width: rs(110),
+    zIndex: 10,
+    transform: [{ rotate: "38deg" }],
+    overflow: "hidden",
+  },
+  offerRibbon: {
+    paddingVertical: rs(5),
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  offerRibbonText: {
+    color: "#FFFFFF",
+    fontSize: rs(8),
+    fontWeight: "800",
+    letterSpacing: 0.2,
+  },
+
   // Brand-coloured accent bar pinned to the card top
   cardAccentLine: {
     position: "absolute",

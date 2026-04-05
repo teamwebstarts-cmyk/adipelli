@@ -79,6 +79,41 @@ const UserSchema = new Schema(
     inventoryTourViewed: { type: Boolean, default: false },
     createdBy: { type: Schema.Types.ObjectId, ref: "User", index: true },
     tempPassword: { type: String, select: false }, // Temporary plain password for admin-created users
+    rewardsCashbackByTier: {
+      type: {
+        bronze: { type: Number },
+        silver: { type: Number },
+        gold: { type: Number },
+      },
+      default: {},
+    },
+    rewardsBronzeDailyProgress: {
+      type: {
+        dayKey: { type: String },
+        receiptCount: { type: Number, default: 0 },
+        totalSpending: { type: Number, default: 0 },
+        bronzePayoutIssued: { type: Boolean, default: false },
+      },
+      default: undefined,
+    },
+    rewardsSilverDailyProgress: {
+      type: {
+        dayKey: { type: String },
+        receiptCount: { type: Number, default: 0 },
+        totalSpending: { type: Number, default: 0 },
+        payoutIssued: { type: Boolean, default: false },
+      },
+      default: undefined,
+    },
+    rewardsGoldDailyProgress: {
+      type: {
+        dayKey: { type: String },
+        receiptCount: { type: Number, default: 0 },
+        totalSpending: { type: Number, default: 0 },
+        payoutIssued: { type: Boolean, default: false },
+      },
+      default: undefined,
+    },
   },
   {
     timestamps: { createdAt: "createdAt", updatedAt: "updatedAt" },

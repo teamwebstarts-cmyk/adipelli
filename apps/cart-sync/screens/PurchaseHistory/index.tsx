@@ -223,23 +223,45 @@ export default function PurchaseHistory() {
     return `$${amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   };
 
-  const getPurchasePdfBodyContent = (purchase: IPurchase, storeName: string): string => {
+  const getPurchaseSupplierLabel = (purchase: IPurchase): string => {
+    const wh = purchase.warehouseId as any;
+    if (wh && typeof wh === 'object' && wh.name) return String(wh.name);
+    const rw = (purchase as any).receiptWarehouseName;
+    if (rw && String(rw).trim()) return String(rw).trim();
+    const st = purchase.storeId as any;
+    if (st && typeof st === 'object' && st.name) return String(st.name);
+    return store?.name || 'Store';
+  };
+
+  const pdfMoney = (amount: number | undefined) => {
+    const n = amount === undefined || amount === null || !Number.isFinite(amount) ? 0 : amount;
+    return `$${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  };
+
+  const getPurchasePdfBodyContent = (purchase: IPurchase, supplierLabel: string): string => {
     const date = formatDate(purchase.createdAt);
     const time = formatTime(purchase.createdAt);
     const status = purchase.status ? purchase.status.charAt(0).toUpperCase() + purchase.status.slice(1) : 'N/A';
     const payment = purchase.payment ? String(purchase.payment).toUpperCase() : 'N/A';
     const items = (purchase.items || []).map((item: any) => {
       const upcValue = item.snapshot?.upc || item.productId?.upc || '';
+      const unit = item.unitPrice;
+      const lineTot = item.totalPrice ?? (typeof unit === 'number' && item.qty ? unit * item.qty : 0);
       return `<tr>
         <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${escapeHtml(item.snapshot?.name || 'Product')}</td>
-        <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${item.qty ?? 0}</td>
-        <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${upcValue ? escapeHtml(upcValue) : '-'}</td>
+        <td style="padding:8px;border-bottom:1px solid #e5e7eb;text-align:right;">${item.qty ?? 0}</td>
+        <td style="padding:8px;border-bottom:1px solid #e5e7eb;text-align:right;">${pdfMoney(unit)}</td>
+        <td style="padding:8px;border-bottom:1px solid #e5e7eb;text-align:right;">${pdfMoney(lineTot)}</td>
+        <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${upcValue ? escapeHtml(String(upcValue)) : '-'}</td>
       </tr>`;
     }).join('');
+    const sub = purchase.totals?.subTotal;
+    const tax = purchase.totals?.tax;
+    const grand = purchase.totals?.grandTotal;
     return `
   <div style="font-family:sans-serif;padding:20px;color:#1f2937;">
   <h1 style="color:#166534;margin-bottom:4px;">Purchase Receipt</h1>
-  <p style="color:#6b7280;margin-bottom:20px;">${escapeHtml(storeName)}</p>
+  <p style="color:#6b7280;margin-bottom:20px;">${escapeHtml(supplierLabel)}</p>
   <table style="width:100%;margin-bottom:16px;">
     <tr><td style="padding:4px 8px 4px 0;color:#6b7280;">Date</td><td>${escapeHtml(date)}</td></tr>
     <tr><td style="padding:4px 8px 4px 0;color:#6b7280;">Time</td><td>${escapeHtml(time)}</td></tr>
@@ -250,17 +272,26 @@ export default function PurchaseHistory() {
   <table style="width:100%;border-collapse:collapse;">
     <thead><tr style="background:#f3f4f6;">
       <th style="text-align:left;padding:8px;">Product</th>
-      <th style="text-align:left;padding:8px;">Qty</th>
+      <th style="text-align:right;padding:8px;">Qty</th>
+      <th style="text-align:right;padding:8px;">Unit price</th>
+      <th style="text-align:right;padding:8px;">Line total</th>
       <th style="text-align:left;padding:8px;">UPC</th>
     </tr></thead>
     <tbody>${items}</tbody>
   </table>
+  <div style="margin-top:20px;padding-top:12px;border-top:2px solid #e5e7eb;max-width:320px;margin-left:auto;">
+    <table style="width:100%;font-size:14px;">
+      <tr><td style="padding:4px 0;color:#6b7280;">Subtotal</td><td style="padding:4px 0;text-align:right;font-weight:600;">${pdfMoney(sub)}</td></tr>
+      <tr><td style="padding:4px 0;color:#6b7280;">Tax</td><td style="padding:4px 0;text-align:right;font-weight:600;">${pdfMoney(tax)}</td></tr>
+      <tr><td style="padding:8px 0 0;font-size:16px;font-weight:800;color:#166534;">Grand total</td><td style="padding:8px 0 0;text-align:right;font-size:16px;font-weight:800;color:#166534;">${pdfMoney(grand)}</td></tr>
+    </table>
+  </div>
   </div>`;
   };
 
-  const getPurchasePdfHtml = (purchase: IPurchase, storeName: string): string => {
+  const getPurchasePdfHtml = (purchase: IPurchase, supplierLabel: string): string => {
     const date = formatDate(purchase.createdAt);
-    const body = getPurchasePdfBodyContent(purchase, storeName);
+    const body = getPurchasePdfBodyContent(purchase, supplierLabel);
     return `
 <!DOCTYPE html>
 <html>
@@ -274,9 +305,9 @@ export default function PurchaseHistory() {
 </html>`;
   };
 
-  const getConsolidatedPdfHtml = (purchases: IPurchase[], storeName: string, title: string): string => {
+  const getConsolidatedPdfHtml = (purchases: IPurchase[], title: string): string => {
     const pageBreaks = purchases.map((p, i) =>
-      getPurchasePdfBodyContent(p, storeName) + (i < purchases.length - 1 ? '<div style="page-break-after: always;"></div>' : '')
+      getPurchasePdfBodyContent(p, getPurchaseSupplierLabel(p)) + (i < purchases.length - 1 ? '<div style="page-break-after: always;"></div>' : '')
     ).join('');
     return `
 <!DOCTYPE html>
@@ -302,9 +333,8 @@ export default function PurchaseHistory() {
   };
 
   const handleDownloadPurchasePdf = useCallback(async (purchase: IPurchase) => {
-    const storeName = (purchase.storeId as any)?.name || store?.name || 'Store';
     try {
-      const html = getPurchasePdfHtml(purchase, storeName);
+      const html = getPurchasePdfHtml(purchase, getPurchaseSupplierLabel(purchase));
       await Print.printAsync({ html });
     } catch (err: any) {
       const msg: string = err?.message || err?.toString() || 'Failed to generate PDF';
@@ -366,21 +396,20 @@ export default function PurchaseHistory() {
     date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 
   const handleDownloadRangePdf = useCallback(async () => {
-    const storeName = store?.name || 'Store';
     if (purchasesByRange.length === 0) {
       feedback.error('No purchases in selected date range');
       return;
     }
     try {
       const title = `Purchases ${formatPickerDate(exportStartDate)} - ${formatPickerDate(exportEndDate)}`;
-      const html = getConsolidatedPdfHtml(purchasesByRange, storeName, title);
+      const html = getConsolidatedPdfHtml(purchasesByRange, title);
       await Print.printAsync({ html });
     } catch (err: any) {
       const msg: string = err?.message || err?.toString() || 'Failed to generate PDF';
       console.error('[PurchaseHistory] Range PDF error:', msg);
       Alert.alert('PDF Error', msg);
     }
-  }, [store?.name, purchasesByRange, exportStartDate, exportEndDate]);
+  }, [purchasesByRange, exportStartDate, exportEndDate, feedback]);
 
   const getStatusForDisplay = (status: PurchaseStatus): 'completed' | 'pending' => {
     return status === PurchaseStatus.FULFILLED ? 'completed' : 'pending';
@@ -946,9 +975,11 @@ export default function PurchaseHistory() {
             ) : (
               filteredPurchases.map((item, index) => {
                 const displayStatus = getStatusForDisplay(item.status);
-                const storeName = (item.storeId as any)?.name || store?.name || 'Store';
+                const supplierLabel = getPurchaseSupplierLabel(item);
                 const itemCount = item.items?.length || 0;
-                const totalAmount = item.totals?.grandTotal || 0;
+                const lineSum = (item.items || []).reduce((s, it: any) => s + (Number(it.totalPrice) || 0), 0);
+                const totalAmount =
+                  item.totals?.grandTotal ?? item.totals?.subTotal ?? lineSum;
 
                 const accentColor = displayStatus === 'completed' ? '#16a34a' : '#F59E0B';
                 const iconBg = displayStatus === 'completed' ? ['#f0fdf4', '#dcfce7'] as const : ['#fffbeb', '#fef3c7'] as const;
@@ -973,7 +1004,7 @@ export default function PurchaseHistory() {
                         </LinearGradient>
                       </View>
                       <View style={styles.purchaseInfo}>
-                        <Text style={styles.warehouseName}>{storeName}</Text>
+                        <Text style={styles.warehouseName}>{supplierLabel}</Text>
                         <View style={styles.dateTimeRow}>
                           <View style={styles.dateTimeItem}>
                             <Ionicons name="calendar-outline" size={11} color="#9CA3AF" />
@@ -1017,12 +1048,19 @@ export default function PurchaseHistory() {
                             <Text style={styles.infoValue}>{itemCount} Items</Text>
                           </View>
                         </View>
+                        <View style={styles.infoItem}>
+                          <Text style={styles.infoLabel}>Total</Text>
+                          <View style={styles.infoBadge}>
+                            <Ionicons name="cash-outline" size={13} color="#166534" />
+                            <Text style={styles.infoValue}>{formatCurrency(totalAmount)}</Text>
+                          </View>
+                        </View>
                       </View>
                     </View>
 
                     {/* Card Footer */}
                     <View style={styles.cardFooter}>
-                      <Text style={styles.viewDetailsText}>View Products</Text>
+                      <Text style={styles.viewDetailsText}>View details</Text>
                       <Ionicons name="chevron-forward" size={14} color="#166534" />
                     </View>
                   </TouchableOpacity>
@@ -1171,7 +1209,7 @@ export default function PurchaseHistory() {
               <View>
                 <Text style={styles.modalTitle}>Purchase Details</Text>
                 <Text style={styles.modalSubtitle}>
-                  {(selectedPurchase?.storeId as any)?.name || store?.name || 'Store'}
+                  {selectedPurchase ? getPurchaseSupplierLabel(selectedPurchase) : store?.name || 'Store'}
                 </Text>
               </View>
               <View style={styles.modalHeaderActions}>
@@ -1211,15 +1249,19 @@ export default function PurchaseHistory() {
                       <Text style={styles.modalInfoValue}>{formatTime(selectedPurchase.createdAt)}</Text>
                     </View>
                   </View>
-                  {/* <View style={styles.modalInfoCard}>
+                  <View style={styles.modalInfoCard}>
                     <Ionicons name="cash" size={20} color="#10B981" />
                     <View>
-                      <Text style={styles.modalInfoLabel}>Total</Text>
+                      <Text style={styles.modalInfoLabel}>Grand total</Text>
                       <Text style={[styles.modalInfoValue, { color: '#10B981', fontWeight: 'bold' }]}>
-                        {formatCurrency(selectedPurchase.totals?.grandTotal)}
+                        {formatCurrency(
+                          selectedPurchase.totals?.grandTotal ??
+                            selectedPurchase.totals?.subTotal ??
+                            (selectedPurchase.items || []).reduce((s, it: any) => s + (Number(it.totalPrice) || 0), 0)
+                        )}
                       </Text>
                     </View>
-                  </View> */}
+                  </View>
                 </View>
 
                 {/* Status and Payment Info */}
@@ -1289,41 +1331,40 @@ export default function PurchaseHistory() {
                         <Text style={styles.productSku}>UPC: {upcValue}</Text>
                       )}
                       </View>
-                      {/* <View style={styles.productPriceContainer}>
+                      <View style={styles.productPriceContainer}>
                         <Text style={styles.productPrice}>{formatCurrency(item.totalPrice)}</Text>
                         <Text style={styles.productUnitPrice}>
-                          @{formatCurrency(item.unitPrice)} each
+                          {formatCurrency(item.unitPrice)} each
                         </Text>
-                      </View> */}
+                      </View>
                     </View>
                   );})}
                 </ScrollView>
 
                 {/* Totals Summary */}
                 {selectedPurchase.totals && (
-                  // <View style={styles.totalsSection}>
-                  //   <View style={styles.totalRow}>
-                  //     <Text style={styles.totalLabel}>Subtotal:</Text>
-                  //     <Text style={styles.totalValue}>
-                  //       {formatCurrency(selectedPurchase.totals.subTotal)}
-                  //     </Text>
-                  //   </View>
-                  //   {selectedPurchase.totals.tax != null && selectedPurchase.totals.tax > 0 && (
-                  //     <View style={styles.totalRow}>
-                  //       <Text style={styles.totalLabel}>Tax:</Text>
-                  //       <Text style={styles.totalValue}>
-                  //         {formatCurrency(selectedPurchase.totals.tax)}
-                  //       </Text>
-                  //     </View>
-                  //   )}
-                  //   <View style={[styles.totalRow, styles.grandTotalRow]}>
-                  //     <Text style={styles.grandTotalLabel}>Grand Total:</Text>
-                  //     <Text style={styles.grandTotalValue}>
-                  //       {formatCurrency(selectedPurchase.totals.grandTotal)}
-                  //     </Text>
-                  //   </View>
-                  // </View>
-                  <></>
+                  <View style={styles.totalsSection}>
+                    <View style={styles.totalRow}>
+                      <Text style={styles.totalLabel}>Subtotal</Text>
+                      <Text style={styles.totalValue}>
+                        {formatCurrency(selectedPurchase.totals.subTotal)}
+                      </Text>
+                    </View>
+                    {selectedPurchase.totals.tax != null && selectedPurchase.totals.tax > 0 && (
+                      <View style={styles.totalRow}>
+                        <Text style={styles.totalLabel}>Tax</Text>
+                        <Text style={styles.totalValue}>
+                          {formatCurrency(selectedPurchase.totals.tax)}
+                        </Text>
+                      </View>
+                    )}
+                    <View style={[styles.totalRow, styles.grandTotalRow]}>
+                      <Text style={styles.grandTotalLabel}>Grand total</Text>
+                      <Text style={styles.grandTotalValue}>
+                        {formatCurrency(selectedPurchase.totals.grandTotal)}
+                      </Text>
+                    </View>
+                  </View>
                 )}
               </>
             )}
@@ -2139,7 +2180,7 @@ const styles = StyleSheet.create({
   },
   productItem: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     backgroundColor: '#F8FAFC',
     padding: 12,
     borderRadius: 12,

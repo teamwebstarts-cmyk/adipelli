@@ -27,6 +27,7 @@ import LocationSelectScreen from "./screens/Location/LocationSelectScreen";
 import MapLocationScreen from "./screens/Location/MapLocationScreen";
 import NavigationScreen from "./screens/Location/NavigationScreen";
 import RewardsScreen from "./screens/Rewards";
+import DigitalReceiptsScreen from "./screens/DigitalReceipts";
 import ProfileScreen from "./screens/Profile";
 import NotificationScreen from "./screens/Notifications";
 import HelpCenterScreen from "./screens/HelpCenter";
@@ -167,7 +168,7 @@ export default function App() {
     };
   }, []);
 
-  // Push notification listeners for rewards/coupon (navigate when user taps)
+  // Push notification listeners (navigate when user taps; coupon → rewards deep link disabled during Rewards rework)
   useEffect(() => {
     let cleanup: (() => void) | undefined;
     try {
@@ -177,7 +178,8 @@ export default function App() {
           try {
             const data = response.notification.request.content.data as Record<string, string> | undefined;
             if (!data || !navigationRef.current?.isReady()) return;
-            const screen = data.screen ?? (data.type === 'coupon_revealed' || data.type === 'coupon_redeemed' ? 'rewards' : null);
+            // const screen = data.screen ?? (data.type === 'coupon_revealed' || data.type === 'coupon_redeemed' ? 'rewards' : null);
+            const screen = data.screen ?? null;
             if (typeof screen === 'string') {
               navigationRef.current.navigate(screen as string, data.params ?? undefined);
             }
@@ -288,6 +290,7 @@ export default function App() {
 
         <Stack.Screen name="Rewards" component={RewardsScreen} />
         <Stack.Screen name="rewards" component={RewardsScreen} />
+        <Stack.Screen name="digital-receipts" component={DigitalReceiptsScreen} />
         <Stack.Screen name="profile" component={ProfileScreen} />
         <Stack.Screen name="alerts" component={NotificationScreen} />
         <Stack.Screen name="HelpCenter" component={HelpCenterScreen} />

@@ -24,7 +24,7 @@ import {
   Info,
   CheckCircle,
 } from 'lucide-react-native';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useFocusEffect } from '@react-navigation/native';
 import { Header } from '../../components/Header';
 import { session } from '../../services/sessionManager';
 import { notificationService } from '../../services';
@@ -65,30 +65,12 @@ function formatTimeAgo(date: Date | string | undefined): string {
   return `${Math.floor(diffInSeconds / 604800)} wk ago`;
 }
 
-function getNotificationStyle(notification: INotification): { icon: string; color: string; bgColor: string } {
-  const title = (notification.title ?? '').toLowerCase();
-  const body = (notification.body ?? '').toLowerCase();
-  const dataType = (notification.data as any)?.type ?? '';
-
-  // Rewards: coupon revealed (customer scratched a coupon)
-  if (title.includes('coupon revealed') || title.includes('revealed') || body.includes('revealed') || dataType === 'coupon_revealed') {
-    return { icon: 'package', color: '#166534', bgColor: '#dcfce7' };
-  }
-  // Rewards: coupon redeemed
-  if (title.includes('coupon redeemed') || title.includes('redeemed') || body.includes('redeemed') || dataType === 'coupon_redeemed') {
-    return { icon: 'trending', color: '#10B981', bgColor: '#D1FAE5' };
-  }
-  // New coupon / offers
-  if (title.includes('new coupon') || title.includes('offer') || title.includes('promotion') || title.includes('sale') || body.includes('off') || dataType === 'new_coupon') {
-    return { icon: 'trending', color: '#10B981', bgColor: '#D1FAE5' };
-  }
+function getNotificationStyle(_notification: INotification): { icon: string; color: string; bgColor: string } {
+  // Coupon / rewards-specific icons (coupon_revealed, coupon_redeemed, new_coupon) disabled during Find Rewards rework
   return { icon: 'bell', color: '#166534', bgColor: '#dcfce7' };
 }
 
-const REWARD_DATA_TYPES = ['coupon_revealed', 'coupon_redeemed', 'new_coupon'];
-
 const NotificationsScreen = () => {
-  const navigation = useNavigation<any>();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -165,17 +147,6 @@ const NotificationsScreen = () => {
     } catch (_) {}
   }, []);
 
-  const isRewardNotification = (item: NotificationItem) => {
-    const dataType = (item.notification.data as any)?.type;
-    return dataType && REWARD_DATA_TYPES.includes(dataType);
-  };
-
-  const openRewardsIfRelevant = (item: NotificationItem) => {
-    if (isRewardNotification(item)) {
-      navigation.navigate('rewards');
-    }
-  };
-
   const NotificationCard = ({ item, index }: { item: NotificationItem; index: number }) => {
     const [scaleAnim] = useState(new Animated.Value(0));
     const IconComponent = ICON_MAP[item.icon] ?? Bell;
@@ -243,17 +214,7 @@ const NotificationsScreen = () => {
           { transform: [{ scale: scaleAnim }], opacity: scaleAnim }
         ]}
       >
-        {isRewardNotification(item) ? (
-          <TouchableOpacity 
-            style={styles.cardTouchable} 
-            onPress={() => openRewardsIfRelevant(item)} 
-            activeOpacity={0.85}
-          >
-            {cardContent}
-          </TouchableOpacity>
-        ) : (
-          cardContent
-        )}
+        {cardContent}
       </Animated.View>
     );
   };

@@ -30,9 +30,11 @@ const TotalsSchema = new Schema({
 const PurchaseSchema: Schema<_Purchase> = new Schema<_Purchase>(
   {
     _id: { type: Schema.Types.ObjectId, auto: true },
+    customerId: { type: Schema.Types.ObjectId, ref: "User", index: true, sparse: true },
     ownerId: { type: Schema.Types.ObjectId, ref: "User", index: true },
     storeId: { type: Schema.Types.ObjectId, ref: "Store", index: true },
     warehouseId: { type: Schema.Types.ObjectId, ref: "Warehouse", index: true },
+    receiptWarehouseName: { type: String },
     createdAt: { type: Date, default: Date.now },
     items: { type: [PurchaseItemSchema], default: [] },
     totals: { type: TotalsSchema },

@@ -1,6 +1,6 @@
 import { apiWithAuth } from './utils';
 import { memoizeFind, memoizeGet } from './cache';
-import {IInventory, InventoryStatus} from "@adipeli/shared-types/src/inventory"
+import { IInventory, InventoryStatus, IInventoryMarginSummary } from "@adipeli/shared-types/src/inventory"
 
 export class Inventory {
   private readonly mfind!: ReturnType<typeof memoizeFind<IInventory[]>>;
@@ -18,6 +18,11 @@ export class Inventory {
 
   // Get inventory by storeId (convenience method). Optional params: search, limit, skip (for batch loading).
   // Uses longer timeout (60s) for large inventories with many product images.
+  /** Server-side margin and inventory valuation (store staff only). */
+  async getMarginSummaryByStore(storeId: string): Promise<IInventoryMarginSummary> {
+    return await apiWithAuth.get(`${this.mountPath}/store/${storeId}/margin-summary`) as IInventoryMarginSummary;
+  }
+
   async getByStore(storeId: string, params?: { search?: string; limit?: number; skip?: number }): Promise<(IInventory & { totalProducts?: number }) | undefined> {
     try {
       return await apiWithAuth.get(`${this.mountPath}/store/${storeId}`, {

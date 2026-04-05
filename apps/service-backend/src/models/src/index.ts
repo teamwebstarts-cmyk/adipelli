@@ -24,6 +24,7 @@ import { inventoryHistory } from "./inventoryHistory";
 import { issue } from "./issue";
 import { company } from "./company";
 import { storeProductConfig } from "./storeProductConfig";
+import { task } from "./task";
 
 export class Models {
   readonly organization;
@@ -51,6 +52,7 @@ export class Models {
   readonly issue;
   readonly company;
   readonly storeProductConfig;
+  readonly task;
 
   constructor(readonly connection: Connection) {
     this.organization = organization(this.connection);
@@ -78,6 +80,7 @@ export class Models {
     this.issue = issue(this.connection);
     this.company = company(this.connection);
     this.storeProductConfig = storeProductConfig(this.connection);
+    this.task = task(this.connection);
   }
 }
 

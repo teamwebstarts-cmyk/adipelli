@@ -51,42 +51,14 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
     updateUser();
   }, []);
 
-  // Load rewards count
+  // Rewards tab badge (was: couponService.getAvailable) — disabled during Rewards & Offers rework
   const loadRewardsCount = useCallback(async () => {
     if (isLoadingRewardsCountRef.current) {
       return;
     }
-
-    const user = userRef.current;
-    if (!user || user.role !== 'customer') {
-      if (lastRewardsCountRef.current !== 0) {
-        lastRewardsCountRef.current = 0;
-        setRewardsBadgeCount(0);
-      }
-      return;
-    }
-
-    try {
-      isLoadingRewardsCountRef.current = true;
-      const { couponService } = await import('../../services/coupon');
-      const available = await couponService.getAvailable();
-      const count = Array.isArray(available) ? available.length : 0;
-
-      if (lastRewardsCountRef.current !== count) {
-        lastRewardsCountRef.current = count;
-        setRewardsBadgeCount(count);
-      }
-    } catch (error: any) {
-      // Silently handle errors (403 for non-customers, network errors, etc.)
-      if (error?.response?.status !== 403) {
-        console.warn("Failed to fetch rewards count", error?.message);
-      }
-      if (lastRewardsCountRef.current !== 0) {
-        lastRewardsCountRef.current = 0;
-        setRewardsBadgeCount(0);
-      }
-    } finally {
-      isLoadingRewardsCountRef.current = false;
+    if (lastRewardsCountRef.current !== 0) {
+      lastRewardsCountRef.current = 0;
+      setRewardsBadgeCount(0);
     }
   }, []);
 
@@ -120,20 +92,21 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
     return () => sub.remove();
   }, [loadUnreadNotificationCount]);
 
-  // Listen for navigation state changes to refresh counts
+  // Refresh counts when tab / nested navigation state changes (tab bar `navigation` has no typed `state` event)
   useEffect(() => {
-    const unsubscribe = navigation.addListener('state', () => {
-      // Refresh counts when navigation state changes
-      loadUnreadNotificationCount();
+    loadUnreadNotificationCount();
+    if (loadRewardsCountTimeoutRef.current) {
+      clearTimeout(loadRewardsCountTimeoutRef.current);
+    }
+    loadRewardsCountTimeoutRef.current = setTimeout(() => {
+      loadRewardsCount();
+    }, 300);
+    return () => {
       if (loadRewardsCountTimeoutRef.current) {
         clearTimeout(loadRewardsCountTimeoutRef.current);
       }
-      loadRewardsCountTimeoutRef.current = setTimeout(() => {
-        loadRewardsCount();
-      }, 300);
-    });
-    return unsubscribe;
-  }, [navigation, loadUnreadNotificationCount, loadRewardsCount]);
+    };
+  }, [state, loadUnreadNotificationCount, loadRewardsCount]);
 
   // Listen for custom events from notification and rewards screens
   useEffect(() => {
@@ -141,18 +114,18 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
       loadUnreadNotificationCount();
     });
     
-    const rewardsListener = DeviceEventEmitter.addListener('rewards_updated', () => {
-      if (loadRewardsCountTimeoutRef.current) {
-        clearTimeout(loadRewardsCountTimeoutRef.current);
-      }
-      loadRewardsCountTimeoutRef.current = setTimeout(() => {
-        loadRewardsCount();
-      }, 200);
-    });
+    // const rewardsListener = DeviceEventEmitter.addListener('rewards_updated', () => {
+    //   if (loadRewardsCountTimeoutRef.current) {
+    //     clearTimeout(loadRewardsCountTimeoutRef.current);
+    //   }
+    //   loadRewardsCountTimeoutRef.current = setTimeout(() => {
+    //     loadRewardsCount();
+    //   }, 200);
+    // });
 
     return () => {
       notificationListener.remove();
-      rewardsListener.remove();
+      // rewardsListener.remove();
     };
   }, [loadUnreadNotificationCount, loadRewardsCount]);
 

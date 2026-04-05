@@ -17,6 +17,8 @@ import { LocationService } from "./location"; // <-- newly added
 import { FavoriteService } from "./favorite"; // <-- newly added
 import { Review } from "./review"; // <-- newly added
 import { StoreProductConfigService } from "./storeProductConfig";
+import { taskCustomerService } from "./task";
+import { purchaseRewardsService } from "./purchaseRewards";
 
 export * from "./utils";
 export { session } from "./sessionManager";
@@ -57,3 +59,5 @@ export const reviewService = new Review(reviewMountPath); // <-- newly added
 export const notificationService = new Notification(notificationMountPath);
 export const adCampaignService = new AdCampaign(adCampaignMountPath);
 export const storeProductConfigService = new StoreProductConfigService(storeProductConfigMountPath);
+export { taskCustomerService, purchaseRewardsService };
+export type { RewardsWallet } from "./task";

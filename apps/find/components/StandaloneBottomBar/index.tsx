@@ -35,41 +35,17 @@ const StandaloneBottomBar = () => {
     }, {} as { [key: string]: Animated.Value })
   ).current;
 
-  // Load rewards count
+  // Rewards tab badge (was: count from couponService.getAvailable) — disabled during Rewards & Offers rework
   const loadRewardsCount = useCallback(async () => {
     if (isLoadingRewardsCountRef.current) {
       return;
     }
-
-    const user = userRef.current;
-    if (!user || user.role !== 'customer') {
-      if (lastRewardsCountRef.current !== 0) {
-        lastRewardsCountRef.current = 0;
-        setRewardsBadgeCount(0);
-      }
-      return;
-    }
-
-    try {
-      isLoadingRewardsCountRef.current = true;
-      const { couponService } = await import('../../services/coupon');
-      const available = await couponService.getAvailable();
-      const count = Array.isArray(available) ? available.length : 0;
-
-      if (lastRewardsCountRef.current !== count) {
-        lastRewardsCountRef.current = count;
-        setRewardsBadgeCount(count);
-      }
-    } catch (error: any) {
-      if (error?.response?.status !== 403) {
-        console.warn("Failed to fetch rewards count", error?.message);
-      }
-      if (lastRewardsCountRef.current !== 0) {
-        lastRewardsCountRef.current = 0;
-        setRewardsBadgeCount(0);
-      }
-    } finally {
-      isLoadingRewardsCountRef.current = false;
+    // if (!user || user.role !== 'customer') { ... }
+    // const { couponService } = await import('../../services/coupon');
+    // const available = await couponService.getAvailable();
+    if (lastRewardsCountRef.current !== 0) {
+      lastRewardsCountRef.current = 0;
+      setRewardsBadgeCount(0);
     }
   }, []);
 
@@ -109,18 +85,18 @@ const StandaloneBottomBar = () => {
       loadUnreadNotificationCount();
     });
     
-    const rewardsListener = DeviceEventEmitter.addListener('rewards_updated', () => {
-      if (loadRewardsCountTimeoutRef.current) {
-        clearTimeout(loadRewardsCountTimeoutRef.current);
-      }
-      loadRewardsCountTimeoutRef.current = setTimeout(() => {
-        loadRewardsCount();
-      }, 200);
-    });
+    // const rewardsListener = DeviceEventEmitter.addListener('rewards_updated', () => {
+    //   if (loadRewardsCountTimeoutRef.current) {
+    //     clearTimeout(loadRewardsCountTimeoutRef.current);
+    //   }
+    //   loadRewardsCountTimeoutRef.current = setTimeout(() => {
+    //     loadRewardsCount();
+    //   }, 200);
+    // });
 
     return () => {
       notificationListener.remove();
-      rewardsListener.remove();
+      // rewardsListener.remove();
     };
   }, [loadUnreadNotificationCount, loadRewardsCount]);
 

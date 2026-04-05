@@ -32,9 +32,13 @@ export interface IPurchaseItem<_Id = string> {
 
 export interface IPurchase<_Id = string> {
   _id: _Id;
+  /** Set when a customer submits a receipt from the Find app (rewards flow). */
+  customerId?: _Id;
   ownerId?: _Id;
   storeId?: _Id;
   warehouseId?: _Id;
+  /** Supplier / warehouse name from a receipt (shown when set, even if warehouseId is not matched). */
+  receiptWarehouseName?: string;
   createdAt?: Date;
   items?: IPurchaseItem<_Id>[];
   totals?: {

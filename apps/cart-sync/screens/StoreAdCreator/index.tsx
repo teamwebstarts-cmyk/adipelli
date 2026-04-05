@@ -59,7 +59,6 @@ export default function StoreAdCreatorScreen() {
   const [generatedUrls, setGeneratedUrls] = useState<string[]>([]);
   const [selectedGeneratedUrl, setSelectedGeneratedUrl] = useState<string | null>(null);
   const [sampleCount, setSampleCount] = useState(3);
-  const [aspectRatio, setAspectRatio] = useState("3:4");
 
   const [adTitle, setAdTitle] = useState("");
   const [adDescription, setAdDescription] = useState("");
@@ -160,7 +159,6 @@ export default function StoreAdCreatorScreen() {
       const res = await adCampaignService.generateImages({
         prompt: prompt.trim(),
         sampleCount,
-        aspectRatio,
       });
       const urls = (res?.images || []).filter(Boolean);
       if (!urls.length) throw new Error("No images generated");
@@ -431,19 +429,9 @@ export default function StoreAdCreatorScreen() {
                     </TouchableOpacity>
                   ))}
                 </View>
-                <Text style={styles.cardTitleSmall}>Aspect ratio</Text>
-                <View style={styles.chipRow}>
-                  {(["1:1", "3:4", "4:3", "9:16", "16:9"] as const).map((r) => (
-                    <TouchableOpacity
-                      key={r}
-                      style={[styles.chip, aspectRatio === r && styles.chipActive]}
-                      onPress={() => setAspectRatio(r)}
-                      disabled={isBusy}
-                    >
-                      <Text style={[styles.chipText, aspectRatio === r && styles.chipTextActive]}>{r}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
+                <Text style={styles.cardHintSmall}>
+                  Images are generated to match the same wide banner shape as on the Find app dashboard.
+                </Text>
                 <TouchableOpacity style={styles.primaryBtn} onPress={runGenerate} disabled={isBusy}>
                   {isBusy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryBtnText}>Generate options</Text>}
                 </TouchableOpacity>
@@ -587,6 +575,7 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: 16, fontWeight: "800", color: "#0F172A", marginBottom: 6 },
   cardTitleSmall: { fontSize: 13, fontWeight: "700", color: "#334155", marginTop: 12, marginBottom: 8 },
   cardHint: { fontSize: 13, color: "#64748B", marginBottom: 12, lineHeight: 18 },
+  cardHintSmall: { fontSize: 12, color: "#64748B", marginBottom: 12, lineHeight: 17 },
   primaryBtn: {
     backgroundColor: "#166534",
     paddingVertical: 14,
@@ -648,7 +637,7 @@ const styles = StyleSheet.create({
   genCellInnerSelected: {
     borderColor: "#166534",
   },
-  genImage: { width: "100%", aspectRatio: 1, backgroundColor: "#E2E8F0" },
+  genImage: { width: "100%", aspectRatio: 16 / 9, backgroundColor: "#E2E8F0" },
   selectedBadge: {
     position: "absolute",
     bottom: 10,

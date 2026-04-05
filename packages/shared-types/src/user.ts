@@ -59,6 +59,35 @@ export interface IUser<_Id = string> {
   createdBy?: _Id;
   /** Temporary plain password (only for admin-created users, shown once) */
   tempPassword?: string;
+  /** Customer rewards cashback balance per tier (updated from receipt scan, etc.) */
+  rewardsCashbackByTier?: {
+    bronze?: number;
+    silver?: number;
+    gold?: number;
+  };
+  /**
+   * Bronze tier only: daily counters for “batch” cashback (0.8% once/day when 10 receipts or $200 spend hit).
+   * UTC calendar day (dayKey).
+   */
+  rewardsBronzeDailyProgress?: {
+    dayKey: string;
+    receiptCount: number;
+    totalSpending: number;
+    /** After true, no more bronze cashback until next day */
+    bronzePayoutIssued: boolean;
+  };
+  rewardsSilverDailyProgress?: {
+    dayKey: string;
+    receiptCount: number;
+    totalSpending: number;
+    payoutIssued: boolean;
+  };
+  rewardsGoldDailyProgress?: {
+    dayKey: string;
+    receiptCount: number;
+    totalSpending: number;
+    payoutIssued: boolean;
+  };
 }
 
 export interface IRecentLocation {

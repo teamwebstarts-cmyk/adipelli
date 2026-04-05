@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef, memo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   View,
   Text,
@@ -56,6 +57,7 @@ import { IAdCampaign } from '@adipeli/shared-types/src/adCampaign';
 import { useAuth } from '../../hooks/useAuth';
 import { prefetchCache } from '../../utils/prefetchCache';
 import { useDashboardQuery } from '../../hooks/useDashboardQuery';
+import { useInventoryMarginQuery, inventoryMarginQueryKeys } from '../../hooks/useInventoryMarginQuery';
 import { useFeedback, handleApiError, FeedbackProvider } from '../../components/FeedbackSystem';
 import { useSession } from '../../contexts/SessionContext';
 import { Skeleton, SkeletonCard } from '../../components/SkeletonLoader';
@@ -738,15 +740,20 @@ const DashboardProductCard = memo(({
   );
 });
 
+const formatUsd = (n: number) =>
+  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+
 export default function SellerDashboard() {
   const feedback = useFeedback();
   const navigation = useNavigation<NavProp>();
+  const queryClient = useQueryClient();
   const { user, store: authStore, isLoading: authLoading } = useAuth();
   const { isLoggedIn } = useSession();
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const dashboardQuery = useDashboardQuery(authStore?._id, user?._id);
+  const marginQuery = useInventoryMarginQuery(authStore?._id, user?._id);
   const hasCachedData = Boolean(dashboardQuery.data);
 
   const navigationRef = useRef(navigation);
@@ -799,6 +806,7 @@ export default function SellerDashboard() {
   const [isAddingProduct, setIsAddingProduct] = useState(false);
   const [adBanners, setAdBanners] = useState<BannerItem[]>([]);
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
+  const [marginModalVisible, setMarginModalVisible] = useState(false);
 
   // Treat prefetch cache or local state as "has data" so focus from Inventory shows content instantly
   const hasAnyData = hasCachedData || inventoryItems.length > 0 || carts.length > 0;
@@ -1054,15 +1062,19 @@ export default function SellerDashboard() {
 
       // Single background refetch only (avoid duplicate fetch - fetchDashboardData was redundant)
       dashboardQueryRef.current?.refetch();
-    }, [authStore?._id, store?._id, user?._id, authLoading])
+      marginQuery.refetch().catch(() => {});
+    }, [authStore?._id, store?._id, user?._id, authLoading, marginQuery.refetch])
   );
 
   const onRefresh = useCallback(() => {
     setIsRefreshing(true);
-    dashboardQuery.refetch().finally(() => {
+    Promise.all([
+      dashboardQuery.refetch(),
+      marginQuery.refetch().catch(() => undefined),
+    ]).finally(() => {
       if (isMountedRef.current) setIsRefreshing(false);
     });
-  }, [dashboardQuery]);
+  }, [dashboardQuery, marginQuery.refetch]);
 
   // Calculate inventory stats from real data
   const calculateStats = useCallback(() => {
@@ -1075,29 +1087,21 @@ export default function SellerDashboard() {
         outOfStock: 0,
         lowStock: 0,
         inStock: 0,
-        categories: 0,
         totalCarts: carts.length || 0,
       };
     }
 
-    // Count products by status from the products array
     const products = inventory.products;
     const totalProducts = products.length;
-    
+
     let outOfStock = 0;
     let lowStock = 0;
     let inStock = 0;
-    
-    // Get unique categories from populated product data
-    // Count both from category field and tags (since some categories like Electronics/Fashion/Sports are stored in tags)
-    const categories = new Set<string>();
-    
+
     products.forEach((invProduct: any) => {
-      // Check status from inventory product (handle both enum and string values)
       const status = invProduct.status || InventoryStatus.IN_STOCK;
       const statusStr = typeof status === 'string' ? status : status.toString();
-      
-      // Count by status (case-insensitive comparison)
+
       if (statusStr === InventoryStatus.OUT_OF_STOCK || statusStr.toLowerCase() === 'out_of_stock') {
         outOfStock++;
       } else if (statusStr === InventoryStatus.LOW_STOCK || statusStr.toLowerCase() === 'low_stock') {
@@ -1105,51 +1109,8 @@ export default function SellerDashboard() {
       } else if (statusStr === InventoryStatus.IN_STOCK || statusStr.toLowerCase() === 'in_stock') {
         inStock++;
       } else {
-        // Default to in_stock if status is unknown
         inStock++;
       }
-      
-      // Get category from populated product data
-      const product = invProduct.productId;
-      if (product) {
-        // Handle both populated object and ObjectId string
-        if (typeof product === 'object' && product !== null) {
-          // Product is populated - get category from category field
-          const categoryValue = product.category ? String(product.category) : null;
-          
-          // If category is "Others", use tags to identify the actual category
-          // (Electronics, Fashion, Sports are stored in tags when category is "Others")
-          if (categoryValue === 'Others' && product.tags && Array.isArray(product.tags) && product.tags.length > 0) {
-            // Use tags to identify the actual category name
-            product.tags.forEach((tag: string) => {
-              if (tag && typeof tag === 'string' && tag.trim()) {
-                // Capitalize first letter to match category names (electronics -> Electronics)
-                const capitalizedTag = tag.charAt(0).toUpperCase() + tag.slice(1).toLowerCase();
-                categories.add(capitalizedTag);
-              }
-            });
-          } else if (categoryValue && categoryValue !== 'Others') {
-            // Use the actual category value if it's not "Others"
-            categories.add(categoryValue);
-          } else if (categoryValue === 'Others' && (!product.tags || product.tags.length === 0)) {
-            // If category is "Others" but no tags, count it as "Others"
-            categories.add('Others');
-          }
-        } else if (typeof product === 'string') {
-          // Product is just an ID - we can't get category without fetching
-          // This shouldn't happen if backend populates correctly, but handle it
-          console.warn('[Dashboard] Product not populated:', product);
-        }
-      }
-    });
-
-    console.log('[Dashboard] Stats calculated:', {
-      totalProducts,
-      outOfStock,
-      lowStock,
-      inStock,
-      categories: categories.size,
-      totalCarts: carts.length,
     });
 
     return {
@@ -1157,7 +1118,6 @@ export default function SellerDashboard() {
       outOfStock,
       lowStock,
       inStock,
-      categories: categories.size || 0,
       totalCarts: carts.length || 0,
     };
   }, [inventoryItems, carts]);
@@ -1287,6 +1247,7 @@ export default function SellerDashboard() {
           });
 
       apiCall.then(async () => {
+        queryClient.invalidateQueries({ queryKey: inventoryMarginQueryKeys.summary(authStore._id) });
         // Sync with server after success (silent refresh)
         const inventory = await inventoryService.getByStore(authStore._id);
         if (inventory) {
@@ -1458,55 +1419,66 @@ export default function SellerDashboard() {
     }
   }, [navigation]);
   
-  // Dynamic inventory stats from real data - all 4 cards are now fully dynamic
+  const marginSummary = marginQuery.data;
+  const marginCardValue =
+    marginQuery.isError
+      ? '—'
+      : marginQuery.isLoading && !marginSummary
+        ? '…'
+        : `${(marginSummary?.averageMarginPercent ?? 0).toFixed(1)}%`;
+  const marginCardTrend =
+    marginQuery.isError
+      ? 'Tap to retry'
+      : marginSummary
+        ? `${formatUsd(marginSummary.potentialGrossProfit)} potential profit`
+        : 'Tap for details';
+
+  // Dynamic inventory stats from real data - first 3 from local inventory; margin from server summary
   const inventoryStats = [
-    { 
-      label: 'Total Products', 
-      value: stats.totalProducts.toString(), 
-      trend: stats.totalProducts > 0 
-        ? (stats.inStock > 0 ? `${stats.inStock} In Stock` : `${stats.totalProducts} Total`)
-        : 'No Products',
-      icon: 'package', 
+    {
+      label: 'Total Products',
+      value: stats.totalProducts.toString(),
+      trend:
+        stats.totalProducts > 0
+          ? stats.inStock > 0
+            ? `${stats.inStock} In Stock`
+            : `${stats.totalProducts} Total`
+          : 'No Products',
+      icon: 'package',
       color: '#15803d',
       lightBg: '#dcfce7',
       badgeColor: '#DCFCE7',
       badgeTextColor: '#16A34A',
     },
-    { 
-      label: 'Out of Stock', 
-      value: stats.outOfStock.toString(), 
-      trend: stats.outOfStock > 0 
-        ? `${stats.outOfStock} Critical` 
-        : 'All Stocked',
-      icon: 'alert-triangle', 
+    {
+      label: 'Out of Stock',
+      value: stats.outOfStock.toString(),
+      trend: stats.outOfStock > 0 ? `${stats.outOfStock} Critical` : 'All Stocked',
+      icon: 'alert-triangle',
       color: stats.outOfStock > 0 ? '#EF4444' : '#10B981',
       lightBg: stats.outOfStock > 0 ? '#FEE2E2' : '#D1FAE5',
       badgeColor: '#DCFCE7',
       badgeTextColor: '#16A34A',
     },
-    { 
-      label: 'Low Stock', 
-      value: stats.lowStock.toString(), 
-      trend: stats.lowStock > 0 
-        ? `${stats.lowStock} Need Restock` 
-        : 'Healthy',
-      icon: 'trending-down', 
+    {
+      label: 'Low Stock',
+      value: stats.lowStock.toString(),
+      trend: stats.lowStock > 0 ? `${stats.lowStock} Need Restock` : 'Healthy',
+      icon: 'trending-down',
       color: stats.lowStock > 0 ? '#F59E0B' : '#10B981',
       lightBg: stats.lowStock > 0 ? '#FEF3C7' : '#D1FAE5',
       badgeColor: '#DCFCE7',
       badgeTextColor: '#16A34A',
     },
-    { 
-      label: 'Categories', 
-      value: stats.categories.toString(), 
-      trend: stats.categories > 0 
-        ? `${stats.categories} Active` 
-        : 'No Categories',
-      icon: 'tag', 
-      color: stats.categories > 0 ? '#EC4899' : '#9CA3AF',
-      lightBg: stats.categories > 0 ? '#FCE7F3' : '#F3F4F6',
-      badgeColor: stats.categories > 0 ? '#FCE7F3' : '#DCFCE7',
-      badgeTextColor: stats.categories > 0 ? '#DB2777' : '#16A34A',
+    {
+      label: 'Margin',
+      value: marginCardValue,
+      trend: marginCardTrend,
+      icon: 'pie-chart',
+      color: marginQuery.isError ? '#9CA3AF' : '#0D9488',
+      lightBg: marginQuery.isError ? '#F3F4F6' : '#CCFBF1',
+      badgeColor: '#DCFCE7',
+      badgeTextColor: '#16A34A',
     },
   ];
 
@@ -2041,6 +2013,11 @@ export default function SellerDashboard() {
             ) : (
               inventoryStats.map((stat, index) => {
                 const handleCardPress = () => {
+                  if (index === 3) {
+                    setMarginModalVisible(true);
+                    marginQuery.refetch().catch(() => {});
+                    return;
+                  }
                   const statusFilter = index === 1 ? 'Out of Stock' : index === 2 ? 'Low Stock' : undefined;
                   (navigation as any).navigate('AppTabs', {
                     screen: 'inventory',
@@ -2070,6 +2047,9 @@ export default function SellerDashboard() {
                       <View style={styles.ultraCompactStatInfo}>
                         <Text style={styles.ultraCompactStatNumber}>{stat.value}</Text>
                         <Text style={styles.ultraCompactStatLabel} numberOfLines={1}>{stat.label}</Text>
+                        {index === 3 ? (
+                          <Text style={styles.ultraCompactStatTrend} numberOfLines={1}>{stat.trend}</Text>
+                        ) : null}
                       </View>
                     </View>
                   </TouchableOpacity>
@@ -2259,6 +2239,118 @@ export default function SellerDashboard() {
           isAddingProduct={isAddingProduct}
           onViewDetails={handleViewProductDetails}
         />
+      </Modal>
+
+      <Modal
+        visible={marginModalVisible}
+        animationType="slide"
+        transparent={false}
+        onRequestClose={() => setMarginModalVisible(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: '#F8FAFC' }}>
+          <StatusBar barStyle="light-content" backgroundColor="#0F766E" />
+          <LinearGradient
+            colors={['#0D9488', '#0F766E']}
+            style={{
+              paddingTop: isShortScreen ? 44 : 52,
+              paddingBottom: 20,
+              paddingHorizontal: isSmallScreen ? 14 : 18,
+              borderBottomLeftRadius: 28,
+              borderBottomRightRadius: 28,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <TouchableOpacity
+                onPress={() => setMarginModalVisible(false)}
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 14,
+                  backgroundColor: 'rgba(255,255,255,0.2)',
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                }}
+                activeOpacity={0.8}
+              >
+                <ArrowLeft size={20} color="#FFFFFF" strokeWidth={2.5} />
+              </TouchableOpacity>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: isSmallScreen ? 20 : 22, fontWeight: '800', color: '#FFFFFF' }}>
+                  Margin calculation
+                </Text>
+                <Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.9)', marginTop: 4, fontWeight: '500' }}>
+                  From your inventory (server totals)
+                </Text>
+              </View>
+            </View>
+          </LinearGradient>
+
+          <ScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={{ padding: isSmallScreen ? 16 : 20, paddingBottom: 40 }}
+            showsVerticalScrollIndicator={false}
+          >
+            {marginQuery.isLoading && !marginSummary ? (
+              <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+                <ActivityIndicator size="large" color="#0D9488" />
+              </View>
+            ) : marginQuery.isError ? (
+              <View style={{ paddingVertical: 24 }}>
+                <Text style={{ color: '#B91C1C', fontSize: 15, textAlign: 'center' }}>
+                  Could not load margin data. Pull to refresh on the dashboard or try again.
+                </Text>
+                <TouchableOpacity
+                  onPress={() => marginQuery.refetch()}
+                  style={{
+                    marginTop: 16,
+                    alignSelf: 'center',
+                    backgroundColor: '#0D9488',
+                    paddingHorizontal: 20,
+                    paddingVertical: 12,
+                    borderRadius: 12,
+                  }}
+                >
+                  <Text style={{ color: '#FFF', fontWeight: '700' }}>Retry</Text>
+                </TouchableOpacity>
+              </View>
+            ) : marginSummary ? (
+              <>
+                {[
+                  { label: 'Total inventory value', value: formatUsd(marginSummary.totalInventoryValue), hint: 'Retail value of stock on hand' },
+                  { label: 'Total value (cost price)', value: formatUsd(marginSummary.totalValueCostPrice), hint: 'Quantity × unit cost' },
+                  { label: 'Total value (selling price)', value: formatUsd(marginSummary.totalValueSellingPrice), hint: 'Quantity × selling price' },
+                  { label: 'Potential gross profit', value: formatUsd(marginSummary.potentialGrossProfit), hint: 'Selling total − cost total' },
+                  { label: 'Total SKU', value: String(marginSummary.totalSku), hint: 'Products in inventory' },
+                  { label: 'Total units', value: String(marginSummary.totalUnits), hint: 'Sum of quantities' },
+                  {
+                    label: 'Avg margin',
+                    value: `${(marginSummary.averageMarginPercent ?? 0).toFixed(2)}%`,
+                    hint: 'Gross margin on selling value',
+                  },
+                ].map((row) => (
+                  <View
+                    key={row.label}
+                    style={{
+                      backgroundColor: '#FFFFFF',
+                      borderRadius: 16,
+                      padding: isSmallScreen ? 14 : 16,
+                      marginBottom: 10,
+                      borderWidth: 1,
+                      borderColor: '#E5E7EB',
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, color: '#64748B', fontWeight: '600', marginBottom: 6 }}>{row.label}</Text>
+                    <Text style={{ fontSize: isSmallScreen ? 20 : 22, fontWeight: '800', color: '#0F172A' }}>{row.value}</Text>
+                    <Text style={{ fontSize: 11, color: '#94A3B8', marginTop: 6 }}>{row.hint}</Text>
+                  </View>
+                ))}
+                <Text style={{ fontSize: 11, color: '#94A3B8', lineHeight: 16, marginTop: 8 }}>
+                  Unit selling price uses your store price when set, otherwise the catalog price. Cost uses the cost price entered in product details (inventory).
+                </Text>
+              </>
+            ) : null}
+          </ScrollView>
+        </View>
       </Modal>
     </View>
   );

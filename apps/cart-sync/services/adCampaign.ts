@@ -43,7 +43,6 @@ export class AdCampaign {
   async generateImages(params: {
     prompt: string;
     sampleCount?: number;
-    aspectRatio?: string;
   }): Promise<{ images: string[] }> {
     return await apiWithAuth.post(`${this.mountPath}/generate-images`, params);
   }

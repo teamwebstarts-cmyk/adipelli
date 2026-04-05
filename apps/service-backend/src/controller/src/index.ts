@@ -29,6 +29,7 @@ import { apiLimiter, authLimiter, passwordResetLimiter } from "../../middleware/
 import { router as demandRouter } from "./demand";
 import { router as issueRouter } from "./issue";
 import { router as storeProductConfigRouter } from "./storeProductConfig";
+import { router as taskRouter } from "./task";
 
 import { router as searchRouter } from "./search"
 
@@ -118,6 +119,9 @@ router.use("/favorites", favoriteRouter);
 
 // Protected coupon management routes
 router.use("/coupons", couponRouter);
+
+// Admin tasks (rewards / offers)
+router.use("/tasks", taskRouter);
 
 // Protected review management routes
 router.use("/reviews", reviewRouter);

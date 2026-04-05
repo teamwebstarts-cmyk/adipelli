@@ -4,7 +4,15 @@ import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
 import { IPurchase, PaymentType, PurchaseStatus } from "@adipeli/shared-types/src/purchase";
 import { UserRole } from "@adipeli/shared-types/src/user";
-import { extractReceiptLinesFromImageBase64 } from "../../utils/src/receiptOcrOpenRouter";
+import { TASK_LEVELS, TaskLevel } from "@adipeli/shared-types/src/task";
+import { extractReceiptFromImageBase64 } from "../../utils/src/receiptOcrOpenRouter";
+import {
+  applyMonthlyTierBalanceTransfers,
+  sumCustomerRewardsMonthSpend,
+  UNLOCK_GOLD_MONTH_USD,
+  UNLOCK_SILVER_MONTH_USD,
+  utcMonthKey,
+} from "../../utils/src/customerRewardsTier";
 import { add as inventoryAddProduct, updateQuantity as inventoryUpdateQuantity } from "./inventory";
 
 const router = express.Router();
@@ -90,6 +98,40 @@ async function findBestProductMatch(Product: any, rawName: string): Promise<any 
     return fb[0];
   }
   return null;
+}
+
+async function findBestWarehouseMatch(Warehouse: any, rawName: string | null | undefined): Promise<any | null> {
+  if (!rawName || !String(rawName).trim()) {
+    return null;
+  }
+  const trimmed = String(rawName).trim();
+  const escaped = escapeRegex(trimmed);
+  let w = await Warehouse.findOne({ name: new RegExp(`^${escaped}$`, "i") }).lean();
+  if (w) {
+    return w;
+  }
+  const list = await Warehouse.find({ name: new RegExp(escaped, "i") }).limit(5).lean();
+  if (list.length === 1) {
+    return list[0];
+  }
+  return null;
+}
+
+function lineAmountsFromOcr(line: { qty: number; unitPrice: number; lineTotal?: number }, catalogUnitFallback: number) {
+  let unitPrice =
+    line.unitPrice > 0 && Number.isFinite(line.unitPrice)
+      ? line.unitPrice
+      : line.lineTotal != null && line.lineTotal > 0 && line.qty > 0
+        ? line.lineTotal / line.qty
+        : catalogUnitFallback;
+  if (!Number.isFinite(unitPrice) || unitPrice < 0) {
+    unitPrice = 0;
+  }
+  const totalPrice =
+    line.lineTotal != null && line.lineTotal > 0 && Number.isFinite(line.lineTotal)
+      ? line.lineTotal
+      : unitPrice * line.qty;
+  return { unitPrice, totalPrice };
 }
 
 /** Normalizes one incoming purchase line (catalog or manual snapshot-only). */
@@ -212,18 +254,26 @@ const fromReceipt = async (req: Request) => {
   const Product = (req as any).models.product;
   const Purchase = (req as any).models.purchase;
   const Inventory = (req as any).models.inventory;
+  const Warehouse = (req as any).models.warehouse;
 
-  let lines;
+  let ocr;
   try {
-    lines = await extractReceiptLinesFromImageBase64(imageBase64, mimeType || "image/jpeg");
+    ocr = await extractReceiptFromImageBase64(imageBase64, mimeType || "image/jpeg");
   } catch (e: any) {
     console.error("[fromReceipt] OCR error:", e);
     throw new Exception(e?.message || "Receipt scan failed", Exception.Type.InternalError);
   }
 
+  const lines = ocr.lines || [];
   if (!lines.length) {
     throw new Exception("No product lines could be read from this receipt", Exception.Type.InvalidData);
   }
+
+  const matchedWarehouse = await findBestWarehouseMatch(Warehouse, ocr.warehouseName);
+  const warehouseObjectId = matchedWarehouse?._id
+    ? new Types.ObjectId(String(matchedWarehouse._id))
+    : undefined;
+  const receiptWarehouseName = ocr.warehouseName?.trim() || undefined;
 
   let inventory = await Inventory.findOne({ storeId });
   if (!inventory) {
@@ -249,17 +299,25 @@ const fromReceipt = async (req: Request) => {
     const product = await findBestProductMatch(Product, line.name);
 
     if (!product) {
+      const { unitPrice, totalPrice } = lineAmountsFromOcr(line, 0);
       processedItems.push({
-        snapshot: { name: line.name, price: line.unitPrice },
+        snapshot: { name: line.name, price: unitPrice },
         qty: line.qty,
-        unitPrice: line.unitPrice,
-        totalPrice: line.unitPrice * line.qty,
+        unitPrice,
+        totalPrice,
       });
       summary.manualOnly += 1;
       continue;
     }
 
     summary.matchedCatalog += 1;
+    const catalogFallback = Number(product.price) || 0;
+    const { unitPrice, totalPrice } = lineAmountsFromOcr(line, catalogFallback);
+
+    if (unitPrice > 0) {
+      await Product.updateOne({ _id: product._id }, { $set: { price: unitPrice } });
+    }
+
     const pid = String(product._id);
     const idx = inventory!.products.findIndex((p: any) => String(p.productId) === pid);
 
@@ -292,8 +350,6 @@ const fromReceipt = async (req: Request) => {
 
     inventory = await Inventory.findOne({ storeId });
 
-    const unitPrice =
-      line.unitPrice > 0 && Number.isFinite(line.unitPrice) ? line.unitPrice : Number(product.price) || 0;
     const snapshot = {
       name: product.name,
       price: unitPrice,
@@ -307,15 +363,26 @@ const fromReceipt = async (req: Request) => {
       snapshot,
       qty: line.qty,
       unitPrice,
-      totalPrice: unitPrice * line.qty,
+      totalPrice,
     });
   }
 
-  const totals = calculateTotals(processedItems, 0);
+  const lineSubTotal = processedItems.reduce((s, it) => s + (it.totalPrice || 0), 0);
+  const taxFromReceipt = ocr.tax != null && Number.isFinite(ocr.tax) && ocr.tax >= 0 ? ocr.tax : 0;
+  const grandFromReceipt =
+    ocr.grandTotal != null && Number.isFinite(ocr.grandTotal) && ocr.grandTotal >= 0 ? ocr.grandTotal : null;
+  const totals = {
+    subTotal: lineSubTotal,
+    tax: taxFromReceipt,
+    grandTotal: grandFromReceipt != null ? grandFromReceipt : lineSubTotal + taxFromReceipt,
+  };
+
   const notesPrefix = "Imported from receipt scan.";
   const newPurchase: Partial<IPurchase<Types.ObjectId>> = {
     ownerId: new Types.ObjectId(String(user._id)),
     storeId: new Types.ObjectId(String(storeId)),
+    warehouseId: warehouseObjectId,
+    receiptWarehouseName,
     createdAt: new Date(),
     items: processedItems,
     totals,
@@ -332,6 +399,409 @@ const fromReceipt = async (req: Request) => {
     console.error(err);
     throw new Exception(`Purchase creation failed: ${err.message}`, Exception.Type.InternalError);
   }
+};
+
+/** Customer-only: OCR receipt, save snapshot-only purchase, credit tier cashback (no store / inventory). */
+
+const BRONZE_CASHBACK_RATE = 0.008;
+const BRONZE_DAILY_MIN_RECEIPTS = 10;
+const BRONZE_DAILY_MIN_SPEND = 200;
+
+const SILVER_CASHBACK_RATE = 0.01;
+const SILVER_DAILY_MIN_RECEIPTS = 15;
+const SILVER_DAILY_MIN_SPEND = 300;
+
+const GOLD_CASHBACK_RATE = 0.012;
+const GOLD_DAILY_MIN_RECEIPTS = 20;
+const GOLD_DAILY_MIN_SPEND = 400;
+
+function utcDayKey(d: Date): string {
+  return d.toISOString().slice(0, 10);
+}
+
+const fromReceiptRewards = async (req: Request) => {
+  const user = (req as any).user;
+  if (!user?._id || user.role !== UserRole.CUSTOMER) {
+    throw new Exception("Customers only", Exception.Type.AuthFailed);
+  }
+
+  let { imageBase64, mimeType = "image/jpeg", rewardsTier = "bronze" } = req.body;
+
+  if (!TASK_LEVELS.includes(rewardsTier as TaskLevel)) {
+    throw new Exception(`rewardsTier must be one of: ${TASK_LEVELS.join(", ")}`, Exception.Type.InvalidParam);
+  }
+
+  if (!imageBase64 || typeof imageBase64 !== "string") {
+    throw new Exception("imageBase64 is required", Exception.Type.InvalidParam);
+  }
+
+  if (imageBase64.startsWith("data:")) {
+    const m = imageBase64.match(/^data:([^;]+);base64,(.+)$/);
+    if (m) {
+      mimeType = m[1] || mimeType;
+      imageBase64 = m[2];
+    }
+  }
+
+  const Purchase = (req as any).models.purchase;
+  const User = (req as any).models.user;
+
+  let ocr;
+  try {
+    ocr = await extractReceiptFromImageBase64(imageBase64, mimeType || "image/jpeg");
+  } catch (e: any) {
+    console.error("[fromReceiptRewards] OCR error:", e);
+    throw new Exception(e?.message || "Receipt scan failed", Exception.Type.InternalError);
+  }
+
+  const lines = ocr.lines || [];
+  if (!lines.length) {
+    throw new Exception("No product lines could be read from this receipt", Exception.Type.InvalidData);
+  }
+
+  const processedItems: any[] = [];
+  for (const line of lines) {
+    const { unitPrice, totalPrice } = lineAmountsFromOcr(line, 0);
+    processedItems.push({
+      snapshot: { name: line.name, price: unitPrice },
+      qty: line.qty,
+      unitPrice,
+      totalPrice,
+    });
+  }
+
+  const lineSubTotal = processedItems.reduce((s, it) => s + (it.totalPrice || 0), 0);
+  const taxFromReceipt = ocr.tax != null && Number.isFinite(ocr.tax) && ocr.tax >= 0 ? ocr.tax : 0;
+  const grandFromReceipt =
+    ocr.grandTotal != null && Number.isFinite(ocr.grandTotal) && ocr.grandTotal >= 0 ? ocr.grandTotal : null;
+  const totals = {
+    subTotal: lineSubTotal,
+    tax: taxFromReceipt,
+    grandTotal: grandFromReceipt != null ? grandFromReceipt : lineSubTotal + taxFromReceipt,
+  };
+
+  const baseRaw = totals.grandTotal > 0 ? totals.grandTotal : lineSubTotal;
+  const base = Math.round(baseRaw * 100) / 100;
+
+  const tier = rewardsTier as TaskLevel;
+  const monthKey = utcMonthKey(new Date());
+  const spendBeforeMonth = await sumCustomerRewardsMonthSpend(Purchase, String(user._id), monthKey);
+  const projectedMonthSpend = Math.round((spendBeforeMonth + base) * 100) / 100;
+
+  if (tier === "silver" && projectedMonthSpend < UNLOCK_SILVER_MONTH_USD) {
+    throw new Exception(
+      `Silver unlocks at $${UNLOCK_SILVER_MONTH_USD} in spending this month (rewards receipts). ` +
+        `Including this receipt: $${projectedMonthSpend.toFixed(2)}.`,
+      Exception.Type.InvalidParam
+    );
+  }
+  if (tier === "gold" && projectedMonthSpend < UNLOCK_GOLD_MONTH_USD) {
+    throw new Exception(
+      `Gold unlocks at $${UNLOCK_GOLD_MONTH_USD} in spending this month (rewards receipts). ` +
+        `Including this receipt: $${projectedMonthSpend.toFixed(2)}.`,
+      Exception.Type.InvalidParam
+    );
+  }
+
+  let cashback = 0;
+  let notes = "";
+  const dayKey = utcDayKey(new Date());
+
+  if (tier === "bronze") {
+    const u = await User.findById(user._id).select("rewardsBronzeDailyProgress").lean();
+    let prog = (u as any)?.rewardsBronzeDailyProgress as
+      | {
+          dayKey?: string;
+          receiptCount?: number;
+          totalSpending?: number;
+          bronzePayoutIssued?: boolean;
+        }
+      | undefined;
+
+    if (!prog || prog.dayKey !== dayKey) {
+      prog = { dayKey, receiptCount: 0, totalSpending: 0, bronzePayoutIssued: false };
+    }
+
+    const receiptCount = (Number(prog.receiptCount) || 0) + 1;
+    const totalSpending = Math.round(((Number(prog.totalSpending) || 0) + base) * 100) / 100;
+    const alreadyPaid = Boolean(prog.bronzePayoutIssued);
+
+    if (!alreadyPaid && (receiptCount >= BRONZE_DAILY_MIN_RECEIPTS || totalSpending >= BRONZE_DAILY_MIN_SPEND)) {
+      cashback = Math.round(totalSpending * BRONZE_CASHBACK_RATE * 100) / 100;
+      if (!Number.isFinite(cashback) || cashback < 0) cashback = 0;
+
+      await User.updateOne(
+        { _id: user._id },
+        {
+          $set: {
+            rewardsBronzeDailyProgress: {
+              dayKey,
+              receiptCount,
+              totalSpending,
+              bronzePayoutIssued: true,
+            },
+          },
+          ...(cashback > 0 ? { $inc: { "rewardsCashbackByTier.bronze": cashback } } : {}),
+        }
+      );
+
+      notes =
+        `Rewards receipt scan (bronze). Daily threshold met (${receiptCount} receipt(s), $${totalSpending.toFixed(2)}). ` +
+        `Cashback +$${cashback.toFixed(2)} (0.8% of $${totalSpending.toFixed(2)} for the day).`;
+    } else {
+      await User.updateOne(
+        { _id: user._id },
+        {
+          $set: {
+            rewardsBronzeDailyProgress: {
+              dayKey,
+              receiptCount,
+              totalSpending,
+              bronzePayoutIssued: alreadyPaid,
+            },
+          },
+        }
+      );
+
+      if (alreadyPaid) {
+        notes =
+          `Rewards receipt scan (bronze). No cashback for this scan — bronze daily reward already credited today. ` +
+          `(Day total: ${receiptCount} receipt(s), $${totalSpending.toFixed(2)}.)`;
+      } else {
+        notes =
+          `Rewards receipt scan (bronze). No cashback yet — need ${BRONZE_DAILY_MIN_RECEIPTS} receipts in one day ` +
+          `or $${BRONZE_DAILY_MIN_SPEND} total spending (today: ${receiptCount} receipt(s), $${totalSpending.toFixed(2)}). ` +
+          `When you qualify, 0.8% of that day’s total applies once.`;
+      }
+    }
+  } else if (tier === "silver") {
+    const u = await User.findById(user._id).select("rewardsSilverDailyProgress").lean();
+    let prog = (u as any)?.rewardsSilverDailyProgress as
+      | { dayKey?: string; receiptCount?: number; totalSpending?: number; payoutIssued?: boolean }
+      | undefined;
+
+    if (!prog || prog.dayKey !== dayKey) {
+      prog = { dayKey, receiptCount: 0, totalSpending: 0, payoutIssued: false };
+    }
+
+    const receiptCount = (Number(prog.receiptCount) || 0) + 1;
+    const totalSpending = Math.round(((Number(prog.totalSpending) || 0) + base) * 100) / 100;
+    const alreadyPaid = Boolean(prog.payoutIssued);
+
+    if (!alreadyPaid && (receiptCount >= SILVER_DAILY_MIN_RECEIPTS || totalSpending >= SILVER_DAILY_MIN_SPEND)) {
+      cashback = Math.round(totalSpending * SILVER_CASHBACK_RATE * 100) / 100;
+      if (!Number.isFinite(cashback) || cashback < 0) cashback = 0;
+
+      await User.updateOne(
+        { _id: user._id },
+        {
+          $set: {
+            rewardsSilverDailyProgress: {
+              dayKey,
+              receiptCount,
+              totalSpending,
+              payoutIssued: true,
+            },
+          },
+          ...(cashback > 0 ? { $inc: { "rewardsCashbackByTier.silver": cashback } } : {}),
+        }
+      );
+
+      notes =
+        `Rewards receipt scan (silver). Daily threshold met (${receiptCount} receipt(s), $${totalSpending.toFixed(2)}). ` +
+        `Cashback +$${cashback.toFixed(2)} (1% of $${totalSpending.toFixed(2)} for the day).`;
+    } else {
+      await User.updateOne(
+        { _id: user._id },
+        {
+          $set: {
+            rewardsSilverDailyProgress: {
+              dayKey,
+              receiptCount,
+              totalSpending,
+              payoutIssued: alreadyPaid,
+            },
+          },
+        }
+      );
+
+      if (alreadyPaid) {
+        notes =
+          `Rewards receipt scan (silver). No cashback for this scan — silver daily reward already credited today. ` +
+          `(Day: ${receiptCount} receipt(s), $${totalSpending.toFixed(2)}.)`;
+      } else {
+        notes =
+          `Rewards receipt scan (silver). No cashback yet — need ${SILVER_DAILY_MIN_RECEIPTS} receipts in one day ` +
+          `or $${SILVER_DAILY_MIN_SPEND} total spending (today: ${receiptCount} receipt(s), $${totalSpending.toFixed(2)}). ` +
+          `When you qualify, 1% of that day’s total applies once.`;
+      }
+    }
+  } else {
+    const u = await User.findById(user._id).select("rewardsGoldDailyProgress").lean();
+    let prog = (u as any)?.rewardsGoldDailyProgress as
+      | { dayKey?: string; receiptCount?: number; totalSpending?: number; payoutIssued?: boolean }
+      | undefined;
+
+    if (!prog || prog.dayKey !== dayKey) {
+      prog = { dayKey, receiptCount: 0, totalSpending: 0, payoutIssued: false };
+    }
+
+    const receiptCount = (Number(prog.receiptCount) || 0) + 1;
+    const totalSpending = Math.round(((Number(prog.totalSpending) || 0) + base) * 100) / 100;
+    const alreadyPaid = Boolean(prog.payoutIssued);
+
+    if (!alreadyPaid && (receiptCount >= GOLD_DAILY_MIN_RECEIPTS || totalSpending >= GOLD_DAILY_MIN_SPEND)) {
+      cashback = Math.round(totalSpending * GOLD_CASHBACK_RATE * 100) / 100;
+      if (!Number.isFinite(cashback) || cashback < 0) cashback = 0;
+
+      await User.updateOne(
+        { _id: user._id },
+        {
+          $set: {
+            rewardsGoldDailyProgress: {
+              dayKey,
+              receiptCount,
+              totalSpending,
+              payoutIssued: true,
+            },
+          },
+          ...(cashback > 0 ? { $inc: { "rewardsCashbackByTier.gold": cashback } } : {}),
+        }
+      );
+
+      notes =
+        `Rewards receipt scan (gold). Daily threshold met (${receiptCount} receipt(s), $${totalSpending.toFixed(2)}). ` +
+        `Cashback +$${cashback.toFixed(2)} (1.2% of $${totalSpending.toFixed(2)} for the day).`;
+    } else {
+      await User.updateOne(
+        { _id: user._id },
+        {
+          $set: {
+            rewardsGoldDailyProgress: {
+              dayKey,
+              receiptCount,
+              totalSpending,
+              payoutIssued: alreadyPaid,
+            },
+          },
+        }
+      );
+
+      if (alreadyPaid) {
+        notes =
+          `Rewards receipt scan (gold). No cashback for this scan — gold daily reward already credited today. ` +
+          `(Day: ${receiptCount} receipt(s), $${totalSpending.toFixed(2)}.)`;
+      } else {
+        notes =
+          `Rewards receipt scan (gold). No cashback yet — need ${GOLD_DAILY_MIN_RECEIPTS} receipts in one day ` +
+          `or $${GOLD_DAILY_MIN_SPEND} total spending (today: ${receiptCount} receipt(s), $${totalSpending.toFixed(2)}). ` +
+          `When you qualify, 1.2% of that day’s total applies once.`;
+      }
+    }
+  }
+
+  const newPurchase: Partial<IPurchase<Types.ObjectId>> = {
+    customerId: new Types.ObjectId(String(user._id)),
+    createdAt: new Date(),
+    items: processedItems,
+    totals,
+    payment: PaymentType.COD,
+    status: PurchaseStatus.FULFILLED,
+    notes,
+  };
+
+  try {
+    const purchaseInstance = new Purchase(newPurchase);
+    await purchaseInstance.save();
+  } catch (err: any) {
+    console.error(err);
+    throw new Exception(`Purchase creation failed: ${err.message}`, Exception.Type.InternalError);
+  }
+
+  await applyMonthlyTierBalanceTransfers(req, String(user._id));
+
+  return {
+    summary: {
+      linesParsed: lines.length,
+      cashbackCredited: cashback,
+      tier,
+      monthSpend: projectedMonthSpend,
+      unlockSilver: projectedMonthSpend >= UNLOCK_SILVER_MONTH_USD,
+      unlockGold: projectedMonthSpend >= UNLOCK_GOLD_MONTH_USD,
+    },
+  };
+};
+
+/** Customer-only: list receipt scans from Rewards / Digital Receipts (snapshot purchases). */
+const listMyDigitalReceipts = async (req: Request) => {
+  const user = (req as any).user;
+  if (!user?._id || user.role !== UserRole.CUSTOMER) {
+    throw new Exception("Customers only", Exception.Type.AuthFailed);
+  }
+
+  const Purchase = (req as any).models.purchase;
+  const list = await Purchase.find({
+    customerId: user._id,
+    notes: { $regex: /^Rewards receipt scan/ },
+  })
+    .select("_id createdAt totals items notes")
+    .sort({ createdAt: 1 })
+    .lean();
+
+  let totalSpending = 0;
+  const receipts = list.map((p: any) => {
+    const gt = Number(p.totals?.grandTotal) || 0;
+    totalSpending += gt;
+    return {
+      _id: String(p._id),
+      createdAt: p.createdAt,
+      grandTotal: gt,
+      lineCount: Array.isArray(p.items) ? p.items.length : 0,
+      notes: typeof p.notes === "string" ? p.notes : undefined,
+    };
+  });
+
+  return {
+    totalSpending: Math.round(totalSpending * 100) / 100,
+    receipts,
+  };
+};
+
+const getCustomerReceiptDetail = async (req: Request) => {
+  const user = (req as any).user;
+  if (!user?._id || user.role !== UserRole.CUSTOMER) {
+    throw new Exception("Customers only", Exception.Type.AuthFailed);
+  }
+  const { id } = req.params;
+  const Purchase = (req as any).models.purchase;
+  const p = await Purchase.findOne({
+    _id: id,
+    customerId: user._id,
+    notes: { $regex: /^Rewards receipt scan/ },
+  }).lean();
+
+  if (!p) {
+    throw new Exception("Receipt not found", Exception.Type.NotFound);
+  }
+
+  const items = (p as any).items || [];
+  const totals = (p as any).totals || {};
+  return {
+    _id: String((p as any)._id),
+    createdAt: (p as any).createdAt,
+    notes: (p as any).notes,
+    totals: {
+      subTotal: Number(totals.subTotal) || 0,
+      tax: Number(totals.tax) || 0,
+      grandTotal: Number(totals.grandTotal) || 0,
+    },
+    items: items.map((it: any) => ({
+      name: it.snapshot?.name ?? "",
+      qty: it.qty ?? 0,
+      unitPrice: it.unitPrice ?? 0,
+      totalPrice: it.totalPrice ?? 0,
+    })),
+  };
 };
 
 const find = async (req: Request) => {
@@ -356,7 +826,7 @@ const find = async (req: Request) => {
   const purchases = await Purchase.find(filter)
     .populate("ownerId", "name email phone")
     .populate("storeId", "name ownerId verified")
-    .populate("warehouseId", "name location")
+    .populate("warehouseId", "name location contact")
     .populate("items.productId", "name productId price upc sku")
     .sort({ createdAt: -1 });
 
@@ -369,7 +839,7 @@ const get = async (req: Request) => {
   const purchase = await Purchase.findById(id)
     .populate("ownerId", "name email phone")
     .populate("storeId", "name ownerId verified")
-    .populate("warehouseId", "name location")
+    .populate("warehouseId", "name location contact")
     .populate("items.productId", "name productId price upc sku");
 
   if (!purchase) {
@@ -465,7 +935,10 @@ const remove = async (req: Request) => {
 };
 
 router.post("/from-receipt", json(fromReceipt));
+router.post("/from-receipt-rewards", json(fromReceiptRewards));
 router.post("/", json(add));
+router.get("/my-digital-receipts", json(listMyDigitalReceipts));
+router.get("/customer-receipt/:id", json(getCustomerReceiptDetail));
 router.get("/", json(find));
 router.get("/:id", json(get));
 router.put("/:id", json(update));
@@ -473,4 +946,4 @@ router.put("/:id/status", json(updateStatus));
 router.put("/:id/items", json(updateItems));
 router.delete("/:id", json(remove));
 
-export { router, add, fromReceipt };
+export { router, add, fromReceipt, fromReceiptRewards, listMyDigitalReceipts };

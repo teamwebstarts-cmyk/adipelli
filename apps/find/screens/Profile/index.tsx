@@ -32,8 +32,9 @@ import {
   Lock,
   User,
   Shield,
+  type LucideIcon,
 } from 'lucide-react-native';
-import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { styles } from "./styles";
 import { session, pushNotificationService, userService } from '../../services';
@@ -79,7 +80,8 @@ const ProfileScreen = () => {
   const navigation = useNavigation<any>();
   const [user, setUser] = useState<IUser | null>(null);
   const [loading, setLoading] = useState(true);
-  const [availableCouponsCount, setAvailableCouponsCount] = useState<number | null>(null);
+  // Coupon badge disabled — Rewards & Offers rework (was: available coupon count for menu badge)
+  // const [availableCouponsCount, setAvailableCouponsCount] = useState<number | null>(null);
 
   const [alertConfig, setAlertConfig] = useState<{
     visible: boolean;
@@ -137,25 +139,23 @@ const ProfileScreen = () => {
   const [isUpdatingContact, setIsUpdatingContact] = useState(false);
   const [pendingContactUpdate, setPendingContactUpdate] = useState<{ type: 'email' | 'phone'; value: string; otp: string } | null>(null);
 
-  const fetchAvailableCoupons = async () => {
-    try {
-      // Only fetch if user is a customer
-      const userData = await session.getUser();
-      if (userData?.role === 'customer') {
-        const { couponService } = await import('../../services/coupon');
-        const available = await couponService.getAvailable();
-        setAvailableCouponsCount(Array.isArray(available) ? available.length : 0);
-      } else {
-        setAvailableCouponsCount(0);
-      }
-    } catch (error: any) {
-      // Silently handle errors (403 for non-customers, network errors, etc.)
-      if (error?.response?.status !== 403) {
-        console.warn("Failed to fetch available coupons count", error?.message);
-      }
-      setAvailableCouponsCount(0);
-    }
-  };
+  // const fetchAvailableCoupons = async () => {
+  //   try {
+  //     const userData = await session.getUser();
+  //     if (userData?.role === 'customer') {
+  //       const { couponService } = await import('../../services/coupon');
+  //       const available = await couponService.getAvailable();
+  //       setAvailableCouponsCount(Array.isArray(available) ? available.length : 0);
+  //     } else {
+  //       setAvailableCouponsCount(0);
+  //     }
+  //   } catch (error: any) {
+  //     if (error?.response?.status !== 403) {
+  //       console.warn("Failed to fetch available coupons count", error?.message);
+  //     }
+  //     setAvailableCouponsCount(0);
+  //   }
+  // };
 
   useEffect(() => {
     const fetchUserData = async () => {
@@ -170,15 +170,14 @@ const ProfileScreen = () => {
     };
 
     fetchUserData();
-    fetchAvailableCoupons();
+    // fetchAvailableCoupons();
   }, []);
 
-  // Refresh coupon count when screen comes into focus
-  useFocusEffect(
-    React.useCallback(() => {
-      fetchAvailableCoupons();
-    }, [])
-  );
+  // useFocusEffect(
+  //   React.useCallback(() => {
+  //     fetchAvailableCoupons();
+  //   }, [])
+  // );
 
   // Countdown for OTP resend
   useEffect(() => {
@@ -598,16 +597,25 @@ const ProfileScreen = () => {
     }
   };
 
-  const getRewardsBadge = () => {
-    if (availableCouponsCount === null) return null; // Still loading
-    if (availableCouponsCount === 0) return null; // No available coupons
-    return `${availableCouponsCount} New`;
+  const getRewardsBadge = (): string | null => {
+    // if (availableCouponsCount === null) return null;
+    // if (availableCouponsCount === 0) return null;
+    // return `${availableCouponsCount} New`;
+    return null;
   };
 
-  const menuItems = [
+  type ProfileMenuItem = {
+    icon: LucideIcon;
+    label: string;
+    badge?: string | null;
+    hasToggle?: boolean;
+    route: string | null;
+  };
+
+  const menuItems: ProfileMenuItem[] = [
     { icon: Heart, label: 'My Favorites', badge: null, route: 'favorites' },
     { icon: Gift, label: 'Rewards & Offers', badge: getRewardsBadge(), route: 'rewards' },
-    { icon: Bell, label: 'Notifications', hasToggle: true, route: 'alerts' },
+    { icon: Bell, label: 'Notifications', badge: null, hasToggle: true, route: 'alerts' },
     { icon: FileText, label: 'Terms and Conditions', badge: null, route: 'TermsAndConditions' },
     { icon: Shield, label: 'Privacy Policy', badge: null, route: 'PrivacyPolicy' },
     { icon: HelpCircle, label: 'Help Center', badge: null, route: 'HelpCenter' },
@@ -615,7 +623,7 @@ const ProfileScreen = () => {
     { icon: Star, label: 'Rate Us', badge: null, route: null },
   ];
 
-  const handleMenuItemPress = (item: typeof menuItems[0]) => {
+  const handleMenuItemPress = (item: ProfileMenuItem) => {
     if (item.route) {
       // Navigate to tab if it's a tab route, otherwise use stack navigation
       if (item.route === 'rewards' || item.route === 'home') {

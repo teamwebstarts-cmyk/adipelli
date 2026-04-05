@@ -2,11 +2,23 @@ import express, { Request } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
 import { IInventory, IInventoryProduct, InventoryStatus } from "@adipeli/shared-types/src/inventory";
+import { UserRole } from "@adipeli/shared-types/src/user";
 import { Types } from "mongoose";
 import { sendLowStockAlert, sendOutOfStockAlert, removeStockAlertsForProduct, getStoreNotificationRecipients } from "./helper/pushNotification";
 import { bucket, bucketName } from "../../config/storage";
 
 const router = express.Router();
+
+const canManageStore = (user: any, store: any): boolean => {
+  if (!user?._id || !store) return false;
+  if (user.role === UserRole.ADMIN) return true;
+  const uid = user._id.toString();
+  if (store.ownerId?.toString() === uid) return true;
+  if (Array.isArray(store.storeManagers) && store.storeManagers.some((m: any) => (m?.toString?.() ?? String(m)) === uid)) {
+    return true;
+  }
+  return false;
+};
 
 // Helper to sign a single URL
 const signDocumentUrl = async (url: string | undefined): Promise<string | undefined> => {
@@ -442,6 +454,110 @@ const getByStore = async (req: Request) => {
 
   // Sign product images before returning
   return await signInventoryProductImages(inventory);
+};
+
+/** Aggregated cost / retail / margin for dashboard (owners & managers only). */
+const getMarginSummary = async (req: Request) => {
+  const user = (req as any).user;
+  if (!user?._id) throw new Exception("Unauthorized", Exception.Type.AuthFailed);
+
+  const storeIdRaw = req.params.storeId;
+  const storeId = Array.isArray(storeIdRaw) ? storeIdRaw[0] : storeIdRaw;
+  if (!storeId || typeof storeId !== "string") throw new Exception("storeId is required", Exception.Type.InvalidParam);
+
+  const Store = (req as any).models.store;
+  const Inventory = (req as any).models.inventory;
+  const Product = (req as any).models.product;
+  const StoreProductConfig = (req as any).models.storeProductConfig;
+
+  const store = await Store.findById(storeId).lean();
+  if (!store) throw new Exception("Store not found", Exception.Type.NotFound);
+  if (!canManageStore(user, store)) {
+    throw new Exception("Forbidden", Exception.Type.AuthFailed);
+  }
+
+  const storeOid = new Types.ObjectId(storeId);
+  const inventory = await Inventory.findOne({ storeId: storeOid }).lean();
+  if (!inventory?.products?.length) {
+    return {
+      totalInventoryValue: 0,
+      totalValueCostPrice: 0,
+      totalValueSellingPrice: 0,
+      potentialGrossProfit: 0,
+      totalSku: 0,
+      totalUnits: 0,
+      averageMarginPercent: 0,
+    };
+  }
+
+  const lines = inventory.products as any[];
+  const uniqueOidList = [
+    ...new Set(
+      lines.map((line) => {
+        const raw = line.productId;
+        const id = raw && typeof raw === "object" && raw._id ? raw._id : raw;
+        return String(id);
+      })
+    ),
+  ].filter((id) => Types.ObjectId.isValid(id))
+    .map((id) => new Types.ObjectId(id));
+
+  const [configs, products] = await Promise.all([
+    StoreProductConfig.find({ storeId: storeOid, productId: { $in: uniqueOidList } }).lean().exec(),
+    Product.find({ _id: { $in: uniqueOidList } }).select("price").lean().exec(),
+  ]);
+
+  const configByPid = new Map<string, any>();
+  for (const c of configs as any[]) {
+    configByPid.set(String(c.productId), c);
+  }
+  const productByPid = new Map<string, any>();
+  for (const p of products as any[]) {
+    productByPid.set(String(p._id), p);
+  }
+
+  let totalCost = 0;
+  let totalSelling = 0;
+  let totalUnits = 0;
+
+  for (const line of lines) {
+    const raw = line.productId;
+    const pid = String(raw && typeof raw === "object" && raw._id ? raw._id : raw);
+    const qty = Math.max(0, Number(line.quantity) || 0);
+    if (qty <= 0) continue;
+
+    const cfg = configByPid.get(pid);
+    const prod = productByPid.get(pid);
+    let unitSell = 0;
+    if (cfg?.productPrice != null && Number.isFinite(Number(cfg.productPrice))) {
+      unitSell = Number(cfg.productPrice);
+    } else if (prod?.price != null && Number.isFinite(Number(prod.price))) {
+      unitSell = Number(prod.price);
+    }
+
+    let unitCost = 0;
+    if (cfg?.costPrice != null && Number.isFinite(Number(cfg.costPrice))) {
+      unitCost = Number(cfg.costPrice);
+    }
+
+    totalCost += unitCost * qty;
+    totalSelling += unitSell * qty;
+    totalUnits += qty;
+  }
+
+  const totalSku = lines.length;
+  const profit = totalSelling - totalCost;
+  const avgMargin = totalSelling > 0 ? (profit / totalSelling) * 100 : 0;
+
+  return {
+    totalInventoryValue: Math.round(totalSelling * 100) / 100,
+    totalValueCostPrice: Math.round(totalCost * 100) / 100,
+    totalValueSellingPrice: Math.round(totalSelling * 100) / 100,
+    potentialGrossProfit: Math.round(profit * 100) / 100,
+    totalSku,
+    totalUnits,
+    averageMarginPercent: Math.round(avgMargin * 100) / 100,
+  };
 };
 
 // Update a specific product in inventory
@@ -916,6 +1032,7 @@ const getProductHistory = async (req: Request) => {
 
 router.post("/", json(add));
 router.get("/", json(find));
+router.get("/store/:storeId/margin-summary", json(getMarginSummary));
 router.get("/store/:storeId", json(getByStore));
 router.get("/:id/products/:productId/history", json(getProductHistory));
 router.get("/:id", json(get));

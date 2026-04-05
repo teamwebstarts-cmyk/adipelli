@@ -49,14 +49,14 @@ const getApiBaseUrl = (): string => {
   }
   if (__DEV__) {
     if (Platform.OS === "android") {
-      return "http://192.168.1.8:8000/api/v1/";
+      return "http://192.168.1.7:8000/api/v1/";
     } else if (Platform.OS === "ios") {
-      return "http://192.168.1.8:8000/api/v1/";
+      return "http://192.168.1.7:8000/api/v1/";
     } else {
-      return "http://192.168.1.8:8000/api/v1/";
+      return "http://192.168.1.7:8000/api/v1/";
     }
   }
-  return "http://192.168.1.8:8000/api/v1/";
+  return "http://192.168.1.7:8000/api/v1/";
 };
 
 export const apiBaseUrl = getApiBaseUrl();

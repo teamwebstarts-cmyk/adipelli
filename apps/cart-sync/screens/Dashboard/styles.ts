@@ -561,6 +561,12 @@ export const styles = StyleSheet.create({
     marginTop: isSmallScreen ? 4 : 6,
     textTransform: 'none',
   },
+  ultraCompactStatTrend: {
+    fontSize: isSmallScreen ? 9 : 10,
+    color: '#0D9488',
+    fontWeight: '600',
+    marginTop: 3,
+  },
   trendBadge: {
     alignSelf: 'flex-start',
     paddingHorizontal: isSmallScreen ? 6 : 8,

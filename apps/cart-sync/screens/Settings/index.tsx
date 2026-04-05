@@ -1069,7 +1069,7 @@ const SettingsScreen = () => {
           />
           <SettingsItem
             IconComponent={Sparkles}
-            title="Create Special Deals and Store ad"
+            title="Create Store Special Deals"
             subtitle="Upload photos or generate with AI"
             onPress={() => navigation.navigate('StoreAdCreator')}
           />

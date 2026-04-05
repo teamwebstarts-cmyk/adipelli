@@ -66,6 +66,9 @@ const VERTEX_LOCATION = process.env.VERTEX_AI_LOCATION || "us-central1";
 const VERTEX_IMAGE_GENERATE_MODEL = "imagen-3.0-generate-002";
 const VERTEX_IMAGE_EDIT_MODEL = "imagen-3.0-capability-001";
 
+/** Fixed wide ratio so AI images match the Find / cart-sync dashboard banner slot (full-width × ~208dp). */
+const STORE_AD_GENERATE_ASPECT_RATIO = "16:9";
+
 const getVertexAccessToken = async (): Promise<string> => {
   const { GoogleAuth } = require("google-auth-library");
 
@@ -172,20 +175,19 @@ const uploadAiImageBuffer = async ({
 // AI endpoints
 // -----------------------------
 const generateImages = async (req: Request) => {
-  const { prompt, sampleCount, aspectRatio } = req.body || {};
+  const { prompt, sampleCount } = req.body || {};
 
   if (!prompt || typeof prompt !== "string" || !prompt.trim()) {
     throw new Exception("prompt is required", Exception.Type.InvalidParam);
   }
 
   const count = Math.max(1, Math.min(4, Number(sampleCount ?? 4)));
-  const ratio = typeof aspectRatio === "string" ? aspectRatio : undefined;
 
   const body = {
     instances: [{ prompt: prompt.trim() }],
     parameters: {
       sampleCount: count,
-      ...(ratio ? { aspectRatio: ratio } : {}),
+      aspectRatio: STORE_AD_GENERATE_ASPECT_RATIO,
       outputOptions: {
         mimeType: "image/png",
         compressionQuality: 75,

@@ -2,7 +2,16 @@
 
 **Purpose:** Single entry point for humans and AI agents. Read this first, then follow links by role. This folder lives in git so every agent and clone gets the same context without re-scanning the whole repo.
 
-**Last updated:** 2026-04-01
+**Last updated:** 2026-04-02
+
+---
+
+## Current Active Work
+
+| Feature | Status | Key Files | Notes |
+|---------|--------|-----------|-------|
+| **Referral Program v2** | ✅ Complete | `referralService.ts`, `Referral/index.tsx`, `SignIn/index.tsx` | 2-step claim: signup + scan receipt |
+| Coffee Streak | Active | `streakService.ts`, `CoffeeStreak/index.tsx` | Barcode reward redemption implemented |
 
 ---
 

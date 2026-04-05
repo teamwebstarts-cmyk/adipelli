@@ -27,6 +27,8 @@ import { streakRecord } from "./streakRecord";
 import { receiptScan } from "./receiptScan";
 import { storeProductConfig } from "./storeProductConfig";
 import { task } from "./task";
+import { referral } from "./referral";
+import { wallet, walletTransaction, withdrawal } from "./wallet";
 
 export class Models {
   readonly organization;
@@ -57,6 +59,10 @@ export class Models {
   readonly receiptScan;
   readonly storeProductConfig;
   readonly task;
+  readonly referral;
+  readonly wallet;
+  readonly walletTransaction;
+  readonly withdrawal;
 
   constructor(readonly connection: Connection) {
     this.organization = organization(this.connection);
@@ -87,6 +93,10 @@ export class Models {
     this.receiptScan = receiptScan(this.connection);
     this.storeProductConfig = storeProductConfig(this.connection);
     this.task = task(this.connection);
+    this.referral = referral(this.connection);
+    this.wallet = wallet(this.connection);
+    this.walletTransaction = walletTransaction(this.connection);
+    this.withdrawal = withdrawal(this.connection);
   }
 }
 

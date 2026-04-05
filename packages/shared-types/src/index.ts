@@ -9,3 +9,5 @@ export * from './deletedStore';
 export * from './issue';
 export * from './streakRecord';
 export * from './receiptScan';
+export * from './referral';
+export * from './wallet';

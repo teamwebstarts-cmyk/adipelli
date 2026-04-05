@@ -97,6 +97,14 @@
       "types": "./dist/issue.d.ts",
       "default": "./dist/issue.js"
     },
+    "./src/referral": {
+      "types": "./dist/referral.d.ts",
+      "default": "./dist/referral.js"
+    },
+    "./src/wallet": {
+      "types": "./dist/wallet.d.ts",
+      "default": "./dist/wallet.js"
+    },
     "./src/storeProductConfig": {
       "types": "./dist/storeProductConfig.d.ts",
       "default": "./dist/storeProductConfig.js"

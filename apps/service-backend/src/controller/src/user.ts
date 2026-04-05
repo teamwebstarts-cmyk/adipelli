@@ -12,11 +12,12 @@ import { sendSms } from "./helper/sendSms";
 import { Types } from "mongoose";
 import { generateUserCode } from "./helper/userCode";
 import { normalizePhone } from "./helper/otpManager";
+import { trackReferralSignup } from "../../services/src/referralService";
 const crypt = new Crypt();
 const router = express.Router();
 
 const add = async (req: Request) => {
-  const { userDetails } = req.body;
+  const { userDetails, referralCode } = req.body;
 
   if (!userDetails) {
     throw new Exception("userDetails is required", Exception.Type.InvalidParam);
@@ -126,6 +127,28 @@ const add = async (req: Request) => {
     const userInstance = new User(newUser);
     const savedUser = await userInstance.save();
 
+    // ---- Track referral if code was provided ----
+    let referralResult = null;
+    if (referralCode && role === UserRole.CUSTOMER) {
+      try {
+        const models = (req as any).models;
+        referralResult = await trackReferralSignup(
+          models,
+          savedUser._id.toString(),
+          referralCode,
+          {
+            referredUserName: name,
+            referredUserPhone: normalizedPhone,
+            source: "signup",
+          }
+        );
+        console.log("[user] Referral tracking result:", referralResult);
+      } catch (referralError) {
+        // Log but don't fail signup if referral tracking fails
+        console.error("[user] Referral tracking failed:", referralError);
+      }
+    }
+
     // ---- Generate Auth Token ----
     const authToken = authTokenizer.generate({
       userId: savedUser._id.toString(),
@@ -143,7 +166,8 @@ const add = async (req: Request) => {
         phone: savedUser.phone,
         name: savedUser.name,
         authType: savedUser.authType,
-      }
+      },
+      referral: referralResult, // Include referral result in response
     };
 
   } catch (err: any) {

@@ -245,6 +245,8 @@ const SignIn = () => {
         await AsyncStorage.setItem(hasLoggedInKey, 'true');
       }
 
+      // Referral codes are only collected on Sign Up — no popup after login
+
       // Show professional animated success screen immediately
       setUserName(user.name || fullPhone);
       setShowSuccessScreen(true);
@@ -301,7 +303,7 @@ const SignIn = () => {
                 await AsyncStorage.setItem(hasLoggedInKey, 'true');
               }
               // Show professional animated success screen
-              setUserName(user?.name || fullPhone);
+              setUserName(user?.name || user?.phone || phoneNumber);
               setShowSuccessScreen(true);
 
               setTimeout(() => {

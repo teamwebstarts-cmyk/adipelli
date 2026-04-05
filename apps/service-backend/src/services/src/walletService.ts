@@ -814,9 +814,15 @@ export async function requestWithdrawal(
     throw new Exception("Insufficient available balance", Exception.Type.InvalidParam);
   }
 
-  // Check bank account
-  if (!wallet.bankAccount || !wallet.bankAccount.plaidAccountId) {
-    throw new Exception("Please link a bank account first", Exception.Type.InvalidParam);
+  // Require either Stripe Connect or a Plaid bank account
+  const stripeAccountId = wallet.stripeConnectedAccountId;
+  const hasPlaidAccount = wallet.bankAccount && wallet.bankAccount.plaidAccountId;
+
+  if (!stripeAccountId && !hasPlaidAccount) {
+    throw new Exception(
+      "Please set up your payout account (Stripe) before withdrawing",
+      Exception.Type.InvalidParam
+    );
   }
 
   // Check daily limit
@@ -836,22 +842,26 @@ export async function requestWithdrawal(
   }
 
   try {
-    // Create withdrawal record
     const estimatedArrival = new Date();
-    estimatedArrival.setDate(estimatedArrival.getDate() + 3); // 3 business days
+    estimatedArrival.setDate(estimatedArrival.getDate() + 3);
+
+    // Use Stripe account name when no Plaid bank account is linked
+    const bankAccountMask = hasPlaidAccount ? wallet.bankAccount!.mask : "stripe";
+    const bankAccountName = hasPlaidAccount ? wallet.bankAccount!.name : "Stripe Connect";
+    const institutionName = hasPlaidAccount ? wallet.bankAccount!.institutionName : "Stripe";
 
     const withdrawal = await models.withdrawal.create({
       walletId: wallet._id,
       userId: toObjectId(userId),
       amount,
       status: "pending",
-      bankAccountMask: wallet.bankAccount.mask,
-      bankAccountName: wallet.bankAccount.name,
-      institutionName: wallet.bankAccount.institutionName,
+      bankAccountMask,
+      bankAccountName,
+      institutionName,
       estimatedArrival,
     });
 
-    // Update wallet pending withdrawals and daily limit
+    // Reserve balance for pending withdrawal
     await models.wallet.findByIdAndUpdate(wallet._id, {
       $inc: {
         pendingWithdrawals: amount,
@@ -862,14 +872,14 @@ export async function requestWithdrawal(
       },
     });
 
-    // Create pending transaction
+    // Create pending transaction record
     await models.walletTransaction.create({
       walletId: wallet._id,
       userId: toObjectId(userId),
       type: "withdrawal",
       amount: -amount,
-      balanceAfter: wallet.balance, // Balance doesn't change until withdrawal completes
-      description: `Withdrawal to ${wallet.bankAccount.institutionName || "bank"} (****${wallet.bankAccount.mask})`,
+      balanceAfter: wallet.balance,
+      description: `Withdrawal to ${institutionName} (****${bankAccountMask})`,
       status: "pending",
       referenceId: withdrawal._id.toString(),
       referenceType: "withdrawal",
@@ -879,10 +889,29 @@ export async function requestWithdrawal(
       userId,
       amount,
       withdrawalId: withdrawal._id,
+      method: stripeAccountId ? "stripe" : "plaid",
     });
 
-    // In production, trigger async Stripe payout here
-    // processStripeWithdrawal(withdrawal._id);
+    // Process via Stripe Connect immediately when connected
+    if (stripeAccountId) {
+      try {
+        const stripeResult = await processStripeWithdrawal(models, withdrawal._id.toString());
+        return {
+          success: true,
+          message: stripeResult.message || "Withdrawal initiated via Stripe",
+          withdrawalId: withdrawal._id.toString(),
+          estimatedArrival,
+        };
+      } catch (stripeError) {
+        logger.error("[wallet] Stripe withdrawal processing failed after record creation", {
+          userId,
+          withdrawalId: withdrawal._id.toString(),
+          error: stripeError instanceof Error ? stripeError.message : "Unknown error",
+        });
+        if (stripeError instanceof Exception) throw stripeError;
+        throw new Exception("Failed to process Stripe payout", Exception.Type.InternalError);
+      }
+    }
 
     return {
       success: true,
@@ -1040,9 +1069,12 @@ export async function processStripeWithdrawal(
       },
     });
 
-    // Release pending amount back to available balance
+    // Release pending amount and daily limit back (transfer never completed)
     await models.wallet.findByIdAndUpdate(withdrawal.walletId, {
-      $inc: { pendingWithdrawals: -withdrawal.amount },
+      $inc: {
+        pendingWithdrawals: -withdrawal.amount,
+        dailyWithdrawalUsed: -withdrawal.amount,
+      },
     });
 
     // Update transaction status
@@ -1051,11 +1083,29 @@ export async function processStripeWithdrawal(
       { $set: { status: "failed" } }
     );
 
-    // Re-throw if it's a Stripe error so caller can handle
-    if (error && typeof error === "object" && "type" in error && String((error as any).type)?.startsWith("Stripe")) {
+    const errMsg = error instanceof Error ? error.message : String(error);
+    const stripeErr = error as { type?: string; code?: string; message?: string };
+    const isStripe =
+      typeof stripeErr?.type === "string" && String(stripeErr.type).includes("Stripe");
+
+    // Insufficient *platform* balance — app wallet balance is separate from Stripe's ledger
+    const insufficientPlatform =
+      stripeErr?.code === "balance_insufficient" || errMsg.includes("insufficient available funds");
+
+    if (isStripe && insufficientPlatform) {
       throw new Exception(
-        `Payment failed: ${(error as any).message || "Unknown error"}`,
-        Exception.Type.InternalError
+        "Your app wallet balance is separate from your Stripe platform balance. " +
+          "Transfers are paid from the platform Stripe account. In test mode, add funds: " +
+          "Stripe Dashboard → Test mode → Balance, or charge a test payment with card " +
+          "4000000000000077 to increase available balance. See stripe.com/docs/testing#available-balance",
+        Exception.Type.InvalidParam
+      );
+    }
+
+    if (isStripe) {
+      throw new Exception(
+        `Stripe could not complete the payout: ${errMsg}`,
+        Exception.Type.InvalidParam
       );
     }
 

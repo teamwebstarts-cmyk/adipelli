@@ -30,7 +30,7 @@ import { router as demandRouter } from "./demand";
 import { router as issueRouter } from "./issue";
 import { router as streakRouter } from "./streak";
 import { router as referralRouter } from "./referral";
-import { router as walletRouter } from "./wallet";
+import { router as walletRouter, publicRouter as walletPublicRouter } from "./wallet";
 
 import { router as searchRouter } from "./search"
 
@@ -68,6 +68,9 @@ router.post("/users", json(registerUser));
 
 // Public review routes (anyone can view reviews and stats)
 router.use("/reviews", reviewPublicRoutes);
+
+// Stripe webhook must be public (no JWT) — register BEFORE Authenticator
+router.use("/wallet", walletPublicRouter);
 
 // Apply authentication middleware to all protected routes
 if (!yesno(setting("authentication.disable"))) {

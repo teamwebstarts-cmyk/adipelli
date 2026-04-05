@@ -151,9 +151,9 @@ const WithdrawalSchema = new Schema<_Withdrawal>(
       index: true,
     },
     
-    // Bank info snapshot
-    bankAccountMask: { type: String, required: true },
-    bankAccountName: { type: String, required: true },
+    // Bank info snapshot (optional when using Stripe Connect)
+    bankAccountMask: { type: String, required: false },
+    bankAccountName: { type: String, required: false },
     institutionName: { type: String },
     
     // Stripe info

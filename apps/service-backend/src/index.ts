@@ -1,4 +1,4 @@
-import express, { Request, Response, NextFunction } from "express";
+import express, { type NextFunction, type Request, type Response } from "express";
 import cors from "cors";
 import helmet from "helmet";
 import logger from "./utils/src/logger";
@@ -66,8 +66,15 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
 }));
 
-// Request size limits
-app.use(express.json({ limit: '10mb' })); // 10MB limit for JSON payloads
+// Body parsing: Stripe webhooks MUST receive the raw body (signature verification).
+// If express.json() runs first, req.body is a parsed object and constructEvent fails with 400.
+app.use((req: Request, res: Response, next: NextFunction) => {
+  const pathOnly = req.originalUrl.split("?")[0];
+  if (pathOnly === "/api/v1/wallet/stripe/webhook") {
+    return express.raw({ type: "application/json", limit: "2mb" })(req, res, next);
+  }
+  return express.json({ limit: "10mb" })(req, res, next);
+});
 app.use(express.urlencoded({ extended: true, limit: '10mb' })); // 10MB limit for URL-encoded payloads
 
 // Connect to the database

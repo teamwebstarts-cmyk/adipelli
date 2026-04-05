@@ -19,11 +19,9 @@ Your Stripe integration is **fully implemented**. Here's what you need to test i
 
 ## 🔑 Step 1: Get Your Stripe Keys
 
-### Your API Keys (Already provided):
-```
-Secret Key: sk_test_51TI4sLHkaNRtjI3NaHlhwe0XP5rVyibXdtLsqj6sSCrj7cf3g8qDabXBpDXULQhcddVhNVypOhPua2gdOm5Rs4Wv00QfGFYhgY
-Publishable Key: pk_test_51TI4sLHkaNRtjI3N9U4a0062Nwa3t1JqPFqSSNs9dMfaCKBu27yAJqisZAwq6foBUspbh1lRq1wFlzV6ZNapbvyL004066uXgx
-```
+### API keys
+
+Copy **Test mode** keys from **Developers → API keys** (`sk_test_...`, `pk_test_...`). Do not commit real keys into git.
 
 ### Get Webhook Secret (Follow These Steps):
 
@@ -32,17 +30,29 @@ Publishable Key: pk_test_51TI4sLHkaNRtjI3N9U4a0062Nwa3t1JqPFqSSNs9dMfaCKBu27yAJq
 3. **For local testing**, you have two options:
 
 #### Option A: Use Stripe CLI (Recommended for Local Testing)
-```bash
-# Install Stripe CLI (Windows)
-scoop install stripe
 
-# Or download from: https://stripe.com/docs/stripe-cli
+**Install (Windows — winget):**
+```powershell
+winget install Stripe.StripeCli
+```
 
-# Login to Stripe
+After install, **`stripe` may be “not recognized”** in the **same** PowerShell window until PATH reloads. Do **one** of:
+
+- **Close and reopen** the terminal (or Cursor), then run `stripe version`, or  
+- Run once: `.\scripts\stripe-refresh-path.ps1` (from repo root), or  
+- Paste:  
+  `$env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")`
+
+**Login & listen:**
+```powershell
 stripe login
+stripe listen --forward-to http://localhost:8000/api/v1/wallet/stripe/webhook
+```
 
-# Forward webhooks to your local server
-stripe listen --forward-to localhost:8000/api/v1/wallet/stripe/webhook
+**Or use the helper** (refreshes PATH + same forward URL):
+```powershell
+cd c:\path\to\adipelli
+.\scripts\stripe-listen.ps1
 ```
 This will output something like:
 ```
@@ -62,9 +72,45 @@ pnpm dev
 # In another terminal, create tunnel
 ngrok http 8000
 
-# You'll get a URL like: https://abc123.ngrok.io
-# Use this in Stripe: https://abc123.ngrok.io/api/v1/wallet/stripe/webhook
+# You'll get a URL like: https://abc123.ngrok-free.app (ngrok v3 domains vary)
+# Use this in Stripe: https://YOUR-SUBDOMAIN.ngrok-free.app/api/v1/wallet/stripe/webhook
 ```
+
+#### Option B2: Stripe Dashboard (Workbench) + ngrok — **signing secret for `STRIPE_WEBHOOK_SECRET`**
+
+Use this when you want a **persistent endpoint** in the Dashboard (not only Stripe CLI).
+
+1. **Start backend** on port `8000` (`pnpm dev` in `apps/service-backend`).
+2. **Start ngrok** (same port): `ngrok http 8000` → copy the **HTTPS** URL (e.g. `https://abcd-12-34-56-78.ngrok-free.app`).
+3. In Stripe Dashboard: stay in **Test mode / Sandbox** → **Workbench** → **Webhooks** tab → **+ Add destination** (or **Add endpoint** in older UI).
+4. **Endpoint URL** (exact path your app exposes):
+
+   `https://<YOUR-NGROK-HOST>/api/v1/wallet/stripe/webhook`
+
+   Example: `https://abcd-12-34-56-78.ngrok-free.app/api/v1/wallet/stripe/webhook`
+
+5. **Select events** — the backend handles only these (add them explicitly or use “Select events”):
+
+   | Event | Purpose |
+   |-------|--------|
+   | `account.updated` | Connect onboarding / KYC status |
+   | `transfer.created` | Withdrawal transfer tracking |
+   | `transfer.updated` | Transfer status changes |
+   | `transfer.reversed` | Transfer failed / reversed |
+   | `payout.paid` | Payout completed |
+   | `payout.failed` | Payout failed |
+
+   (You can also subscribe to a wider set; unhandled types are ignored with a log.)
+
+6. **Save** the endpoint.
+7. Open the **endpoint details** → **Signing secret** → **Reveal** → copy the value starting with `whsec_`.
+8. Set **`STRIPE_WEBHOOK_SECRET=whsec_...`** in `packages/config/.env` and **restart** the backend.
+
+**Notes:**
+
+- **ngrok URL changes** each free session unless you use a **reserved domain** — when it changes, update the endpoint URL in Stripe or you will get delivery failures.
+- **Localhost** cannot be used as the Dashboard webhook URL; the tunnel **is** your public URL.
+- Alternative: **“Test with a local listener”** in the Dashboard uses **Stripe CLI** (`stripe listen`) — the `whsec_` from the CLI output goes in `.env` instead (no ngrok).
 
 ---
 
@@ -73,10 +119,10 @@ ngrok http 8000
 Update your `.env` file (or `fake.env` for development):
 
 ```env
-# Stripe Configuration
-STRIPE_SECRET_KEY=sk_test_51TI4sLHkaNRtjI3NaHlhwe0XP5rVyibXdtLsqj6sSCrj7cf3g8qDabXBpDXULQhcddVhNVypOhPua2gdOm5Rs4Wv00QfGFYhgY
-STRIPE_PUBLISHABLE_KEY=pk_test_51TI4sLHkaNRtjI3N9U4a0062Nwa3t1JqPFqSSNs9dMfaCKBu27yAJqisZAwq6foBUspbh1lRq1wFlzV6ZNapbvyL004066uXgx
-STRIPE_WEBHOOK_SECRET=whsec_YOUR_WEBHOOK_SECRET_HERE
+# Stripe Configuration (use Test mode keys from Dashboard → Developers → API keys)
+STRIPE_SECRET_KEY=sk_test_xxxxxxxx
+STRIPE_PUBLISHABLE_KEY=pk_test_xxxxxxxx
+STRIPE_WEBHOOK_SECRET=whsec_xxxxxxxx
 
 # Client URL (where user returns after Stripe onboarding)
 CLIENT_URL=http://localhost:3000

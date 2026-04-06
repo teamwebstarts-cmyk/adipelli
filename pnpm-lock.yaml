@@ -254,6 +254,9 @@ importers:
       '@types/react':
         specifier: ~19.1.0
         version: 19.1.17
+      eas-cli:
+        specifier: ^16.0.0
+        version: 16.32.0(@types/node@24.10.13)(typescript@5.9.3)
       jest:
         specifier: ^29.7.0
         version: 29.7.0(@types/node@24.10.13)(ts-node@10.9.2(@types/node@24.10.13)(typescript@5.9.3))

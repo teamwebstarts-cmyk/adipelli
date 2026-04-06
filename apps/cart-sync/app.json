@@ -58,7 +58,8 @@
         "NSCameraUsageDescription": "This app needs access to your camera to take photos of your store.",
         "NSPhotoLibraryUsageDescription": "This app needs access to your photo library to select store photos.",
         "NSLocationWhenInUseUsageDescription": "This app needs access to your location to set your store location on the map.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "This app needs access to your location to set your store location on the map."
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "This app needs access to your location to set your store location on the map.",
+        "ITSAppUsesNonExemptEncryption": false
       },
       "bundleIdentifier": "com.anonymous.cartSync",
       "config": {

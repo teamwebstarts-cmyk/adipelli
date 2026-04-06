@@ -20,6 +20,8 @@ import {
   Dimensions,
   StyleSheet,
   KeyboardAvoidingView,
+  Keyboard,
+  Pressable,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
@@ -27,6 +29,12 @@ import * as Location from "expo-location";
 import StandaloneBottomBar from "../../components/StandaloneBottomBar";
 
 const { width } = Dimensions.get("window");
+/** Matches `styles.headerContainer.paddingHorizontal` — used for store ads carousel width + auto-slide math. */
+const STORE_PROFILE_GUTTER = 22;
+const STORE_ADS_GAP = 12;
+const STORE_ADS_AUTO_INTERVAL_MS = 5000;
+const STORE_ADS_AUTO_PAUSE_AFTER_USER_MS = 12000;
+
 import {
   Grid,
   Utensils,
@@ -49,9 +57,13 @@ import {
   ChevronRight,
   Pencil,
   Fuel,
-  X
+  X,
+  Sparkles,
+  Tag,
+  ExternalLink,
 } from "lucide-react-native";
-import { styles } from "./styles";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { styles, STATION_PROFILE_PAGE_BG } from "./styles";
 import { storeService, inventoryService, favoriteService, locationService, reviewService, adCampaignService, storeProductConfigService } from "../../services";
 import { session } from "../../services/sessionManager";
 import { formatDuration } from "../../utils/formatters";
@@ -67,41 +79,97 @@ const writeReviewOverlayBg = StyleSheet.create({
   root: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.5)" },
 }).root;
 const coffeeStreakBanner = StyleSheet.create({
-  card: {
+  touchWrap: {
     marginTop: 16,
-    borderRadius: 16,
+    borderRadius: 18,
+    overflow: "hidden",
+    ...Platform.select({
+      ios: {
+        shadowColor: "#166534",
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.14,
+        shadowRadius: 12,
+      },
+      android: {
+        elevation: 4,
+      },
+    }),
+  },
+  gradient: {
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: "#DCFCE7",
-    backgroundColor: "#F0FDF4",
-    paddingHorizontal: 14,
-    paddingVertical: 14,
+    borderColor: "rgba(22, 101, 52, 0.14)",
+    paddingVertical: 16,
+    paddingHorizontal: 16,
     flexDirection: "row",
     alignItems: "center",
   },
-  iconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: "#166534",
+  iconWrap: {
+    position: "relative",
+    marginRight: 14,
+  },
+  iconGradient: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
-    marginRight: 12,
+    ...Platform.select({
+      ios: {
+        shadowColor: "#14532D",
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.28,
+        shadowRadius: 6,
+      },
+      android: { elevation: 3 },
+    }),
+  },
+  rewardBadge: {
+    position: "absolute",
+    top: -6,
+    right: -6,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: "#F59E0B",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2.5,
+    borderColor: "#FFFBEB",
   },
   textWrap: {
     flex: 1,
+    minWidth: 0,
+  },
+  kicker: {
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 1.4,
+    color: "#65A30D",
+    textTransform: "uppercase",
+    marginBottom: 4,
   },
   title: {
     color: "#14532D",
-    fontSize: 15,
+    fontSize: 17,
     fontWeight: "800",
+    letterSpacing: -0.35,
   },
   subtitle: {
-    marginTop: 2,
+    marginTop: 5,
     color: "#166534",
     fontSize: 13,
-    fontWeight: "500",
+    fontWeight: "600",
+    lineHeight: 18,
+    opacity: 0.92,
   },
-  chevron: {
+  ctaCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "rgba(22, 101, 52, 0.1)",
+    alignItems: "center",
+    justifyContent: "center",
     marginLeft: 8,
   },
 });
@@ -228,6 +296,7 @@ function formatCategoryLabel(cat: string): string {
 }
 
 const StationProfile: React.FC = () => {
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const route: any = useRoute();
   const stationId: string | undefined = route?.params?.stationId;
@@ -259,6 +328,8 @@ const StationProfile: React.FC = () => {
   const [reportPriceDieselCash, setReportPriceDieselCash] = useState("");
   const [reportPriceDieselCredit, setReportPriceDieselCredit] = useState("");
   const [submittingGasPrice, setSubmittingGasPrice] = useState(false);
+  /** Bottom inset so the fuel sheet sits above the keyboard (KAV is unreliable in transparent bottom modals). */
+  const [gasPriceKeyboardInset, setGasPriceKeyboardInset] = useState(0);
 
   const [stationData, setStationData] = useState<any | null>(null);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
@@ -269,6 +340,8 @@ const StationProfile: React.FC = () => {
   const [storeAdItems, setStoreAdItems] = useState<Array<{ id: string; imageUrl: string; link?: string }>>([]);
   const [loadingStoreAds, setLoadingStoreAds] = useState(false);
   const [currentStoreAdIndex, setCurrentStoreAdIndex] = useState(0);
+  const storeAdsScrollRef = useRef<ScrollView>(null);
+  const storeAdsAutoPausedUntilRef = useRef(0);
 
   // Carousel cycle effect
   useEffect(() => {
@@ -291,6 +364,26 @@ const StationProfile: React.FC = () => {
       return () => clearInterval(interval);
     }
   }, [stationData?.images, fadeAnim]);
+
+  useEffect(() => {
+    if (!gasPriceEditVisible) {
+      setGasPriceKeyboardInset(0);
+      return;
+    }
+    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const onShow = Keyboard.addListener(showEvent, (e) => {
+      setGasPriceKeyboardInset(e.endCoordinates.height);
+    });
+    const onHide = Keyboard.addListener(hideEvent, () => {
+      setGasPriceKeyboardInset(0);
+    });
+    return () => {
+      onShow.remove();
+      onHide.remove();
+    };
+  }, [gasPriceEditVisible]);
+
   const [items, setItems] = useState<any[]>([]);
   const [reviews, setReviews] = useState<any[]>([]);
   const [loadingMoreReviews, setLoadingMoreReviews] = useState(false);
@@ -534,6 +627,31 @@ const StationProfile: React.FC = () => {
     };
   }, [stationId]);
 
+  /** When ads load or change, reset carousel position. */
+  useEffect(() => {
+    setCurrentStoreAdIndex(0);
+    const t = requestAnimationFrame(() => {
+      storeAdsScrollRef.current?.scrollTo({ x: 0, animated: false });
+    });
+    return () => cancelAnimationFrame(t);
+  }, [storeAdItems, width]);
+
+  /** Auto-advance store deals carousel (pauses briefly after user swipes). */
+  useEffect(() => {
+    if (storeAdItems.length <= 1) return;
+    const snapInterval = width - STORE_PROFILE_GUTTER * 2 + STORE_ADS_GAP;
+    const tick = () => {
+      if (Date.now() < storeAdsAutoPausedUntilRef.current) return;
+      setCurrentStoreAdIndex((prev) => {
+        const next = (prev + 1) % storeAdItems.length;
+        storeAdsScrollRef.current?.scrollTo({ x: next * snapInterval, animated: true });
+        return next;
+      });
+    };
+    const id = setInterval(tick, STORE_ADS_AUTO_INTERVAL_MS);
+    return () => clearInterval(id);
+  }, [storeAdItems.length, width]);
+
   const hasFuelPrices = useMemo(() => {
     const raw = stationData?.raw;
     if (!raw) return false;
@@ -556,59 +674,112 @@ const StationProfile: React.FC = () => {
     return any;
   }, [stationData]);
 
-  const renderStoreAdsCarousel = () => {
+  const renderStoreAdsCarousel = (opts?: { embeddedInFuel?: boolean }) => {
     if (!storeAdItems.length) return null;
 
     const s: any = styles;
-    const adCardWidth = Math.max(260, width - 44);
-    const snapInterval = adCardWidth + 12;
+    const adCardWidth = width - STORE_PROFILE_GUTTER * 2;
+    const snapInterval = adCardWidth + STORE_ADS_GAP;
 
     return (
-      <View style={s.storeAdsCarouselWrapper}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          snapToInterval={snapInterval}
-          decelerationRate="fast"
-          onMomentumScrollEnd={(e) => {
-            const x = e.nativeEvent.contentOffset.x;
-            const idx = Math.round(x / snapInterval);
-            setCurrentStoreAdIndex(Math.max(0, Math.min(storeAdItems.length - 1, idx)));
-          }}
-          contentContainerStyle={s.storeAdsCarouselContent}
-        >
-          {storeAdItems.map((ad, idx) => (
-            <View key={ad.id} style={[s.storeAdsCard, { width: adCardWidth }]}>
-              {ad.link ? (
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  onPress={() => Linking.openURL(ad.link!).catch(() => {})}
-                >
-                  <Image source={{ uri: ad.imageUrl }} style={s.storeAdsImage} resizeMode="cover" />
-                </TouchableOpacity>
-              ) : (
-                <Image source={{ uri: ad.imageUrl }} style={s.storeAdsImage} resizeMode="cover" />
-              )}
-              {storeAdItems.length > 1 && idx === currentStoreAdIndex && (
-                <View style={s.storeAdsEdgeGlow} pointerEvents="none" />
-              )}
-            </View>
-          ))}
-        </ScrollView>
-
-        {storeAdItems.length > 1 && (
-          <View style={s.storeAdsDotsContainer}>
-            {storeAdItems.map((_, i) => (
-              <View
-                key={i}
-                style={[
-                  s.storeAdsDot,
-                  i === currentStoreAdIndex && s.storeAdsDotActive,
-                ]}
-              />
-            ))}
+      <View
+        style={[
+          s.storeAdsSection,
+          opts?.embeddedInFuel ? s.storeAdsSectionEmbedded : null,
+        ]}
+      >
+        <View style={s.storeAdsSectionHeader}>
+          <View style={s.storeAdsSectionIconWrap}>
+            <LinearGradient
+              colors={["#166534", "#15803D"]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={s.storeAdsSectionIconGradient}
+            >
+              <Tag size={17} color="#FFFFFF" strokeWidth={2.2} />
+            </LinearGradient>
           </View>
-        )}
+          <View style={s.storeAdsSectionHeaderText}>
+            <Text style={s.storeAdsSectionTitle}>Store deals</Text>
+            <Text style={s.storeAdsSectionSubtitle}>Offers from this store</Text>
+          </View>
+        </View>
+
+        <View style={s.storeAdsCarouselWrapper}>
+          <ScrollView
+            ref={storeAdsScrollRef}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            snapToInterval={snapInterval}
+            snapToAlignment="start"
+            decelerationRate="fast"
+            onScrollBeginDrag={() => {
+              storeAdsAutoPausedUntilRef.current = Date.now() + STORE_ADS_AUTO_PAUSE_AFTER_USER_MS;
+            }}
+            onMomentumScrollEnd={(e) => {
+              const x = e.nativeEvent.contentOffset.x;
+              const idx = Math.round(x / snapInterval);
+              setCurrentStoreAdIndex(Math.max(0, Math.min(storeAdItems.length - 1, idx)));
+            }}
+            contentContainerStyle={s.storeAdsCarouselContent}
+          >
+            {storeAdItems.map((ad, idx) => (
+              <View
+                key={ad.id}
+                style={[
+                  s.storeAdsCardOuter,
+                  { width: adCardWidth, marginRight: idx === storeAdItems.length - 1 ? 0 : STORE_ADS_GAP },
+                ]}
+              >
+                {ad.link ? (
+                  <TouchableOpacity
+                    activeOpacity={0.92}
+                    onPress={() => Linking.openURL(ad.link!).catch(() => {})}
+                    style={s.storeAdsTouchable}
+                  >
+                    <Image source={{ uri: ad.imageUrl }} style={s.storeAdsImage} resizeMode="cover" />
+                    <LinearGradient
+                      colors={["transparent", "rgba(15,23,42,0.5)"]}
+                      style={s.storeAdsImageFade}
+                      pointerEvents="none"
+                    />
+                    <View style={s.storeAdsOpenPill} pointerEvents="none">
+                      <ExternalLink size={13} color="#FFFFFF" strokeWidth={2.4} />
+                      <Text style={s.storeAdsOpenPillText}>Open link</Text>
+                    </View>
+                  </TouchableOpacity>
+                ) : (
+                  <View style={s.storeAdsImageOnly}>
+                    <Image source={{ uri: ad.imageUrl }} style={s.storeAdsImage} resizeMode="cover" />
+                    <LinearGradient
+                      colors={["transparent", "rgba(15,23,42,0.38)"]}
+                      style={s.storeAdsImageFade}
+                      pointerEvents="none"
+                    />
+                    <View style={s.storeAdsStaticBadge} pointerEvents="none">
+                      <Sparkles size={12} color="#FFFFFF" strokeWidth={2.2} />
+                      <Text style={s.storeAdsStaticBadgeText}>In-store</Text>
+                    </View>
+                  </View>
+                )}
+              </View>
+            ))}
+          </ScrollView>
+
+          {storeAdItems.length > 1 && (
+            <View style={s.storeAdsDotsContainer}>
+              {storeAdItems.map((_, i) => (
+                <View
+                  key={i}
+                  style={[
+                    s.storeAdsDot,
+                    i === currentStoreAdIndex && s.storeAdsDotActive,
+                  ]}
+                />
+              ))}
+            </View>
+          )}
+        </View>
       </View>
     );
   };
@@ -900,8 +1071,12 @@ const StationProfile: React.FC = () => {
 
       {/* 2. OVERLAPPING DETAILS CARD */}
       <View style={styles.headerContainer}>
-        {/* Pull handle indicator */}
-        <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: '#E2E8F0', alignSelf: 'center', marginBottom: 20 }} />
+        <LinearGradient
+          colors={["#E2E8F0", "#CBD5E1", "#F1F5F9"]}
+          start={{ x: 0, y: 0.5 }}
+          end={{ x: 1, y: 0.5 }}
+          style={styles.pullHandle}
+        />
 
         {/* Name & Basic Info */}
         <View style={styles.headerTopSection}>
@@ -955,7 +1130,9 @@ const StationProfile: React.FC = () => {
               )}
 
               <View style={styles.addressRow}>
-                <MapPin size={14} color="#64748B" />
+                <View style={styles.addressIconWrap}>
+                  <MapPin size={15} color="#166534" strokeWidth={2.2} />
+                </View>
                 <Text style={styles.stationAddress}>
                   {stationData?.address || "Address unavailable"}
                 </Text>
@@ -1002,34 +1179,91 @@ const StationProfile: React.FC = () => {
                       <Modal
                         visible={hoursDropdownVisible}
                         transparent
-                        animationType="fade"
+                        animationType="slide"
+                        statusBarTranslucent
                         onRequestClose={() => setHoursDropdownVisible(false)}
                       >
-                        <TouchableOpacity
-                          style={styles.hoursDropdownBackdrop}
-                          activeOpacity={1}
-                          onPress={() => setHoursDropdownVisible(false)}
-                        >
-                          <View style={styles.hoursDropdownCard} onStartShouldSetResponder={() => true}>
-                            <Text style={styles.hoursDropdownTitle}>
-                              Hours: {dayLabel(getCurrentDayName())} {formatDayHours(todayEntry)}
-                            </Text>
-                            {getOrderedDaysForDropdown().map((day) => {
-                              const entry = hoursMap.get(day);
-                              const isCurrentDay = day === getCurrentDayName();
-                              return (
-                                <View key={day} style={[styles.hoursDropdownRow, isCurrentDay && styles.hoursDropdownRowCurrent]}>
-                                  <Text style={[styles.hoursDropdownRowDay, isCurrentDay && styles.hoursDropdownRowDayCurrent]}>
-                                    {dayLabel(day)}
-                                  </Text>
-                                  <Text style={[styles.hoursDropdownRowHours, isCurrentDay && styles.hoursDropdownRowHoursCurrent]}>
-                                    {formatDayHours(entry)}
-                                  </Text>
+                        <View style={styles.hoursSheetRoot}>
+                          <Pressable
+                            style={styles.hoursSheetBackdrop}
+                            onPress={() => setHoursDropdownVisible(false)}
+                            accessibilityLabel="Dismiss opening hours"
+                          />
+                          {/* Full-bleed white sheet to screen bottom (same pattern as DigitalReceipts detail sheet); safe area only inside scroll */}
+                          <View style={styles.hoursSheetCard}>
+                            <View style={styles.hoursSheetCardInner}>
+                              <View style={styles.hoursSheetGrabber} />
+                              <View style={styles.hoursSheetHeader}>
+                                <View style={styles.hoursSheetHeaderLeft}>
+                                  <View style={styles.hoursSheetIconCircle}>
+                                    <Clock size={22} color="#166534" strokeWidth={2.2} />
+                                  </View>
+                                  <View style={styles.hoursSheetHeaderText}>
+                                    <Text style={styles.hoursSheetTitle}>Opening hours</Text>
+                                    <Text style={styles.hoursSheetSubtitle} numberOfLines={2}>
+                                      Today · {dayLabel(getCurrentDayName())}{" "}
+                                      <Text style={styles.hoursSheetSubtitleEm}>{formatDayHours(todayEntry)}</Text>
+                                    </Text>
+                                  </View>
                                 </View>
-                              );
-                            })}
+                                <TouchableOpacity
+                                  style={styles.hoursSheetCloseBtn}
+                                  onPress={() => setHoursDropdownVisible(false)}
+                                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                                  accessibilityLabel="Close"
+                                >
+                                  <X size={20} color="#64748B" strokeWidth={2.2} />
+                                </TouchableOpacity>
+                              </View>
+                              <ScrollView
+                                style={styles.hoursSheetScroll}
+                                contentContainerStyle={[
+                                  styles.hoursSheetScrollContent,
+                                  { paddingBottom: 16 + Math.max(insets.bottom, Platform.OS === "android" ? 12 : 0) },
+                                ]}
+                                showsVerticalScrollIndicator={false}
+                                bounces={false}
+                              >
+                                {getOrderedDaysForDropdown().map((day, idx, arr) => {
+                                  const entry = hoursMap.get(day);
+                                  const isCurrentDay = day === getCurrentDayName();
+                                  const isLast = idx === arr.length - 1;
+                                  return (
+                                    <View
+                                      key={day}
+                                      style={[
+                                        styles.hoursSheetRow,
+                                        isCurrentDay && styles.hoursSheetRowCurrent,
+                                        !isCurrentDay && !isLast && styles.hoursSheetRowDivider,
+                                      ]}
+                                    >
+                                      <View style={styles.hoursSheetDayCol}>
+                                        {isCurrentDay ? (
+                                          <View style={styles.hoursSheetTodayPill}>
+                                            <Text style={styles.hoursSheetTodayPillText}>Today</Text>
+                                          </View>
+                                        ) : null}
+                                        <Text
+                                          style={[styles.hoursSheetDay, isCurrentDay && styles.hoursSheetDayActive]}
+                                        >
+                                          {dayLabel(day)}
+                                        </Text>
+                                      </View>
+                                      <Text
+                                        style={[
+                                          styles.hoursSheetHours,
+                                          isCurrentDay && styles.hoursSheetHoursActive,
+                                        ]}
+                                      >
+                                        {formatDayHours(entry)}
+                                      </Text>
+                                    </View>
+                                  );
+                                })}
+                              </ScrollView>
+                            </View>
                           </View>
-                        </TouchableOpacity>
+                        </View>
                       </Modal>
                     </>
                   );
@@ -1110,7 +1344,7 @@ const StationProfile: React.FC = () => {
                     </View>
 
                     {/* Owner-created store ad carousel under prices when fuel prices exist */}
-                    {storeAdItems.length > 0 && hasFuelPrices && renderStoreAdsCarousel()}
+                    {storeAdItems.length > 0 && hasFuelPrices && renderStoreAdsCarousel({ embeddedInFuel: true })}
                   </View>
                 );
               })()}
@@ -1176,8 +1410,8 @@ const StationProfile: React.FC = () => {
 
         {stationData?.raw?.isStreakPartner ? (
           <TouchableOpacity
-            style={coffeeStreakBanner.card}
-            activeOpacity={0.88}
+            style={coffeeStreakBanner.touchWrap}
+            activeOpacity={0.92}
             onPress={() =>
               (navigation as any).navigate("coffee-streak", {
                 storeId: stationId,
@@ -1185,14 +1419,37 @@ const StationProfile: React.FC = () => {
               })
             }
           >
-            <View style={coffeeStreakBanner.iconBox}>
-              <Coffee size={22} color="#FFFFFF" strokeWidth={2.2} />
-            </View>
-            <View style={coffeeStreakBanner.textWrap}>
-              <Text style={coffeeStreakBanner.title}>Coffee Streak</Text>
-              <Text style={coffeeStreakBanner.subtitle}>Buy 7 days in a row → get 1 FREE coffee!</Text>
-            </View>
-            <ChevronRight size={18} color="#166534" strokeWidth={2.5} style={coffeeStreakBanner.chevron} />
+            <LinearGradient
+              colors={["#FFFBEB", "#F0FDF4", "#DCFCE7"]}
+              locations={[0, 0.45, 1]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={coffeeStreakBanner.gradient}
+            >
+              <View style={coffeeStreakBanner.iconWrap}>
+                <LinearGradient
+                  colors={["#22C55E", "#166534", "#14532D"]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={coffeeStreakBanner.iconGradient}
+                >
+                  <Coffee size={24} color="#FFFFFF" strokeWidth={2.2} />
+                </LinearGradient>
+                <View style={coffeeStreakBanner.rewardBadge}>
+                  <Sparkles size={12} color="#FFFFFF" strokeWidth={2.5} />
+                </View>
+              </View>
+              <View style={coffeeStreakBanner.textWrap}>
+                <Text style={coffeeStreakBanner.kicker}>Rewards program</Text>
+                <Text style={coffeeStreakBanner.title}>Coffee Streak</Text>
+                <Text style={coffeeStreakBanner.subtitle}>
+                  Buy 7 days in a row — unlock a free coffee
+                </Text>
+              </View>
+              <View style={coffeeStreakBanner.ctaCircle}>
+                <ChevronRight size={20} color="#166534" strokeWidth={2.5} />
+              </View>
+            </LinearGradient>
           </TouchableOpacity>
         ) : null}
       </View>
@@ -1355,7 +1612,7 @@ const StationProfile: React.FC = () => {
     const isEmojiOrText = imageUrl && !isValidImageUrl;
 
     return (
-      <View style={{ backgroundColor: '#FFFFFF', paddingHorizontal: 22 }}>
+      <View style={{ backgroundColor: STATION_PROFILE_PAGE_BG, paddingHorizontal: 22 }}>
         <TouchableOpacity
           style={styles.productListCard}
           onPress={() => (navigation as any).navigate("product-details", {
@@ -1517,7 +1774,7 @@ const StationProfile: React.FC = () => {
     );
     const CARD_WIDTH = (Dimensions.get("window").width - 44 - 12) / 2;
     return (
-      <View style={{ paddingHorizontal: 22, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', paddingBottom: 24, backgroundColor: '#FFFFFF' }}>
+      <View style={{ paddingHorizontal: 22, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', paddingBottom: 24, backgroundColor: STATION_PROFILE_PAGE_BG }}>
         {[1, 2, 3, 4, 5, 6].map((i) => (
           <View key={i} style={[styles.skeletonProductCardOuter, { width: CARD_WIDTH, marginBottom: 20 }]}>
             <View style={styles.skeletonProductImage}>
@@ -1630,6 +1887,10 @@ const StationProfile: React.FC = () => {
         ]}
       >
         <View style={styles.stickyHeaderBackground} />
+        <View style={styles.stickyHeaderPatternWrap} pointerEvents="none">
+          <View style={styles.stickyHeaderDecorCircle1} />
+          <View style={styles.stickyHeaderDecorCircle2} />
+        </View>
         <View style={styles.stickyHeaderContent}>
           <Text style={styles.stickyHeaderTitle} numberOfLines={1}>
             {stationData?.name}
@@ -1667,7 +1928,7 @@ const StationProfile: React.FC = () => {
         renderItem={viewMode === 'grid' ? renderProduct : renderProductList}
         keyExtractor={item => item.id}
         numColumns={viewMode === 'grid' ? 2 : 1}
-        columnWrapperStyle={viewMode === 'grid' ? { justifyContent: 'space-between', paddingHorizontal: 22, backgroundColor: '#FFFFFF' } : null}
+        columnWrapperStyle={viewMode === 'grid' ? { justifyContent: 'space-between', paddingHorizontal: 22, backgroundColor: STATION_PROFILE_PAGE_BG } : null}
         contentContainerStyle={styles.productsGrid}
         ListHeaderComponent={renderHeader()}
         showsVerticalScrollIndicator={false}
@@ -1676,12 +1937,12 @@ const StationProfile: React.FC = () => {
           { useNativeDriver: true }
         )}
         scrollEventThrottle={16}
-        ListFooterComponent={<View style={{ height: 100, backgroundColor: '#FFFFFF' }} />}
+        ListFooterComponent={<View style={{ height: 100, backgroundColor: STATION_PROFILE_PAGE_BG }} />}
         ListEmptyComponent={
           loadingProducts ? (
             <ProductGridSkeleton />
           ) : (
-            <View style={[styles.emptyState, { backgroundColor: '#FFFFFF', marginTop: 0, paddingTop: 40 }]}>
+            <View style={[styles.emptyState, { backgroundColor: STATION_PROFILE_PAGE_BG, marginTop: 0, paddingTop: 40 }]}>
               <View style={styles.emptyIconBg}>
                 <View style={styles.emptyIconGlow} />
                 <LinearGradient
@@ -1855,117 +2116,129 @@ const StationProfile: React.FC = () => {
         </View>
       </Modal>
 
-      {/* Report Prices modal - cart-sync overlay & keyboard structure */}
+      {/* Fuel prices — bottom sheet (same pattern as opening hours) */}
       <Modal
         visible={gasPriceEditVisible}
         transparent
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => setGasPriceEditVisible(false)}
         statusBarTranslucent
       >
-        <View style={styles.modalOverlayWrapper}>
-          <View style={styles.modalOverlayBg} />
-          <KeyboardAvoidingView
-            style={styles.modalKeyboardAvoid}
-            behavior={Platform.OS === "ios" ? "padding" : "height"}
-            keyboardVerticalOffset={Platform.OS === "ios" ? 40 : 20}
-          >
-            <View style={styles.modalOverlayContent}>
-              <ScrollView
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator={true}
-                contentContainerStyle={styles.gasPriceModalScrollContent}
-              >
-                <TouchableOpacity activeOpacity={1} onPress={() => {}}>
-                  <View style={styles.gasPriceModalContent}>
-                    {/* Header */}
-                    <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 16 }}>
-                      <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: "#DCFCE7", alignItems: "center", justifyContent: "center", marginRight: 12 }}>
-                        <Fuel size={18} color="#166534" />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={{ fontSize: 16, fontWeight: "800", color: "#0F172A", letterSpacing: -0.3 }} numberOfLines={1}>{stationData?.name}</Text>
-                        <Text style={{ fontSize: 12, color: "#64748B", fontWeight: "500", marginTop: 1 }}>Cash & Credit per {stationData?.raw?.gasStationPriceUnit === "GALLON" ? "gal" : "L"}</Text>
-                      </View>
-                      <TouchableOpacity onPress={() => setGasPriceEditVisible(false)} style={{ padding: 4 }}>
-                        <X size={20} color="#94A3B8" />
-                      </TouchableOpacity>
+        <View style={styles.gasPriceSheetRoot}>
+          <Pressable
+            style={styles.gasPriceSheetBackdrop}
+            onPress={() => setGasPriceEditVisible(false)}
+            accessibilityLabel="Dismiss fuel prices"
+          />
+          <View style={[styles.gasPriceSheetKav, { marginBottom: gasPriceKeyboardInset }]}>
+            <View style={styles.gasPriceSheetCard}>
+              <View style={styles.gasPriceSheetCardInner}>
+                <View style={styles.hoursSheetGrabber} />
+                <View style={styles.gasPriceSheetHeader}>
+                  <View style={styles.gasPriceSheetHeaderLeft}>
+                    <View style={styles.hoursSheetIconCircle}>
+                      <Fuel size={22} color="#166534" strokeWidth={2.2} />
                     </View>
-
-                    {/* Divider */}
-                    <View style={{ height: 1, backgroundColor: "#F1F5F9", marginBottom: 20 }} />
-
-                    {/* Price Inputs - RTL single field (cart-sync store setup style) */}
-                    <View style={{ paddingRight: 4 }}>
-                {[
-                  { label: "Regular", cash: reportPriceRegularCash, setCash: setReportPriceRegularCash, credit: reportPriceRegularCredit, setCredit: setReportPriceRegularCredit, color: "#166534", bg: "#DCFCE7" },
-                  { label: "Midgrade", cash: reportPriceMidgradeCash, setCash: setReportPriceMidgradeCash, credit: reportPriceMidgradeCredit, setCredit: setReportPriceMidgradeCredit, color: "#D97706", bg: "#FEF3C7" },
-                  { label: "Diesel", cash: reportPriceDieselCash, setCash: setReportPriceDieselCash, credit: reportPriceDieselCredit, setCredit: setReportPriceDieselCredit, color: "#1D4ED8", bg: "#DBEAFE" },
-                ].map(({ label, cash, setCash, credit, setCredit, color, bg }) => (
-                  <View key={label} style={{ marginBottom: 16 }}>
-                    <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 8 }}>
-                      <View style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: bg, alignItems: "center", justifyContent: "center", marginRight: 8 }}>
-                        <Text style={{ fontSize: 11, fontWeight: "800", color }}>{label.slice(0, 1)}</Text>
-                      </View>
-                      <Text style={{ fontSize: 14, fontWeight: "600", color: "#374151" }}>{label}</Text>
-                    </View>
-                    <View style={{ flexDirection: "row", gap: 12 }}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={{ fontSize: 12, color: "#64748B", marginBottom: 4 }}>Cash</Text>
-                        <View style={styles.gasPriceInputWrapper}>
-                          <Text style={styles.gasPriceCurrency}>$</Text>
-                          <TextInput
-                            style={styles.gasPriceInputRtl}
-                            placeholder="0.00"
-                            placeholderTextColor="#9CA3AF"
-                            keyboardType="number-pad"
-                            value={cash}
-                            onChangeText={(text) => setCash(parseGasPriceFromDigits(text))}
-                            autoCorrect={false}
-                            maxLength={4}
-                          />
-                          <Text style={styles.gasPriceTrailingNine}>⁹</Text>
-                        </View>
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={{ fontSize: 12, color: "#64748B", marginBottom: 4 }}>Credit</Text>
-                        <View style={styles.gasPriceInputWrapper}>
-                          <Text style={styles.gasPriceCurrency}>$</Text>
-                          <TextInput
-                            style={styles.gasPriceInputRtl}
-                            placeholder="0.00"
-                            placeholderTextColor="#9CA3AF"
-                            keyboardType="number-pad"
-                            value={credit}
-                            onChangeText={(text) => setCredit(parseGasPriceFromDigits(text))}
-                            autoCorrect={false}
-                            maxLength={4}
-                          />
-                          <Text style={styles.gasPriceTrailingNine}>⁹</Text>
-                        </View>
-                      </View>
+                    <View style={styles.gasPriceSheetHeaderText}>
+                      <Text style={styles.gasPriceSheetTitle}>Fuel prices</Text>
+                      <Text style={styles.gasPriceSheetSubtitle} numberOfLines={2}>
+                        {stationData?.name}
+                      </Text>
+                      <Text style={styles.gasPriceSheetMeta}>
+                        Cash & credit · per {stationData?.raw?.gasStationPriceUnit === "GALLON" ? "gal" : "L"}
+                      </Text>
                     </View>
                   </View>
+                  <TouchableOpacity
+                    style={styles.hoursSheetCloseBtn}
+                    onPress={() => setGasPriceEditVisible(false)}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    accessibilityLabel="Close"
+                  >
+                    <X size={20} color="#64748B" strokeWidth={2.2} />
+                  </TouchableOpacity>
+                </View>
+                <View style={styles.gasPriceSheetHeaderDivider} />
+                <ScrollView
+                  keyboardShouldPersistTaps="handled"
+                  keyboardDismissMode="interactive"
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={[
+                    styles.gasPriceSheetScrollContent,
+                    {
+                      paddingBottom:
+                        16 +
+                        Math.max(insets.bottom, Platform.OS === "android" ? 12 : 0) +
+                        (gasPriceKeyboardInset > 0 ? 8 : 0),
+                    },
+                  ]}
+                >
+                  {[
+                    { label: "Regular", cash: reportPriceRegularCash, setCash: setReportPriceRegularCash, credit: reportPriceRegularCredit, setCredit: setReportPriceRegularCredit, color: "#166534", bg: "#DCFCE7" },
+                    { label: "Midgrade", cash: reportPriceMidgradeCash, setCash: setReportPriceMidgradeCash, credit: reportPriceMidgradeCredit, setCredit: setReportPriceMidgradeCredit, color: "#D97706", bg: "#FEF3C7" },
+                    { label: "Diesel", cash: reportPriceDieselCash, setCash: setReportPriceDieselCash, credit: reportPriceDieselCredit, setCredit: setReportPriceDieselCredit, color: "#1D4ED8", bg: "#DBEAFE" },
+                  ].map(({ label, cash, setCash, credit, setCredit, color, bg }) => (
+                    <View key={label} style={styles.gasPriceSheetGradeBlock}>
+                      <View style={styles.gasPriceSheetGradeHeader}>
+                        <View style={[styles.gasPriceSheetGradeLetter, { backgroundColor: bg }]}>
+                          <Text style={[styles.gasPriceSheetGradeLetterText, { color }]}>{label.slice(0, 1)}</Text>
+                        </View>
+                        <Text style={styles.gasPriceSheetGradeLabel}>{label}</Text>
+                      </View>
+                      <View style={styles.gasPriceSheetInputRow}>
+                        <View style={styles.gasPriceSheetFieldCol}>
+                          <Text style={styles.gasPriceSheetFieldCaption}>Cash</Text>
+                          <View style={styles.gasPriceInputWrapper}>
+                            <Text style={styles.gasPriceCurrency}>$</Text>
+                            <TextInput
+                              style={styles.gasPriceInputRtl}
+                              placeholder="0.00"
+                              placeholderTextColor="#9CA3AF"
+                              keyboardType="number-pad"
+                              value={cash}
+                              onChangeText={(text) => setCash(parseGasPriceFromDigits(text))}
+                              autoCorrect={false}
+                              maxLength={4}
+                            />
+                            <Text style={styles.gasPriceTrailingNine}>⁹</Text>
+                          </View>
+                        </View>
+                        <View style={styles.gasPriceSheetFieldCol}>
+                          <Text style={styles.gasPriceSheetFieldCaption}>Credit</Text>
+                          <View style={styles.gasPriceInputWrapper}>
+                            <Text style={styles.gasPriceCurrency}>$</Text>
+                            <TextInput
+                              style={styles.gasPriceInputRtl}
+                              placeholder="0.00"
+                              placeholderTextColor="#9CA3AF"
+                              keyboardType="number-pad"
+                              value={credit}
+                              onChangeText={(text) => setCredit(parseGasPriceFromDigits(text))}
+                              autoCorrect={false}
+                              maxLength={4}
+                            />
+                            <Text style={styles.gasPriceTrailingNine}>⁹</Text>
+                          </View>
+                        </View>
+                      </View>
+                    </View>
                   ))}
-                    </View>
-
-                    {/* Submit Button */}
-                    <TouchableOpacity
-                      onPress={handleSubmitGasPrice}
-                      disabled={submittingGasPrice}
-                      style={{ backgroundColor: "#166534", borderRadius: 14, paddingVertical: 14, alignItems: "center", marginTop: 20, shadowColor: "#166534", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 4 }}
-                      activeOpacity={0.85}
-                    >
-                      {submittingGasPrice
-                        ? <ActivityIndicator size="small" color="#FFF" />
-                        : <Text style={{ fontSize: 15, fontWeight: "800", color: "#FFF", letterSpacing: 0.2 }}>Update Prices</Text>
-                      }
-                    </TouchableOpacity>
-                  </View>
-                </TouchableOpacity>
-              </ScrollView>
+                  <TouchableOpacity
+                    onPress={handleSubmitGasPrice}
+                    disabled={submittingGasPrice}
+                    style={[styles.gasPriceSheetSubmitBtn, submittingGasPrice && styles.gasPriceSheetSubmitBtnDisabled]}
+                    activeOpacity={0.88}
+                  >
+                    {submittingGasPrice ? (
+                      <ActivityIndicator size="small" color="#FFF" />
+                    ) : (
+                      <Text style={styles.gasPriceSheetSubmitText}>Update prices</Text>
+                    )}
+                  </TouchableOpacity>
+                </ScrollView>
+              </View>
             </View>
-          </KeyboardAvoidingView>
+          </View>
         </View>
       </Modal>
 

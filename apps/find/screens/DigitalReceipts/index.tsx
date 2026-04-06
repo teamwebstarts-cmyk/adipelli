@@ -9,8 +9,18 @@ import {
   Modal,
   Pressable,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { CommonActions, useFocusEffect, useNavigation } from '@react-navigation/native';
-import { Receipt, Camera, X } from 'lucide-react-native';
+import {
+  Receipt,
+  Camera,
+  X,
+  Gift,
+  ChevronRight,
+  Sparkles,
+  FileText,
+  Clock,
+} from 'lucide-react-native';
 import { UserRole } from '@adipeli/shared-types/src/user';
 import type { TaskLevel } from '@adipeli/shared-types/src/task';
 import { Header } from '../../components/Header';
@@ -23,6 +33,9 @@ import {
 import { taskCustomerService, type RewardsWallet } from '../../services/task';
 import { session } from '../../services/sessionManager';
 import { styles } from './styles';
+
+const HERO_GRADIENT: [string, string, string] = ['#064E3B', '#166534', '#22C55E'];
+const DETAIL_HEADER_GRADIENT: [string, string] = ['#022C22', '#166534'];
 
 function formatCash(n: number): string {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n);
@@ -158,7 +171,12 @@ const DigitalReceiptsScreen = () => {
 
   return (
     <View style={styles.container}>
-      <Header title="Digital Receipts" icon={Receipt} onBackPress={goBackToRewards} />
+      <Header
+        title="Digital Receipts"
+        subtitle="Saved scans & total spending"
+        icon={Receipt}
+        onBackPress={goBackToRewards}
+      />
 
       <ScrollView
         style={styles.scrollView}
@@ -169,41 +187,58 @@ const DigitalReceiptsScreen = () => {
       >
         {accessMessage ? (
           <View style={styles.guestBanner}>
+            <View style={styles.guestBannerIconWrap}>
+              <Gift size={22} color="#B45309" strokeWidth={2.2} />
+            </View>
             <Text style={styles.guestBannerText}>{accessMessage}</Text>
           </View>
         ) : null}
 
-        <View style={styles.topRow}>
-          <View style={styles.totalCard}>
-            <Text style={styles.totalLabel}>Total spending</Text>
+        {canScan ? (
+          <LinearGradient colors={HERO_GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.heroCard}>
+            <View style={styles.heroDecor1} />
+            <View style={styles.heroDecor2} />
+            <Text style={styles.heroKicker}>Rewards receipt spend</Text>
             {loading ? (
-              <ActivityIndicator color="#166534" style={{ marginTop: 8 }} />
+              <ActivityIndicator color="#fff" style={{ marginVertical: 8 }} />
             ) : (
-              <Text style={styles.totalValue}>{formatCash(totalSpending)}</Text>
+              <Text style={styles.heroAmount}>{formatCash(totalSpending)}</Text>
             )}
-          </View>
-          <TouchableOpacity
-            style={[styles.scanReceiptBtn, !canScan && styles.scanReceiptBtnDisabled]}
-            onPress={() => canScan && setScanOpen(true)}
-            activeOpacity={0.9}
-            disabled={!canScan}
-          >
-            <Camera size={20} color={canScan ? '#fff' : '#9CA3AF'} strokeWidth={2.2} />
-            <Text style={[styles.scanReceiptLabel, !canScan && styles.scanReceiptLabelDisabled]}>Scan receipt</Text>
-          </TouchableOpacity>
-        </View>
+            <Text style={styles.heroHint}>Running total from receipts you have scanned and saved here.</Text>
+            <TouchableOpacity
+              style={[styles.heroScanBtn, !canScan && styles.heroScanBtnDisabled]}
+              onPress={() => canScan && setScanOpen(true)}
+              activeOpacity={0.9}
+              disabled={!canScan}
+            >
+              <Camera size={20} color="#166534" strokeWidth={2.2} />
+              <Text style={[styles.heroScanLabel, !canScan && styles.heroScanLabelDisabled]}>Scan receipt</Text>
+            </TouchableOpacity>
+          </LinearGradient>
+        ) : null}
 
-        <Text style={styles.sectionTitle}>Saved receipts</Text>
+        <View style={styles.sectionHeaderCard}>
+          <View style={styles.sectionIconCircle}>
+            <FileText size={22} color="#166534" strokeWidth={2.2} />
+          </View>
+          <View style={styles.sectionHeaderText}>
+            <Text style={styles.sectionTitle}>Saved receipts</Text>
+            <Text style={styles.sectionSubtitle}>Tap a card for line items and totals</Text>
+          </View>
+        </View>
 
         {loading && receipts.length === 0 ? (
           <View style={styles.loadingBox}>
             <ActivityIndicator size="small" color="#166534" />
           </View>
         ) : receipts.length === 0 ? (
-          <View style={styles.emptyBox}>
+          <View style={styles.emptyCard}>
+            <View style={styles.emptyIconWrap}>
+              <Sparkles size={28} color="#166534" strokeWidth={1.8} />
+            </View>
+            <Text style={styles.emptyTitle}>No receipts yet</Text>
             <Text style={styles.emptyText}>
-              No receipts yet. Scan one using the button on the right — each scan is saved here and adds to your total
-              spending.
+              Scan a receipt with the button above. Each scan is stored here and adds to your total spending for rewards.
             </Text>
           </View>
         ) : (
@@ -215,15 +250,27 @@ const DigitalReceiptsScreen = () => {
                 onPress={() => void openReceipt(r._id)}
                 activeOpacity={0.88}
               >
-                <View style={styles.receiptRow}>
-                  <Text style={styles.receiptDate}>Receipt #{index + 1}</Text>
+                <View style={styles.receiptCardTop}>
+                  <View style={styles.receiptLabelCol}>
+                    <View style={styles.receiptBadge}>
+                      <Text style={styles.receiptBadgeText}>Receipt #{index + 1}</Text>
+                    </View>
+                    <View style={styles.receiptMetaRow}>
+                      <View style={styles.receiptMetaIcon}>
+                        <Clock size={13} color="#94A3B8" strokeWidth={2.2} />
+                      </View>
+                      <Text style={styles.receiptMeta} numberOfLines={2}>
+                        {r.lineCount} line{r.lineCount === 1 ? '' : 's'} · {formatReceiptDate(r.createdAt)}
+                      </Text>
+                    </View>
+                  </View>
                   <Text style={styles.receiptAmount}>{formatCash(r.grandTotal)}</Text>
                 </View>
-                <Text style={styles.receiptMeta}>
-                  {r.lineCount} line{r.lineCount === 1 ? '' : 's'} · {formatReceiptDate(r.createdAt)}
-                </Text>
                 {r.notes ? <Text style={styles.receiptNotes}>{r.notes}</Text> : null}
-                <Text style={styles.tapToOpen}>Tap to open details</Text>
+                <View style={styles.receiptFooter}>
+                  <Text style={styles.tapToOpen}>View details</Text>
+                  <ChevronRight size={18} color="#166534" strokeWidth={2.2} />
+                </View>
               </TouchableOpacity>
             ))}
           </View>
@@ -241,35 +288,46 @@ const DigitalReceiptsScreen = () => {
 
       <Modal visible={detailOpen} animationType="slide" transparent onRequestClose={closeDetail}>
         <View style={styles.detailOverlay}>
-          <Pressable style={styles.detailBackdrop} onPress={closeDetail} />
+          <Pressable style={styles.detailBackdrop} onPress={closeDetail} accessibilityRole="button" accessibilityLabel="Close" />
           <View style={styles.detailSheet}>
-            <View style={styles.detailHeader}>
-              <Text style={styles.detailTitle}>Receipt</Text>
-              <TouchableOpacity onPress={closeDetail} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                <X size={24} color="#374151" />
-              </TouchableOpacity>
-            </View>
+            <View style={styles.detailHandle} />
+            <LinearGradient colors={DETAIL_HEADER_GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.detailHeadGradient}>
+              <Text style={styles.detailHeadTitle} numberOfLines={2}>
+                Receipt details
+              </Text>
+              <Pressable
+                onPress={closeDetail}
+                style={styles.detailCloseBtn}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel="Close"
+              >
+                <X size={22} color="#FFFFFF" strokeWidth={2.2} />
+              </Pressable>
+            </LinearGradient>
             {detailLoading ? (
               <View style={styles.detailLoading}>
-                <ActivityIndicator color="#166534" />
+                <ActivityIndicator color="#166534" size="large" />
               </View>
             ) : detailError ? (
               <Text style={styles.detailError}>{detailError}</Text>
             ) : detail ? (
               <ScrollView style={styles.detailScroll} contentContainerStyle={styles.detailScrollContent}>
-                <Text style={styles.detailMeta}>{formatReceiptDate(detail.createdAt)}</Text>
-                {detail.notes ? <Text style={styles.detailNotes}>{detail.notes}</Text> : null}
-                <View style={styles.detailTotalsRow}>
-                  <Text style={styles.detailTotalsLabel}>Subtotal</Text>
-                  <Text style={styles.detailTotalsVal}>{formatCash(detail.totals.subTotal)}</Text>
-                </View>
-                <View style={styles.detailTotalsRow}>
-                  <Text style={styles.detailTotalsLabel}>Tax</Text>
-                  <Text style={styles.detailTotalsVal}>{formatCash(detail.totals.tax)}</Text>
-                </View>
-                <View style={[styles.detailTotalsRow, styles.detailGrandRow]}>
-                  <Text style={styles.detailGrandLabel}>Total</Text>
-                  <Text style={styles.detailGrandVal}>{formatCash(detail.totals.grandTotal)}</Text>
+                <View style={styles.detailSummaryCard}>
+                  <Text style={styles.detailMeta}>{formatReceiptDate(detail.createdAt)}</Text>
+                  {detail.notes ? <Text style={styles.detailNotes}>{detail.notes}</Text> : null}
+                  <View style={styles.detailTotalsRow}>
+                    <Text style={styles.detailTotalsLabel}>Subtotal</Text>
+                    <Text style={styles.detailTotalsVal}>{formatCash(detail.totals.subTotal)}</Text>
+                  </View>
+                  <View style={styles.detailTotalsRow}>
+                    <Text style={styles.detailTotalsLabel}>Tax</Text>
+                    <Text style={styles.detailTotalsVal}>{formatCash(detail.totals.tax)}</Text>
+                  </View>
+                  <View style={[styles.detailTotalsRow, styles.detailGrandRow]}>
+                    <Text style={styles.detailGrandLabel}>Total</Text>
+                    <Text style={styles.detailGrandVal}>{formatCash(detail.totals.grandTotal)}</Text>
+                  </View>
                 </View>
                 <Text style={styles.detailLinesTitle}>Line items</Text>
                 {detail.items.map((line, i) => (

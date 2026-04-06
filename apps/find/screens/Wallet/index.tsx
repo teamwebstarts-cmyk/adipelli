@@ -16,6 +16,7 @@ import {
   Platform,
   Alert,
   Linking,
+  StyleSheet,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import {
@@ -51,6 +52,9 @@ import {
 import { styles } from "./styles";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
+const HEADER_RADIUS = 28;
+/** sectionCard: margin 16×2 + padding 18×2 */
+const CARD_INNER_WIDTH = SCREEN_WIDTH - 68;
 
 // Shimmer skeleton component for loading states
 function ShimmerSkeleton({ width, height, style }: { width: number | string; height: number; style?: any }) {
@@ -142,9 +146,11 @@ function AnimatedBalance({ value }: { value: number }) {
 function TransactionItem({
   transaction,
   index,
+  isLast,
 }: {
   transaction: WalletTransaction;
   index: number;
+  isLast?: boolean;
 }) {
   const slideAnim = useRef(new Animated.Value(30)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
@@ -194,6 +200,7 @@ function TransactionItem({
     <Animated.View
       style={[
         styles.transactionItem,
+        isLast && styles.transactionItemLast,
         {
           transform: [{ translateX: slideAnim }],
           opacity: opacityAnim,
@@ -202,7 +209,7 @@ function TransactionItem({
     >
       <View style={styles.transactionLeft}>
         <View style={[styles.transactionIcon, { backgroundColor: config.color + "15" }]}>
-          <Icon size={20} color={config.color} strokeWidth={2} />
+          <Icon size={18} color={config.color} strokeWidth={2} />
         </View>
         <View style={styles.transactionInfo}>
           <Text style={styles.transactionLabel}>{config.label}</Text>
@@ -544,49 +551,72 @@ export default function WalletScreen() {
   const renderSkeleton = () => (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#166534" />
-      <LinearGradient colors={["#166534", "#14532D"]} style={styles.header}>
-        <View style={styles.headerTop}>
-          <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-            <ArrowLeft size={24} color="#FFFFFF" strokeWidth={2} />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>My Wallet</Text>
-          <View style={styles.headerSpacer} />
-        </View>
-        <View style={styles.balanceCard}>
-          <ShimmerSkeleton width={140} height={20} style={{ borderRadius: 10, marginBottom: 12 }} />
-          <ShimmerSkeleton width={160} height={44} style={{ borderRadius: 12, marginBottom: 16 }} />
-          <View style={styles.quickStats}>
-            <View style={styles.quickStat}>
-              <ShimmerSkeleton width={60} height={16} style={{ borderRadius: 8, marginBottom: 4 }} />
-              <ShimmerSkeleton width={70} height={20} style={{ borderRadius: 10 }} />
+      <View
+        style={[
+          styles.headerShell,
+          { borderBottomLeftRadius: HEADER_RADIUS, borderBottomRightRadius: HEADER_RADIUS },
+        ]}
+      >
+        <LinearGradient
+          colors={["#082818", "#14532D", "#166534"]}
+          locations={[0, 0.45, 1]}
+          style={StyleSheet.absoluteFillObject}
+        />
+        <LinearGradient
+          colors={["transparent", "rgba(251, 191, 36, 0.18)"]}
+          locations={[0.5, 1]}
+          style={StyleSheet.absoluteFillObject}
+          pointerEvents="none"
+        />
+        <View style={styles.headerContent}>
+          <View style={styles.walletHeader}>
+            <View style={styles.headerTop}>
+              <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+                <ArrowLeft size={24} color="#FFFFFF" strokeWidth={2} />
+              </TouchableOpacity>
+              <Text style={styles.headerTitle}>My Wallet</Text>
+              <View style={styles.headerSpacer} />
             </View>
-            <View style={styles.quickStatDivider} />
-            <View style={styles.quickStat}>
-              <ShimmerSkeleton width={70} height={16} style={{ borderRadius: 8, marginBottom: 4 }} />
-              <ShimmerSkeleton width={70} height={20} style={{ borderRadius: 10 }} />
+            <View style={styles.balanceCard}>
+              <ShimmerSkeleton width={140} height={20} style={{ borderRadius: 10, marginBottom: 12 }} />
+              <ShimmerSkeleton width={160} height={44} style={{ borderRadius: 12, marginBottom: 16 }} />
+              <View style={styles.quickStats}>
+                <View style={styles.quickStat}>
+                  <ShimmerSkeleton width={60} height={16} style={{ borderRadius: 8, marginBottom: 4 }} />
+                  <ShimmerSkeleton width={70} height={20} style={{ borderRadius: 10 }} />
+                </View>
+                <View style={styles.quickStatDivider} />
+                <View style={styles.quickStat}>
+                  <ShimmerSkeleton width={70} height={16} style={{ borderRadius: 8, marginBottom: 4 }} />
+                  <ShimmerSkeleton width={70} height={20} style={{ borderRadius: 10 }} />
+                </View>
+              </View>
             </View>
           </View>
         </View>
-      </LinearGradient>
+      </View>
 
       <View style={styles.content}>
         <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
-          <View style={styles.actionButtons}>
-            <ShimmerSkeleton width={(SCREEN_WIDTH - 48) / 2} height={52} style={{ borderRadius: 14 }} />
-            <ShimmerSkeleton width={(SCREEN_WIDTH - 48) / 2} height={52} style={{ borderRadius: 14 }} />
+          <View style={styles.sectionCard}>
+            <ShimmerSkeleton width={140} height={18} style={{ borderRadius: 9, marginBottom: 12 }} />
+            <View style={styles.actionButtons}>
+              <ShimmerSkeleton width={CARD_INNER_WIDTH} height={50} style={{ borderRadius: 14 }} />
+              <ShimmerSkeleton width={CARD_INNER_WIDTH} height={50} style={{ borderRadius: 14 }} />
+            </View>
           </View>
 
-          <View style={styles.section}>
-            <ShimmerSkeleton width={120} height={22} style={{ borderRadius: 11, marginBottom: 12 }} />
-            <ShimmerSkeleton width="100%" height={80} style={{ borderRadius: 16 }} />
+          <View style={styles.sectionCard}>
+            <ShimmerSkeleton width={120} height={18} style={{ borderRadius: 9, marginBottom: 12 }} />
+            <ShimmerSkeleton width="100%" height={80} style={{ borderRadius: 14 }} />
           </View>
 
-          <View style={styles.section}>
-            <ShimmerSkeleton width={160} height={22} style={{ borderRadius: 11, marginBottom: 12 }} />
-            <View style={styles.transactionsList}>
+          <View style={[styles.sectionCard, styles.sectionCardLast]}>
+            <ShimmerSkeleton width={160} height={18} style={{ borderRadius: 9, marginBottom: 12 }} />
+            <View style={styles.transactionsListInCard}>
               {[0, 1, 2].map((i) => (
-                <View key={i} style={{ marginBottom: 12 }}>
-                  <ShimmerSkeleton width="100%" height={72} style={{ borderRadius: 16 }} />
+                <View key={i} style={{ marginBottom: i < 2 ? 0 : 0 }}>
+                  <ShimmerSkeleton width="100%" height={72} style={{ borderRadius: 0 }} />
                 </View>
               ))}
             </View>
@@ -609,61 +639,80 @@ export default function WalletScreen() {
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#166534" />
 
-      {/* Header */}
+      {/* Header — same gradient language as Refer & Earn */}
       <Animated.View style={{ transform: [{ translateY: headerAnim }] }}>
-        <LinearGradient colors={["#166534", "#14532D"]} style={styles.header}>
-          <View style={styles.headerTop}>
-            <TouchableOpacity
-              style={styles.backButton}
-              onPress={() => navigation.goBack()}
-              activeOpacity={0.7}
-            >
-              <ArrowLeft size={24} color="#FFFFFF" strokeWidth={2} />
-            </TouchableOpacity>
-            <Text style={styles.headerTitle}>My Wallet</Text>
-            <View style={styles.headerSpacer} />
-          </View>
+        <View
+          style={[
+            styles.headerShell,
+            { borderBottomLeftRadius: HEADER_RADIUS, borderBottomRightRadius: HEADER_RADIUS },
+          ]}
+        >
+          <LinearGradient
+            colors={["#082818", "#14532D", "#166534"]}
+            locations={[0, 0.45, 1]}
+            style={StyleSheet.absoluteFillObject}
+          />
+          <LinearGradient
+            colors={["transparent", "rgba(251, 191, 36, 0.18)"]}
+            locations={[0.5, 1]}
+            style={StyleSheet.absoluteFillObject}
+            pointerEvents="none"
+          />
+          <View style={styles.headerContent}>
+            <View style={styles.walletHeader}>
+              <View style={styles.headerTop}>
+                <TouchableOpacity
+                  style={styles.backButton}
+                  onPress={() => navigation.goBack()}
+                  activeOpacity={0.7}
+                >
+                  <ArrowLeft size={24} color="#FFFFFF" strokeWidth={2} />
+                </TouchableOpacity>
+                <Text style={styles.headerTitle}>My Wallet</Text>
+                <View style={styles.headerSpacer} />
+              </View>
+              {/* Balance Card */}
+              <View style={styles.balanceCard}>
+                <View style={styles.balanceHeader}>
+                  <View style={styles.balanceIconContainer}>
+                    <Wallet size={24} color="#166534" strokeWidth={2} />
+                  </View>
+                  <Text style={styles.balanceLabel}>Available balance</Text>
+                </View>
+                <AnimatedBalance value={availableBalance} />
 
-          {/* Balance Card */}
-          <View style={styles.balanceCard}>
-            <View style={styles.balanceHeader}>
-              <View style={styles.balanceIconContainer}>
-                <Wallet size={24} color="#166534" strokeWidth={2} />
-              </View>
-              <Text style={styles.balanceLabel}>Available Balance</Text>
-            </View>
-            <AnimatedBalance value={availableBalance} />
-            
-            {/* Show pending notice if there are pending withdrawals */}
-            {pendingWithdrawals > 0 && (
-              <View style={styles.pendingNotice}>
-                <Clock size={14} color="#F59E0B" strokeWidth={2} />
-                <Text style={styles.pendingNoticeText}>
-                  ${pendingWithdrawals.toFixed(2)} pending withdrawal
-                </Text>
-              </View>
-            )}
+                {pendingWithdrawals > 0 && (
+                  <View style={styles.pendingNotice}>
+                    <Clock size={14} color="#F59E0B" strokeWidth={2} />
+                    <Text style={styles.pendingNoticeText}>
+                      ${pendingWithdrawals.toFixed(2)} pending withdrawal
+                    </Text>
+                  </View>
+                )}
 
-            {/* Quick Stats */}
-            <View style={styles.quickStats}>
-              <View style={styles.quickStat}>
-                <TrendingUp size={16} color="#16A34A" strokeWidth={2.5} />
-                <Text style={styles.quickStatLabel}>Earned</Text>
-                <Text style={styles.quickStatValue}>
-                  ${walletInfo?.balance?.totalEarned?.toFixed(2) || "0.00"}
-                </Text>
-              </View>
-              <View style={styles.quickStatDivider} />
-              <View style={styles.quickStat}>
-                <TrendingDown size={16} color="#EF4444" strokeWidth={2.5} />
-                <Text style={styles.quickStatLabel}>Withdrawn</Text>
-                <Text style={styles.quickStatValue}>
-                  ${walletInfo?.balance?.totalWithdrawn?.toFixed(2) || "0.00"}
-                </Text>
+                <View style={styles.balanceDivider} />
+
+                <View style={styles.quickStats}>
+                  <View style={styles.quickStat}>
+                    <TrendingUp size={16} color="#16A34A" strokeWidth={2.5} />
+                    <Text style={styles.quickStatLabel}>Earned</Text>
+                    <Text style={styles.quickStatValue}>
+                      ${walletInfo?.balance?.totalEarned?.toFixed(2) || "0.00"}
+                    </Text>
+                  </View>
+                  <View style={styles.quickStatDivider} />
+                  <View style={styles.quickStat}>
+                    <TrendingDown size={16} color="#EF4444" strokeWidth={2.5} />
+                    <Text style={styles.quickStatLabel}>Withdrawn</Text>
+                    <Text style={styles.quickStatValue}>
+                      ${walletInfo?.balance?.totalWithdrawn?.toFixed(2) || "0.00"}
+                    </Text>
+                  </View>
+                </View>
               </View>
             </View>
           </View>
-        </LinearGradient>
+        </View>
       </Animated.View>
 
       {/* Content */}
@@ -690,119 +739,131 @@ export default function WalletScreen() {
           }
         >
           {error ? (
-            <View style={styles.errorContainer}>
+            <View style={[styles.sectionCard, styles.sectionCardLast]}>
               <Text style={styles.errorText}>{error}</Text>
               <TouchableOpacity style={styles.retryButton} onPress={fetchData}>
-                <Text style={styles.retryText}>Try Again</Text>
+                <Text style={styles.retryText}>Try again</Text>
               </TouchableOpacity>
             </View>
           ) : (
             <>
-              {/* Action Buttons */}
-              <View style={styles.actionButtons}>
-                <TouchableOpacity
-                  style={[styles.actionButton, styles.withdrawActionButton]}
-                  onPress={() => setWithdrawModalVisible(true)}
-                  activeOpacity={0.8}
-                  disabled={availableBalance < (walletInfo?.limits?.minWithdrawalAmount || 2)}
-                >
-                  <LinearGradient
-                    colors={["#EA580C", "#F97316"]}
-                    style={styles.actionButtonGradient}
+              <View style={styles.sectionCard}>
+                <Text style={styles.blockTitle}>Quick actions</Text>
+                <Text style={[styles.blockSubtitleSmall, styles.sectionCardSubtitle]}>
+                  Withdraw funds or invite friends.
+                </Text>
+                <View style={styles.actionButtons}>
+                  <TouchableOpacity
+                    style={styles.actionButton}
+                    onPress={() => setWithdrawModalVisible(true)}
+                    activeOpacity={0.8}
+                    disabled={availableBalance < (walletInfo?.limits?.minWithdrawalAmount || 2)}
                   >
-                    <ArrowUpFromLine size={22} color="#FFFFFF" strokeWidth={2.5} />
-                    <Text style={styles.actionButtonText}>Withdraw</Text>
-                  </LinearGradient>
-                </TouchableOpacity>
+                    <LinearGradient
+                      colors={["#4ADE80", "#22C55E", "#166534"]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={styles.actionButtonGradient}
+                    >
+                      <ArrowUpFromLine size={22} color="#FFFFFF" strokeWidth={2.5} />
+                      <Text style={styles.actionButtonText}>Withdraw</Text>
+                    </LinearGradient>
+                  </TouchableOpacity>
 
-                <TouchableOpacity
-                  style={styles.actionButton}
-                  onPress={() => navigation.navigate("referral")}
-                  activeOpacity={0.8}
-                >
-                  <View style={styles.actionButtonOutline}>
-                    <Gift size={22} color="#166534" strokeWidth={2} />
-                    <Text style={styles.actionButtonOutlineText}>Invite & Earn</Text>
-                  </View>
-                </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.actionButton}
+                    onPress={() => navigation.navigate("referral")}
+                    activeOpacity={0.8}
+                  >
+                    <View style={styles.actionButtonOutline}>
+                      <Gift size={22} color="#166534" strokeWidth={2} />
+                      <Text style={styles.actionButtonOutlineText}>Invite & Earn</Text>
+                    </View>
+                  </TouchableOpacity>
+                </View>
               </View>
 
-              {/* Stripe Payout Setup Section - Handles bank linking via Stripe onboarding */}
-              <View style={styles.section}>
-                {/* Header with status badge */}
-                <View style={styles.sectionHeader}>
-                  <Text style={styles.sectionTitle}>Payout Account</Text>
-                  {stripeStatus?.payoutsEnabled && (
+              <View style={styles.sectionCard}>
+                <View style={styles.sectionHeaderInCard}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={styles.blockTitle}>Payout account</Text>
+                    <Text style={[styles.blockSubtitleSmall, { marginBottom: 0, marginTop: 4 }]}>
+                      Connect Stripe to receive payouts.
+                    </Text>
+                  </View>
+                  {stripeStatus?.payoutsEnabled ? (
                     <View style={styles.activeStatusBadge}>
                       <ShieldCheck size={14} color="#16A34A" strokeWidth={2} />
                       <Text style={styles.activeStatusText}>Active</Text>
                     </View>
-                  )}
+                  ) : null}
                 </View>
-                
-                {stripeStatus?.payoutsEnabled ? (
-                  <View style={styles.bankCard}>
-                    <View style={styles.bankCardLeft}>
-                      <View style={[styles.bankIcon, { backgroundColor: "#DCFCE7" }]}>
-                        <CheckCircle size={24} color="#16A34A" strokeWidth={2} />
+
+                <View style={styles.payoutListInCard}>
+                  {stripeStatus?.payoutsEnabled ? (
+                    <View style={styles.bankCard}>
+                      <View style={styles.bankCardLeft}>
+                        <View style={[styles.bankIcon, { backgroundColor: "#DCFCE7" }]}>
+                          <CheckCircle size={24} color="#16A34A" strokeWidth={2} />
+                        </View>
+                        <View style={styles.bankInfo}>
+                          <Text style={styles.bankName}>Payout ready</Text>
+                          <Text style={styles.bankMask}>
+                            Withdrawals will be sent to your linked bank
+                          </Text>
+                        </View>
                       </View>
-                      <View style={styles.bankInfo}>
-                        <Text style={styles.bankName}>Payout Ready</Text>
-                        <Text style={styles.bankMask}>
-                          Withdrawals will be sent to your linked bank
+                    </View>
+                  ) : stripeStatus?.hasAccount && stripeStatus?.requiresAction ? (
+                    <TouchableOpacity
+                      style={[
+                        styles.linkBankCard,
+                        { borderColor: "#FCD34D", backgroundColor: "#FFFBEB", borderStyle: "dashed" },
+                      ]}
+                      onPress={handleSetupStripe}
+                      activeOpacity={0.8}
+                      disabled={stripeLoading}
+                    >
+                      <View style={[styles.linkBankIcon, { backgroundColor: "#FEF3C7" }]}>
+                        {stripeLoading ? (
+                          <ActivityIndicator size="small" color="#F59E0B" />
+                        ) : (
+                          <AlertCircle size={24} color="#F59E0B" strokeWidth={2} />
+                        )}
+                      </View>
+                      <View style={styles.linkBankContent}>
+                        <Text style={[styles.linkBankTitle, { color: "#92400E" }]}>Complete setup</Text>
+                        <Text style={[styles.linkBankSubtitle, { color: "#B45309" }]}>
+                          Add your bank account to receive payouts
                         </Text>
                       </View>
-                    </View>
-                  </View>
-                ) : stripeStatus?.hasAccount && stripeStatus?.requiresAction ? (
-                  <TouchableOpacity
-                    style={[styles.linkBankCard, { borderColor: "#FCD34D", backgroundColor: "#FFFBEB" }]}
-                    onPress={handleSetupStripe}
-                    activeOpacity={0.8}
-                    disabled={stripeLoading}
-                  >
-                    <View style={[styles.linkBankIcon, { backgroundColor: "#FEF3C7" }]}>
-                      {stripeLoading ? (
-                        <ActivityIndicator size="small" color="#F59E0B" />
-                      ) : (
-                        <AlertCircle size={24} color="#F59E0B" strokeWidth={2} />
-                      )}
-                    </View>
-                    <View style={styles.linkBankContent}>
-                      <Text style={[styles.linkBankTitle, { color: "#92400E" }]}>
-                        Complete Setup
-                      </Text>
-                      <Text style={[styles.linkBankSubtitle, { color: "#B45309" }]}>
-                        Add your bank account to receive payouts
-                      </Text>
-                    </View>
-                    <ChevronRight size={24} color="#F59E0B" strokeWidth={2} />
-                  </TouchableOpacity>
-                ) : (
-                  <TouchableOpacity
-                    style={styles.linkBankCard}
-                    onPress={handleSetupStripe}
-                    activeOpacity={0.8}
-                    disabled={stripeLoading}
-                  >
-                    <View style={styles.linkBankIcon}>
-                      {stripeLoading ? (
-                        <ActivityIndicator size="small" color="#166534" />
-                      ) : (
-                        <CreditCard size={24} color="#166534" strokeWidth={2} />
-                      )}
-                    </View>
-                    <View style={styles.linkBankContent}>
-                      <Text style={styles.linkBankTitle}>Set Up Payouts</Text>
-                      <Text style={styles.linkBankSubtitle}>
-                        Connect with Stripe to withdraw your earnings
-                      </Text>
-                    </View>
-                    <ChevronRight size={24} color="#64748B" strokeWidth={2} />
-                  </TouchableOpacity>
-                )}
-                
-                {/* Stripe info note */}
+                      <ChevronRight size={24} color="#F59E0B" strokeWidth={2} />
+                    </TouchableOpacity>
+                  ) : (
+                    <TouchableOpacity
+                      style={styles.linkBankCard}
+                      onPress={handleSetupStripe}
+                      activeOpacity={0.8}
+                      disabled={stripeLoading}
+                    >
+                      <View style={styles.linkBankIcon}>
+                        {stripeLoading ? (
+                          <ActivityIndicator size="small" color="#166534" />
+                        ) : (
+                          <CreditCard size={24} color="#166534" strokeWidth={2} />
+                        )}
+                      </View>
+                      <View style={styles.linkBankContent}>
+                        <Text style={styles.linkBankTitle}>Set up payouts</Text>
+                        <Text style={styles.linkBankSubtitle}>
+                          Connect with Stripe to withdraw your earnings
+                        </Text>
+                      </View>
+                      <ChevronRight size={24} color="#64748B" strokeWidth={2} />
+                    </TouchableOpacity>
+                  )}
+                </View>
+
                 <View style={styles.infoNote}>
                   <Info size={14} color="#64748B" strokeWidth={2} />
                   <Text style={styles.infoNoteText}>
@@ -811,46 +872,48 @@ export default function WalletScreen() {
                 </View>
               </View>
 
-              {/* Transaction History */}
-              <View style={styles.section}>
-                <View style={styles.sectionHeader}>
-                  <Text style={styles.sectionTitle}>Recent Transactions</Text>
-                  {transactions.length > 0 && (
+              <View style={styles.sectionCard}>
+                <View style={styles.sectionHeaderInCard}>
+                  <Text style={[styles.blockTitle, { marginBottom: 0 }]}>Recent transactions</Text>
+                  {transactions.length > 0 ? (
                     <TouchableOpacity activeOpacity={0.7}>
-                      <Text style={styles.viewAllText}>View All</Text>
+                      <Text style={styles.viewAllText}>View all</Text>
                     </TouchableOpacity>
-                  )}
+                  ) : null}
                 </View>
 
                 {transactions.length === 0 ? (
-                  <View style={styles.emptyState}>
+                  <View style={styles.emptyStateNested}>
                     <View style={styles.emptyIconContainer}>
                       <History size={40} color="#94A3B8" strokeWidth={1.5} />
                     </View>
                     <Text style={styles.emptyTitle}>No transactions yet</Text>
                     <Text style={styles.emptySubtitle}>
-                      Invite friends to start earning rewards!
+                      Invite friends to start earning rewards.
                     </Text>
                   </View>
                 ) : (
-                  <View style={styles.transactionsList}>
+                  <View style={styles.transactionsListInCard}>
                     {transactions.map((tx, index) => (
-                      <TransactionItem key={tx.id ?? tx._id ?? index} transaction={tx} index={index} />
+                      <TransactionItem
+                        key={tx.id ?? tx._id ?? index}
+                        transaction={tx}
+                        index={index}
+                        isLast={index === transactions.length - 1}
+                      />
                     ))}
                   </View>
                 )}
               </View>
 
-              {/* Withdrawal Limits Info */}
               {walletInfo?.limits && (
-                <View style={styles.limitsCard}>
-                  <View style={styles.limitsHeader}>
-                    <View style={styles.limitsIconContainer}>
-                      <Info size={20} color="#3B82F6" strokeWidth={2.5} />
-                    </View>
-                    <Text style={styles.limitsTitle}>Withdrawal Limits</Text>
-                  </View>
-                  
+                <View style={[styles.sectionCard, styles.sectionCardLast]}>
+                  <Text style={styles.blockTitle}>Withdrawal limits</Text>
+                  <Text style={[styles.blockSubtitleSmall, styles.sectionCardSubtitle]}>
+                    Daily and per-request caps.
+                  </Text>
+
+                  <View style={styles.limitsInner}>
                   <View style={styles.limitsContent}>
                     {/* Min & Max */}
                     <View style={styles.limitRow}>
@@ -924,6 +987,7 @@ export default function WalletScreen() {
                         Daily limit resets at midnight
                       </Text>
                     </View>
+                  </View>
                   </View>
                 </View>
               )}

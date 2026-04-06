@@ -15,9 +15,10 @@ import {
   Easing,
 } from "react-native";
 import Barcode from "react-native-barcode-svg";
+import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation, useRoute } from "@react-navigation/native";
+import { Header } from "../../components/Header";
 import {
-  ChevronLeft,
   Coffee,
   Flame,
   Gift,
@@ -34,6 +35,7 @@ import {
   Info,
   Calendar,
   Award,
+  Sparkles,
 } from "lucide-react-native";
 
 import {
@@ -81,12 +83,40 @@ type TabKey = "overview" | "history" | "guide";
 function AnimatedFlame({
   size,
   active,
+  tone = "default",
 }: {
   size: number;
   active: boolean;
+  /** `header`: high-contrast for frosted pill on green nav bar */
+  tone?: "default" | "header";
 }) {
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const opacityAnim = useRef(new Animated.Value(1)).current;
+
+  const flameColors =
+    tone === "header"
+      ? active
+        ? {
+            stroke: "#FFFFFF",
+            fill: "#FDBA74",
+            strokeWidth: 2.5,
+          }
+        : {
+            stroke: "#FFFBEB",
+            fill: "rgba(255, 255, 255, 0.35)",
+            strokeWidth: 2.5,
+          }
+      : active
+        ? {
+            stroke: "#F97316",
+            fill: "#FED7AA",
+            strokeWidth: 2,
+          }
+        : {
+            stroke: "#94A3B8",
+            fill: "none",
+            strokeWidth: 2,
+          };
 
   useEffect(() => {
     if (!active) return;
@@ -130,9 +160,9 @@ function AnimatedFlame({
     >
       <Flame
         size={size}
-        color={active ? "#F97316" : "#94A3B8"}
-        strokeWidth={2}
-        fill={active ? "#FED7AA" : "none"}
+        color={flameColors.stroke}
+        strokeWidth={flameColors.strokeWidth}
+        fill={flameColors.fill}
       />
     </Animated.View>
   );
@@ -224,7 +254,11 @@ function DayCircle({
           ...circleStyle,
           {
             transform: [
-              { scale: Animated.multiply(entryAnim, isToday ? pulseAnim : new Animated.Value(1)) },
+              {
+                scale: isToday
+                  ? Animated.multiply(entryAnim, pulseAnim)
+                  : entryAnim,
+              },
             ],
             opacity: entryAnim,
           },
@@ -363,8 +397,6 @@ export default function CoffeeStreakScreen() {
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>("overview");
 
-  const headerEntryAnim = useRef(new Animated.Value(-20)).current;
-  const headerOpacity = useRef(new Animated.Value(0)).current;
   const cardEntryAnim = useRef(new Animated.Value(30)).current;
   const cardOpacity = useRef(new Animated.Value(0)).current;
   const pulseAnim = useRef(new Animated.Value(1)).current;
@@ -421,28 +453,18 @@ export default function CoffeeStreakScreen() {
 
   const runEntryAnimation = () => {
     Animated.parallel([
-      Animated.timing(headerEntryAnim, {
-        toValue: 0,
-        duration: 450,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(headerOpacity, {
-        toValue: 1,
-        duration: 450,
-        useNativeDriver: true,
-      }),
       Animated.timing(cardEntryAnim, {
         toValue: 0,
         duration: 500,
-        delay: 120,
+        delay: 80,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(cardOpacity, {
         toValue: 1,
         duration: 500,
-        delay: 120,
+        delay: 80,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
     ]).start();
@@ -588,7 +610,7 @@ export default function CoffeeStreakScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <StatusBar barStyle="light-content" backgroundColor="#0F2E1A" />
+        <StatusBar barStyle="light-content" backgroundColor="#166534" />
         <Animated.View
           style={[styles.loadingIcon, { transform: [{ scale: pulseAnim }] }]}
         >
@@ -832,62 +854,27 @@ export default function CoffeeStreakScreen() {
     }
   };
 
+  const storeLine = store?.name || fallbackStoreName || "Partner store";
+
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#0F2E1A" />
-
-      {/* ── Header ── */}
-      <Animated.View
-        style={[
-          styles.header,
-          {
-            transform: [{ translateY: headerEntryAnim }],
-            opacity: headerOpacity,
-          },
-        ]}
-      >
-        <View style={styles.headerTop}>
-          <TouchableOpacity
-            style={styles.backBtn}
-            onPress={() => navigation.goBack()}
-            activeOpacity={0.7}
-          >
-            <ChevronLeft size={20} color="#FFFFFF" strokeWidth={2.5} />
-          </TouchableOpacity>
-
-          <View style={styles.headerCenter}>
-            <Text style={styles.headerTitle}>Coffee Streak</Text>
-            <Text style={styles.headerSub} numberOfLines={1}>
-              {store?.name || fallbackStoreName || "Partner store"}
-            </Text>
-          </View>
-
-          <View style={styles.headerRight}>
-            {currentStreak > 0 && (
-              <View style={styles.streakChip}>
-                <AnimatedFlame size={13} active={isHot} />
-                <Text style={styles.streakChipText}>{currentStreak}</Text>
+      <Header
+        title="Coffee Streak"
+        icon={Coffee}
+        subtitle={storeLine}
+        rightElement={
+          currentStreak > 0 ? (
+            <View style={styles.headerStreakChip}>
+              <View style={styles.headerStreakFlameWrap}>
+                <AnimatedFlame size={18} active={isHot} tone="header" />
               </View>
-            )}
-          </View>
-        </View>
-
-        {/* Status strip */}
-        <View style={styles.statusStrip}>
-          <View
-            style={[
-              styles.statusDot,
-              { backgroundColor: statusMeta.color },
-            ]}
-          />
-          <Text style={styles.statusStripText}>{statusMeta.text}</Text>
-          <View style={styles.statusStripSep} />
-          <MapPin size={11} color="rgba(255,255,255,0.5)" strokeWidth={2} />
-          <Text style={styles.statusStripText} numberOfLines={1}>
-            {store?.name || fallbackStoreName || "Partner store"}
-          </Text>
-        </View>
-      </Animated.View>
+              <Text style={styles.headerStreakChipText}>{currentStreak}</Text>
+            </View>
+          ) : (
+            <View style={{ width: 44 }} />
+          )
+        }
+      />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -910,38 +897,63 @@ export default function CoffeeStreakScreen() {
           </View>
         )}
 
+        <View style={styles.liveStatusPill}>
+          <View
+            style={[styles.liveStatusDot, { backgroundColor: statusMeta.color }]}
+          />
+          <Text style={styles.liveStatusText}>{statusMeta.text}</Text>
+          {streak?.status === "completed" ? (
+            <Sparkles size={12} color="#F59E0B" strokeWidth={2.2} />
+          ) : null}
+        </View>
+
         {/* ── Hero Banner ── */}
         <Animated.View
           style={[
-            styles.heroBanner,
             {
               transform: [{ translateY: cardEntryAnim }],
               opacity: cardOpacity,
             },
           ]}
         >
-          <View style={styles.heroBannerLeft}>
-            <View style={styles.heroBadgeRow}>
-              <View style={[styles.chip, isHot && styles.chipHot]}>
-                {isHot ? (
-                  <Zap size={10} color="#D97706" strokeWidth={2.5} />
-                ) : (
-                  <Coffee size={10} color="#166534" strokeWidth={2.5} />
-                )}
-                <Text style={[styles.chipText, isHot && styles.chipTextHot]}>
-                  {isHot ? "Hot streak" : "Partner reward"}
-                </Text>
+          <LinearGradient
+            colors={
+              isHot
+                ? ["#FFF7ED", "#FFFBF5", "#FFFFFF"]
+                : ["#ECFDF5", "#F8FFFC", "#FFFFFF"]
+            }
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.heroBanner}
+          >
+            <View style={styles.heroBannerLeft}>
+              <View style={styles.heroBadgeRow}>
+                <View style={[styles.chip, isHot && styles.chipHot]}>
+                  {isHot ? (
+                    <Zap size={10} color="#D97706" strokeWidth={2.5} />
+                  ) : (
+                    <Coffee size={10} color="#166534" strokeWidth={2.5} />
+                  )}
+                  <Text style={[styles.chipText, isHot && styles.chipTextHot]}>
+                    {isHot ? "Hot streak" : "Partner reward"}
+                  </Text>
+                </View>
               </View>
+              <Text style={styles.heroTitle}>{banner.title}</Text>
+              <Text style={styles.heroSub}>{banner.sub}</Text>
             </View>
-            <Text style={styles.heroTitle}>{banner.title}</Text>
-            <Text style={styles.heroSub}>{banner.sub}</Text>
-          </View>
-          <View style={styles.heroBannerRight}>
-            <View style={styles.heroCircle}>
-              <Text style={styles.heroCircleNum}>{currentStreak}</Text>
-              <Text style={styles.heroCircleLabel}>/ {maxDays}</Text>
+            <View style={styles.heroBannerRight}>
+              <LinearGradient
+                colors={["#DCFCE7", "#BBF7D0"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.heroCircle}
+              >
+                <Text style={styles.heroCircleNum}>{currentStreak}</Text>
+                <Text style={styles.heroCircleLabel}>/ {maxDays}</Text>
+              </LinearGradient>
             </View>
-          </View>
+          </LinearGradient>
         </Animated.View>
 
         {/* ── CTA ── */}
@@ -1130,88 +1142,63 @@ const styles = StyleSheet.create({
     letterSpacing: 0.1,
   },
 
-  /* Header */
-  header: {
-    backgroundColor: "#0F2E1A",
-    paddingTop: Platform.OS === "ios" ? 52 : 36,
-    paddingBottom: 0,
-    paddingHorizontal: 14,
-    shadowColor: "#000",
-    shadowOpacity: 0.22,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 10,
-  },
-  headerTop: {
+  headerStreakChip: {
     flexDirection: "row",
     alignItems: "center",
-    paddingBottom: 10,
+    gap: 6,
+    backgroundColor: "rgba(255,255,255,0.22)",
+    borderRadius: 999,
+    paddingLeft: 8,
+    paddingRight: 12,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.42)",
   },
-  backBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: "rgba(255,255,255,0.1)",
+  headerStreakFlameWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "rgba(0, 0, 0, 0.14)",
     alignItems: "center",
     justifyContent: "center",
   },
-  headerCenter: {
-    flex: 1,
-    marginHorizontal: 10,
-  },
-  headerTitle: {
-    color: "#FFFFFF",
-    fontSize: 17,
-    fontWeight: "800",
-    letterSpacing: -0.4,
-  },
-  headerSub: {
-    color: "rgba(255,255,255,0.55)",
-    fontSize: 11,
-    fontWeight: "500",
-    marginTop: 1,
-  },
-  headerRight: {
-    width: 56,
-    alignItems: "flex-end",
-  },
-  streakChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: "rgba(249,115,22,0.18)",
-    borderRadius: 999,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderWidth: 1,
-    borderColor: "rgba(249,115,22,0.3)",
-  },
-  streakChipText: {
-    color: "#FDBA74",
-    fontSize: 13,
+  headerStreakChipText: {
+    color: "#FFFBEB",
+    fontSize: 14,
     fontWeight: "900",
-    letterSpacing: -0.2,
+    letterSpacing: -0.3,
   },
-  statusStrip: {
+  liveStatusPill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255,255,255,0.07)",
+    alignSelf: "flex-start",
+    gap: 8,
+    backgroundColor: "#FFFFFF",
+    paddingHorizontal: 12,
     paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    ...Platform.select({
+      ios: {
+        shadowColor: "#0F172A",
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.06,
+        shadowRadius: 4,
+      },
+      android: { elevation: 2 },
+    }),
   },
-  statusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+  liveStatusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
   },
-  statusStripText: {
-    color: "rgba(255,255,255,0.55)",
-    fontSize: 11,
-    fontWeight: "500",
-  },
-  statusStripSep: {
-    flex: 1,
+  liveStatusText: {
+    color: "#334155",
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: -0.1,
   },
 
   /* Scroll */
@@ -1242,18 +1229,18 @@ const styles = StyleSheet.create({
 
   /* Hero Banner */
   heroBanner: {
-    backgroundColor: "#FFFFFF",
     borderRadius: 18,
     padding: 16,
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#E2E8F0",
-    shadowColor: "#0F172A",
-    shadowOpacity: 0.07,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
+    borderColor: "rgba(22, 101, 52, 0.12)",
+    overflow: "hidden",
+    shadowColor: "#166534",
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 5,
   },
   heroBannerLeft: { flex: 1, paddingRight: 12 },
   heroBadgeRow: {
@@ -1303,16 +1290,15 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   heroCircle: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    backgroundColor: "#F0FDF4",
-    borderWidth: 2.5,
-    borderColor: "#86EFAC",
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    borderWidth: 2,
+    borderColor: "rgba(22, 101, 52, 0.35)",
     alignItems: "center",
     justifyContent: "center",
     shadowColor: "#166534",
-    shadowOpacity: 0.12,
+    shadowOpacity: 0.15,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },
     elevation: 3,
@@ -1325,26 +1311,27 @@ const styles = StyleSheet.create({
     lineHeight: 26,
   },
   heroCircleLabel: {
-    color: "#86EFAC",
+    color: "#166534",
     fontSize: 10,
-    fontWeight: "700",
-    letterSpacing: 0.2,
+    fontWeight: "800",
+    letterSpacing: 0.15,
+    opacity: 0.75,
   },
 
   /* CTA */
   ctaBtn: {
-    backgroundColor: "#16A34A",
+    backgroundColor: "#166534",
     borderRadius: 14,
     paddingVertical: 14,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    shadowColor: "#16A34A",
-    shadowOpacity: 0.28,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 5,
+    shadowColor: "#166534",
+    shadowOpacity: 0.32,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 6,
   },
   ctaBtnDisabled: {
     backgroundColor: "#CBD5E1",
@@ -1514,7 +1501,7 @@ const styles = StyleSheet.create({
   progressFill: {
     height: 5,
     borderRadius: 3,
-    backgroundColor: "#22C55E",
+    backgroundColor: "#166534",
   },
   daysRow: {
     flexDirection: "row",

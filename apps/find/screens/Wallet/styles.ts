@@ -3,10 +3,10 @@ import { StyleSheet, Dimensions, Platform } from "react-native";
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
 export const styles = StyleSheet.create({
-  // Container
+  // Container (aligned with Referral)
   container: {
     flex: 1,
-    backgroundColor: "#F6F8F7",
+    backgroundColor: "#F4F4F5",
   },
 
   // Loading
@@ -25,7 +25,20 @@ export const styles = StyleSheet.create({
     marginTop: 16,
   },
 
-  // Header
+  /** Rounded bottom — hero meets scroll content (Referral pattern) */
+  headerShell: {
+    overflow: "hidden",
+    marginBottom: 0,
+  },
+  headerContent: {
+    position: "relative",
+    zIndex: 0,
+  },
+  walletHeader: {
+    paddingHorizontal: 18,
+    paddingBottom: 28,
+  },
+  /** @deprecated — use headerShell + gradients in screen */
   header: {
     paddingTop: Platform.OS === "ios" ? 60 : 48,
     paddingBottom: 24,
@@ -37,7 +50,8 @@ export const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 20,
+    paddingTop: Platform.OS === "ios" ? 58 : 46,
+    marginBottom: 14,
   },
   backButton: {
     width: 44,
@@ -48,10 +62,10 @@ export const styles = StyleSheet.create({
     alignItems: "center",
   },
   headerTitle: {
-    fontSize: 20,
-    fontWeight: "800",
+    fontSize: 22,
+    fontWeight: "700",
     color: "#FFFFFF",
-    letterSpacing: 0.5,
+    letterSpacing: -0.4,
   },
   headerSpacer: {
     width: 44,
@@ -61,44 +75,52 @@ export const styles = StyleSheet.create({
   balanceCard: {
     backgroundColor: "#FFFFFF",
     borderRadius: 24,
-    padding: 24,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.15,
-    shadowRadius: 24,
-    elevation: 10,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: "rgba(228, 228, 231, 0.9)",
   },
   balanceHeader: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    marginBottom: 8,
+    marginBottom: 6,
   },
   balanceIconContainer: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: "#DCFCE7",
+    width: 42,
+    height: 42,
+    borderRadius: 13,
+    backgroundColor: "#ECFDF5",
+    borderWidth: 1,
+    borderColor: "#BBF7D0",
     justifyContent: "center",
     alignItems: "center",
   },
   balanceLabel: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "600",
-    color: "#64748B",
+    color: "#71717A",
+    letterSpacing: 0.2,
   },
   balanceAmount: {
-    fontSize: 44,
-    fontWeight: "900",
-    color: "#0F172A",
-    marginBottom: 20,
-    letterSpacing: -1,
+    fontSize: 40,
+    fontWeight: "800",
+    color: "#18181B",
+    marginBottom: 0,
+    letterSpacing: -1.2,
+  },
+  balanceDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: "#E4E4E7",
+    marginTop: 16,
+    marginBottom: 14,
   },
   quickStats: {
     flexDirection: "row",
-    backgroundColor: "#F8FAFC",
-    borderRadius: 16,
-    padding: 16,
+    backgroundColor: "#FAFAFA",
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: "#F4F4F5",
   },
   quickStat: {
     flex: 1,
@@ -126,12 +148,15 @@ export const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#FEF3C7",
-    borderRadius: 8,
-    paddingVertical: 8,
+    backgroundColor: "#FFFBEB",
+    borderRadius: 12,
+    paddingVertical: 10,
     paddingHorizontal: 12,
-    marginBottom: 12,
+    marginTop: 12,
+    marginBottom: 0,
     gap: 6,
+    borderWidth: 1,
+    borderColor: "#FDE68A",
   },
   pendingNoticeText: {
     fontSize: 13,
@@ -142,14 +167,73 @@ export const styles = StyleSheet.create({
   // Content
   content: {
     flex: 1,
-    marginTop: -16,
+    marginTop: -22,
   },
   scrollView: {
     flex: 1,
   },
   scrollContent: {
-    paddingTop: 24,
-    paddingHorizontal: 16,
+    paddingTop: 20,
+    paddingBottom: 12,
+    paddingHorizontal: 0,
+  },
+
+  /** Section cards (Referral pattern) */
+  blockTitle: {
+    fontSize: 17,
+    fontWeight: "700",
+    color: "#18181B",
+    letterSpacing: -0.35,
+    marginBottom: 6,
+  },
+  blockSubtitleSmall: {
+    fontSize: 13,
+    fontWeight: "400",
+    color: "#71717A",
+    lineHeight: 19,
+    marginBottom: 14,
+    marginTop: -2,
+  },
+  sectionCardSubtitle: {
+    marginTop: 0,
+    marginBottom: 16,
+  },
+  sectionCard: {
+    position: "relative",
+    backgroundColor: "#FFFFFF",
+    marginHorizontal: 16,
+    borderRadius: 22,
+    padding: 18,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: "#E4E4E7",
+    overflow: "hidden",
+  },
+  sectionCardLast: {
+    marginBottom: 24,
+  },
+  sectionHeaderInCard: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 14,
+    gap: 12,
+  },
+  /** Inset panel — single surface, no “card on card” */
+  payoutListInCard: {
+    backgroundColor: "#FAFAFA",
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#E4E4E7",
+    overflow: "hidden",
+    padding: 10,
+  },
+  transactionsListInCard: {
+    backgroundColor: "#FAFAFA",
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#E4E4E7",
+    overflow: "hidden",
   },
 
   // Error
@@ -158,11 +242,8 @@ export const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 32,
     alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 3,
+    borderWidth: 1,
+    borderColor: "#E4E4E7",
   },
   errorText: {
     fontSize: 15,
@@ -182,29 +263,22 @@ export const styles = StyleSheet.create({
     fontSize: 14,
   },
 
-  // Action Buttons
+  // Action Buttons — stacked full-width reads clearer on phones
   actionButtons: {
-    flexDirection: "row",
-    gap: 12,
-    marginBottom: 24,
+    flexDirection: "column",
+    gap: 10,
+    marginBottom: 0,
   },
   actionButton: {
-    flex: 1,
-    borderRadius: 16,
+    width: "100%",
+    borderRadius: 14,
     overflow: "hidden",
-  },
-  withdrawActionButton: {
-    shadowColor: "#EA580C",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-    elevation: 6,
   },
   actionButtonGradient: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 16,
+    paddingVertical: 15,
     gap: 10,
   },
   actionButtonText: {
@@ -216,11 +290,11 @@ export const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 16,
+    paddingVertical: 15,
     gap: 10,
     borderWidth: 2,
     borderColor: "#166534",
-    borderRadius: 16,
+    borderRadius: 14,
     backgroundColor: "#FFFFFF",
   },
   actionButtonOutlineText: {
@@ -229,7 +303,7 @@ export const styles = StyleSheet.create({
     color: "#166534",
   },
 
-  // Section
+  // Section (legacy — prefer sectionCard + blockTitle)
   section: {
     marginBottom: 24,
   },
@@ -267,19 +341,16 @@ export const styles = StyleSheet.create({
     color: "#16A34A",
   },
 
-  // Bank Card
+  // Bank Card (inside payoutListInCard)
   bankCard: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 18,
+    borderRadius: 12,
+    padding: 14,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 3,
+    borderWidth: 1,
+    borderColor: "#E4E4E7",
   },
   bankCardLeft: {
     flexDirection: "row",
@@ -322,20 +393,16 @@ export const styles = StyleSheet.create({
     color: "#16A34A",
   },
 
-  // Link Bank Card
+  // Link Bank Card (nested in grey panel)
   linkBankCard: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 18,
+    margin: 0,
+    borderRadius: 12,
+    padding: 14,
     flexDirection: "row",
     alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 3,
-    borderWidth: 2,
-    borderColor: "#E2E8F0",
+    borderWidth: 1,
+    borderColor: "#D4D4D8",
     borderStyle: "dashed",
   },
   linkBankIcon: {
@@ -367,19 +434,21 @@ export const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     borderRadius: 20,
     overflow: "hidden",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 3,
+    borderWidth: 1,
+    borderColor: "#E4E4E7",
   },
   transactionItem: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "#E4E4E7",
+    backgroundColor: "#FFFFFF",
+  },
+  transactionItemLast: {
+    borderBottomWidth: 0,
   },
   transactionLeft: {
     flexDirection: "row",
@@ -388,9 +457,9 @@ export const styles = StyleSheet.create({
     flex: 1,
   },
   transactionIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+    width: 40,
+    height: 40,
+    borderRadius: 12,
     justifyContent: "center",
     alignItems: "center",
   },
@@ -399,8 +468,8 @@ export const styles = StyleSheet.create({
   },
   transactionLabel: {
     fontSize: 15,
-    fontWeight: "700",
-    color: "#0F172A",
+    fontWeight: "600",
+    color: "#18181B",
     marginBottom: 2,
   },
   transactionDescription: {
@@ -425,53 +494,60 @@ export const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 40,
     alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 3,
+    borderWidth: 1,
+    borderColor: "#E4E4E7",
+  },
+  emptyStateNested: {
+    backgroundColor: "#FAFAFA",
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#E4E4E7",
+    paddingVertical: 32,
+    paddingHorizontal: 16,
+    alignItems: "center",
   },
   emptyIconContainer: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: "#F1F5F9",
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: "#F4F4F5",
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 16,
+    marginBottom: 14,
   },
   emptyTitle: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: "#0F172A",
-    marginBottom: 8,
+    fontSize: 17,
+    fontWeight: "700",
+    color: "#18181B",
+    marginBottom: 6,
   },
   emptySubtitle: {
     fontSize: 14,
-    fontWeight: "500",
-    color: "#64748B",
+    fontWeight: "400",
+    color: "#71717A",
     textAlign: "center",
+    lineHeight: 20,
+    maxWidth: 260,
   },
 
-  // Limits Card
+  // Limits (outer shell now sectionCard; inner = limitsInner)
   limitsCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 20,
-    marginBottom: 24,
+    padding: 0,
+    marginBottom: 0,
+  },
+  limitsInner: {
+    backgroundColor: "#FAFAFA",
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
-    shadowColor: "#3B82F6",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 3,
+    borderColor: "#E4E4E7",
+    padding: 14,
+    marginTop: 2,
   },
   limitsHeader: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    marginBottom: 20,
+    marginBottom: 16,
   },
   limitsIconContainer: {
     width: 40,
@@ -770,11 +846,8 @@ export const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 18,
     marginBottom: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 3,
+    borderWidth: 1,
+    borderColor: "#E4E4E7",
   },
   skeletonRow: {
     flexDirection: "row",
@@ -796,10 +869,10 @@ export const styles = StyleSheet.create({
   // Info Note
   infoNote: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     gap: 8,
-    marginTop: 12,
-    paddingHorizontal: 4,
+    marginTop: 14,
+    paddingHorizontal: 2,
   },
   infoNoteText: {
     fontSize: 12,

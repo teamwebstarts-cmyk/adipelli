@@ -3,10 +3,14 @@ import { StyleSheet, Dimensions, Platform, StatusBar } from 'react-native';
 const { width, height } = Dimensions.get("window");
 const CARD_WIDTH = (width - 44 - 12) / 2; // 22*2 padding + 12 gap
 
+/** Unified scroll surface — white so store info, search, and products read as one sheet */
+export const STATION_PROFILE_PAGE_BG = '#FFFFFF';
+const PAGE_BG = STATION_PROFILE_PAGE_BG;
+
 export const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC', // Overall background matches "slate-50"
+    backgroundColor: PAGE_BG,
   },
   loadingContainer: {
     flex: 1,
@@ -77,7 +81,7 @@ export const styles = StyleSheet.create({
     width: '100%',
     position: 'absolute',
     top: 0,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: PAGE_BG,
     overflow: 'hidden',
   },
   imageCarouselContainer: {
@@ -111,7 +115,7 @@ export const styles = StyleSheet.create({
   },
   stickyHeaderBackground: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: '#166534', // Theme Purple
+    backgroundColor: '#166534',
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
     shadowColor: '#000',
@@ -119,6 +123,31 @@ export const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 3,
+  },
+  /** Soft circles behind title — same visual language as Dashboard home header */
+  stickyHeaderPatternWrap: {
+    ...StyleSheet.absoluteFillObject,
+    overflow: 'hidden',
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
+  },
+  stickyHeaderDecorCircle1: {
+    position: 'absolute',
+    width: 180,
+    height: 180,
+    borderRadius: 90,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    top: -60,
+    right: -50,
+  },
+  stickyHeaderDecorCircle2: {
+    position: 'absolute',
+    width: 110,
+    height: 110,
+    borderRadius: 55,
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    bottom: 10,
+    left: 100,
   },
   stickyHeaderTitle: {
     fontSize: 18,
@@ -169,19 +198,21 @@ export const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
 
-  // Header Card – no shadow so it blends with content below (one continuous sheet)
+  // Header Card — no shadow/elevation here: avoids a dark seam where this sheet meets search/products
   headerContainer: {
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 32,
     borderTopRightRadius: 32,
     marginTop: 0,
     paddingHorizontal: 22,
-    paddingTop: 24,
-    paddingBottom: 20,
+    paddingTop: 26,
+    paddingBottom: 22,
     zIndex: 1,
-    elevation: 0,
-    shadowOpacity: 0,
-    shadowRadius: 0,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderRightWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: 0,
+    borderColor: 'rgba(22, 101, 52, 0.06)',
   },
 
   // Global drawer wrapper (for FlatList content)
@@ -196,11 +227,19 @@ export const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: -5000,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: PAGE_BG,
     borderTopLeftRadius: 32,
     borderTopRightRadius: 32,
     zIndex: -1,
     elevation: 0,
+  },
+
+  pullHandle: {
+    width: 52,
+    height: 5,
+    borderRadius: 3,
+    alignSelf: 'center',
+    marginBottom: 22,
   },
 
   // Header Top: Name & Address
@@ -262,9 +301,21 @@ export const styles = StyleSheet.create({
 
   addressRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+    alignItems: 'flex-start',
+    gap: 10,
     marginBottom: 16,
+    marginTop: 2,
+  },
+  addressIconWrap: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    backgroundColor: '#F8FAFC',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
+    borderWidth: 1,
+    borderColor: 'rgba(22, 101, 52, 0.08)',
   },
   stationAddress: {
     fontSize: 14,
@@ -353,9 +404,13 @@ export const styles = StyleSheet.create({
   hoursSummaryTouchable: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'transparent',
-    paddingVertical: 4,
-    paddingRight: 2,
+    backgroundColor: '#FFFFFF',
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    paddingRight: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.25)',
   },
   hoursSummaryLabel: {
     color: '#64748B',
@@ -466,6 +521,7 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 6,
+    marginTop: 12,
     marginBottom: 8,
   },
   storeCategoriesRow: {
@@ -502,225 +558,367 @@ export const styles = StyleSheet.create({
     color: '#166534',
   },
 
-  // Hours dropdown modal (theme-matched)
-  hoursDropdownBackdrop: {
+  // Opening hours — bottom sheet (slides up; backdrop + sheet)
+  hoursSheetRoot: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
+    justifyContent: 'flex-end',
   },
-  hoursDropdownCard: {
+  hoursSheetBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(15, 23, 42, 0.52)',
+  },
+  /** Outer shell: shadow/elevation — no overflow:hidden (that clips iOS shadow and warps corners) */
+  hoursSheetCard: {
     width: '100%',
-    maxWidth: 320,
+    maxHeight: '88%',
+    zIndex: 2,
     backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 24,
-    borderWidth: 1,
-    borderColor: '#D1FAE5',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
     ...Platform.select({
-      ios: { shadowColor: '#166534', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.15, shadowRadius: 20 },
-      android: { elevation: 8 },
+      ios: {
+        shadowColor: '#0F172A',
+        shadowOffset: { width: 0, height: -4 },
+        shadowOpacity: 0.14,
+        shadowRadius: 20,
+      },
+      android: {
+        elevation: 12,
+      },
     }),
   },
-  hoursDropdownTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#166534',
-    marginBottom: 16,
-    letterSpacing: -0.3,
+  /** Inner clip: crisp rounded top; all sheet content lives here */
+  hoursSheetCardInner: {
+    width: '100%',
+    overflow: 'hidden',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    backgroundColor: '#FFFFFF',
   },
-  hoursDropdownRow: {
+  hoursSheetGrabber: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#CBD5E1',
+    alignSelf: 'center',
+    marginTop: 10,
+    marginBottom: 10,
+  },
+  hoursSheetHeader: {
     flexDirection: 'row',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingBottom: 14,
+  },
+  hoursSheetHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 14,
+    flex: 1,
+    minWidth: 0,
+    paddingRight: 8,
+  },
+  hoursSheetIconCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: '#DCFCE7',
     alignItems: 'center',
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E2E8F0',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(22, 101, 52, 0.14)',
   },
-  hoursDropdownRowCurrent: {
-    backgroundColor: '#ECFDF5',
-    marginHorizontal: -24,
-    paddingHorizontal: 24,
-    borderBottomColor: '#D1FAE5',
-    borderLeftWidth: 3,
-    borderLeftColor: '#166534',
+  hoursSheetHeaderText: {
+    flex: 1,
+    minWidth: 0,
   },
-  hoursDropdownRowDay: {
+  hoursSheetTitle: {
+    fontSize: 21,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.45,
+    marginBottom: 6,
+  },
+  hoursSheetSubtitle: {
     fontSize: 14,
     fontWeight: '600',
     color: '#64748B',
+    lineHeight: 20,
   },
-  hoursDropdownRowDayCurrent: {
-    color: '#1E293B',
-    fontWeight: '700',
-  },
-  hoursDropdownRowHours: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#94A3B8',
-  },
-  hoursDropdownRowHoursCurrent: {
+  hoursSheetSubtitleEm: {
     color: '#166534',
     fontWeight: '700',
   },
-
-  // Gas price edit modal
-  gasPriceModalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
+  hoursSheetCloseBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: '#F1F5F9',
     alignItems: 'center',
-    padding: 24,
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
-  gasPriceModalCard: {
-    width: '100%',
-    maxWidth: 340,
-    maxHeight: '85%',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 20,
+  hoursSheetScroll: {
+    maxHeight: height * 0.52,
   },
-  gasPriceModalTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#1E293B',
+  hoursSheetScrollContent: {
+    paddingHorizontal: 12,
+  },
+  hoursSheetRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    borderRadius: 14,
     marginBottom: 4,
   },
-  gasPriceModalStationName: {
-    fontSize: 14,
-    color: '#64748B',
-    marginBottom: 8,
+  hoursSheetRowDivider: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#F1F5F9',
   },
-  gasPriceModalHint: {
-    fontSize: 13,
-    color: '#64748B',
+  hoursSheetRowCurrent: {
+    backgroundColor: '#F0FDF4',
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
     marginBottom: 12,
-    lineHeight: 18,
+    borderRadius: 16,
   },
-  reportPricesScroll: {
-    maxHeight: 280,
-    marginBottom: 16,
-  },
-  reportPricesBlock: {
-    marginBottom: 16,
-  },
-  reportPricesGradeLabel: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#1E293B',
-    marginBottom: 8,
-  },
-  reportPriceRow: {
+  hoursSheetDayCol: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  reportPriceLabel: {
-    fontSize: 13,
-    color: '#64748B',
-    fontWeight: '600',
-  },
-  reportPriceInputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    minWidth: 100,
-  },
-  reportPricePrefix: {
-    fontSize: 15,
-    color: '#1E293B',
-    fontWeight: '600',
-  },
-  reportPriceInput: {
+    gap: 8,
     flex: 1,
-    paddingVertical: 8,
-    paddingHorizontal: 6,
-    fontSize: 15,
-    color: '#1E293B',
-    minWidth: 56,
+    minWidth: 0,
   },
-  reportPriceSuffix: {
-    fontSize: 12,
-    color: '#64748B',
-    fontWeight: '600',
-  },
-  gasPriceInput: {
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 16,
-    color: '#1E293B',
-    marginBottom: 20,
-  },
-  gasPriceModalActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 12,
-  },
-  gasPriceModalCancelBtn: {
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-  },
-  gasPriceModalCancelText: {
-    fontSize: 15,
-    color: '#64748B',
-    fontWeight: '600',
-  },
-  gasPriceModalSubmitBtn: {
+  hoursSheetTodayPill: {
     backgroundColor: '#166534',
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    borderRadius: 12,
-    minWidth: 80,
-    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
   },
-  gasPriceModalSubmitBtnDisabled: {
-    opacity: 0.7,
-  },
-  gasPriceModalSubmitText: {
-    fontSize: 15,
+  hoursSheetTodayPillText: {
+    fontSize: 10,
+    fontWeight: '800',
     color: '#FFFFFF',
-    fontWeight: '700',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+  },
+  hoursSheetDay: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  hoursSheetDayActive: {
+    color: '#14532D',
+    fontWeight: '800',
+  },
+  hoursSheetHours: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#94A3B8',
+    textAlign: 'right',
+    flexShrink: 0,
+    marginLeft: 12,
+  },
+  hoursSheetHoursActive: {
+    color: '#166534',
+    fontWeight: '800',
   },
 
-  // Metrics Row – card-style with clear hierarchy
-  metricsRow: {
+  // Fuel prices edit — bottom sheet (matches opening hours sheet)
+  gasPriceSheetRoot: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  gasPriceSheetBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(15, 23, 42, 0.52)',
+  },
+  gasPriceSheetKav: {
+    width: '100%',
+    maxHeight: '92%',
+  },
+  gasPriceSheetCard: {
+    width: '100%',
+    maxHeight: '92%',
+    zIndex: 2,
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#0F172A',
+        shadowOffset: { width: 0, height: -4 },
+        shadowOpacity: 0.14,
+        shadowRadius: 20,
+      },
+      android: {
+        elevation: 12,
+      },
+    }),
+  },
+  gasPriceSheetCardInner: {
+    width: '100%',
+    overflow: 'hidden',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    backgroundColor: '#FFFFFF',
+  },
+  gasPriceSheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingBottom: 12,
+  },
+  gasPriceSheetHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 14,
+    flex: 1,
+    minWidth: 0,
+    paddingRight: 8,
+  },
+  gasPriceSheetHeaderText: {
+    flex: 1,
+    minWidth: 0,
+  },
+  gasPriceSheetTitle: {
+    fontSize: 21,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.45,
+    marginBottom: 4,
+  },
+  gasPriceSheetSubtitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#1E293B',
+    letterSpacing: -0.25,
+    lineHeight: 20,
+  },
+  gasPriceSheetMeta: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#64748B',
+    marginTop: 6,
+  },
+  gasPriceSheetHeaderDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: '#E2E8F0',
+    marginHorizontal: 20,
+    marginBottom: 8,
+  },
+  gasPriceSheetScrollContent: {
+    paddingHorizontal: 20,
+    paddingTop: 8,
+  },
+  gasPriceSheetGradeBlock: {
+    marginBottom: 20,
+  },
+  gasPriceSheetGradeHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#F8FAFC',
-    borderRadius: 20,
-    paddingVertical: 16,
-    paddingHorizontal: 8,
+    gap: 10,
+    marginBottom: 10,
+  },
+  gasPriceSheetGradeLetter: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#E8F5E9',
-    marginBottom: 18,
+    borderColor: 'rgba(0,0,0,0.04)',
+  },
+  gasPriceSheetGradeLetterText: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  gasPriceSheetGradeLabel: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#374151',
+  },
+  gasPriceSheetInputRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  gasPriceSheetFieldCol: {
+    flex: 1,
+  },
+  gasPriceSheetFieldCaption: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#64748B',
+    marginBottom: 6,
+  },
+  gasPriceSheetSubmitBtn: {
+    backgroundColor: '#166534',
+    borderRadius: 14,
+    paddingVertical: 15,
+    alignItems: 'center',
+    marginTop: 8,
+    marginBottom: 4,
+  },
+  gasPriceSheetSubmitBtnDisabled: {
+    opacity: 0.75,
+  },
+  gasPriceSheetSubmitText: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.2,
+  },
+
+  // Metrics Row — inset “glass” tiles on white
+  metricsRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    justifyContent: 'space-between',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    paddingVertical: 14,
+    paddingHorizontal: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.25)',
+    marginBottom: 20,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#0F172A',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.06,
+        shadowRadius: 14,
+      },
+      android: { elevation: 3 },
+    }),
   },
   metricCard: {
     flex: 1,
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
+    justifyContent: 'center',
+    paddingVertical: 4,
   },
   metricIconBg: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
+    width: 44,
+    height: 44,
+    borderRadius: 15,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 2,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   metricDivider: {
-    width: 1,
-    height: 40,
-    backgroundColor: '#E2E8F0',
-    marginHorizontal: 4,
+    width: StyleSheet.hairlineWidth,
+    alignSelf: 'stretch',
+    marginVertical: 10,
+    backgroundColor: 'rgba(148, 163, 184, 0.35)',
+    marginHorizontal: 2,
   },
   metricIconRow: {
     flexDirection: 'row',
@@ -729,22 +927,23 @@ export const styles = StyleSheet.create({
     marginBottom: 4,
   },
   metricValue: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '800',
-    color: '#1E293B',
+    color: '#0F172A',
+    letterSpacing: -0.3,
   },
   metricLabel: {
     fontSize: 10,
-    fontWeight: '600',
-    color: '#94A3B8',
+    fontWeight: '700',
+    color: '#64748B',
     textTransform: 'uppercase',
-    letterSpacing: 0.8,
+    letterSpacing: 0.85,
   },
 
   // Primary CTA – Get Directions
   actionRow: {
     flexDirection: 'row',
-    marginBottom: 4,
+    marginBottom: 8,
     gap: 12,
   },
   actionBtn: {
@@ -784,9 +983,9 @@ export const styles = StyleSheet.create({
     paddingVertical: 17,
     borderRadius: 16,
     gap: 8,
-    borderWidth: 2,
-    borderColor: '#166534',
-    backgroundColor: '#F0FDF4',
+    borderWidth: 1.5,
+    borderColor: 'rgba(22, 101, 52, 0.35)',
+    backgroundColor: '#FFFFFF',
     ...Platform.select({
       ios: {
         shadowColor: '#166534',
@@ -804,32 +1003,39 @@ export const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
 
-  // --- SEARCH SECTION – match header padding (22) ---
+  // --- SEARCH + filters — same surface as Products + grid (no seam in the middle)
   searchContainer: {
     paddingHorizontal: 22,
-    backgroundColor: '#FFFFFF',
-    paddingTop: 16,
-    paddingBottom: 18,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#F1F5F9',
+    backgroundColor: PAGE_BG,
+    paddingTop: 14,
+    paddingBottom: 4,
   },
   searchHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    marginBottom: 14,
+    marginBottom: 12,
   },
   searchBar: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    height: 50,
-    borderRadius: 14,
+    backgroundColor: '#FFFFFF',
+    height: 52,
+    borderRadius: 16,
     paddingHorizontal: 16,
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
+    borderWidth: 1,
+    borderColor: 'rgba(22, 101, 52, 0.12)',
     gap: 10,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#166534',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.06,
+        shadowRadius: 8,
+      },
+      android: { elevation: 2 },
+    }),
   },
   searchInput: {
     flex: 1,
@@ -839,12 +1045,21 @@ export const styles = StyleSheet.create({
   },
   viewToggleContainer: {
     flexDirection: 'row',
-    backgroundColor: '#F8FAFC',
-    borderRadius: 14,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
     padding: 4,
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
+    borderWidth: 1,
+    borderColor: 'rgba(22, 101, 52, 0.12)',
     gap: 4,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#0F172A',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.05,
+        shadowRadius: 6,
+      },
+      android: { elevation: 2 },
+    }),
   },
   viewToggleBtn: {
     width: 44,
@@ -876,14 +1091,23 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 11,
     borderRadius: 22,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     marginRight: 10,
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
+    borderWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.35)',
   },
   tabItemSelected: {
     backgroundColor: '#DCFCE7',
     borderColor: '#166534',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#166534',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.12,
+        shadowRadius: 6,
+      },
+      android: { elevation: 2 },
+    }),
   },
   tabText: {
     fontSize: 14,
@@ -895,45 +1119,54 @@ export const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  // --- PRODUCT SECTION – match header padding (22) ---
+  // --- PRODUCT SECTION — same white surface as search + list
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 22,
-    backgroundColor: '#FFFFFF',
-    paddingTop: 18,
-    paddingBottom: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    backgroundColor: PAGE_BG,
+    paddingTop: 10,
+    paddingBottom: 12,
   },
   sectionTitleContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
   },
   sectionIconContainer: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
+    width: 40,
+    height: 40,
+    borderRadius: 14,
     backgroundColor: '#DCFCE7',
     justifyContent: 'center',
     alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(22, 101, 52, 0.12)',
   },
   sectionTitle: {
-    fontSize: 19,
+    fontSize: 20,
     fontWeight: '800',
-    color: '#1E293B',
-    letterSpacing: -0.4,
+    color: '#0F172A',
+    letterSpacing: -0.45,
   },
   productCountBadge: {
     backgroundColor: '#166534',
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 14,
-    minWidth: 36,
+    paddingVertical: 7,
+    borderRadius: 16,
+    minWidth: 38,
     alignItems: 'center',
     justifyContent: 'center',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#166534',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.25,
+        shadowRadius: 6,
+      },
+      android: { elevation: 3 },
+    }),
   },
   productCountText: {
     fontSize: 13,
@@ -949,25 +1182,25 @@ export const styles = StyleSheet.create({
   productCard: {
     width: CARD_WIDTH,
     backgroundColor: '#FFFFFF',
-    borderRadius: 20,
+    borderRadius: 22,
     marginBottom: 18,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: 'rgba(22, 101, 52, 0.08)',
     ...Platform.select({
       ios: {
-        shadowColor: '#1E293B',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.06,
-        shadowRadius: 14,
+        shadowColor: '#0F172A',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.08,
+        shadowRadius: 16,
       },
-      android: { elevation: 4 },
+      android: { elevation: 5 },
     }),
   },
   prodImageContainer: {
     width: '100%',
     aspectRatio: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -1102,27 +1335,27 @@ export const styles = StyleSheet.create({
     width: width - 44,
     alignSelf: 'center',
     backgroundColor: '#FFFFFF',
-    borderRadius: 20,
+    borderRadius: 22,
     marginBottom: 14,
     padding: 16,
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: 'rgba(22, 101, 52, 0.08)',
     ...Platform.select({
       ios: {
-        shadowColor: '#1E293B',
-        shadowOffset: { width: 0, height: 3 },
-        shadowOpacity: 0.06,
-        shadowRadius: 12,
+        shadowColor: '#0F172A',
+        shadowOffset: { width: 0, height: 5 },
+        shadowOpacity: 0.07,
+        shadowRadius: 14,
       },
-      android: { elevation: 4 },
+      android: { elevation: 5 },
     }),
   },
   prodListImageContainer: {
     width: 100,
     height: 100,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1979,42 +2212,156 @@ export const styles = StyleSheet.create({
   },
 
   // --- STORE ADS CAROUSEL (owner-created, storeId-scoped) ---
+  // Horizontal alignment: parent `headerContainer` already has paddingHorizontal: 22 — do not add extra padding here.
+  storeAdsSection: {
+    marginTop: 18,
+    marginBottom: 2,
+    paddingTop: 16,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#EEF2F6',
+  },
+  storeAdsSectionEmbedded: {
+    marginTop: 14,
+    marginBottom: 0,
+    paddingTop: 0,
+    borderTopWidth: 0,
+  },
+  storeAdsSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 14,
+  },
+  storeAdsSectionIconWrap: {
+    shadowColor: '#166534',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.22,
+    shadowRadius: 5,
+    elevation: 3,
+  },
+  storeAdsSectionIconGradient: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  storeAdsSectionHeaderText: {
+    flex: 1,
+    minWidth: 0,
+  },
+  storeAdsSectionTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0F172A',
+    letterSpacing: -0.25,
+    marginBottom: 3,
+  },
+  storeAdsSectionSubtitle: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#64748B',
+    lineHeight: 16,
+  },
   storeAdsCarouselWrapper: {
-    marginTop: 10,
-    marginBottom: 6,
+    marginBottom: 2,
   },
   storeAdsCarouselContent: {
-    paddingHorizontal: 4,
+    paddingLeft: 0,
+    paddingRight: 0,
+    paddingBottom: 4,
   },
-  storeAdsCard: {
-    height: 110,
-    borderRadius: 16,
+  storeAdsCardOuter: {
+    height: 168,
+    borderRadius: 20,
     overflow: 'hidden',
-    backgroundColor: '#F1F5F9',
-    marginRight: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#E5E7EB',
+    backgroundColor: '#EEF2F6',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#0F172A',
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.1,
+        shadowRadius: 16,
+      },
+      android: {
+        elevation: 4,
+      },
+    }),
   },
-  storeAdsImage: {
+  storeAdsTouchable: {
     width: '100%',
     height: '100%',
   },
-  storeAdsEdgeGlow: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+  storeAdsImageOnly: {
+    width: '100%',
+    height: '100%',
+  },
+  storeAdsImage: {
+    width: '100%',
+    height: 168,
+    backgroundColor: '#E2E8F0',
+  },
+  storeAdsImageFade: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 96,
+  },
+  storeAdsOpenPill: {
+    position: 'absolute',
+    bottom: 12,
+    right: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(22, 101, 52, 0.94)',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.28)',
+  },
+  storeAdsOpenPillText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.15,
+  },
+  storeAdsStaticBadge: {
+    position: 'absolute',
+    bottom: 12,
+    left: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+  },
+  storeAdsStaticBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    letterSpacing: 0.2,
   },
   storeAdsDotsContainer: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 8,
+    marginTop: 14,
+    gap: 6,
   },
   storeAdsDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: 'rgba(15,23,42,0.25)',
-    marginHorizontal: 4,
+    backgroundColor: 'rgba(15,23,42,0.18)',
   },
   storeAdsDotActive: {
     width: 22,
@@ -2029,6 +2376,14 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 3,
     marginBottom: 12,
+    marginTop: 4,
+    alignSelf: 'flex-start',
+    backgroundColor: '#FFFBEB',
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(245, 158, 11, 0.25)',
   },
   inlineRatingText: {
     fontSize: 14,
@@ -2062,47 +2417,6 @@ export const styles = StyleSheet.create({
     borderColor: '#F1F5F9',
   },
 
-  // --- GAS PRICE MODAL - overlay & keyboard (cart-sync store setup style) ---
-  modalOverlayWrapper: {
-    flex: 1,
-    width: '100%',
-  },
-  modalOverlayBg: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0, 0, 0, 0.65)',
-  },
-  modalKeyboardAvoid: {
-    flex: 1,
-  },
-  modalOverlayContent: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 20,
-    width: '100%',
-  },
-  gasPriceModalScrollContent: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: 20,
-  },
-  gasPriceModalContent: {
-    backgroundColor: '#FFF',
-    borderRadius: 22,
-    padding: 20,
-    width: '100%',
-    minWidth: 320,
-    maxWidth: 460,
-    alignSelf: 'center',
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
-  },
   // --- GAS PRICE INPUT (RTL single input) ---
   gasPriceInputWrapper: {
     flexDirection: 'row',

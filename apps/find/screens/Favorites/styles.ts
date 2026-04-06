@@ -1,7 +1,12 @@
 import { StyleSheet, Dimensions, Platform } from "react-native";
 
 const { width } = Dimensions.get("window");
-const CARD_WIDTH = (width - 60) / 2; // Fixed card width
+
+/** Match Dashboard — responsive scale for ribbons and key metrics */
+const rs = (base: number): number => {
+    const scaled = base * (width / 390);
+    return Math.round(Math.max(base * 0.82, Math.min(base * 1.15, scaled)));
+};
 
 export const styles = StyleSheet.create({
     container: {
@@ -29,7 +34,7 @@ export const styles = StyleSheet.create({
     },
     contentContainer: {
         paddingHorizontal: 20,
-        paddingTop: 20,
+        paddingTop: 16,
         paddingBottom: 100,
     },
     // Section header – same as Dashboard "Nearby Stores"
@@ -37,7 +42,7 @@ export const styles = StyleSheet.create({
         flexDirection: "row",
         justifyContent: "space-between",
         alignItems: "center",
-        marginBottom: 16,
+        marginBottom: 14,
     },
     sectionTitleContainer: {
         flexDirection: "row",
@@ -129,32 +134,76 @@ export const styles = StyleSheet.create({
         paddingHorizontal: 20,
     },
 
-    // Reuse Station Card Styles (matching Dashboard exactly)
+    // Station cards — aligned with Dashboard (shadow, padding, ribbon)
     stationCard: {
         backgroundColor: "#FFFFFF",
-        borderRadius: 22,
-        borderWidth: 1.5,
-        borderColor: "#F1F5F9",
+        borderRadius: rs(22),
+        borderWidth: 0,
         overflow: "hidden",
-        padding: 20,
-        marginBottom: 16,
+        paddingHorizontal: rs(18),
+        paddingTop: rs(20),
+        paddingBottom: rs(14),
+        marginBottom: rs(14),
+        shadowColor: "#0F172A",
+        shadowOffset: { width: 0, height: rs(8) },
+        shadowOpacity: 0.1,
+        shadowRadius: rs(20),
+        elevation: 6,
+    },
+    offerRibbonWrap: {
+        position: "absolute",
+        top: rs(10),
+        right: -rs(26),
+        width: rs(132),
+        zIndex: 10,
+        transform: [{ rotate: "38deg" }],
+        overflow: "hidden",
+    },
+    offerRibbon: {
+        paddingVertical: rs(6),
+        paddingHorizontal: rs(4),
+        alignItems: "center",
+        justifyContent: "center",
+        borderRadius: rs(2),
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: "rgba(254, 243, 199, 0.35)",
+    },
+    offerRibbonInner: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: rs(5),
+        paddingHorizontal: rs(2),
+    },
+    offerRibbonText: {
+        color: "#FFFBEB",
+        fontSize: rs(9),
+        fontWeight: "800",
+        letterSpacing: 0.85,
+        includeFontPadding: false,
+        textAlign: "center",
+        textShadowColor: "rgba(0, 0, 0, 0.45)",
+        textShadowOffset: { width: 0, height: 1 },
+        textShadowRadius: 3,
     },
     cardHeader: {
         flexDirection: "row",
-        alignItems: "flex-start",
-        marginBottom: 18,
+        alignItems: "center",
+        marginBottom: rs(12),
     },
     iconBoxContainer: {
         position: "relative",
-        marginRight: 16,
+        marginRight: rs(14),
     },
     iconBox: {
-        width: 60,
-        height: 60,
-        borderRadius: 18,
-        backgroundColor: "#dcfce7",
+        width: rs(58),
+        height: rs(58),
+        borderRadius: rs(16),
+        backgroundColor: "#DCFCE7",
         alignItems: "center",
         justifyContent: "center",
+        borderWidth: 1.5,
+        borderColor: "rgba(22, 101, 52, 0.14)",
     },
     statusDotOverlay: {
         position: "absolute",
@@ -168,19 +217,27 @@ export const styles = StyleSheet.create({
     },
     cardInfo: {
         flex: 1,
+        minWidth: 0,
         justifyContent: "center",
     },
     cardTitleRow: {
         flexDirection: "row",
         alignItems: "center",
-        marginBottom: 8,
+        marginBottom: 6,
     },
     cardTitle: {
-        fontSize: 18,
+        fontSize: 17,
         fontWeight: "800",
         color: "#1E293B",
         flex: 1,
-        letterSpacing: -0.3,
+        letterSpacing: -0.35,
+    },
+    cardAddressText: {
+        marginTop: 4,
+        fontSize: 12,
+        fontWeight: "500",
+        color: "#64748B",
+        lineHeight: 16,
     },
     badgeRow: {
         flexDirection: "row",
@@ -188,22 +245,23 @@ export const styles = StyleSheet.create({
         gap: 6,
         flexWrap: "wrap",
         maxWidth: "100%",
+        marginTop: 2,
     },
     categoryBadge: {
-        backgroundColor: "#dcfce7",
+        backgroundColor: "#ECFDF5",
         paddingHorizontal: 8,
-        paddingVertical: 4,
+        paddingVertical: 3,
         borderRadius: 8,
         borderWidth: 1,
-        borderColor: "rgba(22, 101, 52, 0.25)",
-        maxWidth: 100,
+        borderColor: "rgba(22, 101, 52, 0.2)",
+        maxWidth: 110,
     },
     categoryText: {
         fontSize: 10,
         fontWeight: "700",
         color: "#166534",
         textTransform: "uppercase",
-        letterSpacing: 0.5,
+        letterSpacing: 0.4,
     },
     categoryBadgeMore: {
         backgroundColor: "#bbf7d0",
@@ -221,21 +279,14 @@ export const styles = StyleSheet.create({
     },
     cardActions: {
         flexDirection: "row",
-        gap: 8,
-    },
-    actionBtnNav: {
-        width: 50,
-        height: 50,
-        borderRadius: 16,
-        backgroundColor: "#166534",
         alignItems: "center",
-        justifyContent: "center",
+        marginLeft: 4,
     },
     likeButton: {
-        width: 50,
-        height: 50,
-        borderRadius: 16,
-        backgroundColor: "#F1F5F9",
+        width: 46,
+        height: 46,
+        borderRadius: 15,
+        backgroundColor: "#F8FAFC",
         alignItems: "center",
         justifyContent: "center",
         borderWidth: 1.5,
@@ -243,34 +294,36 @@ export const styles = StyleSheet.create({
     },
     metricsContainer: {
         flexDirection: "row",
-        backgroundColor: "#FDF4FF",
-        borderRadius: 18,
-        padding: 16,
+        backgroundColor: "#F8FAFC",
+        borderRadius: 16,
+        paddingVertical: 12,
+        paddingHorizontal: 12,
         alignItems: "center",
         borderWidth: 1,
-        borderColor: "#dcfce7",
+        borderColor: "#EEF2F6",
     },
     metricCol: {
         flex: 1,
         flexDirection: "row",
         alignItems: "center",
         gap: 8,
+        minWidth: 0,
     },
     vertLine: {
         width: 1,
-        height: 24,
+        height: 28,
         backgroundColor: "#E2E8F0",
-        marginHorizontal: 8,
+        marginHorizontal: 6,
     },
     metricIconBoxRating: {
-        width: 40,
-        height: 40,
-        borderRadius: 14,
+        width: 36,
+        height: 36,
+        borderRadius: 12,
         backgroundColor: "#FEF3C7",
         alignItems: "center",
         justifyContent: "center",
-        borderWidth: 1.5,
-        borderColor: "rgba(245, 158, 11, 0.3)",
+        borderWidth: 1,
+        borderColor: "rgba(245, 158, 11, 0.25)",
     },
     metricIconBoxDistance: {
         width: 40,
@@ -283,17 +336,17 @@ export const styles = StyleSheet.create({
         borderColor: "rgba(124, 58, 237, 0.3)",
     },
     metricIconBoxDuration: {
-        width: 40,
-        height: 40,
-        borderRadius: 14,
-        backgroundColor: "#CFFAFE",
+        width: 36,
+        height: 36,
+        borderRadius: 12,
+        backgroundColor: "#ECFEFF",
         alignItems: "center",
         justifyContent: "center",
-        borderWidth: 1.5,
-        borderColor: "rgba(6, 182, 212, 0.3)",
+        borderWidth: 1,
+        borderColor: "rgba(6, 182, 212, 0.22)",
     },
     metricValue: {
-        fontSize: 16,
+        fontSize: 15,
         fontWeight: "800",
         color: "#1E293B",
         letterSpacing: -0.3,
@@ -302,8 +355,8 @@ export const styles = StyleSheet.create({
         fontSize: 11,
         color: "#64748B",
         fontWeight: "600",
-        marginTop: 2,
-        letterSpacing: 0.2,
+        marginTop: 1,
+        letterSpacing: 0.15,
     },
 
     // Professional Skeleton Loader Styles - Matching exact StationCard layout

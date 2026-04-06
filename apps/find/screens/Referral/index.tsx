@@ -11,85 +11,34 @@ import {
   Animated,
   Easing,
   Platform,
-  ImageBackground,
+  StyleSheet,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import {
   ArrowLeft,
   Gift,
-  Users,
   Share2,
   Copy,
   Check,
   Wallet,
   ChevronRight,
   ChevronDown,
-  Sparkles,
   UserPlus,
   DollarSign,
-  Award,
-  Star,
-  Zap,
   Lock,
   Unlock,
-  HelpCircle,
-  Clock,
   Receipt,
+  Hash,
+  Sparkles,
 } from "lucide-react-native";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
 
 import { referralService, type ReferralStats, type ReferralRecord } from "../../services";
 import { styles } from "./styles";
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
+const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
-// Floating coin animation component
-function FloatingElement({ 
-  delay = 0, 
-  duration = 3000,
-  translateY = 15,
-  children 
-}: { 
-  delay?: number; 
-  duration?: number;
-  translateY?: number;
-  children: React.ReactNode;
-}) {
-  const floatAnim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    const timeout = setTimeout(() => {
-      Animated.loop(
-        Animated.sequence([
-          Animated.timing(floatAnim, {
-            toValue: 1,
-            duration: duration / 2,
-            easing: Easing.inOut(Easing.sin),
-            useNativeDriver: true,
-          }),
-          Animated.timing(floatAnim, {
-            toValue: 0,
-            duration: duration / 2,
-            easing: Easing.inOut(Easing.sin),
-            useNativeDriver: true,
-          }),
-        ])
-      ).start();
-    }, delay);
-    return () => clearTimeout(timeout);
-  }, [delay, duration]);
-
-  const translateYAnim = floatAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, -translateY],
-  });
-
-  return (
-    <Animated.View style={{ transform: [{ translateY: translateYAnim }] }}>
-      {children}
-    </Animated.View>
-  );
-}
+const HEADER_RADIUS = 28;
 
 // Shimmer skeleton component
 function ShimmerSkeleton({ width, height, style }: { width: number | string; height: number; style?: any }) {
@@ -147,116 +96,79 @@ function ShimmerSkeleton({ width, height, style }: { width: number | string; hei
   );
 }
 
-// Pulse animation for share button
-function PulseAnimation({ children }: { children: React.ReactNode }) {
-  const pulseAnim = useRef(new Animated.Value(1)).current;
-
-  useEffect(() => {
-    const pulse = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, {
-          toValue: 1.03,
-          duration: 1500,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulseAnim, {
-          toValue: 1,
-          duration: 1500,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-      ])
-    );
-    pulse.start();
-    return () => pulse.stop();
-  }, []);
-
-  return (
-    <Animated.View style={{ transform: [{ scale: pulseAnim }] }}>
-      {children}
-    </Animated.View>
-  );
-}
-
-// Milestone reward card component
-function MilestoneCard({ 
-  amount, 
-  description, 
-  isUnlocked, 
+// Milestone reward card — clean bordered tiles
+function MilestoneCard({
+  amount,
+  description,
+  isUnlocked,
   index,
-  color = "#166534"
-}: { 
-  amount: string; 
-  description: string; 
+}: {
+  amount: string;
+  description: string;
   isUnlocked: boolean;
   index: number;
-  color?: string;
 }) {
-  const scaleAnim = useRef(new Animated.Value(0.9)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    const timeout = setTimeout(() => {
-      Animated.parallel([
-        Animated.spring(scaleAnim, {
-          toValue: 1,
-          friction: 8,
-          tension: 40,
-          useNativeDriver: true,
-        }),
-        Animated.timing(opacityAnim, {
-          toValue: 1,
-          duration: 400,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    }, index * 100);
-    return () => clearTimeout(timeout);
-  }, [index]);
+    Animated.timing(opacityAnim, {
+      toValue: 1,
+      duration: 340,
+      delay: index * 70,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [index, opacityAnim]);
 
   return (
-    <Animated.View style={{
-      transform: [{ scale: scaleAnim }],
-      opacity: opacityAnim,
-      flex: 1,
-      marginHorizontal: 6,
-    }}>
-      <LinearGradient
-        colors={isUnlocked ? [color, `${color}DD`] : ["#374151", "#1F2937"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.milestoneCard}
+    <Animated.View
+      style={[
+        styles.milestoneWrap,
+        { opacity: opacityAnim },
+      ]}
+    >
+      <View
+        style={[
+          styles.milestoneCard,
+          isUnlocked ? styles.milestoneCardActive : styles.milestoneCardIdle,
+        ]}
       >
-        {/* Lock icon */}
         <View style={styles.milestoneLockContainer}>
           {isUnlocked ? (
-            <Unlock size={14} color="#16A34A" strokeWidth={2.5} />
+            <Unlock size={14} color="#166534" strokeWidth={2.5} />
           ) : (
-            <Lock size={14} color="#64748B" strokeWidth={2.5} />
+            <Lock size={14} color="#A8A29E" strokeWidth={2.5} />
           )}
         </View>
-        
-        {/* Icon */}
-        <View style={[
-          styles.milestoneIconContainer,
-          { backgroundColor: isUnlocked ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.1)" }
-        ]}>
-          <DollarSign size={24} color={isUnlocked ? "#FFFFFF" : "#9CA3AF"} strokeWidth={2} />
+        <View
+          style={[
+            styles.milestoneIconContainer,
+            isUnlocked ? styles.milestoneIconOn : styles.milestoneIconOff,
+          ]}
+        >
+          <DollarSign
+            size={22}
+            color={isUnlocked ? "#166534" : "#A8A29E"}
+            strokeWidth={2}
+          />
         </View>
-        
-        {/* Amount */}
-        <Text style={[
-          styles.milestoneAmount,
-          { color: isUnlocked ? "#FFFFFF" : "#9CA3AF" }
-        ]}>{amount}</Text>
-        
-        {/* Description */}
-        <Text style={[
-          styles.milestoneDescription,
-          { color: isUnlocked ? "rgba(255,255,255,0.8)" : "#64748B" }
-        ]}>{description}</Text>
-      </LinearGradient>
+        <Text
+          style={[
+            styles.milestoneAmount,
+            isUnlocked ? styles.milestoneAmountOn : styles.milestoneAmountOff,
+          ]}
+        >
+          {amount}
+        </Text>
+        <Text
+          style={[
+            styles.milestoneDescription,
+            isUnlocked ? styles.milestoneDescriptionOn : styles.milestoneDescriptionOff,
+          ]}
+        >
+          {description}
+        </Text>
+      </View>
     </Animated.View>
   );
 }
@@ -294,6 +206,12 @@ function ReferralItem({ referral, index }: { referral: ReferralRecord; index: nu
 
   const initial = referral.referredUserName?.charAt(0)?.toUpperCase() || "?";
 
+  const avatarBg = rewardCredited
+    ? "#166534"
+    : step1Complete
+      ? "#CA8A04"
+      : "#78716C";
+
   return (
     <Animated.View
       style={[
@@ -304,12 +222,9 @@ function ReferralItem({ referral, index }: { referral: ReferralRecord; index: nu
         },
       ]}
     >
-      <LinearGradient
-        colors={rewardCredited ? ["#16A34A", "#15803D"] : step1Complete ? ["#F59E0B", "#D97706"] : ["#64748B", "#4B5563"]}
-        style={styles.referralAvatar}
-      >
+      <View style={[styles.referralAvatar, { backgroundColor: avatarBg }]}>
         <Text style={styles.referralAvatarText}>{initial}</Text>
-      </LinearGradient>
+      </View>
 
       <View style={styles.referralInfo}>
         <Text style={styles.referralName} numberOfLines={1}>
@@ -347,7 +262,7 @@ function ReferralItem({ referral, index }: { referral: ReferralRecord; index: nu
 }
 
 // Empty state with animation
-function AnimatedEmptyState() {
+function AnimatedEmptyState({ nested }: { nested?: boolean }) {
   const scaleAnim = useRef(new Animated.Value(0.8)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
 
@@ -369,22 +284,30 @@ function AnimatedEmptyState() {
 
   return (
     <Animated.View style={[
-      styles.emptyState,
+      nested ? styles.emptyStateNested : styles.emptyState,
       { transform: [{ scale: scaleAnim }], opacity: opacityAnim }
     ]}>
       <View style={styles.emptyIconContainer}>
-        <Users size={36} color="#94A3B8" strokeWidth={1.5} />
+        <Gift size={32} color="#166534" strokeWidth={1.8} />
       </View>
-      <Text style={styles.emptyTitle}>No Referrals Yet</Text>
+      <Text style={styles.emptyTitle}>No referrals yet</Text>
       <Text style={styles.emptySubtitle}>
-        Share your code to start earning rewards!
+        Share your code from below. When a friend signs up and scans their first receipt, you each earn $20.
       </Text>
     </Animated.View>
   );
 }
 
 // FAQ Item Component
-function FAQItem({ question, answer }: { question: string; answer: string }) {
+function FAQItem({
+  question,
+  answer,
+  isLast,
+}: {
+  question: string;
+  answer: string;
+  isLast?: boolean;
+}) {
   const [expanded, setExpanded] = useState(false);
   const heightAnim = useRef(new Animated.Value(0)).current;
 
@@ -399,12 +322,16 @@ function FAQItem({ question, answer }: { question: string; answer: string }) {
   };
 
   return (
-    <TouchableOpacity style={styles.faqItem} onPress={toggleExpand} activeOpacity={0.7}>
+    <TouchableOpacity
+      style={[styles.faqItem, isLast && styles.faqItemLast]}
+      onPress={toggleExpand}
+      activeOpacity={0.7}
+    >
       <View style={styles.faqHeader}>
         <Text style={styles.faqQuestion}>{question}</Text>
-        <Animated.View style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }}>
+        <View style={{ transform: [{ rotate: expanded ? "180deg" : "0deg" }] }}>
           <ChevronDown size={20} color="#64748B" strokeWidth={2} />
-        </Animated.View>
+        </View>
       </View>
       {expanded && (
         <Text style={styles.faqAnswer}>{answer}</Text>
@@ -422,8 +349,6 @@ export default function ReferralScreen() {
   const [referrals, setReferrals] = useState<ReferralRecord[]>([]);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showFAQ, setShowFAQ] = useState(false);
-
   // Animations
   const headerAnim = useRef(new Animated.Value(-50)).current;
   const contentAnim = useRef(new Animated.Value(30)).current;
@@ -498,7 +423,7 @@ export default function ReferralScreen() {
     if (!stats) return;
     try {
       await Share.share({
-        message: `🎉 Join FIND App and get $20! Use my referral code: ${stats.referralCode}\n\nDownload the app and enter this code during signup to claim your bonus!`,
+        message: `Join FIND and get $20. Use my referral code: ${stats.referralCode}\n\nEnter this code when you sign up to claim your bonus.`,
         title: "Your FIND Referral Code",
       });
     } catch (err) {
@@ -520,30 +445,37 @@ export default function ReferralScreen() {
       <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#166534" />
         
-        {/* Green header - same as main */}
-        <LinearGradient
-          colors={["#166534", "#15803D", "#14532D"]}
-          style={{ paddingBottom: 20 }}
-        >
-          <View style={styles.headerTop}>
-            <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-              <ArrowLeft size={24} color="#FFFFFF" strokeWidth={2} />
-            </TouchableOpacity>
-            <View style={{ flex: 1 }} />
-            <View style={styles.walletBadge}>
-              <ShimmerSkeleton width={60} height={24} style={{ borderRadius: 12 }} />
+        <View style={[styles.headerShell, { borderBottomLeftRadius: HEADER_RADIUS, borderBottomRightRadius: HEADER_RADIUS }]}>
+          <LinearGradient
+            colors={["#082818", "#14532D", "#166534"]}
+            locations={[0, 0.45, 1]}
+            style={StyleSheet.absoluteFill}
+          />
+          <LinearGradient
+            colors={["transparent", "rgba(251, 191, 36, 0.2)"]}
+            locations={[0.55, 1]}
+            style={StyleSheet.absoluteFill}
+            pointerEvents="none"
+          />
+          <View style={styles.headerContent}>
+            <View style={styles.headerTop}>
+              <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+                <ArrowLeft size={24} color="#FFFFFF" strokeWidth={2} />
+              </TouchableOpacity>
+              <View style={{ flex: 1 }} />
+              <View style={styles.walletBadge}>
+                <ShimmerSkeleton width={60} height={24} style={{ borderRadius: 12 }} />
+              </View>
+            </View>
+            <View style={{ alignItems: "center", paddingTop: 8, paddingBottom: 20 }}>
+              <ShimmerSkeleton width={140} height={22} style={{ borderRadius: 11, marginBottom: 14 }} />
+              <ShimmerSkeleton width={220} height={28} style={{ borderRadius: 8, marginBottom: 10 }} />
             </View>
           </View>
-          
-          {/* Hero skeleton */}
-          <View style={{ alignItems: "center", paddingTop: 10, paddingBottom: 24 }}>
-            <ShimmerSkeleton width={180} height={32} style={{ borderRadius: 8, marginBottom: 12 }} />
-            <ShimmerSkeleton width={120} height={60} style={{ borderRadius: 8 }} />
-          </View>
-        </LinearGradient>
+        </View>
         
         {/* White content area with skeleton cards */}
-        <View style={{ flex: 1, backgroundColor: "#F6F8F7", padding: 16 }}>
+        <View style={{ flex: 1, backgroundColor: "#F4F4F5", padding: 16 }}>
           <ShimmerSkeleton width="100%" height={160} style={{ borderRadius: 20, marginBottom: 16 }} />
           <ShimmerSkeleton width="100%" height={140} style={{ borderRadius: 16, marginBottom: 16 }} />
           <ShimmerSkeleton width="100%" height={100} style={{ borderRadius: 16 }} />
@@ -556,12 +488,19 @@ export default function ReferralScreen() {
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#166534" />
       
-      {/* Green gradient header section */}
-      <LinearGradient
-        colors={["#166534", "#15803D", "#14532D"]}
-        style={{ paddingBottom: 20 }}
-      >
-          {/* Header */}
+      <View style={[styles.headerShell, { borderBottomLeftRadius: HEADER_RADIUS, borderBottomRightRadius: HEADER_RADIUS }]}>
+        <LinearGradient
+          colors={["#082818", "#14532D", "#166534"]}
+          locations={[0, 0.45, 1]}
+          style={StyleSheet.absoluteFill}
+        />
+        <LinearGradient
+          colors={["transparent", "rgba(251, 191, 36, 0.22)"]}
+          locations={[0.5, 1]}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
+        <View style={styles.headerContent}>
           <Animated.View style={[styles.headerTop, { transform: [{ translateY: headerAnim }] }]}>
             <TouchableOpacity
               style={styles.backButton}
@@ -570,11 +509,8 @@ export default function ReferralScreen() {
             >
               <ArrowLeft size={24} color="#FFFFFF" strokeWidth={2} />
             </TouchableOpacity>
-            
             <View style={{ flex: 1 }} />
-            
-            {/* Wallet Badge */}
-            <TouchableOpacity 
+            <TouchableOpacity
               style={styles.walletBadge}
               onPress={() => navigation.navigate("wallet")}
               activeOpacity={0.8}
@@ -583,62 +519,44 @@ export default function ReferralScreen() {
               <Text style={styles.walletBadgeText}>${totalEarned.toFixed(2)}</Text>
               <ChevronRight size={14} color="rgba(255,255,255,0.6)" strokeWidth={2} />
             </TouchableOpacity>
-            
-            {/* Help Button */}
-            <TouchableOpacity 
-              style={styles.helpButton}
-              onPress={() => setShowFAQ(!showFAQ)}
-              activeOpacity={0.7}
-            >
-              <HelpCircle size={22} color="#FFFFFF" strokeWidth={2} />
-            </TouchableOpacity>
           </Animated.View>
 
-          {/* Hero Section with floating elements */}
-          <Animated.View style={[
-            styles.heroSection,
-            { opacity: contentOpacity, transform: [{ translateY: contentAnim }] }
-          ]}>
-            {/* Floating decorative elements */}
-            <View style={styles.floatingElements}>
-              <FloatingElement delay={0} duration={3000} translateY={12}>
-                <View style={[styles.floatingCoin, { left: 20, top: 10 }]}>
-                  <DollarSign size={16} color="#FFFFFF" strokeWidth={2.5} />
-                </View>
-              </FloatingElement>
-              <FloatingElement delay={500} duration={3500} translateY={15}>
-                <View style={[styles.floatingCoin, { right: 30, top: 0 }]}>
-                  <Sparkles size={18} color="#FFFFFF" strokeWidth={2} />
-                </View>
-              </FloatingElement>
-              <FloatingElement delay={800} duration={2800} translateY={10}>
-                <View style={[styles.floatingCoin, { left: 50, top: 60 }]}>
-                  <Star size={14} color="#FFFFFF" strokeWidth={2} />
-                </View>
-              </FloatingElement>
-              <FloatingElement delay={300} duration={3200} translateY={14}>
-                <View style={[styles.floatingCoin, { right: 50, top: 50 }]}>
-                  <Gift size={16} color="#FFFFFF" strokeWidth={2} />
-                </View>
-              </FloatingElement>
-            </View>
-
-            {/* Main Hero Text */}
-            <Text style={styles.heroTitle}>Refer & Earn</Text>
-            <View style={styles.heroAmountContainer}>
-              <Text style={styles.heroAmountText}>$</Text>
-              <Text style={styles.heroAmountNumber}>20</Text>
-              <View style={styles.heroAmountCircle}>
-                <Text style={styles.heroAmountCircleText}>per friend!</Text>
+          <Animated.View
+            style={[
+              styles.heroSection,
+              { opacity: contentOpacity, transform: [{ translateY: contentAnim }] },
+            ]}
+          >
+            <Text style={styles.heroKicker}>Referral rewards</Text>
+            <Text style={styles.heroTitle}>Refer & earn</Text>
+            <View style={styles.heroChipsRow}>
+              <View style={styles.heroChipGoldWrap}>
+                <LinearGradient
+                  colors={["#FDE68A", "#FBBF24", "#F59E0B"]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.heroChipGoldInner}
+                >
+                  <Text style={styles.heroChipGoldText}>$20 each</Text>
+                </LinearGradient>
+              </View>
+              <View style={styles.heroChipGlass}>
+                <Sparkles size={14} color="#FDE68A" strokeWidth={2.2} />
+                <Text style={styles.heroChipGlassText}>You + friend</Text>
               </View>
             </View>
+            <Text style={styles.heroSubtitle}>
+              Share your code. When they complete their first scan, you both receive{" "}
+              <Text style={styles.heroSubtitleEm}>$20</Text> in your wallet.
+            </Text>
           </Animated.View>
-        </LinearGradient>
+        </View>
+      </View>
 
         {/* Scrollable content on light background */}
         <ScrollView
-          style={{ flex: 1, backgroundColor: "#F6F8F7" }}
-          contentContainerStyle={{ paddingBottom: 100 }}
+          style={{ flex: 1, backgroundColor: "#F4F4F5" }}
+          contentContainerStyle={{ paddingBottom: 100, paddingTop: 12 }}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
@@ -649,135 +567,147 @@ export default function ReferralScreen() {
             />
           }
         >
-          {/* How It Works Card */}
-          <Animated.View style={[
-            styles.howItWorksCard,
-            { opacity: contentOpacity, transform: [{ translateY: contentAnim }], marginTop: 16 }
-          ]}>
-            <Text style={styles.howItWorksTitle}>How it works?</Text>
-            
+          {/* How it works */}
+          <Animated.View
+            style={[
+              styles.howItWorksCard,
+              {
+                opacity: contentOpacity,
+                transform: [{ translateY: contentAnim }],
+              },
+            ]}
+          >
+            <Text style={styles.blockTitle}>How it works</Text>
+            <Text style={styles.blockSubtitle}>
+              Three steps. Rewards are credited when your friend completes their first scan.
+            </Text>
             <View style={styles.progressTiers}>
-              {/* Tier 1 */}
               <View style={styles.progressTier}>
-                <View style={styles.tierBadge}>
-                  <Text style={styles.tierBadgeText}>Earn $20</Text>
+                <View style={styles.tierStepNumber}>
+                  <Text style={styles.tierStepNumberText}>1</Text>
                 </View>
                 <View style={styles.tierIconContainer}>
-                  <UserPlus size={24} color="#166534" strokeWidth={2} />
+                  <UserPlus size={22} color="#166534" strokeWidth={2} />
                 </View>
-                <Text style={styles.tierLabel}>Friend</Text>
-                <Text style={styles.tierDescription}>Signs Up</Text>
+                <Text style={styles.tierDescription}>Friend signs up with your code</Text>
               </View>
-
-              {/* Progress Line */}
               <View style={styles.progressLine}>
                 <View style={styles.progressLineFill} />
               </View>
-
-              {/* Tier 2 */}
               <View style={styles.progressTier}>
-                <View style={styles.tierBadge}>
-                  <Text style={styles.tierBadgeText}>+ Scan</Text>
+                <View style={styles.tierStepNumber}>
+                  <Text style={styles.tierStepNumberText}>2</Text>
                 </View>
                 <View style={styles.tierIconContainer}>
-                  <Receipt size={24} color="#166534" strokeWidth={2} />
+                  <Receipt size={22} color="#166534" strokeWidth={2} />
                 </View>
-                <Text style={styles.tierLabel}>First</Text>
-                <Text style={styles.tierDescription}>Receipt</Text>
+                <Text style={styles.tierDescription}>They scan a qualifying receipt</Text>
               </View>
-
-              {/* Progress Line */}
               <View style={styles.progressLine}>
                 <View style={styles.progressLineFill} />
               </View>
-
-              {/* Tier 3 */}
               <View style={styles.progressTier}>
-                <View style={[styles.tierBadge, { backgroundColor: "#16A34A" }]}>
-                  <Text style={styles.tierBadgeText}>🎉 Done!</Text>
+                <View style={styles.tierStepNumber}>
+                  <Text style={styles.tierStepNumberText}>3</Text>
                 </View>
-                <View style={styles.tierIconContainer}>
-                  <Gift size={24} color="#166534" strokeWidth={2} />
+                <View style={[styles.tierIconContainer, styles.tierIconFinal]}>
+                  <Gift size={22} color="#166534" strokeWidth={2} />
                 </View>
-                <Text style={styles.tierLabel}>Both Get</Text>
-                <Text style={styles.tierDescription}>$20!</Text>
+                <Text style={styles.tierDescription}>You both receive $20</Text>
               </View>
             </View>
           </Animated.View>
 
-          {/* Referral Code Card */}
-          <Animated.View style={[
-            styles.codeCard,
-            { opacity: contentOpacity, transform: [{ translateY: contentAnim }] }
-          ]}>
-            <View style={styles.codeHeader}>
-              <Text style={styles.codeLabel}>YOUR REFERRAL CODE</Text>
-              <TouchableOpacity
-                style={styles.copyButton}
-                onPress={handleCopyCode}
-                activeOpacity={0.7}
-              >
-                {copied ? (
-                  <>
-                    <Check size={14} color="#16A34A" strokeWidth={2.5} />
-                    <Text style={[styles.copyText, { color: "#16A34A" }]}>Copied!</Text>
-                  </>
-                ) : (
-                  <>
-                    <Copy size={14} color="#166534" strokeWidth={2} />
-                    <Text style={[styles.copyText, { color: "#166534" }]}>Copy</Text>
-                  </>
-                )}
-              </TouchableOpacity>
-            </View>
+          {/* Referral code */}
+          <Animated.View
+            style={[
+              styles.codeCardOuter,
+              { opacity: contentOpacity, transform: [{ translateY: contentAnim }] },
+            ]}
+          >
+            <View style={styles.codeCard}>
+              <View style={styles.codeHeader}>
+                <View style={styles.codeLabelRow}>
+                  <View style={styles.codeLabelIcon}>
+                    <Hash size={17} color="#166534" strokeWidth={2.2} />
+                  </View>
+                  <Text style={styles.codeLabel}>Your referral code</Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.copyButton}
+                  onPress={handleCopyCode}
+                  activeOpacity={0.7}
+                >
+                  {copied ? (
+                    <>
+                      <Check size={16} color="#166534" strokeWidth={2.5} />
+                      <Text style={[styles.copyText, { color: "#166534" }]}>Copied</Text>
+                    </>
+                  ) : (
+                    <>
+                      <Copy size={16} color="#404040" strokeWidth={2} />
+                      <Text style={styles.copyText}>Copy</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              </View>
 
-            <View style={styles.codeDisplay}>
-              <Text style={styles.codeText}>{stats?.referralCode || "---"}</Text>
-            </View>
+              <View style={styles.codeDisplay}>
+                <Text style={styles.codeText}>{stats?.referralCode || "—"}</Text>
+                <Text style={styles.codeHint}>Ask your friend to enter this code when they create an account.</Text>
+              </View>
 
-            {/* Share Button - Green like WhatsApp */}
-            <PulseAnimation>
               <TouchableOpacity
-                style={styles.shareButton}
                 onPress={handleShare}
-                activeOpacity={0.85}
+                activeOpacity={0.88}
+                style={styles.shareButtonWrap}
               >
                 <LinearGradient
-                  colors={["#22C55E", "#16A34A"]}
+                  colors={["#4ADE80", "#22C55E", "#166534"]}
                   start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
+                  end={{ x: 1, y: 1 }}
                   style={styles.shareButtonGradient}
                 >
-                  <Share2 size={20} color="#FFFFFF" strokeWidth={2.5} />
-                  <Text style={styles.shareButtonText}>Share with Friends</Text>
+                  <Share2 size={20} color="#FFFFFF" strokeWidth={2.2} />
+                  <Text style={styles.shareButtonText}>Share your invite</Text>
                 </LinearGradient>
               </TouchableOpacity>
-            </PulseAnimation>
+            </View>
           </Animated.View>
 
-          {/* Milestone Rewards Section */}
+          {/* Milestones */}
           <View style={styles.milestonesSection}>
-            <Text style={styles.sectionTitle}>Milestone Rewards</Text>
-            <View style={styles.milestonesRow}>
-              {milestones.map((milestone, index) => (
-                <MilestoneCard
-                  key={milestone.amount}
-                  amount={milestone.amount}
-                  description={milestone.description}
-                  isUnlocked={totalEarned >= milestone.target}
-                  index={index}
-                  color={milestone.color}
-                />
-              ))}
+            <View style={styles.sectionCard}>
+              <Text style={styles.blockTitle}>Milestone outlook</Text>
+              <Text style={[styles.blockSubtitleSmall, styles.sectionCardSubtitle]}>
+                Based on total rewards earned from referrals.
+              </Text>
+              <View style={styles.milestonesRow}>
+                {milestones.map((milestone, index) => (
+                  <MilestoneCard
+                    key={milestone.amount}
+                    amount={milestone.amount}
+                    description={milestone.description}
+                    isUnlocked={totalEarned >= milestone.target}
+                    index={index}
+                  />
+                ))}
+              </View>
             </View>
           </View>
 
-          {/* Stats Banner */}
+          {/* Stats */}
           {stats && (stats.totalSignups > 0 || stats.successfulReferrals > 0) && (
-            <View style={styles.statsBanner}>
+            <LinearGradient
+              colors={["#FFFFFF", "#F0FDF4", "#ECFDF5"]}
+              locations={[0, 0.55, 1]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.statsBanner}
+            >
               <View style={styles.statBannerItem}>
                 <Text style={styles.statBannerValue}>{stats.totalSignups}</Text>
-                <Text style={styles.statBannerLabel}>Sign Ups</Text>
+                <Text style={styles.statBannerLabel}>Sign ups</Text>
               </View>
               <View style={styles.statBannerDivider} />
               <View style={styles.statBannerItem}>
@@ -786,73 +716,85 @@ export default function ReferralScreen() {
               </View>
               <View style={styles.statBannerDivider} />
               <View style={styles.statBannerItem}>
-                <Text style={[styles.statBannerValue, { color: "#16A34A" }]}>${stats.totalEarned}</Text>
+                <Text style={[styles.statBannerValue, styles.statBannerValueAccent]}>${stats.totalEarned}</Text>
                 <Text style={styles.statBannerLabel}>Earned</Text>
               </View>
-            </View>
+            </LinearGradient>
           )}
 
-          {/* Recent Referrals */}
+          {/* Recent referrals */}
           <View style={styles.referralsSection}>
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Recent Referrals</Text>
-              {referrals.length > 2 && (
-                <TouchableOpacity 
-                  onPress={() => navigation.navigate("ReferralHistory")}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.viewAllText}>View All</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-
-            {referrals.length === 0 ? (
-              <AnimatedEmptyState />
-            ) : (
-              <View style={styles.referralsList}>
-                {referrals.slice(0, 2).map((referral, index) => (
-                  <ReferralItem key={referral._id} referral={referral} index={index} />
-                ))}
+            <View style={styles.sectionCard}>
+              <View style={styles.sectionHeader}>
+                <View style={styles.sectionHeaderText}>
+                  <Text style={styles.blockTitle}>Recent referrals</Text>
+                  <Text style={[styles.blockSubtitleSmall, styles.sectionCardSubtitle]}>
+                    Latest activity from your invites.
+                  </Text>
+                </View>
                 {referrals.length > 2 && (
-                  <TouchableOpacity 
-                    style={styles.viewMoreButton}
+                  <TouchableOpacity
+                    style={styles.viewAllButton}
                     onPress={() => navigation.navigate("ReferralHistory")}
                     activeOpacity={0.7}
                   >
-                    <Text style={styles.viewMoreText}>
-                      +{referrals.length - 2} more referrals
-                    </Text>
-                    <ChevronRight size={16} color="#166534" strokeWidth={2} />
+                    <Text style={styles.viewAllText}>View All</Text>
                   </TouchableOpacity>
                 )}
               </View>
-            )}
+
+              {referrals.length === 0 ? (
+                <AnimatedEmptyState nested />
+              ) : (
+                <View style={styles.referralsListInCard}>
+                  {referrals.slice(0, 2).map((referral, index) => (
+                    <ReferralItem key={referral._id} referral={referral} index={index} />
+                  ))}
+                  {referrals.length > 2 && (
+                    <TouchableOpacity
+                      style={styles.viewMoreButton}
+                      onPress={() => navigation.navigate("ReferralHistory")}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={styles.viewMoreText}>
+                        +{referrals.length - 2} more referrals
+                      </Text>
+                      <ChevronRight size={16} color="#166534" strokeWidth={2} />
+                    </TouchableOpacity>
+                  )}
+                </View>
+              )}
+            </View>
           </View>
 
           {/* FAQ Section */}
-          {showFAQ && (
-            <View style={styles.faqSection}>
-              <Text style={styles.sectionTitle}>FAQs</Text>
-              <View style={styles.faqContainer}>
-                <FAQItem 
-                  question="How does the referral program work?"
-                  answer="Share your unique code with friends. When they sign up and scan their first receipt, you both get $20!"
-                />
-                <FAQItem 
-                  question="How many friends can I invite?"
-                  answer="There's no limit! Invite as many friends as you want and earn $20 for each successful referral."
-                />
-                <FAQItem 
-                  question="When will I receive my reward?"
-                  answer="Rewards are credited instantly once your friend completes both steps: signing up with your code AND scanning their first receipt."
-                />
-                <FAQItem 
-                  question="Where will my rewards be credited?"
-                  answer="All rewards go directly to your in-app wallet. You can view and withdraw them from the Wallet section."
-                />
+          <View style={styles.faqSection}>
+              <View style={styles.sectionCard}>
+                <Text style={styles.blockTitle}>Questions</Text>
+                <Text style={[styles.blockSubtitleSmall, styles.sectionCardSubtitle]}>
+                  Tap a row to read the answer.
+                </Text>
+                <View style={styles.faqListInCard}>
+                  <FAQItem
+                    question="How does the referral program work?"
+                    answer="Share your unique code with friends. When they sign up and scan their first receipt, you both get $20!"
+                  />
+                  <FAQItem
+                    question="How many friends can I invite?"
+                    answer="There's no limit! Invite as many friends as you want and earn $20 for each successful referral."
+                  />
+                  <FAQItem
+                    question="When will I receive my reward?"
+                    answer="Rewards are credited instantly once your friend completes both steps: signing up with your code AND scanning their first receipt."
+                  />
+                  <FAQItem
+                    question="Where will my rewards be credited?"
+                    answer="All rewards go directly to your in-app wallet. You can view and withdraw them from the Wallet section."
+                    isLast
+                  />
+                </View>
               </View>
             </View>
-          )}
 
           {/* Wallet CTA */}
           <TouchableOpacity
@@ -861,12 +803,9 @@ export default function ReferralScreen() {
             activeOpacity={0.85}
           >
             <View style={styles.walletCTALeft}>
-              <LinearGradient
-                colors={["#166534", "#15803D"]}
-                style={styles.walletCTAIcon}
-              >
+              <View style={styles.walletCTAIcon}>
                 <Wallet size={22} color="#FFFFFF" strokeWidth={2} />
-              </LinearGradient>
+              </View>
               <View>
                 <Text style={styles.walletCTATitle}>Your Wallet</Text>
                 <Text style={styles.walletCTASubtitle}>View balance & history</Text>

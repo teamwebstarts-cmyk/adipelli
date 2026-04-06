@@ -14,6 +14,9 @@ export const styles = StyleSheet.create({
     position: 'relative',
     overflow: 'hidden',
   },
+  headerBgWithSubtitle: {
+    paddingBottom: 22,
+  },
   headerCircle: {
     position: 'absolute',
     width: 150,
@@ -47,6 +50,7 @@ export const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 4,
   },
   headerTitleRow: {
     flexDirection: 'row',
@@ -62,6 +66,14 @@ export const styles = StyleSheet.create({
     color: '#fff',
     letterSpacing: -0.5,
     textAlign: 'center',
+  },
+  headerSubtitle: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: 'rgba(255, 255, 255, 0.88)',
+    textAlign: 'center',
+    alignSelf: 'stretch',
+    paddingHorizontal: 8,
   },
   headerRight: {
     flexDirection: 'row',

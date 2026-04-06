@@ -1,8 +1,8 @@
 import React, { useEffect, useState, useRef, useMemo } from "react";
-import { View, Text, FlatList, TouchableOpacity, Animated, Easing, Image, Alert, DeviceEventEmitter } from "react-native";
+import { View, Text, FlatList, TouchableOpacity, Animated, Easing, Image, DeviceEventEmitter } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation } from "@react-navigation/native";
-import { MapPin, Star, Clock, Navigation, Heart, Map, Coffee } from "lucide-react-native";
+import { MapPin, Star, Clock, Heart, Map, Coffee } from "lucide-react-native";
 import * as Location from "expo-location";
 import { styles } from "./styles";
 import { favoriteService, locationService, session } from "../../services";
@@ -198,19 +198,8 @@ const FavoritesScreen: React.FC = () => {
                         </View>
                     </View>
 
-                    {/* Right Actions */}
+                    {/* Right: like only (matches live card) */}
                     <View style={styles.cardActions}>
-                        <View style={[styles.actionBtnNav, styles.skeletonButton]}>
-                            <Animated.View
-                                style={[
-                                    styles.shimmerOverlay,
-                                    {
-                                        transform: [{ translateX: shimmerTranslateX }],
-                                        opacity: shimmerOpacity,
-                                    },
-                                ]}
-                            />
-                        </View>
                         <View style={[styles.likeButton, styles.skeletonButton]}>
                             <Animated.View
                                 style={[
@@ -338,6 +327,17 @@ const FavoritesScreen: React.FC = () => {
         // Determine if store is open - check status field
         const isOpen = station.status === 'active' || station.status === 'open' || true; // Default to open if status not available
 
+        const isStreakPartner = !!(station.isStreakPartner || station.raw?.isStreakPartner);
+
+        const addressLine =
+            typeof station.address === "string"
+                ? station.address
+                : station.address
+                  ? [station.address?.street, station.address?.streetAddress, (station.address as any)?.address, station.address?.city, station.address?.zip]
+                        .filter(Boolean)
+                        .join(", ")
+                  : "";
+
         // Get station image
         const stationImage = station.photos && station.photos.length > 0 
             ? station.photos[0] 
@@ -360,6 +360,25 @@ const FavoritesScreen: React.FC = () => {
                 activeOpacity={0.95}
                 onPress={() => (navigation as any).navigate("station-profile", { stationId: station._id })}
             >
+                {isStreakPartner ? (
+                    <View style={styles.offerRibbonWrap} pointerEvents="none">
+                        <LinearGradient
+                            colors={["#1C1917", "#422006", "#B45309", "#D97706"]}
+                            locations={[0, 0.35, 0.72, 1]}
+                            start={{ x: 0, y: 0 }}
+                            end={{ x: 1, y: 1 }}
+                            style={styles.offerRibbon}
+                        >
+                            <View style={styles.offerRibbonInner}>
+                                <Coffee size={12} color="#FEF3C7" strokeWidth={2.5} />
+                                <Text style={styles.offerRibbonText} numberOfLines={1}>
+                                    FREE COFFEE
+                                </Text>
+                            </View>
+                        </LinearGradient>
+                    </View>
+                ) : null}
+
                 {/* Top Section: Icon | Info | Actions */}
                 <View style={styles.cardHeader}>
                     {/* Left Icon Box with Status Dot Overlay */}
@@ -374,7 +393,7 @@ const FavoritesScreen: React.FC = () => {
                                         style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
                                     />
                                 ) : (
-                                    <MapPin size={28} color="#166534" strokeWidth={2.5} />
+                                    <MapPin size={26} color="#166534" strokeWidth={2.5} />
                                 );
                             })()}
                         </View>
@@ -392,24 +411,6 @@ const FavoritesScreen: React.FC = () => {
                         </View>
 
                         <View style={styles.badgeRow}>
-                            {station.isStreakPartner ? (
-                                <View
-                                    style={[
-                                        styles.categoryBadge,
-                                        {
-                                            backgroundColor: "#ECFDF5",
-                                            borderColor: "#A7F3D0",
-                                            flexDirection: "row",
-                                            alignItems: "center",
-                                        },
-                                    ]}
-                                >
-                                    <Coffee size={12} color="#166534" strokeWidth={2.3} />
-                                    <Text style={[styles.categoryText, { color: "#166534", marginLeft: 4 }]}>
-                                        Coffee Streak
-                                    </Text>
-                                </View>
-                            ) : null}
                             {categoriesToShow.map((cat: string, index: number) => (
                                 <View key={index} style={styles.categoryBadge}>
                                     <Text style={styles.categoryText} numberOfLines={1}>
@@ -425,47 +426,15 @@ const FavoritesScreen: React.FC = () => {
                                 </View>
                             )}
                         </View>
+                        {addressLine ? (
+                            <Text style={styles.cardAddressText} numberOfLines={1}>
+                                {addressLine}
+                            </Text>
+                        ) : null}
                     </View>
 
-                    {/* Right Actions */}
+                    {/* Save only — directions live on store profile */}
                     <View style={styles.cardActions}>
-                        <TouchableOpacity
-                            style={styles.actionBtnNav}
-                            onPress={async (e) => {
-                                e.stopPropagation();
-                                if (station.location?.geo?.coordinates) {
-                                    const [lng, lat] = station.location.geo.coordinates;
-                                    // Get current user location for origin
-                                    const userLoc = locationService.getCurrentLocation();
-
-                                    if (userLoc) {
-                                        (navigation as any).navigate("navigation-screen", {
-                                            origin: { lat: userLoc.lat, lng: userLoc.lng, isCurrentLocation: true },
-                                            destination: { lat: lat, lng: lng, name: station.name }
-                                        });
-                                    } else {
-                                        // Fallback: try to get current location from GPS
-                                        try {
-                                            const { status } = await Location.requestForegroundPermissionsAsync();
-                                            if (status === 'granted') {
-                                                const location = await Location.getCurrentPositionAsync({});
-                                                (navigation as any).navigate("navigation-screen", {
-                                                    origin: { lat: location.coords.latitude, lng: location.coords.longitude, isCurrentLocation: true },
-                                                    destination: { lat: lat, lng: lng, name: station.name }
-                                                });
-                                            } else {
-                                                Alert.alert("Location Permission", "Please enable location permissions to get directions");
-                                            }
-                                        } catch (error) {
-                                            console.error("Failed to get current location:", error);
-                                            Alert.alert("Error", "Unable to get your current location");
-                                        }
-                                    }
-                                }
-                            }}
-                        >
-                            <Navigation size={20} color="#FFFFFF" fill="#FFFFFF" />
-                        </TouchableOpacity>
                         <TouchableOpacity 
                             style={styles.likeButton} 
                             onPress={(e) => {
@@ -483,7 +452,7 @@ const FavoritesScreen: React.FC = () => {
                     {/* Duration Column */}
                     <View style={styles.metricCol}>
                         <View style={styles.metricIconBoxDuration}>
-                            <Clock size={16} color="#06B6D4" />
+                            <Clock size={15} color="#06B6D4" />
                         </View>
                         <View>
                             <Text style={styles.metricValue}>{time}</Text>
@@ -496,7 +465,7 @@ const FavoritesScreen: React.FC = () => {
                     {/* Rating Column */}
                     <View style={styles.metricCol}>
                         <View style={styles.metricIconBoxRating}>
-                            <Star size={16} color="#F59E0B" fill="#F59E0B" />
+                            <Star size={15} color="#F59E0B" fill="#F59E0B" />
                         </View>
                         <View>
                             <Text style={styles.metricValue}>
@@ -525,12 +494,12 @@ const FavoritesScreen: React.FC = () => {
             <TouchableOpacity
                 style={styles.seeAllButton}
                 onPress={() => {
-                const loc = location || locationService.getCurrentLocation();
-                (navigation as any).navigate("map-location", {
-                  mode: "stores",
-                  ...(loc && { latitude: loc.lat, longitude: loc.lng }),
-                });
-              }}
+                    const loc = location || locationService.getCurrentLocation();
+                    (navigation as any).navigate("map-location", {
+                        mode: "stores",
+                        ...(loc && { latitude: loc.lat, longitude: loc.lng }),
+                    });
+                }}
                 activeOpacity={0.8}
             >
                 <Text style={styles.seeAllText}>View on Map</Text>

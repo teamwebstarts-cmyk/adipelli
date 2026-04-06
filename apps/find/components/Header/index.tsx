@@ -10,13 +10,16 @@ interface HeaderProps {
   icon?: LucideIcon;
   rightElement?: React.ReactNode;
   onBackPress?: () => void;
+  /** Shown under the title (e.g. store name) — matches detail screens that need context under the main title */
+  subtitle?: string;
 }
 
 export const Header: React.FC<HeaderProps> = ({ 
   title, 
   icon: Icon, 
   rightElement,
-  onBackPress 
+  onBackPress,
+  subtitle,
 }) => {
   const navigation = useNavigation();
 
@@ -31,7 +34,7 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <>
       <StatusBar barStyle="light-content" backgroundColor="#166534" />
-      <View style={[styles.headerBg, { backgroundColor: '#166534' }]}>
+      <View style={[styles.headerBg, { backgroundColor: '#166534' }, subtitle ? styles.headerBgWithSubtitle : null]}>
         <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
         <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
         <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
@@ -49,6 +52,11 @@ export const Header: React.FC<HeaderProps> = ({
               ) : (
                 <Text style={styles.headerTitle}>{title}</Text>
               )}
+              {subtitle ? (
+                <Text style={styles.headerSubtitle} numberOfLines={1}>
+                  {subtitle}
+                </Text>
+              ) : null}
             </View>
             <View style={styles.headerRight}>
               {rightElement || <View style={{ width: 44 }} />}

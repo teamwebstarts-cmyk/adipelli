@@ -19,7 +19,7 @@ import {
   Calendar,
   Camera,
   CheckCircle2,
-  ChevronLeft,
+  ArrowLeft,
   Coffee,
   ImageOff,
   ScanLine,
@@ -796,7 +796,7 @@ function ErrorScreen({
             {ctaConfig.icon === "camera" ? (
               <RotateCcw size={15} color="#FFF" strokeWidth={2.5} />
             ) : (
-              <ChevronLeft size={15} color="#FFF" strokeWidth={2.5} />
+              <ArrowLeft size={15} color="#FFF" strokeWidth={2.5} />
             )}
             <Text style={styles.popupPrimaryBtnText}>{ctaConfig.label}</Text>
           </TouchableOpacity>
@@ -807,7 +807,7 @@ function ErrorScreen({
             activeOpacity={0.75}
           >
             {ctaConfig.icon === "camera" ? (
-              <ChevronLeft size={14} color="#64748B" strokeWidth={2.2} />
+              <ArrowLeft size={14} color="#64748B" strokeWidth={2.2} />
             ) : (
               <RotateCcw size={14} color="#64748B" strokeWidth={2.2} />
             )}
@@ -1070,7 +1070,7 @@ export default function ScanReceiptScreen() {
   if (permission === null) {
     return (
       <View style={styles.centred}>
-        <StatusBar barStyle="light-content" backgroundColor="#0F2E1A" />
+        <StatusBar barStyle="light-content" backgroundColor="#166534" />
         <ActivityIndicator size="large" color="#166534" />
         <Text style={styles.loadText}>Checking camera permission…</Text>
       </View>
@@ -1081,13 +1081,13 @@ export default function ScanReceiptScreen() {
   if (!permission.granted) {
     return (
       <View style={styles.permScreen}>
-        <StatusBar barStyle="light-content" backgroundColor="#0F2E1A" />
+        <StatusBar barStyle="light-content" backgroundColor="#166534" />
         <View style={styles.permHeader}>
           <TouchableOpacity style={styles.headerBack} onPress={() => navigation.goBack()}>
-            <ChevronLeft size={20} color="#FFF" strokeWidth={2.5} />
+            <ArrowLeft size={22} color="#FFF" strokeWidth={2.5} />
           </TouchableOpacity>
           <Text style={styles.permHeaderTitle}>Scan Receipt</Text>
-          <View style={{ width: 36 }} />
+          <View style={{ width: 44 }} />
         </View>
         <View style={styles.permBody}>
           <View style={styles.permIconWrap}>
@@ -1110,7 +1110,7 @@ export default function ScanReceiptScreen() {
   const Header = () => (
     <View style={styles.header}>
       <TouchableOpacity style={styles.headerBack} onPress={() => navigation.goBack()} activeOpacity={0.7}>
-        <ChevronLeft size={20} color="#FFF" strokeWidth={2.5} />
+        <ArrowLeft size={22} color="#FFF" strokeWidth={2.5} />
       </TouchableOpacity>
       <View style={styles.headerMid}>
         <Text style={styles.headerTitle}>Scan Receipt</Text>
@@ -1118,7 +1118,7 @@ export default function ScanReceiptScreen() {
           <Text style={styles.headerSub} numberOfLines={1}>{storeName}</Text>
         ) : null}
       </View>
-      <View style={{ width: 36 }} />
+      <View style={{ width: 44 }} />
     </View>
   );
 
@@ -1192,12 +1192,12 @@ export default function ScanReceiptScreen() {
       {/* Header */}
       <View style={styles.cameraHeader}>
         <TouchableOpacity style={styles.headerBack} onPress={() => navigation.goBack()} activeOpacity={0.7}>
-          <ChevronLeft size={20} color="#FFF" strokeWidth={2.5} />
+          <ArrowLeft size={22} color="#FFF" strokeWidth={2.5} />
         </TouchableOpacity>
         <View style={styles.headerMid}>
           <Text style={styles.headerTitle}>Scan Receipt</Text>
         </View>
-        <View style={{ width: 36 }} />
+        <View style={{ width: 44 }} />
       </View>
 
       {/* Store Pill */}
@@ -1279,16 +1279,18 @@ const styles = StyleSheet.create({
 
   /* ── Header ── */
   header: {
-    backgroundColor: "#0F2E1A",
+    backgroundColor: "#166534",
     flexDirection: "row",
     alignItems: "center",
     paddingTop: Platform.OS === "ios" ? 52 : 36,
     paddingBottom: 14,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     gap: 10,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
     shadowColor: "#000",
-    shadowOpacity: 0.18,
-    shadowRadius: 10,
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
     elevation: 8,
   },
@@ -1301,49 +1303,59 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingTop: Platform.OS === "ios" ? 52 : 36,
     paddingBottom: 14,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     gap: 10,
     zIndex: 10,
+    backgroundColor: "rgba(22, 101, 52, 0.94)",
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
   },
   headerBack: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: "rgba(255,255,255,0.14)",
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: "rgba(255,255,255,0.25)",
     alignItems: "center",
     justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.3)",
   },
   headerMid: { flex: 1 },
   headerTitle: {
     color: "#FFF",
-    fontSize: 17,
+    fontSize: 22,
     fontWeight: "800",
-    letterSpacing: -0.3,
+    letterSpacing: -0.5,
+    textAlign: "center",
   },
   headerSub: {
-    color: "rgba(255,255,255,0.55)",
-    fontSize: 11,
-    fontWeight: "500",
-    marginTop: 1,
+    color: "rgba(255,255,255,0.88)",
+    fontSize: 13,
+    fontWeight: "600",
+    marginTop: 4,
+    textAlign: "center",
   },
 
   /* ── Permission ── */
   permScreen: { flex: 1, backgroundColor: "#F8FAFC" },
   permHeader: {
-    backgroundColor: "#0F2E1A",
+    backgroundColor: "#166534",
     flexDirection: "row",
     alignItems: "center",
     paddingTop: Platform.OS === "ios" ? 52 : 36,
     paddingBottom: 14,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     gap: 10,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
   },
   permHeaderTitle: {
     flex: 1,
     textAlign: "center",
     color: "#FFF",
-    fontSize: 17,
+    fontSize: 22,
     fontWeight: "800",
+    letterSpacing: -0.5,
   },
   permBody: {
     flex: 1,

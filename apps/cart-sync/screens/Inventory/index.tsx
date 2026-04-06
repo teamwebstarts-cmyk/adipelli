@@ -60,6 +60,8 @@ import {
   Flag,
   Tag,
   FileText,
+  CircleDollarSign,
+  Percent,
 } from 'lucide-react-native';
 import {styles} from "./styles"
 import { inventoryService, productService, uploadService, categoryService, cartService, storeProductConfigService } from '../../services';
@@ -2406,6 +2408,15 @@ const InventoryManagement = () => {
     return { profit: profit.toFixed(2), margin: margin.toFixed(1) };
   }, [detailProductPrice, detailCostPrice]);
 
+  /** When a deal is on, show list vs deal for merchant clarity */
+  const detailCustomerPricePreview = useMemo(() => {
+    if (!detailDealEnabled) return null;
+    const list = parseFloat(detailProductPrice.replace(/,/g, '')) || 0;
+    const deal = parseFloat(detailDealPrice.replace(/,/g, '')) || 0;
+    if (list <= 0 || deal <= 0) return null;
+    return { list: list.toFixed(2), deal: deal.toFixed(2) };
+  }, [detailDealEnabled, detailProductPrice, detailDealPrice]);
+
   // Main render - using conditional rendering instead of function components
   if (currentScreen === 'list') {
     // While auth/session is still resolving (including right after login/signup), avoid showing "Please log in"
@@ -4677,78 +4688,24 @@ const InventoryManagement = () => {
                     </TouchableOpacity>
                   </View>
                   <View style={styles.detailStockManagementSection}>
-                    <Text style={[styles.inputLabel, { marginBottom: 12, fontSize: 14 }]}>
-                      Store listing and pricing
-                    </Text>
-
-                    <View style={[styles.formCard, { marginBottom: 14 }]}>
-                      <View style={styles.formSectionHeader}>
-                        <Tag color="#14532d" size={20} />
-                        <Text style={styles.formSectionTitle}>Deal</Text>
-                      </View>
-                      <View style={styles.formGroup}>
-                        <View style={styles.dealToggleRow}>
-                          <View style={styles.dealToggleTextBlock}>
-                            <Text style={styles.inputLabel}>Enable deal</Text>
-                            <Text style={styles.dealToggleHint}>
-                              When on, customers can see deal price and deal text for this product.
-                            </Text>
-                          </View>
-                          <Switch
-                            value={detailDealEnabled}
-                            onValueChange={(v) => {
-                              setDetailDealEnabled(v);
-                              if (!v) {
-                                setDetailDealPrice('');
-                                setDetailDealDescription('');
-                              }
-                            }}
-                            disabled={detailStoreConfigLoading || detailStoreConfigSaving}
-                            trackColor={{ false: '#E5E7EB', true: '#86efac' }}
-                            thumbColor={detailDealEnabled ? '#166534' : '#f4f4f5'}
-                          />
-                        </View>
-                      </View>
-                      <View style={styles.formGroup}>
-                        <Text style={[styles.inputLabel, !detailDealEnabled && { opacity: 0.55 }]}>Deal price</Text>
-                        <View style={styles.inputWithIcon}>
-                          <Text style={styles.inputIcon}>$</Text>
-                          <TextInput
-                            value={detailDealPrice}
-                            onChangeText={setDetailDealPrice}
-                            placeholder="0.00"
-                            placeholderTextColor="#9CA3AF"
-                            keyboardType="decimal-pad"
-                            style={[
-                              styles.formInput,
-                              styles.inputWithPadding,
-                              !detailDealEnabled && { opacity: 0.6 },
-                            ]}
-                            editable={detailDealEnabled && !detailStoreConfigLoading && !detailStoreConfigSaving}
-                            blurOnSubmit={false}
-                          />
-                        </View>
-                      </View>
-                      <View style={[styles.formGroup, { marginBottom: 0 }]}>
-                        <Text style={[styles.inputLabel, !detailDealEnabled && { opacity: 0.55 }]}>Deal description</Text>
-                        <TextInput
-                          value={detailDealDescription}
-                          onChangeText={setDetailDealDescription}
-                          placeholder="Short promotional text (e.g. Buy 2 get 1)"
-                          placeholderTextColor="#9CA3AF"
-                          style={[styles.formInput, styles.textArea, !detailDealEnabled && { opacity: 0.6 }]}
-                          multiline
-                          numberOfLines={3}
-                          textAlignVertical="top"
-                          editable={detailDealEnabled && !detailStoreConfigLoading && !detailStoreConfigSaving}
-                        />
-                      </View>
+                    <View style={styles.detailPricingSectionIntro}>
+                      <Text style={styles.detailPricingEyebrow}>STORE LISTING</Text>
+                      <Text style={styles.detailPricingHeadline}>Pricing & offers</Text>
+                      <Text style={styles.detailPricingSub}>
+                        Set your costs and shelf price, add how customers read about this item, then optionally turn on a
+                        special price.
+                      </Text>
                     </View>
 
-                    <View style={[styles.formCard, { marginBottom: 12 }]}>
-                      <View style={styles.formSectionHeader}>
-                        <TrendingUp color="#14532d" size={20} />
-                        <Text style={styles.formSectionTitle}>Pricing information</Text>
+                    <View style={[styles.detailConfigCard, styles.detailConfigCardAccent]}>
+                      <View style={styles.detailConfigCardHeader}>
+                        <View style={styles.detailConfigCardIconWrap}>
+                          <CircleDollarSign color="#166534" size={22} strokeWidth={2.2} />
+                        </View>
+                        <View style={styles.detailConfigCardTitleBlock}>
+                          <Text style={styles.detailConfigCardTitle}>Prices & profit</Text>
+                          <Text style={styles.detailConfigCardSubtitle}>Regular selling price and what you pay per unit</Text>
+                        </View>
                       </View>
                       <View style={styles.formRow}>
                         <View style={styles.formHalf}>
@@ -4785,23 +4742,34 @@ const InventoryManagement = () => {
                         </View>
                       </View>
                       {detailProfitMargin ? (
-                        <View style={styles.profitMarginCard}>
-                          <Text style={styles.profitMarginLabel}>Profit margin</Text>
-                          <Text style={styles.profitMarginValue}>
-                            ${detailProfitMargin.profit} ({detailProfitMargin.margin}%)
+                        <View style={styles.detailProfitMarginRow}>
+                          <View style={styles.detailProfitMarginLeft}>
+                            <Percent color="#166534" size={18} strokeWidth={2.4} />
+                            <Text style={styles.detailProfitMarginLabel}>Estimated margin</Text>
+                          </View>
+                          <Text style={styles.detailProfitMarginValue}>
+                            ${detailProfitMargin.profit} · {detailProfitMargin.margin}%
                           </Text>
                         </View>
                       ) : null}
-                      <View style={[styles.formSectionHeader, { marginTop: 8, marginBottom: 14 }]}>
-                        <FileText color="#14532d" size={20} />
-                        <Text style={styles.formSectionTitle}>Product description</Text>
+                    </View>
+
+                    <View style={styles.detailConfigCard}>
+                      <View style={styles.detailConfigCardHeader}>
+                        <View style={[styles.detailConfigCardIconWrap, styles.detailConfigCardIconWrapMuted]}>
+                          <FileText color="#475569" size={20} strokeWidth={2.2} />
+                        </View>
+                        <View style={styles.detailConfigCardTitleBlock}>
+                          <Text style={styles.detailConfigCardTitle}>How it reads in your store</Text>
+                          <Text style={styles.detailConfigCardSubtitle}>Shown to customers alongside the product</Text>
+                        </View>
                       </View>
                       <View style={[styles.formGroup, { marginBottom: 0 }]}>
-                        <Text style={styles.inputLabel}>Store listing copy</Text>
+                        <Text style={styles.inputLabel}>Description</Text>
                         <TextInput
                           value={detailProductDescription}
                           onChangeText={setDetailProductDescription}
-                          placeholder="How you describe this product in your store"
+                          placeholder="Short, friendly description for this product"
                           placeholderTextColor="#9CA3AF"
                           style={[styles.formInput, styles.textArea]}
                           multiline
@@ -4810,6 +4778,90 @@ const InventoryManagement = () => {
                           editable={!detailStoreConfigLoading && !detailStoreConfigSaving}
                         />
                       </View>
+                    </View>
+
+                    <View
+                      style={[
+                        styles.detailConfigCard,
+                        detailDealEnabled ? styles.detailConfigCardDealOn : styles.detailConfigCardDealOff,
+                      ]}
+                    >
+                      <View style={styles.detailConfigCardHeader}>
+                        <View style={[styles.detailConfigCardIconWrap, styles.detailConfigCardIconWrapDeal]}>
+                          <Tag color="#B45309" size={20} strokeWidth={2.2} />
+                        </View>
+                        <View style={styles.detailConfigCardTitleBlock}>
+                          <Text style={styles.detailConfigCardTitle}>Special offer</Text>
+                          <Text style={styles.detailConfigCardSubtitle}>Optional — highlight a lower price and a short line of copy</Text>
+                        </View>
+                      </View>
+                      <View style={styles.detailDealToggleSurface}>
+                        <View style={styles.detailDealToggleTextWrap}>
+                          <Text style={styles.detailDealToggleTitle}>Turn on for this product</Text>
+                          <Text style={styles.detailDealToggleHint}>
+                            When on, shoppers can see your deal price and message in the customer app.
+                          </Text>
+                        </View>
+                        <Switch
+                          value={detailDealEnabled}
+                          onValueChange={(v) => {
+                            setDetailDealEnabled(v);
+                            if (!v) {
+                              setDetailDealPrice('');
+                              setDetailDealDescription('');
+                            }
+                          }}
+                          disabled={detailStoreConfigLoading || detailStoreConfigSaving}
+                          trackColor={{ false: '#E5E7EB', true: '#86efac' }}
+                          thumbColor={detailDealEnabled ? '#166534' : '#f4f4f5'}
+                        />
+                      </View>
+                      <View style={styles.formGroup}>
+                        <Text style={[styles.inputLabel, !detailDealEnabled && { opacity: 0.55 }]}>Deal price</Text>
+                        <View style={styles.inputWithIcon}>
+                          <Text style={styles.inputIcon}>$</Text>
+                          <TextInput
+                            value={detailDealPrice}
+                            onChangeText={setDetailDealPrice}
+                            placeholder="0.00"
+                            placeholderTextColor="#9CA3AF"
+                            keyboardType="decimal-pad"
+                            style={[
+                              styles.formInput,
+                              styles.inputWithPadding,
+                              !detailDealEnabled && { opacity: 0.6 },
+                            ]}
+                            editable={detailDealEnabled && !detailStoreConfigLoading && !detailStoreConfigSaving}
+                            blurOnSubmit={false}
+                          />
+                        </View>
+                      </View>
+                      <View style={[styles.formGroup, { marginBottom: 0 }]}>
+                        <Text style={[styles.inputLabel, !detailDealEnabled && { opacity: 0.55 }]}>Deal message</Text>
+                        <TextInput
+                          value={detailDealDescription}
+                          onChangeText={setDetailDealDescription}
+                          placeholder="e.g. Limited time, Buy 2 get 1"
+                          placeholderTextColor="#9CA3AF"
+                          style={[styles.formInput, styles.textArea, !detailDealEnabled && { opacity: 0.6 }]}
+                          multiline
+                          numberOfLines={3}
+                          textAlignVertical="top"
+                          editable={detailDealEnabled && !detailStoreConfigLoading && !detailStoreConfigSaving}
+                        />
+                      </View>
+                      {detailCustomerPricePreview ? (
+                        <View style={[styles.detailCustomerPreview, styles.detailCustomerPreviewEmbedded]}>
+                          <Store color="#166534" size={18} strokeWidth={2.2} />
+                          <Text style={styles.detailCustomerPreviewText} numberOfLines={3}>
+                            <Text style={styles.detailCustomerPreviewLabel}>Customer view · </Text>
+                            List{' '}
+                            <Text style={styles.detailCustomerStrike}>${detailCustomerPricePreview.list}</Text>
+                            {' · Deal '}
+                            <Text style={styles.detailCustomerDealPrice}>${detailCustomerPricePreview.deal}</Text>
+                          </Text>
+                        </View>
+                      ) : null}
                     </View>
 
                     <TouchableOpacity
@@ -4823,7 +4875,7 @@ const InventoryManagement = () => {
                     >
                       <Check color="#FFFFFF" size={20} />
                       <Text style={styles.detailStockManagementSaveButtonText}>
-                        {detailStoreConfigSaving ? 'Saving…' : 'Save pricing and deal'}
+                        {detailStoreConfigSaving ? 'Saving…' : 'Save pricing & offers'}
                       </Text>
                     </TouchableOpacity>
                   </View>

@@ -9,7 +9,6 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
-  Dimensions,
   StyleSheet,
 } from "react-native";
 import {
@@ -22,14 +21,21 @@ import {
 } from "lucide-react-native";
 import { useNavigation } from "@react-navigation/native";
 import { CameraView, useCameraPermissions } from "expo-camera";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { streakService } from "../../services";
 import type { RedeemBarcodeResult } from "../../services/streak";
+import { isSmallScreen, SCREEN_W } from "../../utils/responsive";
 
-const { width: SCREEN_WIDTH } = Dimensions.get("window");
-const isSmallScreen = SCREEN_WIDTH < 375;
+/** Cart-sync store app primary (matches Settings / Coffee Streak) */
+const BRAND_GREEN = "#166534";
+const BRAND_GREEN_DARK = "#14532D";
+/** Warm coffee / reward accent (replaces purple — ties to “coffee reward”) */
+const COFFEE_AMBER = "#B45309";
+const COFFEE_CREAM = "#FFFBEB";
 
 export default function StreakRewardScannerScreen() {
   const navigation = useNavigation<any>();
+  const insets = useSafeAreaInsets();
   const [permission, requestPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -112,10 +118,11 @@ export default function StreakRewardScannerScreen() {
 
   if (permission === null) {
     return (
-      <View style={styles.container}>
+      <View style={styles.screenRoot}>
+        <StatusBar barStyle="light-content" backgroundColor={BRAND_GREEN} />
         {renderHeader()}
         <View style={styles.centerWrap}>
-          <Text style={styles.permissionLoadingText}>Requesting camera access...</Text>
+          <Text style={styles.permissionLoadingText}>Requesting camera access…</Text>
         </View>
       </View>
     );
@@ -123,13 +130,13 @@ export default function StreakRewardScannerScreen() {
 
   if (!permission.granted) {
     return (
-      <View style={styles.container}>
-        <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+      <View style={styles.screenRoot}>
+        <StatusBar barStyle="light-content" backgroundColor={BRAND_GREEN} />
         {renderHeader()}
         <View style={styles.permissionWrap}>
           <View style={styles.permissionCard}>
             <View style={styles.permissionIconWrap}>
-              <CameraIcon size={48} color="#7C3AED" strokeWidth={1.5} />
+              <CameraIcon size={48} color={BRAND_GREEN} strokeWidth={1.5} />
             </View>
             <Text style={styles.permissionTitle}>Camera access required</Text>
             <Text style={styles.permissionSubtext}>
@@ -138,10 +145,10 @@ export default function StreakRewardScannerScreen() {
             <TouchableOpacity
               style={styles.permissionButton}
               onPress={requestCameraPermission}
-              activeOpacity={0.8}
+              activeOpacity={0.85}
             >
               <CameraIcon size={20} color="#FFFFFF" strokeWidth={2.5} />
-              <Text style={styles.permissionButtonText}>Allow Camera Access</Text>
+              <Text style={styles.permissionButtonText}>Allow camera access</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -149,21 +156,26 @@ export default function StreakRewardScannerScreen() {
     );
   }
 
+  const bottomPad = Math.max(insets.bottom + 12, 24);
+
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#7C3AED" />
+    <View style={styles.screenRoot}>
+      <StatusBar barStyle="light-content" backgroundColor={BRAND_GREEN} />
       {renderHeader()}
 
-      {/* Instruction strip */}
-      <View style={styles.instructionStrip}>
-        <Coffee size={13} color="#7C3AED" strokeWidth={2.5} />
-        <Text style={styles.instructionStripText}>
-          Point the camera at the barcode on the customer's phone screen
-        </Text>
-      </View>
+      <View style={styles.scannerBody}>
+        {/* Instruction strip */}
+        <View style={styles.instructionStrip}>
+          <View style={styles.instructionIconWrap}>
+            <Coffee size={16} color={COFFEE_AMBER} strokeWidth={2.5} />
+          </View>
+          <Text style={styles.instructionStripText}>
+            Point the camera at the barcode on the customer&apos;s phone screen
+          </Text>
+        </View>
 
-      {/* Camera View */}
-      <View style={styles.cameraContainer}>
+        {/* Camera View */}
+        <View style={styles.cameraContainer}>
         <CameraView
           style={styles.camera}
           onBarcodeScanned={scanned ? undefined : handleBarCodeScanned}
@@ -181,7 +193,7 @@ export default function StreakRewardScannerScreen() {
         {loading && (
           <View style={styles.loadingOverlay}>
             <View style={styles.loadingCard}>
-              <Coffee size={28} color="#7C3AED" strokeWidth={2} />
+              <Coffee size={28} color={COFFEE_AMBER} strokeWidth={2} />
               <Text style={styles.loadingText}>Verifying reward…</Text>
             </View>
           </View>
@@ -189,14 +201,19 @@ export default function StreakRewardScannerScreen() {
       </View>
 
       {/* Bottom bar */}
-      <View style={styles.bottomContainer}>
+      <View style={[styles.bottomContainer, { paddingBottom: bottomPad }]}>
         <TouchableOpacity
-          style={styles.manualButton}
+          style={[
+            styles.manualButton,
+            scanned && !showResultModal && styles.manualButtonDisabled,
+          ]}
           onPress={() => setShowManualEntryModal(true)}
           disabled={scanned && !showResultModal}
+          activeOpacity={0.88}
         >
-          <Text style={styles.manualButtonText}>Enter Code Manually</Text>
+          <Text style={styles.manualButtonText}>Enter code manually</Text>
         </TouchableOpacity>
+      </View>
       </View>
 
       {/* Result Modal */}
@@ -209,7 +226,12 @@ export default function StreakRewardScannerScreen() {
       >
         <View style={styles.modalOverlayWrapper}>
           <View style={styles.modalOverlayBg} />
-          <View style={styles.modalOverlay}>
+          <View
+            style={[
+              styles.modalOverlay,
+              { paddingBottom: Math.max(16, insets.bottom + 12) },
+            ]}
+          >
             <View style={styles.resultModal}>
               <ScrollView
                 showsVerticalScrollIndicator={false}
@@ -255,10 +277,10 @@ export default function StreakRewardScannerScreen() {
                       : styles.resultActionButtonError,
                   ]}
                   onPress={resetScanner}
-                  activeOpacity={0.82}
+                  activeOpacity={0.85}
                 >
                   <Text style={styles.resultActionButtonText}>
-                    {result?.success ? "Scan Another" : "Try Again"}
+                    {result?.success ? "Scan another" : "Try again"}
                   </Text>
                 </TouchableOpacity>
               </ScrollView>
@@ -279,7 +301,10 @@ export default function StreakRewardScannerScreen() {
           <View style={styles.modalOverlayBg} />
           <KeyboardAvoidingView
             behavior={Platform.OS === "ios" ? "padding" : "height"}
-            style={styles.modalOverlay}
+            style={[
+              styles.modalOverlay,
+              { paddingBottom: Math.max(16, insets.bottom + 12) },
+            ]}
             keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
           >
             <TouchableOpacity
@@ -289,16 +314,16 @@ export default function StreakRewardScannerScreen() {
             >
               <TouchableOpacity activeOpacity={1}>
                 <View style={styles.manualEntryModal}>
-                  <Text style={styles.manualEntryTitle}>Enter Reward Code</Text>
+                  <Text style={styles.manualEntryTitle}>Enter reward code</Text>
                   <Text style={styles.manualEntrySubtitle}>
-                    Type the 12-character code shown on the customer's screen below the barcode
+                    Type the code from the customer&apos;s screen (below the barcode).
                   </Text>
                   <TextInput
                     style={styles.manualEntryInput}
                     value={manualCode}
                     onChangeText={setManualCode}
                     placeholder="e.g. A3K8M2N7P4Q1"
-                    placeholderTextColor="#9CA3AF"
+                    placeholderTextColor="#94A3B8"
                     autoCapitalize="characters"
                     autoCorrect={false}
                     maxLength={12}
@@ -336,20 +361,25 @@ export default function StreakRewardScannerScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
+  /** Matches Settings / Coffee Streak (page chrome) */
+  screenRoot: {
+    flex: 1,
+    backgroundColor: "#F8FAFC",
+  },
+  scannerBody: {
     flex: 1,
     backgroundColor: "#000000",
   },
 
-  /* Header */
+  /* Header — same as Settings/styles.ts */
   header: {
-    backgroundColor: "#7C3AED",
-    paddingTop: Platform.OS === "android" ? 10 : 0,
+    backgroundColor: BRAND_GREEN,
+    paddingTop: 50,
     paddingBottom: isSmallScreen ? 16 : 20,
     paddingHorizontal: isSmallScreen ? 14 : 18,
     borderBottomLeftRadius: 28,
     borderBottomRightRadius: 28,
-    shadowColor: "#7C3AED",
+    shadowColor: BRAND_GREEN,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.25,
     shadowRadius: 16,
@@ -379,8 +409,8 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   backButton: {
-    width: isSmallScreen ? 44 : 50,
-    height: isSmallScreen ? 44 : 50,
+    width: 50,
+    height: 50,
     borderRadius: 16,
     backgroundColor: "rgba(255, 255, 255, 0.25)",
     justifyContent: "center",
@@ -406,33 +436,40 @@ const styles = StyleSheet.create({
     fontWeight: "500",
   },
   placeholder: {
-    width: isSmallScreen ? 44 : 50,
+    width: isSmallScreen ? 36 : 40,
   },
 
-  /* Instruction strip */
   instructionStrip: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    backgroundColor: "#F5F3FF",
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    gap: 10,
+    backgroundColor: COFFEE_CREAM,
+    paddingHorizontal: isSmallScreen ? 14 : 16,
+    paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: "#EDE9FE",
+    borderBottomColor: "#FEF3C7",
+  },
+  instructionIconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: "#FEF3C7",
+    alignItems: "center",
+    justifyContent: "center",
   },
   instructionStripText: {
     flex: 1,
-    fontSize: 12,
-    color: "#5B21B6",
+    fontSize: 13,
+    color: "#78350F",
     fontWeight: "600",
-    lineHeight: 17,
+    lineHeight: 18,
   },
 
-  /* Camera */
   cameraContainer: {
     flex: 1,
     position: "relative",
     minHeight: 300,
+    backgroundColor: "#000000",
   },
   camera: {
     flex: 1,
@@ -451,17 +488,16 @@ const styles = StyleSheet.create({
     position: "absolute",
     width: 32,
     height: 32,
-    borderColor: "#A78BFA",
+    borderColor: "#F59E0B",
   },
   cornerTopLeft: { top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4 },
   cornerTopRight: { top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4 },
   cornerBottomLeft: { bottom: 0, left: 0, borderBottomWidth: 4, borderLeftWidth: 4 },
   cornerBottomRight: { bottom: 0, right: 0, borderBottomWidth: 4, borderRightWidth: 4 },
 
-  /* Loading overlay */
   loadingOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0,0,0,0.55)",
+    backgroundColor: "rgba(0,0,0,0.5)",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -473,51 +509,64 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 12,
     shadowColor: "#000",
-    shadowOpacity: 0.15,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 8,
+    shadowOpacity: 0.2,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 10,
   },
   loadingText: {
     fontSize: 15,
     fontWeight: "700",
-    color: "#374151",
+    color: "#1E293B",
   },
 
-  /* Bottom bar */
   bottomContainer: {
-    padding: 16,
-    paddingBottom: 34,
-    backgroundColor: "#000000",
+    paddingHorizontal: isSmallScreen ? 14 : 18,
+    paddingTop: 14,
+    backgroundColor: "#F8FAFC",
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: "#E2E8F0",
   },
   manualButton: {
-    backgroundColor: "#374151",
-    paddingVertical: 14,
-    borderRadius: 12,
+    backgroundColor: BRAND_GREEN,
+    paddingVertical: 15,
+    minHeight: 52,
+    borderRadius: 14,
     alignItems: "center",
+    justifyContent: "center",
+    shadowColor: BRAND_GREEN,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.22,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  manualButtonDisabled: {
+    opacity: 0.45,
   },
   manualButtonText: {
-    fontSize: 15,
-    fontWeight: "600",
+    fontSize: 16,
+    fontWeight: "700",
     color: "#FFFFFF",
+    letterSpacing: 0.2,
   },
 
-  /* Permission */
   centerWrap: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: "#F8FAFC",
   },
   permissionLoadingText: {
-    fontSize: 14,
-    color: "#9CA3AF",
+    fontSize: 15,
+    color: "#64748B",
+    fontWeight: "500",
   },
   permissionWrap: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
     padding: 24,
-    backgroundColor: "#F9FAFB",
+    backgroundColor: "#F8FAFC",
   },
   permissionCard: {
     backgroundColor: "#FFFFFF",
@@ -526,73 +575,75 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 14,
     borderWidth: 1,
-    borderColor: "#EDE9FE",
-    shadowColor: "#7C3AED",
-    shadowOpacity: 0.08,
-    shadowRadius: 14,
+    borderColor: "#E2E8F0",
+    shadowColor: BRAND_GREEN,
+    shadowOpacity: 0.1,
+    shadowRadius: 16,
     shadowOffset: { width: 0, height: 6 },
     elevation: 4,
     width: "100%",
+    maxWidth: 400,
   },
   permissionIconWrap: {
     width: 72,
     height: 72,
     borderRadius: 20,
-    backgroundColor: "#F5F3FF",
+    backgroundColor: "#FEF3C7",
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1.5,
-    borderColor: "#EDE9FE",
+    borderColor: "#FCD34D",
   },
   permissionTitle: {
-    fontSize: 17,
+    fontSize: 18,
     fontWeight: "800",
     color: "#111827",
     textAlign: "center",
   },
   permissionSubtext: {
-    fontSize: 13,
-    color: "#6B7280",
+    fontSize: 14,
+    color: "#64748B",
     textAlign: "center",
-    lineHeight: 19,
+    lineHeight: 21,
     fontWeight: "500",
   },
   permissionButton: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: "#7C3AED",
-    paddingVertical: 13,
-    paddingHorizontal: 22,
+    backgroundColor: BRAND_GREEN,
+    paddingVertical: 14,
+    paddingHorizontal: 24,
+    minHeight: 52,
     borderRadius: 14,
+    justifyContent: "center",
   },
   permissionButtonText: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: "700",
     color: "#FFFFFF",
   },
 
-  /* Modal shared */
   modalOverlayWrapper: {
     flex: 1,
     width: "100%",
   },
   modalOverlayBg: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0, 0, 0, 0.6)",
+    backgroundColor: "rgba(15, 23, 42, 0.65)",
   },
   modalOverlay: {
     flex: 1,
     justifyContent: "flex-end",
     padding: 16,
-    paddingBottom: 34,
   },
 
-  /* Result Modal */
   resultModal: {
     backgroundColor: "#FFFFFF",
     borderRadius: 24,
     padding: 24,
+    borderWidth: 1,
+    borderColor: "#F1F5F9",
   },
   resultModalHeader: {
     alignItems: "center",
@@ -630,39 +681,42 @@ const styles = StyleSheet.create({
   },
   resultMessage: {
     fontSize: 14,
-    color: "#374151",
-    lineHeight: 20,
+    color: "#334155",
+    lineHeight: 21,
     textAlign: "center",
     fontWeight: "500",
     marginBottom: 20,
   },
   resultActionButton: {
-    paddingVertical: 14,
+    paddingVertical: 15,
+    minHeight: 52,
     borderRadius: 14,
     alignItems: "center",
+    justifyContent: "center",
   },
   resultActionButtonSuccess: {
-    backgroundColor: "#7C3AED",
+    backgroundColor: BRAND_GREEN,
   },
   resultActionButtonError: {
-    backgroundColor: "#374151",
+    backgroundColor: "#1E293B",
   },
   resultActionButtonText: {
     color: "#FFFFFF",
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: "800",
   },
 
-  /* Manual Entry Modal */
   manualEntryModal: {
     backgroundColor: "#FFFFFF",
     borderRadius: 22,
     padding: 24,
     gap: 12,
-    width: SCREEN_WIDTH - 48,
+    width: SCREEN_W - 48,
     alignSelf: "center",
     marginTop: "auto",
     marginBottom: "auto",
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
   },
   manualEntryTitle: {
     fontSize: 18,
@@ -672,20 +726,20 @@ const styles = StyleSheet.create({
   },
   manualEntrySubtitle: {
     fontSize: 13,
-    color: "#6B7280",
+    color: "#64748B",
     textAlign: "center",
-    lineHeight: 18,
+    lineHeight: 19,
     fontWeight: "500",
   },
   manualEntryInput: {
-    backgroundColor: "#F3F4F6",
+    backgroundColor: "#F8FAFC",
     borderWidth: 2,
-    borderColor: "#E5E7EB",
-    borderRadius: 12,
+    borderColor: "#E2E8F0",
+    borderRadius: 14,
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingVertical: 15,
     fontSize: 18,
-    color: "#111827",
+    color: "#0F172A",
     textAlign: "center",
     letterSpacing: 2,
     fontWeight: "700",
@@ -697,28 +751,32 @@ const styles = StyleSheet.create({
   },
   manualEntryCancelButton: {
     flex: 1,
-    backgroundColor: "#F3F4F6",
-    paddingVertical: 13,
-    borderRadius: 12,
+    backgroundColor: "#F1F5F9",
+    paddingVertical: 14,
+    minHeight: 50,
+    borderRadius: 14,
     alignItems: "center",
+    justifyContent: "center",
   },
   manualEntryCancelText: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: "700",
-    color: "#374151",
+    color: "#475569",
   },
   manualEntrySubmitButton: {
     flex: 1,
-    backgroundColor: "#7C3AED",
-    paddingVertical: 13,
-    borderRadius: 12,
+    backgroundColor: BRAND_GREEN,
+    paddingVertical: 14,
+    minHeight: 50,
+    borderRadius: 14,
     alignItems: "center",
+    justifyContent: "center",
   },
   manualEntrySubmitButtonDisabled: {
-    backgroundColor: "#D1D5DB",
+    backgroundColor: "#CBD5E1",
   },
   manualEntrySubmitText: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: "700",
     color: "#FFFFFF",
   },

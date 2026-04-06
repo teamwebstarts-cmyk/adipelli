@@ -34,9 +34,9 @@ import {
   Trophy,
   TrendingUp,
 } from "lucide-react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { streakService } from "../../services";
 import type { OwnerStreakDashboard } from "../../services/streak";
+import { isSmallScreen } from "../../utils/responsive";
 
 if (
   Platform.OS === "android" &&
@@ -62,7 +62,6 @@ export default function CoffeeStreakProgramScreen() {
   const [expandedHowItWorks, setExpandedHowItWorks] = useState(false);
   const [showAliasConfig, setShowAliasConfig] = useState(false);
   const howItWorksAnim = useRef(new Animated.Value(0)).current;
-  const headerAnim = useRef(new Animated.Value(0)).current;
   const pulseAnim = useRef(new Animated.Value(1)).current;
 
   const startPulse = useCallback(() => {
@@ -114,12 +113,6 @@ export default function CoffeeStreakProgramScreen() {
   useFocusEffect(
     useCallback(() => {
       loadDashboard(true);
-      Animated.spring(headerAnim, {
-        toValue: 1,
-        tension: 55,
-        friction: 8,
-        useNativeDriver: true,
-      }).start();
       startPulse();
     }, [loadDashboard, startPulse])
   );
@@ -163,8 +156,8 @@ export default function CoffeeStreakProgramScreen() {
         icon: Gift,
         title: "Reward is Earned",
         desc: "Customer gets a barcode — scan it with the button below to confirm.",
-        color: "#7C3AED",
-        bg: "#EDE9FE",
+        color: "#B45309",
+        bg: "#FEF3C7",
       },
     ],
     []
@@ -254,20 +247,46 @@ export default function CoffeeStreakProgramScreen() {
     }
   };
 
+  const renderHeader = () => (
+    <View style={styles.header}>
+      <View style={styles.headerPattern}>
+        <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
+        <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
+        <View
+          style={[
+            styles.headerCircle,
+            { bottom: -20, right: 50, width: 80, height: 80 },
+          ]}
+        />
+      </View>
+      <View style={styles.headerContent}>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => navigation.goBack()}
+          activeOpacity={0.7}
+        >
+          <ChevronLeft
+            size={isSmallScreen ? 20 : 24}
+            color="#FFFFFF"
+            strokeWidth={2.5}
+          />
+        </TouchableOpacity>
+        <View style={styles.headerCenter}>
+          <Text style={styles.headerTitle}>Coffee Streak</Text>
+          <Text style={styles.headerSubtitle}>
+            Loyalty program for your shop
+          </Text>
+        </View>
+        <View style={styles.placeholder} />
+      </View>
+    </View>
+  );
+
   if (loading) {
     return (
-      <SafeAreaView edges={["top"]} style={styles.container}>
-        <StatusBar barStyle="light-content" backgroundColor="#14532D" />
-        <View style={styles.header}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => navigation.goBack()}
-          >
-            <ChevronLeft size={22} color="#FFFFFF" />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Coffee Streak</Text>
-          <View style={styles.headerSpacer} />
-        </View>
+      <View style={styles.container}>
+        <StatusBar barStyle="light-content" backgroundColor="#166534" />
+        {renderHeader()}
 
         <View style={styles.loadingWrap}>
           <View style={styles.loadingIconWrap}>
@@ -280,44 +299,14 @@ export default function CoffeeStreakProgramScreen() {
           />
           <Text style={styles.loadingText}>Brewing your dashboard…</Text>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView edges={["top"]} style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#14532D" />
-
-      <Animated.View
-        style={[
-          styles.header,
-          {
-            transform: [
-              {
-                translateY: headerAnim.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [-26, 0],
-                }),
-              },
-            ],
-            opacity: headerAnim,
-          },
-        ]}
-      >
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => navigation.goBack()}
-        >
-          <ChevronLeft size={22} color="#FFFFFF" />
-        </TouchableOpacity>
-
-        <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle}>Coffee Streak</Text>
-          <Text style={styles.headerSubtitle}>Loyalty program for your shop</Text>
-        </View>
-
-        <View style={styles.headerSpacer} />
-      </Animated.View>
+    <View style={styles.container}>
+      <StatusBar barStyle="light-content" backgroundColor="#166534" />
+      {renderHeader()}
 
       <ScrollView
         style={styles.scroll}
@@ -455,7 +444,7 @@ export default function CoffeeStreakProgramScreen() {
           <View style={styles.howItWorksHeader}>
             <View style={styles.howItWorksLeft}>
               <View style={styles.sectionIconBadge}>
-                <Sparkles size={16} color="#7C3AED" />
+                <Sparkles size={16} color="#B45309" />
               </View>
               <View>
                 <Text style={styles.howItWorksTitle}>How It Works</Text>
@@ -541,7 +530,7 @@ export default function CoffeeStreakProgramScreen() {
                     ]}
                   >
                     {day === 7 ? (
-                      <Gift size={14} color="#7C3AED" />
+                      <Gift size={14} color="#B45309" />
                     ) : day <= 5 ? (
                       <CheckCircle2 size={13} color="#FFFFFF" />
                     ) : (
@@ -664,7 +653,7 @@ export default function CoffeeStreakProgramScreen() {
               Customer completed their streak? Scan their barcode here.
             </Text>
           </View>
-          <Sparkles size={16} color="#7C3AED" strokeWidth={2} />
+          <Sparkles size={16} color="#B45309" strokeWidth={2} />
         </TouchableOpacity>
 
         <View style={styles.footer}>
@@ -672,67 +661,90 @@ export default function CoffeeStreakProgramScreen() {
           <Text style={styles.footerText}>Powered by FIND Coffee Streak</Text>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F6F8F7",
+    backgroundColor: "#F8FAFC",
   },
 
+  /* Same header layout as Settings (screens/Settings/styles.ts) — paddingTop 50 fills status bar */
   header: {
-    backgroundColor: "#14532D",
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 18,
+    backgroundColor: "#166534",
+    paddingTop: 50,
+    paddingBottom: isSmallScreen ? 16 : 20,
+    paddingHorizontal: isSmallScreen ? 14 : 18,
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
+    shadowColor: "#166534",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.25,
+    shadowRadius: 16,
+    elevation: 8,
+    position: "relative",
+    overflow: "hidden",
+  },
+  headerPattern: {
+    position: "absolute",
+    width: "100%",
+    height: "100%",
+    top: 0,
+    left: 0,
+  },
+  headerCircle: {
+    position: "absolute",
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    backgroundColor: "rgba(255, 255, 255, 0.1)",
+  },
+  headerContent: {
     flexDirection: "row",
     alignItems: "center",
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    elevation: 7,
+    justifyContent: "space-between",
+    position: "relative",
+    zIndex: 2,
   },
   backButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: "rgba(255,255,255,0.12)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.08)",
-    alignItems: "center",
+    width: 50,
+    height: 50,
+    borderRadius: 16,
+    backgroundColor: "rgba(255, 255, 255, 0.25)",
     justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.3)",
   },
   headerCenter: {
     flex: 1,
     alignItems: "center",
-    paddingHorizontal: 8,
+    marginHorizontal: 12,
   },
   headerTitle: {
+    fontSize: isSmallScreen ? 22 : 26,
+    fontWeight: "900",
     color: "#FFFFFF",
-    fontSize: 20,
-    fontWeight: "800",
-    letterSpacing: -0.3,
+    marginBottom: 4,
+    letterSpacing: -0.6,
   },
   headerSubtitle: {
-    color: "rgba(255,255,255,0.7)",
-    fontSize: 11,
-    marginTop: 2,
+    fontSize: isSmallScreen ? 12 : 13,
+    color: "rgba(255, 255, 255, 0.92)",
     fontWeight: "500",
   },
-  headerSpacer: {
-    width: 42,
+  placeholder: {
+    width: isSmallScreen ? 36 : 40,
   },
 
   scroll: {
     flex: 1,
   },
   content: {
-    padding: 16,
+    paddingHorizontal: isSmallScreen ? 14 : 18,
+    paddingTop: 16,
     paddingBottom: 36,
     gap: 16,
   },
@@ -741,23 +753,24 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   sectionTitle: {
-    fontSize: 17,
+    fontSize: isSmallScreen ? 16 : 17,
     fontWeight: "800",
     color: "#111827",
-    letterSpacing: -0.2,
+    letterSpacing: -0.3,
   },
   sectionSubtitle: {
-    marginTop: 3,
+    marginTop: 4,
     fontSize: 12,
-    color: "#6B7280",
+    color: "#64748B",
     fontWeight: "500",
+    lineHeight: 17,
   },
 
   sectionIconBadge: {
     width: 32,
     height: 32,
     borderRadius: 10,
-    backgroundColor: "#F3E8FF",
+    backgroundColor: "#FEF3C7",
     alignItems: "center",
     justifyContent: "center",
     marginRight: 10,
@@ -784,20 +797,20 @@ const styles = StyleSheet.create({
   programCard: {
     borderRadius: 22,
     padding: 18,
-    borderWidth: 1.5,
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.05,
+    borderWidth: 1,
+    shadowColor: "#166534",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08,
     shadowRadius: 10,
     elevation: 3,
   },
   programCardActive: {
     backgroundColor: "#F0FDF4",
-    borderColor: "#86EFAC",
+    borderColor: "#BBF7D0",
   },
   programCardInactive: {
     backgroundColor: "#FFFFFF",
-    borderColor: "#E5E7EB",
+    borderColor: "#F1F5F9",
   },
   programCardTop: {
     flexDirection: "row",
@@ -1085,8 +1098,8 @@ const styles = StyleSheet.create({
     borderColor: "#166534",
   },
   streakDayReward: {
-    backgroundColor: "#F5F3FF",
-    borderColor: "#C4B5FD",
+    backgroundColor: "#FFFBEB",
+    borderColor: "#FCD34D",
   },
   streakDayNum: {
     fontSize: 11,
@@ -1104,7 +1117,7 @@ const styles = StyleSheet.create({
     color: "#166534",
   },
   streakDayLabelReward: {
-    color: "#7C3AED",
+    color: "#B45309",
     fontWeight: "800",
   },
 
@@ -1226,14 +1239,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 14,
-    backgroundColor: "#F5F3FF",
+    backgroundColor: "#FFFBEB",
     borderRadius: 20,
     padding: 16,
     borderWidth: 1.5,
-    borderColor: "#C4B5FD",
-    shadowColor: "#7C3AED",
+    borderColor: "#FCD34D",
+    shadowColor: "#B45309",
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.12,
     shadowRadius: 10,
     elevation: 3,
   },
@@ -1241,10 +1254,10 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 14,
-    backgroundColor: "#7C3AED",
+    backgroundColor: "#B45309",
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#7C3AED",
+    shadowColor: "#B45309",
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.28,
     shadowRadius: 6,
@@ -1256,13 +1269,13 @@ const styles = StyleSheet.create({
   scanRewardTitle: {
     fontSize: 15,
     fontWeight: "800",
-    color: "#4C1D95",
+    color: "#78350F",
     letterSpacing: -0.2,
   },
   scanRewardSub: {
     marginTop: 3,
     fontSize: 11,
-    color: "#7C3AED",
+    color: "#B45309",
     fontWeight: "500",
     lineHeight: 15,
   },

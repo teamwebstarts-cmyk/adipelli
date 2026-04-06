@@ -42,7 +42,11 @@ import {
   ArrowRight,
   Info,
   Clock,
+  Percent,
+  DollarSign,
+  Layers,
 } from 'lucide-react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../../types/navigation";
 
@@ -1425,25 +1429,12 @@ export default function SellerDashboard() {
       ? '—'
       : marginQuery.isLoading && !marginSummary
         ? '…'
-        : `${(marginSummary?.averageMarginPercent ?? 0).toFixed(1)}%`;
-  const marginCardTrend =
-    marginQuery.isError
-      ? 'Tap to retry'
-      : marginSummary
-        ? `${formatUsd(marginSummary.potentialGrossProfit)} potential profit`
-        : 'Tap for details';
-
-  // Dynamic inventory stats from real data - first 3 from local inventory; margin from server summary
+        : `${Math.round(marginSummary?.averageMarginPercent ?? 0)}%`;
+  // Dynamic inventory stats from real data — first 3 from local inventory; margin from API summary
   const inventoryStats = [
     {
       label: 'Total Products',
       value: stats.totalProducts.toString(),
-      trend:
-        stats.totalProducts > 0
-          ? stats.inStock > 0
-            ? `${stats.inStock} In Stock`
-            : `${stats.totalProducts} Total`
-          : 'No Products',
       icon: 'package',
       color: '#15803d',
       lightBg: '#dcfce7',
@@ -1453,7 +1444,6 @@ export default function SellerDashboard() {
     {
       label: 'Out of Stock',
       value: stats.outOfStock.toString(),
-      trend: stats.outOfStock > 0 ? `${stats.outOfStock} Critical` : 'All Stocked',
       icon: 'alert-triangle',
       color: stats.outOfStock > 0 ? '#EF4444' : '#10B981',
       lightBg: stats.outOfStock > 0 ? '#FEE2E2' : '#D1FAE5',
@@ -1463,7 +1453,6 @@ export default function SellerDashboard() {
     {
       label: 'Low Stock',
       value: stats.lowStock.toString(),
-      trend: stats.lowStock > 0 ? `${stats.lowStock} Need Restock` : 'Healthy',
       icon: 'trending-down',
       color: stats.lowStock > 0 ? '#F59E0B' : '#10B981',
       lightBg: stats.lowStock > 0 ? '#FEF3C7' : '#D1FAE5',
@@ -1473,10 +1462,9 @@ export default function SellerDashboard() {
     {
       label: 'Margin',
       value: marginCardValue,
-      trend: marginCardTrend,
       icon: 'pie-chart',
-      color: marginQuery.isError ? '#9CA3AF' : '#0D9488',
-      lightBg: marginQuery.isError ? '#F3F4F6' : '#CCFBF1',
+      color: marginQuery.isError ? '#9CA3AF' : '#15803d',
+      lightBg: marginQuery.isError ? '#F3F4F6' : '#dcfce7',
       badgeColor: '#DCFCE7',
       badgeTextColor: '#16A34A',
     },
@@ -2037,6 +2025,12 @@ export default function SellerDashboard() {
                       index < 2 && styles.ultraCompactStatCardTop,
                       index >= 2 && styles.ultraCompactStatCardBottom,
                     ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      index === 3
+                        ? `Margin ${stat.value}. Double tap for profit and inventory details.`
+                        : `${stat.label} ${stat.value}`
+                    }
                   >
                     <View style={styles.ultraCompactStatContent}>
                       <View style={[styles.ultraCompactIconWrapper, { 
@@ -2046,11 +2040,15 @@ export default function SellerDashboard() {
                       </View>
                       <View style={styles.ultraCompactStatInfo}>
                         <Text style={styles.ultraCompactStatNumber}>{stat.value}</Text>
-                        <Text style={styles.ultraCompactStatLabel} numberOfLines={1}>{stat.label}</Text>
-                        {index === 3 ? (
-                          <Text style={styles.ultraCompactStatTrend} numberOfLines={1}>{stat.trend}</Text>
-                        ) : null}
+                        <Text style={styles.ultraCompactStatLabel} numberOfLines={1}>
+                          {stat.label}
+                        </Text>
                       </View>
+                      {index === 3 ? (
+                        <View style={styles.ultraCompactMarginChevronWrap} pointerEvents="none">
+                          <ChevronRight color="#166534" size={18} strokeWidth={2.4} />
+                        </View>
+                      ) : null}
                     </View>
                   </TouchableOpacity>
                 );
@@ -2247,110 +2245,170 @@ export default function SellerDashboard() {
         transparent={false}
         onRequestClose={() => setMarginModalVisible(false)}
       >
-        <View style={{ flex: 1, backgroundColor: '#F8FAFC' }}>
-          <StatusBar barStyle="light-content" backgroundColor="#0F766E" />
-          <LinearGradient
-            colors={['#0D9488', '#0F766E']}
-            style={{
-              paddingTop: isShortScreen ? 44 : 52,
-              paddingBottom: 20,
-              paddingHorizontal: isSmallScreen ? 14 : 18,
-              borderBottomLeftRadius: 28,
-              borderBottomRightRadius: 28,
-            }}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <TouchableOpacity
-                onPress={() => setMarginModalVisible(false)}
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 14,
-                  backgroundColor: 'rgba(255,255,255,0.2)',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                }}
-                activeOpacity={0.8}
-              >
-                <ArrowLeft size={20} color="#FFFFFF" strokeWidth={2.5} />
-              </TouchableOpacity>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: isSmallScreen ? 20 : 22, fontWeight: '800', color: '#FFFFFF' }}>
-                  Margin calculation
-                </Text>
-                <Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.9)', marginTop: 4, fontWeight: '500' }}>
-                  From your inventory (server totals)
-                </Text>
+        <SafeAreaView style={styles.marginModalRoot} edges={['top', 'left', 'right']}>
+          <StatusBar barStyle="light-content" backgroundColor="#166534" />
+          <View style={styles.marginModalHeaderOuter}>
+            <LinearGradient
+              colors={['#15803d', '#166534', '#14532d']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.marginModalHeaderGradient}
+            >
+              <View style={styles.marginModalHeaderPattern} pointerEvents="none">
+                <View style={[styles.marginModalHeaderCircle, { top: -50, right: -30 }]} />
+                <View style={[styles.marginModalHeaderCircle, { top: 100, left: -40 }]} />
+                <View style={[styles.marginModalHeaderCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
               </View>
-            </View>
-          </LinearGradient>
+              <View style={styles.marginModalHeaderRow}>
+                <TouchableOpacity
+                  onPress={() => setMarginModalVisible(false)}
+                  style={styles.marginModalBackBtn}
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Back"
+                >
+                  <ArrowLeft size={20} color="#FFFFFF" strokeWidth={2.5} />
+                </TouchableOpacity>
+                <View style={styles.marginModalTitleBlock}>
+                  <Text style={styles.marginModalTitle}>Margin & profit</Text>
+                  <Text style={styles.marginModalSubtitle}>
+                    Based on your inventory and store prices
+                  </Text>
+                </View>
+              </View>
+            </LinearGradient>
+          </View>
 
           <ScrollView
-            style={{ flex: 1 }}
-            contentContainerStyle={{ padding: isSmallScreen ? 16 : 20, paddingBottom: 40 }}
+            style={styles.marginModalScroll}
+            contentContainerStyle={styles.marginModalScrollContent}
             showsVerticalScrollIndicator={false}
           >
             {marginQuery.isLoading && !marginSummary ? (
-              <View style={{ paddingVertical: 40, alignItems: 'center' }}>
-                <ActivityIndicator size="large" color="#0D9488" />
+              <View style={styles.marginModalLoadingWrap}>
+                <View style={styles.marginModalLoadingCard}>
+                  <ActivityIndicator size="large" color="#166534" />
+                  <Text style={styles.marginModalLoadingLabel}>Crunching your margin summary…</Text>
+                </View>
               </View>
             ) : marginQuery.isError ? (
-              <View style={{ paddingVertical: 24 }}>
-                <Text style={{ color: '#B91C1C', fontSize: 15, textAlign: 'center' }}>
+              <View style={styles.marginModalErrorCard}>
+                <AlertCircle color="#DC2626" size={28} strokeWidth={2} />
+                <Text style={[styles.marginModalErrorText, { marginTop: 12 }]}>
                   Could not load margin data. Pull to refresh on the dashboard or try again.
                 </Text>
                 <TouchableOpacity
                   onPress={() => marginQuery.refetch()}
-                  style={{
-                    marginTop: 16,
-                    alignSelf: 'center',
-                    backgroundColor: '#0D9488',
-                    paddingHorizontal: 20,
-                    paddingVertical: 12,
-                    borderRadius: 12,
-                  }}
+                  style={styles.marginModalRetryBtn}
+                  activeOpacity={0.85}
                 >
-                  <Text style={{ color: '#FFF', fontWeight: '700' }}>Retry</Text>
+                  <Text style={styles.marginModalRetryText}>Retry</Text>
                 </TouchableOpacity>
               </View>
             ) : marginSummary ? (
               <>
-                {[
-                  { label: 'Total inventory value', value: formatUsd(marginSummary.totalInventoryValue), hint: 'Retail value of stock on hand' },
-                  { label: 'Total value (cost price)', value: formatUsd(marginSummary.totalValueCostPrice), hint: 'Quantity × unit cost' },
-                  { label: 'Total value (selling price)', value: formatUsd(marginSummary.totalValueSellingPrice), hint: 'Quantity × selling price' },
-                  { label: 'Potential gross profit', value: formatUsd(marginSummary.potentialGrossProfit), hint: 'Selling total − cost total' },
-                  { label: 'Total SKU', value: String(marginSummary.totalSku), hint: 'Products in inventory' },
-                  { label: 'Total units', value: String(marginSummary.totalUnits), hint: 'Sum of quantities' },
-                  {
-                    label: 'Avg margin',
-                    value: `${(marginSummary.averageMarginPercent ?? 0).toFixed(2)}%`,
-                    hint: 'Gross margin on selling value',
-                  },
-                ].map((row) => (
-                  <View
-                    key={row.label}
-                    style={{
-                      backgroundColor: '#FFFFFF',
-                      borderRadius: 16,
-                      padding: isSmallScreen ? 14 : 16,
-                      marginBottom: 10,
-                      borderWidth: 1,
-                      borderColor: '#E5E7EB',
-                    }}
-                  >
-                    <Text style={{ fontSize: 12, color: '#64748B', fontWeight: '600', marginBottom: 6 }}>{row.label}</Text>
-                    <Text style={{ fontSize: isSmallScreen ? 20 : 22, fontWeight: '800', color: '#0F172A' }}>{row.value}</Text>
-                    <Text style={{ fontSize: 11, color: '#94A3B8', marginTop: 6 }}>{row.hint}</Text>
-                  </View>
-                ))}
-                <Text style={{ fontSize: 11, color: '#94A3B8', lineHeight: 16, marginTop: 8 }}>
-                  Unit selling price uses your store price when set, otherwise the catalog price. Cost uses the cost price entered in product details (inventory).
+                <Text style={[styles.marginModalSectionEyebrow, styles.marginModalSectionEyebrowFirst]}>
+                  AT A GLANCE
                 </Text>
+                <View style={styles.marginModalHeroRow}>
+                  <View style={[styles.marginModalHeroCard, styles.marginModalHeroCardPrimary]}>
+                    <View style={styles.marginModalHeroTopRow}>
+                      <View style={styles.marginModalHeroIconRing}>
+                        <DollarSign color="#166534" size={18} strokeWidth={2.4} />
+                      </View>
+                      <Text style={styles.marginModalHeroLabel}>Potential profit</Text>
+                    </View>
+                    <Text style={[styles.marginModalHeroValue, styles.marginModalHeroValueAccent]} numberOfLines={2}>
+                      {formatUsd(marginSummary.potentialGrossProfit)}
+                    </Text>
+                    <Text style={styles.marginModalHeroHint}>Selling total minus cost total</Text>
+                  </View>
+                  <View style={styles.marginModalHeroCard}>
+                    <View style={styles.marginModalHeroTopRow}>
+                      <View style={[styles.marginModalHeroIconRing, styles.marginModalHeroIconRingMuted]}>
+                        <Percent color="#166534" size={18} strokeWidth={2.4} />
+                      </View>
+                      <Text style={styles.marginModalHeroLabel}>Avg margin</Text>
+                    </View>
+                    <Text style={styles.marginModalHeroValue} numberOfLines={2}>
+                      {Math.round(marginSummary.averageMarginPercent ?? 0)}%
+                    </Text>
+                    <Text style={styles.marginModalHeroHint}>Gross margin on selling value</Text>
+                  </View>
+                </View>
+
+                <Text style={styles.marginModalSectionEyebrow}>VALUE SNAPSHOT</Text>
+                <View style={styles.marginModalCard}>
+                  <View style={styles.marginModalCardHeader}>
+                    <View style={styles.marginModalCardHeaderIconWrap}>
+                      <DollarSign color="#166534" size={20} strokeWidth={2.2} />
+                    </View>
+                    <View style={styles.marginModalCardHeaderTextCol}>
+                      <Text style={styles.marginModalCardHeaderTitle}>Stock value</Text>
+                      <Text style={styles.marginModalCardHeaderSub}>Cost vs selling across your catalog</Text>
+                    </View>
+                  </View>
+                  {[
+                    {
+                      label: 'Total inventory value',
+                      value: formatUsd(marginSummary.totalInventoryValue),
+                      hint: 'Retail value of stock on hand',
+                    },
+                    {
+                      label: 'Total value (cost price)',
+                      value: formatUsd(marginSummary.totalValueCostPrice),
+                      hint: 'Quantity × unit cost',
+                    },
+                    {
+                      label: 'Total value (selling price)',
+                      value: formatUsd(marginSummary.totalValueSellingPrice),
+                      hint: 'Quantity × selling price',
+                    },
+                  ].map((row, i, arr) => (
+                    <View
+                      key={row.label}
+                      style={[styles.marginModalMetricRow, i === arr.length - 1 && styles.marginModalMetricRowLast]}
+                    >
+                      <View style={styles.marginModalMetricRowHeader}>
+                        <Text style={styles.marginModalMetricLabel}>{row.label}</Text>
+                        <Text style={styles.marginModalMetricValue}>{row.value}</Text>
+                      </View>
+                      <Text style={styles.marginModalMetricHint}>{row.hint}</Text>
+                    </View>
+                  ))}
+                </View>
+
+                <Text style={styles.marginModalSectionEyebrow}>COUNTS</Text>
+                <View style={styles.marginModalCountsRow}>
+                  <View style={styles.marginModalCountPill}>
+                    <View style={styles.marginModalCountIconWrap}>
+                      <Package color="#166534" size={20} strokeWidth={2.2} />
+                    </View>
+                    <Text style={styles.marginModalCountValue}>{String(marginSummary.totalSku)}</Text>
+                    <Text style={styles.marginModalCountLabel}>Total SKU</Text>
+                  </View>
+                  <View style={styles.marginModalCountPill}>
+                    <View style={styles.marginModalCountIconWrap}>
+                      <Layers color="#166534" size={20} strokeWidth={2.2} />
+                    </View>
+                    <Text style={styles.marginModalCountValue}>{String(marginSummary.totalUnits)}</Text>
+                    <Text style={styles.marginModalCountLabel}>Total units</Text>
+                  </View>
+                </View>
+
+                <View style={styles.marginModalInfoCard}>
+                  <View style={styles.marginModalInfoIconWrap}>
+                    <Info color="#166534" size={18} strokeWidth={2.2} />
+                  </View>
+                  <Text style={styles.marginModalInfoText}>
+                    Unit selling price uses your store price when set; otherwise the catalog price. Cost comes from the cost
+                    price in each product's inventory details.
+                  </Text>
+                </View>
               </>
             ) : null}
           </ScrollView>
-        </View>
+        </SafeAreaView>
       </Modal>
     </View>
   );

@@ -42,6 +42,11 @@ const FALLBACK_MODEL = normalizeModelName(
 );
 const GEMINI_API_VERSION = process.env.GEMINI_API_VERSION || "v1beta";
 
+const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || "";
+const OPENROUTER_RECEIPT_AI_MODEL =
+  process.env.OPENROUTER_RECEIPT_AI_MODEL || "qwen/qwen3.6-plus:free";
+const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+
 export interface AIReceiptResult {
   storeName: string | null;
   merchantAddress: string | null;
@@ -108,6 +113,53 @@ function extractJson(text: string): any | null {
       return null;
     }
   }
+}
+
+/**
+ * Gemini sometimes stops mid-JSON (finishReason MAX_TOKENS) leaving e.g. `"subtotal": 290.`
+ * with no closing brace. Repair enough to parse and map downstream.
+ */
+function repairTruncatedReceiptJson(raw: string): string {
+  let s = raw.trim();
+  // Trim trailing cut-off decimal number (no digits after dot)
+  s = s.replace(/:\s*(-?\d+)\.\s*$/m, ": $1");
+  // Remove a trailing incomplete property line after the last complete one
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const start = s.indexOf("{");
+    if (start === -1) return raw;
+    let frag = s.slice(start);
+    const open = (frag.match(/\{/g) || []).length;
+    const close = (frag.match(/\}/g) || []).length;
+    for (let i = 0; i < open - close; i++) frag += "}";
+    try {
+      JSON.parse(frag);
+      return frag;
+    } catch {
+      const lastComma = frag.lastIndexOf(",");
+      if (lastComma <= frag.indexOf("{")) break;
+      frag = frag.slice(0, lastComma).trimEnd() + "\n}";
+      s = frag;
+    }
+  }
+  const start = s.indexOf("{");
+  if (start === -1) return raw;
+  let frag = s.slice(start);
+  const open = (frag.match(/\{/g) || []).length;
+  const close = (frag.match(/\}/g) || []).length;
+  for (let i = 0; i < open - close; i++) frag += "}";
+  return frag;
+}
+
+function parseReceiptJsonWithRepair(content: string, normalizedContent: string): any | null {
+  let parsed = extractJson(normalizedContent);
+  if (parsed) return parsed;
+  const repaired = repairTruncatedReceiptJson(content);
+  if (repaired !== content) {
+    const n2 = normalizeRawJsonOutput(repaired);
+    parsed = extractJson(n2);
+    if (parsed) return parsed;
+  }
+  return extractJson(repairTruncatedReceiptJson(normalizedContent));
 }
 
 function normalizeRawJsonOutput(content: string) {
@@ -313,13 +365,17 @@ async function requestModel(model: string, imageBase64DataUrl: string, today?: s
         ],
         generationConfig: {
           temperature: 0,
-          maxOutputTokens: 3000,
+          // Avoid truncated JSON when the model enumerates long item lists (MAX_TOKENS mid-object).
+          maxOutputTokens: (() => {
+            const n = Number(process.env.GEMINI_MAX_OUTPUT_TOKENS);
+            if (Number.isFinite(n) && n > 0) return Math.min(8192, Math.max(256, Math.floor(n)));
+            return 8192;
+          })(),
           responseMimeType: "application/json",
         },
       }),
     });
     
-    clearTimeout(timeoutId);
     clearTimeout(timeoutId);
 
   if (!response.ok) {
@@ -336,15 +392,22 @@ async function requestModel(model: string, imageBase64DataUrl: string, today?: s
     "";
   
   // Debug: Log raw AI response for troubleshooting
+  const finishReason = payload?.candidates?.[0]?.finishReason;
   logger.debug("[ReceiptAI] Raw response from model", {
     model,
     contentLength: content.length,
     contentPreview: content.substring(0, 500),
-    finishReason: payload?.candidates?.[0]?.finishReason,
+    finishReason,
   });
+  if (finishReason === "MAX_TOKENS") {
+    logger.warn("[ReceiptAI] Gemini stopped at max tokens; attempting JSON repair or OpenRouter fallback", {
+      model,
+      contentLength: content.length,
+    });
+  }
 
   const normalizedContent = normalizeRawJsonOutput(content);
-  const parsed = extractJson(normalizedContent);
+  const parsed = parseReceiptJsonWithRepair(content, normalizedContent);
 
   if (!parsed) {
     logger.warn("[ReceiptAI] Failed to parse JSON", {
@@ -365,6 +428,92 @@ async function requestModel(model: string, imageBase64DataUrl: string, today?: s
     }
     
     throw error;
+  }
+}
+
+/**
+ * Vision + JSON via OpenRouter when Gemini fails (quota, parse errors, etc.).
+ * Model default: qwen/qwen3.6-plus:free — override with OPENROUTER_RECEIPT_AI_MODEL.
+ */
+async function requestOpenRouterReceipt(imageBase64DataUrl: string, today?: string) {
+  if (!OPENROUTER_API_KEY) {
+    throw new Error("OPENROUTER_API_KEY not configured");
+  }
+  const { mimeType, data } = parseDataUrl(imageBase64DataUrl);
+  const dataUrl = `data:${mimeType};base64,${data}`;
+  const model = OPENROUTER_RECEIPT_AI_MODEL;
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 120000);
+
+  try {
+    const response = await fetch(OPENROUTER_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${OPENROUTER_API_KEY}`,
+        "HTTP-Referer": process.env.OPENROUTER_HTTP_REFERER || "https://adipelli.local",
+        "X-Title": "Adipelli Coffee Streak Receipt",
+      },
+      signal: controller.signal,
+      body: JSON.stringify({
+        model,
+        temperature: 0,
+        max_tokens: 4096,
+        messages: [
+          {
+            role: "user",
+            content: [
+              {
+                type: "text",
+                text: `${buildPrompt(
+                  today
+                )}\n\nRead this receipt image and return the JSON payload only (no markdown, no code fences).`,
+              },
+              {
+                type: "image_url",
+                image_url: { url: dataUrl },
+              },
+            ],
+          },
+        ],
+      }),
+    });
+    clearTimeout(timeoutId);
+
+    if (!response.ok) {
+      const body = await response.text();
+      throw new Error(`OpenRouter request failed (${response.status}): ${body.slice(0, 800)}`);
+    }
+
+    const payload = (await response.json()) as any;
+    const content =
+      typeof payload?.choices?.[0]?.message?.content === "string"
+        ? payload.choices[0].message.content
+        : "";
+
+    logger.debug("[ReceiptAI] OpenRouter raw response", {
+      model,
+      contentLength: content.length,
+      contentPreview: content.substring(0, 400),
+    });
+
+    const normalizedContent = normalizeRawJsonOutput(content);
+    const parsed = parseReceiptJsonWithRepair(content, normalizedContent);
+    if (!parsed) {
+      logger.warn("[ReceiptAI] OpenRouter JSON parse failed", {
+        model,
+        rawContent: content.substring(0, 1500),
+      });
+      throw new Error("Failed to parse JSON from OpenRouter response");
+    }
+    return parsed;
+  } catch (e: any) {
+    clearTimeout(timeoutId);
+    if (e?.name === "AbortError") {
+      throw new Error(`OpenRouter request timed out (model: ${model})`);
+    }
+    throw e;
   }
 }
 
@@ -445,6 +594,26 @@ export async function analyzeReceipt(
     } catch (error) {
       logger.warn("[ReceiptAI] Model failed", { model, error });
     }
+  }
+
+  if (OPENROUTER_API_KEY) {
+    try {
+      const parsed = await requestOpenRouterReceipt(imageBase64DataUrl, today);
+      const mapped = mapResult(parsed, today);
+      logger.info("[ReceiptAI] Receipt analyzed via OpenRouter fallback", {
+        model: OPENROUTER_RECEIPT_AI_MODEL,
+        storeName: mapped.storeName,
+        confidence: mapped.confidence,
+      });
+      return mapped;
+    } catch (error) {
+      logger.warn("[ReceiptAI] OpenRouter fallback failed", {
+        model: OPENROUTER_RECEIPT_AI_MODEL,
+        error,
+      });
+    }
+  } else {
+    logger.warn("[ReceiptAI] OPENROUTER_API_KEY not set; skipping OpenRouter fallback after Gemini failures");
   }
 
   return {

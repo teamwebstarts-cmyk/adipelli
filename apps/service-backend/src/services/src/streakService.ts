@@ -194,6 +194,10 @@ async function saveRejectedScan(
   fallbackReceiptDate?: string
 ) {
   try {
+    // Avoid E11000 on legacy/unique indexes when txn id + date are missing (multiple AI failures).
+    const normalizedTxn =
+      normalizeTransactionId(aiResult.transactionId) ||
+      `rej-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     await models.receiptScan.create({
       userId: toObjectId(userId),
       storeId: toObjectId(storeId),
@@ -205,7 +209,7 @@ async function saveRejectedScan(
       totalAmount: aiResult.totalAmount,
       coffeeDetected: aiResult.coffeeDetected,
       transactionId: aiResult.transactionId,
-      normalizedTxnId: normalizeTransactionId(aiResult.transactionId),
+      normalizedTxnId: normalizedTxn,
       aiConfidenceScore: aiResult.confidence,
       txnIdConfidence: getTxnConfidence(aiResult.transactionId, aiResult.confidence),
       validationStatus: "rejected",

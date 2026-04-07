@@ -2,16 +2,14 @@ import { randomBytes } from "crypto";
 import { Types } from "mongoose";
 import logger from "../../utils/src/logger";
 import { Exception } from "../../utils/src/exception";
-import { 
-  IReferral, 
-  ReferralStatus, 
-  DEFAULT_REFERRAL_CONFIG,
-  IUserReferralProfile 
-} from "@adipeli/shared-types";
+import { ReferralStatus, IUserReferralProfile } from "@adipeli/shared-types";
 
-// Configuration
-const REFERRAL_REWARD_AMOUNT = parseFloat(process.env.REFERRAL_REWARD_AMOUNT || "20");
-const REFERRAL_WELCOME_BONUS = parseFloat(process.env.REFERRAL_WELCOME_BONUS || "20");
+// Configuration ($5 per successful referral per side; referrer lifetime cap $50 from referral bonuses)
+const REFERRAL_REWARD_AMOUNT = parseFloat(process.env.REFERRAL_REWARD_AMOUNT || "5");
+const REFERRAL_WELCOME_BONUS = parseFloat(process.env.REFERRAL_WELCOME_BONUS || "5");
+const REFERRAL_REFERRER_MAX_EARNINGS = parseFloat(
+  process.env.REFERRAL_REFERRER_MAX_EARNINGS || "50"
+);
 const REFERRAL_CODE_PREFIX = process.env.REFERRAL_CODE_PREFIX || "FIND";
 const REFERRAL_LINK_BASE = process.env.REFERRAL_LINK_BASE || "https://findapp.in/ref/";
 const REFERRAL_EXPIRATION_DAYS = parseInt(process.env.REFERRAL_EXPIRATION_DAYS || "30", 10);
@@ -113,6 +111,7 @@ export async function getReferralStats(
   pendingReferrals: number;
   totalEarned: number;
   rewardPerReferral: number;
+  welcomeBonus: number;
 }> {
   // Ensure user has a referral code
   const { code, link } = await getOrCreateReferralCode(models, userId);
@@ -130,7 +129,12 @@ export async function getReferralStats(
   ]);
 
   const totalReferrals = successful + pending;
-  const totalEarned = successful * REFERRAL_REWARD_AMOUNT;
+
+  const userDoc = await models.user.findById(userId, "referralProfile").lean();
+  const totalEarned = Math.max(
+    0,
+    userDoc?.referralProfile?.totalEarned ?? 0
+  );
 
   return {
     referralCode: code,
@@ -140,6 +144,7 @@ export async function getReferralStats(
     pendingReferrals: pending,
     totalEarned,
     rewardPerReferral: REFERRAL_REWARD_AMOUNT,
+    welcomeBonus: REFERRAL_WELCOME_BONUS,
   };
 }
 
@@ -315,6 +320,9 @@ export async function completeReferral(
   message: string;
   referrerReward?: number;
   referredReward?: number;
+  /** Set when inviter earned $0 on this completion because they already reached the lifetime referral bonus cap. */
+  referrerHitReferralEarningsCap?: boolean;
+  referrerId?: string;
 }> {
   // Find the referral for this user
   const referral = await models.referral.findOne({
@@ -334,6 +342,19 @@ export async function completeReferral(
     // Import wallet service (circular dependency prevention)
     const { creditWallet } = await import("./walletService");
 
+    const referrerUser = await models.user
+      .findById(referral.referrerId, "referralProfile")
+      .lean();
+    const prevReferrerEarned = Math.max(
+      0,
+      referrerUser?.referralProfile?.totalEarned ?? 0
+    );
+    const roomUnderCap = Math.max(
+      0,
+      REFERRAL_REFERRER_MAX_EARNINGS - prevReferrerEarned
+    );
+    const referrerCredit = Math.min(REFERRAL_REWARD_AMOUNT, roomUnderCap);
+
     // Update referral status to scan_completed
     await models.referral.findByIdAndUpdate(referral._id, {
       $set: {
@@ -342,39 +363,53 @@ export async function completeReferral(
       },
     });
 
-    // Credit rewards to both users
-    const [referrerResult, referredResult] = await Promise.all([
-      creditWallet(
-        models,
-        referral.referrerId.toString(),
-        REFERRAL_REWARD_AMOUNT,
-        "referral_bonus",
-        `Referral reward for inviting ${referral.referredUserName || "a friend"}`
-      ),
+    const creditPromises: Promise<unknown>[] = [];
+    if (referrerCredit > 0) {
+      creditPromises.push(
+        creditWallet(
+          models,
+          referral.referrerId.toString(),
+          referrerCredit,
+          "referral_bonus",
+          `Referral reward for inviting ${referral.referredUserName || "a friend"}`
+        )
+      );
+    } else {
+      logger.info("[referral] Referrer at referral-earnings cap; no referrer wallet credit", {
+        referralId: referral._id,
+        referrerId: referral.referrerId,
+        prevReferrerEarned,
+        cap: REFERRAL_REFERRER_MAX_EARNINGS,
+      });
+    }
+
+    creditPromises.push(
       creditWallet(
         models,
         referredUserId,
         REFERRAL_WELCOME_BONUS,
         "welcome_bonus",
         "Welcome bonus for joining via referral"
-      ),
-    ]);
+      )
+    );
+
+    await Promise.all(creditPromises);
 
     // Update referral status to reward_credited
     await models.referral.findByIdAndUpdate(referral._id, {
       $set: {
         status: "reward_credited",
-        referrerRewardCredited: true,
+        referrerRewardCredited: referrerCredit > 0,
         referredRewardCredited: true,
         rewardCreditedAt: new Date(),
       },
     });
 
-    // Update referrer's stats
+    // Update referrer's stats (successful count always; earnings only what was credited)
     await models.user.findByIdAndUpdate(referral.referrerId, {
       $inc: {
         "referralProfile.successfulReferrals": 1,
-        "referralProfile.totalEarned": REFERRAL_REWARD_AMOUNT,
+        "referralProfile.totalEarned": referrerCredit,
       },
     });
 
@@ -385,19 +420,26 @@ export async function completeReferral(
       },
     });
 
+    const referrerHitReferralEarningsCap =
+      referrerCredit === 0 &&
+      prevReferrerEarned >= REFERRAL_REFERRER_MAX_EARNINGS;
+
     logger.info("[referral] Referral completed and rewards credited", {
       referralId: referral._id,
       referrerId: referral.referrerId,
       referredUserId,
-      referrerReward: REFERRAL_REWARD_AMOUNT,
+      referrerReward: referrerCredit,
       referredReward: REFERRAL_WELCOME_BONUS,
+      referrerHitReferralEarningsCap,
     });
 
     return {
       success: true,
       message: "Referral completed and rewards credited",
-      referrerReward: REFERRAL_REWARD_AMOUNT,
+      referrerReward: referrerCredit,
       referredReward: REFERRAL_WELCOME_BONUS,
+      referrerHitReferralEarningsCap,
+      referrerId: referral.referrerId.toString(),
     };
   } catch (error) {
     logger.error("[referral] Error completing referral", {

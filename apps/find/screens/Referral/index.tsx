@@ -243,7 +243,12 @@ function ReferralItem({ referral, index }: { referral: ReferralRecord; index: nu
 
       <View style={styles.referralRight}>
         {rewardCredited && (
-          <Text style={styles.referralReward}>+$20</Text>
+          <Text style={styles.referralReward}>
+            +$
+            {typeof referral.rewardAmount === "number" && referral.rewardAmount % 1 === 0
+              ? referral.rewardAmount
+              : Number(referral.rewardAmount ?? 0).toFixed(2)}
+          </Text>
         )}
         <View style={[
           styles.referralStatusBadge,
@@ -262,7 +267,13 @@ function ReferralItem({ referral, index }: { referral: ReferralRecord; index: nu
 }
 
 // Empty state with animation
-function AnimatedEmptyState({ nested }: { nested?: boolean }) {
+function AnimatedEmptyState({
+  nested,
+  rewardPerReferral,
+}: {
+  nested?: boolean;
+  rewardPerReferral: number;
+}) {
   const scaleAnim = useRef(new Animated.Value(0.8)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
 
@@ -292,7 +303,8 @@ function AnimatedEmptyState({ nested }: { nested?: boolean }) {
       </View>
       <Text style={styles.emptyTitle}>No referrals yet</Text>
       <Text style={styles.emptySubtitle}>
-        Share your code from below. When a friend signs up and scans their first receipt, you each earn $20.
+        Share your code from below. When a friend signs up and completes their first scan, you each get $
+        {rewardPerReferral % 1 === 0 ? rewardPerReferral : rewardPerReferral.toFixed(2)}.
       </Text>
     </Animated.View>
   );
@@ -421,9 +433,10 @@ export default function ReferralScreen() {
 
   const handleShare = async () => {
     if (!stats) return;
+    const welcome = stats.welcomeBonus ?? 5;
     try {
       await Share.share({
-        message: `Join FIND and get $20. Use my referral code: ${stats.referralCode}\n\nEnter this code when you sign up to claim your bonus.`,
+        message: `Join FIND and get $${welcome}. Use my referral code: ${stats.referralCode}\n\nEnter this code when you sign up to claim your bonus.`,
         title: "Your FIND Referral Code",
       });
     } catch (err) {
@@ -431,12 +444,12 @@ export default function ReferralScreen() {
     }
   };
 
-  // Calculate milestones - using brand colors
+  const rewardPer = stats?.rewardPerReferral ?? 5;
   const totalEarned = stats?.totalEarned || 0;
   const milestones = [
-    { amount: "$20", description: "First Referral", target: 20, color: "#166534" },
-    { amount: "$100", description: "5 Friends", target: 100, color: "#15803D" },
-    { amount: "$500+", description: "Unlimited!", target: 500, color: "#EA580C" },
+    { amount: "$5", description: "First reward", target: 5, color: "#166534" },
+    { amount: "$20", description: "$20 total", target: 20, color: "#15803D" },
+    { amount: "$50", description: "$50 total", target: 50, color: "#EA580C" },
   ];
 
   // Loading state - show same layout with skeleton loaders (no full green screen)
@@ -537,7 +550,7 @@ export default function ReferralScreen() {
                   end={{ x: 1, y: 1 }}
                   style={styles.heroChipGoldInner}
                 >
-                  <Text style={styles.heroChipGoldText}>$20 each</Text>
+                  <Text style={styles.heroChipGoldText}>${rewardPer} each</Text>
                 </LinearGradient>
               </View>
               <View style={styles.heroChipGlass}>
@@ -546,8 +559,8 @@ export default function ReferralScreen() {
               </View>
             </View>
             <Text style={styles.heroSubtitle}>
-              Share your code. When they complete their first scan, you both receive{" "}
-              <Text style={styles.heroSubtitleEm}>$20</Text> in your wallet.
+              Share your code. When they complete their first scan, you each get{" "}
+              <Text style={styles.heroSubtitleEm}>${rewardPer}</Text> in your wallet.
             </Text>
           </Animated.View>
         </View>
@@ -613,7 +626,7 @@ export default function ReferralScreen() {
                 <View style={[styles.tierIconContainer, styles.tierIconFinal]}>
                   <Gift size={22} color="#166534" strokeWidth={2} />
                 </View>
-                <Text style={styles.tierDescription}>You both receive $20</Text>
+                <Text style={styles.tierDescription}>You both receive ${rewardPer}</Text>
               </View>
             </View>
           </Animated.View>
@@ -716,7 +729,9 @@ export default function ReferralScreen() {
               </View>
               <View style={styles.statBannerDivider} />
               <View style={styles.statBannerItem}>
-                <Text style={[styles.statBannerValue, styles.statBannerValueAccent]}>${stats.totalEarned}</Text>
+                <Text style={[styles.statBannerValue, styles.statBannerValueAccent]}>
+                  ${Number(stats.totalEarned ?? 0).toFixed(2)}
+                </Text>
                 <Text style={styles.statBannerLabel}>Earned</Text>
               </View>
             </LinearGradient>
@@ -744,7 +759,7 @@ export default function ReferralScreen() {
               </View>
 
               {referrals.length === 0 ? (
-                <AnimatedEmptyState nested />
+                <AnimatedEmptyState nested rewardPerReferral={rewardPer} />
               ) : (
                 <View style={styles.referralsListInCard}>
                   {referrals.slice(0, 2).map((referral, index) => (
@@ -777,11 +792,11 @@ export default function ReferralScreen() {
                 <View style={styles.faqListInCard}>
                   <FAQItem
                     question="How does the referral program work?"
-                    answer="Share your unique code with friends. When they sign up and scan their first receipt, you both get $20!"
+                    answer={`Share your unique code. When a friend signs up and completes their first scan, you each get $${rewardPer}.`}
                   />
                   <FAQItem
                     question="How many friends can I invite?"
-                    answer="There's no limit! Invite as many friends as you want and earn $20 for each successful referral."
+                    answer="Invite as many friends as you like. Each successful referral pays the current reward to both of you when your friend finishes the steps."
                   />
                   <FAQItem
                     question="When will I receive my reward?"

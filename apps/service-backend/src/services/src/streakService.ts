@@ -13,6 +13,9 @@ import {
 } from "./receiptAIService";
 
 const STREAK_MAX_DAYS = parseInt(process.env.STREAK_MAX_DAYS || "7", 10);
+const REFERRAL_REFERRER_MAX_EARNINGS = parseFloat(
+  process.env.REFERRAL_REFERRER_MAX_EARNINGS || "50"
+);
 const AI_CONFIDENCE_THRESHOLD = parseFloat(
   process.env.STREAK_AI_CONFIDENCE_THRESHOLD || "0.60"
 );
@@ -539,6 +542,39 @@ export async function processReceiptScan(
           referrerReward: referralResult.referrerReward,
           referredReward: referralResult.referredReward,
         });
+        if (
+          referralResult.referrerHitReferralEarningsCap &&
+          referralResult.referrerId
+        ) {
+          try {
+            const refUser = await models.user
+              .findById(referralResult.referrerId)
+              .select("pushToken name")
+              .lean();
+            if (refUser) {
+              const maxLabel =
+                REFERRAL_REFERRER_MAX_EARNINGS % 1 === 0
+                  ? REFERRAL_REFERRER_MAX_EARNINGS.toFixed(0)
+                  : REFERRAL_REFERRER_MAX_EARNINGS.toFixed(2);
+              await sendNotificationToUser(
+                models.notification,
+                referralResult.referrerId,
+                (refUser as { pushToken?: string }).pushToken,
+                {
+                  title: "Referral reward limit",
+                  body: `You can only earn up to $${maxLabel} from referral rewards. No bonus was added to your wallet for this invite; your friend still received their welcome reward.`,
+                  data: { type: "referral_referrer_cap" },
+                }
+              );
+            }
+          } catch (notifyErr) {
+            logger.warn("[StreakService] Referrer cap notification failed", {
+              referrerId: referralResult.referrerId,
+              error:
+                notifyErr instanceof Error ? notifyErr.message : String(notifyErr),
+            });
+          }
+        }
       }
     } catch (referralError) {
       // Don't fail the streak if referral processing fails

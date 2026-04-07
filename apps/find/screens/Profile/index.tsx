@@ -617,7 +617,7 @@ const ProfileScreen = () => {
   const menuItems: ProfileMenuItem[] = [
     { icon: Heart, label: 'My Favorites', badge: null, route: 'favorites' },
     { icon: Wallet, label: 'Wallet', badge: null, route: 'wallet' },
-    { icon: Users, label: 'Invite & Earn $20', badge: 'NEW', route: 'referral' },
+    { icon: Users, label: 'Invite & Earn', badge: 'NEW', route: 'referral' },
     { icon: Gift, label: 'Rewards & Offers', badge: getRewardsBadge(), route: 'rewards' },
     { icon: Bell, label: 'Notifications', badge: null, hasToggle: true, route: 'alerts' },
     { icon: FileText, label: 'Terms and Conditions', badge: null, route: 'TermsAndConditions' },

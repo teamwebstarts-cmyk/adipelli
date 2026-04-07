@@ -148,14 +148,14 @@ export default function CoffeeStreakProgramScreen() {
       {
         icon: Flame,
         title: "Streak Builds Daily",
-        desc: "Each valid daily scan adds to their reward streak.",
+        desc: "Six consecutive valid scans (one per day) unlock the reward; nothing resets until they claim.",
         color: "#DC2626",
         bg: "#FEE2E2",
       },
       {
         icon: Gift,
-        title: "Reward is Earned",
-        desc: "Customer gets a barcode — scan it with the button below to confirm.",
+        title: "Day 7 — Claim at Your Counter",
+        desc: "They show a barcode from the app; you scan it here (CODE128 only) to confirm and complete redemption.",
         color: "#B45309",
         bg: "#FEF3C7",
       },
@@ -525,16 +525,14 @@ export default function CoffeeStreakProgramScreen() {
                   <View
                     style={[
                       styles.streakDay,
-                      day <= 5 && styles.streakDayFilled,
+                      day < 7 && styles.streakDayFilled,
                       day === 7 && styles.streakDayReward,
                     ]}
                   >
                     {day === 7 ? (
                       <Gift size={14} color="#B45309" />
-                    ) : day <= 5 ? (
-                      <CheckCircle2 size={13} color="#FFFFFF" />
                     ) : (
-                      <Text style={styles.streakDayNum}>{day}</Text>
+                      <CheckCircle2 size={13} color="#FFFFFF" />
                     )}
                   </View>
                 </View>
@@ -542,7 +540,7 @@ export default function CoffeeStreakProgramScreen() {
                 <Text
                   style={[
                     styles.streakDayLabel,
-                    day <= 5 && styles.streakDayLabelFilled,
+                    day < 7 && styles.streakDayLabelFilled,
                     day === 7 && styles.streakDayLabelReward,
                   ]}
                 >

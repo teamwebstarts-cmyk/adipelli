@@ -14,6 +14,8 @@ export interface StreakStatusResponse {
     canScanToday: boolean;
     daysRemaining: number;
     maxDays: number;
+    /** Valid receipt scans needed to unlock the reward (last cycle day is claim-only). */
+    requiredScans: number;
     completedDays: number[];
     today: string;
   };

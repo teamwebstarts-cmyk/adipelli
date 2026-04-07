@@ -27,7 +27,8 @@ export function applyCoffeeScan(
   options: ApplyScanOptions = {}
 ): StreakState {
   const now = options.now ?? new Date();
-  const maxDays = options.maxDays ?? 7;
+  /** Consecutive scans required to unlock reward (matches backend STREAK_REQUIRED_SCANS). */
+  const maxDays = options.maxDays ?? 6;
   const todayKey = toDateKey(now);
 
   if (state.lastScanDate === todayKey) {

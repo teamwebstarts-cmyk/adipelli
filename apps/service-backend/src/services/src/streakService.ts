@@ -12,7 +12,17 @@ import {
   normalizeTransactionId,
 } from "./receiptAIService";
 
-const STREAK_MAX_DAYS = parseInt(process.env.STREAK_MAX_DAYS || "7", 10);
+/** Calendar “cycle” length for UI (days 1–(n−1) = scans, last day = claim). */
+export const STREAK_CYCLE_DAYS = parseInt(
+  process.env.STREAK_CYCLE_DAYS || process.env.STREAK_MAX_DAYS || "7",
+  10
+);
+/** Consecutive valid scan days before a reward code is issued; last cycle day is claim-only. */
+const _req = parseInt(process.env.STREAK_REQUIRED_SCANS || "6", 10);
+export const STREAK_REQUIRED_SCANS = Math.min(
+  Math.max(Number.isFinite(_req) && _req > 0 ? _req : 6, 1),
+  STREAK_CYCLE_DAYS
+);
 const REFERRAL_REFERRER_MAX_EARNINGS = parseFloat(
   process.env.REFERRAL_REFERRER_MAX_EARNINGS || "50"
 );
@@ -454,7 +464,7 @@ export async function processReceiptScan(
     }
   }
 
-  const streakCompleted = newStreak >= STREAK_MAX_DAYS;
+  const streakCompleted = newStreak >= STREAK_REQUIRED_SCANS;
   const updatePayload: any = {
     currentStreak: newStreak,
     longestStreak: Math.max(record.longestStreak || 0, newStreak),
@@ -594,7 +604,7 @@ export async function processReceiptScan(
     await Promise.all([
       notifyStoreRecipients(models, store, {
         title: "Coffee Streak Completed",
-        body: `${(customer as any)?.name || "A customer"} completed their ${STREAK_MAX_DAYS}-day coffee streak at ${store.name}.`,
+        body: `${(customer as any)?.name || "A customer"} completed their ${STREAK_REQUIRED_SCANS}-day coffee streak at ${store.name}.`,
         data: {
           type: "streak_completed",
           storeId: normalizedStoreId.toString(),
@@ -608,7 +618,7 @@ export async function processReceiptScan(
             (customer as any).pushToken,
             {
               title: "Reward Unlocked! ☕",
-              body: `You completed your ${STREAK_MAX_DAYS}-day Coffee Streak at ${store.name}. Open the app to see your reward barcode.`,
+              body: `You completed your ${STREAK_REQUIRED_SCANS}-day Coffee Streak at ${store.name}. Claim your free coffee on day ${STREAK_CYCLE_DAYS} — open the app for your barcode.`,
               data: {
                 type: "streak_completed",
                 storeId: normalizedStoreId.toString(),
@@ -625,8 +635,8 @@ export async function processReceiptScan(
     dayNumber: newStreak,
     streakCompleted,
     message: streakCompleted
-      ? `You completed your ${STREAK_MAX_DAYS}-day Coffee Streak. Show this at the store to claim your free coffee.`
-      : `Day ${newStreak} of ${STREAK_MAX_DAYS} complete.`,
+      ? `You unlocked your free coffee. Show the barcode at ${store.name} on day ${STREAK_CYCLE_DAYS} of your week (or any time until it is scanned).`
+      : `Day ${newStreak} of ${STREAK_REQUIRED_SCANS} scans complete.`,
   };
 }
 

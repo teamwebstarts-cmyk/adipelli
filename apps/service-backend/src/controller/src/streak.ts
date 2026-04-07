@@ -12,12 +12,13 @@ import {
   handleStoreStreakOff,
   processReceiptScan,
   redeemByBarcode,
+  STREAK_CYCLE_DAYS,
+  STREAK_REQUIRED_SCANS,
 } from "../../services/src/streakService";
 import { streakScanLimiter } from "../../middleware/src/rateLimiter";
 
 const router = express.Router({ mergeParams: true });
 
-const STREAK_MAX_DAYS = parseInt(process.env.STREAK_MAX_DAYS || "7", 10);
 const STREAK_IMAGE_MAX_SIZE_MB = parseInt(
   process.env.STREAK_IMAGE_MAX_SIZE_MB || "5",
   10
@@ -122,13 +123,22 @@ async function buildStatusPayload(
         !!store.isStreakPartner &&
         !scannedToday &&
         streakRecord?.status !== "completed",
+      /** Scans left until the reward unlocks (not calendar days). */
       daysRemaining: Math.max(
         0,
-        STREAK_MAX_DAYS - (streakRecord?.currentStreak || 0)
+        streakRecord?.status === "completed"
+          ? 0
+          : STREAK_REQUIRED_SCANS - (streakRecord?.currentStreak || 0)
       ),
-      maxDays: STREAK_MAX_DAYS,
+      maxDays: STREAK_CYCLE_DAYS,
+      requiredScans: STREAK_REQUIRED_SCANS,
       completedDays: Array.from(
-        { length: Math.min(streakRecord?.currentStreak || 0, STREAK_MAX_DAYS) },
+        {
+          length: Math.min(
+            streakRecord?.currentStreak || 0,
+            STREAK_REQUIRED_SCANS
+          ),
+        },
         (_, index) => index + 1
       ),
       today,

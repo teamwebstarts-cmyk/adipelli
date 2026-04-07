@@ -35,7 +35,7 @@ export type TransactionStatus = (typeof TRANSACTION_STATUSES)[number];
  */
 export const WITHDRAWAL_STATUSES = [
   "pending",      // Withdrawal requested
-  "processing",   // Being processed by Stripe
+  "processing",   // Being processed by PayPal
   "completed",    // Successfully transferred
   "failed",       // Transfer failed
   "cancelled",    // Cancelled by user or admin
@@ -54,21 +54,6 @@ export const KYC_STATUSES = [
 ] as const;
 
 export type KYCStatus = (typeof KYC_STATUSES)[number];
-
-/**
- * Bank account interface
- */
-export interface IBankAccount {
-  plaidAccountId: string;
-  plaidAccessToken?: string; // Encrypted, select: false
-  mask: string; // Last 4 digits
-  name: string; // Account name (e.g., "Checking")
-  accountHolderName?: string;
-  institutionId?: string;
-  institutionName?: string;
-  isVerified: boolean;
-  linkedAt: Date;
-}
 
 /**
  * Wallet transaction interface
@@ -106,12 +91,8 @@ export interface IWallet<T = string> {
   // Currency
   currency: string; // "USD"
   
-  // Bank account (for withdrawals)
-  bankAccount?: IBankAccount | null;
-  
-  // Stripe Connect (for payouts)
-  stripeConnectedAccountId?: string | null;
-  stripeCustomerId?: string | null;
+  /** PayPal email that receives Payouts (Payouts API) */
+  paypalEmail?: string | null;
   
   // KYC status
   kycStatus: KYCStatus;
@@ -137,14 +118,16 @@ export interface IWithdrawal<T = string> {
   amount: number;
   status: WithdrawalStatus;
   
-  // Bank info snapshot
-  bankAccountMask: string;
-  bankAccountName: string;
+  // Display snapshot
+  bankAccountMask?: string;
+  bankAccountName?: string;
   institutionName?: string;
   
-  // Stripe info
-  stripePayoutId?: string;
-  stripeTransferId?: string;
+  /** PayPal recipient at time of request */
+  paypalRecipientEmail?: string;
+  
+  paypalPayoutBatchId?: string;
+  paypalBatchStatus?: string;
   
   // Processing
   processedAt?: Date;

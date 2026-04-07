@@ -31,11 +31,9 @@ export type {
   WalletBalance,
   WalletTransaction,
   TransactionType,
-  BankAccount,
   WithdrawalRecord,
   WalletInfoResponse,
-  StripeAccountStatus,
-  StripeAccountResponse,
+  PayPalWalletInfo,
 } from "./wallet";
 import { StoreProductConfigService } from "./storeProductConfig";
 import { taskCustomerService } from "./task";

@@ -3,7 +3,6 @@ import {
   IWallet, 
   IWalletTransaction, 
   IWithdrawal,
-  IBankAccount,
   TRANSACTION_TYPES,
   TRANSACTION_STATUSES,
   WITHDRAWAL_STATUSES,
@@ -14,22 +13,6 @@ import {
 type _Wallet = IWallet<Types.ObjectId>;
 type _WalletTransaction = IWalletTransaction<Types.ObjectId>;
 type _Withdrawal = IWithdrawal<Types.ObjectId>;
-
-// Bank Account sub-schema
-const BankAccountSchema = new Schema<IBankAccount>(
-  {
-    plaidAccountId: { type: String, required: true },
-    plaidAccessToken: { type: String, select: false }, // Encrypted, hidden by default
-    mask: { type: String, required: true },
-    name: { type: String, required: true },
-    accountHolderName: { type: String },
-    institutionId: { type: String },
-    institutionName: { type: String },
-    isVerified: { type: Boolean, default: false },
-    linkedAt: { type: Date, default: Date.now },
-  },
-  { _id: false }
-);
 
 // Wallet Schema
 const WalletSchema = new Schema<_Wallet>(
@@ -52,13 +35,8 @@ const WalletSchema = new Schema<_Wallet>(
     
     // Currency
     currency: { type: String, default: "USD" },
-    
-    // Bank account
-    bankAccount: { type: BankAccountSchema, default: null },
-    
-    // Stripe Connect account ID for payouts
-    stripeConnectedAccountId: { type: String, default: null },
-    stripeCustomerId: { type: String, default: null },
+
+    paypalEmail: { type: String, default: null, trim: true, lowercase: true },
     
     // KYC
     kycStatus: {
@@ -151,16 +129,14 @@ const WithdrawalSchema = new Schema<_Withdrawal>(
       index: true,
     },
     
-    // Bank info snapshot (optional when using Stripe Connect)
     bankAccountMask: { type: String, required: false },
     bankAccountName: { type: String, required: false },
     institutionName: { type: String },
+    paypalRecipientEmail: { type: String },
+
+    paypalPayoutBatchId: { type: String, sparse: true },
+    paypalBatchStatus: { type: String },
     
-    // Stripe info
-    stripePayoutId: { type: String, sparse: true },
-    stripeTransferId: { type: String, sparse: true },
-    
-    // Processing
     processedAt: { type: Date },
     estimatedArrival: { type: Date },
     failureReason: { type: String },
@@ -172,7 +148,7 @@ const WithdrawalSchema = new Schema<_Withdrawal>(
 
 // Indexes for withdrawal queries
 WithdrawalSchema.index({ userId: 1, status: 1, createdAt: -1 });
-WithdrawalSchema.index({ stripePayoutId: 1 }, { sparse: true });
+WithdrawalSchema.index({ paypalPayoutBatchId: 1 }, { sparse: true });
 
 // Export model factories
 export const wallet = (connection: Connection): Model<_Wallet> =>

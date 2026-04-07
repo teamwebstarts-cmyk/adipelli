@@ -1,5 +1,4 @@
 import { Types } from "mongoose";
-import Stripe from "stripe";
 import logger from "../../utils/src/logger";
 import { Exception } from "../../utils/src/exception";
 import {
@@ -7,36 +6,28 @@ import {
   IWalletTransaction,
   TransactionType,
   WithdrawalStatus,
-  IBankAccount,
   IWalletLimits,
 } from "@adipeli/shared-types";
+import { createPayPalPayout, isPayPalConfigured } from "./paypalPayoutService";
 
 // Configuration
 const MIN_WITHDRAWAL_AMOUNT = parseFloat(process.env.MIN_WITHDRAWAL_AMOUNT || "2");
 const MAX_WITHDRAWAL_AMOUNT = parseFloat(process.env.MAX_WITHDRAWAL_AMOUNT || "100");
 const DAILY_WITHDRAWAL_LIMIT = parseFloat(process.env.DAILY_WITHDRAWAL_LIMIT || "50");
 
-// Plaid configuration
-const PLAID_CLIENT_ID = process.env.PLAID_CLIENT_ID;
-const PLAID_SECRET = process.env.PLAID_SECRET;
-const PLAID_ENV = process.env.PLAID_ENV || "sandbox";
+function maskPayPalEmail(email: string): string {
+  const [local, domain] = email.split("@");
+  if (!domain) return "***";
+  const vis = local.slice(0, 2) || "*";
+  return `${vis}***@${domain}`;
+}
 
-// Stripe configuration
-const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY;
+export function normalizePayPalEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
 
-// Initialize Stripe client (lazy loaded)
-let stripeClient: any = null;
-
-function getStripeClient(): any {
-  if (!stripeClient) {
-    if (!STRIPE_SECRET_KEY) {
-      throw new Exception("Stripe secret key not configured", Exception.Type.InternalError);
-    }
-    stripeClient = new (Stripe as any)(STRIPE_SECRET_KEY, {
-      apiVersion: "2025-03-31.basil",
-    });
-  }
-  return stripeClient;
+function isValidPayPalEmailFormat(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
 type Models = any;
@@ -122,15 +113,14 @@ export async function getWalletBalance(
   totalWithdrawn: number;
   pendingWithdrawals: number;
   currency: string;
-  bankAccount: {
+  paypal: {
     linked: boolean;
-    mask?: string;
-    name?: string;
-    institutionName?: string;
-  } | null;
+    emailMasked?: string;
+    payoutsEnabled: boolean;
+  };
   limits: IWalletLimits;
 }> {
-  const wallet = await getOrCreateWallet(models, userId);
+  const wallet = await getOrCreateWallet(models, userId) as any;
 
   // Reset daily limit if new day
   const today = getTodayString();
@@ -144,6 +134,9 @@ export async function getWalletBalance(
   }
 
   const availableBalance = Math.max(0, wallet.balance - wallet.pendingWithdrawals);
+  const paypalEmail = wallet.paypalEmail as string | undefined;
+  const linked = Boolean(paypalEmail);
+  const payoutsReady = linked && isPayPalConfigured();
 
   return {
     balance: wallet.balance,
@@ -152,12 +145,13 @@ export async function getWalletBalance(
     totalWithdrawn: wallet.totalWithdrawn,
     pendingWithdrawals: wallet.pendingWithdrawals,
     currency: wallet.currency,
-    bankAccount: wallet.bankAccount ? {
-      linked: true,
-      mask: wallet.bankAccount.mask,
-      name: wallet.bankAccount.name,
-      institutionName: wallet.bankAccount.institutionName,
-    } : null,
+    paypal: linked
+      ? {
+          linked: true,
+          emailMasked: maskPayPalEmail(paypalEmail as string),
+          payoutsEnabled: payoutsReady,
+        }
+      : { linked: false, payoutsEnabled: false },
     limits: {
       minWithdrawalAmount: MIN_WITHDRAWAL_AMOUNT,
       maxWithdrawalAmount: MAX_WITHDRAWAL_AMOUNT,
@@ -348,434 +342,100 @@ export async function getTransactions(
 }
 
 /**
- * Create Plaid Link token for bank account linking
- * Note: Requires plaid package to be installed: pnpm add plaid
+ * Save the PayPal email that will receive Payouts (must match a PayPal account).
  */
-export async function createPlaidLinkToken(
-  models: Models,
-  userId: string
-): Promise<{ linkToken: string; expiration: string }> {
-  if (!PLAID_CLIENT_ID || !PLAID_SECRET) {
-    logger.error("[wallet] Plaid not configured");
-    throw new Exception("Bank linking not available", Exception.Type.InternalError);
-  }
-
-  try {
-    // Dynamic import to avoid breaking if plaid is not installed
-    let plaid: any;
-    try {
-      // @ts-ignore - plaid package is optional
-      plaid = await import("plaid");
-    } catch {
-      logger.error("[wallet] Plaid package not installed");
-      throw new Exception("Bank linking not available", Exception.Type.InternalError);
-    }
-    
-    const { Configuration, PlaidApi, PlaidEnvironments, Products, CountryCode } = plaid;
-
-    const configuration = new Configuration({
-      basePath: PlaidEnvironments[PLAID_ENV as keyof typeof PlaidEnvironments],
-      baseOptions: {
-        headers: {
-          "PLAID-CLIENT-ID": PLAID_CLIENT_ID,
-          "PLAID-SECRET": PLAID_SECRET,
-        },
-      },
-    });
-
-    const plaidClient = new PlaidApi(configuration);
-
-    const user = await models.user.findById(userId, "firstName lastName email phone");
-    
-    const response = await plaidClient.linkTokenCreate({
-      user: {
-        client_user_id: userId,
-      },
-      client_name: "FIND App",
-      products: [Products.Auth],
-      country_codes: [CountryCode.Us],
-      language: "en",
-      webhook: process.env.PLAID_WEBHOOK_URL,
-    });
-
-    logger.info("[wallet] Created Plaid link token", { userId });
-
-    return {
-      linkToken: response.data.link_token,
-      expiration: response.data.expiration,
-    };
-  } catch (error) {
-    if (error instanceof Exception) throw error;
-    logger.error("[wallet] Failed to create Plaid link token", {
-      userId,
-      error: error instanceof Error ? error.message : "Unknown error",
-    });
-    throw new Exception("Failed to initialize bank linking", Exception.Type.InternalError);
-  }
-}
-
-/**
- * Exchange Plaid public token and save bank account
- * Note: Requires plaid package to be installed: pnpm add plaid
- */
-export async function exchangePlaidToken(
-  models: Models,
-  userId: string,
-  publicToken: string,
-  accountId: string,
-  metadata: {
-    accountName?: string;
-    accountMask?: string;
-    institutionId?: string;
-    institutionName?: string;
-    accountHolderName?: string;
-  } = {}
-): Promise<{ success: boolean; message: string }> {
-  if (!PLAID_CLIENT_ID || !PLAID_SECRET) {
-    throw new Exception("Bank linking not available", Exception.Type.InternalError);
-  }
-
-  try {
-    // Dynamic import to avoid breaking if plaid is not installed
-    let plaid: any;
-    try {
-      // @ts-ignore - plaid package is optional
-      plaid = await import("plaid");
-    } catch {
-      logger.error("[wallet] Plaid package not installed");
-      throw new Exception("Bank linking not available", Exception.Type.InternalError);
-    }
-    
-    const { Configuration, PlaidApi, PlaidEnvironments } = plaid;
-
-    const configuration = new Configuration({
-      basePath: PlaidEnvironments[PLAID_ENV as keyof typeof PlaidEnvironments],
-      baseOptions: {
-        headers: {
-          "PLAID-CLIENT-ID": PLAID_CLIENT_ID,
-          "PLAID-SECRET": PLAID_SECRET,
-        },
-      },
-    });
-
-    const plaidClient = new PlaidApi(configuration);
-
-    // Exchange public token for access token
-    const exchangeResponse = await plaidClient.itemPublicTokenExchange({
-      public_token: publicToken,
-    });
-
-    const accessToken = exchangeResponse.data.access_token;
-
-    // Get account details
-    const accountsResponse = await plaidClient.accountsGet({
-      access_token: accessToken,
-    });
-
-    const account = accountsResponse.data.accounts.find(
-      (a: any) => a.account_id === accountId
-    );
-
-    if (!account) {
-      throw new Exception("Account not found", Exception.Type.NotFound);
-    }
-
-    // Create bank account record
-    const bankAccount: IBankAccount = {
-      plaidAccountId: accountId,
-      // Note: In production, encrypt this token before storing
-      // plaidAccessToken: encryptToken(accessToken),
-      mask: account.mask || metadata.accountMask || "****",
-      name: account.name || metadata.accountName || "Bank Account",
-      accountHolderName: metadata.accountHolderName,
-      institutionId: metadata.institutionId,
-      institutionName: metadata.institutionName,
-      isVerified: true,
-      linkedAt: new Date(),
-    };
-
-    // Update wallet with bank account
-    const wallet = await getOrCreateWallet(models, userId);
-    await models.wallet.findByIdAndUpdate(wallet._id, {
-      $set: {
-        bankAccount,
-        kycStatus: "verified",
-        kycVerifiedAt: new Date(),
-      },
-    });
-
-    // Store access token separately (encrypted) for later use
-    // This should be in a secure vault in production
-    await models.wallet.findByIdAndUpdate(
-      wallet._id,
-      { $set: { "bankAccount.plaidAccessToken": accessToken } },
-      { strict: false }
-    );
-
-    logger.info("[wallet] Bank account linked", {
-      userId,
-      mask: bankAccount.mask,
-      institution: bankAccount.institutionName,
-    });
-
-    return {
-      success: true,
-      message: "Bank account linked successfully",
-    };
-  } catch (error) {
-    if (error instanceof Exception) throw error;
-    logger.error("[wallet] Failed to exchange Plaid token", {
-      userId,
-      error: error instanceof Error ? error.message : "Unknown error",
-    });
-    throw new Exception("Failed to link bank account", Exception.Type.InternalError);
-  }
-}
-
-/**
- * Create or get Stripe Connect Express account for user
- * This allows us to send payouts to the user's bank account
- */
-export async function createStripeConnectAccount(
+export async function linkPayPalEmail(
   models: Models,
   userId: string,
   email: string
-): Promise<{ accountId: string; onboardingUrl?: string }> {
-  const stripe = getStripeClient();
-  
-  // Check if user already has a Stripe account
-  const wallet = await getOrCreateWallet(models, userId) as any;
-  
-  if (wallet.stripeConnectedAccountId) {
-    // Return existing account
-    return { accountId: wallet.stripeConnectedAccountId };
+): Promise<{ success: boolean; emailMasked: string }> {
+  const normalized = normalizePayPalEmail(email);
+  if (!isValidPayPalEmailFormat(normalized)) {
+    throw new Exception("Enter a valid PayPal email address", Exception.Type.InvalidParam);
   }
 
-  try {
-    // Create Express account for easier onboarding
-    const account = await stripe.accounts.create({
-      type: "express",
-      country: "US",
-      email: email,
-      capabilities: {
-        transfers: { requested: true },
-      },
-      metadata: {
-        userId: userId,
-        walletId: wallet._id.toString(),
-      },
-    });
+  const wallet = await getOrCreateWallet(models, userId);
+  await models.wallet.findByIdAndUpdate(wallet._id, {
+    $set: { paypalEmail: normalized },
+  });
 
-    // Save to wallet
-    await models.wallet.findByIdAndUpdate(wallet._id, {
-      $set: { stripeConnectedAccountId: account.id },
-    });
+  logger.info("[wallet] PayPal email linked", { userId, emailMasked: maskPayPalEmail(normalized) });
 
-    // Create onboarding link
-    const accountLink = await stripe.accountLinks.create({
-      account: account.id,
-      refresh_url: `${process.env.CLIENT_URL}/wallet/stripe-refresh`,
-      return_url: `${process.env.CLIENT_URL}/wallet/stripe-complete`,
-      type: "account_onboarding",
-    });
-
-    logger.info("[wallet] Created Stripe Connect account", {
-      userId,
-      accountId: account.id,
-    });
-
-    return {
-      accountId: account.id,
-      onboardingUrl: accountLink.url,
-    };
-  } catch (error) {
-    logger.error("[wallet] Failed to create Stripe Connect account", {
-      userId,
-      error: error instanceof Error ? error.message : "Unknown error",
-    });
-    throw new Exception("Failed to create payment account", Exception.Type.InternalError);
-  }
+  return { success: true, emailMasked: maskPayPalEmail(normalized) };
 }
 
 /**
- * Get Stripe Connect account status
+ * Remove saved PayPal email so the user can link a different one (one email per user).
  */
-export async function getStripeAccountStatus(
+export async function unlinkPayPalEmail(
+  models: Models,
+  userId: string
+): Promise<{ success: boolean; message: string }> {
+  const wallet = await getOrCreateWallet(models, userId);
+  await models.wallet.findByIdAndUpdate(wallet._id, {
+    $set: { paypalEmail: null },
+  });
+  logger.info("[wallet] PayPal email disconnected", { userId });
+  return { success: true, message: "PayPal account disconnected" };
+}
+
+/**
+ * Status for the Find app — whether the user can withdraw via PayPal.
+ */
+export async function getPayPalAccountStatus(
   models: Models,
   userId: string
 ): Promise<{
-  hasAccount: boolean;
-  accountId?: string;
-  isVerified: boolean;
+  linked: boolean;
   payoutsEnabled: boolean;
-  requiresAction: boolean;
-  onboardingUrl?: string;
+  emailMasked?: string;
 }> {
   const wallet = await getOrCreateWallet(models, userId) as any;
-  
-  if (!wallet.stripeConnectedAccountId) {
-    return {
-      hasAccount: false,
-      isVerified: false,
-      payoutsEnabled: false,
-      requiresAction: true,
-    };
+  const paypalEmail = wallet.paypalEmail as string | undefined;
+  if (!paypalEmail) {
+    return { linked: false, payoutsEnabled: false };
   }
-
-  try {
-    const stripe = getStripeClient();
-    const account = await stripe.accounts.retrieve(wallet.stripeConnectedAccountId);
-
-    const requiresAction = !account.details_submitted || !account.payouts_enabled;
-    
-    let onboardingUrl: string | undefined;
-    if (requiresAction) {
-      const accountLink = await stripe.accountLinks.create({
-        account: wallet.stripeConnectedAccountId,
-        refresh_url: `${process.env.CLIENT_URL}/wallet/stripe-refresh`,
-        return_url: `${process.env.CLIENT_URL}/wallet/stripe-complete`,
-        type: "account_onboarding",
-      });
-      onboardingUrl = accountLink.url;
-    }
-
-    return {
-      hasAccount: true,
-      accountId: wallet.stripeConnectedAccountId,
-      isVerified: account.details_submitted || false,
-      payoutsEnabled: account.payouts_enabled || false,
-      requiresAction,
-      onboardingUrl,
-    };
-  } catch (error) {
-    logger.error("[wallet] Failed to get Stripe account status", {
-      userId,
-      error: error instanceof Error ? error.message : "Unknown error",
-    });
-    return {
-      hasAccount: true,
-      accountId: wallet.stripeConnectedAccountId,
-      isVerified: false,
-      payoutsEnabled: false,
-      requiresAction: true,
-    };
-  }
+  return {
+    linked: true,
+    payoutsEnabled: isPayPalConfigured(),
+    emailMasked: maskPayPalEmail(paypalEmail),
+  };
 }
 
 /**
- * Handle Stripe webhook events for payout status updates
+ * PayPal webhook (notifications) — log and reconcile payout item failures when possible.
+ * Configure the same URL in the PayPal Developer Dashboard for your REST app.
  */
-export async function handleStripeWebhook(
+export async function handlePayPalWebhook(
   models: Models,
-  event: any // Stripe.Event - using any for compatibility
+  body: Record<string, unknown>
 ): Promise<{ handled: boolean; message: string }> {
-  logger.info("[wallet] Processing Stripe webhook", {
-    type: event.type,
-    id: event.id,
-  });
+  const eventType = String(body.event_type || "");
+  logger.info("[wallet] PayPal webhook", { eventType, id: body.id });
 
-  switch (event.type) {
-    case "transfer.created":
-    case "transfer.reversed":
-    case "transfer.updated": {
-      const transfer = event.data.object as any; // Stripe.Transfer
-      const withdrawalId = transfer.metadata?.withdrawalId;
-      
-      if (!withdrawalId) {
-        logger.warn("[wallet] Transfer webhook missing withdrawalId", { transferId: transfer.id });
-        return { handled: false, message: "Missing withdrawal reference" };
-      }
+  const resource = body.resource as Record<string, unknown> | undefined;
+  const payoutItem = resource?.payout_item as Record<string, unknown> | undefined;
+  const senderItemId =
+    (resource?.sender_item_id as string) ||
+    (payoutItem?.sender_item_id as string) ||
+    "";
 
-      const status = event.type === "transfer.reversed" ? "failed" : "completed";
-      
-      await models.withdrawal.findByIdAndUpdate(withdrawalId, {
-        $set: {
-          status,
-          stripeTransferId: transfer.id,
-          ...(status === "completed" ? { processedAt: new Date() } : {}),
-          ...(status === "failed" ? { failureReason: "Transfer reversed" } : {}),
-        },
+  if (
+    senderItemId &&
+    Types.ObjectId.isValid(senderItemId) &&
+    (eventType === "PAYMENT.PAYOUTS-ITEM.DENIED" || eventType === "PAYMENT.PAYOUTS-ITEM.FAILED")
+  ) {
+    const withdrawal = await models.withdrawal.findById(senderItemId);
+    if (withdrawal && withdrawal.status === "completed") {
+      logger.error("[wallet] PayPal reported failure after optimistic completion — manual review", {
+        withdrawalId: senderItemId,
+        eventType,
       });
-
-      logger.info("[wallet] Updated withdrawal from webhook", {
-        withdrawalId,
-        status,
-        transferId: transfer.id,
-      });
-
-      return { handled: true, message: `Withdrawal ${status}` };
     }
-
-    case "payout.paid":
-    case "payout.failed": {
-      const payout = event.data.object as any; // Stripe.Payout
-      const withdrawalId = payout.metadata?.withdrawalId;
-      
-      if (!withdrawalId) {
-        return { handled: false, message: "Missing withdrawal reference" };
-      }
-
-      const status = event.type === "payout.paid" ? "completed" : "failed";
-      
-      await models.withdrawal.findByIdAndUpdate(withdrawalId, {
-        $set: {
-          status,
-          stripePayoutId: payout.id,
-          ...(status === "completed" ? { processedAt: new Date() } : {}),
-          ...(status === "failed" ? { failureReason: payout.failure_message || "Payout failed" } : {}),
-        },
-      });
-
-      // If failed, release pending amount
-      if (status === "failed") {
-        const withdrawal = await models.withdrawal.findById(withdrawalId);
-        if (withdrawal) {
-          await models.wallet.findByIdAndUpdate(withdrawal.walletId, {
-            $inc: { pendingWithdrawals: -withdrawal.amount },
-          });
-          
-          await models.walletTransaction.findOneAndUpdate(
-            { referenceId: withdrawalId, referenceType: "withdrawal" },
-            { $set: { status: "failed" } }
-          );
-        }
-      }
-
-      logger.info("[wallet] Processed payout webhook", {
-        withdrawalId,
-        status,
-        payoutId: payout.id,
-      });
-
-      return { handled: true, message: `Payout ${status}` };
-    }
-
-    case "account.updated": {
-      const account = event.data.object as any; // Stripe.Account
-      
-      // Update wallet with account status
-      await models.wallet.findOneAndUpdate(
-        { stripeConnectedAccountId: account.id },
-        {
-          $set: {
-            kycStatus: account.details_submitted ? "verified" : "pending",
-            ...(account.details_submitted ? { kycVerifiedAt: new Date() } : {}),
-          },
-        }
-      );
-
-      logger.info("[wallet] Updated account status from webhook", {
-        accountId: account.id,
-        detailsSubmitted: account.details_submitted,
-        payoutsEnabled: account.payouts_enabled,
-      });
-
-      return { handled: true, message: "Account updated" };
-    }
-
-    default:
-      return { handled: false, message: `Unhandled event type: ${event.type}` };
+    return { handled: true, message: "Recorded" };
   }
+
+  return { handled: false, message: eventType ? `Ignored: ${eventType}` : "Ignored" };
 }
 
 /**
@@ -807,21 +467,25 @@ export async function requestWithdrawal(
   }
 
   // Get wallet and check balance
-  const wallet = await getOrCreateWallet(models, userId);
+  const wallet = await getOrCreateWallet(models, userId) as any;
   const availableBalance = wallet.balance - wallet.pendingWithdrawals;
 
   if (amount > availableBalance) {
     throw new Exception("Insufficient available balance", Exception.Type.InvalidParam);
   }
 
-  // Require either Stripe Connect or a Plaid bank account
-  const stripeAccountId = wallet.stripeConnectedAccountId;
-  const hasPlaidAccount = wallet.bankAccount && wallet.bankAccount.plaidAccountId;
-
-  if (!stripeAccountId && !hasPlaidAccount) {
+  const paypalEmail = wallet.paypalEmail as string | undefined;
+  if (!paypalEmail) {
     throw new Exception(
-      "Please set up your payout account (Stripe) before withdrawing",
+      "Add your PayPal email in the wallet before withdrawing",
       Exception.Type.InvalidParam
+    );
+  }
+
+  if (!isPayPalConfigured()) {
+    throw new Exception(
+      "PayPal payouts are not configured on the server",
+      Exception.Type.InternalError
     );
   }
 
@@ -845,10 +509,10 @@ export async function requestWithdrawal(
     const estimatedArrival = new Date();
     estimatedArrival.setDate(estimatedArrival.getDate() + 3);
 
-    // Use Stripe account name when no Plaid bank account is linked
-    const bankAccountMask = hasPlaidAccount ? wallet.bankAccount!.mask : "stripe";
-    const bankAccountName = hasPlaidAccount ? wallet.bankAccount!.name : "Stripe Connect";
-    const institutionName = hasPlaidAccount ? wallet.bankAccount!.institutionName : "Stripe";
+    const maskLocal = (paypalEmail.split("@")[0] || "paypal").slice(-4) || "****";
+    const bankAccountMask = maskLocal;
+    const bankAccountName = "PayPal";
+    const institutionName = "PayPal";
 
     const withdrawal = await models.withdrawal.create({
       walletId: wallet._id,
@@ -858,6 +522,7 @@ export async function requestWithdrawal(
       bankAccountMask,
       bankAccountName,
       institutionName,
+      paypalRecipientEmail: paypalEmail,
       estimatedArrival,
     });
 
@@ -879,7 +544,7 @@ export async function requestWithdrawal(
       type: "withdrawal",
       amount: -amount,
       balanceAfter: wallet.balance,
-      description: `Withdrawal to ${institutionName} (****${bankAccountMask})`,
+      description: `Withdrawal to PayPal (${maskPayPalEmail(paypalEmail)})`,
       status: "pending",
       referenceId: withdrawal._id.toString(),
       referenceType: "withdrawal",
@@ -889,36 +554,26 @@ export async function requestWithdrawal(
       userId,
       amount,
       withdrawalId: withdrawal._id,
-      method: stripeAccountId ? "stripe" : "plaid",
+      method: "paypal",
     });
 
-    // Process via Stripe Connect immediately when connected
-    if (stripeAccountId) {
-      try {
-        const stripeResult = await processStripeWithdrawal(models, withdrawal._id.toString());
-        return {
-          success: true,
-          message: stripeResult.message || "Withdrawal initiated via Stripe",
-          withdrawalId: withdrawal._id.toString(),
-          estimatedArrival,
-        };
-      } catch (stripeError) {
-        logger.error("[wallet] Stripe withdrawal processing failed after record creation", {
-          userId,
-          withdrawalId: withdrawal._id.toString(),
-          error: stripeError instanceof Error ? stripeError.message : "Unknown error",
-        });
-        if (stripeError instanceof Exception) throw stripeError;
-        throw new Exception("Failed to process Stripe payout", Exception.Type.InternalError);
-      }
+    try {
+      const paypalResult = await processPayPalWithdrawal(models, withdrawal._id.toString());
+      return {
+        success: true,
+        message: paypalResult.message || "Withdrawal sent via PayPal",
+        withdrawalId: withdrawal._id.toString(),
+        estimatedArrival,
+      };
+    } catch (paypalError) {
+      logger.error("[wallet] PayPal withdrawal processing failed after record creation", {
+        userId,
+        withdrawalId: withdrawal._id.toString(),
+        error: paypalError instanceof Error ? paypalError.message : "Unknown error",
+      });
+      if (paypalError instanceof Exception) throw paypalError;
+      throw new Exception("Failed to process PayPal payout", Exception.Type.InternalError);
     }
-
-    return {
-      success: true,
-      message: "Withdrawal requested successfully",
-      withdrawalId: withdrawal._id.toString(),
-      estimatedArrival,
-    };
   } catch (error) {
     logger.error("[wallet] Failed to request withdrawal", {
       userId,
@@ -932,15 +587,14 @@ export async function requestWithdrawal(
 }
 
 /**
- * Process a Stripe payout for withdrawal
- * Uses Stripe Connect to transfer funds to user's connected account
+ * Process a PayPal Payouts API transfer for a pending withdrawal.
  */
-export async function processStripeWithdrawal(
+export async function processPayPalWithdrawal(
   models: Models,
   withdrawalId: string
-): Promise<{ success: boolean; message: string; stripePayoutId?: string }> {
+): Promise<{ success: boolean; message: string; paypalPayoutBatchId?: string }> {
   const withdrawal = await models.withdrawal.findById(withdrawalId);
-  
+
   if (!withdrawal) {
     throw new Exception("Withdrawal not found", Exception.Type.NotFound);
   }
@@ -949,85 +603,46 @@ export async function processStripeWithdrawal(
     return { success: false, message: "Withdrawal already processed" };
   }
 
-  // Get wallet with bank account details
-  const wallet = await models.wallet.findById(withdrawal.walletId).select("+bankAccount.stripeExternalAccountId");
-  
+  const wallet = await models.wallet.findById(withdrawal.walletId);
+
   if (!wallet) {
     throw new Exception("Wallet not found", Exception.Type.NotFound);
   }
 
+  const w = wallet as any;
+  const paypalEmail = (withdrawal as any).paypalRecipientEmail || w.paypalEmail;
+
+  if (!paypalEmail || typeof paypalEmail !== "string") {
+    throw new Exception("PayPal email missing on wallet", Exception.Type.InvalidParam);
+  }
+
   try {
-    // Update status to processing
     await models.withdrawal.findByIdAndUpdate(withdrawalId, {
       $set: { status: "processing" },
     });
 
-    const stripe = getStripeClient();
-    
-    // Convert amount to cents (Stripe uses smallest currency unit)
-    const amountInCents = Math.round(withdrawal.amount * 100);
-    
-    let stripePayoutId: string;
-    let estimatedArrival: Date;
+    const { payoutBatchId, batchStatus } = await createPayPalPayout({
+      amount: withdrawal.amount,
+      currency: w.currency || "USD",
+      receiverEmail: normalizePayPalEmail(paypalEmail),
+      senderItemId: withdrawalId,
+      withdrawalId,
+    });
 
-    // Check if user has a Stripe connected account
-    if (wallet.stripeConnectedAccountId) {
-      // Transfer to connected account, then payout
-      const transfer = await stripe.transfers.create({
-        amount: amountInCents,
-        currency: "usd",
-        destination: wallet.stripeConnectedAccountId,
-        metadata: {
-          withdrawalId: withdrawalId,
-          userId: wallet.userId.toString(),
-          walletId: wallet._id.toString(),
-        },
-      });
+    const estimatedArrival = new Date();
+    estimatedArrival.setDate(estimatedArrival.getDate() + 1);
 
-      logger.info("[wallet] Stripe transfer created", {
-        withdrawalId,
-        transferId: transfer.id,
-        amount: withdrawal.amount,
-      });
-
-      stripePayoutId = transfer.id;
-      // Estimate 2-3 business days for payout
-      estimatedArrival = new Date();
-      estimatedArrival.setDate(estimatedArrival.getDate() + 3);
-    } else {
-      // For users without connected accounts, we'll create a pending record
-      // Admin will need to process manually or user needs to set up Stripe Connect
-      logger.warn("[wallet] No Stripe connected account for user", {
-        withdrawalId,
-        walletId: wallet._id.toString(),
-      });
-
-      // In test mode, simulate the payout
-      if (STRIPE_SECRET_KEY?.startsWith("sk_test_")) {
-        logger.info("[wallet] TEST MODE: Simulating Stripe payout", { withdrawalId });
-        stripePayoutId = `sim_payout_${withdrawalId}`;
-        estimatedArrival = new Date();
-        estimatedArrival.setDate(estimatedArrival.getDate() + 3);
-      } else {
-        throw new Exception(
-          "Bank account not connected to Stripe. Please link your bank account.",
-          Exception.Type.InvalidParam
-        );
-      }
-    }
-
-    // Mark as completed (in production, this would be done via webhook)
     await models.withdrawal.findByIdAndUpdate(withdrawalId, {
       $set: {
         status: "completed",
         processedAt: new Date(),
-        stripePayoutId: stripePayoutId,
-        estimatedArrival: estimatedArrival,
+        paypalPayoutBatchId: payoutBatchId,
+        paypalBatchStatus: batchStatus,
+        estimatedArrival,
       },
     });
 
-    // Update wallet balances
-    const newBalance = Math.max(0, wallet.balance - withdrawal.amount);
+    const newBalance = Math.max(0, w.balance - withdrawal.amount);
     await models.wallet.findByIdAndUpdate(withdrawal.walletId, {
       $set: { balance: newBalance },
       $inc: {
@@ -1036,32 +651,29 @@ export async function processStripeWithdrawal(
       },
     });
 
-    // Update transaction status
     await models.walletTransaction.findOneAndUpdate(
       { referenceId: withdrawalId, referenceType: "withdrawal" },
       { $set: { status: "completed", balanceAfter: newBalance } }
     );
 
-    logger.info("[wallet] Withdrawal completed via Stripe", {
+    logger.info("[wallet] Withdrawal completed via PayPal", {
       withdrawalId,
-      stripePayoutId,
+      payoutBatchId,
+      batchStatus,
       amount: withdrawal.amount,
-      estimatedArrival,
     });
 
-    return { 
-      success: true, 
+    return {
+      success: true,
       message: "Withdrawal processed successfully",
-      stripePayoutId,
+      paypalPayoutBatchId: payoutBatchId,
     };
   } catch (error) {
-    logger.error("[wallet] Failed to process Stripe withdrawal", {
+    logger.error("[wallet] Failed to process PayPal withdrawal", {
       withdrawalId,
       error: error instanceof Error ? error.message : "Unknown error",
-      stack: error instanceof Error ? error.stack : undefined,
     });
 
-    // Mark as failed
     await models.withdrawal.findByIdAndUpdate(withdrawalId, {
       $set: {
         status: "failed",
@@ -1069,7 +681,6 @@ export async function processStripeWithdrawal(
       },
     });
 
-    // Release pending amount and daily limit back (transfer never completed)
     await models.wallet.findByIdAndUpdate(withdrawal.walletId, {
       $inc: {
         pendingWithdrawals: -withdrawal.amount,
@@ -1077,39 +688,13 @@ export async function processStripeWithdrawal(
       },
     });
 
-    // Update transaction status
     await models.walletTransaction.findOneAndUpdate(
       { referenceId: withdrawalId, referenceType: "withdrawal" },
       { $set: { status: "failed" } }
     );
 
     const errMsg = error instanceof Error ? error.message : String(error);
-    const stripeErr = error as { type?: string; code?: string; message?: string };
-    const isStripe =
-      typeof stripeErr?.type === "string" && String(stripeErr.type).includes("Stripe");
-
-    // Insufficient *platform* balance — app wallet balance is separate from Stripe's ledger
-    const insufficientPlatform =
-      stripeErr?.code === "balance_insufficient" || errMsg.includes("insufficient available funds");
-
-    if (isStripe && insufficientPlatform) {
-      throw new Exception(
-        "Your app wallet balance is separate from your Stripe platform balance. " +
-          "Transfers are paid from the platform Stripe account. In test mode, add funds: " +
-          "Stripe Dashboard → Test mode → Balance, or charge a test payment with card " +
-          "4000000000000077 to increase available balance. See stripe.com/docs/testing#available-balance",
-        Exception.Type.InvalidParam
-      );
-    }
-
-    if (isStripe) {
-      throw new Exception(
-        `Stripe could not complete the payout: ${errMsg}`,
-        Exception.Type.InvalidParam
-      );
-    }
-
-    return { success: false, message: "Withdrawal failed" };
+    throw new Exception(errMsg, Exception.Type.InvalidParam);
   }
 }
 

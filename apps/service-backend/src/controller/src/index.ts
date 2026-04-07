@@ -71,7 +71,7 @@ router.post("/users", json(registerUser));
 // Public review routes (anyone can view reviews and stats)
 router.use("/reviews", reviewPublicRoutes);
 
-// Stripe webhook must be public (no JWT) — register BEFORE Authenticator
+// PayPal webhook must be public (no JWT) — register BEFORE Authenticator
 router.use("/wallet", walletPublicRouter);
 
 // Apply authentication middleware to all protected routes

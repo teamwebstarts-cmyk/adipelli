@@ -18,7 +18,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import {
   ScanLine,
   Camera,
-  Images,
   X,
   Medal,
   Sparkles,
@@ -82,33 +81,6 @@ export function ReceiptScanModal({ visible, rewardsTier, onClose, onCompleted }:
   const handleClose = useCallback(() => {
     onClose();
   }, [onClose]);
-
-  const pickFromLibrary = useCallback(async () => {
-    setError(null);
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== 'granted') {
-      setError('Photo library access is needed to scan a receipt.');
-      return;
-    }
-    const res = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      base64: true,
-      quality: 0.85,
-    });
-    if (res.canceled || !res.assets?.[0]) {
-      return;
-    }
-    const a = res.assets[0];
-    if (!a.base64) {
-      return;
-    }
-    setAsset({
-      uri: a.uri,
-      base64: a.base64,
-      mimeType: a.mimeType ?? 'image/jpeg',
-    });
-    setStep('preview');
-  }, []);
 
   const pickFromCamera = useCallback(async () => {
     setError(null);
@@ -239,19 +211,6 @@ export function ReceiptScanModal({ visible, rewardsTier, onClose, onCompleted }:
               </LinearGradient>
 
               <Text style={styles.sectionHeading}>Add a photo</Text>
-
-              <TouchableOpacity style={styles.optionCardPrimary} onPress={pickFromLibrary} activeOpacity={0.9}>
-                <LinearGradient colors={['#166534', '#15803D', '#22C55E']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={styles.optionCardPrimaryInner}>
-                  <View style={styles.optionIconLight}>
-                    <Images color="#166534" size={24} strokeWidth={2} />
-                  </View>
-                  <View style={styles.optionTextCol}>
-                    <Text style={styles.optionTitleLight}>Choose from library</Text>
-                    <Text style={styles.optionSubLight}>Pick an existing receipt photo</Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={20} color="rgba(255,255,255,0.9)" />
-                </LinearGradient>
-              </TouchableOpacity>
 
               <TouchableOpacity style={styles.optionCardOutline} onPress={pickFromCamera} activeOpacity={0.9}>
                 <View style={styles.optionIconGreen}>

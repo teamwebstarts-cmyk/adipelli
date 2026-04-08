@@ -1,5 +1,6 @@
 import express, { Request } from "express";
 import { Types } from "mongoose";
+import { createHash } from "crypto";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
 import { IPurchase, PaymentType, PurchaseStatus } from "@adipeli/shared-types/src/purchase";
@@ -14,6 +15,7 @@ import {
   utcMonthKey,
 } from "../../utils/src/customerRewardsTier";
 import { add as inventoryAddProduct, updateQuantity as inventoryUpdateQuantity } from "./inventory";
+import { evaluateCustomerTasks } from "../../services/src/taskProgressService";
 
 const router = express.Router();
 
@@ -419,6 +421,31 @@ function utcDayKey(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
+function buildReceiptFingerprint(input: {
+  warehouseName?: string | null;
+  totals?: { subTotal?: number; tax?: number; grandTotal?: number };
+  items: Array<{ name?: string; qty?: number; unitPrice?: number; totalPrice?: number }>;
+}): string {
+  const normalizedItems = (input.items || [])
+    .map((it) => ({
+      name: String(it?.name || "").trim().toLowerCase().replace(/\s+/g, " "),
+      qty: Number(it?.qty) || 0,
+      unitPrice: Math.round((Number(it?.unitPrice) || 0) * 100) / 100,
+      totalPrice: Math.round((Number(it?.totalPrice) || 0) * 100) / 100,
+    }))
+    .filter((it) => it.name)
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const payload = JSON.stringify({
+    warehouseName: String(input.warehouseName || "").trim().toLowerCase(),
+    subTotal: Math.round((Number(input.totals?.subTotal) || 0) * 100) / 100,
+    tax: Math.round((Number(input.totals?.tax) || 0) * 100) / 100,
+    grandTotal: Math.round((Number(input.totals?.grandTotal) || 0) * 100) / 100,
+    items: normalizedItems,
+  });
+  return createHash("sha256").update(payload).digest("hex");
+}
+
 const fromReceiptRewards = async (req: Request) => {
   const user = (req as any).user;
   if (!user?._id || user.role !== UserRole.CUSTOMER) {
@@ -445,6 +472,20 @@ const fromReceiptRewards = async (req: Request) => {
 
   const Purchase = (req as any).models.purchase;
   const User = (req as any).models.user;
+  const receiptImageHash = createHash("sha256").update(imageBase64).digest("hex");
+
+  const exactDuplicate = await Purchase.findOne({
+    customerId: new Types.ObjectId(String(user._id)),
+    receiptImageHash,
+  })
+    .select("_id createdAt")
+    .lean();
+  if (exactDuplicate) {
+    throw new Exception(
+      "Duplicate receipt detected. This exact receipt image was already scanned.",
+      Exception.Type.AlreadyExists
+    );
+  }
 
   let ocr;
   try {
@@ -479,6 +520,28 @@ const fromReceiptRewards = async (req: Request) => {
     tax: taxFromReceipt,
     grandTotal: grandFromReceipt != null ? grandFromReceipt : lineSubTotal + taxFromReceipt,
   };
+  const receiptFingerprint = buildReceiptFingerprint({
+    warehouseName: ocr.warehouseName,
+    totals,
+    items: processedItems.map((it) => ({
+      name: it?.snapshot?.name,
+      qty: it?.qty,
+      unitPrice: it?.unitPrice,
+      totalPrice: it?.totalPrice,
+    })),
+  });
+  const duplicate = await Purchase.findOne({
+    customerId: new Types.ObjectId(String(user._id)),
+    receiptFingerprint,
+  })
+    .select("_id createdAt")
+    .lean();
+  if (duplicate) {
+    throw new Exception(
+      "Duplicate receipt detected. This receipt was already scanned.",
+      Exception.Type.AlreadyExists
+    );
+  }
 
   const baseRaw = totals.grandTotal > 0 ? totals.grandTotal : lineSubTotal;
   const base = Math.round(baseRaw * 100) / 100;
@@ -702,6 +765,8 @@ const fromReceiptRewards = async (req: Request) => {
 
   const newPurchase: Partial<IPurchase<Types.ObjectId>> = {
     customerId: new Types.ObjectId(String(user._id)),
+    receiptFingerprint,
+    receiptImageHash,
     createdAt: new Date(),
     items: processedItems,
     totals,
@@ -718,6 +783,7 @@ const fromReceiptRewards = async (req: Request) => {
     throw new Exception(`Purchase creation failed: ${err.message}`, Exception.Type.InternalError);
   }
 
+  await evaluateCustomerTasks((req as any).models, String(user._id));
   await applyMonthlyTierBalanceTransfers(req, String(user._id));
 
   return {

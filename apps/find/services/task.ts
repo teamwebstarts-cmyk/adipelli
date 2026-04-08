@@ -12,6 +12,19 @@ export type RewardsWallet = {
   unlockGold?: boolean;
 };
 
+export type TaskProgress = {
+  status: "not_started" | "in_progress" | "completed" | "rewarded" | "expired";
+  progressValue: number;
+  progressTarget: number;
+  progressPercent: number;
+  metric?: "receipt_count" | "spend_amount" | "streak_days" | null;
+  window?: "daily_utc" | "monthly_utc" | "lifetime";
+  windowKey?: string;
+  rewardedCashback?: number;
+};
+
+export type TaskWithProgress = ITask & { progress?: TaskProgress | null };
+
 class TaskCustomerService {
   private readonly mountPath = "tasks";
 
@@ -20,9 +33,9 @@ class TaskCustomerService {
   }
 
   /** All non-expired tasks (not filtered by rewards tier). */
-  async listAllAvailable(): Promise<ITask[]> {
+  async listAllAvailable(): Promise<TaskWithProgress[]> {
     const data = await apiWithAuth.get(`${this.mountPath}/customer-available`);
-    return Array.isArray(data) ? data : [];
+    return Array.isArray(data) ? (data as TaskWithProgress[]) : [];
   }
 }
 

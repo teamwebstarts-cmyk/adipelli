@@ -36,6 +36,11 @@ import { styles } from './styles';
 
 const HERO_GRADIENT: [string, string, string] = ['#064E3B', '#166534', '#22C55E'];
 const DETAIL_HEADER_GRADIENT: [string, string] = ['#022C22', '#166534'];
+const DAILY_CASHBACK_STEPS: Array<{ tier: TaskLevel; minReceipts: number; minSpend: number; rateLabel: string }> = [
+  { tier: 'bronze', minReceipts: 10, minSpend: 200, rateLabel: '0.8%' },
+  { tier: 'silver', minReceipts: 15, minSpend: 300, rateLabel: '1%' },
+  { tier: 'gold', minReceipts: 20, minSpend: 400, rateLabel: '1.2%' },
+];
 
 function formatCash(n: number): string {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n);
@@ -146,6 +151,29 @@ const DigitalReceiptsScreen = () => {
   const canScan = !accessMessage;
 
   const scanTier = useMemo(() => highestUnlockedScanTier(wallet), [wallet]);
+  const todayUtcKey = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const todayReceipts = useMemo(
+    () => receipts.filter((r) => String(r.createdAt || '').slice(0, 10) === todayUtcKey),
+    [receipts, todayUtcKey]
+  );
+  const todayReceiptCount = todayReceipts.length;
+  const todaySpend = useMemo(
+    () => Math.round(todayReceipts.reduce((sum, r) => sum + (Number(r.grandTotal) || 0), 0) * 100) / 100,
+    [todayReceipts]
+  );
+  const progressStep = useMemo(() => {
+    const bronzeDone = todayReceiptCount >= 10 || todaySpend >= 200;
+    const silverDone = todayReceiptCount >= 15 || todaySpend >= 300;
+    if (!bronzeDone) return DAILY_CASHBACK_STEPS[0];
+    if (!silverDone) return DAILY_CASHBACK_STEPS[1];
+    return DAILY_CASHBACK_STEPS[2];
+  }, [todayReceiptCount, todaySpend]);
+  const receiptsProgressPct = Math.min(100, Math.round((todayReceiptCount / progressStep.minReceipts) * 100));
+  const spendProgressPct = Math.min(100, Math.round((todaySpend / progressStep.minSpend) * 100));
+  const progressDone = todayReceiptCount >= progressStep.minReceipts || todaySpend >= progressStep.minSpend;
+  const progressTitle = progressDone && progressStep.tier === 'gold'
+    ? 'Gold daily goal completed'
+    : `${progressStep.tier.charAt(0).toUpperCase() + progressStep.tier.slice(1)} daily progress`;
 
   const openReceipt = useCallback(async (id: string) => {
     setDetail(null);
@@ -215,6 +243,40 @@ const DigitalReceiptsScreen = () => {
               <Text style={[styles.heroScanLabel, !canScan && styles.heroScanLabelDisabled]}>Scan receipt</Text>
             </TouchableOpacity>
           </LinearGradient>
+        ) : null}
+
+        {canScan ? (
+          <View style={styles.progressCard}>
+            <View style={styles.progressHeadRow}>
+              <Text style={styles.progressTitle}>{progressTitle}</Text>
+              <Text style={styles.progressTierPill}>
+                {progressStep.tier.toUpperCase()} {progressStep.rateLabel}
+              </Text>
+            </View>
+            <Text style={styles.progressHint}>
+              Track today (UTC): hit either receipts or spending to unlock this tier’s daily cashback.
+            </Text>
+
+            <View style={styles.progressMetricRow}>
+              <Text style={styles.progressMetricLabel}>Receipts</Text>
+              <Text style={styles.progressMetricValue}>
+                {Math.min(todayReceiptCount, progressStep.minReceipts)}/{progressStep.minReceipts}
+              </Text>
+            </View>
+            <View style={styles.progressTrack}>
+              <View style={[styles.progressFill, { width: `${receiptsProgressPct}%` }]} />
+            </View>
+
+            <View style={[styles.progressMetricRow, { marginTop: 12 }]}>
+              <Text style={styles.progressMetricLabel}>Spending</Text>
+              <Text style={styles.progressMetricValue}>
+                {formatCash(Math.min(todaySpend, progressStep.minSpend))}/{formatCash(progressStep.minSpend)}
+              </Text>
+            </View>
+            <View style={styles.progressTrack}>
+              <View style={[styles.progressFill, { width: `${spendProgressPct}%` }]} />
+            </View>
+          </View>
         ) : null}
 
         <View style={styles.sectionHeaderCard}>

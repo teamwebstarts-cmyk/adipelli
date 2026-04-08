@@ -8,6 +8,25 @@ export type TaskCategory = (typeof TASK_CATEGORIES)[number];
 export const TASK_BADGES = ["new", "boost"] as const;
 export type TaskBadge = (typeof TASK_BADGES)[number];
 
+export const TASK_PROGRESS_METRICS = ["receipt_count", "spend_amount", "streak_days"] as const;
+export type TaskProgressMetric = (typeof TASK_PROGRESS_METRICS)[number];
+
+export const TASK_PROGRESS_WINDOWS = ["daily_utc", "monthly_utc", "lifetime"] as const;
+export type TaskProgressWindow = (typeof TASK_PROGRESS_WINDOWS)[number];
+
+export const TASK_REWARD_TYPES = ["cashback", "non_cashback"] as const;
+export type TaskRewardType = (typeof TASK_REWARD_TYPES)[number];
+
+export interface ITaskAutomationRule {
+  metric: TaskProgressMetric;
+  target: number;
+  window: TaskProgressWindow;
+  /** Where cashback should be credited; defaults to bronze when omitted. */
+  rewardTier?: TaskLevel;
+  /** If true, task can repeat every window; otherwise one-time lifetime completion. */
+  repeatable?: boolean;
+}
+
 export interface ITask<_Id = string> {
   _id: _Id;
   heading: string;
@@ -23,6 +42,9 @@ export interface ITask<_Id = string> {
   category: TaskCategory;
   badge?: TaskBadge | null;
   receiptRequired: boolean;
+  rewardType?: TaskRewardType;
+  rewardCashbackAmount?: number;
+  automation?: ITaskAutomationRule;
   createdBy: _Id;
   createdAt?: Date | string;
   updatedAt?: Date | string;

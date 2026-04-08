@@ -35,6 +35,8 @@ const PurchaseSchema: Schema<_Purchase> = new Schema<_Purchase>(
     storeId: { type: Schema.Types.ObjectId, ref: "Store", index: true },
     warehouseId: { type: Schema.Types.ObjectId, ref: "Warehouse", index: true },
     receiptWarehouseName: { type: String },
+    receiptFingerprint: { type: String, index: true },
+    receiptImageHash: { type: String, index: true },
     createdAt: { type: Date, default: Date.now },
     items: { type: [PurchaseItemSchema], default: [] },
     totals: { type: TotalsSchema },
@@ -59,6 +61,14 @@ const PurchaseSchema: Schema<_Purchase> = new Schema<_Purchase>(
 // ---- Indexes ----
 PurchaseSchema.index({ storeId: 1, createdAt: -1 });
 PurchaseSchema.index({ "items.productId": 1 });
+PurchaseSchema.index(
+  { customerId: 1, receiptFingerprint: 1 },
+  { unique: true, sparse: true, partialFilterExpression: { receiptFingerprint: { $exists: true } } }
+);
+PurchaseSchema.index(
+  { customerId: 1, receiptImageHash: 1 },
+  { unique: true, sparse: true, partialFilterExpression: { receiptImageHash: { $exists: true } } }
+);
 
 // ---- Exported Model Factory ----
 export const purchase = (connection: Connection): Model<_Purchase> =>

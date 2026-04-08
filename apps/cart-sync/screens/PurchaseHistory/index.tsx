@@ -223,6 +223,14 @@ export default function PurchaseHistory() {
     return `$${amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   };
 
+  const getPurchaseTotalAmount = (purchase: IPurchase | null | undefined): number => {
+    if (!purchase) return 0;
+    const lineSum = (purchase.items || []).reduce((sum, item: any) => sum + (Number(item?.totalPrice) || 0), 0);
+    const raw = purchase.totals?.grandTotal ?? purchase.totals?.subTotal ?? lineSum;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+
   const getPurchaseSupplierLabel = (purchase: IPurchase): string => {
     const wh = purchase.warehouseId as any;
     if (wh && typeof wh === 'object' && wh.name) return String(wh.name);
@@ -416,6 +424,24 @@ export default function PurchaseHistory() {
   };
 
   const filteredPurchases = purchases;
+
+  const getPurchaseAmount = useCallback((purchase: IPurchase) => {
+    const lineSum = (purchase.items || []).reduce((sum, item: any) => sum + (Number(item?.totalPrice) || 0), 0);
+    const raw = purchase.totals?.grandTotal ?? purchase.totals?.subTotal ?? lineSum;
+    const amount = Number(raw);
+    return Number.isFinite(amount) && amount > 0 ? amount : 0;
+  }, []);
+
+  const thisMonthSpend = purchases.reduce((sum, p) => {
+    const d = new Date(p.createdAt || 0);
+    const isThisMonth = d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+    return sum + (isThisMonth ? getPurchaseAmount(p) : 0);
+  }, 0);
+
+  const thisYearSpend = purchases.reduce((sum, p) => {
+    const d = new Date(p.createdAt || 0);
+    return sum + (d.getFullYear() === now.getFullYear() ? getPurchaseAmount(p) : 0);
+  }, 0);
 
   const handlePurchaseClick = (purchase: IPurchase) => {
     setSelectedPurchase(purchase);
@@ -1123,24 +1149,17 @@ export default function PurchaseHistory() {
                 </View>
                 <View style={styles.graphModalStatDivider} />
                 <View style={styles.graphModalStatItem}>
-                  <Text style={styles.graphModalStatValue}>
-                    {purchases.filter((p) => {
-                      const d = new Date(p.createdAt || 0);
-                      return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
-                    }).length}
+                  <Text style={[styles.graphModalStatValue, styles.graphModalSpendValue]}>
+                    {formatCurrency(thisMonthSpend)}
                   </Text>
-                  <Text style={styles.graphModalStatLabel}>This Month</Text>
+                  <Text style={styles.graphModalStatLabel}>This Month Spend</Text>
                 </View>
                 <View style={styles.graphModalStatDivider} />
                 <View style={styles.graphModalStatItem}>
-                  <Text style={styles.graphModalStatValue}>
-                    {purchases.filter((p) => {
-                      const d = new Date(p.createdAt || 0);
-                      const today = new Date();
-                      return d.toDateString() === today.toDateString();
-                    }).length}
+                  <Text style={[styles.graphModalStatValue, styles.graphModalSpendValue]}>
+                    {formatCurrency(thisYearSpend)}
                   </Text>
-                  <Text style={styles.graphModalStatLabel}>Today</Text>
+                  <Text style={styles.graphModalStatLabel}>This Year Spend</Text>
                 </View>
               </View>
             </View>
@@ -1254,11 +1273,7 @@ export default function PurchaseHistory() {
                     <View>
                       <Text style={styles.modalInfoLabel}>Grand total</Text>
                       <Text style={[styles.modalInfoValue, { color: '#10B981', fontWeight: 'bold' }]}>
-                        {formatCurrency(
-                          selectedPurchase.totals?.grandTotal ??
-                            selectedPurchase.totals?.subTotal ??
-                            (selectedPurchase.items || []).reduce((s, it: any) => s + (Number(it.totalPrice) || 0), 0)
-                        )}
+                        {formatCurrency(getPurchaseTotalAmount(selectedPurchase))}
                       </Text>
                     </View>
                   </View>
@@ -2088,6 +2103,10 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#111827',
     letterSpacing: -0.5,
+  },
+  graphModalSpendValue: {
+    fontSize: 14,
+    letterSpacing: -0.2,
   },
   graphModalStatLabel: {
     fontSize: 11,

@@ -1,5 +1,13 @@
 import { Connection, Model, Schema, Types } from "mongoose";
-import { ITask, TASK_CATEGORIES, TASK_BADGES } from "@adipeli/shared-types/src/task";
+import {
+  ITask,
+  TASK_CATEGORIES,
+  TASK_BADGES,
+  TASK_PROGRESS_METRICS,
+  TASK_PROGRESS_WINDOWS,
+  TASK_REWARD_TYPES,
+  TASK_LEVELS,
+} from "@adipeli/shared-types/src/task";
 
 type _Task = ITask<Types.ObjectId>;
 
@@ -26,6 +34,19 @@ const TaskSchema = new Schema<_Task>(
       required: false,
     },
     receiptRequired: { type: Boolean, default: false },
+    rewardType: {
+      type: String,
+      enum: [...TASK_REWARD_TYPES],
+      default: "non_cashback",
+    },
+    rewardCashbackAmount: { type: Number, default: 0 },
+    automation: {
+      metric: { type: String, enum: [...TASK_PROGRESS_METRICS] },
+      target: { type: Number },
+      window: { type: String, enum: [...TASK_PROGRESS_WINDOWS] },
+      rewardTier: { type: String, enum: [...TASK_LEVELS] },
+      repeatable: { type: Boolean, default: false },
+    },
     createdBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
   },
   {

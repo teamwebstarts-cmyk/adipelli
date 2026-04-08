@@ -6,6 +6,7 @@ import {
   analyzeReceipt,
   fileBufferToDataUrl,
 } from "../../services/src/receiptAIService";
+import { evaluateCustomerTasks } from "../../services/src/taskProgressService";
 import {
   getOwnerAccessibleStores,
   getTodayInTimezone,
@@ -333,6 +334,9 @@ router.post("/scan", streakScanLimiter, upload.single("receipt"), async (req: Re
       imageUrl,
       userTimezone
     );
+    if (result?.success) {
+      await evaluateCustomerTasks(models, user._id.toString());
+    }
 
     const statusPayload = await buildStatusPayload(
       req,

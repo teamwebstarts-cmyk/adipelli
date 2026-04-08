@@ -77,6 +77,10 @@
       "types": "./dist/task.d.ts",
       "default": "./dist/task.js"
     },
+    "./src/taskProgress": {
+      "types": "./dist/taskProgress.d.ts",
+      "default": "./dist/taskProgress.js"
+    },
     "./src/deletedStore": {
       "types": "./dist/deletedStore.d.ts",
       "default": "./dist/deletedStore.js"

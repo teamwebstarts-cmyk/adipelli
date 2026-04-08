@@ -6,9 +6,17 @@ import type { ITask } from '@adipeli/shared-types/src/task';
 import {
   TASK_BADGES,
   TASK_CATEGORIES,
+  TASK_LEVELS,
+  TASK_PROGRESS_METRICS,
+  TASK_PROGRESS_WINDOWS,
+  TASK_REWARD_TYPES,
   normalizeTaskReward,
   type TaskCategory,
   type TaskBadge,
+  type TaskRewardType,
+  type TaskProgressMetric,
+  type TaskProgressWindow,
+  type TaskLevel,
 } from '@adipeli/shared-types/src/task';
 import { taskService } from '../../services/task';
 import { categoryService } from '../../services/category';
@@ -32,6 +40,14 @@ type TaskForm = {
   category: TaskCategory | '';
   badge: TaskBadge | '' | 'none';
   receiptRequired: boolean;
+  rewardType: TaskRewardType;
+  rewardCashbackAmount: string;
+  enableAutomation: boolean;
+  automationMetric: TaskProgressMetric;
+  automationTarget: string;
+  automationWindow: TaskProgressWindow;
+  automationRewardTier: TaskLevel;
+  automationRepeatable: boolean;
 };
 
 const CreateTask: React.FC = () => {
@@ -53,6 +69,14 @@ const CreateTask: React.FC = () => {
     category: '',
     badge: 'none',
     receiptRequired: false,
+    rewardType: 'non_cashback',
+    rewardCashbackAmount: '',
+    enableAutomation: false,
+    automationMetric: 'receipt_count',
+    automationTarget: '',
+    automationWindow: 'daily_utc',
+    automationRewardTier: 'bronze',
+    automationRepeatable: false,
   });
 
   useEffect(() => {
@@ -127,6 +151,18 @@ const CreateTask: React.FC = () => {
     if (!form.description.trim()) e.description = 'Description is required';
     if (!form.expiresAt) e.expiresAt = 'Expiry date is required';
     if (!form.category) e.category = 'Select a task type';
+    if (form.rewardType === 'cashback') {
+      const n = Number(form.rewardCashbackAmount);
+      if (!Number.isFinite(n) || n <= 0) {
+        e.rewardCashbackAmount = 'Cashback amount must be greater than 0';
+      }
+    }
+    if (form.enableAutomation) {
+      const t = Number(form.automationTarget);
+      if (!Number.isFinite(t) || t <= 0) {
+        e.automationTarget = 'Automation target must be greater than 0';
+      }
+    }
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -149,6 +185,20 @@ const CreateTask: React.FC = () => {
       category: form.category as TaskCategory,
       badge: form.badge === 'none' || !form.badge ? undefined : (form.badge as TaskBadge),
       receiptRequired: form.receiptRequired,
+      rewardType: form.rewardType,
+      rewardCashbackAmount:
+        form.rewardType === 'cashback'
+          ? Math.round(Number(form.rewardCashbackAmount || 0) * 100) / 100
+          : 0,
+      automation: form.enableAutomation
+        ? {
+            metric: form.automationMetric,
+            target: Number(form.automationTarget),
+            window: form.automationWindow,
+            rewardTier: form.automationRewardTier,
+            repeatable: form.automationRepeatable,
+          }
+        : undefined,
     };
 
     try {
@@ -203,6 +253,119 @@ const CreateTask: React.FC = () => {
                   </select>
                   {errors.category && <p className={styles.hint} style={{ color: '#b91c1c' }}>{errors.category}</p>}
                 </div>
+              </div>
+
+              <div className={styles.ruleBlock}>
+                <h4 className={styles.ruleHeading}>Reward payout</h4>
+                <div className={styles.row}>
+                  <div className={styles.col}>
+                    <label className={styles.fieldLabel}>Reward type</label>
+                    <select name="rewardType" value={form.rewardType} onChange={handleChange} className={styles.select}>
+                      {TASK_REWARD_TYPES.map((r) => (
+                        <option key={r} value={r}>
+                          {r === 'cashback' ? 'Cashback' : 'Non-cashback'}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className={styles.col}>
+                    <Input
+                      label="Cashback amount ($)"
+                      name="rewardCashbackAmount"
+                      value={form.rewardCashbackAmount}
+                      onChange={handleChange}
+                      placeholder="e.g. 3"
+                      fullWidth
+                      error={errors.rewardCashbackAmount}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className={styles.ruleBlock}>
+                <h4 className={styles.ruleHeading}>Automation rule (explicit tracking)</h4>
+                <label className={styles.checkRow}>
+                  <input
+                    type="checkbox"
+                    name="enableAutomation"
+                    checked={form.enableAutomation}
+                    onChange={handleChange}
+                  />
+                  <span>Enable automation for this task</span>
+                </label>
+                {form.enableAutomation ? (
+                  <>
+                    <div className={styles.row}>
+                      <div className={styles.col}>
+                        <label className={styles.fieldLabel}>Metric</label>
+                        <select
+                          name="automationMetric"
+                          value={form.automationMetric}
+                          onChange={handleChange}
+                          className={styles.select}
+                        >
+                          {TASK_PROGRESS_METRICS.map((m) => (
+                            <option key={m} value={m}>
+                              {m}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className={styles.col}>
+                        <Input
+                          label="Target"
+                          name="automationTarget"
+                          value={form.automationTarget}
+                          onChange={handleChange}
+                          placeholder="e.g. 10"
+                          fullWidth
+                          error={errors.automationTarget}
+                        />
+                      </div>
+                    </div>
+                    <div className={styles.row}>
+                      <div className={styles.col}>
+                        <label className={styles.fieldLabel}>Window</label>
+                        <select
+                          name="automationWindow"
+                          value={form.automationWindow}
+                          onChange={handleChange}
+                          className={styles.select}
+                        >
+                          {TASK_PROGRESS_WINDOWS.map((w) => (
+                            <option key={w} value={w}>
+                              {w}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className={styles.col}>
+                        <label className={styles.fieldLabel}>Reward tier</label>
+                        <select
+                          name="automationRewardTier"
+                          value={form.automationRewardTier}
+                          onChange={handleChange}
+                          className={styles.select}
+                        >
+                          {TASK_LEVELS.map((lv) => (
+                            <option key={lv} value={lv}>
+                              {lv}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                    <label className={styles.checkRow}>
+                      <input
+                        type="checkbox"
+                        name="automationRepeatable"
+                        checked={form.automationRepeatable}
+                        onChange={handleChange}
+                      />
+                      <span>Repeatable per window</span>
+                    </label>
+                  </>
+                ) : null}
               </div>
 
               <div className={styles.row}>

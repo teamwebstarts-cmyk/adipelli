@@ -39,6 +39,10 @@ export interface IPurchase<_Id = string> {
   warehouseId?: _Id;
   /** Supplier / warehouse name from a receipt (shown when set, even if warehouseId is not matched). */
   receiptWarehouseName?: string;
+  /** Hash signature used to prevent duplicate receipt scans for a customer. */
+  receiptFingerprint?: string;
+  /** Hash of original uploaded receipt image (exact-image duplicate prevention). */
+  receiptImageHash?: string;
   createdAt?: Date;
   items?: IPurchaseItem<_Id>[];
   totals?: {

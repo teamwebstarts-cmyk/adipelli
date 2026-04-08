@@ -87,3 +87,6 @@ const referralMountPath = "referral";
 const walletMountPath = "wallet";
 export const referralService = new ReferralService(referralMountPath);
 export const walletService = new WalletService(walletMountPath);
+export const storeProductConfigService = new StoreProductConfigService(storeProductConfigMountPath);
+export { taskCustomerService, purchaseRewardsService };
+export type { RewardsWallet } from "./task";

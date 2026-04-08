@@ -32,7 +32,8 @@ const Y_TICKS = 4;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 type Period = 'week' | 'month' | 'year';
-type ChartPoint = { date: string; label: string; count: number; startMs: number; endMs: number };
+type Metric = 'amount' | 'count';
+type ChartPoint = { date: string; label: string; count: number; amount: number; startMs: number; endMs: number };
 
 function toDateKey(d: Date): string {
   const y = d.getUTCFullYear();
@@ -76,6 +77,17 @@ function formatChartDate(date: Date) {
   return date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
+function getPurchaseAmount(purchase: IPurchase): number {
+  const lineSum = (purchase.items || []).reduce((sum, item: any) => sum + (Number(item?.totalPrice) || 0), 0);
+  const raw = purchase.totals?.grandTotal ?? purchase.totals?.subTotal ?? lineSum;
+  const amount = Number(raw);
+  return Number.isFinite(amount) && amount > 0 ? amount : 0;
+}
+
+function formatCurrency(amount: number): string {
+  return `$${amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
 export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purchases }) => {
   // Stable "now" — created once on mount so it doesn't break useMemo deps every render
   const nowRef = useRef(new Date());
@@ -100,6 +112,7 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
   };
 
   const [period, setPeriod] = useState<Period>('week');
+  const [metric, setMetric] = useState<Metric>('amount');
   const [chartStart, setChartStart] = useState<Date>(() => getDefaultRange('week')[0]);
   const [chartEnd, setChartEnd] = useState<Date>(() => getDefaultRange('week')[1]);
   const [datePickerVisible, setDatePickerVisible] = useState(false);
@@ -164,14 +177,16 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
       for (let i = 0; i < 7; i++) {
         const d = new Date(startDate.getTime() + i * DAY_MS);
         const key = toDateKey(d);
-        const count = purchases.filter((p) => {
+        const periodPurchases = purchases.filter((p) => {
           const created = new Date(p.createdAt || 0);
           return toDateKey(created) === key;
-        }).length;
+        });
+        const count = periodPurchases.length;
+        const amount = periodPurchases.reduce((sum, p) => sum + getPurchaseAmount(p), 0);
         const dayName = weekDayNames[d.getUTCDay()];
         const startMs = d.getTime();
         const endMs = d.getTime() + DAY_MS - 1;
-        points.push({ date: key, label: i === 0 ? `${dayName} ${d.getUTCDate()}` : dayName, count, startMs, endMs });
+        points.push({ date: key, label: i === 0 ? `${dayName} ${d.getUTCDate()}` : dayName, count, amount, startMs, endMs });
       }
       return points;
     }
@@ -185,12 +200,14 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
       while (cur.getTime() <= endMs) {
         const key = toDateKey(cur);
         const dayEnd = new Date(cur); dayEnd.setHours(23, 59, 59, 999);
-        const count = purchases.filter((p) => {
+        const periodPurchases = purchases.filter((p) => {
           const t = new Date(p.createdAt || 0).getTime();
           return t >= cur.getTime() && t <= dayEnd.getTime();
-        }).length;
+        });
+        const count = periodPurchases.length;
+        const amount = periodPurchases.reduce((sum, p) => sum + getPurchaseAmount(p), 0);
         const dayName = weekDayNames[cur.getDay()];
-        points.push({ date: key, label: `${dayName} ${cur.getDate()}`, count, startMs: cur.getTime(), endMs: dayEnd.getTime() });
+        points.push({ date: key, label: `${dayName} ${cur.getDate()}`, count, amount, startMs: cur.getTime(), endMs: dayEnd.getTime() });
         cur = new Date(cur.getTime() + DAY_MS);
         if (points.length > 62) break; // cap at 62 days
       }
@@ -210,20 +227,27 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
       const monthEnd = new Date(y, m + 1, 0, 23, 59, 59, 999);
       const rangeStart = Math.max(monthStart.getTime(), chartStart.getTime());
       const rangeEnd = Math.min(monthEnd.getTime(), chartEnd.getTime());
-      const count = purchases.filter((p) => {
+      const periodPurchases = purchases.filter((p) => {
         const t = new Date(p.createdAt || 0).getTime();
         return t >= rangeStart && t <= rangeEnd;
-      }).length;
+      });
+      const count = periodPurchases.length;
+      const amount = periodPurchases.reduce((sum, p) => sum + getPurchaseAmount(p), 0);
       const key = `${y}-${String(m + 1).padStart(2, '0')}`;
-      points.push({ date: key, label: MONTH_NAMES_SHORT[m], count, startMs: rangeStart, endMs: rangeEnd });
+      points.push({ date: key, label: MONTH_NAMES_SHORT[m], count, amount, startMs: rangeStart, endMs: rangeEnd });
       m++;
       if (m > 11) { m = 0; y++; }
     }
     return points;
   }, [purchases, period, chartStart, chartEnd]);
 
-  const maxCount = useMemo(() => Math.max(1, ...data.map((d) => d.count)), [data]);
-  const yTicks = useMemo(() => getNiceTicks(maxCount, Y_TICKS), [maxCount]);
+  const getMetricValue = useMemo(
+    () => (point: ChartPoint) => (metric === 'amount' ? point.amount : point.count),
+    [metric],
+  );
+
+  const maxMetric = useMemo(() => Math.max(1, ...data.map((d) => getMetricValue(d))), [data, getMetricValue]);
+  const yTicks = useMemo(() => getNiceTicks(maxMetric, Y_TICKS), [maxMetric]);
   const maxTick = yTicks[yTicks.length - 1];
 
   const minChartWidthForPoints =
@@ -231,12 +255,12 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
   const effectiveChartWidth = Math.max(chartWidth, minChartWidthForPoints);
   const plotW = effectiveChartWidth - PAD_LEFT - PAD_RIGHT;
 
-  const scaleY = (c: number) => PAD_TOP + PLOT_H - (c / maxTick) * PLOT_H;
+  const scaleY = (value: number) => PAD_TOP + PLOT_H - (value / maxTick) * PLOT_H;
   const scaleX = (i: number) => PAD_LEFT + (i / Math.max(1, data.length - 1)) * plotW;
 
   const points = useMemo(
-    () => data.map((d, i) => ({ x: scaleX(i), y: scaleY(d.count) })),
-    [data, maxTick, plotW],
+    () => data.map((d, i) => ({ x: scaleX(i), y: scaleY(getMetricValue(d)) })),
+    [data, maxTick, plotW, getMetricValue],
   );
 
   const linePath = useMemo(() => smoothCurvePath(points), [points]);
@@ -248,6 +272,8 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
   }, [linePath, points]);
 
   const totalInView = data.reduce((sum, d) => sum + d.count, 0);
+  const totalSpendInView = data.reduce((sum, d) => sum + d.amount, 0);
+  const totalOrdersInView = totalInView;
   const hasAnyData = totalInView > 0;
 
   const periodUnit = period === 'week' ? 'days' : period === 'month' ? 'days' : 'months';
@@ -264,6 +290,24 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
           >
             <Text style={[styles.tabText, period === p && styles.tabTextActive]}>
               {p === 'week' ? 'Past 7 days' : p.charAt(0).toUpperCase() + p.slice(1)}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {/* Metric Toggle */}
+      <View style={styles.tabs}>
+        {([
+          { key: 'amount', label: 'Expenditure' },
+          { key: 'count', label: 'Orders' },
+        ] as const).map((m) => (
+          <TouchableOpacity
+            key={m.key}
+            style={[styles.tab, metric === m.key && styles.tabActive]}
+            onPress={() => setMetric(m.key)}
+          >
+            <Text style={[styles.tabText, metric === m.key && styles.tabTextActive]}>
+              {m.label}
             </Text>
           </TouchableOpacity>
         ))}
@@ -352,9 +396,21 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
           {/* Summary chip */}
           <View style={styles.summaryRow}>
             <View style={styles.summaryChip}>
-              <Text style={styles.summaryCount}>{totalInView}</Text>
+              <Text style={styles.summaryCount}>
+                {metric === 'amount' ? formatCurrency(totalSpendInView) : totalOrdersInView}
+              </Text>
               <Text style={styles.summaryLabel}>
-                {totalInView === 1 ? 'purchase' : 'purchases'} · {data.length} {periodUnit}
+                {metric === 'amount'
+                  ? `Spent · ${data.length} ${periodUnit}`
+                  : `${totalOrdersInView === 1 ? 'purchase' : 'purchases'} · ${data.length} ${periodUnit}`}
+              </Text>
+            </View>
+            <View style={styles.summaryChip}>
+              <Text style={styles.summaryCount}>
+                {metric === 'amount' ? totalOrdersInView : formatCurrency(totalSpendInView)}
+              </Text>
+              <Text style={styles.summaryLabel}>
+                {metric === 'amount' ? 'Total orders' : 'Total expenditure'}
               </Text>
             </View>
           </View>
@@ -389,6 +445,11 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
                     <Text style={styles.statsCardDate}>{pt.label}</Text>
                     <Text style={styles.statsCardCount}>
                       {pt.count} {pt.count === 1 ? 'purchase' : 'purchases'}
+                    </Text>
+                    <Text style={styles.statsCardSpend}>
+                      {metric === 'amount'
+                        ? `${formatCurrency(pt.amount)} spent`
+                        : `${pt.count} ${pt.count === 1 ? 'order' : 'orders'}`}
                     </Text>
                   </View>
                   <TouchableOpacity onPress={() => setSelectedPointIdx(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
@@ -454,7 +515,9 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
                       textAnchor="end"
                       fontWeight="500"
                     >
-                      {tick}
+                      {metric === 'amount'
+                        ? (tick >= 1000 ? `$${Math.round(tick / 1000)}k` : `$${Math.round(tick)}`)
+                        : `${Math.round(tick)}`}
                     </SvgText>
                   </G>
                 );
@@ -654,6 +717,12 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     marginTop: 2,
   },
+  statsCardSpend: {
+    fontSize: 13,
+    color: '#166534',
+    fontWeight: '700',
+    marginTop: 4,
+  },
   statsItemsList: {
     backgroundColor: '#FFFFFF',
     borderRadius: 10,
@@ -707,6 +776,9 @@ const styles = StyleSheet.create({
   // Summary
   summaryRow: {
     marginBottom: 12,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
   },
   summaryChip: {
     flexDirection: 'row',

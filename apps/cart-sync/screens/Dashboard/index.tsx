@@ -1424,31 +1424,27 @@ export default function SellerDashboard() {
   }, [navigation]);
   
   const marginSummary = marginQuery.data;
+  const totalInventoryValue =
+    marginQuery.isError
+      ? '—'
+      : marginQuery.isLoading && !marginSummary
+        ? '…'
+        : formatUsd(marginSummary?.totalInventoryValue ?? 0);
   const marginCardValue =
     marginQuery.isError
       ? '—'
       : marginQuery.isLoading && !marginSummary
         ? '…'
         : `${Math.round(marginSummary?.averageMarginPercent ?? 0)}%`;
-  // Dynamic inventory stats from real data — first 3 from local inventory; margin from API summary
+
+  // Home cards: keep only Out of Stock + Low Stock
   const inventoryStats = [
-    {
-      label: 'Total Products',
-      value: stats.totalProducts.toString(),
-      icon: 'package',
-      color: '#15803d',
-      lightBg: '#dcfce7',
-      badgeColor: '#DCFCE7',
-      badgeTextColor: '#16A34A',
-    },
     {
       label: 'Out of Stock',
       value: stats.outOfStock.toString(),
       icon: 'alert-triangle',
       color: stats.outOfStock > 0 ? '#EF4444' : '#10B981',
       lightBg: stats.outOfStock > 0 ? '#FEE2E2' : '#D1FAE5',
-      badgeColor: '#DCFCE7',
-      badgeTextColor: '#16A34A',
     },
     {
       label: 'Low Stock',
@@ -1456,17 +1452,6 @@ export default function SellerDashboard() {
       icon: 'trending-down',
       color: stats.lowStock > 0 ? '#F59E0B' : '#10B981',
       lightBg: stats.lowStock > 0 ? '#FEF3C7' : '#D1FAE5',
-      badgeColor: '#DCFCE7',
-      badgeTextColor: '#16A34A',
-    },
-    {
-      label: 'Margin',
-      value: marginCardValue,
-      icon: 'pie-chart',
-      color: marginQuery.isError ? '#9CA3AF' : '#15803d',
-      lightBg: marginQuery.isError ? '#F3F4F6' : '#dcfce7',
-      badgeColor: '#DCFCE7',
-      badgeTextColor: '#16A34A',
     },
   ];
 
@@ -1974,19 +1959,40 @@ export default function SellerDashboard() {
         >
           {/* Inventory Overview - Enhanced Stats Grid */}
         <View style={styles.ultraCompactStatsSection}>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => {
+              setMarginModalVisible(true);
+              marginQuery.refetch().catch(() => {});
+            }}
+            style={styles.inventoryValueHeroCard}
+            accessibilityRole="button"
+            accessibilityLabel={`Total inventory value ${totalInventoryValue}. Double tap for margin and inventory details.`}
+          >
+            <LinearGradient
+              colors={['#15803d', '#166534']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.inventoryValueHeroGradient}
+            >
+              <View style={styles.inventoryValueHeroRow}>
+                <View style={styles.inventoryValueHeroIconWrap}>
+                  <DollarSign size={20} color="#166534" strokeWidth={2.2} />
+                </View>
+                <View style={styles.inventoryValueHeroTextCol}>
+                  <Text style={styles.inventoryValueHeroLabel}>Total Inventory Value</Text>
+                  <Text style={styles.inventoryValueHeroValue}>{totalInventoryValue}</Text>
+                  <Text style={styles.inventoryValueHeroSub}>Avg margin {marginCardValue} • Tap for full margin details</Text>
+                </View>
+                <ChevronRight color="#FFFFFF" size={20} strokeWidth={2.4} />
+              </View>
+            </LinearGradient>
+          </TouchableOpacity>
+
           <View style={styles.ultraCompactGrid}>
             {isInitialDashboardLoading ? (
-              [1, 2, 3, 4].map((i) => (
-                <View
-                  key={i}
-                  style={[
-                    styles.ultraCompactStatCard,
-                    i % 2 === 0 && styles.ultraCompactStatCardLeft,
-                    i % 2 === 1 && styles.ultraCompactStatCardRight,
-                    i <= 2 && styles.ultraCompactStatCardTop,
-                    i > 2 && styles.ultraCompactStatCardBottom,
-                  ]}
-                >
+              [1, 2].map((i) => (
+                <View key={i} style={styles.ultraCompactStatCard}>
                   <View style={styles.ultraCompactStatContent}>
                     <View style={[styles.ultraCompactIconWrapper, { backgroundColor: '#f0fdf4' }]}>
                       <Skeleton width={40} height={40} borderRadius={12} />
@@ -2001,15 +2007,10 @@ export default function SellerDashboard() {
             ) : (
               inventoryStats.map((stat, index) => {
                 const handleCardPress = () => {
-                  if (index === 3) {
-                    setMarginModalVisible(true);
-                    marginQuery.refetch().catch(() => {});
-                    return;
-                  }
-                  const statusFilter = index === 1 ? 'Out of Stock' : index === 2 ? 'Low Stock' : undefined;
+                  const statusFilter = index === 0 ? 'Out of Stock' : 'Low Stock';
                   (navigation as any).navigate('AppTabs', {
                     screen: 'inventory',
-                    params: statusFilter ? { statusFilter } : undefined,
+                    params: { statusFilter },
                   });
                 };
 
@@ -2018,24 +2019,12 @@ export default function SellerDashboard() {
                     key={index}
                     activeOpacity={0.7}
                     onPress={handleCardPress}
-                    style={[
-                      styles.ultraCompactStatCard,
-                      index % 2 === 0 && styles.ultraCompactStatCardLeft,
-                      index % 2 === 1 && styles.ultraCompactStatCardRight,
-                      index < 2 && styles.ultraCompactStatCardTop,
-                      index >= 2 && styles.ultraCompactStatCardBottom,
-                    ]}
+                    style={styles.ultraCompactStatCard}
                     accessibilityRole="button"
-                    accessibilityLabel={
-                      index === 3
-                        ? `Margin ${stat.value}. Double tap for profit and inventory details.`
-                        : `${stat.label} ${stat.value}`
-                    }
+                    accessibilityLabel={`${stat.label} ${stat.value}`}
                   >
                     <View style={styles.ultraCompactStatContent}>
-                      <View style={[styles.ultraCompactIconWrapper, { 
-                        backgroundColor: stat.lightBg,
-                      }]}>
+                      <View style={[styles.ultraCompactIconWrapper, { backgroundColor: stat.lightBg }]}>
                         <Feather name={stat.icon as any} size={isSmallScreen ? 18 : 20} color={stat.color} strokeWidth={2.5} />
                       </View>
                       <View style={styles.ultraCompactStatInfo}>
@@ -2044,11 +2033,6 @@ export default function SellerDashboard() {
                           {stat.label}
                         </Text>
                       </View>
-                      {index === 3 ? (
-                        <View style={styles.ultraCompactMarginChevronWrap} pointerEvents="none">
-                          <ChevronRight color="#166534" size={18} strokeWidth={2.4} />
-                        </View>
-                      ) : null}
                     </View>
                   </TouchableOpacity>
                 );
@@ -2349,11 +2333,6 @@ export default function SellerDashboard() {
                     </View>
                   </View>
                   {[
-                    {
-                      label: 'Total inventory value',
-                      value: formatUsd(marginSummary.totalInventoryValue),
-                      hint: 'Retail value of stock on hand',
-                    },
                     {
                       label: 'Total value (cost price)',
                       value: formatUsd(marginSummary.totalValueCostPrice),

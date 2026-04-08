@@ -153,6 +153,23 @@
     font-size: 13px;
 }
 
+.ruleBlock {
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    padding: 14px;
+    background: #fafafa;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.ruleHeading {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: #111827;
+}
+
 @media (max-width: 768px) {
     .wrapper {
         padding: 8px;

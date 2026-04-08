@@ -1446,6 +1446,36 @@ export const styles = StyleSheet.create({
     color: '#4B5563',
     lineHeight: 19,
   },
+  taskProgressBlock: {
+    marginTop: 10,
+  },
+  taskProgressHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  taskProgressLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#334155',
+  },
+  taskProgressValue: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#166534',
+  },
+  taskProgressTrack: {
+    height: 8,
+    borderRadius: 999,
+    backgroundColor: '#E2E8F0',
+    overflow: 'hidden',
+  },
+  taskProgressFill: {
+    height: '100%',
+    borderRadius: 999,
+    backgroundColor: '#16A34A',
+  },
   navToDigitalBtn: {
     marginBottom: 10,
     flexDirection: 'row',

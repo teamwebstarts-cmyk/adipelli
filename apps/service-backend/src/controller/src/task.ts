@@ -8,6 +8,10 @@ import {
   normalizeTaskReward,
   TaskCategory,
   TaskBadge,
+  TASK_PROGRESS_METRICS,
+  TASK_PROGRESS_WINDOWS,
+  TASK_REWARD_TYPES,
+  TASK_LEVELS,
 } from "@adipeli/shared-types/src/task";
 import { UserRole } from "@adipeli/shared-types/src/user";
 import { bucket, bucketName } from "../../config/storage";
@@ -18,6 +22,7 @@ import {
   UNLOCK_SILVER_MONTH_USD,
   utcMonthKey,
 } from "../../utils/src/customerRewardsTier";
+import { evaluateCustomerTasks } from "../../services/src/taskProgressService";
 
 const router = express.Router();
 
@@ -77,6 +82,9 @@ const add = async (req: Request) => {
     category,
     badge,
     receiptRequired,
+    rewardType,
+    rewardCashbackAmount,
+    automation,
   } = req.body;
 
   if (!heading || typeof heading !== "string" || !heading.trim()) {
@@ -115,6 +123,25 @@ const add = async (req: Request) => {
     category: category as TaskCategory,
     badge: badge && TASK_BADGES.includes(badge as TaskBadge) ? (badge as TaskBadge) : undefined,
     receiptRequired: Boolean(receiptRequired),
+    rewardType:
+      rewardType && TASK_REWARD_TYPES.includes(rewardType) ? rewardType : Number(rewardCashbackAmount) > 0 ? "cashback" : "non_cashback",
+    rewardCashbackAmount: Number(rewardCashbackAmount) > 0 ? Number(rewardCashbackAmount) : 0,
+    automation:
+      automation &&
+      TASK_PROGRESS_METRICS.includes(automation.metric) &&
+      TASK_PROGRESS_WINDOWS.includes(automation.window) &&
+      Number(automation.target) > 0
+        ? {
+            metric: automation.metric,
+            target: Number(automation.target),
+            window: automation.window,
+            rewardTier:
+              automation.rewardTier && TASK_LEVELS.includes(automation.rewardTier)
+                ? automation.rewardTier
+                : undefined,
+            repeatable: Boolean(automation.repeatable),
+          }
+        : undefined,
     createdBy: user._id,
   };
 
@@ -205,6 +232,32 @@ const update = async (req: Request) => {
       body.badge && TASK_BADGES.includes(body.badge as TaskBadge) ? body.badge : undefined;
   }
   if (body.receiptRequired !== undefined) patch.receiptRequired = Boolean(body.receiptRequired);
+  if (body.rewardType !== undefined && TASK_REWARD_TYPES.includes(body.rewardType)) {
+    patch.rewardType = body.rewardType;
+  }
+  if (body.rewardCashbackAmount !== undefined) {
+    const n = Number(body.rewardCashbackAmount);
+    patch.rewardCashbackAmount = Number.isFinite(n) && n > 0 ? n : 0;
+  }
+  if (body.automation !== undefined) {
+    const a = body.automation;
+    if (
+      a &&
+      TASK_PROGRESS_METRICS.includes(a.metric) &&
+      TASK_PROGRESS_WINDOWS.includes(a.window) &&
+      Number(a.target) > 0
+    ) {
+      patch.automation = {
+        metric: a.metric,
+        target: Number(a.target),
+        window: a.window,
+        rewardTier: a.rewardTier && TASK_LEVELS.includes(a.rewardTier) ? a.rewardTier : undefined,
+        repeatable: Boolean(a.repeatable),
+      };
+    } else {
+      patch.automation = undefined;
+    }
+  }
   Object.assign(existing, patch);
   if (body.badge !== undefined && !patch.badge) {
     existing.set("badge", undefined);
@@ -258,9 +311,14 @@ const listCustomerAvailable = async (req: Request) => {
   }).sort({ expiresAt: 1 });
 
   const signed = await Promise.all(list.map((t: any) => signTask(t)));
+  const progressRows = await evaluateCustomerTasks((req as any).models, String(user._id));
+  const progressMap = new Map(progressRows.map((p) => [String(p.taskId), p.progress]));
   return signed.map((t: any) => {
     const { createdBy, ...pub } = t;
-    return pub;
+    return {
+      ...pub,
+      progress: progressMap.get(String(pub._id)) || null,
+    };
   });
 };
 

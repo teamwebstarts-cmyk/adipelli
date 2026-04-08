@@ -31,13 +31,14 @@ import {
   CheckCircle2,
 } from 'lucide-react-native';
 import { UserRole } from '@adipeli/shared-types/src/user';
-import type { ITask, TaskLevel } from '@adipeli/shared-types/src/task';
+import type { TaskLevel } from '@adipeli/shared-types/src/task';
 import { TASK_LEVELS, normalizeTaskReward } from '@adipeli/shared-types/src/task';
 import { styles } from './styles';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Header } from '../../components/Header';
 import { ReceiptScanModal } from './ReceiptScanModal';
 import { session, taskCustomerService, type RewardsWallet } from '../../services';
+import type { TaskWithProgress } from '../../services/task';
 
 const tierLabels: Record<TaskLevel, string> = {
   bronze: 'Bronze',
@@ -161,7 +162,7 @@ const RewardsScreen = () => {
   const navigation = useNavigation();
   const [tier, setTier] = useState<TaskLevel>('bronze');
   const [wallet, setWallet] = useState<RewardsWallet | null>(null);
-  const [tasks, setTasks] = useState<ITask[]>([]);
+  const [tasks, setTasks] = useState<TaskWithProgress[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
@@ -450,6 +451,25 @@ const RewardsScreen = () => {
                       <Text style={styles.taskDescription} numberOfLines={4}>
                         {task.description}
                       </Text>
+                      {task.progress && task.progress.progressTarget > 0 ? (
+                        <View style={styles.taskProgressBlock}>
+                          <View style={styles.taskProgressHead}>
+                            <Text style={styles.taskProgressLabel}>Progress</Text>
+                            <Text style={styles.taskProgressValue}>
+                              {Math.min(task.progress.progressValue, task.progress.progressTarget)}/
+                              {task.progress.progressTarget}
+                            </Text>
+                          </View>
+                          <View style={styles.taskProgressTrack}>
+                            <View
+                              style={[
+                                styles.taskProgressFill,
+                                { width: `${Math.min(100, Math.max(0, task.progress.progressPercent || 0))}%` },
+                              ]}
+                            />
+                          </View>
+                        </View>
+                      ) : null}
                     </View>
                   </View>
                 ))}

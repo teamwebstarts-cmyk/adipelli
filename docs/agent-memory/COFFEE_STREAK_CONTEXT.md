@@ -2,7 +2,23 @@
 
 **Scope:** FIND (customer) + cart-sync (store owner) + service-backend. **v2 product spec:** `docs/COFFEE_STREAK_IMPLEMENTATION_PLAN_V2.md` (owner toggles in cart-sync; no admin streak UI).
 
-**Last updated:** 2026-04-01
+**Last updated:** 2026-04-09
+
+---
+
+## Find: Smart nearby in-app notifications (Coffee Streak–linked)
+
+**Goal:** In-app row titled **“Smart Notifications”** when the customer is near verified stores; body lists nearby names and calls out **Coffee Streak** where `isStreakPartner` is true. **Not** background geofence or OS push (v1).
+
+| Piece | Location |
+|-------|----------|
+| Geo query | `apps/service-backend/src/controller/src/storeGeoQueries.ts` — same as `getNearestStores` before distance matrix |
+| API | `POST /notifications/smart-nearby` in `apps/service-backend/src/controller/src/notification.ts` — auth; `userId` from session only |
+| Find sync | `apps/find/services/notification.ts` — `syncSmartNearby`; throttle 4h + geo bucket |
+| Trigger | `apps/find/screens/Dashboard/index.tsx` — after successful nearby load |
+| UI | `apps/find/screens/Notifications/index.tsx` — `data.type === smart_nearby` styling |
+
+**`data` keys (inapp):** `type=smart_nearby`, `dateKey` (YYYY-MM-DD, user timezone if passed), `geoBucket`, `storeIds` (comma-separated).
 
 ---
 
@@ -18,6 +34,8 @@ Customer opens a store in FIND → Coffee Streak screen for that `storeId` → s
 
 | File | Purpose |
 |------|---------|
+| `apps/service-backend/src/controller/src/storeGeoQueries.ts` | Shared nearest verified-store query (Google + `$geoNear`); used by `getNearestStores` and smart-nearby notifications |
+| `apps/service-backend/src/controller/src/notification.ts` | `POST /notifications/smart-nearby` (Finder smart nearby); plus standard notification CRUD |
 | `apps/service-backend/src/controller/src/streak.ts` | Express routes: status, scan, history, partner stores, owner dashboard/toggle/confirm; wires `analyzeReceipt`, `processReceiptScan`, rate limits |
 | `apps/service-backend/src/services/src/streakService.ts` | Core validation, streak increment, reward confirm, store-off handling, notifications |
 | `apps/service-backend/src/services/src/receiptAIService.ts` | AI extraction, date normalization, confidence; **include “today” in prompts for ambiguous dates** |
@@ -31,6 +49,9 @@ Customer opens a store in FIND → Coffee Streak screen for that `storeId` → s
 
 | File | Purpose |
 |------|---------|
+| `apps/find/screens/Dashboard/index.tsx` | Nearby stations; triggers `syncSmartNearby` after successful nearby fetch (logged-in) |
+| `apps/find/screens/Notifications/index.tsx` | In-app list; distinct style for `smart_nearby` |
+| `apps/find/services/notification.ts` | `syncSmartNearby` and notification API client |
 | `apps/find/screens/CoffeeStreak/index.tsx` | Per-store streak UI |
 | `apps/find/screens/CoffeeStreak/ScanReceipt.tsx` | Camera / upload / submit scan |
 | `apps/find/services/streak.ts` | Typed API client for streak endpoints |

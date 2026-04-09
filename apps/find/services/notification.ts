@@ -1,6 +1,11 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { apiWithAuth } from './utils';
 import { memoizeFind, memoizeGet } from './cache';
 import {INotification} from "@adipeli/shared-types/src/notification"
+
+const SMART_NEARBY_LAST_MS_KEY = "smart_nearby_last_sync_ms";
+const SMART_NEARBY_LAST_BUCKET_KEY = "smart_nearby_last_geo_bucket";
+const SMART_NEARBY_MIN_INTERVAL_MS = 4 * 60 * 60 * 1000;
 
 export class Notification {
   private readonly mfind!: ReturnType<typeof memoizeFind<INotification[]>>;
@@ -57,6 +62,62 @@ export class Notification {
     const body: any = { userId };
     if (channel) body.channel = channel;
     return await apiWithAuth.put(`${this.mountPath}/mark-all-read`, body) as { modifiedCount: number };
+  }
+
+  /**
+   * Finder-only: sync in-app smart nearby notification (throttled per geo bucket + 4h window).
+   */
+  async syncSmartNearby(params: {
+    lat: number;
+    lng: number;
+    radius?: number;
+    limit?: number;
+    timezone?: string;
+  }): Promise<{ created?: boolean; skipped?: boolean; reason?: string }> {
+    const { lat, lng, radius, limit, timezone } = params;
+    const bucket = `${lat.toFixed(2)}_${lng.toFixed(2)}`;
+    const now = Date.now();
+    try {
+      const [lastMsRaw, lastBucket] = await AsyncStorage.multiGet([
+        SMART_NEARBY_LAST_MS_KEY,
+        SMART_NEARBY_LAST_BUCKET_KEY,
+      ]);
+      const lastMs = lastMsRaw[1] ? Number(lastMsRaw[1]) : 0;
+      if (
+        lastBucket[1] === bucket &&
+        Number.isFinite(lastMs) &&
+        now - lastMs < SMART_NEARBY_MIN_INTERVAL_MS
+      ) {
+        return { skipped: true };
+      }
+    } catch {
+      // proceed if storage fails
+    }
+
+    const body: Record<string, unknown> = { lat, lng };
+    if (radius != null) body.radius = radius;
+    if (limit != null) body.limit = limit;
+    if (timezone) body.timezone = timezone;
+
+    const res = (await apiWithAuth.post(
+      `${this.mountPath}/smart-nearby`,
+      body
+    )) as { created?: boolean; reason?: string };
+
+    try {
+      await AsyncStorage.multiSet([
+        [SMART_NEARBY_LAST_MS_KEY, String(now)],
+        [SMART_NEARBY_LAST_BUCKET_KEY, bucket],
+      ]);
+    } catch {
+      // ignore
+    }
+
+    if (res?.created) {
+      this.clearCache();
+    }
+
+    return res ?? {};
   }
 
   private clearCache() {

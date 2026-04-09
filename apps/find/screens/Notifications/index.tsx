@@ -37,6 +37,7 @@ const ICON_MAP: Record<string, any> = {
   package: Package,
   trending: TrendingUp,
   bell: Bell,
+  sparkles: Sparkles,
   shopping: ShoppingCart,
   info: Info,
 };
@@ -65,9 +66,22 @@ function formatTimeAgo(date: Date | string | undefined): string {
   return `${Math.floor(diffInSeconds / 604800)} wk ago`;
 }
 
-function getNotificationStyle(_notification: INotification): { icon: string; color: string; bgColor: string } {
+function notificationDataType(n: INotification): string | undefined {
+  const d = n.data as unknown;
+  if (d == null) return undefined;
+  if (d instanceof Map) return d.get("type");
+  if (typeof d === "object" && d !== null && "type" in d) {
+    return String((d as { type?: string }).type);
+  }
+  return undefined;
+}
+
+function getNotificationStyle(notification: INotification): { icon: string; color: string; bgColor: string } {
+  if (notificationDataType(notification) === "smart_nearby") {
+    return { icon: "sparkles", color: "#be185d", bgColor: "#fce7f3" };
+  }
   // Coupon / rewards-specific icons (coupon_revealed, coupon_redeemed, new_coupon) disabled during Find Rewards rework
-  return { icon: 'bell', color: '#166534', bgColor: '#dcfce7' };
+  return { icon: "bell", color: "#166534", bgColor: "#dcfce7" };
 }
 
 const NotificationsScreen = () => {

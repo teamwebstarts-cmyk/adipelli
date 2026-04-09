@@ -6,6 +6,21 @@
 
 ## Entries
 
+### 2026-04-09 — Find: Smart nearby in-app notifications (Coffee Streak signal)
+
+- **Scope:** Finder-only in-app “Smart Notifications” when the user has location and nearby stores are resolved; no OS push (v1). Reuses the same geo query as Dashboard nearby stores.
+- **Backend:**
+  - `apps/service-backend/src/controller/src/storeGeoQueries.ts` — shared `findNearestVerifiedStoreDocs` (Google Places + Mongo `$geoNear` fallback), `extractStoreCoords`, `matchGooglePlacesToMongoStores`.
+  - `apps/service-backend/src/controller/src/store.ts` — `getNearestStores` calls the shared helper (no duplicate geo logic).
+  - `apps/service-backend/src/controller/src/notification.ts` — **`POST /notifications/smart-nearby`**: auth required; **`userId` always from `req.user._id`** (body `userId` ignored for this route). Body: `lat`, `lng`, optional `radius` (default 100000), `limit` (default 20), optional `timezone` for `dateKey` via `getTodayInTimezone`. Deletes same-day `smart_nearby` in-app rows (`data.type` + `data.dateKey`), inserts one `channel: inapp` with title **Smart Notifications**, body from nearby store names + Coffee Streak copy, `data`: `type`, `dateKey`, `geoBucket`, `storeIds`. Returns `{ created: false, reason: "no_nearby_stores" }` or `{ created: true, notification }`.
+- **Find app:**
+  - `apps/find/services/notification.ts` — `syncSmartNearby()` → above endpoint; AsyncStorage throttle **4h** + **2-decimal** geo bucket; clears notification cache when `created`.
+  - `apps/find/screens/Dashboard/index.tsx` — after successful `getNearestStores` + `setStations`, calls `syncSmartNearby` (logged-in); emits **`notification_updated`** when `created` is true.
+  - `apps/find/screens/Notifications/index.tsx` — `data.type === smart_nearby` → Sparkles + rose/pink styling; supports Map or plain `data` from JSON.
+- **Reward signal (v1):** `isStreakPartner === true` only (honest copy; no generic “deals” until a store-scoped offers API exists).
+- **Debugging / future bugs:** If dedupe misbehaves, verify Mongo queries on `data.type` / `data.dateKey` (Mongoose `Map`). If client never retries: throttle still updates after `created: false` (no nearby stores) for 4h in same bucket.
+- **Verification:** Manual QA checklist in plan; `service-backend` `tsc --noEmit` passes.
+
 ### 2026-04-02 — Referral Program v2: Two-Step Claim Implementation
 
 - **Scope:** Major update to referral system — remove share URLs (code-only), implement one-time claim per user, 2-step claim process (signup + scan receipt), and visual step tracking.

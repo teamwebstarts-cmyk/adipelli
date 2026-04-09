@@ -2,7 +2,7 @@
 
 **Purpose:** Single entry point for humans and AI agents. Read this first, then follow links by role. This folder lives in git so every agent and clone gets the same context without re-scanning the whole repo.
 
-**Last updated:** 2026-04-02
+**Last updated:** 2026-04-09
 
 ---
 
@@ -12,6 +12,7 @@
 |---------|--------|-----------|-------|
 | **Referral Program v2** | ✅ Complete | `referralService.ts`, `Referral/index.tsx`, `SignIn/index.tsx` | 2-step claim: signup + scan receipt |
 | Coffee Streak | Active | `streakService.ts`, `CoffeeStreak/index.tsx` | Barcode reward redemption implemented |
+| **Find: Smart nearby (in-app)** | ✅ Shipped | `notification.ts` (API + Find service), `storeGeoQueries.ts`, `Dashboard/index.tsx`, `Notifications/index.tsx` | `POST /notifications/smart-nearby`; Coffee Streak signal = `isStreakPartner`; throttle + same-day dedupe; see TASK_LOG |
 
 ---
 
@@ -44,6 +45,7 @@
 ## What to update (maintenance)
 
 - **After a meaningful Coffee Streak change:** Add a short entry to [TASK_LOG.md](./TASK_LOG.md); if behavior or file map changed, adjust [COFFEE_STREAK_CONTEXT.md](./COFFEE_STREAK_CONTEXT.md).
+- **After Find notification / smart-nearby changes:** Update [TASK_LOG.md](./TASK_LOG.md) and the “Smart nearby (in-app)” section in [COFFEE_STREAK_CONTEXT.md](./COFFEE_STREAK_CONTEXT.md) (or linked file map).
 - **After a process change** (e.g. new branch naming): Edit [PROCESS_AND_CONTEXT.md](./PROCESS_AND_CONTEXT.md).
 - **Do not** duplicate full specs here; link to `docs/COFFEE_STREAK_IMPLEMENTATION_PLAN_V2.md` for historical product decisions.
 

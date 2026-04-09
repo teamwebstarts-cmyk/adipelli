@@ -6,6 +6,7 @@ import { UserRole, AuthType } from "@adipeli/shared-types/src/user";
 import Crypt from "../../utils/src/crypt";
 const crypt = new Crypt();
 import { googleMapsService, formatDistanceMiles, LatLng } from "./googleMaps";
+import { extractStoreCoords as extractCoords, findNearestVerifiedStoreDocs } from "./storeGeoQueries";
 import { bucket, bucketName } from "../../config/storage";
 import { sendStoreApprovedNotification, getStoreNotificationRecipients } from "./helper/pushNotification";
 import { generateUserCode } from "./helper/userCode";
@@ -54,20 +55,6 @@ const signDocumentUrl = async (url: string | undefined): Promise<string | undefi
     console.error("Error signing URL:", error);
     return url; // Fallback to original
   }
-};
-
-const extractCoords = (store: any): LatLng | null => {
-  if (!store) return null;
-  if (store.location?.geo?.coordinates?.length >= 2) {
-    return { lat: Number(store.location.geo.coordinates[1]), lng: Number(store.location.geo.coordinates[0]) };
-  }
-  if (store.location?.coordinates?.length >= 2) {
-    return { lat: Number(store.location.coordinates[1]), lng: Number(store.location.coordinates[0]) };
-  }
-  if (store.lat != null && store.lng != null) {
-    return { lat: Number(store.lat), lng: Number(store.lng) };
-  }
-  return null;
 };
 
 // Fallback calculation in case Google Matrix fails/limits reached
@@ -177,31 +164,6 @@ const computeEffectiveGasStationPrices = async (
     dieselCash: computeEffectiveOne(reports, userId, store?.gasStationPriceDieselCash, (r) => r.dieselCash),
     dieselCredit: computeEffectiveOne(reports, userId, store?.gasStationPriceDieselCredit, (r) => r.dieselCredit),
   };
-};
-
-// Relaxed Matcher (Consistent with Search Controller)
-const matchGooglePlacesToMongoStores = (googlePlaces: any[], mongoStores: any[]) => {
-  const matchedStoreIds: string[] = [];
-  const placeMap = new Map<string, any>();
-  const DISTANCE_THRESHOLD = 0.05; // ~5.5 km buffer
-
-  for (const ms of mongoStores) {
-    const coords = extractCoords(ms);
-    if (!coords) continue;
-
-    const bestMatch = googlePlaces.find(gp => {
-      const latDiff = Math.abs(coords.lat - gp.lat);
-      const lngDiff = Math.abs(coords.lng - gp.lng);
-      return latDiff < DISTANCE_THRESHOLD && lngDiff < DISTANCE_THRESHOLD;
-    });
-
-    if (bestMatch) {
-      const idStr = ms._id.toString();
-      matchedStoreIds.push(idStr);
-      placeMap.set(idStr, bestMatch);
-    }
-  }
-  return { matchedStoreIds, placeMap };
 };
 
 // --- CRUD HANDLERS ---
@@ -668,50 +630,7 @@ export const getNearestStores = async (req: Request) => {
     throw new Exception("Latitude and longitude required", Exception.Type.InvalidParam);
   }
 
-  const googlePlaces = await googleMapsService.getNearbyPlaces(lat, lng, Number(radius));
-
-  let verifiedStores: any[] = [];
-
-  // Try Google Places + MongoDB matching first (works well for India where Google has good coverage)
-  if (googlePlaces.length > 0) {
-    const bboxBuffer = 0.5; // ~55km
-    const candidateStores = await Store.find({
-      "location.geo.coordinates.1": { $gte: lat - bboxBuffer, $lte: lat + bboxBuffer },
-      "location.geo.coordinates.0": { $gte: lng - bboxBuffer, $lte: lng + bboxBuffer },
-      status: StoreStatus.ACTIVE,
-      verified: true
-    }).lean();
-
-    if (candidateStores.length > 0) {
-      const { matchedStoreIds } = matchGooglePlacesToMongoStores(googlePlaces, candidateStores);
-
-      if (matchedStoreIds.length > 0) {
-        verifiedStores = candidateStores
-          .filter((s: any) => matchedStoreIds.includes(s._id.toString()))
-          .slice(0, Number(limit));
-      }
-    }
-  }
-
-  // FALLBACK: When Google Places returns nothing or no matches (e.g. USA locations),
-  // query MongoDB directly using geo index - ensures our DB stores always show
-  if (verifiedStores.length === 0) {
-    verifiedStores = await Store.aggregate([
-      {
-        $geoNear: {
-          near: { type: "Point", coordinates: [lng, lat] },
-          distanceField: "_distanceMeters",
-          maxDistance: Number(radius),
-          query: {
-            status: StoreStatus.ACTIVE,
-            verified: true
-          },
-          spherical: true
-        }
-      },
-      { $limit: Number(limit) }
-    ]);
-  }
+  const verifiedStores = await findNearestVerifiedStoreDocs(Store, lat, lng, Number(radius), Number(limit));
 
   const destinations: LatLng[] = [];
   const storesToEnrich: any[] = [];

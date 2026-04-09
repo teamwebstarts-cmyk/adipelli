@@ -60,7 +60,7 @@ import * as Location from "expo-location";
 import { styles } from "./styles";
 import { LocationModal } from "./LocationModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { categoryService, storeService, locationService, adCampaignService, session } from "../../services";
+import { categoryService, storeService, locationService, adCampaignService, notificationService, session } from "../../services";
 import { formatDuration } from "../../utils/formatters";
 import { filterCategoriesForUser, filterStationsForUser } from "../../services/ageRestriction";
 import { ICategory } from "@adipeli/shared-types/src/category";
@@ -874,6 +874,31 @@ export default function CustomerHomeScreen() {
             };
           });
           setStations(mapped);
+          try {
+            const user = await session.getUser();
+            if (user?._id) {
+              let tz: string | undefined = (user as { timezone?: string }).timezone;
+              if (!tz) {
+                try {
+                  tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+                } catch {
+                  /* ignore */
+                }
+              }
+              const syncRes = await notificationService.syncSmartNearby({
+                lat: coordinates.lat,
+                lng: coordinates.lng,
+                radius: 100000,
+                limit: 20,
+                timezone: tz,
+              });
+              if (syncRes?.created) {
+                DeviceEventEmitter.emit("notification_updated");
+              }
+            }
+          } catch {
+            /* smart nearby is best-effort */
+          }
         } catch (err: any) {
           // Only log non-network errors to avoid spam
           const isNetworkError = err?.message === "Network Error" || err?.code === "ERR_NETWORK";

@@ -5,6 +5,7 @@
 Monorepo with multiple apps. Primary active feature areas:
 1. **Coffee Streak Program** — customers (FIND app) scan receipts; store owners (cart-sync) enable the program per store and confirm free-coffee rewards
 2. **Referral Program v2** — customers invite friends via referral codes; 2-step claim process (signup + first receipt scan = $20 each)
+3. **Find: Smart nearby (in-app)** — after Dashboard loads nearby stores, optional sync creates an in-app “Smart Notifications” row using `isStreakPartner` (Coffee Streak); `POST /notifications/smart-nearby`, no OS push in v1
 
 ## Three surfaces (Coffee Streak)
 

@@ -27,6 +27,7 @@ import {
   Flame,
   Gift,
   Heart,
+  History,
   Info,
   Scan,
   Settings,
@@ -34,9 +35,13 @@ import {
   Trophy,
   TrendingUp,
 } from "lucide-react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { streakService } from "../../services";
 import type { OwnerStreakDashboard } from "../../services/streak";
 import { isSmallScreen } from "../../utils/responsive";
+
+/** Space for bottom Scan + Activity bar (above safe area) */
+const BOTTOM_BAR_INNER_HEIGHT = 56;
 
 if (
   Platform.OS === "android" &&
@@ -49,6 +54,7 @@ type DashboardState = OwnerStreakDashboard | null;
 
 export default function CoffeeStreakProgramScreen() {
   const navigation = useNavigation<any>();
+  const insets = useSafeAreaInsets();
   const [dashboard, setDashboard] = useState<DashboardState>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -303,6 +309,9 @@ export default function CoffeeStreakProgramScreen() {
     );
   }
 
+  const bottomBarReserve =
+    BOTTOM_BAR_INNER_HEIGHT + Math.max(insets.bottom, 12) + 12;
+
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#166534" />
@@ -310,7 +319,10 @@ export default function CoffeeStreakProgramScreen() {
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: 36 + bottomBarReserve },
+        ]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -405,7 +417,13 @@ export default function CoffeeStreakProgramScreen() {
         </View>
 
         <View style={styles.statsRow}>
-          <View style={styles.statCard}>
+          <TouchableOpacity
+            style={styles.statCard}
+            activeOpacity={0.82}
+            onPress={() =>
+              navigation.navigate("CoffeeStreakHistory", { initialTab: "active" })
+            }
+          >
             <View
               style={[styles.statIconBubble, { backgroundColor: "#DCFCE7" }]}
             >
@@ -413,9 +431,15 @@ export default function CoffeeStreakProgramScreen() {
             </View>
             <Text style={styles.statValue}>{stats.active ?? 0}</Text>
             <Text style={styles.statLabel}>Active Streaks</Text>
-          </View>
+          </TouchableOpacity>
 
-          <View style={styles.statCard}>
+          <TouchableOpacity
+            style={styles.statCard}
+            activeOpacity={0.82}
+            onPress={() =>
+              navigation.navigate("CoffeeStreakHistory", { initialTab: "rewards" })
+            }
+          >
             <View
               style={[styles.statIconBubble, { backgroundColor: "#FEF3C7" }]}
             >
@@ -423,9 +447,15 @@ export default function CoffeeStreakProgramScreen() {
             </View>
             <Text style={styles.statValue}>{stats.redeemed ?? 0}</Text>
             <Text style={styles.statLabel}>Rewards Given</Text>
-          </View>
+          </TouchableOpacity>
 
-          <View style={styles.statCard}>
+          <TouchableOpacity
+            style={styles.statCard}
+            activeOpacity={0.82}
+            onPress={() =>
+              navigation.navigate("CoffeeStreakHistory", { initialTab: "scans" })
+            }
+          >
             <View
               style={[styles.statIconBubble, { backgroundColor: "#CFFAFE" }]}
             >
@@ -433,7 +463,7 @@ export default function CoffeeStreakProgramScreen() {
             </View>
             <Text style={styles.statValue}>{stats.today ?? 0}</Text>
             <Text style={styles.statLabel}>Scans Today</Text>
-          </View>
+          </TouchableOpacity>
         </View>
 
         <TouchableOpacity
@@ -637,28 +667,41 @@ export default function CoffeeStreakProgramScreen() {
           </View>
         )}
 
-        <TouchableOpacity
-          style={styles.scanRewardButton}
-          onPress={() => navigation.navigate("StreakRewardScanner")}
-          activeOpacity={0.84}
-        >
-          <View style={styles.scanRewardIconWrap}>
-            <Camera size={20} color="#FFFFFF" strokeWidth={2.5} />
-          </View>
-          <View style={styles.scanRewardTextWrap}>
-            <Text style={styles.scanRewardTitle}>Scan Customer Reward</Text>
-            <Text style={styles.scanRewardSub}>
-              Customer completed their streak? Scan their barcode here.
-            </Text>
-          </View>
-          <Sparkles size={16} color="#B45309" strokeWidth={2} />
-        </TouchableOpacity>
-
         <View style={styles.footer}>
           <Heart size={12} color="#CBD5E1" />
           <Text style={styles.footerText}>Powered by FIND Coffee Streak</Text>
         </View>
       </ScrollView>
+
+      <View
+        style={[
+          styles.bottomActionBar,
+          { paddingBottom: Math.max(10, insets.bottom) },
+        ]}
+      >
+        <TouchableOpacity
+          style={styles.bottomActionPrimary}
+          onPress={() => navigation.navigate("StreakRewardScanner")}
+          activeOpacity={0.88}
+        >
+          <View style={styles.bottomActionIconPrimary}>
+            <Camera size={22} color="#FFFFFF" strokeWidth={2.4} />
+          </View>
+          <Text style={styles.bottomActionLabelPrimary}>Scan</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.bottomActionSecondary}
+          onPress={() =>
+            navigation.navigate("CoffeeStreakHistory", { initialTab: "active" })
+          }
+          activeOpacity={0.88}
+        >
+          <View style={styles.bottomActionIconSecondary}>
+            <History size={22} color="#166534" strokeWidth={2.2} />
+          </View>
+          <Text style={styles.bottomActionLabelSecondary}>Activity</Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 }
@@ -1233,49 +1276,62 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
 
-  scanRewardButton: {
+  bottomActionBar: {
+    flexDirection: "row",
+    alignItems: "stretch",
+    backgroundColor: "#FFFFFF",
+    borderTopWidth: 1,
+    borderTopColor: "#E2E8F0",
+    paddingTop: 10,
+    paddingHorizontal: isSmallScreen ? 12 : 16,
+    gap: 10,
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 12,
+  },
+  bottomActionPrimary: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    gap: 14,
-    backgroundColor: "#FFFBEB",
-    borderRadius: 20,
-    padding: 16,
-    borderWidth: 1.5,
-    borderColor: "#FCD34D",
-    shadowColor: "#B45309",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 10,
-    elevation: 3,
-  },
-  scanRewardIconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: "#B45309",
-    alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#B45309",
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.28,
-    shadowRadius: 6,
-    elevation: 4,
+    gap: 8,
+    backgroundColor: "#166534",
+    borderRadius: 16,
+    paddingVertical: 12,
+    minHeight: BOTTOM_BAR_INNER_HEIGHT,
   },
-  scanRewardTextWrap: {
-    flex: 1,
+  bottomActionIconPrimary: {
+    marginRight: -2,
   },
-  scanRewardTitle: {
+  bottomActionLabelPrimary: {
     fontSize: 15,
     fontWeight: "800",
-    color: "#78350F",
+    color: "#FFFFFF",
     letterSpacing: -0.2,
   },
-  scanRewardSub: {
-    marginTop: 3,
-    fontSize: 11,
-    color: "#B45309",
-    fontWeight: "500",
-    lineHeight: 15,
+  bottomActionSecondary: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: "#F0FDF4",
+    borderRadius: 16,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: "#BBF7D0",
+    minHeight: BOTTOM_BAR_INNER_HEIGHT,
+  },
+  bottomActionIconSecondary: {
+    marginRight: -2,
+  },
+  bottomActionLabelSecondary: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: "#166534",
+    letterSpacing: -0.2,
   },
 
   footer: {

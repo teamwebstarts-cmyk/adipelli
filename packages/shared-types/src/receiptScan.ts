@@ -1,5 +1,11 @@
 // ---- Constants ----
-export const VALIDATION_STATUSES = ["valid", "rejected", "pending_review"] as const;
+export const VALIDATION_STATUSES = [
+  "valid",
+  "rejected",
+  "pending_review",
+  /** Was valid for a completed cycle; no longer counts toward one-scan-per-day after reward redemption. */
+  "superseded",
+] as const;
 export type ValidationStatus = typeof VALIDATION_STATUSES[number];
 
 export const CONFIDENCE_LEVELS = ["HIGH", "MEDIUM", "LOW", "NONE"] as const;

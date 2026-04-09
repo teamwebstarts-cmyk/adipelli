@@ -27,7 +27,7 @@ export interface StreakHistoryItem {
   receiptDate?: string;
   receiptTime?: string;
   totalAmount?: number;
-  validationStatus: "valid" | "rejected" | "pending_review";
+  validationStatus: "valid" | "rejected" | "pending_review" | "superseded";
   rejectionReason?: string;
   dayNumber?: number;
   createdAt?: string;

@@ -579,14 +579,14 @@ export default function CoffeeStreakScreen() {
     if (streak.status === "redeemed" && !streak.canScanToday)
       return {
         title: "Reward confirmed",
-        sub: "Your next streak begins with tomorrow's receipt.",
+        sub: "You already scanned a receipt for this store today. Come back tomorrow for your next streak day.",
         label: "Next scan tomorrow",
         disabled: true,
       };
     if (streak.status === "redeemed" && streak.canScanToday)
       return {
         title: "Start your next streak",
-        sub: "Scan today's receipt to begin your next 6-day run toward a free coffee.",
+        sub: "You can scan a new receipt today — your streak reset as soon as your free coffee was confirmed.",
         label: "Scan Today's Receipt",
         disabled: false,
       };
@@ -763,6 +763,7 @@ export default function CoffeeStreakScreen() {
               <View style={styles.historyList}>
                 {history.map((item, index) => {
                   const isValid = item.validationStatus === "valid";
+                  const isSuperseded = item.validationStatus === "superseded";
                   return (
                     <View
                       key={item._id || `${item.receiptDate}-${index}`}
@@ -776,11 +777,15 @@ export default function CoffeeStreakScreen() {
                           styles.historyIconBox,
                           isValid
                             ? styles.historyIconBoxValid
-                            : styles.historyIconBoxInvalid,
+                            : isSuperseded
+                              ? styles.historyIconBoxSuperseded
+                              : styles.historyIconBoxInvalid,
                         ]}
                       >
                         {isValid ? (
                           <CheckCircle size={14} color="#16A34A" strokeWidth={2.5} />
+                        ) : isSuperseded ? (
+                          <Info size={14} color="#64748B" strokeWidth={2.5} />
                         ) : (
                           <AlertCircle size={14} color="#DC2626" strokeWidth={2.5} />
                         )}
@@ -794,12 +799,16 @@ export default function CoffeeStreakScreen() {
                             styles.historyBadge,
                             isValid
                               ? styles.historyBadgeValid
-                              : styles.historyBadgeInvalid,
+                              : isSuperseded
+                                ? styles.historyBadgeSuperseded
+                                : styles.historyBadgeInvalid,
                           ]}
                         >
                           {isValid
                             ? `Day ${item.dayNumber || 1} counted`
-                            : "Rejected"}
+                            : isSuperseded
+                              ? "Previous cycle"
+                              : "Rejected"}
                         </Text>
                       </View>
                       <Text style={styles.historyAmount}>
@@ -1704,6 +1713,10 @@ const styles = StyleSheet.create({
     backgroundColor: "#F0FDF4",
     borderColor: "#BBF7D0",
   },
+  historyIconBoxSuperseded: {
+    backgroundColor: "#F8FAFC",
+    borderColor: "#E2E8F0",
+  },
   historyIconBoxInvalid: {
     backgroundColor: "#FEF2F2",
     borderColor: "#FECACA",
@@ -1712,6 +1725,7 @@ const styles = StyleSheet.create({
   historyDate: { color: "#0F172A", fontSize: 12, fontWeight: "700" },
   historyBadge: { fontSize: 10, fontWeight: "700" },
   historyBadgeValid: { color: "#16A34A" },
+  historyBadgeSuperseded: { color: "#64748B" },
   historyBadgeInvalid: { color: "#DC2626" },
   historyAmount: {
     color: "#334155",

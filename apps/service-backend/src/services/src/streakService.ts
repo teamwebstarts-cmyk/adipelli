@@ -735,8 +735,32 @@ export async function redeemByBarcode(
 
   const customer = await models.user
     .findById(existing.userId)
-    .select("name pushToken")
+    .select("name pushToken timezone")
     .lean();
+
+  const todayCustomer = getTodayInTimezone((customer as any)?.timezone);
+  try {
+    const supersedeResult = await models.receiptScan.updateMany(
+      {
+        userId: toObjectId(existing.userId),
+        storeId: toObjectId(existing.storeId),
+        receiptDate: todayCustomer,
+        validationStatus: "valid",
+      },
+      { $set: { validationStatus: "superseded" } }
+    );
+    logger.info("[StreakService] Superseded same-day receipt scans after redeem", {
+      userId: String(existing.userId),
+      storeId: String(existing.storeId),
+      receiptDate: todayCustomer,
+      modifiedCount: supersedeResult.modifiedCount,
+    });
+  } catch (supersedeErr) {
+    logger.error("[StreakService] Failed to supersede receipt scans after redeem", {
+      userId: String(existing.userId),
+      error: supersedeErr instanceof Error ? supersedeErr.message : String(supersedeErr),
+    });
+  }
 
   if (customer) {
     await sendNotificationToUser(
@@ -745,7 +769,7 @@ export async function redeemByBarcode(
       (customer as any).pushToken,
       {
         title: "Free Coffee Confirmed! ☕",
-        body: `Your free coffee at ${store.name} has been confirmed. Your next streak can start tomorrow.`,
+        body: `Your free coffee at ${store.name} has been confirmed. You can start a new streak today with a new receipt.`,
         data: {
           type: "streak_redeemed",
           storeId: store._id.toString(),

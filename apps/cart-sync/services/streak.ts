@@ -1,4 +1,10 @@
 import { IStore } from "@adipeli/shared-types/src/store";
+import type {
+  OwnerStreakActiveItem,
+  OwnerStreakPaginated,
+  OwnerStreakRewardItem,
+  OwnerStreakScanTodayItem,
+} from "@adipeli/shared-types/src/streakOwner";
 import { apiWithAuth } from "./utils";
 
 export interface OwnerStreakStats {
@@ -47,6 +53,39 @@ export class StreakService {
       rewardCode,
     });
     return (res?.data ?? res) as RedeemBarcodeResult;
+  }
+
+  async getOwnerActiveStreaks(params?: {
+    storeId?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<OwnerStreakPaginated<OwnerStreakActiveItem>> {
+    const res = await apiWithAuth.get(`${this.mountPath}/owner/active-streaks`, {
+      params,
+    });
+    return (res?.data ?? res) as OwnerStreakPaginated<OwnerStreakActiveItem>;
+  }
+
+  async getOwnerRewardsHistory(params?: {
+    storeId?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<OwnerStreakPaginated<OwnerStreakRewardItem>> {
+    const res = await apiWithAuth.get(`${this.mountPath}/owner/rewards-history`, {
+      params,
+    });
+    return (res?.data ?? res) as OwnerStreakPaginated<OwnerStreakRewardItem>;
+  }
+
+  async getOwnerScansToday(params?: {
+    storeId?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<OwnerStreakPaginated<OwnerStreakScanTodayItem>> {
+    const res = await apiWithAuth.get(`${this.mountPath}/owner/scans-today`, {
+      params,
+    });
+    return (res?.data ?? res) as OwnerStreakPaginated<OwnerStreakScanTodayItem>;
   }
 }
 

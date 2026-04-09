@@ -89,6 +89,10 @@
       "types": "./dist/streakRecord.d.ts",
       "default": "./dist/streakRecord.js"
     },
+    "./src/streakOwner": {
+      "types": "./dist/streakOwner.d.ts",
+      "default": "./dist/streakOwner.js"
+    },
     "./src/receiptScan": {
       "types": "./dist/receiptScan.d.ts",
       "default": "./dist/receiptScan.js"

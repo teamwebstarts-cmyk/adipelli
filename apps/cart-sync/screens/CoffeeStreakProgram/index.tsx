@@ -534,53 +534,6 @@ export default function CoffeeStreakProgramScreen() {
           </View>
         )}
 
-        <View style={styles.scanCard}>
-          <View style={styles.scanHeader}>
-            <View style={styles.sectionIconBadgeBlue}>
-              <Scan size={16} color="#0E7490" />
-            </View>
-            <View>
-              <Text style={styles.scanTitle}>Daily Receipt Scan</Text>
-              <Text style={styles.scanSubtitle}>
-                One scan per day helps customers build momentum
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.streakVisual}>
-            {[1, 2, 3, 4, 5, 6, 7].map((day) => (
-              <View key={day} style={styles.streakDayWrap}>
-                <View style={styles.streakConnectorWrap}>
-                  {day !== 1 && <View style={styles.streakConnector} />}
-                  <View
-                    style={[
-                      styles.streakDay,
-                      day < 7 && styles.streakDayFilled,
-                      day === 7 && styles.streakDayReward,
-                    ]}
-                  >
-                    {day === 7 ? (
-                      <Gift size={14} color="#B45309" />
-                    ) : (
-                      <CheckCircle2 size={13} color="#FFFFFF" />
-                    )}
-                  </View>
-                </View>
-
-                <Text
-                  style={[
-                    styles.streakDayLabel,
-                    day < 7 && styles.streakDayLabelFilled,
-                    day === 7 && styles.streakDayLabelReward,
-                  ]}
-                >
-                  {day === 7 ? "Reward" : `Day ${day}`}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </View>
-
         {isStreakActive && (
           <View style={styles.aliasCard}>
             <TouchableOpacity
@@ -812,15 +765,6 @@ const styles = StyleSheet.create({
     height: 32,
     borderRadius: 10,
     backgroundColor: "#FEF3C7",
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 10,
-  },
-  sectionIconBadgeBlue: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    backgroundColor: "#ECFEFF",
     alignItems: "center",
     justifyContent: "center",
     marginRight: 10,
@@ -1069,97 +1013,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: "#6B7280",
     lineHeight: 18,
-  },
-
-  scanCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 18,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: "#EEF2F7",
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  scanHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 16,
-  },
-  scanTitle: {
-    fontSize: 15,
-    fontWeight: "800",
-    color: "#111827",
-  },
-  scanSubtitle: {
-    marginTop: 2,
-    fontSize: 12,
-    color: "#6B7280",
-    fontWeight: "500",
-  },
-  streakVisual: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    paddingTop: 2,
-  },
-  streakDayWrap: {
-    flex: 1,
-    alignItems: "center",
-  },
-  streakConnectorWrap: {
-    width: "100%",
-    alignItems: "center",
-    flexDirection: "row",
-    justifyContent: "center",
-  },
-  streakConnector: {
-    position: "absolute",
-    left: -18,
-    right: "50%",
-    top: 18,
-    height: 2,
-    backgroundColor: "#E5E7EB",
-  },
-  streakDay: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    backgroundColor: "#F3F4F6",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1.5,
-    borderColor: "#E5E7EB",
-    zIndex: 2,
-  },
-  streakDayFilled: {
-    backgroundColor: "#166534",
-    borderColor: "#166534",
-  },
-  streakDayReward: {
-    backgroundColor: "#FFFBEB",
-    borderColor: "#FCD34D",
-  },
-  streakDayNum: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: "#9CA3AF",
-  },
-  streakDayLabel: {
-    fontSize: 9,
-    color: "#9CA3AF",
-    marginTop: 5,
-    fontWeight: "700",
-    textAlign: "center",
-  },
-  streakDayLabelFilled: {
-    color: "#166534",
-  },
-  streakDayLabelReward: {
-    color: "#B45309",
-    fontWeight: "800",
   },
 
   aliasCard: {

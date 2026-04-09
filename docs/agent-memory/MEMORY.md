@@ -11,7 +11,7 @@
 | Feature | Status | Key Files | Notes |
 |---------|--------|-----------|-------|
 | **Referral Program v2** | ✅ Complete | `referralService.ts`, `Referral/index.tsx`, `SignIn/index.tsx` | 2-step claim: signup + scan receipt |
-| Coffee Streak | Active | `streakService.ts`, `CoffeeStreak/index.tsx` | Barcode reward redemption implemented |
+| Coffee Streak | Active | `streakService.ts`, FIND `CoffeeStreak/`; cart-sync `CoffeeStreakProgram`, `CoffeeStreakHistory`, `streak.ts`; API `streak.ts` owner routes | Barcode redemption; **cart-sync Activity** + owner GET list APIs (`active-streaks`, `rewards-history`, `scans-today`) — [TASK_LOG](./TASK_LOG.md) 2026-04-09, [COFFEE_STREAK_CONTEXT](./COFFEE_STREAK_CONTEXT.md) |
 | **Find: Smart nearby (in-app)** | ✅ Shipped | `notification.ts` (API + Find service), `storeGeoQueries.ts`, `Dashboard/index.tsx`, `Notifications/index.tsx` | `POST /notifications/smart-nearby`; Coffee Streak signal = `isStreakPartner`; throttle + same-day dedupe; see TASK_LOG |
 
 ---

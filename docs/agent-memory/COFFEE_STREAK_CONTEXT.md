@@ -24,7 +24,7 @@
 
 ## Data flow (one paragraph)
 
-Customer opens a store in FIND → Coffee Streak screen for that `storeId` → scan receipt image → backend runs vision AI (`receiptAIService`) → `streakService` validates partner flag, duplicate day, store name/aliases, **receipt date vs user today**, coffee detection, transaction dedup → updates `streakRecord` / `receiptScan` → optional notifications. Owner uses cart-sync Coffee Streak Program screen to toggle partners, view stats/pending, confirm rewards.
+Customer opens a store in FIND → Coffee Streak screen for that `storeId` → scan receipt image → backend runs vision AI (`receiptAIService`) → `streakService` validates partner flag, duplicate day, store name/aliases, **receipt date vs user today**, coffee detection, transaction dedup → updates `streakRecord` / `receiptScan` → optional notifications. Owner uses cart-sync **Coffee Streak Program** to toggle the program, edit aliases, see dashboard counts, open **Activity** for named lists (active streaks, rewards claimed, scans today), and scan customer **barcodes** at the counter (`StreakRewardScanner` → `POST /streak/owner/redeem-barcode`). Barcode redemption replaced manual “confirm reward.”
 
 ---
 
@@ -36,8 +36,9 @@ Customer opens a store in FIND → Coffee Streak screen for that `storeId` → s
 |------|---------|
 | `apps/service-backend/src/controller/src/storeGeoQueries.ts` | Shared nearest verified-store query (Google + `$geoNear`); used by `getNearestStores` and smart-nearby notifications |
 | `apps/service-backend/src/controller/src/notification.ts` | `POST /notifications/smart-nearby` (Finder smart nearby); plus standard notification CRUD |
-| `apps/service-backend/src/controller/src/streak.ts` | Express routes: status, scan, history, partner stores, owner dashboard/toggle/confirm; wires `analyzeReceipt`, `processReceiptScan`, rate limits |
-| `apps/service-backend/src/services/src/streakService.ts` | Core validation, streak increment, reward confirm, store-off handling, notifications |
+| `apps/service-backend/src/controller/src/streak.ts` | Express routes: status, scan, history, partner stores; owner `dashboard`, `toggle`, **`redeem-barcode`**, **`active-streaks`**, **`rewards-history`**, **`scans-today`**; wires `analyzeReceipt`, `processReceiptScan`, rate limits |
+| `apps/service-backend/src/services/src/streakService.ts` | Core validation, streak increment, **`redeemByBarcode`**, store-off handling, notifications |
+| `packages/shared-types/src/streakOwner.ts` | DTOs for owner Activity list APIs (paginated rows) |
 | `apps/service-backend/src/services/src/receiptAIService.ts` | AI extraction, date normalization, confidence; **include “today” in prompts for ambiguous dates** |
 | `apps/service-backend/src/models/src/streakRecord.ts` | Per user+store streak state |
 | `apps/service-backend/src/models/src/receiptScan.ts` | Scan / rejection audit trail |
@@ -62,10 +63,12 @@ Customer opens a store in FIND → Coffee Streak screen for that `storeId` → s
 
 | File | Purpose |
 |------|---------|
-| `apps/cart-sync/screens/CoffeeStreakProgram/index.tsx` | Owner dashboard, toggles, pending rewards |
+| `apps/cart-sync/screens/CoffeeStreakProgram/index.tsx` | Owner dashboard, toggles, aliases, stats → **Activity**; bottom **Scan** + **Activity**; no separate “daily streak” visual card (How it Works remains) |
+| `apps/cart-sync/screens/CoffeeStreakHistory/index.tsx` | **Activity** screen: Active / Rewards / Today tabs (bottom tab bar), paginated lists |
+| `apps/cart-sync/screens/StreakRewardScanner/index.tsx` | Barcode camera for `redeem-barcode` |
 | `apps/cart-sync/screens/Settings/index.tsx` | Entry: Coffee Streak Program |
-| `apps/cart-sync/services/streak.ts` | Owner API client |
-| `apps/cart-sync/App.tsx` | Navigation |
+| `apps/cart-sync/services/streak.ts` | Owner API client: dashboard, toggle, redeem, **list getters** for Activity |
+| `apps/cart-sync/App.tsx` | Navigation: `CoffeeStreakProgram`, `CoffeeStreakHistory`, `StreakRewardScanner` |
 
 ---
 
@@ -74,7 +77,7 @@ Customer opens a store in FIND → Coffee Streak screen for that `storeId` → s
 Mounted under authenticated `/streak` (exact paths in `streak.ts`):
 
 - Customer: status for `storeId`, scan upload, history, optional partner store list
-- Owner: dashboard, toggle store streak + config, confirm reward
+- Owner: dashboard, toggle store streak + config, **`POST`** `owner/redeem-barcode`; **`GET`** `owner/active-streaks`, `owner/rewards-history`, `owner/scans-today` (pagination; optional `storeId`); additive-only list routes — do not break existing clients
 
 **Do not change request/response shapes** without explicit coordination (see `AGENTS.md`).
 
@@ -108,6 +111,7 @@ Align with `CLAUDE.md`:
 | When | Issue | Approach |
 |------|--------|----------|
 | 2026-04-01 | Ambiguous dates (e.g. `01/04/26`) parsed wrong | Pass today’s date into Gemini prompt + tighten parsing in `receiptAIService` / `streak` controller |
+| 2026-04-09 | Cart-sync owners only saw aggregate counts, not who / when | Owner `GET` list endpoints + `CoffeeStreakHistory` UI; see `TASK_LOG.md` |
 
 Details: see `TASK_LOG.md`.
 

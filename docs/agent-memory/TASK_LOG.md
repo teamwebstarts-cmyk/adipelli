@@ -21,6 +21,19 @@
 - **Debugging / future bugs:** If dedupe misbehaves, verify Mongo queries on `data.type` / `data.dateKey` (Mongoose `Map`). If client never retries: throttle still updates after `created: false` (no nearby stores) for 4h in same bucket.
 - **Verification:** Manual QA checklist in plan; `service-backend` `tsc --noEmit` passes.
 
+### 2026-04-09 — Cart-sync Coffee Streak: owner activity lists + Program UI
+
+- **Scope:** Store-owner app (cart-sync): paginated **Activity** lists (active streaks with names + day counts, rewards claimed with time, valid scans today); Coffee Streak Program UX (navigate stats to Activity, bottom actions, remove redundant daily streak card).
+- **Changes:**
+  - **Backend** `apps/service-backend/src/controller/src/streak.ts`: additive owner GET routes — `/streak/owner/active-streaks`, `/streak/owner/rewards-history`, `/streak/owner/scans-today` (`page`/`limit`, optional `storeId`); scoped with `getOwnerAccessibleStores`; populate customer `name`; redeemed rows use `updatedAt` as claimed time; scans today match owner timezone `receiptDate` (aligned with dashboard counts).
+  - **Types** `packages/shared-types/src/streakOwner.ts`: DTOs for list rows + paginated responses; exported via package `index` / `package.json` exports.
+  - **Cart-sync service** `apps/cart-sync/services/streak.ts`: `getOwnerActiveStreaks`, `getOwnerRewardsHistory`, `getOwnerScansToday`.
+  - **New screen** `apps/cart-sync/screens/CoffeeStreakHistory/index.tsx`: Active / Rewards / Today lists (refresh + load more); tab switcher at **bottom** of screen.
+  - **Program screen** `apps/cart-sync/screens/CoffeeStreakProgram/index.tsx`: stat cards open Activity on matching tab; fixed bottom bar **Scan** (Streak Reward Scanner) + **Activity**; removed large in-scroll scan CTA; removed **Daily Receipt Scan** day 1–7 visual card (How it Works unchanged).
+  - **Navigation** `apps/cart-sync/App.tsx`: registers `CoffeeStreakHistory`.
+- **Verification:** Commits include `01b58db` (owner lists + cycle rules), `f064430` (Activity tabs bottom), `fa3e23f` (remove Daily Receipt Scan card); typecheck `packages/shared-types` after pulls.
+- **Follow-ups:** E2E with multi-store owner; confirm dev API base URL for cart-sync matches backend.
+
 ### 2026-04-02 — Referral Program v2: Two-Step Claim Implementation
 
 - **Scope:** Major update to referral system — remove share URLs (code-only), implement one-time claim per user, 2-step claim process (signup + scan receipt), and visual step tracking.

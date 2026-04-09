@@ -3,7 +3,7 @@
 ## What is Adipelli?
 
 Monorepo with multiple apps. Primary active feature areas:
-1. **Coffee Streak Program** — customers (FIND app) scan receipts; store owners (cart-sync) enable the program per store and confirm free-coffee rewards
+1. **Coffee Streak Program** — customers (FIND app) scan receipts; store owners (cart-sync) enable the program per store, scan reward **barcodes** at the counter, and use **Activity** + dashboard stats to see streaks, claims, and today’s scans
 2. **Referral Program v2** — customers invite friends via referral codes; 2-step claim process (signup + first receipt scan = $20 each)
 3. **Find: Smart nearby (in-app)** — after Dashboard loads nearby stores, optional sync creates an in-app “Smart Notifications” row using `isStreakPartner` (Coffee Streak); `POST /notifications/smart-nearby`, no OS push in v1
 
@@ -12,7 +12,7 @@ Monorepo with multiple apps. Primary active feature areas:
 | Surface | Package path | Role |
 |---------|--------------|------|
 | Customer app | `apps/find/` | Streak UI per store, receipt scan, history |
-| Store owner app | `apps/cart-sync/` | Settings → Coffee Streak Program, toggles, dashboard, confirm reward |
+| Store owner app | `apps/cart-sync/` | Settings → Coffee Streak Program: toggles, stats, **Activity** lists, **Scan** (barcode redemption) |
 | API | `apps/service-backend/` | `/streak/*` routes, `streakService`, `receiptAIService`, models |
 
 ## Referral Program v2 (new!)

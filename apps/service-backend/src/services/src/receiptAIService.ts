@@ -1,9 +1,5 @@
 import logger from "../../utils/src/logger";
 
-function normalizeModelName(model: string) {
-  return model.trim().replace(/^models\//, "");
-}
-
 function parseDataUrl(dataUrl: string) {
   const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/s);
   if (!match) {
@@ -29,23 +25,56 @@ function firstString(...values: unknown[]) {
   return null;
 }
 
-const GEMINI_API_KEY =
-  process.env.GEMINI_API_KEY ||
-  process.env.GOOGLE_AI_STUDIO_API_KEY ||
-  process.env.GOOGLE_GEMINI_API_KEY ||
-  "";
-const PRIMARY_MODEL = normalizeModelName(
-  process.env.GEMINI_MODEL || process.env.GEMINI_PRIMARY_MODEL || "gemini-2.5-flash"
-);
-const FALLBACK_MODEL = normalizeModelName(
-  process.env.GEMINI_FALLBACK_MODEL || "gemini-2.0-flash"
-);
-const GEMINI_API_VERSION = process.env.GEMINI_API_VERSION || "v1beta";
-
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || "";
-const OPENROUTER_RECEIPT_AI_MODEL =
-  process.env.OPENROUTER_RECEIPT_AI_MODEL || "qwen/qwen3.6-plus:free";
+
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+
+function dedupeModelOrder(models: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const m of models) {
+    const id = m.trim();
+    if (id && !seen.has(id)) {
+      seen.add(id);
+      out.push(id);
+    }
+  }
+  return out;
+}
+
+/**
+ * OpenRouter model chain — **no hardcoded model IDs** in code.
+ *
+ * Configure one of:
+ * 1. `OPENROUTER_RECEIPT_AI_MODELS` — comma-separated list, tried left → right (primary + fallbacks in one variable).
+ * 2. `OPENROUTER_RECEIPT_AI_MODEL` — single model only.
+ * 3. `OPENROUTER_RECEIPT_AI_MODEL` + `OPENROUTER_RECEIPT_AI_FALLBACK_MODELS` (comma-separated) — merged in order (legacy split).
+ *
+ * If nothing is set, returns [] and `analyzeReceipt` logs configuration error (set vars in `.env`).
+ *
+ * Future: a different HTTP provider (non–OpenRouter) would be a separate code path behind e.g. `RECEIPT_AI_PROVIDER` — not implemented here.
+ */
+function openRouterModelsToTry(): string[] {
+  const chain = process.env.OPENROUTER_RECEIPT_AI_MODELS?.trim();
+  if (chain) {
+    return dedupeModelOrder(chain.split(","));
+  }
+
+  const primary = process.env.OPENROUTER_RECEIPT_AI_MODEL?.trim() || "";
+  const fallbacksRaw = process.env.OPENROUTER_RECEIPT_AI_FALLBACK_MODELS?.trim();
+
+  if (primary && fallbacksRaw) {
+    return dedupeModelOrder([primary, ...fallbacksRaw.split(",")]);
+  }
+  if (primary) {
+    return [primary];
+  }
+  if (fallbacksRaw) {
+    return dedupeModelOrder(fallbacksRaw.split(","));
+  }
+
+  return [];
+}
 
 export interface AIReceiptResult {
   storeName: string | null;
@@ -116,7 +145,7 @@ function extractJson(text: string): any | null {
 }
 
 /**
- * Gemini sometimes stops mid-JSON (finishReason MAX_TOKENS) leaving e.g. `"subtotal": 290.`
+ * Vision models sometimes stop mid-JSON (max tokens) leaving e.g. `"subtotal": 290.`
  * with no closing brace. Repair enough to parse and map downstream.
  */
 function repairTruncatedReceiptJson(raw: string): string {
@@ -225,7 +254,7 @@ function normalizeReceiptDate(raw: unknown, today?: string): string | null {
     const isoDate = toIsoDate(yearNumber, monthNumber, dayNumber);
 
     // If today is known and this ISO date doesn't match today, check if
-    // swapping month and day would match today (Gemini may have misread
+    // swapping month and day would match today (vision model may have misread
     // an ambiguous date like 01/04/26 as January 4 instead of April 1).
     if (today && isoDate !== today && isValidDateParts(yearNumber, dayNumber, monthNumber)) {
       const swapped = toIsoDate(yearNumber, dayNumber, monthNumber);
@@ -328,120 +357,21 @@ function buildPrompt(today?: string) {
   ].join(" ");
 }
 
-async function requestModel(model: string, imageBase64DataUrl: string, today?: string) {
-  const { mimeType, data } = parseDataUrl(imageBase64DataUrl);
-  const endpoint = `https://generativelanguage.googleapis.com/${GEMINI_API_VERSION}/models/${encodeURIComponent(normalizeModelName(model))}:generateContent?key=${GEMINI_API_KEY}`;
-
-  // Create timeout controller to prevent infinite hangs
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 30000); // 30 second timeout
-
-  try {
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      signal: controller.signal,
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: buildPrompt(today) }],
-        },
-        contents: [
-          {
-            role: "user",
-            parts: [
-              {
-                text: "Read this receipt image carefully and return the JSON payload only.",
-              },
-              {
-                inline_data: {
-                  mime_type: mimeType,
-                  data,
-                },
-              },
-            ],
-          },
-        ],
-        generationConfig: {
-          temperature: 0,
-          // Avoid truncated JSON when the model enumerates long item lists (MAX_TOKENS mid-object).
-          maxOutputTokens: (() => {
-            const n = Number(process.env.GEMINI_MAX_OUTPUT_TOKENS);
-            if (Number.isFinite(n) && n > 0) return Math.min(8192, Math.max(256, Math.floor(n)));
-            return 8192;
-          })(),
-          responseMimeType: "application/json",
-        },
-      }),
-    });
-    
-    clearTimeout(timeoutId);
-
-  if (!response.ok) {
-    const body = await response.text();
-    throw new Error(`Gemini request failed (${response.status}): ${body}`);
-  }
-
-  const payload = (await response.json()) as any;
-  const content =
-    payload?.candidates?.[0]?.content?.parts
-      ?.map((part: any) => (typeof part?.text === "string" ? part.text : ""))
-      .join("") ||
-    payload?.text ||
-    "";
-  
-  // Debug: Log raw AI response for troubleshooting
-  const finishReason = payload?.candidates?.[0]?.finishReason;
-  logger.debug("[ReceiptAI] Raw response from model", {
-    model,
-    contentLength: content.length,
-    contentPreview: content.substring(0, 500),
-    finishReason,
-  });
-  if (finishReason === "MAX_TOKENS") {
-    logger.warn("[ReceiptAI] Gemini stopped at max tokens; attempting JSON repair or OpenRouter fallback", {
-      model,
-      contentLength: content.length,
-    });
-  }
-
-  const normalizedContent = normalizeRawJsonOutput(content);
-  const parsed = parseReceiptJsonWithRepair(content, normalizedContent);
-
-  if (!parsed) {
-    logger.warn("[ReceiptAI] Failed to parse JSON", {
-      model,
-      rawContent: content.substring(0, 1000),
-    });
-    throw new Error("Failed to parse JSON from Gemini response");
-  }
-
-  return parsed;
-  } catch (error: any) {
-    clearTimeout(timeoutId);
-    
-    // Handle timeout specifically
-    if (error.name === 'AbortError') {
-      logger.error("[ReceiptAI] Request timeout", { model, timeout: '30s' });
-      throw new Error(`Gemini API request timed out after 30 seconds (model: ${model})`);
-    }
-    
-    throw error;
-  }
+function openRouterMaxTokens(): number {
+  const n = Number(process.env.OPENROUTER_MAX_TOKENS);
+  if (Number.isFinite(n) && n > 0) return Math.min(16384, Math.max(512, Math.floor(n)));
+  return 4096;
 }
 
 /**
- * Vision + JSON via OpenRouter when Gemini fails (quota, parse errors, etc.).
- * Model default: qwen/qwen3.6-plus:free — override with OPENROUTER_RECEIPT_AI_MODEL.
+ * Vision + JSON via OpenRouter (primary path for Coffee Streak receipt analysis).
  */
-async function requestOpenRouterReceipt(imageBase64DataUrl: string, today?: string) {
+async function requestOpenRouterReceipt(model: string, imageBase64DataUrl: string, today?: string) {
   if (!OPENROUTER_API_KEY) {
     throw new Error("OPENROUTER_API_KEY not configured");
   }
   const { mimeType, data } = parseDataUrl(imageBase64DataUrl);
   const dataUrl = `data:${mimeType};base64,${data}`;
-  const model = OPENROUTER_RECEIPT_AI_MODEL;
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 120000);
@@ -459,7 +389,7 @@ async function requestOpenRouterReceipt(imageBase64DataUrl: string, today?: stri
       body: JSON.stringify({
         model,
         temperature: 0,
-        max_tokens: 4096,
+        max_tokens: openRouterMaxTokens(),
         messages: [
           {
             role: "user",
@@ -559,73 +489,54 @@ export function normalizeTransactionId(raw: string | null | undefined) {
   return normalized || null;
 }
 
+const emptyReceiptResult = (): AIReceiptResult => ({
+  storeName: null,
+  merchantAddress: null,
+  transactionId: null,
+  transactionIdLabel: null,
+  receiptDate: null,
+  receiptTime: null,
+  items: [],
+  totalAmount: null,
+  coffeeDetected: false,
+  confidence: 0,
+});
+
 export async function analyzeReceipt(
   imageBase64DataUrl: string,
   today?: string
 ): Promise<AIReceiptResult> {
-  if (!GEMINI_API_KEY) {
-    logger.error("[ReceiptAI] GEMINI_API_KEY not configured");
-    return {
-      storeName: null,
-      merchantAddress: null,
-      transactionId: null,
-      transactionIdLabel: null,
-      receiptDate: null,
-      receiptTime: null,
-      items: [],
-      totalAmount: null,
-      coffeeDetected: false,
-      confidence: 0,
-    };
+  if (!OPENROUTER_API_KEY) {
+    logger.error("[ReceiptAI] OPENROUTER_API_KEY not configured; receipt analysis disabled");
+    return emptyReceiptResult();
   }
 
-  const modelsToTry = [PRIMARY_MODEL, FALLBACK_MODEL].filter(Boolean);
+  const models = openRouterModelsToTry();
+  if (models.length === 0) {
+    logger.error(
+      "[ReceiptAI] No models configured; set OPENROUTER_RECEIPT_AI_MODELS (comma-separated chain) and/or OPENROUTER_RECEIPT_AI_MODEL — see packages/config/.env.sample"
+    );
+    return emptyReceiptResult();
+  }
 
-  for (const model of modelsToTry) {
+  for (let i = 0; i < models.length; i++) {
+    const model = models[i];
     try {
-      const parsed = await requestModel(model, imageBase64DataUrl, today);
+      const parsed = await requestOpenRouterReceipt(model, imageBase64DataUrl, today);
       const mapped = mapResult(parsed, today);
-      logger.info("[ReceiptAI] Receipt analyzed successfully", {
+      logger.info("[ReceiptAI] Receipt analyzed via OpenRouter", {
         model,
+        attempt: i + 1,
+        of: models.length,
         storeName: mapped.storeName,
         confidence: mapped.confidence,
       });
       return mapped;
     } catch (error) {
-      logger.warn("[ReceiptAI] Model failed", { model, error });
+      logger.warn("[ReceiptAI] OpenRouter model failed", { model, attempt: i + 1, error });
     }
   }
 
-  if (OPENROUTER_API_KEY) {
-    try {
-      const parsed = await requestOpenRouterReceipt(imageBase64DataUrl, today);
-      const mapped = mapResult(parsed, today);
-      logger.info("[ReceiptAI] Receipt analyzed via OpenRouter fallback", {
-        model: OPENROUTER_RECEIPT_AI_MODEL,
-        storeName: mapped.storeName,
-        confidence: mapped.confidence,
-      });
-      return mapped;
-    } catch (error) {
-      logger.warn("[ReceiptAI] OpenRouter fallback failed", {
-        model: OPENROUTER_RECEIPT_AI_MODEL,
-        error,
-      });
-    }
-  } else {
-    logger.warn("[ReceiptAI] OPENROUTER_API_KEY not set; skipping OpenRouter fallback after Gemini failures");
-  }
-
-  return {
-    storeName: null,
-    merchantAddress: null,
-    transactionId: null,
-    transactionIdLabel: null,
-    receiptDate: null,
-    receiptTime: null,
-    items: [],
-    totalAmount: null,
-    coffeeDetected: false,
-    confidence: 0,
-  };
+  logger.error("[ReceiptAI] All OpenRouter models failed", { modelsTried: models });
+  return emptyReceiptResult();
 }

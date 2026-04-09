@@ -2,7 +2,7 @@
 
 **Scope:** FIND (customer) + cart-sync (store owner) + service-backend. **v2 product spec:** `docs/COFFEE_STREAK_IMPLEMENTATION_PLAN_V2.md` (owner toggles in cart-sync; no admin streak UI).
 
-**Last updated:** 2026-04-09
+**Last updated:** 2026-04-10
 
 ---
 
@@ -24,7 +24,7 @@
 
 ## Data flow (one paragraph)
 
-Customer opens a store in FIND → Coffee Streak screen for that `storeId` → scan receipt image → backend runs vision AI (`receiptAIService`) → `streakService` validates partner flag, duplicate day, store name/aliases, **receipt date vs user today**, coffee detection, transaction dedup → updates `streakRecord` / `receiptScan` → optional notifications. Owner uses cart-sync **Coffee Streak Program** to toggle the program, edit aliases, see dashboard counts, open **Activity** for named lists (active streaks, rewards claimed, scans today), and scan customer **barcodes** at the counter (`StreakRewardScanner` → `POST /streak/owner/redeem-barcode`). Barcode redemption replaced manual “confirm reward.”
+Customer opens a store in FIND → Coffee Streak screen for that `storeId` → scan receipt image → backend runs **OpenRouter** vision (`receiptAIService`; primary + fallback model slugs) → `streakService` validates partner flag, duplicate day, store name/aliases, **receipt date vs user today**, coffee detection, transaction dedup → updates `streakRecord` / `receiptScan` → optional notifications. Owner uses cart-sync **Coffee Streak Program** to toggle the program, edit aliases, see dashboard counts, open **Activity** for named lists (active streaks, rewards claimed, scans today), and scan customer **barcodes** at the counter (`StreakRewardScanner` → `POST /streak/owner/redeem-barcode`). Barcode redemption replaced manual “confirm reward.”
 
 ---
 
@@ -39,7 +39,7 @@ Customer opens a store in FIND → Coffee Streak screen for that `storeId` → s
 | `apps/service-backend/src/controller/src/streak.ts` | Express routes: status, scan, history, partner stores; owner `dashboard`, `toggle`, **`redeem-barcode`**, **`active-streaks`**, **`rewards-history`**, **`scans-today`**; wires `analyzeReceipt`, `processReceiptScan`, rate limits |
 | `apps/service-backend/src/services/src/streakService.ts` | Core validation, streak increment, **`redeemByBarcode`**, store-off handling, notifications |
 | `packages/shared-types/src/streakOwner.ts` | DTOs for owner Activity list APIs (paginated rows) |
-| `apps/service-backend/src/services/src/receiptAIService.ts` | AI extraction, date normalization, confidence; **include “today” in prompts for ambiguous dates** |
+| `apps/service-backend/src/services/src/receiptAIService.ts` | **OpenRouter-only** receipt vision (`OPENROUTER_RECEIPT_AI_MODEL` + `OPENROUTER_RECEIPT_AI_FALLBACK_MODELS`); date normalization, confidence; **include “today” in prompts for ambiguous dates** |
 | `apps/service-backend/src/models/src/streakRecord.ts` | Per user+store streak state |
 | `apps/service-backend/src/models/src/receiptScan.ts` | Scan / rejection audit trail |
 | `apps/service-backend/src/models/src/store.ts` | `isStreakPartner`, `streakConfig` (aliases, etc.) |
@@ -89,7 +89,7 @@ See implementation plan for full list. Commonly:
 
 - `STREAK_MAX_DAYS` (default 7)
 - `STREAK_AI_CONFIDENCE_THRESHOLD`
-- `OPENROUTER_*` or provider keys as wired in `receiptAIService`
+- `OPENROUTER_API_KEY`; model chain via **`OPENROUTER_RECEIPT_AI_MODELS`** (comma-separated, order = try order) and/or `OPENROUTER_RECEIPT_AI_MODEL` + optional `OPENROUTER_RECEIPT_AI_FALLBACK_MODELS`; `OPENROUTER_MAX_TOKENS` — all configuration-driven (no hardcoded model slugs in code). Gemini env vars removed for this path.
 - Image size limits as in `streak` controller
 
 ---
@@ -110,7 +110,8 @@ Align with `CLAUDE.md`:
 
 | When | Issue | Approach |
 |------|--------|----------|
-| 2026-04-01 | Ambiguous dates (e.g. `01/04/26`) parsed wrong | Pass today’s date into Gemini prompt + tighten parsing in `receiptAIService` / `streak` controller |
+| 2026-04-01 | Ambiguous dates (e.g. `01/04/26`) parsed wrong | Pass today’s date into receipt AI prompt + tighten parsing in `receiptAIService` / `streak` controller |
+| 2026-04-10 | Gemini quota / reliability | Coffee Streak receipt analysis is **OpenRouter-only**; model list from env (`OPENROUTER_RECEIPT_AI_MODELS` etc.) — see `TASK_LOG.md` |
 | 2026-04-09 | Cart-sync owners only saw aggregate counts, not who / when | Owner `GET` list endpoints + `CoffeeStreakHistory` UI; see `TASK_LOG.md` |
 
 Details: see `TASK_LOG.md`.

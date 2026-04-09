@@ -21,6 +21,13 @@
 - **Debugging / future bugs:** If dedupe misbehaves, verify Mongo queries on `data.type` / `data.dateKey` (Mongoose `Map`). If client never retries: throttle still updates after `created: false` (no nearby stores) for 4h in same bucket.
 - **Verification:** Manual QA checklist in plan; `service-backend` `tsc --noEmit` passes.
 
+### 2026-04-10 — Coffee Streak receipt AI: OpenRouter-only (Gemini removed)
+
+- **Scope:** `analyzeReceipt` no longer calls Google Generative Language (Gemini). OpenRouter chat completions + vision are the **only** path. **Model slugs are not hardcoded:** configure `OPENROUTER_RECEIPT_AI_MODELS` (comma-separated try-order), or `OPENROUTER_RECEIPT_AI_MODEL`, or `MODEL` + `OPENROUTER_RECEIPT_AI_FALLBACK_MODELS` — all env-driven so ops can swap models without code changes.
+- **Changes:** `apps/service-backend/src/services/src/receiptAIService.ts` — removed Gemini client, env keys (`GEMINI_*`), and `requestModel`; optional `OPENROUTER_MAX_TOKENS`. Docs: `packages/config/.env.sample`, `RULES.md`, `testing/receipt-comparison/*`, `docs/agent-memory/COFFEE_STREAK_CONTEXT.md`.
+- **Verification:** Set `OPENROUTER_API_KEY` and at least one model env; run a real `/streak/scan` or receipt comparison script.
+- **Follow-ups:** If adding a non–OpenRouter provider later, introduce e.g. `RECEIPT_AI_PROVIDER` + a small provider interface (out of scope for current OpenRouter-only implementation).
+
 ### 2026-04-09 — Cart-sync Coffee Streak: owner activity lists + Program UI
 
 - **Scope:** Store-owner app (cart-sync): paginated **Activity** lists (active streaks with names + day counts, rewards claimed with time, valid scans today); Coffee Streak Program UX (navigate stats to Activity, bottom actions, remove redundant daily streak card).

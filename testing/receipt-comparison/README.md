@@ -2,7 +2,7 @@
 
 This folder is for side-by-side testing of the same receipt image through two different extraction paths:
 
-1. AI-first extraction using Gemini
+1. AI-first extraction using OpenRouter (vision chat)
 2. OCR extraction using OCR.space
 
 The goal is to compare:
@@ -16,7 +16,7 @@ The goal is to compare:
 
 ## Files
 
-- `ai-receipt-extract.js` - sends the image to Gemini and expects structured JSON back
+- `ai-receipt-extract.js` - sends the image to OpenRouter and expects structured JSON back
 - `ocr-receipt-extract.js` - sends the image to OCR.space and derives a structured summary from the raw text
 
 ## What To Prepare
@@ -27,9 +27,9 @@ Put one receipt image anywhere on disk. Use the same file for both scripts.
 
 For AI:
 
-- `GEMINI_API_KEY` - required
-- `GEMINI_MODEL` - optional, defaults to `gemini-2.5-flash`
-- `GEMINI_FALLBACK_MODEL` - optional, defaults to `gemini-2.0-flash`
+- `OPENROUTER_API_KEY` - required
+- `OPENROUTER_RECEIPT_AI_MODELS` or `OPENROUTER_RECEIPT_AI_MODEL` - required for backend scans (this script uses `--model` or `OPENROUTER_RECEIPT_AI_MODEL` only for the single call)
+- `--model` CLI flag overrides the env model for one-off tests
 
 For OCR:
 
@@ -41,7 +41,7 @@ For OCR:
 From the repo root:
 
 ```bash
-GEMINI_API_KEY=your_key_here node testing/receipt-comparison/ai-receipt-extract.js --image path/to/receipt.jpg > ai-output.json
+OPENROUTER_API_KEY=your_key_here node testing/receipt-comparison/ai-receipt-extract.js --image path/to/receipt.jpg > ai-output.json
 node testing/receipt-comparison/ocr-receipt-extract.js --image path/to/receipt.jpg > ocr-output.json
 ```
 

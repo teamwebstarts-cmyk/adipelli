@@ -227,72 +227,88 @@ export default function CoffeeStreakHistoryScreen() {
         </View>
       </View>
 
-      <View style={styles.tabBar}>
+      <View style={styles.body}>
+        {error && !loading ? (
+          <View style={styles.errorBanner}>
+            <Text style={styles.errorText}>{error}</Text>
+            <TouchableOpacity onPress={loadFirstPage} style={styles.retryBtn}>
+              <Text style={styles.retryText}>Retry</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
+        {loading && items.length === 0 ? (
+          <View style={styles.centered}>
+            <ActivityIndicator size="large" color={BRAND_GREEN} />
+          </View>
+        ) : (
+          <FlatList
+            style={styles.listFlex}
+            data={items}
+            keyExtractor={(item, index) => {
+              const sid = "storeId" in item ? item.storeId : "";
+              const t =
+                tab === "active"
+                  ? (item as OwnerStreakActiveItem).customerName
+                  : tab === "rewards"
+                    ? (item as OwnerStreakRewardItem).redeemedAt
+                    : (item as OwnerStreakScanTodayItem).scannedAt;
+              return `${tab}-${sid}-${t}-${index}`;
+            }}
+            renderItem={renderItem}
+            contentContainerStyle={[
+              styles.listContent,
+              { paddingBottom: 12 },
+              items.length === 0 && styles.listEmpty,
+            ]}
+            refreshControl={
+              <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={BRAND_GREEN} />
+            }
+            onEndReached={onEndReached}
+            onEndReachedThreshold={0.35}
+            ListEmptyComponent={
+              !loading ? (
+                <Text style={styles.emptyText}>{emptyCopy}</Text>
+              ) : null
+            }
+            ListFooterComponent={
+              loadingMore ? (
+                <ActivityIndicator style={styles.footerSpinner} color={BRAND_GREEN} />
+              ) : null
+            }
+          />
+        )}
+      </View>
+
+      <View
+        style={[
+          styles.bottomTabBar,
+          { paddingBottom: Math.max(10, insets.bottom) },
+        ]}
+      >
         {tabs.map(({ key, label, Icon }) => {
           const active = tab === key;
           return (
             <TouchableOpacity
               key={key}
-              style={[styles.tab, active && styles.tabActive]}
+              style={[styles.bottomTab, active && styles.bottomTabActive]}
               onPress={() => setTab(key)}
-              activeOpacity={0.88}
+              activeOpacity={0.75}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
             >
-              <Icon size={16} color={active ? BRAND_GREEN : "#64748B"} />
-              <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>{label}</Text>
+              <Icon
+                size={22}
+                color={active ? BRAND_GREEN : "#94A3B8"}
+                strokeWidth={active ? 2.4 : 2}
+              />
+              <Text style={[styles.bottomTabLabel, active && styles.bottomTabLabelActive]}>
+                {label}
+              </Text>
             </TouchableOpacity>
           );
         })}
       </View>
-
-      {error && !loading ? (
-        <View style={styles.errorBanner}>
-          <Text style={styles.errorText}>{error}</Text>
-          <TouchableOpacity onPress={loadFirstPage} style={styles.retryBtn}>
-            <Text style={styles.retryText}>Retry</Text>
-          </TouchableOpacity>
-        </View>
-      ) : null}
-
-      {loading && items.length === 0 ? (
-        <View style={styles.centered}>
-          <ActivityIndicator size="large" color={BRAND_GREEN} />
-        </View>
-      ) : (
-        <FlatList
-          data={items}
-          keyExtractor={(item, index) => {
-            const sid = "storeId" in item ? item.storeId : "";
-            const t =
-              tab === "active"
-                ? (item as OwnerStreakActiveItem).customerName
-                : tab === "rewards"
-                  ? (item as OwnerStreakRewardItem).redeemedAt
-                  : (item as OwnerStreakScanTodayItem).scannedAt;
-            return `${tab}-${sid}-${t}-${index}`;
-          }}
-          renderItem={renderItem}
-          contentContainerStyle={[
-            styles.listContent,
-            { paddingBottom: 24 + insets.bottom },
-            items.length === 0 && styles.listEmpty,
-          ]}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={BRAND_GREEN} />
-          }
-          onEndReached={onEndReached}
-          onEndReachedThreshold={0.35}
-          ListEmptyComponent={
-            !loading ? (
-              <Text style={styles.emptyText}>{emptyCopy}</Text>
-            ) : null
-          }
-          ListFooterComponent={
-            loadingMore ? (
-              <ActivityIndicator style={styles.footerSpinner} color={BRAND_GREEN} />
-            ) : null
-          }
-        />
-      )}
     </View>
   );
 }
@@ -366,43 +382,51 @@ const styles = StyleSheet.create({
   headerSpacer: {
     width: 50,
   },
-  tabBar: {
-    flexDirection: "row",
-    marginHorizontal: 16,
-    marginTop: 14,
-    marginBottom: 8,
-    backgroundColor: "#E2E8F0",
-    borderRadius: 14,
-    padding: 4,
-  },
-  tab: {
+  body: {
     flex: 1,
+    minHeight: 0,
+  },
+  listFlex: {
+    flex: 1,
+  },
+  bottomTabBar: {
     flexDirection: "row",
+    alignItems: "stretch",
+    backgroundColor: "#FFFFFF",
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: "#E2E8F0",
+    paddingTop: 8,
+    paddingHorizontal: 4,
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: -3 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 16,
+  },
+  bottomTab: {
+    flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
-    paddingVertical: 10,
-    borderRadius: 11,
+    paddingVertical: 6,
+    borderRadius: 12,
+    marginHorizontal: 2,
   },
-  tabActive: {
-    backgroundColor: "#FFFFFF",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 3,
-    elevation: 2,
+  bottomTabActive: {
+    backgroundColor: "#F0FDF4",
   },
-  tabLabel: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#64748B",
+  bottomTabLabel: {
+    marginTop: 4,
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#94A3B8",
+    letterSpacing: -0.2,
   },
-  tabLabelActive: {
+  bottomTabLabelActive: {
     color: BRAND_GREEN,
   },
   listContent: {
     paddingHorizontal: 16,
-    paddingTop: 8,
+    paddingTop: 12,
   },
   listEmpty: {
     flexGrow: 1,
@@ -474,6 +498,7 @@ const styles = StyleSheet.create({
   },
   errorBanner: {
     marginHorizontal: 16,
+    marginTop: 10,
     marginBottom: 8,
     padding: 12,
     backgroundColor: "#FEF2F2",

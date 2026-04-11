@@ -2,7 +2,7 @@
 
 **Purpose:** Single entry point for humans and AI agents. Read this first, then follow links by role. This folder lives in git so every agent and clone gets the same context without re-scanning the whole repo.
 
-**Last updated:** 2026-04-09
+**Last updated:** 2026-04-10
 
 ---
 
@@ -13,6 +13,7 @@
 | **Referral Program v2** | ✅ Complete | `referralService.ts`, `Referral/index.tsx`, `SignIn/index.tsx` | 2-step claim: signup + scan receipt |
 | Coffee Streak | Active | `streakService.ts`, FIND `CoffeeStreak/`; cart-sync `CoffeeStreakProgram`, `CoffeeStreakHistory`, `streak.ts`; API `streak.ts` owner routes | Barcode redemption; **cart-sync Activity** + owner GET list APIs (`active-streaks`, `rewards-history`, `scans-today`) — [TASK_LOG](./TASK_LOG.md) 2026-04-09, [COFFEE_STREAK_CONTEXT](./COFFEE_STREAK_CONTEXT.md) |
 | **Find: Smart nearby (in-app)** | ✅ Shipped | `notification.ts` (API + Find service), `storeGeoQueries.ts`, `Dashboard/index.tsx`, `Notifications/index.tsx` | `POST /notifications/smart-nearby`; Coffee Streak signal = `isStreakPartner`; throttle + same-day dedupe; see TASK_LOG |
+| **Find: Deals Hub** | ✅ Shipped | `dealsHub.ts`, `userProfileBuilder.ts`, FIND `DealsHub/`, `Dashboard/index.tsx` | Store Discovery + For You + Smart Basket; deterministic personalization; coupon fallback when no nearby direct deals |
 
 ---
 

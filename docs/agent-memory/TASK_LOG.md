@@ -6,6 +6,37 @@
 
 ## Entries
 
+### 2026-04-10 — Find: Deals Hub (Store Discovery + For You + Smart Basket)
+
+- **Scope:** New Finder feature set for nearby deal discovery, personalized offer ranking, and smart basket assembly with minimal impact on existing navigation. Reuses nearby-store geo lookup, store pricing, inventory, receipt history, and rewards-tier cashback context.
+- **Changes:**
+  - **Backend**
+    - `apps/service-backend/src/controller/src/dealsHub.ts` — new protected `/deals-hub` router with:
+      - `POST /deals-hub/nearby-deals` — nearby stores + inventory + `StoreProductConfig` deals + coupon fallback
+      - `POST /deals-hub/personalized` — deterministic ranking using purchase profile + nearby deals
+      - `POST /deals-hub/smart-basket` — greedy category/store-aware basket suggestions
+    - `apps/service-backend/src/services/src/userProfileBuilder.ts` — 90-day purchase profile from `ReceiptScan` + `Purchase`, cached per user
+    - `apps/service-backend/src/controller/src/index.ts` — mounted `/deals-hub`
+  - **Shared types**
+    - `packages/shared-types/src/dealsHub.ts` — `IDealCard`, `INearbyDealsResponse`, `IPersonalizedDealsResponse`, `ISmartBasketResult`
+    - `packages/shared-types/package.json` + `src/index.ts` — exported the new module; rebuilt package `dist/`
+  - **Find app**
+    - `apps/find/services/dealsHub.ts` + `services/index.ts` — API client for all three endpoints
+    - `apps/find/screens/DealsHub/` — new screen, `StoreDealsTab`, `ForYouTab`, `DealCard`, `DealDetailModal`, `SmartBasketSheet`, shared styles
+    - `apps/find/App.tsx` — registered `deals-hub`
+    - `apps/find/screens/Dashboard/index.tsx` + `styles.ts` — added “Deals Near You” entry card between banners and nearby stores; passes current location into Deals Hub
+- **Behavior notes:**
+  - Nearby deal cards show store distance, savings, streak badge, and tier cashback context.
+  - Personalized ranking is deterministic (category/brand/product-name/store affinity + savings), not LLM-driven in v1.
+  - Smart Basket merges manually added items with auto-suggestions and groups them by store.
+  - Coupon fallback is used when nearby stores exist but no direct `dealPrice` records are available.
+- **Verification:**
+  - `apps/service-backend`: `npx tsc --noEmit` ✅
+  - `packages/shared-types`: `npm run build` ✅
+  - `apps/find`: `ReadLints` on changed files ✅
+  - `apps/find`: full `npx tsc --noEmit` still fails due pre-existing unrelated test/auth/search/service issues; no remaining Deals Hub-specific TypeScript errors after export/icon fixes.
+- **Follow-ups:** Real-device/manual QA for: Dashboard card → Deals Hub entry, nearby deal feed, personalized sections with seeded receipt history, smart basket grouping, and coupon-fallback empty-state handling.
+
 ### 2026-04-09 — Find: Smart nearby in-app notifications (Coffee Streak signal)
 
 - **Scope:** Finder-only in-app “Smart Notifications” when the user has location and nearby stores are resolved; no OS push (v1). Reuses the same geo query as Dashboard nearby stores.

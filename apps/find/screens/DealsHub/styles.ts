@@ -1,0 +1,85 @@
+import { StyleSheet } from "react-native";
+
+export const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: "#F8FAFC",
+  },
+  content: {
+    flex: 1,
+  },
+  tabRail: {
+    flexDirection: "row",
+    marginHorizontal: 20,
+    marginTop: 16,
+    marginBottom: 12,
+    backgroundColor: "#E2E8F0",
+    borderRadius: 16,
+    padding: 4,
+  },
+  tabButton: {
+    flex: 1,
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  tabButtonActive: {
+    backgroundColor: "#166534",
+  },
+  tabText: {
+    color: "#475569",
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  tabTextActive: {
+    color: "#FFFFFF",
+  },
+  tabBody: {
+    flex: 1,
+  },
+  floatingBasketButton: {
+    position: "absolute",
+    right: 20,
+    bottom: 28,
+    minWidth: 62,
+    height: 62,
+    borderRadius: 31,
+    backgroundColor: "#166534",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 18,
+    shadowColor: "#166534",
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.24,
+    shadowRadius: 18,
+    elevation: 12,
+    zIndex: 40,
+  },
+  floatingBasketLabel: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "800",
+    marginTop: 2,
+  },
+  floatingBasketBadge: {
+    position: "absolute",
+    top: -4,
+    right: -4,
+    minWidth: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: "#F97316",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 6,
+    borderWidth: 2,
+    borderColor: "#F8FAFC",
+  },
+  floatingBasketBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: "800",
+  },
+});

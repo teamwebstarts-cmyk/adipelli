@@ -112,6 +112,10 @@
     "./src/storeProductConfig": {
       "types": "./dist/storeProductConfig.d.ts",
       "default": "./dist/storeProductConfig.js"
+    },
+    "./src/dealsHub": {
+      "types": "./dist/dealsHub.d.ts",
+      "default": "./dist/dealsHub.js"
     }
   },
   "scripts": {

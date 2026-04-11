@@ -12,3 +12,4 @@ export * from './streakOwner';
 export * from './receiptScan';
 export * from './referral';
 export * from './wallet';
+export * from './dealsHub';

@@ -423,6 +423,106 @@ export const styles = StyleSheet.create({
     textTransform: "uppercase",
   },
 
+  dealsHubEntryCard: {
+    marginHorizontal: 20,
+    marginBottom: 18,
+    borderRadius: 24,
+    overflow: "hidden",
+    ...Platform.select({
+      ios: {
+        shadowColor: "#166534",
+        shadowOffset: { width: 0, height: 10 },
+        shadowOpacity: 0.18,
+        shadowRadius: 20,
+      },
+      android: {
+        elevation: 8,
+      },
+    }),
+  },
+  dealsHubEntryCardDisabled: {
+    opacity: 0.86,
+  },
+  dealsHubEntryGradient: {
+    padding: 20,
+    position: "relative",
+  },
+  dealsHubEntryGlow1: {
+    position: "absolute",
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    backgroundColor: "rgba(255,255,255,0.12)",
+    top: -45,
+    right: -35,
+  },
+  dealsHubEntryGlow2: {
+    position: "absolute",
+    width: 90,
+    height: 90,
+    borderRadius: 45,
+    backgroundColor: "rgba(255,255,255,0.08)",
+    bottom: -22,
+    left: 42,
+  },
+  dealsHubEntryHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  dealsHubEntryIconWrap: {
+    width: 52,
+    height: 52,
+    borderRadius: 18,
+    backgroundColor: "rgba(255,255,255,0.18)",
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 14,
+  },
+  dealsHubEntryTitleWrap: {
+    flex: 1,
+    marginRight: 12,
+  },
+  dealsHubEntryTitle: {
+    color: "#FFFFFF",
+    fontSize: 20,
+    fontWeight: "900",
+    letterSpacing: -0.4,
+  },
+  dealsHubEntrySubtitle: {
+    color: "rgba(255,255,255,0.82)",
+    fontSize: 13,
+    fontWeight: "600",
+    lineHeight: 19,
+    marginTop: 4,
+  },
+  dealsHubEntryFeatures: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+    marginTop: 18,
+  },
+  dealsHubFeaturePill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  dealsHubFeaturePillText: {
+    color: "#166534",
+    fontSize: 12,
+    fontWeight: "800",
+  },
+  dealsHubEntryFooter: {
+    color: "rgba(255,255,255,0.9)",
+    fontSize: 12,
+    fontWeight: "600",
+    lineHeight: 18,
+    marginTop: 16,
+  },
+
   // Categories
   categorySection: {
     marginBottom: 24,

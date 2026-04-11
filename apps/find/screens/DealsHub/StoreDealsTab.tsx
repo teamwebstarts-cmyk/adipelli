@@ -191,7 +191,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    paddingBottom: 120,
+    paddingBottom: 184,
   },
   sectionCard: {
     marginHorizontal: 20,

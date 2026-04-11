@@ -32,7 +32,6 @@ import RewardsScreen from "./screens/Rewards";
 import DigitalReceiptsScreen from "./screens/DigitalReceipts";
 import ProfileScreen from "./screens/Profile";
 import NotificationScreen from "./screens/Notifications";
-import DealsHubScreen from "./screens/DealsHub";
 import HelpCenterScreen from "./screens/HelpCenter";
 import ContactSupportScreen from "./screens/ContactSupport";
 import TermsAndConditionsScreen from "./screens/TermsAndConditions";
@@ -285,7 +284,6 @@ export default function App() {
         <Stack.Screen name="coffee-streak" component={CoffeeStreakScreen} />
         <Stack.Screen name="ProductDetails" component={ProductDetailsScreen as any} />
         <Stack.Screen name="product-details" component={ProductDetailsScreen as any} />
-        <Stack.Screen name="deals-hub" component={DealsHubScreen} />
         <Stack.Screen name="favorites" component={FavoritesScreen} />
         <Stack.Screen name="product-availability" component={ProductAvailabilityScreen} />
         <Stack.Screen name="location-select" component={LocationSelectScreen} />

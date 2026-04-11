@@ -54,8 +54,6 @@ import {
   FilterX, // For filtered empty state
   Fuel, // Gas station price
   Bell, // For notification button in header
-  Sparkles,
-  ShoppingBasket,
 } from "lucide-react-native";
 import { useNavigation } from "@react-navigation/native";
 import * as Location from "expo-location";
@@ -1679,66 +1677,6 @@ export default function CustomerHomeScreen() {
       >
         {/* Dynamic ad banners from API (image + optional link); no blank placeholder when none */}
         {adBanners.length > 0 && <AdBanner />}
-
-        <TouchableOpacity
-          style={[
-            styles.dealsHubEntryCard,
-            !(typeof coordinates?.lat === "number" && typeof coordinates?.lng === "number") && styles.dealsHubEntryCardDisabled,
-          ]}
-          activeOpacity={0.95}
-          disabled={!(typeof coordinates?.lat === "number" && typeof coordinates?.lng === "number")}
-          onPress={() =>
-            navigation.navigate("deals-hub", {
-              lat: coordinates?.lat,
-              lng: coordinates?.lng,
-              locationName,
-            })
-          }
-        >
-          <LinearGradient
-            colors={typeof coordinates?.lat === "number" && typeof coordinates?.lng === "number" ? ["#064E3B", "#166534", "#22C55E"] : ["#94A3B8", "#64748B", "#475569"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.dealsHubEntryGradient}
-          >
-            <View style={styles.dealsHubEntryGlow1} />
-            <View style={styles.dealsHubEntryGlow2} />
-
-            <View style={styles.dealsHubEntryHeader}>
-              <View style={styles.dealsHubEntryIconWrap}>
-                <Sparkles size={22} color="#FFFFFF" strokeWidth={2.2} />
-              </View>
-              <View style={styles.dealsHubEntryTitleWrap}>
-                <Text style={styles.dealsHubEntryTitle}>Deals Near You</Text>
-                <Text style={styles.dealsHubEntrySubtitle}>
-                  Store discovery, personalized offers, and a smart basket in one place.
-                </Text>
-              </View>
-              <ArrowRight size={20} color="#FFFFFF" strokeWidth={2.4} />
-            </View>
-
-            <View style={styles.dealsHubEntryFeatures}>
-              <View style={styles.dealsHubFeaturePill}>
-                <Store size={14} color="#166534" strokeWidth={2.2} />
-                <Text style={styles.dealsHubFeaturePillText}>Store Discovery</Text>
-              </View>
-              <View style={styles.dealsHubFeaturePill}>
-                <Sparkles size={14} color="#166534" strokeWidth={2.2} />
-                <Text style={styles.dealsHubFeaturePillText}>For You</Text>
-              </View>
-              <View style={styles.dealsHubFeaturePill}>
-                <ShoppingBasket size={14} color="#166534" strokeWidth={2.2} />
-                <Text style={styles.dealsHubFeaturePillText}>Smart Basket</Text>
-              </View>
-            </View>
-
-            <Text style={styles.dealsHubEntryFooter}>
-              {typeof coordinates?.lat === "number" && typeof coordinates?.lng === "number"
-                ? "Open nearby deals ranked by savings and your own purchase history."
-                : "Enable location to unlock nearby deal discovery."}
-            </Text>
-          </LinearGradient>
-        </TouchableOpacity>
 
         {/* Nearby Stores Section */}
         <View style={styles.stationsGrid}>

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Animated, Platform, Text, TouchableOpacity, View } from "react-native";
+import { Platform, Text, TouchableOpacity, View } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ShoppingBasket, Sparkles, Store } from "lucide-react-native";
@@ -30,7 +30,6 @@ export default function DealsHubScreen() {
   const [detailItem, setDetailItem] = useState<IDealCard | null>(null);
   const [basketVisible, setBasketVisible] = useState(false);
   const [basketItems, setBasketItems] = useState<IDealCard[]>([]);
-  const basketScale = useState(new Animated.Value(1))[0];
   const [coords, setCoords] = useState<{ lat?: number; lng?: number }>({
     lat: route.params?.lat,
     lng: route.params?.lng,
@@ -65,22 +64,6 @@ export default function DealsHubScreen() {
     return unsubscribe;
   }, [route.params]);
 
-  useEffect(() => {
-    Animated.sequence([
-      Animated.timing(basketScale, {
-        toValue: 1.06,
-        duration: 140,
-        useNativeDriver: true,
-      }),
-      Animated.spring(basketScale, {
-        toValue: 1,
-        useNativeDriver: true,
-        speed: 16,
-        bounciness: 8,
-      }),
-    ]).start();
-  }, [basketItems.length, basketScale]);
-
   const basketKeys = useMemo(() => new Set(basketItems.map((item) => itemKey(item))), [basketItems]);
 
   const addToBasket = useCallback((item: IDealCard) => {
@@ -114,11 +97,40 @@ export default function DealsHubScreen() {
     [closeDetail, navigation]
   );
 
-  const fabBottom = MAIN_TAB_BAR_OFFSET + SEGMENT_BAR_HEIGHT + 12;
+  const basketCount = basketItems.length;
+
+  const headerBasket = (
+    <TouchableOpacity
+      style={styles.headerBasketBtn}
+      onPress={() => setBasketVisible(true)}
+      activeOpacity={0.85}
+      accessibilityRole="button"
+      accessibilityLabel={basketCount ? `Basket, ${basketCount} items` : "Basket, empty"}
+    >
+      <ShoppingBasket size={22} color="#FFFFFF" strokeWidth={2.2} />
+      {basketCount > 0 ? (
+        <View style={styles.headerBasketBadge}>
+          <Text style={styles.headerBasketBadgeText}>{basketCount > 99 ? "99+" : String(basketCount)}</Text>
+        </View>
+      ) : null}
+    </TouchableOpacity>
+  );
 
   return (
     <View style={styles.container}>
-      <Header title="Deals Hub" icon={Sparkles} subtitle={locationSubtitle} />
+      <Header
+        title="Deals Hub"
+        icon={Sparkles}
+        subtitle={locationSubtitle}
+        rightElement={headerBasket}
+        onBackPress={() => {
+          try {
+            navigation.navigate("home");
+          } catch {
+            navigation.goBack();
+          }
+        }}
+      />
 
       <View style={styles.mainColumn}>
         <View style={[styles.tabBody, { paddingBottom: bottomChrome }]}>
@@ -173,20 +185,6 @@ export default function DealsHubScreen() {
           </TouchableOpacity>
         </View>
       </View>
-
-      <Animated.View
-        style={[styles.floatingBasketWrap, { bottom: fabBottom, transform: [{ scale: basketScale }] }]}
-      >
-        <TouchableOpacity style={styles.floatingBasketButton} onPress={() => setBasketVisible(true)} activeOpacity={0.92}>
-          <ShoppingBasket size={20} color="#FFFFFF" strokeWidth={2.2} />
-          <Text style={styles.floatingBasketLabel}>Basket</Text>
-          {basketItems.length > 0 ? (
-            <View style={styles.floatingBasketBadge}>
-              <Text style={styles.floatingBasketBadgeText}>{basketItems.length}</Text>
-            </View>
-          ) : null}
-        </TouchableOpacity>
-      </Animated.View>
 
       <DealDetailModal
         visible={!!detailItem}

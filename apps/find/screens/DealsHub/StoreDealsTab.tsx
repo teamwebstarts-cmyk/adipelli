@@ -11,6 +11,7 @@ import { Filter, MapPin, Tag } from "lucide-react-native";
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
 import { dealsHubService } from "../../services";
 import { DealCard } from "./DealCard";
+import { DealsHubContextStrip } from "./DealsHubContextStrip";
 
 type StoreDealsTabProps = {
   lat?: number;
@@ -93,17 +94,12 @@ export function StoreDealsTab({
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#166534"]} />
       }
     >
-      <View style={styles.sectionCard}>
-        <View style={styles.sectionIcon}>
-          <Tag size={18} color="#166534" strokeWidth={2.2} />
-        </View>
-        <View style={styles.sectionTextWrap}>
-          <Text style={styles.sectionTitle}>Store Discovery</Text>
-          <Text style={styles.sectionText}>
-            Nearby products with the strongest savings, shortest trips, and store-level deal descriptions.
-          </Text>
-        </View>
-      </View>
+      <DealsHubContextStrip
+        eyebrow="STORE DEALS"
+        description="Nearby products ranked by savings and distance. Use categories and sort to shortlist the best trips."
+      >
+        <Tag size={14} color="#166534" strokeWidth={2.2} />
+      </DealsHubContextStrip>
 
       <View style={styles.filtersBlock}>
         <Text style={styles.filtersLabel}>Browse by category</Text>
@@ -191,56 +187,20 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    paddingBottom: 184,
-  },
-  sectionCard: {
-    marginHorizontal: 20,
-    marginTop: 4,
-    marginBottom: 14,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 22,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    flexDirection: "row",
-    alignItems: "flex-start",
-  },
-  sectionIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 16,
-    backgroundColor: "#DCFCE7",
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 12,
-  },
-  sectionTextWrap: {
-    flex: 1,
-  },
-  sectionTitle: {
-    color: "#0F172A",
-    fontSize: 18,
-    fontWeight: "900",
-  },
-  sectionText: {
-    color: "#64748B",
-    marginTop: 6,
-    lineHeight: 20,
-    fontSize: 13,
-    fontWeight: "600",
+    paddingBottom: 148,
   },
   filtersBlock: {
     marginBottom: 8,
   },
   filtersLabel: {
-    marginHorizontal: 20,
+    marginHorizontal: 16,
     marginBottom: 10,
     color: "#475569",
     fontSize: 13,
     fontWeight: "800",
   },
   filtersRow: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingBottom: 6,
   },
   filterPill: {
@@ -266,7 +226,7 @@ const styles = StyleSheet.create({
   },
   sortRow: {
     marginTop: 4,
-    marginHorizontal: 20,
+    marginHorizontal: 16,
     marginBottom: 10,
   },
   sortLabelWrap: {
@@ -298,7 +258,7 @@ const styles = StyleSheet.create({
     color: "#166534",
   },
   stateCard: {
-    marginHorizontal: 20,
+    marginHorizontal: 16,
     marginTop: 8,
     marginBottom: 14,
     backgroundColor: "#FFFFFF",
@@ -324,7 +284,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   fallbackBanner: {
-    marginHorizontal: 20,
+    marginHorizontal: 16,
     marginBottom: 14,
     padding: 16,
     borderRadius: 18,

@@ -10,6 +10,8 @@ import { Sparkles, Store, TrendingUp } from "lucide-react-native";
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
 import { dealsHubService } from "../../services";
 import { DealCard } from "./DealCard";
+import { DealsHubContextStrip } from "./DealsHubContextStrip";
+import { PersonalizedInfoModal } from "./PersonalizedInfoModal";
 
 type ForYouTabProps = {
   lat?: number;
@@ -28,9 +30,9 @@ type SectionConfig = {
 };
 
 function SectionIcon({ icon }: { icon: SectionConfig["icon"] }) {
-  if (icon === "store") return <Store size={18} color="#166534" strokeWidth={2.2} />;
-  if (icon === "trending") return <TrendingUp size={18} color="#166534" strokeWidth={2.2} />;
-  return <Sparkles size={18} color="#166534" strokeWidth={2.2} />;
+  if (icon === "store") return <Store size={16} color="#166534" strokeWidth={2.2} />;
+  if (icon === "trending") return <TrendingUp size={16} color="#166534" strokeWidth={2.2} />;
+  return <Sparkles size={16} color="#166534" strokeWidth={2.2} />;
 }
 
 export function ForYouTab({
@@ -43,6 +45,7 @@ export function ForYouTab({
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [sections, setSections] = useState<SectionConfig[]>([]);
+  const [infoOpen, setInfoOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (typeof lat !== "number" || typeof lng !== "number") {
@@ -123,17 +126,16 @@ export function ForYouTab({
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#166534"]} />
       }
     >
-      <View style={styles.heroCard}>
-        <View style={styles.heroIcon}>
-          <Sparkles size={20} color="#166534" strokeWidth={2.2} />
-        </View>
-        <View style={styles.heroTextWrap}>
-          <Text style={styles.heroTitle}>Personalized offers engine</Text>
-          <Text style={styles.heroText}>
-            Finder is reading your existing receipt and rewards history to rank the nearby deals that are most likely to matter to you.
-          </Text>
-        </View>
-      </View>
+      <DealsHubContextStrip
+        eyebrow="FOR YOU"
+        description="Offers ranked from your receipts and rewards—tap below for the full privacy-friendly explanation."
+        actionLabel="How this works"
+        onActionPress={() => setInfoOpen(true)}
+      >
+        <Sparkles size={14} color="#166534" strokeWidth={2.2} />
+      </DealsHubContextStrip>
+
+      <PersonalizedInfoModal visible={infoOpen} onClose={() => setInfoOpen(false)} />
 
       {loading ? (
         <View style={styles.stateCard}>
@@ -159,8 +161,12 @@ export function ForYouTab({
               <SectionIcon icon={section.icon} />
             </View>
             <View style={styles.sectionHeaderText}>
-              <Text style={styles.sectionTitle}>{section.title}</Text>
-              <Text style={styles.sectionSubtitle}>{section.subtitle}</Text>
+              <Text style={styles.sectionTitle} numberOfLines={1}>
+                {section.title}
+              </Text>
+              <Text style={styles.sectionSubtitle} numberOfLines={2}>
+                {section.subtitle}
+              </Text>
             </View>
           </View>
 
@@ -184,46 +190,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    paddingBottom: 184,
-  },
-  heroCard: {
-    marginHorizontal: 20,
-    marginTop: 4,
-    marginBottom: 16,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 22,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    flexDirection: "row",
-    alignItems: "flex-start",
-  },
-  heroIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 16,
-    backgroundColor: "#DCFCE7",
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 12,
-  },
-  heroTextWrap: {
-    flex: 1,
-  },
-  heroTitle: {
-    color: "#0F172A",
-    fontSize: 18,
-    fontWeight: "900",
-  },
-  heroText: {
-    marginTop: 6,
-    color: "#64748B",
-    fontSize: 13,
-    fontWeight: "600",
-    lineHeight: 20,
+    paddingBottom: 148,
   },
   stateCard: {
-    marginHorizontal: 20,
+    marginHorizontal: 16,
     marginBottom: 16,
     backgroundColor: "#FFFFFF",
     borderRadius: 22,
@@ -248,36 +218,39 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   sectionBlock: {
-    marginBottom: 4,
+    marginBottom: 2,
   },
   sectionHeader: {
     flexDirection: "row",
     alignItems: "center",
-    marginHorizontal: 20,
-    marginBottom: 12,
+    marginHorizontal: 16,
+    marginBottom: 8,
+    paddingVertical: 4,
   },
   sectionIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
+    width: 34,
+    height: 34,
+    borderRadius: 12,
     backgroundColor: "#DCFCE7",
     alignItems: "center",
     justifyContent: "center",
-    marginRight: 12,
+    marginRight: 10,
   },
   sectionHeaderText: {
     flex: 1,
+    minWidth: 0,
   },
   sectionTitle: {
     color: "#0F172A",
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: "900",
+    letterSpacing: -0.2,
   },
   sectionSubtitle: {
     color: "#64748B",
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "600",
-    marginTop: 4,
-    lineHeight: 18,
+    marginTop: 2,
+    lineHeight: 15,
   },
 });

@@ -111,13 +111,21 @@ export async function evaluateCustomerTasks(models: Models, userId: string, opts
     const completed = target > 0 && value >= target;
     const rewardAmount = Number(task.rewardCashbackAmount) > 0 ? Number(task.rewardCashbackAmount) : parseCurrencyAmount(task.reward);
     const rewardTier: TaskLevel = (task.automation?.rewardTier || "bronze") as TaskLevel;
-    const status = completed ? (rewardAmount > 0 ? "completed" : "completed") : value > 0 ? "in_progress" : "not_started";
 
     const existing = await TaskProgress.findOne({
       userId: new Types.ObjectId(userId),
       taskId: task._id,
       windowKey: key,
     });
+
+    const alreadyFulfilled = Boolean(existing?.rewardAppliedAt);
+    const status = alreadyFulfilled
+      ? "rewarded"
+      : completed
+        ? "completed"
+        : value > 0
+          ? "in_progress"
+          : "not_started";
 
     const baseDoc = {
       metric: rule.metric,
@@ -143,12 +151,14 @@ export async function evaluateCustomerTasks(models: Models, userId: string, opts
       await doc.save();
     }
 
-    // Credit cashback once when task becomes completed.
-    if (completed && rewardAmount > 0 && !doc.rewardAppliedAt) {
-      await User.updateOne(
-        { _id: new Types.ObjectId(userId) },
-        { $inc: { [`rewardsCashbackByTier.${rewardTier}`]: rewardAmount } }
-      );
+    // One-time fulfillment: cashback credits wallet; non-cashback marks rewarded without wallet change.
+    if (completed && !doc.rewardAppliedAt) {
+      if (rewardAmount > 0) {
+        await User.updateOne(
+          { _id: new Types.ObjectId(userId) },
+          { $inc: { [`rewardsCashbackByTier.${rewardTier}`]: rewardAmount } }
+        );
+      }
       doc.rewardAppliedAt = now;
       doc.status = "rewarded";
       await doc.save();

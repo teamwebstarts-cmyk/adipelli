@@ -129,6 +129,14 @@ function formatCash(n: number): string {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n);
 }
 
+/** Task is finished for the current automation window (reward applied / marked fulfilled). */
+function isCustomerTaskFullyDone(task: TaskWithProgress): boolean {
+  const p = task.progress;
+  if (!p || !p.progressTarget || p.progressTarget <= 0) return false;
+  if (p.status === 'rewarded') return true;
+  return p.status === 'completed' && (p.progressPercent >= 100 || p.progressValue >= p.progressTarget);
+}
+
 const LOCKED_TIER_COPY = {
   silver: {
     title: 'Silver locked',
@@ -412,19 +420,46 @@ const RewardsScreen = () => {
               </View>
             ) : (
               <View style={styles.taskListInner}>
-                {tasks.map((task) => (
-                  <View key={String(task._id)} style={styles.taskCardNested}>
+                {tasks.map((task) => {
+                  const taskDone = isCustomerTaskFullyDone(task);
+                  return (
+                  <View
+                    key={String(task._id)}
+                    style={[styles.taskCardNested, taskDone && styles.taskCardNestedCompleted]}
+                    accessibilityState={taskDone ? { disabled: true } : undefined}
+                  >
                     {task.image ? (
-                      <Image source={{ uri: task.image }} style={styles.taskCardImage} resizeMode="cover" />
+                      <Image
+                        source={{ uri: task.image }}
+                        style={[styles.taskCardImage, taskDone && styles.taskCardImageDimmed]}
+                        resizeMode="cover"
+                      />
                     ) : null}
                     <View style={styles.taskCardBody}>
-                      <Text style={styles.taskHeading}>{task.heading}</Text>
-                      {task.subHeading ? <Text style={styles.taskSubHeading}>{task.subHeading}</Text> : null}
-                      <View style={styles.taskRewardRow}>
+                      <View style={styles.taskCardTitleRow}>
+                        <Text
+                          style={[styles.taskHeading, styles.taskHeadingInRow, taskDone && styles.taskHeadingMuted]}
+                          numberOfLines={2}
+                        >
+                          {task.heading}
+                        </Text>
+                        {taskDone ? (
+                          <View style={styles.taskCompletedPill} accessibilityRole="text" accessibilityLabel="Completed">
+                            <CheckCircle2 size={15} color="#166534" strokeWidth={2.4} />
+                            <Text style={styles.taskCompletedPillText}>Completed</Text>
+                          </View>
+                        ) : null}
+                      </View>
+                      {task.subHeading ? (
+                        <Text style={[styles.taskSubHeading, taskDone && styles.taskSubHeadingMuted]}>{task.subHeading}</Text>
+                      ) : null}
+                      <View style={[styles.taskRewardRow, taskDone && styles.taskRewardRowMuted]}>
                         <View style={styles.taskRewardIconWrap}>
                           <Sparkles size={15} color="#15803D" strokeWidth={2.4} />
                         </View>
-                        <Text style={styles.taskReward}>{normalizeTaskReward(task.reward)}</Text>
+                        <Text style={[styles.taskReward, taskDone && styles.taskRewardMuted]}>
+                          {normalizeTaskReward(task.reward)}
+                        </Text>
                       </View>
                       <View style={styles.taskExpiresRow}>
                         <View style={styles.taskExpiresIconWrap}>
@@ -454,17 +489,20 @@ const RewardsScreen = () => {
                       {task.progress && task.progress.progressTarget > 0 ? (
                         <View style={styles.taskProgressBlock}>
                           <View style={styles.taskProgressHead}>
-                            <Text style={styles.taskProgressLabel}>Progress</Text>
-                            <Text style={styles.taskProgressValue}>
+                            <Text style={[styles.taskProgressLabel, taskDone && styles.taskProgressLabelDone]}>Progress</Text>
+                            <Text style={[styles.taskProgressValue, taskDone && styles.taskProgressValueDone]}>
                               {Math.min(task.progress.progressValue, task.progress.progressTarget)}/
                               {task.progress.progressTarget}
                             </Text>
                           </View>
-                          <View style={styles.taskProgressTrack}>
+                          <View style={[styles.taskProgressTrack, taskDone && styles.taskProgressTrackDone]}>
                             <View
                               style={[
                                 styles.taskProgressFill,
-                                { width: `${Math.min(100, Math.max(0, task.progress.progressPercent || 0))}%` },
+                                taskDone && styles.taskProgressFillDone,
+                                {
+                                  width: `${taskDone ? 100 : Math.min(100, Math.max(0, task.progress.progressPercent || 0))}%`,
+                                },
                               ]}
                             />
                           </View>
@@ -472,7 +510,8 @@ const RewardsScreen = () => {
                       ) : null}
                     </View>
                   </View>
-                ))}
+                );
+                })}
               </View>
             )}
           </View>

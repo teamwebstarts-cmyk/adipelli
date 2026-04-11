@@ -1341,6 +1341,74 @@ export const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 1,
   },
+  /** Fulfilled for this progress window — cash back applied or non-cash reward marked done */
+  taskCardNestedCompleted: {
+    backgroundColor: '#F1F5F9',
+    borderColor: '#E2E8F0',
+    borderLeftColor: '#86EFAC',
+    opacity: 0.88,
+  },
+  taskCardImageDimmed: {
+    opacity: 0.55,
+  },
+  taskCardTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginBottom: 6,
+    minWidth: 0,
+  },
+  taskHeadingInRow: {
+    flex: 1,
+    minWidth: 0,
+    marginBottom: 0,
+  },
+  taskHeadingMuted: {
+    color: '#64748B',
+  },
+  taskSubHeadingMuted: {
+    color: '#94A3B8',
+  },
+  taskCompletedPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    flexShrink: 0,
+    marginTop: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: '#DCFCE7',
+    borderWidth: 1,
+    borderColor: '#86EFAC',
+  },
+  taskCompletedPillText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#166534',
+    letterSpacing: 0.2,
+  },
+  taskRewardRowMuted: {
+    backgroundColor: '#ECFDF5',
+    borderColor: '#D1FAE5',
+    opacity: 0.85,
+  },
+  taskRewardMuted: {
+    color: '#4ADE80',
+  },
+  taskProgressLabelDone: {
+    color: '#64748B',
+  },
+  taskProgressValueDone: {
+    color: '#15803D',
+  },
+  taskProgressTrackDone: {
+    backgroundColor: '#E2E8F0',
+  },
+  taskProgressFillDone: {
+    backgroundColor: '#22C55E',
+  },
   taskCardImage: {
     width: '100%',
     height: 160,

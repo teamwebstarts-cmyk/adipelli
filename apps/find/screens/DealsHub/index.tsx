@@ -135,13 +135,7 @@ export default function DealsHubScreen() {
       <View style={styles.mainColumn}>
         <View style={[styles.tabBody, { paddingBottom: bottomChrome }]}>
           {activeTab === "store" ? (
-            <StoreDealsTab
-              lat={coords.lat}
-              lng={coords.lng}
-              basketItems={basketItems}
-              onOpenDetail={openDetail}
-              onAddToBasket={addToBasket}
-            />
+            <StoreDealsTab lat={coords.lat} lng={coords.lng} basketItems={basketItems} onAddToBasket={addToBasket} />
           ) : (
             <ForYouTab
               lat={coords.lat}

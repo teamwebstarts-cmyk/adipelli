@@ -7,7 +7,8 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { Filter, MapPin, Tag } from "lucide-react-native";
+import { useNavigation } from "@react-navigation/native";
+import { MapPin, Tag } from "lucide-react-native";
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
 import { dealsHubService } from "../../services";
 import { DealCard } from "./DealCard";
@@ -17,28 +18,70 @@ type StoreDealsTabProps = {
   lat?: number;
   lng?: number;
   basketItems: IDealCard[];
-  onOpenDetail: (item: IDealCard) => void;
   onAddToBasket: (item: IDealCard) => void;
 };
 
-export function StoreDealsTab({
-  lat,
-  lng,
-  basketItems,
-  onOpenDetail,
-  onAddToBasket,
-}: StoreDealsTabProps) {
+function cardKey(item: IDealCard): string {
+  return `${item.source || "deal"}:${String(item.couponId || item.productId)}:${String(item.storeId)}`;
+}
+
+function partitionBySource(rows: IDealCard[]) {
+  const campaigns: IDealCard[] = [];
+  const streaks: IDealCard[] = [];
+  const coupons: IDealCard[] = [];
+  const products: IDealCard[] = [];
+  for (const row of rows) {
+    switch (row.source) {
+      case "campaign":
+        campaigns.push(row);
+        break;
+      case "streak":
+        streaks.push(row);
+        break;
+      case "coupon":
+        coupons.push(row);
+        break;
+      default:
+        products.push(row);
+    }
+  }
+  return { campaigns, streaks, coupons, products };
+}
+
+function mergeCouponRows(fromDeals: IDealCard[], fromApi: IDealCard[] | undefined): IDealCard[] {
+  const seen = new Set<string>();
+  const out: IDealCard[] = [];
+  for (const c of [...fromDeals, ...(fromApi || [])]) {
+    if (c.source !== "coupon") continue;
+    const k = `${String(c.couponId || c.productId)}:${String(c.storeId)}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(c);
+  }
+  return out;
+}
+
+export function StoreDealsTab({ lat, lng, basketItems, onAddToBasket }: StoreDealsTabProps) {
+  const navigation = useNavigation<any>();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [deals, setDeals] = useState<IDealCard[]>([]);
+  const [apiCoupons, setApiCoupons] = useState<IDealCard[]>([]);
   const [fallbackCoupons, setFallbackCoupons] = useState<IDealCard[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
-  const [sortBy, setSortBy] = useState<"savings" | "distance">("savings");
+
+  const goToStore = useCallback(
+    (item: IDealCard) => {
+      navigation.navigate("station-profile", { stationId: item.storeId });
+    },
+    [navigation]
+  );
 
   const load = useCallback(async () => {
     if (typeof lat !== "number" || typeof lng !== "number") {
       setDeals([]);
+      setApiCoupons([]);
       setFallbackCoupons([]);
       setCategories([]);
       setLoading(false);
@@ -51,21 +94,23 @@ export function StoreDealsTab({
         lat,
         lng,
         category: selectedCategory !== "All" ? selectedCategory : undefined,
-        sortBy,
+        sortBy: "savings",
       });
       setDeals(response.deals || []);
+      setApiCoupons(response.coupons || []);
       setFallbackCoupons(response.fallbackCoupons || []);
       setCategories(response.categories || []);
     } catch (error) {
       console.warn("[DealsHub] nearby deals error:", error);
       setDeals([]);
+      setApiCoupons([]);
       setFallbackCoupons([]);
       setCategories([]);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [lat, lng, selectedCategory, sortBy]);
+  }, [lat, lng, selectedCategory]);
 
   useEffect(() => {
     setLoading(true);
@@ -78,12 +123,61 @@ export function StoreDealsTab({
   }, [load]);
 
   const categoryOptions = useMemo(() => ["All", ...categories], [categories]);
-  const cards = deals.length > 0 ? deals : fallbackCoupons;
-  const isFallbackMode = deals.length === 0 && fallbackCoupons.length > 0;
+
+  const { campaigns, streaks, couponRows, productDeals, hasAny } = useMemo(() => {
+    if (deals.length > 0) {
+      const part = partitionBySource(deals);
+      const couponMerged = mergeCouponRows(part.coupons, apiCoupons);
+      return {
+        campaigns: part.campaigns,
+        streaks: part.streaks,
+        couponRows: couponMerged,
+        productDeals: part.products,
+        hasAny:
+          part.campaigns.length +
+            part.streaks.length +
+            couponMerged.length +
+            part.products.length >
+          0,
+      };
+    }
+    const fb = partitionBySource(fallbackCoupons);
+    const couponMerged = mergeCouponRows(fb.coupons, []);
+    const total =
+      fb.campaigns.length + fb.streaks.length + couponMerged.length + fb.products.length;
+    return {
+      campaigns: fb.campaigns,
+      streaks: fb.streaks,
+      couponRows: couponMerged,
+      productDeals: fb.products,
+      hasAny: total > 0,
+    };
+  }, [deals, apiCoupons, fallbackCoupons]);
+
   const basketKeys = useMemo(
     () => new Set(basketItems.map((item) => `${item.productId}:${item.storeId}`)),
     [basketItems]
   );
+
+  const renderSection = (title: string, items: IDealCard[], hideTitle = false) => {
+    if (!items.length) return null;
+    return (
+      <View style={styles.section}>
+        {!hideTitle ? <Text style={styles.sectionTitle}>{title}</Text> : null}
+        {items.map((item) => (
+          <DealCard
+            key={cardKey(item)}
+            item={item}
+            compact
+            storeDealsMode
+            inBasket={basketKeys.has(`${item.productId}:${item.storeId}`)}
+            onPress={goToStore}
+            onAddToBasket={onAddToBasket}
+          />
+        ))}
+      </View>
+    );
+  };
 
   return (
     <ScrollView
@@ -96,7 +190,7 @@ export function StoreDealsTab({
     >
       <DealsHubContextStrip
         eyebrow="STORE DEALS"
-        description="Nearby products ranked by savings and distance. Use categories and sort to shortlist the best trips."
+        description="Deals shops have posted, Coffee Streak partners, coupons, and per-product markdowns near you. Tap a card to open that store."
       >
         <Tag size={14} color="#166534" strokeWidth={2.2} />
       </DealsHubContextStrip>
@@ -117,30 +211,6 @@ export function StoreDealsTab({
             );
           })}
         </ScrollView>
-
-        <View style={styles.sortRow}>
-          <View style={styles.sortLabelWrap}>
-            <Filter size={14} color="#64748B" strokeWidth={2.2} />
-            <Text style={styles.filtersLabel}>Sort by</Text>
-          </View>
-          <View style={styles.sortButtons}>
-            {([
-              ["savings", "Biggest savings"],
-              ["distance", "Closest first"],
-            ] as const).map(([value, label]) => {
-              const active = sortBy === value;
-              return (
-                <TouchableOpacity
-                  key={value}
-                  style={[styles.sortPill, active && styles.sortPillActive]}
-                  onPress={() => setSortBy(value)}
-                >
-                  <Text style={[styles.sortPillText, active && styles.sortPillTextActive]}>{label}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </View>
       </View>
 
       {loading ? (
@@ -150,34 +220,24 @@ export function StoreDealsTab({
         </View>
       ) : null}
 
-      {!loading && cards.length === 0 ? (
+      {!loading && !hasAny ? (
         <View style={styles.stateCard}>
           <MapPin size={18} color="#166534" strokeWidth={2.2} />
           <Text style={styles.stateTitle}>No nearby deals yet</Text>
           <Text style={styles.stateText}>
-            Once nearby stores add deal pricing, this screen will surface them here first.
+            Once nearby stores add deal pricing or promotions, this screen will surface them here first.
           </Text>
         </View>
       ) : null}
 
-      {!loading && isFallbackMode ? (
-        <View style={styles.fallbackBanner}>
-          <Text style={styles.fallbackTitle}>Showing nearby coupon-backed offers</Text>
-          <Text style={styles.fallbackText}>
-            We didn’t find direct deal pricing nearby, so we’re highlighting the best active coupon matches instead.
-          </Text>
-        </View>
+      {!loading && hasAny ? (
+        <>
+          {renderSection("Deals from shops", campaigns)}
+          {renderSection("Coffee Streak partners", streaks, true)}
+          {renderSection("Coupons", couponRows)}
+          {renderSection("Product deals", productDeals)}
+        </>
       ) : null}
-
-      {cards.map((item) => (
-        <DealCard
-          key={`${item.productId}:${item.storeId}:${item.couponId || "deal"}`}
-          item={item}
-          inBasket={basketKeys.has(`${item.productId}:${item.storeId}`)}
-          onPress={onOpenDetail}
-          onAddToBasket={onAddToBasket}
-        />
-      ))}
     </ScrollView>
   );
 }
@@ -188,6 +248,18 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingBottom: 148,
+  },
+  section: {
+    marginBottom: 4,
+  },
+  sectionTitle: {
+    marginHorizontal: 16,
+    marginTop: 4,
+    marginBottom: 10,
+    color: "#0F172A",
+    fontSize: 15,
+    fontWeight: "900",
+    letterSpacing: -0.2,
   },
   filtersBlock: {
     marginBottom: 8,
@@ -201,7 +273,11 @@ const styles = StyleSheet.create({
   },
   filtersRow: {
     paddingHorizontal: 16,
-    paddingBottom: 6,
+    paddingBottom: 2,
+  },
+  filterPillActive: {
+    backgroundColor: "#166534",
+    borderColor: "#166534",
   },
   filterPill: {
     paddingHorizontal: 14,
@@ -212,10 +288,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#E2E8F0",
   },
-  filterPillActive: {
-    backgroundColor: "#166534",
-    borderColor: "#166534",
-  },
   filterPillText: {
     color: "#475569",
     fontSize: 13,
@@ -223,39 +295,6 @@ const styles = StyleSheet.create({
   },
   filterPillTextActive: {
     color: "#FFFFFF",
-  },
-  sortRow: {
-    marginTop: 4,
-    marginHorizontal: 16,
-    marginBottom: 10,
-  },
-  sortLabelWrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginBottom: 10,
-  },
-  sortButtons: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 10,
-  },
-  sortPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 14,
-    backgroundColor: "#E2E8F0",
-  },
-  sortPillActive: {
-    backgroundColor: "#DCFCE7",
-  },
-  sortPillText: {
-    color: "#475569",
-    fontSize: 12,
-    fontWeight: "800",
-  },
-  sortPillTextActive: {
-    color: "#166534",
   },
   stateCard: {
     marginHorizontal: 16,
@@ -282,24 +321,5 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     fontWeight: "600",
     textAlign: "center",
-  },
-  fallbackBanner: {
-    marginHorizontal: 16,
-    marginBottom: 14,
-    padding: 16,
-    borderRadius: 18,
-    backgroundColor: "#EEF2FF",
-  },
-  fallbackTitle: {
-    color: "#3730A3",
-    fontSize: 14,
-    fontWeight: "900",
-  },
-  fallbackText: {
-    color: "#4338CA",
-    fontSize: 12,
-    fontWeight: "600",
-    lineHeight: 18,
-    marginTop: 6,
   },
 });

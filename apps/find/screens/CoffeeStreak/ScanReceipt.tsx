@@ -164,48 +164,6 @@ const PROCESSING_STEPS: { phase: ProcessingPhase; label: string; sublabel: strin
   { phase: "finalising", label: "Confirming details", sublabel: "Almost done…" },
 ];
 
-/* ─── Animated scan line ─── */
-function ScanLine_() {
-  const y = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(y, {
-          toValue: 1,
-          duration: 2200,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-        Animated.timing(y, {
-          toValue: 0,
-          duration: 2200,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-      ])
-    ).start();
-  }, []);
-
-  const FRAME_H = SW * 1.28;
-  const translateY = y.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, FRAME_H - 2],
-  });
-
-  return (
-    <>
-      <Animated.View
-        pointerEvents="none"
-        style={[styles.scanLineBloom, { transform: [{ translateY }] }]}
-      />
-      <Animated.View
-        pointerEvents="none"
-        style={[styles.scanLine, { transform: [{ translateY }] }]}
-      />
-    </>
-  );
-}
-
 /* ─── Corner bracket ─── */
 function CornerBracket({
   pos,
@@ -1223,7 +1181,6 @@ export default function ScanReceiptScreen() {
           <CornerBracket pos="tr" />
           <CornerBracket pos="bl" />
           <CornerBracket pos="br" />
-          <ScanLine_ />
         </View>
       </View>
 
@@ -1496,26 +1453,6 @@ const styles = StyleSheet.create({
     position: "absolute",
     width: 36,
     height: 36,
-  },
-  scanLine: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    height: 3,
-    backgroundColor: "#4ADE80",
-    shadowColor: "#4ADE80",
-    shadowOpacity: 0.95,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 0 },
-    elevation: 0,
-  },
-  scanLineBloom: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    height: 16,
-    backgroundColor: "#4ADE80",
-    opacity: 0.08,
   },
   captureBar: {
     position: "absolute",

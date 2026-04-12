@@ -6,7 +6,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { MapPin, ShoppingBasket, Sparkles, Store, Tag } from "lucide-react-native";
+import { Coffee, MapPin, ShoppingBasket, Sparkles, Store, Tag } from "lucide-react-native";
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
 import { resolveImageUrl } from "../../services/utils";
 
@@ -15,6 +15,11 @@ type DealCardProps = {
   inBasket?: boolean;
   onPress: (item: IDealCard) => void;
   onAddToBasket?: (item: IDealCard) => void;
+  compact?: boolean;
+  /** Store Deals tab: larger thumbnail, tap opens store (no detail sheet). */
+  storeDealsMode?: boolean;
+  /** For You tab: tighter card sizing and typography. */
+  forYouCompact?: boolean;
 };
 
 function formatMoney(value?: number | null): string {
@@ -29,20 +34,236 @@ function couponLabel(item: IDealCard): string {
   return "Coupon";
 }
 
+function offerLabel(item: IDealCard): string {
+  switch (item.source) {
+    case "streak":
+      return "Coffee Streak offer";
+    case "campaign":
+      return "Store promotion";
+    case "coupon":
+      return couponLabel(item);
+    case "deal":
+      return "Store offer";
+    default:
+      return couponLabel(item);
+  }
+}
+
+function offerHeadline(item: IDealCard): string {
+  if (item.source === "streak") return "Coffee Streak program";
+  if (item.source === "coupon") return item.couponName || couponLabel(item);
+  return item.productName || "Store promotion";
+}
+
+function offerSupportText(item: IDealCard): string {
+  return (
+    item.dealDescription ||
+    item.productDescription ||
+    (item.source === "streak"
+      ? "Buy an eligible coffee or tea and scan your receipt to keep the streak going."
+      : "Open the store to see more details about this nearby offer.")
+  );
+}
+
 function cashbackLabel(item: IDealCard): string | null {
   if (!item.cashbackRate || !item.cashbackTier) return null;
   return `+${Math.round(item.cashbackRate * 1000) / 10}% ${item.cashbackTier} cashback`;
 }
 
-export function DealCard({ item, inBasket, onPress, onAddToBasket }: DealCardProps) {
+export function DealCard({
+  item,
+  inBasket,
+  onPress,
+  onAddToBasket,
+  compact = false,
+  storeDealsMode = false,
+  forYouCompact = false,
+}: DealCardProps) {
   const imageUrl = item.productImage ? resolveImageUrl(item.productImage) || item.productImage : undefined;
-  const showPrice = item.source !== "coupon" && item.dealPrice != null;
+  const showPrice = item.source === "deal" && item.dealPrice != null;
+  const streakStoreOnly = item.source === "streak" && String(item.productId).startsWith("streak:");
+  const canAddToBasket = item.source === "deal" || (item.source === "streak" && !streakStoreOnly);
   const cashback = cashbackLabel(item);
+  const compactOfferCard = compact && !showPrice;
+
+  /** Store Deals — one minimal row per Coffee Streak partner (tap → store). */
+  if (storeDealsMode && item.source === "streak") {
+    return (
+      <TouchableOpacity
+        style={[styles.streakMiniCard, styles.cardFlat]}
+        activeOpacity={0.92}
+        onPress={() => onPress(item)}
+        accessibilityRole="button"
+        accessibilityLabel={`${item.storeName}, Coffee Streak partner, ${item.storeDistanceText || ""}`}
+      >
+        <View style={styles.streakMiniIconWrap}>
+          <Coffee size={24} color="#92400E" strokeWidth={2} />
+        </View>
+        <View style={styles.streakMiniBody}>
+          <Text style={styles.streakMiniStoreName} numberOfLines={1}>
+            {item.storeName}
+          </Text>
+          <View style={styles.streakMiniLabelRow}>
+            <View style={styles.streakMiniDot} />
+            <Text style={styles.streakMiniLabel}>Earn free coffee</Text>
+          </View>
+        </View>
+        {item.storeDistanceText ? (
+          <View style={styles.streakMiniDistance}>
+            <MapPin size={12} color="#94A3B8" strokeWidth={2.2} />
+            <Text style={styles.streakMiniDistanceText}>{item.storeDistanceText}</Text>
+          </View>
+        ) : null}
+      </TouchableOpacity>
+    );
+  }
+
+  if (compactOfferCard) {
+    return (
+      <TouchableOpacity
+        style={[
+          styles.card,
+          styles.cardCompact,
+          forYouCompact && styles.cardForYou,
+          styles.offerCompactCard,
+          storeDealsMode && styles.cardFlat,
+        ]}
+        activeOpacity={0.96}
+        onPress={() => onPress(item)}
+      >
+        <View style={styles.offerCompactTopRow}>
+          <View
+            style={[
+              styles.imageWrap,
+              styles.imageWrapCompact,
+              forYouCompact && styles.imageWrapForYou,
+              storeDealsMode && styles.imageWrapStoreDeals,
+            ]}
+          >
+            {imageUrl ? (
+              <Image source={{ uri: imageUrl }} style={styles.image} />
+            ) : (
+              <View style={styles.imageFallback}>
+                <Sparkles size={18} color="#166534" strokeWidth={2.2} />
+              </View>
+            )}
+          </View>
+
+          <View style={styles.offerCompactContent}>
+            <View style={styles.offerCompactHeader}>
+              <Text style={styles.offerCompactStoreName} numberOfLines={1}>
+                {item.storeName}
+              </Text>
+              {item.storeDistanceText ? (
+                <View style={styles.offerCompactDistanceWrap}>
+                  <MapPin size={12} color="#64748B" strokeWidth={2.2} />
+                  <Text style={styles.offerCompactDistanceText}>{item.storeDistanceText}</Text>
+                </View>
+              ) : null}
+            </View>
+
+            {!storeDealsMode ? (
+              <Text style={styles.offerCompactTitle} numberOfLines={1}>
+                {offerHeadline(item)}
+              </Text>
+            ) : null}
+
+            <View style={[styles.offerCompactChipRow, storeDealsMode && styles.offerCompactChipRowTight]}>
+              {item.source === "streak" ? (
+                <View style={[styles.chip, styles.chipCompact, styles.streakChip]}>
+                  <Sparkles size={11} color="#BE185D" strokeWidth={2.2} />
+                  <Text style={[styles.chipText, styles.chipTextCompact, styles.streakChipText]}>
+                    Coffee Streak
+                  </Text>
+                </View>
+              ) : (
+                <View style={[styles.chip, styles.chipCompact, styles.couponBadge]}>
+                  <Tag size={11} color="#166534" strokeWidth={2.2} />
+                  <Text style={[styles.chipText, styles.chipTextCompact, styles.couponBadgeText]}>
+                    {offerLabel(item)}
+                  </Text>
+                </View>
+              )}
+              {cashback && !storeDealsMode ? (
+                <View style={[styles.chip, styles.chipCompact, styles.cashbackChip]}>
+                  <Sparkles size={11} color="#166534" strokeWidth={2.2} />
+                  <Text style={[styles.chipText, styles.chipTextCompact, styles.cashbackChipText]}>{cashback}</Text>
+                </View>
+              ) : null}
+            </View>
+
+            {!storeDealsMode ? (
+              <Text style={styles.offerCompactDescription} numberOfLines={1}>
+                {offerSupportText(item)}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+
+        <View style={[styles.offerCompactFooter, storeDealsMode && styles.offerCompactFooterStore]}>
+          {!storeDealsMode ? (
+            <Text style={styles.offerCompactMeta} numberOfLines={1}>
+              {item.brand || item.category || "Nearby shop offer"}
+            </Text>
+          ) : (
+            <View style={styles.footerMetaSpacer} />
+          )}
+          {!storeDealsMode || canAddToBasket ? (
+            <View style={styles.offerCompactActions}>
+              {!storeDealsMode ? (
+                <TouchableOpacity
+                  style={[styles.viewButton, styles.viewButtonCompact]}
+                  activeOpacity={0.9}
+                  onPress={() => onPress(item)}
+                >
+                  <Text style={[styles.viewButtonText, styles.viewButtonTextCompact]}>View details</Text>
+                </TouchableOpacity>
+              ) : null}
+              {canAddToBasket ? (
+                <TouchableOpacity
+                  style={[styles.basketButton, styles.basketButtonCompact, inBasket && styles.basketButtonActive]}
+                  activeOpacity={0.9}
+                  onPress={() => onAddToBasket?.(item)}
+                >
+                  <ShoppingBasket size={15} color={inBasket ? "#166534" : "#FFFFFF"} strokeWidth={2.2} />
+                  <Text
+                    style={[
+                      styles.basketButtonText,
+                      styles.basketButtonTextCompact,
+                      inBasket && styles.basketButtonTextActive,
+                    ]}
+                  >
+                    {inBasket ? "Added" : "Add"}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
+      </TouchableOpacity>
+    );
+  }
 
   return (
-    <TouchableOpacity style={styles.card} activeOpacity={0.96} onPress={() => onPress(item)}>
+    <TouchableOpacity
+      style={[
+        styles.card,
+        compact && styles.cardCompact,
+        forYouCompact && styles.cardForYou,
+        storeDealsMode && styles.cardFlat,
+      ]}
+      activeOpacity={0.96}
+      onPress={() => onPress(item)}
+    >
       <View style={styles.topRow}>
-        <View style={styles.imageWrap}>
+        <View
+          style={[
+            styles.imageWrap,
+            compact && styles.imageWrapCompact,
+            forYouCompact && styles.imageWrapForYou,
+            storeDealsMode && styles.imageWrapStoreDeals,
+          ]}
+        >
           {imageUrl ? (
             <Image source={{ uri: imageUrl }} style={styles.image} />
           ) : (
@@ -53,31 +274,44 @@ export function DealCard({ item, inBasket, onPress, onAddToBasket }: DealCardPro
         </View>
 
         <View style={styles.headerContent}>
-          <View style={styles.chipRow}>
-            {item.isStreakPartner ? (
-              <View style={[styles.chip, styles.streakChip]}>
+          <View style={[styles.chipRow, compact && styles.chipRowCompact]}>
+            {item.isStreakPartner && !storeDealsMode ? (
+              <View style={[styles.chip, compact && styles.chipCompact, styles.streakChip]}>
                 <Sparkles size={12} color="#BE185D" strokeWidth={2.2} />
-                <Text style={[styles.chipText, styles.streakChipText]}>Coffee Streak</Text>
+                <Text style={[styles.chipText, compact && styles.chipTextCompact, styles.streakChipText]}>
+                  Coffee Streak
+                </Text>
               </View>
             ) : null}
             {cashback ? (
-              <View style={[styles.chip, styles.cashbackChip]}>
+              <View style={[styles.chip, compact && styles.chipCompact, styles.cashbackChip]}>
                 <Sparkles size={12} color="#166534" strokeWidth={2.2} />
-                <Text style={[styles.chipText, styles.cashbackChipText]}>{cashback}</Text>
+                <Text style={[styles.chipText, compact && styles.chipTextCompact, styles.cashbackChipText]}>
+                  {cashback}
+                </Text>
               </View>
             ) : null}
           </View>
 
-          <Text style={styles.productName} numberOfLines={2}>
+          <Text
+            style={[
+              styles.productName,
+              compact && styles.productNameCompact,
+              forYouCompact && styles.productNameForYou,
+            ]}
+            numberOfLines={2}
+          >
             {item.productName}
           </Text>
-          <Text style={styles.metaText} numberOfLines={1}>
-            {item.brand || item.category || "Nearby deal"}
-          </Text>
+          {!storeDealsMode ? (
+            <Text style={[styles.metaText, compact && styles.metaTextCompact]} numberOfLines={1}>
+              {item.brand || item.category || "Nearby deal"}
+            </Text>
+          ) : null}
         </View>
       </View>
 
-      <View style={styles.storeRow}>
+      <View style={[styles.storeRow, compact && styles.storeRowCompact, forYouCompact && styles.storeRowForYou]}>
         <View style={styles.storeMetaWrap}>
           <Store size={14} color="#166534" strokeWidth={2.3} />
           <Text style={styles.storeName} numberOfLines={1}>
@@ -92,46 +326,85 @@ export function DealCard({ item, inBasket, onPress, onAddToBasket }: DealCardPro
         ) : null}
       </View>
 
-      <Text style={styles.description} numberOfLines={2}>
-        {item.personalizedReason || item.dealDescription || item.productDescription || "Tap to explore this nearby offer."}
-      </Text>
+      {!storeDealsMode ? (
+        <Text
+          style={[
+            styles.description,
+            compact && styles.descriptionCompact,
+            forYouCompact && styles.descriptionForYou,
+          ]}
+          numberOfLines={compact ? 1 : 2}
+        >
+          {item.personalizedReason || item.dealDescription || item.productDescription || "Tap to explore this nearby offer."}
+        </Text>
+      ) : null}
 
       {showPrice ? (
-        <View style={styles.priceRow}>
+        <View style={[styles.priceRow, compact && styles.priceRowCompact]}>
           <View style={styles.priceStack}>
             {item.originalPrice != null ? (
               <Text style={styles.originalPrice}>{formatMoney(item.originalPrice)}</Text>
             ) : null}
-            <Text style={styles.dealPrice}>{formatMoney(item.dealPrice)}</Text>
+            <Text
+              style={[
+                styles.dealPrice,
+                compact && styles.dealPriceCompact,
+                forYouCompact && styles.dealPriceForYou,
+              ]}
+            >
+              {formatMoney(item.dealPrice)}
+            </Text>
           </View>
           {(item.savingsPercent ?? 0) > 0 ? (
-            <View style={styles.savingsBadge}>
+            <View style={[styles.savingsBadge, compact && styles.chipCompact]}>
               <Tag size={12} color="#BE185D" strokeWidth={2.2} />
-              <Text style={styles.savingsBadgeText}>Save {item.savingsPercent}%</Text>
+              <Text style={[styles.savingsBadgeText, compact && styles.chipTextCompact]}>
+                Save {item.savingsPercent}%
+              </Text>
             </View>
           ) : null}
         </View>
       ) : (
-        <View style={styles.priceRow}>
-          <View style={[styles.savingsBadge, styles.couponBadge]}>
+        <View style={[styles.priceRow, compact && styles.priceRowCompact]}>
+          <View style={[styles.savingsBadge, compact && styles.chipCompact, styles.couponBadge]}>
             <Tag size={12} color="#166534" strokeWidth={2.2} />
-            <Text style={[styles.savingsBadgeText, styles.couponBadgeText]}>{couponLabel(item)}</Text>
+            <Text style={[styles.savingsBadgeText, compact && styles.chipTextCompact, styles.couponBadgeText]}>
+              {offerLabel(item)}
+            </Text>
           </View>
         </View>
       )}
 
-      <View style={styles.footerRow}>
-        <TouchableOpacity style={styles.viewButton} activeOpacity={0.9} onPress={() => onPress(item)}>
-          <Text style={styles.viewButtonText}>View details</Text>
-        </TouchableOpacity>
-        {item.source !== "coupon" ? (
+      <View style={[styles.footerRow, compact && styles.footerRowCompact]}>
+        {!storeDealsMode ? (
           <TouchableOpacity
-            style={[styles.basketButton, inBasket && styles.basketButtonActive]}
+            style={[styles.viewButton, compact && styles.viewButtonCompact]}
+            activeOpacity={0.9}
+            onPress={() => onPress(item)}
+          >
+            <Text style={[styles.viewButtonText, compact && styles.viewButtonTextCompact]}>View details</Text>
+          </TouchableOpacity>
+        ) : (
+          <View style={styles.footerSpacer} />
+        )}
+        {canAddToBasket ? (
+          <TouchableOpacity
+            style={[
+              styles.basketButton,
+              compact && styles.basketButtonCompact,
+              inBasket && styles.basketButtonActive,
+            ]}
             activeOpacity={0.9}
             onPress={() => onAddToBasket?.(item)}
           >
             <ShoppingBasket size={16} color={inBasket ? "#166534" : "#FFFFFF"} strokeWidth={2.2} />
-            <Text style={[styles.basketButtonText, inBasket && styles.basketButtonTextActive]}>
+            <Text
+              style={[
+                styles.basketButtonText,
+                compact && styles.basketButtonTextCompact,
+                inBasket && styles.basketButtonTextActive,
+              ]}
+            >
               {inBasket ? "Added" : "Add"}
             </Text>
           </TouchableOpacity>
@@ -150,13 +423,34 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     borderWidth: 1,
     borderColor: "#E2E8F0",
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.07,
-    shadowRadius: 16,
-    elevation: 6,
+  },
+  cardFlat: {
+    shadowColor: "transparent",
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0,
+    shadowRadius: 0,
+    elevation: 0,
+  },
+  cardForYou: {
+    marginHorizontal: 14,
+    marginBottom: 10,
+    padding: 12,
+    borderRadius: 18,
+  },
+  cardCompact: {
+    marginHorizontal: 16,
+    marginBottom: 12,
+    padding: 14,
+    borderRadius: 20,
+  },
+  offerCompactCard: {
+    paddingBottom: 12,
   },
   topRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+  },
+  offerCompactTopRow: {
     flexDirection: "row",
     alignItems: "flex-start",
   },
@@ -169,6 +463,24 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#E2E8F0",
     marginRight: 14,
+  },
+  imageWrapCompact: {
+    width: 58,
+    height: 58,
+    borderRadius: 16,
+    marginRight: 12,
+  },
+  imageWrapStoreDeals: {
+    width: 72,
+    height: 72,
+    borderRadius: 18,
+    marginRight: 12,
+  },
+  imageWrapForYou: {
+    width: 52,
+    height: 52,
+    borderRadius: 14,
+    marginRight: 10,
   },
   image: {
     width: "100%",
@@ -189,6 +501,9 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     marginBottom: 8,
   },
+  chipRowCompact: {
+    marginBottom: 6,
+  },
   chip: {
     flexDirection: "row",
     alignItems: "center",
@@ -198,6 +513,13 @@ const styles = StyleSheet.create({
     marginRight: 8,
     marginBottom: 6,
     gap: 6,
+  },
+  chipCompact: {
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    marginRight: 6,
+    marginBottom: 4,
+    gap: 4,
   },
   streakChip: {
     backgroundColor: "#FCE7F3",
@@ -216,6 +538,9 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     textTransform: "capitalize",
   },
+  chipTextCompact: {
+    fontSize: 10,
+  },
   productName: {
     fontSize: 17,
     fontWeight: "800",
@@ -223,16 +548,35 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     marginBottom: 4,
   },
+  productNameCompact: {
+    fontSize: 15,
+    lineHeight: 20,
+    marginBottom: 2,
+  },
+  productNameForYou: {
+    fontSize: 14,
+    lineHeight: 18,
+    marginBottom: 2,
+  },
   metaText: {
     color: "#64748B",
     fontSize: 13,
     fontWeight: "600",
+  },
+  metaTextCompact: {
+    fontSize: 12,
   },
   storeRow: {
     marginTop: 14,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+  },
+  storeRowCompact: {
+    marginTop: 10,
+  },
+  storeRowForYou: {
+    marginTop: 8,
   },
   storeMetaWrap: {
     flexDirection: "row",
@@ -257,11 +601,24 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
   },
+  descriptionCompact: {
+    marginTop: 10,
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  descriptionForYou: {
+    marginTop: 6,
+    fontSize: 11,
+    lineHeight: 15,
+  },
   priceRow: {
     marginTop: 14,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+  },
+  priceRowCompact: {
+    marginTop: 10,
   },
   priceStack: {
     flexDirection: "row",
@@ -279,6 +636,12 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: "900",
     letterSpacing: -0.4,
+  },
+  dealPriceCompact: {
+    fontSize: 21,
+  },
+  dealPriceForYou: {
+    fontSize: 19,
   },
   savingsBadge: {
     flexDirection: "row",
@@ -306,14 +669,27 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
+  footerRowCompact: {
+    marginTop: 12,
+  },
+  footerSpacer: {
+    flex: 1,
+  },
   viewButton: {
     paddingHorizontal: 14,
     paddingVertical: 10,
+  },
+  viewButtonCompact: {
+    paddingHorizontal: 8,
+    paddingVertical: 8,
   },
   viewButtonText: {
     color: "#166534",
     fontSize: 13,
     fontWeight: "800",
+  },
+  viewButtonTextCompact: {
+    fontSize: 12,
   },
   basketButton: {
     flexDirection: "row",
@@ -324,6 +700,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
+  basketButtonCompact: {
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
   basketButtonActive: {
     backgroundColor: "#DCFCE7",
   },
@@ -332,7 +713,145 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "800",
   },
+  basketButtonTextCompact: {
+    fontSize: 12,
+  },
   basketButtonTextActive: {
     color: "#166534",
+  },
+  offerCompactContent: {
+    flex: 1,
+  },
+  offerCompactHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  offerCompactStoreName: {
+    flex: 1,
+    color: "#0F172A",
+    fontSize: 16,
+    fontWeight: "800",
+  },
+  offerCompactDistanceWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  offerCompactDistanceText: {
+    color: "#64748B",
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  offerCompactTitle: {
+    marginTop: 4,
+    color: "#166534",
+    fontSize: 13,
+    fontWeight: "800",
+  },
+  offerCompactChipRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    marginTop: 8,
+  },
+  offerCompactChipRowTight: {
+    marginTop: 4,
+  },
+  offerCompactDescription: {
+    marginTop: 8,
+    color: "#475569",
+    fontSize: 12,
+    fontWeight: "600",
+    lineHeight: 17,
+  },
+  offerCompactFooter: {
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: "#EEF2F7",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  offerCompactFooterStore: {
+    justifyContent: "flex-end",
+  },
+  footerMetaSpacer: {
+    flex: 1,
+  },
+  offerCompactMeta: {
+    flex: 1,
+    color: "#64748B",
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  offerCompactActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  streakMiniCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginHorizontal: 16,
+    marginBottom: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    borderRadius: 20,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    gap: 12,
+  },
+  streakMiniIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: "#FEF3C7",
+    borderWidth: 1,
+    borderColor: "#FDE68A",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  streakMiniBody: {
+    flex: 1,
+    minWidth: 0,
+  },
+  streakMiniStoreName: {
+    color: "#0F172A",
+    fontSize: 14,
+    fontWeight: "800",
+    lineHeight: 20,
+  },
+  streakMiniLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginTop: 2,
+  },
+  streakMiniDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#166534",
+  },
+  streakMiniLabel: {
+    color: "#166534",
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  streakMiniDistance: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    flexShrink: 0,
+  },
+  streakMiniDistanceText: {
+    color: "#94A3B8",
+    fontSize: 11,
+    fontWeight: "700",
   },
 });

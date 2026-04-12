@@ -13,7 +13,7 @@
 | **Referral Program v2** | ✅ Complete | `referralService.ts`, `Referral/index.tsx`, `SignIn/index.tsx` | 2-step claim: signup + scan receipt |
 | Coffee Streak | Active | `streakService.ts`, FIND `CoffeeStreak/`; cart-sync `CoffeeStreakProgram`, `CoffeeStreakHistory`, `streak.ts`; API `streak.ts` owner routes | Barcode redemption; **cart-sync Activity** + owner GET list APIs (`active-streaks`, `rewards-history`, `scans-today`) — [TASK_LOG](./TASK_LOG.md) 2026-04-09, [COFFEE_STREAK_CONTEXT](./COFFEE_STREAK_CONTEXT.md) |
 | **Find: Smart nearby (in-app)** | ✅ Shipped | `notification.ts` (API + Find service), `storeGeoQueries.ts`, `Dashboard/index.tsx`, `Notifications/index.tsx` | `POST /notifications/smart-nearby`; Coffee Streak signal = `isStreakPartner`; throttle + same-day dedupe; see TASK_LOG |
-| **Find: Deals Hub** | ✅ Shipped | `dealsHub.ts`, `userProfileBuilder.ts`, FIND `DealsHub/`, `Dashboard/index.tsx` | Store Discovery + For You + Smart Basket; deterministic personalization; coupon fallback when no nearby direct deals |
+| **Find: Deals Hub** | ✅ Shipped | `dealsHub.ts`, `userProfileBuilder.ts`, FIND `DealsHub/`, `Dashboard/index.tsx` | Store Discovery + For You + Smart Basket; deterministic personalization; store campaigns + coupon fallback when no nearby direct deals |
 
 ---
 
@@ -28,6 +28,7 @@
 | 5 | [COFFEE_STREAK_BARCODE_REWARD_PLAN.md](./COFFEE_STREAK_BARCODE_REWARD_PLAN.md) | **Pending plan:** barcode-based reward redemption redesign | ~10 min |
 | 6 | [GLOSSARY.md](./GLOSSARY.md) | When terms are unclear | skim |
 | 7 | [TASK_LOG.md](./TASK_LOG.md) | Before/after a work session | 2 min |
+| 8 | [DEALS_HUB_FLOW.md](./DEALS_HUB_FLOW.md) | Deals Hub current architecture, data sources, and flow diagrams | ~8 min |
 
 ---
 

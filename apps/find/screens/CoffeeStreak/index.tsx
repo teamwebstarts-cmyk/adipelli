@@ -1019,16 +1019,21 @@ export default function CoffeeStreakScreen() {
                 },
               ]}
             >
-              <View style={styles.barcodeCardHeader}>
-                <Gift size={16} color="#7C3AED" strokeWidth={2.5} />
-                <Text style={styles.barcodeCardTitle}>Your Free Coffee Barcode</Text>
+              <View style={styles.barcodeCardTopRow}>
+                <View style={styles.barcodeIconBadge}>
+                  <Gift size={18} color="#166534" strokeWidth={2.2} />
+                </View>
+                <View style={styles.barcodeTitleCol}>
+                  <Text style={styles.barcodeCardTitle}>Your free coffee barcode</Text>
+                  <Text style={styles.barcodeCardKicker}>Ready to redeem · CODE128</Text>
+                </View>
               </View>
               <Text style={styles.barcodeCardSub}>
-                Show this to the store owner. They use Coffee Streak → Scan Reward (CODE128 only) to
-                confirm. Your streak does not reset until this is scanned.
+                Show this at the counter. The owner scans it in Coffee Streak → Scan Reward. Your
+                streak stays complete until they scan it.
               </Text>
               <TouchableOpacity
-                activeOpacity={0.88}
+                activeOpacity={0.92}
                 onPress={() => setBarcodeModalVisible(true)}
                 style={styles.barcodeTapArea}
               >
@@ -1037,19 +1042,24 @@ export default function CoffeeStreakScreen() {
                     value={streak.rewardCode}
                     format="CODE128"
                     singleBarWidth={2}
-                    height={72}
-                    lineColor="#111827"
+                    height={76}
+                    lineColor="#0f172a"
                     backgroundColor="#FFFFFF"
                   />
                 </View>
-                <Text style={styles.barcodeTapHint}>Tap to open full-screen barcode</Text>
+                <View style={styles.barcodeTapHintRow}>
+                  <Sparkles size={13} color="#15803d" strokeWidth={2.2} />
+                  <Text style={styles.barcodeTapHint}>Tap for full-screen</Text>
+                </View>
               </TouchableOpacity>
-              <View style={styles.barcodeCodeRow}>
-                <Text style={styles.barcodeCodeLabel}>Code:</Text>
-                <Text style={styles.barcodeCodeValue}>{streak.rewardCode}</Text>
+              <View style={styles.barcodeCodePill}>
+                <Text style={styles.barcodeCodeLabel}>Reward code</Text>
+                <Text style={styles.barcodeCodeValue} selectable>
+                  {streak.rewardCode}
+                </Text>
               </View>
               <Text style={styles.barcodeCardNote}>
-                One-time use · Valid at {store?.name || "this store"} only
+                One-time use · {store?.name || "This store"} only
               </Text>
             </Animated.View>
 
@@ -1064,9 +1074,10 @@ export default function CoffeeStreakScreen() {
                 onPress={() => setBarcodeModalVisible(false)}
               >
                 <View style={styles.barcodeModalCard}>
+                  <View style={styles.barcodeModalAccent} />
                   <Text style={styles.barcodeModalTitle}>Show this to the cashier</Text>
                   <Text style={styles.barcodeModalSub}>
-                    {store?.name || "Partner store"} — CODE128
+                    {store?.name || "Partner store"} · CODE128 barcode
                   </Text>
                   <View style={styles.barcodeModalBarcodeWrap}>
                     <Barcode
@@ -1074,11 +1085,13 @@ export default function CoffeeStreakScreen() {
                       format="CODE128"
                       singleBarWidth={2}
                       height={112}
-                      lineColor="#111827"
+                      lineColor="#0f172a"
                       backgroundColor="#FFFFFF"
                     />
                   </View>
-                  <Text style={styles.barcodeModalCode}>{streak.rewardCode}</Text>
+                  <Text style={styles.barcodeModalCode} selectable>
+                    {streak.rewardCode}
+                  </Text>
                   <TouchableOpacity
                     style={styles.barcodeModalClose}
                     onPress={() => setBarcodeModalVisible(false)}
@@ -1793,82 +1806,119 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
 
-  /* Reward Barcode Card */
+  /* Reward Barcode Card — green tokens aligned with Coffee Streak / #166534 */
   barcodeCard: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 18,
+    borderRadius: 20,
     padding: 18,
     borderWidth: 1.5,
-    borderColor: "#C4B5FD",
-    shadowColor: "#7C3AED",
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
-    gap: 10,
-    alignItems: "center",
+    borderColor: "#BBF7D0",
+    shadowColor: "#166534",
+    shadowOpacity: 0.12,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 5,
+    gap: 12,
+    alignItems: "stretch",
   },
-  barcodeCardHeader: {
+  barcodeCardTopRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 7,
-    alignSelf: "flex-start",
+    gap: 12,
+  },
+  barcodeIconBadge: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: "#F0FDF4",
+    borderWidth: 1,
+    borderColor: "#BBF7D0",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  barcodeTitleCol: {
+    flex: 1,
+    gap: 2,
   },
   barcodeCardTitle: {
-    color: "#5B21B6",
-    fontSize: 15,
+    color: "#166534",
+    fontSize: 16,
     fontWeight: "800",
-    letterSpacing: -0.2,
+    letterSpacing: -0.3,
+  },
+  barcodeCardKicker: {
+    color: "#15803d",
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.2,
   },
   barcodeCardSub: {
-    color: "#6B7280",
+    color: "#64748B",
     fontSize: 12,
-    lineHeight: 17,
+    lineHeight: 18,
     fontWeight: "500",
-    textAlign: "center",
+    textAlign: "left",
   },
   barcodeWrap: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 12,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderRadius: 14,
+    paddingVertical: 16,
+    paddingHorizontal: 12,
+    borderWidth: 1.5,
+    borderColor: "#D1FAE5",
     alignItems: "center",
     width: "100%",
+    shadowColor: "#166534",
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
   },
-  barcodeCodeRow: {
-    flexDirection: "row",
+  barcodeCodePill: {
+    width: "100%",
+    backgroundColor: "#F0FDF4",
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: "#D1FAE5",
     alignItems: "center",
-    gap: 6,
+    gap: 4,
   },
   barcodeCodeLabel: {
-    color: "#9CA3AF",
-    fontSize: 11,
-    fontWeight: "700",
+    color: "#15803d",
+    fontSize: 10,
+    fontWeight: "800",
     textTransform: "uppercase",
-    letterSpacing: 0.5,
+    letterSpacing: 0.8,
   },
   barcodeCodeValue: {
-    color: "#111827",
-    fontSize: 14,
+    color: "#14532d",
+    fontSize: 15,
     fontWeight: "900",
-    letterSpacing: 2,
+    letterSpacing: 2.5,
     fontFamily: Platform.OS === "ios" ? "Courier" : "monospace",
   },
   barcodeCardNote: {
-    color: "#A78BFA",
+    color: "#166534",
     fontSize: 10,
     fontWeight: "700",
     textAlign: "center",
+    opacity: 0.85,
   },
   barcodeTapArea: {
     width: "100%",
     alignItems: "center",
-    gap: 8,
+    gap: 10,
+  },
+  barcodeTapHintRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
   },
   barcodeTapHint: {
-    color: "#7C3AED",
-    fontSize: 11,
+    color: "#15803d",
+    fontSize: 12,
     fontWeight: "700",
   },
   barcodeModalBackdrop: {
@@ -1879,19 +1929,31 @@ const styles = StyleSheet.create({
   },
   barcodeModalCard: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 20,
+    borderRadius: 22,
     padding: 22,
     alignItems: "center",
     gap: 12,
     maxWidth: 400,
     alignSelf: "center",
     width: "100%",
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+  },
+  barcodeModalAccent: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 4,
+    backgroundColor: "#166534",
   },
   barcodeModalTitle: {
     color: "#0F172A",
-    fontSize: 17,
+    fontSize: 18,
     fontWeight: "800",
     textAlign: "center",
+    marginTop: 4,
   },
   barcodeModalSub: {
     color: "#64748B",
@@ -1903,9 +1965,9 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     paddingVertical: 16,
     paddingHorizontal: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: "#D1FAE5",
     width: "100%",
     alignItems: "center",
   },

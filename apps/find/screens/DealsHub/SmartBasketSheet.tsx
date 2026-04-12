@@ -34,6 +34,85 @@ function formatMoney(value?: number | null): string {
   return `$${Number(value).toFixed(2)}`;
 }
 
+function estimateCouponDiscount(item: IDealCard): number {
+  if (item.source !== "coupon") return 0;
+
+  const couponValue = Number(item.couponValue) || 0;
+  if (couponValue <= 0) return 0;
+
+  if (item.couponType === "fixed") {
+    return couponValue;
+  }
+
+  if (item.couponType === "percentage") {
+    const basePrice =
+      item.originalPrice != null && Number.isFinite(Number(item.originalPrice))
+        ? Number(item.originalPrice)
+        : item.dealPrice != null && Number.isFinite(Number(item.dealPrice))
+          ? Number(item.dealPrice)
+          : 0;
+    if (basePrice <= 0) return 0;
+    return Math.round((basePrice * (couponValue / 100)) * 100) / 100;
+  }
+
+  return 0;
+}
+
+function estimateCheckoutPrice(item: IDealCard): number | null {
+  if (item.source === "deal") {
+    return item.dealPrice != null && Number.isFinite(Number(item.dealPrice))
+      ? Number(item.dealPrice)
+      : item.originalPrice != null && Number.isFinite(Number(item.originalPrice))
+        ? Number(item.originalPrice)
+        : null;
+  }
+
+  if (item.source === "coupon") {
+    const basePrice =
+      item.originalPrice != null && Number.isFinite(Number(item.originalPrice))
+        ? Number(item.originalPrice)
+        : item.dealPrice != null && Number.isFinite(Number(item.dealPrice))
+          ? Number(item.dealPrice)
+          : null;
+    if (basePrice == null) return null;
+
+    if (item.couponType === "fixed") {
+      return Math.max(0, basePrice - (Number(item.couponValue) || 0));
+    }
+
+    if (item.couponType === "percentage") {
+      return Math.max(0, basePrice * (1 - (Number(item.couponValue) || 0) / 100));
+    }
+
+    return basePrice;
+  }
+
+  if (item.originalPrice != null && Number.isFinite(Number(item.originalPrice))) {
+    return Number(item.originalPrice);
+  }
+
+  return item.dealPrice != null && Number.isFinite(Number(item.dealPrice))
+    ? Number(item.dealPrice)
+    : null;
+}
+
+function estimateCashbackValue(item: IDealCard): number {
+  const checkoutPrice = estimateCheckoutPrice(item);
+  const cashbackRate = Number(item.cashbackRate) || 0;
+  if (checkoutPrice == null || checkoutPrice <= 0 || cashbackRate <= 0) return 0;
+  return Math.round((checkoutPrice * cashbackRate) * 100) / 100;
+}
+
+function estimateOfferValue(item: IDealCard): number {
+  const directSavings =
+    item.savingsAmount != null && Number.isFinite(Number(item.savingsAmount))
+      ? Number(item.savingsAmount)
+      : 0;
+  const couponDiscount = estimateCouponDiscount(item);
+  const cashbackValue = estimateCashbackValue(item);
+  return Math.round((directSavings + couponDiscount + cashbackValue) * 100) / 100;
+}
+
 export function SmartBasketSheet({
   visible,
   lat,
@@ -130,7 +209,7 @@ export function SmartBasketSheet({
   }, [combinedItems]);
 
   const totalSavings = useMemo(
-    () => combinedItems.reduce((sum, item) => sum + (item.savingsAmount ?? 0), 0),
+    () => combinedItems.reduce((sum, item) => sum + estimateOfferValue(item), 0),
     [combinedItems]
   );
 
@@ -146,7 +225,7 @@ export function SmartBasketSheet({
             </View>
             <View>
               <Text style={styles.headerTitle}>Smart Basket</Text>
-              <Text style={styles.headerSubtitle}>Your picks + auto-suggested nearby deals</Text>
+              <Text style={styles.headerSubtitle}>Best-value nearby basket from savings, coupons, and cashback</Text>
             </View>
           </View>
           <TouchableOpacity style={styles.closeButton} onPress={onClose}>
@@ -155,11 +234,11 @@ export function SmartBasketSheet({
         </View>
 
         <LinearGradient colors={["#064E3B", "#166534", "#22C55E"]} style={styles.summaryCard}>
-          <Text style={styles.summaryLabel}>Estimated savings</Text>
+          <Text style={styles.summaryLabel}>Projected basket value</Text>
           <Text style={styles.summaryValue}>{formatMoney(totalSavings)}</Text>
           <Text style={styles.summaryHint}>
             {combinedItems.length} item{combinedItems.length === 1 ? "" : "s"} across {groupedByStore.length} nearby store
-            {groupedByStore.length === 1 ? "" : "s"}
+            {groupedByStore.length === 1 ? "" : "s"}, ranked for the best money outcome
           </Text>
         </LinearGradient>
 
@@ -176,7 +255,7 @@ export function SmartBasketSheet({
               <Sparkles size={22} color="#166534" strokeWidth={2.2} />
               <Text style={styles.emptyTitle}>Nothing here yet</Text>
               <Text style={styles.emptyText}>
-                Add nearby deals from Store Deals or For You and we’ll group them here for a faster shop.
+                Add nearby deals from Store Deals or For You and we’ll turn them into a higher-value basket.
               </Text>
             </View>
           ) : null}
@@ -217,12 +296,14 @@ export function SmartBasketSheet({
                         {item.productName}
                       </Text>
                       <Text style={styles.itemMeta} numberOfLines={1}>
-                        {added ? "Added by you" : "Suggested for you"}
+                        {added ? "Added by you" : "Top value pick"}
                       </Text>
                     </View>
                     <View style={styles.itemActions}>
                       <Text style={styles.itemSavings}>
-                        {item.savingsAmount ? `Save ${formatMoney(item.savingsAmount)}` : item.storeDistanceText || "Nearby"}
+                        {estimateOfferValue(item) > 0
+                          ? `Value ${formatMoney(estimateOfferValue(item))}`
+                          : item.storeDistanceText || "Nearby"}
                       </Text>
                       {added ? (
                         <TouchableOpacity style={styles.removeChip} onPress={() => onRemoveItem(item)}>

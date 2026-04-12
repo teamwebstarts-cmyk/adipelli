@@ -1,7 +1,7 @@
 import type { CouponType } from "./coupon";
 import type { TaskLevel } from "./task";
 
-export type DealSource = "deal" | "coupon";
+export type DealSource = "deal" | "coupon" | "streak" | "campaign";
 
 export interface IDealCard<_Id = string> {
   productId: _Id | string;
@@ -33,6 +33,8 @@ export interface IDealCard<_Id = string> {
 
 export interface INearbyDealsResponse<_Id = string> {
   deals: IDealCard<_Id>[];
+  /** Standalone coupon rows when `deals` already includes product/campaign/streak pricing (not duplicated in `fallbackCoupons`). */
+  coupons?: IDealCard<_Id>[];
   fallbackCoupons?: IDealCard<_Id>[];
   categories?: string[];
 }

@@ -11,6 +11,7 @@ import {
   AIReceiptResult,
   normalizeTransactionId,
 } from "./receiptAIService";
+import { clearUserPurchaseProfile } from "./userProfileBuilder";
 
 /** Calendar “cycle” length for UI (days 1–(n−1) = scans, last day = claim). */
 export const STREAK_CYCLE_DAYS = parseInt(
@@ -540,6 +541,8 @@ export async function processReceiptScan(
     logger.error("[StreakService] Failed to create valid receipt scan", error);
     throw error;
   }
+
+  clearUserPurchaseProfile(String(userId));
 
   // Check for referral completion (first scan ever)
   if (newStreak === 1) {

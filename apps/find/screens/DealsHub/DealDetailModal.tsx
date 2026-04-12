@@ -40,6 +40,8 @@ export function DealDetailModal({
   if (!visible || !item) return null;
 
   const imageUrl = item.productImage ? resolveImageUrl(item.productImage) || item.productImage : undefined;
+  const showPriceCard = item.source === "deal" && item.dealPrice != null;
+  const canAddToBasket = item.source === "deal" || item.source === "streak";
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
@@ -94,7 +96,7 @@ export function DealDetailModal({
             ) : null}
           </View>
 
-          {item.source !== "coupon" ? (
+          {showPriceCard ? (
             <View style={styles.priceCard}>
               <View>
                 {item.originalPrice != null ? (
@@ -108,11 +110,25 @@ export function DealDetailModal({
                 </View>
               ) : null}
             </View>
-          ) : (
+          ) : item.source === "streak" ? (
+            <View style={styles.priceCard}>
+              <View>
+                <Text style={styles.couponTitle}>Coffee Streak offer</Text>
+                <Text style={styles.couponSubtitle}>Buy, scan, and keep your streak moving</Text>
+              </View>
+            </View>
+          ) : item.source === "coupon" ? (
             <View style={styles.priceCard}>
               <View>
                 <Text style={styles.couponTitle}>Coupon available</Text>
                 <Text style={styles.couponSubtitle}>{item.couponName || item.productName}</Text>
+              </View>
+            </View>
+          ) : (
+            <View style={styles.priceCard}>
+              <View>
+                <Text style={styles.couponTitle}>Store offer</Text>
+                <Text style={styles.couponSubtitle}>Featured promotion from {item.storeName}</Text>
               </View>
             </View>
           )}
@@ -140,7 +156,7 @@ export function DealDetailModal({
         </ScrollView>
 
         <View style={styles.footer}>
-          {item.source !== "coupon" ? (
+          {canAddToBasket ? (
             <TouchableOpacity
               style={[styles.secondaryButton, inBasket && styles.secondaryButtonActive]}
               activeOpacity={0.92}

@@ -6,6 +6,76 @@
 
 ## Entries
 
+### 2026-04-12 — Find: Store Deals UI compaction for streak/shop offers
+
+- **Scope:** Tighten the Deals Hub Store Deals screen so multiple nearby Coffee Streak / store-offer cards fit better and the page explains itself once instead of repeating fallback messaging.
+- **Changes:**
+  - `apps/find/screens/DealsHub/StoreDealsTab.tsx`
+    - Removed the `Sort by` controls from Store Deals.
+    - Removed the blue fallback/explanation banner block.
+    - Kept a single top context strip and updated its copy to cover nearby deals + Coffee Streak offers.
+    - Switched Store Deals cards to the compact card variant.
+  - `apps/find/screens/DealsHub/DealCard.tsx`
+    - Added a `compact` mode used by Store Deals only.
+    - Added a denser nearby-shop offer layout for non-priced cards so store name, offer type, and actions fit in less vertical space.
+    - Reduced padding/image/button sizing for compact Store Deals cards to improve list scanability.
+- **Verification:**
+  - `ReadLints` on touched Deals Hub files ✅
+- **Follow-ups:** Real-device QA with multiple nearby streak partners to confirm vertical density, tap targets, and readability remain strong on smaller Android screens.
+
+### 2026-04-12 — Find: Deals Hub store-profile offer parity
+
+- **Scope:** Fix a real-device mismatch where a store page showed a "Store deals" banner, but Deals Hub returned no nearby offers for that same store.
+- **Changes:**
+  - `apps/service-backend/src/controller/src/dealsHub.ts`
+    - Added active store-scoped `AdCampaign` lookup into `resolveNearbyDeals`.
+    - Maps store-profile campaign banners into `source: "campaign"` Store Deals cards.
+    - Keeps `campaign` offers out of `/personalized` and `/smart-basket` so those flows remain product/value based.
+  - `packages/shared-types/src/dealsHub.ts`
+    - Added `campaign` to `DealSource`.
+  - `apps/find/screens/DealsHub/DealCard.tsx`
+    - Added "Store offer" labeling and prevented campaign cards from being added to Smart Basket.
+  - `apps/find/screens/DealsHub/DealDetailModal.tsx`
+    - Added campaign-specific detail copy and kept basket actions disabled for store-promo cards.
+  - `apps/find/screens/DealsHub/StoreDealsTab.tsx`
+    - Updated Store Deals copy to mention store promotions alongside markdown and streak/coupon fallback.
+  - `docs/agent-memory/DEALS_HUB_FLOW.md`
+    - Documented store-campaign input path for Store Deals.
+- **Verification:**
+  - Backend evidence confirmed root cause: store profile requested `/ad-campaigns/active?audience=customers&storeId=69d4f70449d461e9940669ee` and received campaign `Hello`, while `/deals-hub/nearby-deals` returned empty.
+  - `apps/service-backend`: `pnpm --filter service-backend exec tsc --noEmit` ✅
+  - `ReadLints` on changed backend/find/shared-types files ✅
+  - `apps/find`: full `pnpm --filter find exec tsc --noEmit` still fails due unrelated baseline issues, but no remaining errors mention the touched Deals Hub files.
+- **Follow-ups:** Real-device QA with (1) store page banner present + Store Deals card present for the same store, (2) campaign-only nearby store, (3) direct markdown + campaign together, (4) Smart Basket ignoring campaign cards.
+
+### 2026-04-11 — Find: Deals Hub recommendation tuning (streak offers + fresher profile)
+
+- **Scope:** Improve Deals Hub recommendation quality without schema/API contract changes. Focus areas: nearby streak-partner visibility, receipt-driven personalization, smart-basket fallback behavior, and fresh-profile updates during manual QA.
+- **Changes:**
+  - `apps/service-backend/src/controller/src/dealsHub.ts`
+    - Added synthetic **Coffee Streak offer** cards for nearby `isStreakPartner` stores when they have in-stock coffee/tea items, even without `StoreProductConfig.dealPrice`.
+    - Added keyword-based scoring from receipt/purchase history for `/personalized` and `/smart-basket`.
+    - Allowed smart basket to score fallback offers when direct markdown deals are absent.
+  - `apps/service-backend/src/services/src/userProfileBuilder.ts`
+    - Added `topKeywords` derived from receipt item names and purchase names/snapshots to better support receipt-heavy users.
+  - `apps/service-backend/src/services/src/streakService.ts`
+    - Clears cached user purchase profile after a valid Coffee Streak receipt scan.
+  - `apps/service-backend/src/controller/src/purchase.ts`
+    - Clears cached user purchase profile after Rewards/Digital Receipt purchase creation.
+  - `apps/find/screens/DealsHub/*`
+    - Added `streak` deal source handling in card/detail UI and generalized Store Deals fallback copy.
+    - Smart Basket summary rows now count fixed-value coupon savings too.
+    - Smart Basket sheet copy now reflects value-first ranking instead of a generic recommendation list.
+  - `apps/service-backend/src/controller/src/dealsHub.ts`
+    - Reworked Smart Basket selection to be **value-first**: direct savings + coupon value + cashback, with user/store preference used only as a tie-break.
+  - **Documentation**
+    - `docs/agent-memory/DEALS_HUB_FLOW.md` — current-code flow reference with Mermaid diagrams for navigation, Store Deals, For You, Smart Basket, and receipt/rewards inputs.
+- **Verification:**
+  - `apps/service-backend`: `pnpm exec tsc --noEmit` ✅
+  - `packages/shared-types`: `npm run build` ✅
+  - `ReadLints` on changed backend/find/shared-types files ✅
+- **Follow-ups:** Real-device QA with (1) nearby streak partner but no markdown `dealPrice`, (2) fresh Coffee Streak receipt scan immediately followed by Deals Hub open, (3) rewards receipt upload affecting personalized ranking without waiting for cache TTL.
+
 ### 2026-04-10 — Find: Deals Hub (Store Discovery + For You + Smart Basket)
 
 - **Scope:** New Finder feature set for nearby deal discovery, personalized offer ranking, and smart basket assembly with minimal impact on existing navigation. Reuses nearby-store geo lookup, store pricing, inventory, receipt history, and rewards-tier cashback context.

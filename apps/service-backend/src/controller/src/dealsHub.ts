@@ -28,6 +28,7 @@ const DEFAULT_STORE_LIMIT = 20;
 const MAX_STORE_LIMIT = 40;
 const MAX_DEAL_RESULTS = 60;
 const MAX_FALLBACK_COUPONS = 12;
+const MAX_COUPON_DEALS = 16;
 const SMART_BASKET_LIMIT = 6;
 
 type CashbackContext = {
@@ -68,6 +69,128 @@ function normalizeText(value: unknown): string {
     .trim();
 }
 
+function tokenizeText(value: unknown): string[] {
+  const normalized = normalizeText(value);
+  return normalized ? normalized.split(" ").filter((token) => token.length > 2) : [];
+}
+
+const COFFEE_TEA_PATTERN =
+  /\b(coffee|cappuccino|latte|espresso|americano|mocha|macchiato|flat white|cold brew|tea|chai)\b/i;
+
+function looksLikeCoffeeStreakProduct(product: any): boolean {
+  const searchable = [
+    product?.name,
+    product?.category,
+    product?.brand,
+    product?.description,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  return COFFEE_TEA_PATTERN.test(searchable);
+}
+
+function keywordPreferenceScore(values: unknown[], topKeywords: string[]): number {
+  if (!topKeywords.length) return 0;
+
+  const tokenSet = new Set(values.flatMap((value) => tokenizeText(value)));
+  let overlap = 0;
+  for (const keyword of topKeywords) {
+    if (tokenSet.has(keyword)) {
+      overlap += 1;
+    }
+  }
+
+  if (overlap >= 3) return 2.5;
+  if (overlap === 2) return 1.5;
+  if (overlap === 1) return 0.75;
+  return 0;
+}
+
+function roundCurrency(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+function estimateCouponDiscount(item: IDealCard): number {
+  if (item.source !== "coupon") return 0;
+
+  const couponValue = Number(item.couponValue) || 0;
+  if (couponValue <= 0) return 0;
+
+  if (item.couponType === "fixed") {
+    return couponValue;
+  }
+
+  if (item.couponType === "percentage") {
+    const basePrice =
+      item.originalPrice != null && Number.isFinite(Number(item.originalPrice))
+        ? Number(item.originalPrice)
+        : item.dealPrice != null && Number.isFinite(Number(item.dealPrice))
+          ? Number(item.dealPrice)
+          : 0;
+    if (basePrice <= 0) return 0;
+    return roundCurrency((basePrice * couponValue) / 100);
+  }
+
+  return 0;
+}
+
+function estimateCheckoutPrice(item: IDealCard): number | null {
+  if (item.source === "deal") {
+    return item.dealPrice != null && Number.isFinite(Number(item.dealPrice))
+      ? Number(item.dealPrice)
+      : item.originalPrice != null && Number.isFinite(Number(item.originalPrice))
+        ? Number(item.originalPrice)
+        : null;
+  }
+
+  if (item.source === "coupon") {
+    const basePrice =
+      item.originalPrice != null && Number.isFinite(Number(item.originalPrice))
+        ? Number(item.originalPrice)
+        : item.dealPrice != null && Number.isFinite(Number(item.dealPrice))
+          ? Number(item.dealPrice)
+          : null;
+
+    if (basePrice == null) return null;
+
+    if (item.couponType === "fixed") {
+      return Math.max(0, roundCurrency(basePrice - (Number(item.couponValue) || 0)));
+    }
+
+    if (item.couponType === "percentage") {
+      return Math.max(0, roundCurrency(basePrice * (1 - (Number(item.couponValue) || 0) / 100)));
+    }
+
+    return basePrice;
+  }
+
+  if (item.originalPrice != null && Number.isFinite(Number(item.originalPrice))) {
+    return Number(item.originalPrice);
+  }
+
+  return item.dealPrice != null && Number.isFinite(Number(item.dealPrice))
+    ? Number(item.dealPrice)
+    : null;
+}
+
+function estimateCashbackValue(item: IDealCard): number {
+  const checkoutPrice = estimateCheckoutPrice(item);
+  const cashbackRate = Number(item.cashbackRate) || 0;
+  if (checkoutPrice == null || checkoutPrice <= 0 || cashbackRate <= 0) return 0;
+  return roundCurrency(checkoutPrice * cashbackRate);
+}
+
+function estimateBasketValue(item: IDealCard): number {
+  const directSavings =
+    item.savingsAmount != null && Number.isFinite(Number(item.savingsAmount))
+      ? Number(item.savingsAmount)
+      : 0;
+  const couponDiscount = estimateCouponDiscount(item);
+  const cashbackValue = estimateCashbackValue(item);
+  return roundCurrency(directSavings + couponDiscount + cashbackValue);
+}
+
 function dealKey(deal: IDealCard): string {
   return `${deal.source || "deal"}:${String(deal.couponId || deal.productId)}:${String(deal.storeId)}`;
 }
@@ -104,6 +227,117 @@ async function signDocumentUrl(url: string | undefined): Promise<string | undefi
     console.error("[DealsHub] Error signing URL:", error);
     return url;
   }
+}
+
+type NearbyCouponBuildContext = {
+  Coupon: any;
+  normalizedCategory: string;
+  stores: any[];
+  productById: Map<string, any>;
+  categoriesByStore: Map<string, Set<string>>;
+  availableProductsByStore: Map<string, Set<string>>;
+  allNearbyCategories: Set<string>;
+  allAvailableProductIds: Set<string>;
+  cashbackContext: CashbackContext;
+  now: Date;
+  sortBy: "savings" | "distance";
+};
+
+/** Active coupons that match nearby inventory/categories (same rules as legacy fallback coupon list). */
+async function buildNearbyCouponCards(ctx: NearbyCouponBuildContext): Promise<IDealCard[]> {
+  const {
+    Coupon,
+    normalizedCategory,
+    stores,
+    productById,
+    categoriesByStore,
+    availableProductsByStore,
+    allNearbyCategories,
+    allAvailableProductIds,
+    cashbackContext,
+    now,
+    sortBy,
+  } = ctx;
+
+  if (!stores.length) return [];
+
+  const nearbyCategoryNames = [...allNearbyCategories];
+  const availableProductIdList = [...allAvailableProductIds]
+    .filter((id) => Types.ObjectId.isValid(id))
+    .map((id) => new Types.ObjectId(id));
+
+  const fallbackCouponsRaw = await Coupon.find({
+    status: "active",
+    $and: [
+      { $or: [{ startDate: { $exists: false } }, { startDate: null }, { startDate: { $lte: now } }] },
+      { $or: [{ endDate: { $exists: false } }, { endDate: null }, { endDate: { $gte: now } }] },
+    ],
+    $or: [
+      nearbyCategoryNames.length ? { categories: { $in: nearbyCategoryNames } } : { _id: { $exists: false } },
+      availableProductIdList.length ? { products: { $in: availableProductIdList } } : { _id: { $exists: false } },
+    ],
+  })
+    .select("name description type value image categories products")
+    .lean();
+
+  const built: IDealCard[] = [];
+  for (const coupon of fallbackCouponsRaw) {
+    const matchesSelectedCategory =
+      !normalizedCategory ||
+      (Array.isArray(coupon.categories) &&
+        coupon.categories.some((category: string) => normalizeText(category) === normalizedCategory)) ||
+      (Array.isArray(coupon.products) &&
+        coupon.products.some((productId: any) => {
+          const product = productById.get(String(productId));
+          return normalizeText(product?.category) === normalizedCategory;
+        }));
+
+    if (!matchesSelectedCategory) continue;
+
+    const matchedStore =
+      stores.find((store: any) => {
+        const categories = categoriesByStore.get(String(store._id));
+        if (categories && (coupon.categories || []).some((category: string) => categories.has(String(category)))) {
+          return true;
+        }
+        const availableProducts = availableProductsByStore.get(String(store._id));
+        return !!availableProducts && (coupon.products || []).some((productId: any) => availableProducts.has(String(productId)));
+      }) || stores[0];
+
+    if (!matchedStore) continue;
+
+    built.push({
+      productId: `coupon:${String(coupon._id)}`,
+      productName: coupon.name || "Coupon",
+      productImage: await signDocumentUrl(coupon.image),
+      category: Array.isArray(coupon.categories) ? coupon.categories[0] : undefined,
+      storeId: String(matchedStore._id),
+      storeName: matchedStore.name || "Store",
+      storeAddress: matchedStore.location?.address || matchedStore.location?.addressLine1,
+      storeDistanceText: matchedStore._distanceText,
+      storeDistanceMeters: matchedStore._distanceMeters,
+      dealDescription: coupon.description || "Coupon available at a nearby store.",
+      isStreakPartner: !!matchedStore.isStreakPartner,
+      cashbackRate: cashbackContext.cashbackRate,
+      cashbackTier: cashbackContext.cashbackTier,
+      source: "coupon",
+      couponId: String(coupon._id),
+      couponName: coupon.name,
+      couponType: coupon.type,
+      couponValue: Number(coupon.value) || 0,
+    });
+  }
+
+  built.sort((a, b) => {
+    if (sortBy === "distance") {
+      return (a.storeDistanceMeters ?? Infinity) - (b.storeDistanceMeters ?? Infinity);
+    }
+    const couponDiff = (b.couponValue ?? 0) - (a.couponValue ?? 0);
+    if (couponDiff !== 0) return couponDiff;
+    return (a.storeDistanceMeters ?? Infinity) - (b.storeDistanceMeters ?? Infinity);
+  });
+
+  return built;
 }
 
 async function getCashbackContext(req: Request): Promise<CashbackContext> {
@@ -229,8 +463,26 @@ async function resolveNearbyDeals(
     dealPrice: { $ne: null, $gt: 0 },
   }).lean();
 
+  const AdCampaign = (req as any).models.adCampaign;
+  const now = new Date();
+  const activeStoreCampaigns = storeIds.length
+    ? await AdCampaign.find({
+        storeId: { $in: storeIds },
+        status: "running",
+        "target.audience": "customers",
+        $and: [
+          { $or: [{ startAt: { $exists: false } }, { startAt: null }, { startAt: { $lte: now } }] },
+          { $or: [{ endAt: { $exists: false } }, { endAt: null }, { endAt: { $gte: now } }] },
+        ],
+      })
+        .select("storeId name creatives bannerConfig")
+        .lean()
+    : [];
+
   const normalizedCategory = normalizeText(args.category);
   const dealCards: InternalDealCard[] = [];
+  const campaignOfferCards: InternalDealCard[] = [];
+  const streakOfferCards: InternalDealCard[] = [];
   const categorySet = new Set<string>();
 
   for (const config of dealConfigs) {
@@ -297,6 +549,152 @@ async function resolveNearbyDeals(
     });
   }
 
+  const sortStreakProductCandidates = (
+    a: { product?: any; productId: string },
+    b: { product?: any; productId: string }
+  ): number => {
+    const priceA = Number.isFinite(Number(a.product?.price)) ? Number(a.product.price) : Number.POSITIVE_INFINITY;
+    const priceB = Number.isFinite(Number(b.product?.price)) ? Number(b.product.price) : Number.POSITIVE_INFINITY;
+    if (priceA !== priceB) return priceA - priceB;
+    return String(a.product?.name || "").localeCompare(String(b.product?.name || ""));
+  };
+
+  /** One Coffee Streak card per nearby streak partner (even if the shop also has a coffee deal row). */
+  for (const store of stores) {
+    if (!store?.isStreakPartner) continue;
+
+    const storeId = String(store._id);
+    const availableProducts = availableProductsByStore.get(storeId);
+
+    const categoryFilter = (product: any) => {
+      if (!normalizedCategory) return true;
+      return normalizeText(product?.category) === normalizedCategory;
+    };
+
+    let productIdStr: string;
+    let productNameStr: string;
+    let productImage: string | undefined;
+    let brand: string | undefined;
+    let category: string | undefined;
+    let originalPrice: number | null = null;
+    let productDescriptionStr: string;
+
+    if (availableProducts?.size) {
+      const mapped = [...availableProducts]
+        .map((productId) => ({
+          productId,
+          product: productById.get(productId),
+        }))
+        .filter(({ product }) => !!product && categoryFilter(product));
+
+      const coffeeLike = mapped.filter(({ product }) => looksLikeCoffeeStreakProduct(product)).sort(sortStreakProductCandidates);
+      const fallbackAny = mapped.filter(({ product }) => !looksLikeCoffeeStreakProduct(product)).sort(sortStreakProductCandidates);
+      const bestCandidate = coffeeLike[0] || fallbackAny[0];
+
+      if (bestCandidate?.product) {
+        productIdStr = bestCandidate.productId;
+        productNameStr = bestCandidate.product.name || "Coffee Streak eligible drink";
+        productImage =
+          Array.isArray(bestCandidate.product.images) && bestCandidate.product.images.length > 0
+            ? await signDocumentUrl(bestCandidate.product.images[0])
+            : undefined;
+        brand = bestCandidate.product.brand;
+        category = bestCandidate.product.category;
+        originalPrice = Number.isFinite(Number(bestCandidate.product.price)) ? Number(bestCandidate.product.price) : null;
+        productDescriptionStr =
+          bestCandidate.product.description || "Eligible Coffee Streak drink at this partner store.";
+        if (bestCandidate.product.category) {
+          categorySet.add(String(bestCandidate.product.category));
+        }
+      } else {
+        productIdStr = `streak:${storeId}`;
+        productNameStr = `${store.name || "Shop"} · Coffee Streak`;
+        productImage = await signDocumentUrl(Array.isArray(store.photos) && store.photos[0] ? store.photos[0] : undefined);
+        brand = undefined;
+        category = store.category ? String(store.category) : undefined;
+        productDescriptionStr =
+          "Coffee Streak partner. Buy an eligible coffee or tea here, then scan your receipt to keep your streak going.";
+      }
+    } else {
+      productIdStr = `streak:${storeId}`;
+      productNameStr = `${store.name || "Shop"} · Coffee Streak`;
+      productImage = await signDocumentUrl(Array.isArray(store.photos) && store.photos[0] ? store.photos[0] : undefined);
+      brand = undefined;
+      category = store.category ? String(store.category) : undefined;
+      productDescriptionStr =
+        "Coffee Streak partner. Buy an eligible coffee or tea here, then scan your receipt to keep your streak going.";
+    }
+
+    streakOfferCards.push({
+      productId: productIdStr,
+      productName: productNameStr,
+      productImage,
+      brand,
+      category,
+      storeId,
+      storeName: store.name || "Store",
+      storeAddress: store.location?.address || store.location?.addressLine1,
+      storeDistanceText: store._distanceText,
+      storeDistanceMeters: store._distanceMeters,
+      originalPrice,
+      dealPrice: null,
+      savingsPercent: 0,
+      savingsAmount: 0,
+      dealDescription:
+        "Coffee Streak partner nearby. Buy an eligible coffee or tea here, then scan your receipt to keep your streak going.",
+      productDescription: productDescriptionStr,
+      isStreakPartner: true,
+      cashbackRate: cashbackContext.cashbackRate,
+      cashbackTier: cashbackContext.cashbackTier,
+      source: "streak",
+      storeRatingCount: Number(store.rating?.count) || 0,
+    });
+  }
+
+  if (!normalizedCategory) {
+    for (const campaign of activeStoreCampaigns) {
+      const storeId = String(campaign.storeId);
+      const store = storeById.get(storeId);
+      if (!store) continue;
+
+      const imageUrl = await signDocumentUrl(
+        campaign.bannerConfig?.backgroundImage ||
+          (Array.isArray(campaign.creatives) ? campaign.creatives[0] : undefined)
+      );
+      const title =
+        String(campaign.bannerConfig?.title || "").trim() ||
+        String(campaign.name || "").trim() ||
+        `${store.name || "Store"} offer`;
+      const description =
+        String(campaign.bannerConfig?.description || "").trim() ||
+        String(campaign.bannerConfig?.longDescription || "").trim() ||
+        `Special in-store promotion from ${store.name || "this store"}.`;
+
+      campaignOfferCards.push({
+        productId: `campaign:${String(campaign._id)}`,
+        productName: title,
+        productImage: imageUrl,
+        category: store.category,
+        storeId,
+        storeName: store.name || "Store",
+        storeAddress: store.location?.address || store.location?.addressLine1,
+        storeDistanceText: store._distanceText,
+        storeDistanceMeters: store._distanceMeters,
+        originalPrice: null,
+        dealPrice: null,
+        savingsPercent: 0,
+        savingsAmount: 0,
+        dealDescription: description,
+        productDescription: description,
+        isStreakPartner: !!store.isStreakPartner,
+        cashbackRate: cashbackContext.cashbackRate,
+        cashbackTier: cashbackContext.cashbackTier,
+        source: "campaign",
+        storeRatingCount: Number(store.rating?.count) || 0,
+      });
+    }
+  }
+
   const sortBy = args.sortBy === "distance" ? "distance" : "savings";
   dealCards.sort((a, b) => {
     if (sortBy === "distance") {
@@ -309,84 +707,66 @@ async function resolveNearbyDeals(
     return (a.storeDistanceMeters ?? Infinity) - (b.storeDistanceMeters ?? Infinity);
   });
 
-  const trimmedDeals = dealCards.slice(0, MAX_DEAL_RESULTS).map(({ storeRatingCount, ...deal }) => deal);
+  const sourcePriority = (deal: InternalDealCard) => {
+    if (deal.source === "deal") return 0;
+    if (deal.source === "campaign") return 1;
+    if (deal.source === "streak") return 2;
+    return 3;
+  };
 
-  if (trimmedDeals.length > 0) {
+  const combinedDeals = [...dealCards, ...campaignOfferCards, ...streakOfferCards].sort((a, b) => {
+    if (sortBy === "distance") {
+      const distanceDiff = (a.storeDistanceMeters ?? Infinity) - (b.storeDistanceMeters ?? Infinity);
+      if (distanceDiff !== 0) return distanceDiff;
+      const savingsDiff = (b.savingsPercent ?? 0) - (a.savingsPercent ?? 0);
+      if (savingsDiff !== 0) return savingsDiff;
+      return sourcePriority(a) - sourcePriority(b);
+    }
+
+    const savingsDiff = (b.savingsPercent ?? 0) - (a.savingsPercent ?? 0);
+    if (savingsDiff !== 0) return savingsDiff;
+    const priorityDiff = sourcePriority(a) - sourcePriority(b);
+    if (priorityDiff !== 0) return priorityDiff;
+    return (a.storeDistanceMeters ?? Infinity) - (b.storeDistanceMeters ?? Infinity);
+  });
+
+  const trimmedDeals = combinedDeals.slice(0, MAX_DEAL_RESULTS).map(({ storeRatingCount, ...deal }) => deal);
+
+  const couponCards = await buildNearbyCouponCards({
+    Coupon,
+    normalizedCategory,
+    stores,
+    productById,
+    categoriesByStore,
+    availableProductsByStore,
+    allNearbyCategories,
+    allAvailableProductIds,
+    cashbackContext,
+    now,
+    sortBy,
+  });
+
+  if (dealCards.length > 0) {
     return {
       deals: trimmedDeals,
+      coupons: couponCards.slice(0, MAX_COUPON_DEALS),
       fallbackCoupons: [],
       categories: [...categorySet].sort(),
     };
   }
 
-  const nearbyCategoryNames = [...allNearbyCategories];
-  const availableProductIdList = [...allAvailableProductIds]
-    .filter((id) => Types.ObjectId.isValid(id))
-    .map((id) => new Types.ObjectId(id));
-
-  const now = new Date();
-  const fallbackCouponsRaw = await Coupon.find({
-    status: "active",
-    $and: [
-      { $or: [{ startDate: { $exists: false } }, { startDate: null }, { startDate: { $lte: now } }] },
-      { $or: [{ endDate: { $exists: false } }, { endDate: null }, { endDate: { $gte: now } }] },
-    ],
-    $or: [
-      nearbyCategoryNames.length ? { categories: { $in: nearbyCategoryNames } } : { _id: { $exists: false } },
-      availableProductIdList.length ? { products: { $in: availableProductIdList } } : { _id: { $exists: false } },
-    ],
-  })
-    .select("name description type value image categories products")
-    .lean();
-
-  const fallbackCoupons: IDealCard[] = [];
-  for (const coupon of fallbackCouponsRaw) {
-    const matchesSelectedCategory =
-      !normalizedCategory ||
-      (Array.isArray(coupon.categories) &&
-        coupon.categories.some((category: string) => normalizeText(category) === normalizedCategory)) ||
-      (Array.isArray(coupon.products) &&
-        coupon.products.some((productId: any) => {
-          const product = productById.get(String(productId));
-          return normalizeText(product?.category) === normalizedCategory;
-        }));
-
-    if (!matchesSelectedCategory) continue;
-
-    const matchedStore = stores.find((store: any) => {
-      const categories = categoriesByStore.get(String(store._id));
-      if (categories && (coupon.categories || []).some((category: string) => categories.has(String(category)))) {
-        return true;
-      }
-      const availableProducts = availableProductsByStore.get(String(store._id));
-      return !!availableProducts && (coupon.products || []).some((productId: any) => availableProducts.has(String(productId)));
-    }) || stores[0];
-
-    if (!matchedStore) continue;
-
-    fallbackCoupons.push({
-      productId: `coupon:${String(coupon._id)}`,
-      productName: coupon.name || "Coupon",
-      productImage: await signDocumentUrl(coupon.image),
-      category: Array.isArray(coupon.categories) ? coupon.categories[0] : undefined,
-      storeId: String(matchedStore._id),
-      storeName: matchedStore.name || "Store",
-      storeAddress: matchedStore.location?.address || matchedStore.location?.addressLine1,
-      storeDistanceText: matchedStore._distanceText,
-      storeDistanceMeters: matchedStore._distanceMeters,
-      dealDescription: coupon.description || "Coupon available at a nearby store.",
-      isStreakPartner: !!matchedStore.isStreakPartner,
-      cashbackRate: cashbackContext.cashbackRate,
-      cashbackTier: cashbackContext.cashbackTier,
-      source: "coupon",
-      couponId: String(coupon._id),
-      couponName: coupon.name,
-      couponType: coupon.type,
-      couponValue: Number(coupon.value) || 0,
-    });
-  }
-
-  fallbackCoupons.sort((a, b) => {
+  const fallbackCouponsMerged = [...campaignOfferCards, ...streakOfferCards, ...couponCards];
+  fallbackCouponsMerged.sort((a, b) => {
+    const fallbackPriority = (deal: IDealCard) => {
+      if (deal.source === "campaign") return 0;
+      if (deal.source === "streak") return 1;
+      return 2;
+    };
+    const aPriority = fallbackPriority(a);
+    const bPriority = fallbackPriority(b);
+    if (aPriority !== bPriority) {
+      return aPriority - bPriority;
+    }
     if (sortBy === "distance") {
       return (a.storeDistanceMeters ?? Infinity) - (b.storeDistanceMeters ?? Infinity);
     }
@@ -397,8 +777,8 @@ async function resolveNearbyDeals(
 
   return {
     deals: [],
-    fallbackCoupons: fallbackCoupons.slice(0, MAX_FALLBACK_COUPONS),
-    categories: nearbyCategoryNames.sort(),
+    fallbackCoupons: fallbackCouponsMerged.slice(0, MAX_FALLBACK_COUPONS),
+    categories: [...allNearbyCategories].sort(),
   };
 }
 
@@ -459,7 +839,9 @@ const personalized = async (req: Request): Promise<IPersonalizedDealsResponse> =
     sortBy: "savings",
   });
 
-  const sourceDeals = nearby.deals.length > 0 ? nearby.deals : nearby.fallbackCoupons || [];
+  const sourceDeals = (nearby.deals.length > 0 ? nearby.deals : nearby.fallbackCoupons || []).filter(
+    (deal) => deal.source !== "campaign"
+  );
   if (!sourceDeals.length) {
     return {
       deals: [],
@@ -475,6 +857,7 @@ const personalized = async (req: Request): Promise<IPersonalizedDealsResponse> =
   const coldStart =
     profile.historyCount < 3 &&
     profile.topProductNames.length === 0 &&
+    profile.topKeywords.length === 0 &&
     profile.topCategories.length === 0 &&
     profile.topBrands.length === 0;
 
@@ -488,14 +871,20 @@ const personalized = async (req: Request): Promise<IPersonalizedDealsResponse> =
         : false;
       const brandMatch = normalizedBrand ? profile.topBrands.includes(normalizedBrand) : false;
       const nameScore = productNamePreferenceScore(deal.productName, profile.topProductNames);
+      const keywordScore = keywordPreferenceScore(
+        [deal.productName, deal.brand, deal.category, deal.dealDescription, deal.productDescription],
+        profile.topKeywords
+      );
 
       let score = 0;
       if (categoryMatch) score += 3;
       if (brandMatch) score += 2;
       if (isFavoriteStore) score += 2;
       score += nameScore;
+      score += keywordScore;
       score += Math.max(0, (deal.savingsPercent ?? 0) / 10);
       if (deal.isStreakPartner) score += 1;
+      if (deal.source === "streak") score += 1.5;
       if (deal.dealPrice != null && profile.avgSpend > 0 && deal.dealPrice <= profile.avgSpend) {
         score += 0.5;
       }
@@ -503,7 +892,7 @@ const personalized = async (req: Request): Promise<IPersonalizedDealsResponse> =
       let section: keyof NonNullable<IPersonalizedDealsResponse["sections"]> = "trending";
 
       if (!coldStart) {
-        if (nameScore >= 2) {
+        if (nameScore >= 2 || keywordScore >= 1.5) {
           personalizedReason = `Based on items you buy often`;
           section = "basedOnPurchases";
         } else if (categoryMatch && deal.category) {
@@ -515,6 +904,9 @@ const personalized = async (req: Request): Promise<IPersonalizedDealsResponse> =
         } else if (isFavoriteStore) {
           personalizedReason = `New at a store you shop often`;
           section = "favoriteStores";
+        } else if (deal.source === "streak" && keywordScore >= 0.75) {
+          personalizedReason = `Coffee Streak option that matches what you already buy`;
+          section = "basedOnPurchases";
         } else if ((deal.savingsPercent ?? 0) >= 25) {
           personalizedReason = `Top savings near you`;
         }
@@ -594,7 +986,11 @@ const smartBasket = async (req: Request): Promise<ISmartBasketResult> => {
     Array.isArray(excludeProductIds) ? excludeProductIds.map((id) => String(id)) : []
   );
 
-  const candidateDeals = nearby.deals
+  const sourceCandidates = (nearby.deals.length > 0 ? nearby.deals : nearby.fallbackCoupons || []).filter(
+    (deal) => deal.source !== "campaign"
+  );
+
+  const candidateDeals = sourceCandidates
     .filter((deal) => !excluded.has(String(deal.productId)))
     .map((deal) => {
       const favoriteStore = profile.frequentStoreIds.includes(String(deal.storeId));
@@ -602,48 +998,47 @@ const smartBasket = async (req: Request): Promise<ISmartBasketResult> => {
         ? profile.topCategories.includes(normalizeText(deal.category))
         : false;
       const nameScore = productNamePreferenceScore(deal.productName, profile.topProductNames);
-      let score = (deal.savingsPercent ?? 0) + (deal.savingsAmount ?? 0);
-      if (favoriteStore) score += 15;
-      if (categoryMatch) score += 10;
-      score += nameScore * 4;
-      if (deal.isStreakPartner) score += 4;
-      score -= Math.min(10, (deal.storeDistanceMeters ?? 0) / 5000);
-      return { ...deal, basketScore: score };
+      const keywordScore = keywordPreferenceScore(
+        [deal.productName, deal.brand, deal.category, deal.dealDescription, deal.productDescription],
+        profile.topKeywords
+      );
+      const basketValue = estimateBasketValue(deal);
+      const basketCashbackValue = estimateCashbackValue(deal);
+      let basketPreferenceScore = 0;
+      if (favoriteStore) basketPreferenceScore += 1.5;
+      if (categoryMatch) basketPreferenceScore += 1;
+      if (nameScore > 0) basketPreferenceScore += nameScore * 0.5;
+      if (keywordScore > 0) basketPreferenceScore += keywordScore * 0.75;
+      if (deal.isStreakPartner) basketPreferenceScore += 0.3;
+      return {
+        ...deal,
+        basketValue,
+        basketCashbackValue,
+        basketPreferenceScore,
+      };
     })
-    .sort((a, b) => b.basketScore - a.basketScore);
+    .sort((a, b) => {
+      if (b.basketValue !== a.basketValue) return b.basketValue - a.basketValue;
+      if (b.basketCashbackValue !== a.basketCashbackValue) {
+        return b.basketCashbackValue - a.basketCashbackValue;
+      }
+      const savingsDiff = (b.savingsAmount ?? 0) - (a.savingsAmount ?? 0);
+      if (savingsDiff !== 0) return savingsDiff;
+      if (b.basketPreferenceScore !== a.basketPreferenceScore) {
+        return b.basketPreferenceScore - a.basketPreferenceScore;
+      }
+      return (a.storeDistanceMeters ?? Infinity) - (b.storeDistanceMeters ?? Infinity);
+    });
 
-  const preferredCategories = profile.topCategories;
   const selected: IDealCard[] = [];
   const usedProductIds = new Set<string>();
-  const usedCategories = new Set<string>();
-
-  for (const preferredCategory of preferredCategories) {
-    const match = candidateDeals.find((deal) => {
-      const normalizedCategory = normalizeText(deal.category);
-      return (
-        normalizedCategory === preferredCategory &&
-        !usedProductIds.has(String(deal.productId))
-      );
-    });
-    if (!match) continue;
-    selected.push(match);
-    usedProductIds.add(String(match.productId));
-    if (match.category) usedCategories.add(normalizeText(match.category));
-    if (selected.length >= SMART_BASKET_LIMIT) break;
-  }
 
   for (const deal of candidateDeals) {
     if (selected.length >= SMART_BASKET_LIMIT) break;
     if (usedProductIds.has(String(deal.productId))) continue;
 
-    const normalizedCategory = normalizeText(deal.category);
-    if (preferredCategories.length > 0 && normalizedCategory && usedCategories.has(normalizedCategory)) {
-      continue;
-    }
-
     selected.push(deal);
     usedProductIds.add(String(deal.productId));
-    if (normalizedCategory) usedCategories.add(normalizedCategory);
   }
 
   const storeGroupsMap = new Map<string, { storeId: string; storeName: string; storeDistanceText?: string; storeDistanceMeters?: number; items: IDealCard[] }>();
@@ -666,9 +1061,9 @@ const smartBasket = async (req: Request): Promise<ISmartBasketResult> => {
   const storeGroups = [...storeGroupsMap.values()].sort(
     (a, b) => (a.storeDistanceMeters ?? Infinity) - (b.storeDistanceMeters ?? Infinity)
   );
-  const estimatedSavings = Math.round(
-    selected.reduce((sum, item) => sum + (item.savingsAmount ?? 0), 0) * 100
-  ) / 100;
+  const estimatedSavings = roundCurrency(
+    selected.reduce((sum, item) => sum + estimateBasketValue(item), 0)
+  );
 
   return {
     basketItems: selected,

@@ -174,6 +174,8 @@ export function ForYouTab({
             <DealCard
               key={`${section.key}:${item.productId}:${item.storeId}:${item.couponId || "deal"}`}
               item={item}
+              compact
+              forYouCompact
               inBasket={basketKeys.has(`${item.productId}:${item.storeId}`)}
               onPress={onOpenDetail}
               onAddToBasket={onAddToBasket}

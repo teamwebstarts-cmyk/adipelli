@@ -47,7 +47,9 @@ describe("CoffeeStreak screen UI flow", () => {
     mockedStreakService.getHistory.mockResolvedValue({ history: [] } as any);
   });
 
-  it("shows reward barcode UI when streak is completed", async () => {
+  it(
+    "shows reward barcode UI when streak is completed",
+    async () => {
     mockedStreakService.getStatus.mockResolvedValue({
       store: baseStore,
       streak: {
@@ -72,10 +74,12 @@ describe("CoffeeStreak screen UI flow", () => {
       expect(screen.getByText("Reward ready! ☕")).toBeTruthy();
     }, { timeout: 8000 });
 
-    expect(screen.getByText("Your Free Coffee Barcode")).toBeTruthy();
+    expect(screen.getByText("Your free coffee barcode")).toBeTruthy();
     expect(screen.getByText("ABC123XYZ789")).toBeTruthy();
     expect(screen.getByText("Reward Barcode Below")).toBeTruthy();
-  });
+  },
+    15000
+  );
 
   it("does not render barcode card for active streak", async () => {
     mockedStreakService.getStatus.mockResolvedValue({

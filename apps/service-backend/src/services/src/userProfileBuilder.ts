@@ -7,6 +7,7 @@ type CountMap = Map<string, number>;
 
 export type UserPurchaseProfile = {
   topProductNames: string[];
+  topKeywords: string[];
   topCategories: string[];
   topBrands: string[];
   frequentStoreIds: string[];
@@ -37,6 +38,38 @@ function topKeys(map: CountMap, limit = 5): string[] {
     .map(([key]) => key);
 }
 
+const STOPWORDS = new Set([
+  "the",
+  "and",
+  "with",
+  "for",
+  "from",
+  "your",
+  "size",
+  "pack",
+  "item",
+  "items",
+  "each",
+  "large",
+  "small",
+  "medium",
+  "extra",
+  "oz",
+  "ml",
+  "ltr",
+  "ct",
+]);
+
+function pushKeywordCounts(map: CountMap, rawValue: unknown, amount = 1) {
+  const normalized = normalizeText(rawValue);
+  if (!normalized) return;
+
+  for (const token of normalized.split(" ")) {
+    if (token.length < 3 || STOPWORDS.has(token)) continue;
+    map.set(token, (map.get(token) ?? 0) + amount);
+  }
+}
+
 export async function buildUserPurchaseProfile(
   models: any,
   userId: string
@@ -53,6 +86,7 @@ export async function buildUserPurchaseProfile(
   if (!ReceiptScan || !Purchase || !Product || !Types.ObjectId.isValid(userId)) {
     return {
       topProductNames: [],
+      topKeywords: [],
       topCategories: [],
       topBrands: [],
       frequentStoreIds: [],
@@ -101,6 +135,7 @@ export async function buildUserPurchaseProfile(
   );
 
   const nameCounts: CountMap = new Map();
+  const keywordCounts: CountMap = new Map();
   const categoryCounts: CountMap = new Map();
   const brandCounts: CountMap = new Map();
   const storeCounts: CountMap = new Map();
@@ -117,6 +152,7 @@ export async function buildUserPurchaseProfile(
     }
     for (const item of scan.items || []) {
       pushCount(nameCounts, item?.name);
+      pushKeywordCounts(keywordCounts, item?.name);
     }
   }
 
@@ -132,7 +168,9 @@ export async function buildUserPurchaseProfile(
     for (const item of purchase.items || []) {
       const productId = item?.productId?.toString?.();
       const product = productId ? productById.get(productId) : null;
-      pushCount(nameCounts, product?.name || item?.snapshot?.name);
+      const productName = product?.name || item?.snapshot?.name;
+      pushCount(nameCounts, productName);
+      pushKeywordCounts(keywordCounts, productName);
       pushCount(categoryCounts, product?.category);
       pushCount(brandCounts, product?.brand);
     }
@@ -147,6 +185,7 @@ export async function buildUserPurchaseProfile(
 
   const profile: UserPurchaseProfile = {
     topProductNames: topKeys(nameCounts, 8),
+    topKeywords: topKeys(keywordCounts, 12),
     topCategories: topKeys(categoryCounts, 5),
     topBrands: topKeys(brandCounts, 5),
     frequentStoreIds: topKeys(storeCounts, 5),

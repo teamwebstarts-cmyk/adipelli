@@ -50,10 +50,17 @@ function dedupeModelOrder(models: string[]): string[] {
  * 2. `OPENROUTER_RECEIPT_AI_MODEL` — single model only.
  * 3. `OPENROUTER_RECEIPT_AI_MODEL` + `OPENROUTER_RECEIPT_AI_FALLBACK_MODELS` (comma-separated) — merged in order (legacy split).
  *
- * If nothing is set, returns [] and `analyzeReceipt` logs configuration error (set vars in `.env`).
+ * If nothing is set, we still try a **development default** (see below) when `OPENROUTER_API_KEY` is present, so local dev works without forgetting env. Production should set `OPENROUTER_RECEIPT_AI_MODELS` explicitly.
  *
  * Future: a different HTTP provider (non–OpenRouter) would be a separate code path behind e.g. `RECEIPT_AI_PROVIDER` — not implemented here.
  */
+/** Multimodal (vision); must match OpenRouter free image-capable endpoints — see scripts/test-openrouter-receipt-models.ts */
+const OPENROUTER_DEFAULT_MODEL_WHEN_UNCONFIGURED =
+  "nvidia/nemotron-nano-12b-v2-vl:free";
+
+let warnedMissingModelEnv = false;
+let loggedResolvedModelChain = false;
+
 function openRouterModelsToTry(): string[] {
   const chain = process.env.OPENROUTER_RECEIPT_AI_MODELS?.trim();
   if (chain) {
@@ -73,7 +80,13 @@ function openRouterModelsToTry(): string[] {
     return dedupeModelOrder(fallbacksRaw.split(","));
   }
 
-  return [];
+  if (!warnedMissingModelEnv) {
+    warnedMissingModelEnv = true;
+    logger.warn(
+      "[ReceiptAI] No OPENROUTER_RECEIPT_AI_MODELS / OPENROUTER_RECEIPT_AI_MODEL set; using default model until you configure .env — see packages/config/.env.sample"
+    );
+  }
+  return [OPENROUTER_DEFAULT_MODEL_WHEN_UNCONFIGURED];
 }
 
 export interface AIReceiptResult {
@@ -512,11 +525,9 @@ export async function analyzeReceipt(
   }
 
   const models = openRouterModelsToTry();
-  if (models.length === 0) {
-    logger.error(
-      "[ReceiptAI] No models configured; set OPENROUTER_RECEIPT_AI_MODELS (comma-separated chain) and/or OPENROUTER_RECEIPT_AI_MODEL — see packages/config/.env.sample"
-    );
-    return emptyReceiptResult();
+  if (!loggedResolvedModelChain) {
+    loggedResolvedModelChain = true;
+    logger.info("[ReceiptAI] Resolved OpenRouter model chain", { models });
   }
 
   for (let i = 0; i < models.length; i++) {

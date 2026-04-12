@@ -1000,11 +1000,154 @@ const remove = async (req: Request) => {
   return purchase;
 };
 
+/** Find app rewards receipt scans only (same filter as listMyDigitalReceipts). */
+const REWARDS_RECEIPT_NOTES = /^Rewards receipt scan/;
+
+const MS_WEEK = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Admin: aggregate spending from Find customers’ rewards / digital receipt scans.
+ * Weekly buckets are contiguous 7-day windows ending at request time.
+ */
+const adminFindCustomerSpendingInsights = async (req: Request) => {
+  const user = (req as any).user;
+  if (!user?._id || user.role !== UserRole.ADMIN) {
+    throw new Exception("Admin only", Exception.Type.AuthFailed);
+  }
+
+  const weeksRaw = Number((req.query as { weeks?: string }).weeks);
+  const weeks = Number.isFinite(weeksRaw) ? Math.min(52, Math.max(1, Math.floor(weeksRaw))) : 8;
+
+  const Purchase = (req as any).models.purchase;
+  const end = new Date();
+  const start = new Date(end.getTime() - weeks * MS_WEEK);
+
+  const baseMatch: Record<string, unknown> = {
+    customerId: { $exists: true, $ne: null },
+    notes: { $regex: REWARDS_RECEIPT_NOTES },
+    createdAt: { $gte: start },
+  };
+
+  const [weeklyAgg, topLines, summaryAgg] = await Promise.all([
+    Purchase.aggregate([
+      { $match: baseMatch },
+      {
+        $addFields: {
+          bucket: {
+            $floor: {
+              $divide: [{ $subtract: ["$createdAt", start] }, MS_WEEK],
+            },
+          },
+        },
+      },
+      { $match: { bucket: { $gte: 0, $lt: weeks } } },
+      {
+        $group: {
+          _id: "$bucket",
+          totalSpend: { $sum: { $ifNull: ["$totals.grandTotal", 0] } },
+          receiptCount: { $sum: 1 },
+        },
+      },
+      { $sort: { _id: 1 } },
+    ]),
+    Purchase.aggregate([
+      { $match: baseMatch },
+      { $unwind: { path: "$items", preserveNullAndEmptyArrays: false } },
+      {
+        $project: {
+          key: {
+            $toLower: { $trim: { input: { $ifNull: ["$items.snapshot.name", ""] } } },
+          },
+          displayName: { $ifNull: ["$items.snapshot.name", ""] },
+          lineSpend: { $ifNull: ["$items.totalPrice", 0] },
+        },
+      },
+      { $match: { key: { $ne: "" } } },
+      {
+        $group: {
+          _id: "$key",
+          spend: { $sum: "$lineSpend" },
+          lines: { $sum: 1 },
+          displayName: { $first: "$displayName" },
+        },
+      },
+      { $sort: { spend: -1 } },
+      { $limit: 12 },
+    ]),
+    Purchase.aggregate([
+      { $match: baseMatch },
+      {
+        $group: {
+          _id: "summary",
+          totalSpend: { $sum: { $ifNull: ["$totals.grandTotal", 0] } },
+          receiptCount: { $sum: 1 },
+          customers: { $addToSet: "$customerId" },
+        },
+      },
+    ]),
+  ]);
+
+  const byBucket = new Map<number, { totalSpend: number; receiptCount: number }>();
+  for (const row of weeklyAgg as any[]) {
+    byBucket.set(Number(row._id), {
+      totalSpend: Number(row.totalSpend) || 0,
+      receiptCount: Number(row.receiptCount) || 0,
+    });
+  }
+
+  const weekly = [];
+  for (let b = 0; b < weeks; b++) {
+    const wkStart = new Date(start.getTime() + b * MS_WEEK);
+    const row = byBucket.get(b);
+    const totalSpend = Math.round(((row?.totalSpend ?? 0) as number) * 100) / 100;
+    const receiptCount = row?.receiptCount ?? 0;
+    weekly.push({
+      index: b,
+      weekStart: wkStart.toISOString().slice(0, 10),
+      weekLabel: wkStart.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }),
+      totalSpend,
+      receiptCount,
+    });
+  }
+
+  const topLineItems = (topLines as any[]).map((r) => ({
+    name: String(r.displayName || r._id || "Unknown").trim() || "Unknown",
+    spend: Math.round((Number(r.spend) || 0) * 100) / 100,
+    lines: Number(r.lines) || 0,
+  }));
+
+  const s = (summaryAgg[0] as any) || {};
+  const uniqueCustomers = Array.isArray(s.customers) ? s.customers.length : 0;
+  const totalSpend = Math.round((Number(s.totalSpend) || 0) * 100) / 100;
+  const receiptCount = Number(s.receiptCount) || 0;
+  const avgReceipt = receiptCount > 0 ? Math.round((totalSpend / receiptCount) * 100) / 100 : 0;
+  const avgSpendPerActiveCustomer =
+    uniqueCustomers > 0 ? Math.round((totalSpend / uniqueCustomers) * 100) / 100 : 0;
+
+  return {
+    period: {
+      weeks,
+      rangeStart: start.toISOString().slice(0, 10),
+      rangeEnd: end.toISOString().slice(0, 10),
+    },
+    summary: {
+      totalSpend,
+      receiptCount,
+      uniqueCustomers,
+      avgReceipt,
+      avgSpendPerActiveCustomer,
+    },
+    weekly,
+    topLineItems,
+  };
+};
+
 router.post("/from-receipt", json(fromReceipt));
 router.post("/from-receipt-rewards", json(fromReceiptRewards));
 router.post("/", json(add));
 router.get("/my-digital-receipts", json(listMyDigitalReceipts));
 router.get("/customer-receipt/:id", json(getCustomerReceiptDetail));
+router.get("/admin/find-customer-spending-insights", json(adminFindCustomerSpendingInsights));
 router.get("/", json(find));
 router.get("/:id", json(get));
 router.put("/:id", json(update));

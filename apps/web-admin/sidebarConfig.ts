@@ -10,7 +10,8 @@ import {
     Trash2,
     Users,
     AlertCircle,
-    ClipboardList
+    ClipboardList,
+    LineChart
 } from 'lucide-react';
 
 export interface SidebarItem {
@@ -54,4 +55,7 @@ export const sidebarConfig: SidebarItem[] = [
 
     { title: 'USER MANAGEMENT', isHeader: true },
     { title: 'User Management', to: '/user/management', icon: Users },
+
+    { title: 'FIND CUSTOMERS', isHeader: true },
+    { title: 'Spending Insights', to: '/insights/spending', icon: LineChart },
 ];

@@ -5,7 +5,8 @@ import {
   Package,
   ArrowUpRight,
   ArrowDownRight,
-  Bell
+  Bell,
+  LineChart
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import SectionHeader from '../../components/Header/SectionHeader';
@@ -143,6 +144,31 @@ const Dashboard: React.FC = () => {
       >
         {/* Search removed as requested */}
       </SectionHeader>
+
+      <div className={styles.insightsLinkRow}>
+        <div
+          className={styles.insightsLinkCard}
+          onClick={() => navigate('/insights/spending')}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              navigate('/insights/spending');
+            }
+          }}
+        >
+          <div className={styles.insightsIconWrap}>
+            <LineChart size={24} strokeWidth={2.25} />
+          </div>
+          <div className={styles.insightsLinkText}>
+            <div className={styles.insightsLinkTitle}>Spending Insights</div>
+            <div className={styles.insightsLinkSubtitle}>
+              Weekly spending, top categories. Finance + rewards + shopping assistant — Find customer receipt data.
+            </div>
+          </div>
+        </div>
+      </div>
 
       {/* Stats Grid */}
       <div className={styles.statsGrid}>

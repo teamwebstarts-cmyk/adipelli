@@ -32,6 +32,7 @@ const CreateTask = lazy(() => import('../screens/task/CreateTask.tsx'));
 const TaskList = lazy(() => import('../screens/task/TaskList.tsx'));
 
 const UserManagement = lazy(() => import('../screens/userManagement/UserManagement.tsx'));
+const SpendingInsights = lazy(() => import('../screens/Insights/SpendingInsights.tsx'));
 
 // Login for public routes
 const Login = lazy(() => import('../screens/LogIn/Login'));
@@ -73,6 +74,9 @@ export const privateRoutes: IRoute[] = [
 
     // User Management
     { path: 'user/management', element: <UserManagement /> },
+
+    // Find app — customer analytics (admin)
+    { path: 'insights/spending', element: <SpendingInsights /> },
 ];
 
 // Public Routes

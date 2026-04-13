@@ -9,7 +9,8 @@ export type TransactionType =
   | "WITHDRAWAL"
   | "PURCHASE"
   | "REFUND"
-  | "ADJUSTMENT";
+  | "ADJUSTMENT"
+  | "CASHBACK";
 
 /**
  * Transaction status

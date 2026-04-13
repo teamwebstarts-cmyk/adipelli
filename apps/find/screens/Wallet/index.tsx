@@ -184,6 +184,8 @@ function TransactionItem({
         return { icon: Gift, color: "#16A34A", label: "Referral Bonus" };
       case "WELCOME_BONUS":
         return { icon: Gift, color: "#8B5CF6", label: "Welcome Bonus" };
+      case "CASHBACK":
+        return { icon: TrendingUp, color: "#16A34A", label: "Cashback Added" };
       case "WITHDRAWAL":
         return { icon: ArrowUpFromLine, color: "#EF4444", label: "Withdrawal" };
       case "PURCHASE":

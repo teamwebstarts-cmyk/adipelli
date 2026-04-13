@@ -1,5 +1,6 @@
 import { Types } from "mongoose";
 import { ITask, ITaskAutomationRule, TaskLevel, TaskProgressMetric, TaskProgressWindow } from "@adipeli/shared-types/src/task";
+import { creditWallet } from "./walletService";
 
 type Models = any;
 
@@ -151,12 +152,21 @@ export async function evaluateCustomerTasks(models: Models, userId: string, opts
       await doc.save();
     }
 
-    // One-time fulfillment: cashback credits wallet; non-cashback marks rewarded without wallet change.
+    // One-time fulfillment: cashback updates both rewards tier balance and wallet ledger/history.
     if (completed && !doc.rewardAppliedAt) {
       if (rewardAmount > 0) {
         await User.updateOne(
           { _id: new Types.ObjectId(userId) },
           { $inc: { [`rewardsCashbackByTier.${rewardTier}`]: rewardAmount } }
+        );
+        await creditWallet(
+          models,
+          userId,
+          rewardAmount,
+          "cashback",
+          `Task cashback added: ${task.heading || "Task completion reward"}`,
+          String(task._id),
+          "task"
         );
       }
       doc.rewardAppliedAt = now;

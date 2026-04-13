@@ -95,94 +95,76 @@ function normalizeRawJsonOutput(content) {
     return rewritten.join('\n');
 }
 
-function normalizeModelName(model) {
-    return model.trim().replace(/^models\//, '');
-}
-
-function parseDataUrl(dataUrl) {
-    const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/s);
-    if (!match) {
-        return {
-            mimeType: 'image/jpeg',
-            data: dataUrl,
-        };
-    }
-
-    return {
-        mimeType: match[1] || 'image/jpeg',
-        data: match[2] || '',
-    };
-}
-
-function extractGeminiText(payload) {
-    const parts = payload?.candidates?.[0]?.content?.parts;
-    if (Array.isArray(parts)) {
-        return parts.map((part) => (typeof part?.text === 'string' ? part.text : '')).join('');
-    }
-
-    return payload?.text || '';
-}
+const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 
 async function main() {
     const imagePath = getArg('image');
-    const model = getArg('model', process.env.GEMINI_MODEL || 'gemini-2.5-flash');
-    const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_STUDIO_API_KEY;
+    const model =
+        getArg('model', process.env.OPENROUTER_RECEIPT_AI_MODEL || 'qwen/qwen3.6-plus:free');
+    const apiKey = process.env.OPENROUTER_API_KEY;
 
     if (!imagePath) {
-        console.error('Usage: node ai-receipt-extract.js --image path/to/receipt.jpg');
+        console.error('Usage: node ai-receipt-extract.js --image path/to/receipt.jpg [--model openrouter/model-id]');
         process.exit(1);
     }
 
     if (!apiKey) {
-        console.error('Missing GEMINI_API_KEY environment variable.');
+        console.error('Missing OPENROUTER_API_KEY environment variable.');
         process.exit(1);
     }
 
     const imageUrl = fileToDataUrl(imagePath);
-    const { mimeType, data } = parseDataUrl(imageUrl);
 
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(normalizeModelName(model))}:generateContent?key=${apiKey}`, {
+    const prompt =
+        'Extract storeName, merchantAddress, transactionId, transactionIdLabel, receiptDate, receiptTime, subtotal, tax, totalAmount, paymentMethod, items, coffeeDetected, confidence, evidence, missingFields, alternateCandidates, and notes. Return JSON only.';
+
+    const response = await fetch(OPENROUTER_URL, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
+            Authorization: `Bearer ${apiKey}`,
+            'HTTP-Referer': process.env.OPENROUTER_HTTP_REFERER || 'https://adipelli.local',
+            'X-Title': 'Adipelli receipt comparison',
         },
         body: JSON.stringify({
-            systemInstruction: {
-                parts: [
-                    {
-                        text: 'You are a receipt analysis engine for Coffee Streak validation. Return ONLY valid JSON and do not invent values.',
-                    },
-                ],
-            },
-            contents: [
+            model,
+            temperature: 0,
+            max_tokens: 4096,
+            messages: [
                 {
                     role: 'user',
-                    parts: [
-                        { text: 'Extract storeName, merchantAddress, transactionId, transactionIdLabel, receiptDate, receiptTime, subtotal, tax, totalAmount, paymentMethod, items, coffeeDetected, confidence, evidence, missingFields, alternateCandidates, and notes.' },
-                        { inline_data: { mime_type: mimeType, data } },
+                    content: [
+                        {
+                            type: 'text',
+                            text: `${prompt}\n\nRead this receipt image and return the JSON payload only (no markdown).`,
+                        },
+                        {
+                            type: 'image_url',
+                            image_url: { url: imageUrl },
+                        },
                     ],
                 },
             ],
-            generationConfig: {
-                temperature: 0,
-                maxOutputTokens: 2048,
-                responseMimeType: 'application/json',
-            },
         }),
     });
 
     if (!response.ok) {
         const errorText = await response.text();
-        throw new Error(`Gemini request failed (${response.status}): ${errorText}`);
+        throw new Error(`OpenRouter request failed (${response.status}): ${errorText.slice(0, 800)}`);
     }
 
     const payload = await response.json();
-    const content = extractGeminiText(payload);
+    const content =
+        typeof payload?.choices?.[0]?.message?.content === 'string'
+            ? payload.choices[0].message.content
+            : '';
+
     const normalizedContent = normalizeRawJsonOutput(content);
     const parsed = extractJson(normalizedContent);
 
     const output = {
         source: 'ai',
+        provider: 'openrouter',
         model,
         imagePath: path.resolve(imagePath),
         raw: normalizedContent,

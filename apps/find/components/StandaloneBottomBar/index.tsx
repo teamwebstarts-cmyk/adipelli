@@ -13,13 +13,49 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
-import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { useNavigation, useFocusEffect, useRoute } from '@react-navigation/native';
 import { styles } from '../BottomBar/styles';
 import { session } from '../../services/sessionManager';
 
+type AppTabId = 'home' | 'deals' | 'rewards' | 'profile';
+
+const APP_TABS: AppTabId[] = ['home', 'deals', 'rewards', 'profile'];
+
+function isAppTabId(value: unknown): value is AppTabId {
+  return typeof value === 'string' && APP_TABS.includes(value as AppTabId);
+}
+
+function extractActiveTabFromState(state: any): AppTabId | null {
+  if (!state?.routes || !Array.isArray(state.routes)) {
+    return null;
+  }
+
+  for (const route of state.routes) {
+    if (route?.name === 'AppTabs' && route?.state) {
+      const nested = extractActiveTabFromState(route.state);
+      if (nested) {
+        return nested;
+      }
+    }
+  }
+
+  if (typeof state.index === 'number') {
+    const activeRoute = state.routes[state.index];
+    if (isAppTabId(activeRoute?.name)) {
+      return activeRoute.name;
+    }
+    if (activeRoute?.state) {
+      return extractActiveTabFromState(activeRoute.state);
+    }
+  }
+
+  return null;
+}
+
 const StandaloneBottomBar = () => {
   const navigation = useNavigation<any>();
-  const [activeTab, setActiveTab] = useState<string>('home');
+  const route = useRoute<any>();
+  const [activeTab, setActiveTab] = useState<AppTabId>('home');
   const [rewardsBadgeCount, setRewardsBadgeCount] = useState<number | null>(null);
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const lastAppStateRef = useRef<AppStateStatus>(AppState.currentState);
@@ -29,11 +65,24 @@ const StandaloneBottomBar = () => {
   const userRef = useRef<any>(null);
 
   const scaleAnims = useRef<{ [key: string]: Animated.Value }>(
-    ['home', 'rewards', 'profile'].reduce((acc, id) => {
+    APP_TABS.reduce((acc, id) => {
       acc[id] = new Animated.Value(1);
       return acc;
     }, {} as { [key: string]: Animated.Value })
   ).current;
+
+  const syncActiveTab = useCallback(() => {
+    const routeTab = route.params?.originTab;
+    if (isAppTabId(routeTab)) {
+      setActiveTab(routeTab);
+      return;
+    }
+
+    const stateTab = extractActiveTabFromState(navigation.getState?.());
+    if (stateTab) {
+      setActiveTab(stateTab);
+    }
+  }, [navigation, route.params?.originTab]);
 
   // Rewards tab badge (was: count from couponService.getAvailable) — disabled during Rewards & Offers rework
   const loadRewardsCount = useCallback(async () => {
@@ -162,27 +211,37 @@ const StandaloneBottomBar = () => {
   // Refresh counts when screen comes into focus
   useFocusEffect(
     useCallback(() => {
+      syncActiveTab();
       const timer = setTimeout(() => {
         loadUnreadNotificationCount();
         loadRewardsCount();
       }, 300);
       return () => clearTimeout(timer);
-    }, [loadUnreadNotificationCount, loadRewardsCount])
+    }, [loadUnreadNotificationCount, loadRewardsCount, syncActiveTab])
   );
 
   // Navigation items
-  const navItems = [
+  const navItems: Array<{
+    id: AppTabId;
+    icon: string;
+    iconOutline: string;
+    label: string;
+    badge?: number;
+  }> = [
     { id: 'home', icon: 'home', iconOutline: 'home-outline', label: 'Home' },
+    { id: 'deals', icon: 'bag-handle', iconOutline: 'bag-handle-outline', label: 'Deals' },
     { id: 'rewards', icon: 'gift', iconOutline: 'gift-outline', label: 'Rewards', badge: rewardsBadgeCount !== null && rewardsBadgeCount > 0 ? rewardsBadgeCount : undefined },
     { id: 'profile', icon: 'person', iconOutline: 'person-outline', label: 'Profile' },
   ];
 
-  const handleTabPress = (tabId: string) => {
+  const handleTabPress = (tabId: AppTabId) => {
     setActiveTab(tabId);
     
     // Navigate to the tab screen
     if (tabId === 'home') {
       navigation.navigate('AppTabs', { screen: 'home' });
+    } else if (tabId === 'deals') {
+      navigation.navigate('AppTabs', { screen: 'deals' });
     } else if (tabId === 'rewards') {
       navigation.navigate('AppTabs', { screen: 'rewards' });
     } else if (tabId === 'profile') {
@@ -212,7 +271,7 @@ const StandaloneBottomBar = () => {
       <View style={styles.navContainer}>
         {navItems.map((item, index) => {
           const isActive = activeTab === item.id;
-          const isMiddle = index === 1; // Rewards is in the middle
+          const isMiddle = index === 2; // Rewards stays the raised center control
 
           return (
             <TouchableOpacity

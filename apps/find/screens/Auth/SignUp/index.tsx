@@ -369,7 +369,7 @@ const SignUp = () => {
       if (response.referral) {
         console.log("[SignUp] Referral result from backend:", response.referral);
         if (response.referral.success) {
-          showFeedback('success', `Account created! You'll get $20 when you scan your first receipt!`);
+          showFeedback('success', `Account created! You'll get $5 when you scan your first receipt!`);
         } else {
           showFeedback('success', `Account created successfully! Welcome ${fullName}!`);
           console.warn("[SignUp] Referral not applied:", response.referral.message);
@@ -630,7 +630,7 @@ const SignUp = () => {
                     />
                     {referralCode.length > 0 && (
                       <View style={styles.referralBadge}>
-                        <Text style={styles.referralBadgeText}>+$20</Text>
+                        <Text style={styles.referralBadgeText}>+$5</Text>
                       </View>
                     )}
                   </View>
@@ -638,7 +638,7 @@ const SignUp = () => {
                     <View style={styles.referralHint}>
                       <Ionicons name="information-circle" size={14} color="#16A34A" />
                       <Text style={styles.referralHintText}>
-                        You'll get $20 after your first receipt scan!
+                        You'll get $5 after your first receipt scan!
                       </Text>
                     </View>
                   )}

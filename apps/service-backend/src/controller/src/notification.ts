@@ -3,6 +3,110 @@ import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
 import { INotification, NOTIFICATION_CHANNELS } from "@adipeli/shared-types/src/notification";
 import { UserRole } from "@adipeli/shared-types/src/user";
+import { findNearestVerifiedStoreDocs } from "./storeGeoQueries";
+import { getTodayInTimezone } from "../../services/src/streakService";
+
+const SMART_NEARBY_TITLE = "Smart Notifications";
+const SMART_NEARBY_BODY_MAX = 320;
+
+/**
+ * In-app notification data keys for type smart_nearby:
+ * type, dateKey (YYYY-MM-DD, customer tz or UTC), geoBucket (lat_lng ~3 decimals),
+ * storeIds (comma-separated, optional deep links later).
+ */
+function buildSmartNearbyBody(stores: any[]): string {
+  const sorted = [...stores].sort(
+    (a, b) => (a._distanceMeters ?? Infinity) - (b._distanceMeters ?? Infinity)
+  );
+  const names = sorted.map((s) => String(s.name || "A store")).filter(Boolean);
+  const rewardNames = sorted
+    .filter((s) => s.isStreakPartner)
+    .map((s) => String(s.name || "A store"))
+    .filter(Boolean);
+
+  let loc = "";
+  const n = names.length;
+  if (n === 0) return "";
+  if (n === 1) {
+    loc = `You're near ${names[0]}.`;
+  } else if (n === 2) {
+    loc = `You're near ${names[0]} and ${names[1]}.`;
+  } else {
+    const others = n - 2;
+    loc = `You're near ${names[0]}, ${names[1]}, and ${others} other${others === 1 ? "" : "s"}.`;
+  }
+
+  let reward = "";
+  if (rewardNames.length === 0) {
+    reward = "";
+  } else if (rewardNames.length === 1) {
+    reward = ` ${rewardNames[0]} has Coffee Streak rewards today.`;
+  } else if (rewardNames.length === 2) {
+    reward = ` ${rewardNames[0]} and ${rewardNames[1]} have Coffee Streak rewards today.`;
+  } else {
+    const a = rewardNames[0];
+    const b = rewardNames[1];
+    const rest = rewardNames.length - 2;
+    reward = ` ${a}, ${b}, and ${rest} other${rest === 1 ? "" : "s"} have Coffee Streak rewards today.`;
+  }
+
+  const full = (loc + reward).trim();
+  if (full.length <= SMART_NEARBY_BODY_MAX) return full;
+  return `${full.slice(0, SMART_NEARBY_BODY_MAX - 1)}…`;
+}
+
+const smartNearby = async (req: Request) => {
+  const user = (req as any).user;
+  if (!user?._id) {
+    throw new Exception("Authentication required", Exception.Type.AuthFailed);
+  }
+
+  const { lat, lng, radius = 100000, limit = 20, timezone } = req.body ?? {};
+  if (typeof lat !== "number" || typeof lng !== "number" || Number.isNaN(lat) || Number.isNaN(lng)) {
+    throw new Exception("Latitude and longitude are required", Exception.Type.InvalidParam);
+  }
+
+  const Store = (req as any).models.store;
+  const Notification = (req as any).models.notification;
+  if (!Store || !Notification) {
+    throw new Exception("Service unavailable", Exception.Type.InternalError);
+  }
+
+  const stores = await findNearestVerifiedStoreDocs(Store, lat, lng, Number(radius), Number(limit));
+  if (stores.length === 0) {
+    return { created: false, reason: "no_nearby_stores" };
+  }
+
+  const dateKey = getTodayInTimezone(typeof timezone === "string" && timezone ? timezone : undefined);
+  const geoBucket = `${Number(lat).toFixed(3)}_${Number(lng).toFixed(3)}`;
+  const body = buildSmartNearbyBody(stores);
+  const storeIds = stores.map((s: any) => s._id?.toString?.() ?? String(s._id)).join(",");
+
+  await Notification.deleteMany({
+    userId: user._id,
+    channel: "inapp",
+    "data.type": "smart_nearby",
+    "data.dateKey": dateKey,
+  });
+
+  const data = new Map<string, string>();
+  data.set("type", "smart_nearby");
+  data.set("dateKey", dateKey);
+  data.set("geoBucket", geoBucket);
+  if (storeIds) data.set("storeIds", storeIds);
+
+  const doc = new Notification({
+    userId: user._id,
+    channel: "inapp",
+    title: SMART_NEARBY_TITLE,
+    body,
+    data,
+    read: false,
+    createdAt: new Date(),
+  });
+  const saved = await doc.save();
+  return { created: true, notification: saved };
+};
 
 const router = express.Router();
 
@@ -250,6 +354,7 @@ const bulkDelete = async (req: Request) => {
 };
 
 router.post("/", json(add));
+router.post("/smart-nearby", json(smartNearby));
 router.get("/", json(find));
 router.get("/unread", json(getUnread));
 router.get("/unread-count", json(getUnreadCount));

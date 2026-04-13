@@ -30,7 +30,7 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
   const lastRewardsCountRef = useRef<number | null>(null);
   const loadRewardsCountTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scaleAnims = useRef<{ [key: string]: Animated.Value }>(
-    ['home', 'rewards', 'profile'].reduce((acc, id) => {
+    ['home', 'deals', 'rewards', 'profile'].reduce((acc, id) => {
       acc[id] = new Animated.Value(1);
       return acc;
     }, {} as { [key: string]: Animated.Value })
@@ -188,9 +188,10 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
     };
   }, [loadRewardsCount]);
 
-  // Navigation items - Rewards in the middle (focused)
+  // Navigation items — Rewards stays the elevated center control (index 2 of 4)
   const navItems = [
     { id: 'home', icon: 'home', iconOutline: 'home-outline', label: 'Home' },
+    { id: 'deals', icon: 'bag-handle', iconOutline: 'bag-handle-outline', label: 'Deals' },
     { id: 'rewards', icon: 'gift', iconOutline: 'gift-outline', label: 'Rewards', badge: rewardsBadgeCount !== null && rewardsBadgeCount > 0 ? rewardsBadgeCount : undefined },
     { id: 'profile', icon: 'person', iconOutline: 'person-outline', label: 'Profile' },
   ];
@@ -251,7 +252,7 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
       <View style={styles.navContainer}>
         {navItems.map((item, index) => {
           const isActive = activeTab === item.id;
-          const isMiddle = index === 1; // Rewards is in the middle (index 1 of 3 items)
+          const isMiddle = index === 2; // Rewards is centered (index 2 of 4 items)
 
           return (
             <TouchableOpacity

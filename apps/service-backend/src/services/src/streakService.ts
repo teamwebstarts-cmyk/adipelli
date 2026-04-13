@@ -11,8 +11,22 @@ import {
   AIReceiptResult,
   normalizeTransactionId,
 } from "./receiptAIService";
+import { clearUserPurchaseProfile } from "./userProfileBuilder";
 
-const STREAK_MAX_DAYS = parseInt(process.env.STREAK_MAX_DAYS || "7", 10);
+/** Calendar “cycle” length for UI (days 1–(n−1) = scans, last day = claim). */
+export const STREAK_CYCLE_DAYS = parseInt(
+  process.env.STREAK_CYCLE_DAYS || process.env.STREAK_MAX_DAYS || "7",
+  10
+);
+/** Consecutive valid scan days before a reward code is issued; last cycle day is claim-only. */
+const _req = parseInt(process.env.STREAK_REQUIRED_SCANS || "6", 10);
+export const STREAK_REQUIRED_SCANS = Math.min(
+  Math.max(Number.isFinite(_req) && _req > 0 ? _req : 6, 1),
+  STREAK_CYCLE_DAYS
+);
+const REFERRAL_REFERRER_MAX_EARNINGS = parseFloat(
+  process.env.REFERRAL_REFERRER_MAX_EARNINGS || "50"
+);
 const AI_CONFIDENCE_THRESHOLD = parseFloat(
   process.env.STREAK_AI_CONFIDENCE_THRESHOLD || "0.60"
 );
@@ -194,6 +208,10 @@ async function saveRejectedScan(
   fallbackReceiptDate?: string
 ) {
   try {
+    // Avoid E11000 on legacy/unique indexes when txn id + date are missing (multiple AI failures).
+    const normalizedTxn =
+      normalizeTransactionId(aiResult.transactionId) ||
+      `rej-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     await models.receiptScan.create({
       userId: toObjectId(userId),
       storeId: toObjectId(storeId),
@@ -205,7 +223,7 @@ async function saveRejectedScan(
       totalAmount: aiResult.totalAmount,
       coffeeDetected: aiResult.coffeeDetected,
       transactionId: aiResult.transactionId,
-      normalizedTxnId: normalizeTransactionId(aiResult.transactionId),
+      normalizedTxnId: normalizedTxn,
       aiConfidenceScore: aiResult.confidence,
       txnIdConfidence: getTxnConfidence(aiResult.transactionId, aiResult.confidence),
       validationStatus: "rejected",
@@ -447,7 +465,7 @@ export async function processReceiptScan(
     }
   }
 
-  const streakCompleted = newStreak >= STREAK_MAX_DAYS;
+  const streakCompleted = newStreak >= STREAK_REQUIRED_SCANS;
   const updatePayload: any = {
     currentStreak: newStreak,
     longestStreak: Math.max(record.longestStreak || 0, newStreak),
@@ -524,6 +542,8 @@ export async function processReceiptScan(
     throw error;
   }
 
+  clearUserPurchaseProfile(String(userId));
+
   // Check for referral completion (first scan ever)
   if (newStreak === 1) {
     try {
@@ -535,6 +555,39 @@ export async function processReceiptScan(
           referrerReward: referralResult.referrerReward,
           referredReward: referralResult.referredReward,
         });
+        if (
+          referralResult.referrerHitReferralEarningsCap &&
+          referralResult.referrerId
+        ) {
+          try {
+            const refUser = await models.user
+              .findById(referralResult.referrerId)
+              .select("pushToken name")
+              .lean();
+            if (refUser) {
+              const maxLabel =
+                REFERRAL_REFERRER_MAX_EARNINGS % 1 === 0
+                  ? REFERRAL_REFERRER_MAX_EARNINGS.toFixed(0)
+                  : REFERRAL_REFERRER_MAX_EARNINGS.toFixed(2);
+              await sendNotificationToUser(
+                models.notification,
+                referralResult.referrerId,
+                (refUser as { pushToken?: string }).pushToken,
+                {
+                  title: "Referral reward limit",
+                  body: `You can only earn up to $${maxLabel} from referral rewards. No bonus was added to your wallet for this invite; your friend still received their welcome reward.`,
+                  data: { type: "referral_referrer_cap" },
+                }
+              );
+            }
+          } catch (notifyErr) {
+            logger.warn("[StreakService] Referrer cap notification failed", {
+              referrerId: referralResult.referrerId,
+              error:
+                notifyErr instanceof Error ? notifyErr.message : String(notifyErr),
+            });
+          }
+        }
       }
     } catch (referralError) {
       // Don't fail the streak if referral processing fails
@@ -554,7 +607,7 @@ export async function processReceiptScan(
     await Promise.all([
       notifyStoreRecipients(models, store, {
         title: "Coffee Streak Completed",
-        body: `${(customer as any)?.name || "A customer"} completed their ${STREAK_MAX_DAYS}-day coffee streak at ${store.name}.`,
+        body: `${(customer as any)?.name || "A customer"} completed their ${STREAK_REQUIRED_SCANS}-day coffee streak at ${store.name}.`,
         data: {
           type: "streak_completed",
           storeId: normalizedStoreId.toString(),
@@ -568,7 +621,7 @@ export async function processReceiptScan(
             (customer as any).pushToken,
             {
               title: "Reward Unlocked! ☕",
-              body: `You completed your ${STREAK_MAX_DAYS}-day Coffee Streak at ${store.name}. Open the app to see your reward barcode.`,
+              body: `You completed your ${STREAK_REQUIRED_SCANS}-day Coffee Streak at ${store.name}. Claim your free coffee on day ${STREAK_CYCLE_DAYS} — open the app for your barcode.`,
               data: {
                 type: "streak_completed",
                 storeId: normalizedStoreId.toString(),
@@ -585,8 +638,8 @@ export async function processReceiptScan(
     dayNumber: newStreak,
     streakCompleted,
     message: streakCompleted
-      ? `You completed your ${STREAK_MAX_DAYS}-day Coffee Streak. Show this at the store to claim your free coffee.`
-      : `Day ${newStreak} of ${STREAK_MAX_DAYS} complete.`,
+      ? `You unlocked your free coffee. Show the barcode at ${store.name} on day ${STREAK_CYCLE_DAYS} of your week (or any time until it is scanned).`
+      : `Day ${newStreak} of ${STREAK_REQUIRED_SCANS} scans complete.`,
   };
 }
 
@@ -685,8 +738,32 @@ export async function redeemByBarcode(
 
   const customer = await models.user
     .findById(existing.userId)
-    .select("name pushToken")
+    .select("name pushToken timezone")
     .lean();
+
+  const todayCustomer = getTodayInTimezone((customer as any)?.timezone);
+  try {
+    const supersedeResult = await models.receiptScan.updateMany(
+      {
+        userId: toObjectId(existing.userId),
+        storeId: toObjectId(existing.storeId),
+        receiptDate: todayCustomer,
+        validationStatus: "valid",
+      },
+      { $set: { validationStatus: "superseded" } }
+    );
+    logger.info("[StreakService] Superseded same-day receipt scans after redeem", {
+      userId: String(existing.userId),
+      storeId: String(existing.storeId),
+      receiptDate: todayCustomer,
+      modifiedCount: supersedeResult.modifiedCount,
+    });
+  } catch (supersedeErr) {
+    logger.error("[StreakService] Failed to supersede receipt scans after redeem", {
+      userId: String(existing.userId),
+      error: supersedeErr instanceof Error ? supersedeErr.message : String(supersedeErr),
+    });
+  }
 
   if (customer) {
     await sendNotificationToUser(
@@ -695,7 +772,7 @@ export async function redeemByBarcode(
       (customer as any).pushToken,
       {
         title: "Free Coffee Confirmed! ☕",
-        body: `Your free coffee at ${store.name} has been confirmed. Your next streak can start tomorrow.`,
+        body: `Your free coffee at ${store.name} has been confirmed. You can start a new streak today with a new receipt.`,
         data: {
           type: "streak_redeemed",
           storeId: store._id.toString(),

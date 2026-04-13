@@ -44,7 +44,7 @@ function getNetworkErrorMessage(error: AxiosError): string {
   return "Please check your internet connection and try again.";
 }
 
-const PROD_API_BASE_URL = "http://10.59.169.172:8000/api/v1/";
+const PROD_API_BASE_URL = "https://api.adipelli.com/api/v1/";
 const LOCAL_API_PORT = "8000";
 
 function normalizeApiBaseUrl(value: string) {
@@ -78,11 +78,13 @@ function getExpoHost() {
 }
 
 const getApiBaseUrl = (): string => {
-  if (typeof process !== "undefined" && process.env?.EXPO_PUBLIC_API_BASE_URL) {
-    return normalizeApiBaseUrl(process.env.EXPO_PUBLIC_API_BASE_URL);
+  const envUrl =
+    typeof process !== "undefined" ? process.env?.EXPO_PUBLIC_API_BASE_URL : undefined;
+  if (envUrl && String(envUrl).trim()) {
+    return normalizeApiBaseUrl(String(envUrl).trim());
   }
 
-  if (__DEV__) {
+  if (typeof __DEV__ !== "undefined" && __DEV__) {
     const expoHost = getExpoHost();
     if (expoHost) {
       return `http://${expoHost}:${LOCAL_API_PORT}/api/v1/`;

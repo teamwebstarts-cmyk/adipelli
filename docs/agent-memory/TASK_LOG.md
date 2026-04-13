@@ -6,6 +6,142 @@
 
 ## Entries
 
+### 2026-04-12 — Find: Store Deals UI compaction for streak/shop offers
+
+- **Scope:** Tighten the Deals Hub Store Deals screen so multiple nearby Coffee Streak / store-offer cards fit better and the page explains itself once instead of repeating fallback messaging.
+- **Changes:**
+  - `apps/find/screens/DealsHub/StoreDealsTab.tsx`
+    - Removed the `Sort by` controls from Store Deals.
+    - Removed the blue fallback/explanation banner block.
+    - Kept a single top context strip and updated its copy to cover nearby deals + Coffee Streak offers.
+    - Switched Store Deals cards to the compact card variant.
+  - `apps/find/screens/DealsHub/DealCard.tsx`
+    - Added a `compact` mode used by Store Deals only.
+    - Added a denser nearby-shop offer layout for non-priced cards so store name, offer type, and actions fit in less vertical space.
+    - Reduced padding/image/button sizing for compact Store Deals cards to improve list scanability.
+- **Verification:**
+  - `ReadLints` on touched Deals Hub files ✅
+- **Follow-ups:** Real-device QA with multiple nearby streak partners to confirm vertical density, tap targets, and readability remain strong on smaller Android screens.
+
+### 2026-04-12 — Find: Deals Hub store-profile offer parity
+
+- **Scope:** Fix a real-device mismatch where a store page showed a "Store deals" banner, but Deals Hub returned no nearby offers for that same store.
+- **Changes:**
+  - `apps/service-backend/src/controller/src/dealsHub.ts`
+    - Added active store-scoped `AdCampaign` lookup into `resolveNearbyDeals`.
+    - Maps store-profile campaign banners into `source: "campaign"` Store Deals cards.
+    - Keeps `campaign` offers out of `/personalized` and `/smart-basket` so those flows remain product/value based.
+  - `packages/shared-types/src/dealsHub.ts`
+    - Added `campaign` to `DealSource`.
+  - `apps/find/screens/DealsHub/DealCard.tsx`
+    - Added "Store offer" labeling and prevented campaign cards from being added to Smart Basket.
+  - `apps/find/screens/DealsHub/DealDetailModal.tsx`
+    - Added campaign-specific detail copy and kept basket actions disabled for store-promo cards.
+  - `apps/find/screens/DealsHub/StoreDealsTab.tsx`
+    - Updated Store Deals copy to mention store promotions alongside markdown and streak/coupon fallback.
+  - `docs/agent-memory/DEALS_HUB_FLOW.md`
+    - Documented store-campaign input path for Store Deals.
+- **Verification:**
+  - Backend evidence confirmed root cause: store profile requested `/ad-campaigns/active?audience=customers&storeId=69d4f70449d461e9940669ee` and received campaign `Hello`, while `/deals-hub/nearby-deals` returned empty.
+  - `apps/service-backend`: `pnpm --filter service-backend exec tsc --noEmit` ✅
+  - `ReadLints` on changed backend/find/shared-types files ✅
+  - `apps/find`: full `pnpm --filter find exec tsc --noEmit` still fails due unrelated baseline issues, but no remaining errors mention the touched Deals Hub files.
+- **Follow-ups:** Real-device QA with (1) store page banner present + Store Deals card present for the same store, (2) campaign-only nearby store, (3) direct markdown + campaign together, (4) Smart Basket ignoring campaign cards.
+
+### 2026-04-11 — Find: Deals Hub recommendation tuning (streak offers + fresher profile)
+
+- **Scope:** Improve Deals Hub recommendation quality without schema/API contract changes. Focus areas: nearby streak-partner visibility, receipt-driven personalization, smart-basket fallback behavior, and fresh-profile updates during manual QA.
+- **Changes:**
+  - `apps/service-backend/src/controller/src/dealsHub.ts`
+    - Added synthetic **Coffee Streak offer** cards for nearby `isStreakPartner` stores when they have in-stock coffee/tea items, even without `StoreProductConfig.dealPrice`.
+    - Added keyword-based scoring from receipt/purchase history for `/personalized` and `/smart-basket`.
+    - Allowed smart basket to score fallback offers when direct markdown deals are absent.
+  - `apps/service-backend/src/services/src/userProfileBuilder.ts`
+    - Added `topKeywords` derived from receipt item names and purchase names/snapshots to better support receipt-heavy users.
+  - `apps/service-backend/src/services/src/streakService.ts`
+    - Clears cached user purchase profile after a valid Coffee Streak receipt scan.
+  - `apps/service-backend/src/controller/src/purchase.ts`
+    - Clears cached user purchase profile after Rewards/Digital Receipt purchase creation.
+  - `apps/find/screens/DealsHub/*`
+    - Added `streak` deal source handling in card/detail UI and generalized Store Deals fallback copy.
+    - Smart Basket summary rows now count fixed-value coupon savings too.
+    - Smart Basket sheet copy now reflects value-first ranking instead of a generic recommendation list.
+  - `apps/service-backend/src/controller/src/dealsHub.ts`
+    - Reworked Smart Basket selection to be **value-first**: direct savings + coupon value + cashback, with user/store preference used only as a tie-break.
+  - **Documentation**
+    - `docs/agent-memory/DEALS_HUB_FLOW.md` — current-code flow reference with Mermaid diagrams for navigation, Store Deals, For You, Smart Basket, and receipt/rewards inputs.
+- **Verification:**
+  - `apps/service-backend`: `pnpm exec tsc --noEmit` ✅
+  - `packages/shared-types`: `npm run build` ✅
+  - `ReadLints` on changed backend/find/shared-types files ✅
+- **Follow-ups:** Real-device QA with (1) nearby streak partner but no markdown `dealPrice`, (2) fresh Coffee Streak receipt scan immediately followed by Deals Hub open, (3) rewards receipt upload affecting personalized ranking without waiting for cache TTL.
+
+### 2026-04-10 — Find: Deals Hub (Store Discovery + For You + Smart Basket)
+
+- **Scope:** New Finder feature set for nearby deal discovery, personalized offer ranking, and smart basket assembly with minimal impact on existing navigation. Reuses nearby-store geo lookup, store pricing, inventory, receipt history, and rewards-tier cashback context.
+- **Changes:**
+  - **Backend**
+    - `apps/service-backend/src/controller/src/dealsHub.ts` — new protected `/deals-hub` router with:
+      - `POST /deals-hub/nearby-deals` — nearby stores + inventory + `StoreProductConfig` deals + coupon fallback
+      - `POST /deals-hub/personalized` — deterministic ranking using purchase profile + nearby deals
+      - `POST /deals-hub/smart-basket` — greedy category/store-aware basket suggestions
+    - `apps/service-backend/src/services/src/userProfileBuilder.ts` — 90-day purchase profile from `ReceiptScan` + `Purchase`, cached per user
+    - `apps/service-backend/src/controller/src/index.ts` — mounted `/deals-hub`
+  - **Shared types**
+    - `packages/shared-types/src/dealsHub.ts` — `IDealCard`, `INearbyDealsResponse`, `IPersonalizedDealsResponse`, `ISmartBasketResult`
+    - `packages/shared-types/package.json` + `src/index.ts` — exported the new module; rebuilt package `dist/`
+  - **Find app**
+    - `apps/find/services/dealsHub.ts` + `services/index.ts` — API client for all three endpoints
+    - `apps/find/screens/DealsHub/` — new screen, `StoreDealsTab`, `ForYouTab`, `DealCard`, `DealDetailModal`, `SmartBasketSheet`, shared styles
+    - `apps/find/App.tsx` — registered `deals-hub`
+    - `apps/find/screens/Dashboard/index.tsx` + `styles.ts` — added “Deals Near You” entry card between banners and nearby stores; passes current location into Deals Hub
+- **Behavior notes:**
+  - Nearby deal cards show store distance, savings, streak badge, and tier cashback context.
+  - Personalized ranking is deterministic (category/brand/product-name/store affinity + savings), not LLM-driven in v1.
+  - Smart Basket merges manually added items with auto-suggestions and groups them by store.
+  - Coupon fallback is used when nearby stores exist but no direct `dealPrice` records are available.
+- **Verification:**
+  - `apps/service-backend`: `npx tsc --noEmit` ✅
+  - `packages/shared-types`: `npm run build` ✅
+  - `apps/find`: `ReadLints` on changed files ✅
+  - `apps/find`: full `npx tsc --noEmit` still fails due pre-existing unrelated test/auth/search/service issues; no remaining Deals Hub-specific TypeScript errors after export/icon fixes.
+- **Follow-ups:** Real-device/manual QA for: Dashboard card → Deals Hub entry, nearby deal feed, personalized sections with seeded receipt history, smart basket grouping, and coupon-fallback empty-state handling.
+
+### 2026-04-09 — Find: Smart nearby in-app notifications (Coffee Streak signal)
+
+- **Scope:** Finder-only in-app “Smart Notifications” when the user has location and nearby stores are resolved; no OS push (v1). Reuses the same geo query as Dashboard nearby stores.
+- **Backend:**
+  - `apps/service-backend/src/controller/src/storeGeoQueries.ts` — shared `findNearestVerifiedStoreDocs` (Google Places + Mongo `$geoNear` fallback), `extractStoreCoords`, `matchGooglePlacesToMongoStores`.
+  - `apps/service-backend/src/controller/src/store.ts` — `getNearestStores` calls the shared helper (no duplicate geo logic).
+  - `apps/service-backend/src/controller/src/notification.ts` — **`POST /notifications/smart-nearby`**: auth required; **`userId` always from `req.user._id`** (body `userId` ignored for this route). Body: `lat`, `lng`, optional `radius` (default 100000), `limit` (default 20), optional `timezone` for `dateKey` via `getTodayInTimezone`. Deletes same-day `smart_nearby` in-app rows (`data.type` + `data.dateKey`), inserts one `channel: inapp` with title **Smart Notifications**, body from nearby store names + Coffee Streak copy, `data`: `type`, `dateKey`, `geoBucket`, `storeIds`. Returns `{ created: false, reason: "no_nearby_stores" }` or `{ created: true, notification }`.
+- **Find app:**
+  - `apps/find/services/notification.ts` — `syncSmartNearby()` → above endpoint; AsyncStorage throttle **4h** + **2-decimal** geo bucket; clears notification cache when `created`.
+  - `apps/find/screens/Dashboard/index.tsx` — after successful `getNearestStores` + `setStations`, calls `syncSmartNearby` (logged-in); emits **`notification_updated`** when `created` is true.
+  - `apps/find/screens/Notifications/index.tsx` — `data.type === smart_nearby` → Sparkles + rose/pink styling; supports Map or plain `data` from JSON.
+- **Reward signal (v1):** `isStreakPartner === true` only (honest copy; no generic “deals” until a store-scoped offers API exists).
+- **Debugging / future bugs:** If dedupe misbehaves, verify Mongo queries on `data.type` / `data.dateKey` (Mongoose `Map`). If client never retries: throttle still updates after `created: false` (no nearby stores) for 4h in same bucket.
+- **Verification:** Manual QA checklist in plan; `service-backend` `tsc --noEmit` passes.
+
+### 2026-04-10 — Coffee Streak receipt AI: OpenRouter-only (Gemini removed)
+
+- **Scope:** `analyzeReceipt` no longer calls Google Generative Language (Gemini). OpenRouter chat completions + vision are the **only** path. **Model slugs are not hardcoded:** configure `OPENROUTER_RECEIPT_AI_MODELS` (comma-separated try-order), or `OPENROUTER_RECEIPT_AI_MODEL`, or `MODEL` + `OPENROUTER_RECEIPT_AI_FALLBACK_MODELS` — all env-driven so ops can swap models without code changes.
+- **Changes:** `apps/service-backend/src/services/src/receiptAIService.ts` — removed Gemini client, env keys (`GEMINI_*`), and `requestModel`; optional `OPENROUTER_MAX_TOKENS`. Docs: `packages/config/.env.sample`, `RULES.md`, `testing/receipt-comparison/*`, `docs/agent-memory/COFFEE_STREAK_CONTEXT.md`.
+- **Verification:** Set `OPENROUTER_API_KEY` and at least one model env; run a real `/streak/scan` or receipt comparison script.
+- **Follow-ups:** If adding a non–OpenRouter provider later, introduce e.g. `RECEIPT_AI_PROVIDER` + a small provider interface (out of scope for current OpenRouter-only implementation).
+
+### 2026-04-09 — Cart-sync Coffee Streak: owner activity lists + Program UI
+
+- **Scope:** Store-owner app (cart-sync): paginated **Activity** lists (active streaks with names + day counts, rewards claimed with time, valid scans today); Coffee Streak Program UX (navigate stats to Activity, bottom actions, remove redundant daily streak card).
+- **Changes:**
+  - **Backend** `apps/service-backend/src/controller/src/streak.ts`: additive owner GET routes — `/streak/owner/active-streaks`, `/streak/owner/rewards-history`, `/streak/owner/scans-today` (`page`/`limit`, optional `storeId`); scoped with `getOwnerAccessibleStores`; populate customer `name`; redeemed rows use `updatedAt` as claimed time; scans today match owner timezone `receiptDate` (aligned with dashboard counts).
+  - **Types** `packages/shared-types/src/streakOwner.ts`: DTOs for list rows + paginated responses; exported via package `index` / `package.json` exports.
+  - **Cart-sync service** `apps/cart-sync/services/streak.ts`: `getOwnerActiveStreaks`, `getOwnerRewardsHistory`, `getOwnerScansToday`.
+  - **New screen** `apps/cart-sync/screens/CoffeeStreakHistory/index.tsx`: Active / Rewards / Today lists (refresh + load more); tab switcher at **bottom** of screen.
+  - **Program screen** `apps/cart-sync/screens/CoffeeStreakProgram/index.tsx`: stat cards open Activity on matching tab; fixed bottom bar **Scan** (Streak Reward Scanner) + **Activity**; removed large in-scroll scan CTA; removed **Daily Receipt Scan** day 1–7 visual card (How it Works unchanged).
+  - **Navigation** `apps/cart-sync/App.tsx`: registers `CoffeeStreakHistory`.
+- **Verification:** Commits include `01b58db` (owner lists + cycle rules), `f064430` (Activity tabs bottom), `fa3e23f` (remove Daily Receipt Scan card); typecheck `packages/shared-types` after pulls.
+- **Follow-ups:** E2E with multi-store owner; confirm dev API base URL for cart-sync matches backend.
+
 ### 2026-04-02 — Referral Program v2: Two-Step Claim Implementation
 
 - **Scope:** Major update to referral system — remove share URLs (code-only), implement one-time claim per user, 2-step claim process (signup + scan receipt), and visual step tracking.

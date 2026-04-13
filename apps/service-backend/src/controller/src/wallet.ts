@@ -5,13 +5,12 @@ import { apiLimiter } from "../../middleware/src/rateLimiter";
 import {
   getWalletBalance,
   getTransactions,
-  createPlaidLinkToken,
-  exchangePlaidToken,
   requestWithdrawal,
   getWithdrawals,
-  createStripeConnectAccount,
-  getStripeAccountStatus,
-  handleStripeWebhook,
+  linkPayPalEmail,
+  unlinkPayPalEmail,
+  getPayPalAccountStatus,
+  handlePayPalWebhook,
 } from "../../services/src/walletService";
 import logger from "../../utils/src/logger";
 
@@ -105,76 +104,72 @@ router.get(
 );
 
 /**
- * POST /wallet/link-bank/create-token
- * Create Plaid Link token for bank account linking
+ * POST /wallet/paypal/link
+ * Save PayPal email for Payouts
  */
 router.post(
-  "/link-bank/create-token",
+  "/paypal/link",
   apiLimiter,
   json(async (req: Request) => {
     const user = (req as any).user;
     const models = (req as any).models;
     const userId = user._id.toString();
-    
-    logger.info("[wallet] Create Plaid link token request", { userId });
-    
+    const { email } = req.body;
+
+    if (typeof email !== "string" || !email.trim()) {
+      throw new Exception("PayPal email is required", Exception.Type.InvalidParam);
+    }
+
+    logger.info("[wallet] PayPal link request", { userId });
+
     try {
-      const result = await createPlaidLinkToken(models, userId);
-      
-      return {
-        success: true,
-        ...result,
-      };
+      return await linkPayPalEmail(models, userId, email);
     } catch (error) {
-      logger.error("[wallet] Create Plaid link token failed", { userId, error });
+      logger.error("[wallet] PayPal link failed", { userId, error });
       throw error;
     }
   })
 );
 
 /**
- * POST /wallet/link-bank/exchange
- * Exchange Plaid public token and save bank account
+ * DELETE /wallet/paypal/link
+ * Clear saved PayPal email (disconnect)
  */
-router.post(
-  "/link-bank/exchange",
+router.delete(
+  "/paypal/link",
   apiLimiter,
   json(async (req: Request) => {
     const user = (req as any).user;
     const models = (req as any).models;
     const userId = user._id.toString();
-    const { 
-      publicToken, 
-      accountId, 
-      accountName, 
-      accountMask,
-      institutionId,
-      institutionName,
-      accountHolderName,
-    } = req.body;
-    
-    if (!publicToken) {
-      throw new Exception("Public token is required", Exception.Type.InvalidParam);
-    }
-    
-    if (!accountId) {
-      throw new Exception("Account ID is required", Exception.Type.InvalidParam);
-    }
-    
-    logger.info("[wallet] Exchange Plaid token request", { userId, accountId });
-    
+
+    logger.info("[wallet] PayPal disconnect request", { userId });
+
     try {
-      const result = await exchangePlaidToken(models, userId, publicToken, accountId, {
-        accountName,
-        accountMask,
-        institutionId,
-        institutionName,
-        accountHolderName,
-      });
-      
-      return result;
+      return await unlinkPayPalEmail(models, userId);
     } catch (error) {
-      logger.error("[wallet] Exchange Plaid token failed", { userId, error });
+      logger.error("[wallet] PayPal disconnect failed", { userId, error });
+      throw error;
+    }
+  })
+);
+
+/**
+ * GET /wallet/paypal/status
+ */
+router.get(
+  "/paypal/status",
+  apiLimiter,
+  json(async (req: Request) => {
+    const user = (req as any).user;
+    const models = (req as any).models;
+    const userId = user._id.toString();
+
+    try {
+      const result = await getPayPalAccountStatus(models, userId);
+      return { success: true, ...result };
+    } catch (error) {
+      logger.error("[wallet] PayPal status failed", { userId, error });
       throw error;
     }
   })
@@ -182,7 +177,7 @@ router.post(
 
 /**
  * POST /wallet/withdraw
- * Request a withdrawal to linked bank account
+ * Request a withdrawal to PayPal
  */
 router.post(
   "/withdraw",
@@ -245,110 +240,21 @@ router.get(
   })
 );
 
-/**
- * POST /wallet/stripe/create-account
- * Create a Stripe Connect account for the user
- */
-router.post(
-  "/stripe/create-account",
-  apiLimiter,
-  json(async (req: Request) => {
-    const user = (req as any).user;
-    const models = (req as any).models;
-    const userId = user._id.toString();
-    
-    logger.info("[wallet] Creating Stripe Connect account", { userId });
-    
-    try {
-      const result = await createStripeConnectAccount(models, userId, user.email);
-      
-      return {
-        success: true,
-        ...result,
-      };
-    } catch (error) {
-      logger.error("[wallet] Stripe account creation failed", { userId, error });
-      throw error;
-    }
-  })
-);
-
-/**
- * GET /wallet/stripe/account-status
- * Get Stripe Connect account status and onboarding URL if needed
- */
-router.get(
-  "/stripe/account-status",
-  apiLimiter,
-  json(async (req: Request) => {
-    const user = (req as any).user;
-    const models = (req as any).models;
-    const userId = user._id.toString();
-    
-    logger.info("[wallet] Getting Stripe account status", { userId });
-    
-    try {
-      const result = await getStripeAccountStatus(models, userId);
-      
-      return {
-        success: true,
-        ...result,
-      };
-    } catch (error) {
-      logger.error("[wallet] Stripe account status failed", { userId, error });
-      throw error;
-    }
-  })
-);
-
-// Shared webhook handler (used by publicRouter — no auth required)
-async function stripeWebhookHandler(req: Request, res: Response) {
-  const sig = req.headers["stripe-signature"] as string;
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
-
-  if (!webhookSecret) {
-    logger.error("[wallet] Stripe webhook secret not configured");
-    return res.status(500).json({ error: "Webhook not configured" });
-  }
-
-  let event: any;
-
-  try {
-    const Stripe = require("stripe").default || require("stripe");
-    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-      apiVersion: "2025-03-31.basil",
-    });
-    event = stripe.webhooks.constructEvent(req.body, sig, webhookSecret);
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Unknown error";
-    logger.error("[wallet] Stripe webhook signature verification failed", { error: message });
-    return res.status(400).json({ error: `Webhook Error: ${message}` });
-  }
-
+async function paypalWebhookHandler(req: Request, res: Response) {
   try {
     const models = (req as any).models;
-    const result = await handleStripeWebhook(models, event);
-    logger.info("[wallet] Webhook processed", {
-      eventType: event.type,
-      handled: result.handled,
-      message: result.message,
-    });
-    return res.json({ received: true, ...result });
+    const body = (req.body || {}) as Record<string, unknown>;
+    const result = await handlePayPalWebhook(models, body);
+    return res.status(200).json({ received: true, ...result });
   } catch (error) {
-    logger.error("[wallet] Webhook processing failed", {
-      eventType: event.type,
+    logger.error("[wallet] PayPal webhook error", {
       error: error instanceof Error ? error.message : "Unknown error",
     });
     return res.status(500).json({ error: "Webhook processing failed" });
   }
 }
 
-/**
- * POST /wallet/stripe/webhook
- * Public router — must be mounted BEFORE the auth middleware in the main router.
- */
 const publicRouter = express.Router({ mergeParams: true });
-// Raw body is applied in apps/service-backend/src/index.ts before express.json (required for signature verification).
-publicRouter.post("/stripe/webhook", stripeWebhookHandler);
+publicRouter.post("/paypal/webhook", paypalWebhookHandler);
 
 export { router, publicRouter };

@@ -21,7 +21,7 @@ When starting work, **read `docs/agent-memory/MEMORY.md` (or `QUICK_ONBOARD.md`)
 ## Current Active Task
 **Bug Fix: Receipt Date Ambiguity in Coffee Streak** (Completed 2026-04-01)
 - Issue: Receipts with ambiguous dates (01/04/26) were misread as January 4 instead of April 1
-- Solution: Pass today's date to Gemini AI prompt + improve date parsing logic
+- Solution: Pass today's date to receipt AI prompt + improve date parsing logic
 - Files Modified:
   - `apps/service-backend/src/services/src/receiptAIService.ts`
   - `apps/service-backend/src/controller/src/streak.ts`
@@ -58,7 +58,7 @@ When delegating to agents:
 
 ### Date Handling
 - **Always pass timezone** when computing "today" (use `getTodayInTimezone()`)
-- **Ambiguous dates** (01/04/26): Let Gemini AI resolve by providing today's date context
+- **Ambiguous dates** (01/04/26): Let the receipt vision model resolve by providing today's date context
 - **ISO format** (`YYYY-MM-DD`): Always use for storage and API responses
 - **Short formats** (DD/MM/YY, MM/DD/YY): Normalize to ISO before saving
 
@@ -140,7 +140,7 @@ For current documentation on libraries/frameworks:
 - **TypeScript** — Type definitions, advanced patterns
 - **Node.js/Express** — Backend API and middleware patterns
 - **MongoDB** — Database queries and schema design
-- **Gemini AI API** — Latest API syntax and examples
+- **OpenRouter** — Vision chat models for receipt extraction (`receiptAIService`)
 
 *How to use*: Claude automatically fetches latest docs when you ask questions about these.
 

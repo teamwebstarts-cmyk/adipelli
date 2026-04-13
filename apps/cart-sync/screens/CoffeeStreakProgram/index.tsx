@@ -27,6 +27,7 @@ import {
   Flame,
   Gift,
   Heart,
+  History,
   Info,
   Scan,
   Settings,
@@ -34,9 +35,13 @@ import {
   Trophy,
   TrendingUp,
 } from "lucide-react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { streakService } from "../../services";
 import type { OwnerStreakDashboard } from "../../services/streak";
 import { isSmallScreen } from "../../utils/responsive";
+
+/** Space for bottom Scan + Activity bar (above safe area) */
+const BOTTOM_BAR_INNER_HEIGHT = 56;
 
 if (
   Platform.OS === "android" &&
@@ -49,6 +54,7 @@ type DashboardState = OwnerStreakDashboard | null;
 
 export default function CoffeeStreakProgramScreen() {
   const navigation = useNavigation<any>();
+  const insets = useSafeAreaInsets();
   const [dashboard, setDashboard] = useState<DashboardState>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -148,14 +154,14 @@ export default function CoffeeStreakProgramScreen() {
       {
         icon: Flame,
         title: "Streak Builds Daily",
-        desc: "Each valid daily scan adds to their reward streak.",
+        desc: "Six consecutive valid scans (one per day) unlock the reward; nothing resets until they claim.",
         color: "#DC2626",
         bg: "#FEE2E2",
       },
       {
         icon: Gift,
-        title: "Reward is Earned",
-        desc: "Customer gets a barcode — scan it with the button below to confirm.",
+        title: "Day 7 — Claim at Your Counter",
+        desc: "They show a barcode from the app; you scan it here (CODE128 only) to confirm and complete redemption.",
         color: "#B45309",
         bg: "#FEF3C7",
       },
@@ -303,6 +309,9 @@ export default function CoffeeStreakProgramScreen() {
     );
   }
 
+  const bottomBarReserve =
+    BOTTOM_BAR_INNER_HEIGHT + Math.max(insets.bottom, 12) + 12;
+
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#166534" />
@@ -310,7 +319,10 @@ export default function CoffeeStreakProgramScreen() {
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: 36 + bottomBarReserve },
+        ]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -405,7 +417,13 @@ export default function CoffeeStreakProgramScreen() {
         </View>
 
         <View style={styles.statsRow}>
-          <View style={styles.statCard}>
+          <TouchableOpacity
+            style={styles.statCard}
+            activeOpacity={0.82}
+            onPress={() =>
+              navigation.navigate("CoffeeStreakHistory", { initialTab: "active" })
+            }
+          >
             <View
               style={[styles.statIconBubble, { backgroundColor: "#DCFCE7" }]}
             >
@@ -413,9 +431,15 @@ export default function CoffeeStreakProgramScreen() {
             </View>
             <Text style={styles.statValue}>{stats.active ?? 0}</Text>
             <Text style={styles.statLabel}>Active Streaks</Text>
-          </View>
+          </TouchableOpacity>
 
-          <View style={styles.statCard}>
+          <TouchableOpacity
+            style={styles.statCard}
+            activeOpacity={0.82}
+            onPress={() =>
+              navigation.navigate("CoffeeStreakHistory", { initialTab: "rewards" })
+            }
+          >
             <View
               style={[styles.statIconBubble, { backgroundColor: "#FEF3C7" }]}
             >
@@ -423,9 +447,15 @@ export default function CoffeeStreakProgramScreen() {
             </View>
             <Text style={styles.statValue}>{stats.redeemed ?? 0}</Text>
             <Text style={styles.statLabel}>Rewards Given</Text>
-          </View>
+          </TouchableOpacity>
 
-          <View style={styles.statCard}>
+          <TouchableOpacity
+            style={styles.statCard}
+            activeOpacity={0.82}
+            onPress={() =>
+              navigation.navigate("CoffeeStreakHistory", { initialTab: "scans" })
+            }
+          >
             <View
               style={[styles.statIconBubble, { backgroundColor: "#CFFAFE" }]}
             >
@@ -433,7 +463,7 @@ export default function CoffeeStreakProgramScreen() {
             </View>
             <Text style={styles.statValue}>{stats.today ?? 0}</Text>
             <Text style={styles.statLabel}>Scans Today</Text>
-          </View>
+          </TouchableOpacity>
         </View>
 
         <TouchableOpacity
@@ -503,55 +533,6 @@ export default function CoffeeStreakProgramScreen() {
             })}
           </View>
         )}
-
-        <View style={styles.scanCard}>
-          <View style={styles.scanHeader}>
-            <View style={styles.sectionIconBadgeBlue}>
-              <Scan size={16} color="#0E7490" />
-            </View>
-            <View>
-              <Text style={styles.scanTitle}>Daily Receipt Scan</Text>
-              <Text style={styles.scanSubtitle}>
-                One scan per day helps customers build momentum
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.streakVisual}>
-            {[1, 2, 3, 4, 5, 6, 7].map((day) => (
-              <View key={day} style={styles.streakDayWrap}>
-                <View style={styles.streakConnectorWrap}>
-                  {day !== 1 && <View style={styles.streakConnector} />}
-                  <View
-                    style={[
-                      styles.streakDay,
-                      day <= 5 && styles.streakDayFilled,
-                      day === 7 && styles.streakDayReward,
-                    ]}
-                  >
-                    {day === 7 ? (
-                      <Gift size={14} color="#B45309" />
-                    ) : day <= 5 ? (
-                      <CheckCircle2 size={13} color="#FFFFFF" />
-                    ) : (
-                      <Text style={styles.streakDayNum}>{day}</Text>
-                    )}
-                  </View>
-                </View>
-
-                <Text
-                  style={[
-                    styles.streakDayLabel,
-                    day <= 5 && styles.streakDayLabelFilled,
-                    day === 7 && styles.streakDayLabelReward,
-                  ]}
-                >
-                  {day === 7 ? "Reward" : `Day ${day}`}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </View>
 
         {isStreakActive && (
           <View style={styles.aliasCard}>
@@ -639,28 +620,41 @@ export default function CoffeeStreakProgramScreen() {
           </View>
         )}
 
-        <TouchableOpacity
-          style={styles.scanRewardButton}
-          onPress={() => navigation.navigate("StreakRewardScanner")}
-          activeOpacity={0.84}
-        >
-          <View style={styles.scanRewardIconWrap}>
-            <Camera size={20} color="#FFFFFF" strokeWidth={2.5} />
-          </View>
-          <View style={styles.scanRewardTextWrap}>
-            <Text style={styles.scanRewardTitle}>Scan Customer Reward</Text>
-            <Text style={styles.scanRewardSub}>
-              Customer completed their streak? Scan their barcode here.
-            </Text>
-          </View>
-          <Sparkles size={16} color="#B45309" strokeWidth={2} />
-        </TouchableOpacity>
-
         <View style={styles.footer}>
           <Heart size={12} color="#CBD5E1" />
           <Text style={styles.footerText}>Powered by FIND Coffee Streak</Text>
         </View>
       </ScrollView>
+
+      <View
+        style={[
+          styles.bottomActionBar,
+          { paddingBottom: Math.max(10, insets.bottom) },
+        ]}
+      >
+        <TouchableOpacity
+          style={styles.bottomActionPrimary}
+          onPress={() => navigation.navigate("StreakRewardScanner")}
+          activeOpacity={0.88}
+        >
+          <View style={styles.bottomActionIconPrimary}>
+            <Camera size={22} color="#FFFFFF" strokeWidth={2.4} />
+          </View>
+          <Text style={styles.bottomActionLabelPrimary}>Scan</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.bottomActionSecondary}
+          onPress={() =>
+            navigation.navigate("CoffeeStreakHistory", { initialTab: "active" })
+          }
+          activeOpacity={0.88}
+        >
+          <View style={styles.bottomActionIconSecondary}>
+            <History size={22} color="#166534" strokeWidth={2.2} />
+          </View>
+          <Text style={styles.bottomActionLabelSecondary}>Activity</Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 }
@@ -771,15 +765,6 @@ const styles = StyleSheet.create({
     height: 32,
     borderRadius: 10,
     backgroundColor: "#FEF3C7",
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 10,
-  },
-  sectionIconBadgeBlue: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    backgroundColor: "#ECFEFF",
     alignItems: "center",
     justifyContent: "center",
     marginRight: 10,
@@ -1030,97 +1015,6 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
 
-  scanCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 18,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: "#EEF2F7",
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  scanHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 16,
-  },
-  scanTitle: {
-    fontSize: 15,
-    fontWeight: "800",
-    color: "#111827",
-  },
-  scanSubtitle: {
-    marginTop: 2,
-    fontSize: 12,
-    color: "#6B7280",
-    fontWeight: "500",
-  },
-  streakVisual: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    paddingTop: 2,
-  },
-  streakDayWrap: {
-    flex: 1,
-    alignItems: "center",
-  },
-  streakConnectorWrap: {
-    width: "100%",
-    alignItems: "center",
-    flexDirection: "row",
-    justifyContent: "center",
-  },
-  streakConnector: {
-    position: "absolute",
-    left: -18,
-    right: "50%",
-    top: 18,
-    height: 2,
-    backgroundColor: "#E5E7EB",
-  },
-  streakDay: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    backgroundColor: "#F3F4F6",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1.5,
-    borderColor: "#E5E7EB",
-    zIndex: 2,
-  },
-  streakDayFilled: {
-    backgroundColor: "#166534",
-    borderColor: "#166534",
-  },
-  streakDayReward: {
-    backgroundColor: "#FFFBEB",
-    borderColor: "#FCD34D",
-  },
-  streakDayNum: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: "#9CA3AF",
-  },
-  streakDayLabel: {
-    fontSize: 9,
-    color: "#9CA3AF",
-    marginTop: 5,
-    fontWeight: "700",
-    textAlign: "center",
-  },
-  streakDayLabelFilled: {
-    color: "#166534",
-  },
-  streakDayLabelReward: {
-    color: "#B45309",
-    fontWeight: "800",
-  },
-
   aliasCard: {
     backgroundColor: "#FFFFFF",
     borderRadius: 18,
@@ -1235,49 +1129,62 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
 
-  scanRewardButton: {
+  bottomActionBar: {
+    flexDirection: "row",
+    alignItems: "stretch",
+    backgroundColor: "#FFFFFF",
+    borderTopWidth: 1,
+    borderTopColor: "#E2E8F0",
+    paddingTop: 10,
+    paddingHorizontal: isSmallScreen ? 12 : 16,
+    gap: 10,
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 12,
+  },
+  bottomActionPrimary: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    gap: 14,
-    backgroundColor: "#FFFBEB",
-    borderRadius: 20,
-    padding: 16,
-    borderWidth: 1.5,
-    borderColor: "#FCD34D",
-    shadowColor: "#B45309",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 10,
-    elevation: 3,
-  },
-  scanRewardIconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: "#B45309",
-    alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#B45309",
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.28,
-    shadowRadius: 6,
-    elevation: 4,
+    gap: 8,
+    backgroundColor: "#166534",
+    borderRadius: 16,
+    paddingVertical: 12,
+    minHeight: BOTTOM_BAR_INNER_HEIGHT,
   },
-  scanRewardTextWrap: {
-    flex: 1,
+  bottomActionIconPrimary: {
+    marginRight: -2,
   },
-  scanRewardTitle: {
+  bottomActionLabelPrimary: {
     fontSize: 15,
     fontWeight: "800",
-    color: "#78350F",
+    color: "#FFFFFF",
     letterSpacing: -0.2,
   },
-  scanRewardSub: {
-    marginTop: 3,
-    fontSize: 11,
-    color: "#B45309",
-    fontWeight: "500",
-    lineHeight: 15,
+  bottomActionSecondary: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: "#F0FDF4",
+    borderRadius: 16,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: "#BBF7D0",
+    minHeight: BOTTOM_BAR_INNER_HEIGHT,
+  },
+  bottomActionIconSecondary: {
+    marginRight: -2,
+  },
+  bottomActionLabelSecondary: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: "#166534",
+    letterSpacing: -0.2,
   },
 
   footer: {

@@ -15,7 +15,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   Alert,
-  Linking,
   StyleSheet,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
@@ -29,7 +28,6 @@ import {
   ChevronRight,
   Clock,
   CheckCircle,
-  XCircle,
   AlertCircle,
   DollarSign,
   ArrowDownToLine,
@@ -37,8 +35,9 @@ import {
   History,
   X,
   Info,
-  Banknote,
   ShieldCheck,
+  Mail,
+  LogOut,
 } from "lucide-react-native";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
 
@@ -46,8 +45,7 @@ import {
   walletService,
   type WalletInfoResponse,
   type WalletTransaction,
-  type WithdrawalRecord,
-  type StripeAccountStatus,
+  type PayPalWalletInfo,
 } from "../../services";
 import { styles } from "./styles";
 
@@ -55,6 +53,9 @@ const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const HEADER_RADIUS = 28;
 /** sectionCard: margin 16×2 + padding 18×2 */
 const CARD_INNER_WIDTH = SCREEN_WIDTH - 68;
+
+/** How many rows to show under “Recent transactions” on this screen */
+const RECENT_TX_LIMIT = 5;
 
 // Shimmer skeleton component for loading states
 function ShimmerSkeleton({ width, height, style }: { width: number | string; height: number; style?: any }) {
@@ -175,7 +176,9 @@ function TransactionItem({
   }, [index]);
 
   const getTransactionConfig = (type: string) => {
-    const normalizedType = type?.toUpperCase() || '';
+    const normalizedType = String(type || "")
+      .toUpperCase()
+      .replace(/\s+/g, "_");
     switch (normalizedType) {
       case "REFERRAL_BONUS":
         return { icon: Gift, color: "#16A34A", label: "Referral Bonus" };
@@ -194,7 +197,19 @@ function TransactionItem({
 
   const config = getTransactionConfig(transaction.type);
   const Icon = config.icon;
-  const isPositive = transaction.amount > 0;
+  const rawAmount = Number(transaction.amount);
+  const amountNum = Number.isFinite(rawAmount) ? rawAmount : 0;
+  const isPositive = amountNum > 0;
+
+  const dateStr = (() => {
+    const d = new Date(transaction.createdAt as string);
+    if (Number.isNaN(d.getTime())) return "—";
+    return d.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+  })();
 
   return (
     <Animated.View
@@ -218,13 +233,7 @@ function TransactionItem({
               {transaction.description}
             </Text>
           )}
-          <Text style={styles.transactionDate}>
-            {new Date(transaction.createdAt).toLocaleDateString("en-US", {
-              month: "short",
-              day: "numeric",
-              year: "numeric",
-            })}
-          </Text>
+          <Text style={styles.transactionDate}>{dateStr}</Text>
         </View>
       </View>
       <Text
@@ -233,7 +242,7 @@ function TransactionItem({
           { color: isPositive ? "#16A34A" : "#EF4444" },
         ]}
       >
-        {isPositive ? "+" : ""}${Math.abs(transaction.amount).toFixed(2)}
+        {isPositive ? "+" : ""}${Math.abs(amountNum).toFixed(2)}
       </Text>
     </Animated.View>
   );
@@ -258,7 +267,17 @@ function WithdrawalModal({
   const [amount, setAmount] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const maxWithdrawable = Math.min(balance, limits.remaining, limits.max);
+  const safeBalance = Number.isFinite(balance) ? Math.max(0, balance) : 0;
+  const safeRem = Number.isFinite(limits.remaining) ? Math.max(0, limits.remaining) : 0;
+  const safeMax = Number.isFinite(limits.max) ? Math.max(0, limits.max) : 0;
+  const maxWithdrawable = Math.min(safeBalance, safeRem, safeMax);
+
+  useEffect(() => {
+    if (!visible) {
+      setAmount("");
+      setError(null);
+    }
+  }, [visible]);
 
   const handleAmountChange = (text: string) => {
     const cleaned = text.replace(/[^0-9.]/g, "");
@@ -308,7 +327,7 @@ function WithdrawalModal({
             {/* Balance Info */}
             <View style={styles.withdrawBalanceCard}>
               <Text style={styles.withdrawBalanceLabel}>Available Balance</Text>
-              <Text style={styles.withdrawBalanceValue}>${balance.toFixed(2)}</Text>
+              <Text style={styles.withdrawBalanceValue}>${safeBalance.toFixed(2)}</Text>
             </View>
 
             {/* Amount Input */}
@@ -333,13 +352,13 @@ function WithdrawalModal({
             <View style={styles.quickAmounts}>
               {[10, 20, 50, maxWithdrawable].map((value, i) => (
                 <TouchableOpacity
-                  key={i}
+                  key={`qa-${i}-${value}`}
                   style={[
                     styles.quickAmountButton,
                     value > maxWithdrawable && styles.quickAmountDisabled,
                   ]}
                   onPress={() => handleQuickAmount(value)}
-                  disabled={value > maxWithdrawable}
+                  disabled={value > maxWithdrawable || maxWithdrawable <= 0}
                 >
                   <Text
                     style={[
@@ -369,7 +388,7 @@ function WithdrawalModal({
             <View style={styles.withdrawInfoBanner}>
               <Info size={18} color="#3B82F6" strokeWidth={2} />
               <Text style={styles.withdrawInfoText}>
-                Funds typically arrive in 1-2 business days via ACH transfer
+                Funds are sent to your saved PayPal email (usually within minutes in sandbox).
               </Text>
             </View>
 
@@ -407,11 +426,16 @@ export default function WalletScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [walletInfo, setWalletInfo] = useState<WalletInfoResponse | null>(null);
   const [transactions, setTransactions] = useState<WalletTransaction[]>([]);
+  /** Total count from API (can exceed preview length) */
+  const [transactionsTotal, setTransactionsTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [withdrawModalVisible, setWithdrawModalVisible] = useState(false);
   const [withdrawLoading, setWithdrawLoading] = useState(false);
-  const [stripeStatus, setStripeStatus] = useState<StripeAccountStatus | null>(null);
-  const [stripeLoading, setStripeLoading] = useState(false);
+  const [paypalStatus, setPaypalStatus] = useState<PayPalWalletInfo | null>(null);
+  const [paypalLoading, setPaypalLoading] = useState(false);
+  const [paypalEmailInput, setPaypalEmailInput] = useState("");
+  /** When user already linked PayPal, hide the form until they tap "Change email". */
+  const [editingPaypalEmail, setEditingPaypalEmail] = useState(false);
 
   // Entry animations
   const headerAnim = useRef(new Animated.Value(-100)).current;
@@ -421,16 +445,21 @@ export default function WalletScreen() {
   const fetchData = useCallback(async () => {
     try {
       setError(null);
-      const [walletRes, transactionsRes, stripeRes] = await Promise.all([
+      const [walletRes, transactionsRes, paypalRes] = await Promise.all([
         walletService.getBalance(),
-        walletService.getTransactions(1, 20),
-        walletService.getStripeAccountStatus().catch(() => null),
+        walletService.getTransactions(1, RECENT_TX_LIMIT),
+        walletService.getPayPalStatus().catch(() => null),
       ]);
       setWalletInfo(walletRes);
-      setTransactions(transactionsRes.transactions);
-      if (stripeRes) setStripeStatus(stripeRes);
+      setTransactions(transactionsRes.transactions ?? []);
+      setTransactionsTotal(
+        typeof transactionsRes.total === "number" ? transactionsRes.total : (transactionsRes.transactions?.length ?? 0)
+      );
+      if (paypalRes) setPaypalStatus(paypalRes);
     } catch (err: any) {
-      console.error("[Wallet] Failed to fetch data:", err);
+      if (__DEV__) {
+        console.error("[Wallet] Failed to fetch data:", err);
+      }
       setError(err?.message || "Failed to load wallet data");
     } finally {
       setLoading(false);
@@ -474,15 +503,11 @@ export default function WalletScreen() {
   };
 
   const handleWithdraw = async (amount: number) => {
-    // Check if Stripe payout is enabled
-    if (!stripeStatus?.payoutsEnabled) {
+    if (!paypalStatus?.linked || !paypalStatus?.payoutsEnabled) {
       Alert.alert(
-        "Payout Setup Required",
-        "Please complete your payout account setup before withdrawing.",
-        [
-          { text: "Cancel", style: "cancel" },
-          { text: "Set Up Now", onPress: handleSetupStripe },
-        ]
+        "PayPal required",
+        "Add your PayPal email below and ensure payouts are enabled before withdrawing.",
+        [{ text: "OK" }]
       );
       return;
     }
@@ -511,40 +536,54 @@ export default function WalletScreen() {
     }
   };
 
-  // Handle Stripe Connect setup - includes bank account linking in Stripe's onboarding
-  const handleSetupStripe = async () => {
-    setStripeLoading(true);
+  const handleSavePayPalEmail = async () => {
+    const email = paypalEmailInput.trim();
+    if (!email) {
+      Alert.alert("Email required", "Enter the PayPal email where you want to receive money.");
+      return;
+    }
+    setPaypalLoading(true);
     try {
-      // Check if user already has an account
-      if (stripeStatus?.hasAccount && stripeStatus?.onboardingUrl) {
-        // Open existing onboarding URL
-        await Linking.openURL(stripeStatus.onboardingUrl);
-        return;
-      }
-      
-      // Create new Stripe Connect account
-      const result = await walletService.createStripeAccount();
-      if (result.success && result.onboardingUrl) {
-        await Linking.openURL(result.onboardingUrl);
-        // Refresh status after returning
-        setTimeout(fetchData, 2000);
-      } else {
-        Alert.alert(
-          "Setup Failed",
-          result.message || "Could not create payment account. Please try again.",
-          [{ text: "OK" }]
-        );
+      const result = await walletService.linkPayPalEmail(email);
+      if (result.success) {
+        setPaypalEmailInput("");
+        setEditingPaypalEmail(false);
+        await fetchData();
+        Alert.alert("Saved", `Payouts will be sent to ${result.emailMasked}`);
       }
     } catch (err: any) {
-      console.error("[Wallet] Stripe setup error:", err);
-      Alert.alert(
-        "Error",
-        err?.message || "Failed to set up payment account",
-        [{ text: "OK" }]
-      );
+      if (__DEV__) console.error("[Wallet] PayPal link error:", err);
+      Alert.alert("Error", err?.message || "Could not save PayPal email");
     } finally {
-      setStripeLoading(false);
+      setPaypalLoading(false);
     }
+  };
+
+  const handleDisconnectPayPal = () => {
+    Alert.alert(
+      "Disconnect PayPal?",
+      "Withdrawals will be disabled until you add a PayPal email again.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Disconnect",
+          style: "destructive",
+          onPress: async () => {
+            setPaypalLoading(true);
+            try {
+              await walletService.disconnectPayPal();
+              setEditingPaypalEmail(false);
+              setPaypalEmailInput("");
+              await fetchData();
+            } catch (err: any) {
+              Alert.alert("Error", err?.message || "Could not disconnect");
+            } finally {
+              setPaypalLoading(false);
+            }
+          },
+        },
+      ]
+    );
   };
 
   // Skeleton loader for initial load
@@ -633,8 +672,6 @@ export default function WalletScreen() {
   const balance = walletInfo?.balance?.balance || 0;
   const availableBalance = walletInfo?.balance?.availableBalance ?? balance;
   const pendingWithdrawals = walletInfo?.balance?.pendingWithdrawals || 0;
-  const bankAccount = walletInfo?.bankAccount;
-
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#166534" />
@@ -788,98 +825,170 @@ export default function WalletScreen() {
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={styles.blockTitle}>Payout account</Text>
                     <Text style={[styles.blockSubtitleSmall, { marginBottom: 0, marginTop: 4 }]}>
-                      Connect Stripe to receive payouts.
+                      One PayPal email per account — where we send your withdrawals.
                     </Text>
                   </View>
-                  {stripeStatus?.payoutsEnabled ? (
+                  {paypalStatus?.linked && paypalStatus?.payoutsEnabled ? (
                     <View style={styles.activeStatusBadge}>
                       <ShieldCheck size={14} color="#16A34A" strokeWidth={2} />
-                      <Text style={styles.activeStatusText}>Active</Text>
+                      <Text style={styles.activeStatusText}>Ready</Text>
                     </View>
                   ) : null}
                 </View>
 
                 <View style={styles.payoutListInCard}>
-                  {stripeStatus?.payoutsEnabled ? (
-                    <View style={styles.bankCard}>
-                      <View style={styles.bankCardLeft}>
-                        <View style={[styles.bankIcon, { backgroundColor: "#DCFCE7" }]}>
-                          <CheckCircle size={24} color="#16A34A" strokeWidth={2} />
+                  {paypalStatus?.linked && paypalStatus?.emailMasked && !editingPaypalEmail ? (
+                    <>
+                      <View style={styles.bankCard}>
+                        <View style={styles.bankCardLeft}>
+                          <View style={[styles.bankIcon, { backgroundColor: "#DCFCE7" }]}>
+                            <Mail size={24} color="#16A34A" strokeWidth={2} />
+                          </View>
+                          <View style={styles.bankInfo}>
+                            <Text style={styles.bankName}>PayPal</Text>
+                            <Text style={styles.bankMask}>{paypalStatus.emailMasked}</Text>
+                          </View>
                         </View>
-                        <View style={styles.bankInfo}>
-                          <Text style={styles.bankName}>Payout ready</Text>
-                          <Text style={styles.bankMask}>
-                            Withdrawals will be sent to your linked bank
-                          </Text>
-                        </View>
+                      </View>
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          gap: 10,
+                          marginTop: 12,
+                          flexWrap: "wrap",
+                        }}
+                      >
+                        <TouchableOpacity
+                          onPress={() => {
+                            setEditingPaypalEmail(true);
+                            setPaypalEmailInput("");
+                          }}
+                          style={{
+                            paddingVertical: 10,
+                            paddingHorizontal: 14,
+                            borderRadius: 10,
+                            borderWidth: 1,
+                            borderColor: "#CBD5E1",
+                            backgroundColor: "#F8FAFC",
+                          }}
+                          disabled={paypalLoading}
+                        >
+                          <Text style={{ color: "#334155", fontWeight: "600" }}>Change email</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          onPress={handleDisconnectPayPal}
+                          style={{
+                            paddingVertical: 10,
+                            paddingHorizontal: 14,
+                            borderRadius: 10,
+                            borderWidth: 1,
+                            borderColor: "#FECACA",
+                            backgroundColor: "#FEF2F2",
+                            flexDirection: "row",
+                            alignItems: "center",
+                            gap: 6,
+                          }}
+                          disabled={paypalLoading}
+                        >
+                          <LogOut size={18} color="#B91C1C" strokeWidth={2} />
+                          <Text style={{ color: "#B91C1C", fontWeight: "600" }}>Disconnect</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </>
+                  ) : (
+                    <View style={[styles.linkBankCard, { flexDirection: "column", alignItems: "stretch" }]}>
+                      <Text style={[styles.linkBankSubtitle, { marginBottom: 8 }]}>
+                        {paypalStatus?.linked ? "New PayPal email" : "PayPal email"}
+                      </Text>
+                      <TextInput
+                        value={paypalEmailInput}
+                        onChangeText={setPaypalEmailInput}
+                        placeholder="you@example.com"
+                        placeholderTextColor="#94A3B8"
+                        keyboardType="email-address"
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        style={{
+                          borderWidth: 1,
+                          borderColor: "#E2E8F0",
+                          borderRadius: 12,
+                          paddingHorizontal: 14,
+                          paddingVertical: 12,
+                          fontSize: 16,
+                          color: "#0F172A",
+                          marginBottom: 10,
+                        }}
+                      />
+                      <View style={{ flexDirection: "row", gap: 10, flexWrap: "wrap" }}>
+                        <TouchableOpacity
+                          style={[styles.linkBankCard, { flex: 1, minWidth: 120, marginBottom: 0, paddingVertical: 12 }]}
+                          onPress={handleSavePayPalEmail}
+                          activeOpacity={0.8}
+                          disabled={paypalLoading}
+                        >
+                          <View style={styles.linkBankIcon}>
+                            {paypalLoading ? (
+                              <ActivityIndicator size="small" color="#166534" />
+                            ) : (
+                              <CheckCircle size={24} color="#166534" strokeWidth={2} />
+                            )}
+                          </View>
+                          <View style={styles.linkBankContent}>
+                            <Text style={styles.linkBankTitle}>Save email</Text>
+                            <Text style={styles.linkBankSubtitle}>Same email as your PayPal account</Text>
+                          </View>
+                          <ChevronRight size={24} color="#64748B" strokeWidth={2} />
+                        </TouchableOpacity>
+                        {paypalStatus?.linked && editingPaypalEmail ? (
+                          <TouchableOpacity
+                            onPress={() => {
+                              setEditingPaypalEmail(false);
+                              setPaypalEmailInput("");
+                            }}
+                            style={{
+                              justifyContent: "center",
+                              paddingHorizontal: 16,
+                              paddingVertical: 12,
+                            }}
+                          >
+                            <Text style={{ color: "#64748B", fontWeight: "600" }}>Cancel</Text>
+                          </TouchableOpacity>
+                        ) : null}
                       </View>
                     </View>
-                  ) : stripeStatus?.hasAccount && stripeStatus?.requiresAction ? (
-                    <TouchableOpacity
-                      style={[
-                        styles.linkBankCard,
-                        { borderColor: "#FCD34D", backgroundColor: "#FFFBEB", borderStyle: "dashed" },
-                      ]}
-                      onPress={handleSetupStripe}
-                      activeOpacity={0.8}
-                      disabled={stripeLoading}
-                    >
-                      <View style={[styles.linkBankIcon, { backgroundColor: "#FEF3C7" }]}>
-                        {stripeLoading ? (
-                          <ActivityIndicator size="small" color="#F59E0B" />
-                        ) : (
-                          <AlertCircle size={24} color="#F59E0B" strokeWidth={2} />
-                        )}
-                      </View>
-                      <View style={styles.linkBankContent}>
-                        <Text style={[styles.linkBankTitle, { color: "#92400E" }]}>Complete setup</Text>
-                        <Text style={[styles.linkBankSubtitle, { color: "#B45309" }]}>
-                          Add your bank account to receive payouts
-                        </Text>
-                      </View>
-                      <ChevronRight size={24} color="#F59E0B" strokeWidth={2} />
-                    </TouchableOpacity>
-                  ) : (
-                    <TouchableOpacity
-                      style={styles.linkBankCard}
-                      onPress={handleSetupStripe}
-                      activeOpacity={0.8}
-                      disabled={stripeLoading}
-                    >
-                      <View style={styles.linkBankIcon}>
-                        {stripeLoading ? (
-                          <ActivityIndicator size="small" color="#166534" />
-                        ) : (
-                          <CreditCard size={24} color="#166534" strokeWidth={2} />
-                        )}
-                      </View>
-                      <View style={styles.linkBankContent}>
-                        <Text style={styles.linkBankTitle}>Set up payouts</Text>
-                        <Text style={styles.linkBankSubtitle}>
-                          Connect with Stripe to withdraw your earnings
-                        </Text>
-                      </View>
-                      <ChevronRight size={24} color="#64748B" strokeWidth={2} />
-                    </TouchableOpacity>
                   )}
                 </View>
 
-                <View style={styles.infoNote}>
-                  <Info size={14} color="#64748B" strokeWidth={2} />
-                  <Text style={styles.infoNoteText}>
-                    Powered by Stripe. Your financial information is secure.
-                  </Text>
-                </View>
+                {paypalStatus?.linked && !paypalStatus?.payoutsEnabled ? (
+                  <View style={[styles.infoNote, { backgroundColor: "#FEF3C7", borderRadius: 10, padding: 10 }]}>
+                    <AlertCircle size={14} color="#B45309" strokeWidth={2} />
+                    <Text style={[styles.infoNoteText, { color: "#92400E" }]}>
+                      Payouts are not available on the server yet (check PayPal credentials).
+                    </Text>
+                  </View>
+                ) : null}
+
+                {__DEV__ ? (
+                  <View style={styles.infoNote}>
+                    <Info size={14} color="#64748B" strokeWidth={2} />
+                    <Text style={styles.infoNoteText}>
+                      Sandbox: use a PayPal Sandbox personal account email as the recipient.
+                    </Text>
+                  </View>
+                ) : null}
               </View>
 
               <View style={styles.sectionCard}>
                 <View style={styles.sectionHeaderInCard}>
-                  <Text style={[styles.blockTitle, { marginBottom: 0 }]}>Recent transactions</Text>
-                  {transactions.length > 0 ? (
-                    <TouchableOpacity activeOpacity={0.7}>
-                      <Text style={styles.viewAllText}>View all</Text>
-                    </TouchableOpacity>
-                  ) : null}
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={[styles.blockTitle, { marginBottom: 0 }]}>Recent transactions</Text>
+                    {transactions.length > 0 && transactionsTotal > RECENT_TX_LIMIT ? (
+                      <Text style={[styles.blockSubtitleSmall, { marginTop: 4, marginBottom: 0 }]}>
+                        Showing {RECENT_TX_LIMIT} most recent
+                        {transactionsTotal ? ` of ${transactionsTotal}` : ""}
+                      </Text>
+                    ) : null}
+                  </View>
                 </View>
 
                 {transactions.length === 0 ? (
@@ -896,7 +1005,7 @@ export default function WalletScreen() {
                   <View style={styles.transactionsListInCard}>
                     {transactions.map((tx, index) => (
                       <TransactionItem
-                        key={tx.id ?? tx._id ?? index}
+                        key={String((tx as WalletTransaction & { id?: string }).id ?? tx._id ?? `tx-${index}`)}
                         transaction={tx}
                         index={index}
                         isLast={index === transactions.length - 1}
@@ -954,12 +1063,13 @@ export default function WalletScreen() {
                             style={[
                               styles.progressBarFill,
                               {
-                                width: `${
-                                  ((walletInfo.limits.dailyWithdrawalLimit -
-                                    walletInfo.limits.remainingDailyLimit) /
-                                    walletInfo.limits.dailyWithdrawalLimit) *
-                                  100
-                                }%`,
+                                width: `${(() => {
+                                  const cap = Number(walletInfo.limits.dailyWithdrawalLimit);
+                                  if (!Number.isFinite(cap) || cap <= 0) return 0;
+                                  const rem = Number(walletInfo.limits.remainingDailyLimit);
+                                  const r = Number.isFinite(rem) ? rem : 0;
+                                  return Math.min(100, Math.max(0, ((cap - r) / cap) * 100));
+                                })()}%`,
                               },
                             ]}
                           />
@@ -969,13 +1079,18 @@ export default function WalletScreen() {
                       <View style={styles.progressLabels}>
                         <Text style={styles.progressLabelLeft}>
                           Used: $
-                          {(
-                            walletInfo.limits.dailyWithdrawalLimit -
-                            walletInfo.limits.remainingDailyLimit
-                          ).toFixed(2)}
+                          {(() => {
+                            const cap = Number(walletInfo.limits.dailyWithdrawalLimit);
+                            const rem = Number(walletInfo.limits.remainingDailyLimit);
+                            if (!Number.isFinite(cap) || !Number.isFinite(rem)) return "0.00";
+                            return Math.max(0, cap - rem).toFixed(2);
+                          })()}
                         </Text>
                         <Text style={styles.progressLabelRight}>
-                          Remaining: ${walletInfo.limits.remainingDailyLimit.toFixed(2)}
+                          Remaining: $
+                          {Number.isFinite(Number(walletInfo.limits.remainingDailyLimit))
+                            ? Math.max(0, Number(walletInfo.limits.remainingDailyLimit)).toFixed(2)
+                            : "0.00"}
                         </Text>
                       </View>
                     </View>

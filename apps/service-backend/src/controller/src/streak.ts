@@ -13,12 +13,13 @@ import {
   handleStoreStreakOff,
   processReceiptScan,
   redeemByBarcode,
+  STREAK_CYCLE_DAYS,
+  STREAK_REQUIRED_SCANS,
 } from "../../services/src/streakService";
 import { streakScanLimiter } from "../../middleware/src/rateLimiter";
 
 const router = express.Router({ mergeParams: true });
 
-const STREAK_MAX_DAYS = parseInt(process.env.STREAK_MAX_DAYS || "7", 10);
 const STREAK_IMAGE_MAX_SIZE_MB = parseInt(
   process.env.STREAK_IMAGE_MAX_SIZE_MB || "5",
   10
@@ -123,13 +124,22 @@ async function buildStatusPayload(
         !!store.isStreakPartner &&
         !scannedToday &&
         streakRecord?.status !== "completed",
+      /** Scans left until the reward unlocks (not calendar days). */
       daysRemaining: Math.max(
         0,
-        STREAK_MAX_DAYS - (streakRecord?.currentStreak || 0)
+        streakRecord?.status === "completed"
+          ? 0
+          : STREAK_REQUIRED_SCANS - (streakRecord?.currentStreak || 0)
       ),
-      maxDays: STREAK_MAX_DAYS,
+      maxDays: STREAK_CYCLE_DAYS,
+      requiredScans: STREAK_REQUIRED_SCANS,
       completedDays: Array.from(
-        { length: Math.min(streakRecord?.currentStreak || 0, STREAK_MAX_DAYS) },
+        {
+          length: Math.min(
+            streakRecord?.currentStreak || 0,
+            STREAK_REQUIRED_SCANS
+          ),
+        },
         (_, index) => index + 1
       ),
       today,
@@ -219,6 +229,133 @@ const getOwnerDashboard = async (req: Request) => {
   };
 };
 
+function parseOwnerListPagination(req: Request): { page: number; limit: number; skip: number } {
+  const page = Math.max(1, parseInt(String(req.query.page || "1"), 10) || 1);
+  const rawLimit = parseInt(String(req.query.limit || "20"), 10) || 20;
+  const limit = Math.min(100, Math.max(1, rawLimit));
+  const skip = (page - 1) * limit;
+  return { page, limit, skip };
+}
+
+function resolveOwnerStoreScope(
+  stores: any[],
+  storeIdQuery?: string
+): { storeIds: any[]; storeNameById: Map<string, string> } {
+  const storeNameById = new Map<string, string>();
+  for (const s of stores) {
+    storeNameById.set(s._id.toString(), typeof s.name === "string" ? s.name : "");
+  }
+  const q = (storeIdQuery || "").trim();
+  if (q) {
+    const found = stores.find((s: any) => s._id.toString() === q);
+    if (!found) {
+      throw new Exception("Store not found", Exception.Type.NotFound);
+    }
+    return { storeIds: [found._id], storeNameById };
+  }
+  return { storeIds: stores.map((s: any) => s._id), storeNameById };
+}
+
+const getOwnerActiveStreaks = async (req: Request) => {
+  const models = (req as any).models;
+  const user = (req as any).user;
+  const stores = await getOwnerAccessibleStores(models, user);
+  if (stores.length === 0) {
+    return { items: [], total: 0, page: 1, limit: 20 };
+  }
+  const { page, limit, skip } = parseOwnerListPagination(req);
+  const { storeIds, storeNameById } = resolveOwnerStoreScope(
+    stores,
+    req.query.storeId?.toString()
+  );
+  const filter = { storeId: { $in: storeIds }, status: "active" as const };
+  const total = await models.streakRecord.countDocuments(filter);
+  const rows = await models.streakRecord
+    .find(filter)
+    .populate({ path: "userId", select: "name" })
+    .sort({ currentStreak: -1, updatedAt: -1 })
+    .skip(skip)
+    .limit(limit)
+    .lean();
+  const items = rows.map((r: any) => ({
+    customerName: (r.userId && (r.userId as any).name) || "Customer",
+    currentStreak: r.currentStreak ?? 0,
+    lastScanDate: r.lastScanDate,
+    storeId: r.storeId.toString(),
+    storeName: storeNameById.get(r.storeId.toString()) || "",
+  }));
+  return { items, total, page, limit };
+};
+
+const getOwnerRewardsHistory = async (req: Request) => {
+  const models = (req as any).models;
+  const user = (req as any).user;
+  const stores = await getOwnerAccessibleStores(models, user);
+  if (stores.length === 0) {
+    return { items: [], total: 0, page: 1, limit: 20 };
+  }
+  const { page, limit, skip } = parseOwnerListPagination(req);
+  const { storeIds, storeNameById } = resolveOwnerStoreScope(
+    stores,
+    req.query.storeId?.toString()
+  );
+  const filter = { storeId: { $in: storeIds }, status: "redeemed" as const };
+  const total = await models.streakRecord.countDocuments(filter);
+  const rows = await models.streakRecord
+    .find(filter)
+    .populate({ path: "userId", select: "name" })
+    .sort({ updatedAt: -1 })
+    .skip(skip)
+    .limit(limit)
+    .lean();
+  const items = rows.map((r: any) => ({
+    customerName: (r.userId && (r.userId as any).name) || "Customer",
+    redeemedAt: (r.updatedAt && new Date(r.updatedAt).toISOString()) || new Date(0).toISOString(),
+    storeId: r.storeId.toString(),
+    storeName: storeNameById.get(r.storeId.toString()) || "",
+    ...(r.rewardIssuedAt
+      ? { rewardIssuedAt: new Date(r.rewardIssuedAt).toISOString() }
+      : {}),
+  }));
+  return { items, total, page, limit };
+};
+
+const getOwnerScansToday = async (req: Request) => {
+  const models = (req as any).models;
+  const user = (req as any).user;
+  const stores = await getOwnerAccessibleStores(models, user);
+  if (stores.length === 0) {
+    return { items: [], total: 0, page: 1, limit: 20 };
+  }
+  const { page, limit, skip } = parseOwnerListPagination(req);
+  const { storeIds, storeNameById } = resolveOwnerStoreScope(
+    stores,
+    req.query.storeId?.toString()
+  );
+  const ownerToday = getTodayInTimezone(user?.timezone);
+  const filter = {
+    storeId: { $in: storeIds },
+    validationStatus: "valid" as const,
+    receiptDate: ownerToday,
+  };
+  const total = await models.receiptScan.countDocuments(filter);
+  const rows = await models.receiptScan
+    .find(filter)
+    .populate({ path: "userId", select: "name" })
+    .sort({ createdAt: -1 })
+    .skip(skip)
+    .limit(limit)
+    .lean();
+  const items = rows.map((r: any) => ({
+    customerName: (r.userId && (r.userId as any).name) || "Customer",
+    scannedAt: (r.createdAt && new Date(r.createdAt).toISOString()) || new Date(0).toISOString(),
+    storeId: r.storeId?.toString?.() || "",
+    storeName: (r.storeId && storeNameById.get(r.storeId.toString())) || "",
+    ...(r.receiptTime ? { receiptTime: String(r.receiptTime) } : {}),
+  }));
+  return { items, total, page, limit };
+};
+
 const toggleStoreProgram = async (req: Request) => {
   const models = (req as any).models;
   const user = (req as any).user;
@@ -283,6 +420,9 @@ router.get("/status/:storeId", json(getStatus));
 router.get("/history/:storeId", json(getHistory));
 router.get("/partner-stores", json(getPartnerStores));
 router.get("/owner/dashboard", json(getOwnerDashboard));
+router.get("/owner/active-streaks", json(getOwnerActiveStreaks));
+router.get("/owner/rewards-history", json(getOwnerRewardsHistory));
+router.get("/owner/scans-today", json(getOwnerScansToday));
 router.patch("/owner/toggle", json(toggleStoreProgram));
 router.post("/owner/redeem-barcode", json(redeemBarcodeRoute));
 

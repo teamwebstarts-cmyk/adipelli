@@ -134,7 +134,7 @@ Fields:
 ⚠️ **Important**: The unique index includes `receiptDate`, so when `receiptDate` is null, duplicate key errors can occur with the same `normalizedTxnId` + `storeId`. Always ensure date is extracted or use fallback.
 
 ## Performance Considerations
-- Gemini AI calls: ~2-3 seconds (with 30s timeout)
+- OpenRouter receipt vision: typically a few seconds (120s client timeout in `receiptAIService`)
 - Database queries: Use `.lean()` for read-only operations
 - Rate limiting: `/streak/scan` has rate limiter (check streakScanLimiter middleware)
 - Image upload: Max 5MB (STREAK_IMAGE_MAX_SIZE_MB)
@@ -143,11 +143,12 @@ Fields:
 
 ### Required for Coffee Streak
 ```
-GEMINI_API_KEY=...              # Gemini API key
-GEMINI_MODEL=gemini-2.5-flash   # Primary model
-GEMINI_FALLBACK_MODEL=gemini-2.0-flash
-STREAK_MAX_DAYS=7               # Streak target
-STREAK_AI_CONFIDENCE_THRESHOLD=0.60  # Min AI confidence
+OPENROUTER_API_KEY=...                    # Receipt vision (required for AI extraction)
+# Prefer OPENROUTER_RECEIPT_AI_MODELS=... # Comma-separated chain, tried in order (no model IDs hardcoded in code)
+# Or OPENROUTER_RECEIPT_AI_MODEL=...      # Single model
+# Or MODEL + OPENROUTER_RECEIPT_AI_FALLBACK_MODELS=...  # Primary + fallbacks (env only)
+STREAK_MAX_DAYS=7                         # Streak target
+STREAK_AI_CONFIDENCE_THRESHOLD=0.60       # Min AI confidence
 STREAK_IMAGE_MAX_SIZE_MB=5
 ```
 

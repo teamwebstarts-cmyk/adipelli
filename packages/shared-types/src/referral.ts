@@ -79,8 +79,10 @@ export interface IUserReferralProfile {
  */
 export interface IReferralConfig {
   enabled: boolean;
-  rewardPerReferral: number; // Amount in USD
+  rewardPerReferral: number; // Amount in USD (each side per completed referral)
   welcomeBonus: number; // Bonus for new user
+  /** Lifetime cap on USD earned by the referrer from referral bonuses (not applied to referred user's welcome bonus). */
+  maxReferrerEarningsFromReferrals: number;
   minWithdrawalAmount: number;
   maxWithdrawalAmount: number;
   dailyWithdrawalLimit: number;
@@ -94,8 +96,9 @@ export interface IReferralConfig {
  */
 export const DEFAULT_REFERRAL_CONFIG: IReferralConfig = {
   enabled: true,
-  rewardPerReferral: 20,
-  welcomeBonus: 20,
+  rewardPerReferral: 5,
+  welcomeBonus: 5,
+  maxReferrerEarningsFromReferrals: 50,
   minWithdrawalAmount: 2,
   maxWithdrawalAmount: 100,
   dailyWithdrawalLimit: 50,

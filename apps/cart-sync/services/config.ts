@@ -36,13 +36,15 @@ function getExpoHost() {
 
 // API Base URL configuration
 // Priority:
-// 1. EXPO_PUBLIC_API_BASE_URL
-// 2. Local Expo LAN host in development
-// 3. Platform localhost fallback in development
+// 1. EXPO_PUBLIC_API_BASE_URL (set in packages/config/.env.local when you need a fixed LAN IP)
+// 2. Same host as the Expo/Metro dev server (physical device + QR: matches your PC on Wi‑Fi)
+// 3. Emulator: Android 10.0.2.2, iOS localhost
 // 4. Production API
 const getApiBaseUrl = (): string => {
-  if (typeof process !== "undefined" && process.env?.EXPO_PUBLIC_API_BASE_URL) {
-    return normalizeApiBaseUrl(process.env.EXPO_PUBLIC_API_BASE_URL);
+  const envUrl =
+    typeof process !== "undefined" ? process.env?.EXPO_PUBLIC_API_BASE_URL : undefined;
+  if (envUrl && String(envUrl).trim()) {
+    return normalizeApiBaseUrl(String(envUrl).trim());
   }
   
   // Default to local development

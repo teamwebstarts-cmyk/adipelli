@@ -44,6 +44,8 @@ export interface ReferralStats {
   conversionRate: number;
   successRate: number;
   rewardPerReferral: number;
+  /** Welcome bonus for the referred user when they complete first scan (USD). */
+  welcomeBonus?: number;
 }
 
 /**

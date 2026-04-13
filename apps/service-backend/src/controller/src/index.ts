@@ -33,6 +33,7 @@ import { router as referralRouter } from "./referral";
 import { router as walletRouter, publicRouter as walletPublicRouter } from "./wallet";
 import { router as storeProductConfigRouter } from "./storeProductConfig";
 import { router as taskRouter } from "./task";
+import { router as dealsHubRouter } from "./dealsHub";
 
 import { router as searchRouter } from "./search"
 
@@ -71,7 +72,7 @@ router.post("/users", json(registerUser));
 // Public review routes (anyone can view reviews and stats)
 router.use("/reviews", reviewPublicRoutes);
 
-// Stripe webhook must be public (no JWT) — register BEFORE Authenticator
+// PayPal webhook must be public (no JWT) — register BEFORE Authenticator
 router.use("/wallet", walletPublicRouter);
 
 // Apply authentication middleware to all protected routes
@@ -128,6 +129,9 @@ router.use("/coupons", couponRouter);
 
 // Admin tasks (rewards / offers)
 router.use("/tasks", taskRouter);
+
+// Finder deals hub (store discovery, personalized offers, smart basket)
+router.use("/deals-hub", dealsHubRouter);
 
 // Protected review management routes
 router.use("/reviews", reviewRouter);

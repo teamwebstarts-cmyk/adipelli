@@ -93,6 +93,10 @@
       "types": "./dist/streakRecord.d.ts",
       "default": "./dist/streakRecord.js"
     },
+    "./src/streakOwner": {
+      "types": "./dist/streakOwner.d.ts",
+      "default": "./dist/streakOwner.js"
+    },
     "./src/receiptScan": {
       "types": "./dist/receiptScan.d.ts",
       "default": "./dist/receiptScan.js"
@@ -112,6 +116,10 @@
     "./src/storeProductConfig": {
       "types": "./dist/storeProductConfig.d.ts",
       "default": "./dist/storeProductConfig.js"
+    },
+    "./src/dealsHub": {
+      "types": "./dist/dealsHub.d.ts",
+      "default": "./dist/dealsHub.js"
     }
   },
   "scripts": {

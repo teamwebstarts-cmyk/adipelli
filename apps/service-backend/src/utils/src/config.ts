@@ -19,19 +19,15 @@ export function configPath(filepath: string) {
 
 // Load environment variables from the files located in the config directory
 envFiles.forEach((file) => {
-  // 1. Try Config Directory (shared)
+  // 1. Shared repo config (packages/config/.env) — must override shell env so stale
+  // OPENROUTER_* from the parent process does not block file-based model chains.
   const envPath = configPath(file);
-  const result = dotenv.config({ path: envPath });
+  dotenv.config({ path: envPath, override: true });
 
-  if (result.error) {
-    // console.warn(`Warning: Could not load ${envPath}`, result.error);
-  }
-
-  // 2. Try Project Root (CWD) - e.g. apps/service-backend/.env
-  // This is where users typically put service-specific keys like GOOGLE_MAPS_API_KEY
+  // 2. CWD .env (e.g. monorepo root or apps/service-backend) — wins over shared for local overrides
   const localEnvPath = path.resolve(process.cwd(), file);
   if (fs.existsSync(localEnvPath)) {
-    dotenv.config({ path: localEnvPath });
+    dotenv.config({ path: localEnvPath, override: true });
   }
 });
 

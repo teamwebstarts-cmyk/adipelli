@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState, useRef } from "react";
 import {
   ActivityIndicator,
   Animated,
+  Modal,
   RefreshControl,
   ScrollView,
   StatusBar,
@@ -13,6 +14,7 @@ import {
   Platform,
   UIManager,
   Easing,
+  Pressable,
 } from "react-native";
 import Barcode from "react-native-barcode-svg";
 import { LinearGradient } from "expo-linear-gradient";
@@ -174,12 +176,15 @@ function DayCircle({
   isDone,
   isToday,
   isReward,
+  isRewardReady,
   index,
 }: {
   day: number;
   isDone: boolean;
   isToday: boolean;
   isReward: boolean;
+  /** Reward day unlocked (barcode ready) — pulse like “today”. */
+  isRewardReady?: boolean;
   index: number;
 }) {
   const entryAnim = useRef(new Animated.Value(0)).current;
@@ -196,8 +201,10 @@ function DayCircle({
     }).start();
   }, []);
 
+  const shouldPulse = isToday || !!isRewardReady;
+
   useEffect(() => {
-    if (!isToday) return;
+    if (!shouldPulse) return;
     const pulse = Animated.loop(
       Animated.sequence([
         Animated.timing(pulseAnim, {
@@ -234,19 +241,19 @@ function DayCircle({
       pulse.stop();
       glow.stop();
     };
-  }, [isToday]);
+  }, [shouldPulse]);
 
   const circleStyle = [
     styles.dayCircle,
     isDone && styles.dayCircleDone,
-    isToday && styles.dayCircleToday,
+    (isToday || isRewardReady) && styles.dayCircleToday,
     isReward && !isDone && styles.dayCircleReward,
     isReward && isDone && styles.dayCircleRewardDone,
   ];
 
   return (
     <View style={styles.dayItem}>
-      {isToday && (
+      {shouldPulse && (
         <Animated.View style={[styles.todayGlow, { opacity: glowAnim }]} />
       )}
       <Animated.View
@@ -255,7 +262,7 @@ function DayCircle({
           {
             transform: [
               {
-                scale: isToday
+                scale: shouldPulse
                   ? Animated.multiply(entryAnim, pulseAnim)
                   : entryAnim,
               },
@@ -271,24 +278,24 @@ function DayCircle({
             strokeWidth={2.5}
           />
         ) : isDone ? (
-          <Star
-            size={DAY_CIRCLE_SIZE * 0.32}
+          <Coffee
+            size={DAY_CIRCLE_SIZE * 0.36}
             color="#FFF"
             strokeWidth={2.5}
-            fill="#FFF"
+            fill="rgba(255, 255, 255, 0.95)"
           />
         ) : (
           <Text
             style={[
               styles.dayNumber,
-              isToday && styles.dayNumberToday,
+              (isToday || isRewardReady) && styles.dayNumberToday,
             ]}
           >
             {day}
           </Text>
         )}
       </Animated.View>
-      {isToday && <View style={styles.todayPip} />}
+      {shouldPulse && <View style={styles.todayPip} />}
     </View>
   );
 }
@@ -396,6 +403,7 @@ export default function CoffeeStreakScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>("overview");
+  const [barcodeModalVisible, setBarcodeModalVisible] = useState(false);
 
   const cardEntryAnim = useRef(new Animated.Value(30)).current;
   const cardOpacity = useRef(new Animated.Value(0)).current;
@@ -504,8 +512,9 @@ export default function CoffeeStreakScreen() {
           rewardIssuedAt: null,
           rewardCode: null,
           canScanToday: true,
-          daysRemaining: 7,
+          daysRemaining: 6,
           maxDays: 7,
+          requiredScans: 6,
           completedDays: [],
           today: new Date().toISOString().slice(0, 10),
         },
@@ -535,7 +544,9 @@ export default function CoffeeStreakScreen() {
   const streak = statusData?.streak;
   const store = statusData?.store;
   const maxDays = streak?.maxDays || 7;
+  const requiredScans = streak?.requiredScans ?? 6;
   const currentStreak = streak?.currentStreak || 0;
+  const scanProgress = Math.min(currentStreak, requiredScans);
   const isHot = currentStreak >= 3;
 
   const progressDays = useMemo(
@@ -547,7 +558,7 @@ export default function CoffeeStreakScreen() {
     if (!streak)
       return {
         title: "Daily coffee rewards",
-        sub: "Scan one receipt per day for 7 days to earn a free coffee.",
+        sub: "Scan 6 days in a row, then claim your free coffee on day 7 with the barcode.",
         label: "Scan Receipt",
         disabled: false,
       };
@@ -568,14 +579,14 @@ export default function CoffeeStreakScreen() {
     if (streak.status === "redeemed" && !streak.canScanToday)
       return {
         title: "Reward confirmed",
-        sub: "Your next streak begins with tomorrow's receipt.",
+        sub: "You already scanned a receipt for this store today. Come back tomorrow for your next streak day.",
         label: "Next scan tomorrow",
         disabled: true,
       };
     if (streak.status === "redeemed" && streak.canScanToday)
       return {
         title: "Start your next streak",
-        sub: "Scan today's receipt to begin the next 7-day run.",
+        sub: "You can scan a new receipt today — your streak reset as soon as your free coffee was confirmed.",
         label: "Scan Today's Receipt",
         disabled: false,
       };
@@ -661,27 +672,34 @@ export default function CoffeeStreakScreen() {
             {/* Progress */}
             <View style={styles.sectionBlock}>
               <View style={styles.sectionHeaderRow}>
-                <Text style={styles.sectionHeading}>7-Day Progress</Text>
+                <Text style={styles.sectionHeading}>7-Day streak</Text>
                 <View style={styles.pill}>
                   <Timer size={10} color="#166534" strokeWidth={2.5} />
                   <Text style={styles.pillText}>
-                    {Math.max(0, streak?.daysRemaining ?? maxDays)}d left
+                    {streak?.status === "completed"
+                      ? "Reward ready"
+                      : `${Math.max(0, streak?.daysRemaining ?? requiredScans)} scan${Math.max(0, streak?.daysRemaining ?? requiredScans) === 1 ? "" : "s"} left`}
                   </Text>
                 </View>
               </View>
 
-              <ProgressBar progress={currentStreak} total={maxDays} />
+              <ProgressBar progress={scanProgress} total={requiredScans} />
 
               <View style={styles.daysRow}>
                 {progressDays.map((day, index) => {
                   const completedDaysArray = streak?.completedDays || [];
-                  const isDone =
-                    completedDaysArray.includes(day) || day <= currentStreak;
                   const isRewardNode = day === maxDays;
+                  const isDone = isRewardNode
+                    ? streak?.status === "completed"
+                    : completedDaysArray.includes(day) ||
+                      day <= Math.min(currentStreak, requiredScans);
                   const isToday =
                     !isDone &&
+                    !isRewardNode &&
                     (streak?.canScanToday ?? false) &&
                     day === currentStreak + 1;
+                  const isRewardReady =
+                    isRewardNode && streak?.status === "completed";
                   return (
                     <DayCircle
                       key={day}
@@ -689,6 +707,7 @@ export default function CoffeeStreakScreen() {
                       isDone={isDone}
                       isToday={isToday}
                       isReward={isRewardNode}
+                      isRewardReady={isRewardReady}
                       index={index}
                     />
                   );
@@ -744,6 +763,7 @@ export default function CoffeeStreakScreen() {
               <View style={styles.historyList}>
                 {history.map((item, index) => {
                   const isValid = item.validationStatus === "valid";
+                  const isSuperseded = item.validationStatus === "superseded";
                   return (
                     <View
                       key={item._id || `${item.receiptDate}-${index}`}
@@ -757,11 +777,15 @@ export default function CoffeeStreakScreen() {
                           styles.historyIconBox,
                           isValid
                             ? styles.historyIconBoxValid
-                            : styles.historyIconBoxInvalid,
+                            : isSuperseded
+                              ? styles.historyIconBoxSuperseded
+                              : styles.historyIconBoxInvalid,
                         ]}
                       >
                         {isValid ? (
                           <CheckCircle size={14} color="#16A34A" strokeWidth={2.5} />
+                        ) : isSuperseded ? (
+                          <Info size={14} color="#64748B" strokeWidth={2.5} />
                         ) : (
                           <AlertCircle size={14} color="#DC2626" strokeWidth={2.5} />
                         )}
@@ -775,12 +799,16 @@ export default function CoffeeStreakScreen() {
                             styles.historyBadge,
                             isValid
                               ? styles.historyBadgeValid
-                              : styles.historyBadgeInvalid,
+                              : isSuperseded
+                                ? styles.historyBadgeSuperseded
+                                : styles.historyBadgeInvalid,
                           ]}
                         >
                           {isValid
                             ? `Day ${item.dayNumber || 1} counted`
-                            : "Rejected"}
+                            : isSuperseded
+                              ? "Previous cycle"
+                              : "Rejected"}
                         </Text>
                       </View>
                       <Text style={styles.historyAmount}>
@@ -819,8 +847,8 @@ export default function CoffeeStreakScreen() {
                 },
                 {
                   icon: <Gift size={15} color="#8B5CF6" strokeWidth={2.5} />,
-                  title: "Earn a free coffee on day 7",
-                  desc: "Show the reward screen at the counter to redeem.",
+                  title: "Claim on day 7",
+                  desc: "After 6 valid daily scans, show your barcode at the counter. It stays valid until the shop scans it.",
                 },
               ].map((step, i) => (
                 <View key={i} style={styles.guideStep}>
@@ -949,8 +977,8 @@ export default function CoffeeStreakScreen() {
                 end={{ x: 1, y: 1 }}
                 style={styles.heroCircle}
               >
-                <Text style={styles.heroCircleNum}>{currentStreak}</Text>
-                <Text style={styles.heroCircleLabel}>/ {maxDays}</Text>
+                <Text style={styles.heroCircleNum}>{scanProgress}</Text>
+                <Text style={styles.heroCircleLabel}>/ {requiredScans}</Text>
               </LinearGradient>
             </View>
           </LinearGradient>
@@ -981,40 +1009,100 @@ export default function CoffeeStreakScreen() {
 
         {/* ── Reward Barcode (only when streak is completed) ── */}
         {streak?.status === "completed" && streak?.rewardCode && (
-          <Animated.View
-            style={[
-              styles.barcodeCard,
-              {
-                transform: [{ translateY: cardEntryAnim }],
-                opacity: cardOpacity,
-              },
-            ]}
-          >
-            <View style={styles.barcodeCardHeader}>
-              <Gift size={16} color="#7C3AED" strokeWidth={2.5} />
-              <Text style={styles.barcodeCardTitle}>Your Free Coffee Barcode</Text>
-            </View>
-            <Text style={styles.barcodeCardSub}>
-              Show this to the store owner and they will scan it to confirm your reward.
-            </Text>
-            <View style={styles.barcodeWrap}>
-              <Barcode
-                value={streak.rewardCode}
-                format="CODE128"
-                width={2}
-                height={72}
-                lineColor="#111827"
-                background="#FFFFFF"
-              />
-            </View>
-            <View style={styles.barcodeCodeRow}>
-              <Text style={styles.barcodeCodeLabel}>Code:</Text>
-              <Text style={styles.barcodeCodeValue}>{streak.rewardCode}</Text>
-            </View>
-            <Text style={styles.barcodeCardNote}>
-              One-time use · Valid at {store?.name || "this store"} only
-            </Text>
-          </Animated.View>
+          <>
+            <Animated.View
+              style={[
+                styles.barcodeCard,
+                {
+                  transform: [{ translateY: cardEntryAnim }],
+                  opacity: cardOpacity,
+                },
+              ]}
+            >
+              <View style={styles.barcodeCardTopRow}>
+                <View style={styles.barcodeIconBadge}>
+                  <Gift size={18} color="#166534" strokeWidth={2.2} />
+                </View>
+                <View style={styles.barcodeTitleCol}>
+                  <Text style={styles.barcodeCardTitle}>Your free coffee barcode</Text>
+                  <Text style={styles.barcodeCardKicker}>Ready to redeem · CODE128</Text>
+                </View>
+              </View>
+              <Text style={styles.barcodeCardSub}>
+                Show this at the counter. The owner scans it in Coffee Streak → Scan Reward. Your
+                streak stays complete until they scan it.
+              </Text>
+              <TouchableOpacity
+                activeOpacity={0.92}
+                onPress={() => setBarcodeModalVisible(true)}
+                style={styles.barcodeTapArea}
+              >
+                <View style={styles.barcodeWrap}>
+                  <Barcode
+                    value={streak.rewardCode}
+                    format="CODE128"
+                    singleBarWidth={2}
+                    height={76}
+                    lineColor="#0f172a"
+                    backgroundColor="#FFFFFF"
+                  />
+                </View>
+                <View style={styles.barcodeTapHintRow}>
+                  <Sparkles size={13} color="#15803d" strokeWidth={2.2} />
+                  <Text style={styles.barcodeTapHint}>Tap for full-screen</Text>
+                </View>
+              </TouchableOpacity>
+              <View style={styles.barcodeCodePill}>
+                <Text style={styles.barcodeCodeLabel}>Reward code</Text>
+                <Text style={styles.barcodeCodeValue} selectable>
+                  {streak.rewardCode}
+                </Text>
+              </View>
+              <Text style={styles.barcodeCardNote}>
+                One-time use · {store?.name || "This store"} only
+              </Text>
+            </Animated.View>
+
+            <Modal
+              visible={barcodeModalVisible}
+              animationType="fade"
+              transparent
+              onRequestClose={() => setBarcodeModalVisible(false)}
+            >
+              <Pressable
+                style={styles.barcodeModalBackdrop}
+                onPress={() => setBarcodeModalVisible(false)}
+              >
+                <View style={styles.barcodeModalCard}>
+                  <View style={styles.barcodeModalAccent} />
+                  <Text style={styles.barcodeModalTitle}>Show this to the cashier</Text>
+                  <Text style={styles.barcodeModalSub}>
+                    {store?.name || "Partner store"} · CODE128 barcode
+                  </Text>
+                  <View style={styles.barcodeModalBarcodeWrap}>
+                    <Barcode
+                      value={streak.rewardCode}
+                      format="CODE128"
+                      singleBarWidth={2}
+                      height={112}
+                      lineColor="#0f172a"
+                      backgroundColor="#FFFFFF"
+                    />
+                  </View>
+                  <Text style={styles.barcodeModalCode} selectable>
+                    {streak.rewardCode}
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.barcodeModalClose}
+                    onPress={() => setBarcodeModalVisible(false)}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={styles.barcodeModalCloseText}>Close</Text>
+                  </TouchableOpacity>
+                </View>
+              </Pressable>
+            </Modal>
+          </>
         )}
 
         {/* ── Tab Bar ── */}
@@ -1638,6 +1726,10 @@ const styles = StyleSheet.create({
     backgroundColor: "#F0FDF4",
     borderColor: "#BBF7D0",
   },
+  historyIconBoxSuperseded: {
+    backgroundColor: "#F8FAFC",
+    borderColor: "#E2E8F0",
+  },
   historyIconBoxInvalid: {
     backgroundColor: "#FEF2F2",
     borderColor: "#FECACA",
@@ -1646,6 +1738,7 @@ const styles = StyleSheet.create({
   historyDate: { color: "#0F172A", fontSize: 12, fontWeight: "700" },
   historyBadge: { fontSize: 10, fontWeight: "700" },
   historyBadgeValid: { color: "#16A34A" },
+  historyBadgeSuperseded: { color: "#64748B" },
   historyBadgeInvalid: { color: "#DC2626" },
   historyAmount: {
     color: "#334155",
@@ -1713,73 +1806,189 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
 
-  /* Reward Barcode Card */
+  /* Reward Barcode Card — green tokens aligned with Coffee Streak / #166534 */
   barcodeCard: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 18,
+    borderRadius: 20,
     padding: 18,
     borderWidth: 1.5,
-    borderColor: "#C4B5FD",
-    shadowColor: "#7C3AED",
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
-    gap: 10,
-    alignItems: "center",
+    borderColor: "#BBF7D0",
+    shadowColor: "#166534",
+    shadowOpacity: 0.12,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 5,
+    gap: 12,
+    alignItems: "stretch",
   },
-  barcodeCardHeader: {
+  barcodeCardTopRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 7,
-    alignSelf: "flex-start",
+    gap: 12,
+  },
+  barcodeIconBadge: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: "#F0FDF4",
+    borderWidth: 1,
+    borderColor: "#BBF7D0",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  barcodeTitleCol: {
+    flex: 1,
+    gap: 2,
   },
   barcodeCardTitle: {
-    color: "#5B21B6",
-    fontSize: 15,
+    color: "#166534",
+    fontSize: 16,
     fontWeight: "800",
-    letterSpacing: -0.2,
+    letterSpacing: -0.3,
+  },
+  barcodeCardKicker: {
+    color: "#15803d",
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.2,
   },
   barcodeCardSub: {
-    color: "#6B7280",
+    color: "#64748B",
     fontSize: 12,
-    lineHeight: 17,
+    lineHeight: 18,
     fontWeight: "500",
-    textAlign: "center",
+    textAlign: "left",
   },
   barcodeWrap: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 12,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderRadius: 14,
+    paddingVertical: 16,
+    paddingHorizontal: 12,
+    borderWidth: 1.5,
+    borderColor: "#D1FAE5",
     alignItems: "center",
     width: "100%",
+    shadowColor: "#166534",
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
   },
-  barcodeCodeRow: {
+  barcodeCodePill: {
+    width: "100%",
+    backgroundColor: "#F0FDF4",
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: "#D1FAE5",
+    alignItems: "center",
+    gap: 4,
+  },
+  barcodeCodeLabel: {
+    color: "#15803d",
+    fontSize: 10,
+    fontWeight: "800",
+    textTransform: "uppercase",
+    letterSpacing: 0.8,
+  },
+  barcodeCodeValue: {
+    color: "#14532d",
+    fontSize: 15,
+    fontWeight: "900",
+    letterSpacing: 2.5,
+    fontFamily: Platform.OS === "ios" ? "Courier" : "monospace",
+  },
+  barcodeCardNote: {
+    color: "#166534",
+    fontSize: 10,
+    fontWeight: "700",
+    textAlign: "center",
+    opacity: 0.85,
+  },
+  barcodeTapArea: {
+    width: "100%",
+    alignItems: "center",
+    gap: 10,
+  },
+  barcodeTapHintRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
   },
-  barcodeCodeLabel: {
-    color: "#9CA3AF",
-    fontSize: 11,
+  barcodeTapHint: {
+    color: "#15803d",
+    fontSize: 12,
     fontWeight: "700",
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
   },
-  barcodeCodeValue: {
+  barcodeModalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15, 23, 42, 0.72)",
+    justifyContent: "center",
+    paddingHorizontal: 20,
+  },
+  barcodeModalCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 22,
+    padding: 22,
+    alignItems: "center",
+    gap: 12,
+    maxWidth: 400,
+    alignSelf: "center",
+    width: "100%",
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+  },
+  barcodeModalAccent: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 4,
+    backgroundColor: "#166534",
+  },
+  barcodeModalTitle: {
+    color: "#0F172A",
+    fontSize: 18,
+    fontWeight: "800",
+    textAlign: "center",
+    marginTop: 4,
+  },
+  barcodeModalSub: {
+    color: "#64748B",
+    fontSize: 12,
+    fontWeight: "600",
+    textAlign: "center",
+  },
+  barcodeModalBarcodeWrap: {
+    backgroundColor: "#FFFFFF",
+    paddingVertical: 16,
+    paddingHorizontal: 12,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: "#D1FAE5",
+    width: "100%",
+    alignItems: "center",
+  },
+  barcodeModalCode: {
     color: "#111827",
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: "900",
-    letterSpacing: 2,
+    letterSpacing: 3,
     fontFamily: Platform.OS === "ios" ? "Courier" : "monospace",
   },
-  barcodeCardNote: {
-    color: "#A78BFA",
-    fontSize: 10,
-    fontWeight: "700",
-    textAlign: "center",
+  barcodeModalClose: {
+    marginTop: 4,
+    paddingVertical: 12,
+    paddingHorizontal: 28,
+    borderRadius: 12,
+    backgroundColor: "#166534",
+  },
+  barcodeModalCloseText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "800",
   },
 
   /* Store Button */

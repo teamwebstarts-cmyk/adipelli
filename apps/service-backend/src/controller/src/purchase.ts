@@ -16,6 +16,7 @@ import {
 } from "../../utils/src/customerRewardsTier";
 import { add as inventoryAddProduct, updateQuantity as inventoryUpdateQuantity } from "./inventory";
 import { evaluateCustomerTasks } from "../../services/src/taskProgressService";
+import { clearUserPurchaseProfile } from "../../services/src/userProfileBuilder";
 
 const router = express.Router();
 
@@ -782,6 +783,8 @@ const fromReceiptRewards = async (req: Request) => {
     console.error(err);
     throw new Exception(`Purchase creation failed: ${err.message}`, Exception.Type.InternalError);
   }
+
+  clearUserPurchaseProfile(String(user._id));
 
   await evaluateCustomerTasks((req as any).models, String(user._id));
   await applyMonthlyTierBalanceTransfers(req, String(user._id));

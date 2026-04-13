@@ -7,6 +7,7 @@
     "predev": "pnpm --filter @adipeli/shared-types build",
     "dev": "nodemon --watch src --ext ts --ignore src/scripts --exec ts-node src/index.ts",
     "seed:admin": "ts-node src/scripts/seedAdmin.ts",
+    "test:openrouter-receipt-models": "ts-node scripts/test-openrouter-receipt-models.ts",
     "load-test": "ts-node scripts/load-test/run-load-test.ts",
     "load-test:seed": "LOAD_TEST_SEED_ONLY=true ts-node scripts/load-test/run-load-test.ts",
     "test": "echo \"Error: no test specified\" && exit 1",
@@ -55,7 +56,6 @@
     "passport-local": "^1.0.0",
     "qrcode": "^1.5.4",
     "service-backend": "link:",
-    "stripe": "^22.0.0",
     "twilio": "^5.12.2",
     "uuid": "^11.1.0",
     "winston": "^3.12.0"

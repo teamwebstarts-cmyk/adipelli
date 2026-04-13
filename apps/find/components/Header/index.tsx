@@ -12,6 +12,8 @@ interface HeaderProps {
   onBackPress?: () => void;
   /** Shown under the title (e.g. store name) — matches detail screens that need context under the main title */
   subtitle?: string;
+  /** Softer shadow (e.g. Deals Hub stacked with hero below). */
+  quiet?: boolean;
 }
 
 export const Header: React.FC<HeaderProps> = ({ 
@@ -20,6 +22,7 @@ export const Header: React.FC<HeaderProps> = ({
   rightElement,
   onBackPress,
   subtitle,
+  quiet,
 }) => {
   const navigation = useNavigation();
 
@@ -34,7 +37,14 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <>
       <StatusBar barStyle="light-content" backgroundColor="#166534" />
-      <View style={[styles.headerBg, { backgroundColor: '#166534' }, subtitle ? styles.headerBgWithSubtitle : null]}>
+      <View
+        style={[
+          styles.headerBg,
+          { backgroundColor: '#166534' },
+          subtitle ? styles.headerBgWithSubtitle : null,
+          quiet ? styles.headerBgQuiet : null,
+        ]}
+      >
         <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
         <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
         <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />

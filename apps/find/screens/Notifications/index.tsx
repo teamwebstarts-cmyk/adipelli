@@ -24,7 +24,7 @@ import {
   Info,
   CheckCircle,
 } from 'lucide-react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Header } from '../../components/Header';
 import { session } from '../../services/sessionManager';
 import { notificationService } from '../../services';
@@ -77,14 +77,19 @@ function notificationDataType(n: INotification): string | undefined {
 }
 
 function getNotificationStyle(notification: INotification): { icon: string; color: string; bgColor: string } {
-  if (notificationDataType(notification) === "smart_nearby") {
+  const type = notificationDataType(notification);
+  if (type === "smart_nearby") {
     return { icon: "sparkles", color: "#be185d", bgColor: "#fce7f3" };
+  }
+  if (type === "streak_reminder") {
+    return { icon: "bell", color: "#b45309", bgColor: "#fef3c7" };
   }
   // Coupon / rewards-specific icons (coupon_revealed, coupon_redeemed, new_coupon) disabled during Find Rewards rework
   return { icon: "bell", color: "#166534", bgColor: "#dcfce7" };
 }
 
 const NotificationsScreen = () => {
+  const navigation = useNavigation<any>();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -103,12 +108,18 @@ const NotificationsScreen = () => {
       const list = await notificationService.find({ userId: user._id, channel: 'inapp' });
       const items: NotificationItem[] = (list || []).map((n) => {
         const style = getNotificationStyle(n);
+        let displayTitle = n.title ?? 'Notification';
+        const type = notificationDataType(n);
+        if (type === 'smart_nearby' && displayTitle === 'Smart Notifications') {
+          displayTitle = 'Nearby Stores';
+        }
+        
         return {
           id: (n._id as string) ?? '',
           icon: style.icon,
           color: style.color,
           bgColor: style.bgColor,
-          title: n.title ?? 'Notification',
+          title: displayTitle,
           message: n.body ?? '',
           time: formatTimeAgo(n.createdAt),
           read: n.read,
@@ -161,6 +172,34 @@ const NotificationsScreen = () => {
     } catch (_) {}
   }, []);
 
+  const handleNotificationPress = useCallback(async (item: NotificationItem) => {
+    // Mark as read if not already read
+    if (!item.read && item.notification._id) {
+      setNotifications((prev) => 
+        prev.map((n) => n.id === item.id ? { ...n, read: true } : n)
+      );
+      try {
+        await notificationService.markAsRead(item.notification._id as string);
+        DeviceEventEmitter.emit('notification_updated');
+      } catch (_) {}
+    }
+
+    const type = notificationDataType(item.notification);
+    if (type === 'streak_reminder') {
+      const data = item.notification.data;
+      let storeId = '';
+      if (data instanceof Map) {
+        storeId = data.get('storeId') || '';
+      } else if (typeof data === 'object' && data !== null) {
+        storeId = (data as any).storeId || '';
+      }
+      
+      if (storeId) {
+        navigation.navigate('coffee-streak', { storeId });
+      }
+    }
+  }, [navigation]);
+
   const NotificationCard = ({ item, index }: { item: NotificationItem; index: number }) => {
     const [scaleAnim] = useState(new Animated.Value(0));
     const IconComponent = ICON_MAP[item.icon] ?? Bell;
@@ -176,7 +215,11 @@ const NotificationsScreen = () => {
     }, []);
 
     const cardContent = (
-      <>
+      <TouchableOpacity 
+        style={styles.cardTouchable} 
+        onPress={() => handleNotificationPress(item)} 
+        activeOpacity={0.7}
+      >
         <View style={styles.iconContainer}>
           <LinearGradient
             colors={[item.bgColor, item.bgColor]}
@@ -217,7 +260,7 @@ const NotificationsScreen = () => {
             )}
           </View>
         </View>
-      </>
+      </TouchableOpacity>
     );
 
     return (

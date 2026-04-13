@@ -16,6 +16,8 @@ type StoreDealCarouselCardProps = {
   inBasket?: boolean;
   onPress: (item: IDealCard) => void;
   onAddToBasket?: (item: IDealCard) => void;
+  /** When true, the basket control is hidden (card layout unchanged). */
+  hideBasket?: boolean;
 };
 
 function formatMoney(value?: number | null): string {
@@ -59,6 +61,7 @@ export function StoreDealCarouselCard({
   inBasket,
   onPress,
   onAddToBasket,
+  hideBasket = false,
 }: StoreDealCarouselCardProps) {
   const imageUrl = item.productImage ? resolveImageUrl(item.productImage) || item.productImage : undefined;
   const canAddToBasket =
@@ -112,7 +115,7 @@ export function StoreDealCarouselCard({
           <View style={styles.arrowCircle}>
             <ChevronRight size={18} color="#166534" strokeWidth={2.6} />
           </View>
-          {canAddToBasket && onAddToBasket ? (
+          {canAddToBasket && onAddToBasket && !hideBasket ? (
             <TouchableOpacity
               style={[styles.basketMini, inBasket && styles.basketMiniOn]}
               onPress={() => onAddToBasket(item)}
@@ -161,11 +164,6 @@ const styles = StyleSheet.create({
     minHeight: 188,
     borderWidth: 1,
     borderColor: "#E2E8F0",
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 2,
   },
   left: {
     flex: 1,

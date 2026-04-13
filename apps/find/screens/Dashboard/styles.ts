@@ -602,44 +602,6 @@ export const styles = StyleSheet.create({
     paddingBottom: rs(16),
     marginBottom: 4,
   },
-  // Diagonal ribbon – top-right corner of streak partner cards (premium coffee reward)
-  offerRibbonWrap: {
-    position: "absolute",
-    top: rs(10),
-    right: -rs(26),
-    width: rs(132),
-    zIndex: 10,
-    transform: [{ rotate: "38deg" }],
-    overflow: "hidden",
-  },
-  offerRibbon: {
-    paddingVertical: rs(6),
-    paddingHorizontal: rs(4),
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: rs(2),
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "rgba(254, 243, 199, 0.35)",
-  },
-  offerRibbonInner: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: rs(5),
-    paddingHorizontal: rs(2),
-  },
-  offerRibbonText: {
-    color: "#FFFBEB",
-    fontSize: rs(9),
-    fontWeight: "800",
-    letterSpacing: 0.85,
-    includeFontPadding: false,
-    textAlign: "center",
-    textShadowColor: "rgba(0, 0, 0, 0.45)",
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3,
-  },
-
   // Brand-coloured accent bar pinned to the card top
   cardAccentLine: {
     position: "absolute",

@@ -1,26 +1,12 @@
 import React, { useMemo } from "react";
-import {
-  Dimensions,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Dimensions, StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Circle, Path } from "react-native-svg";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ChevronLeft } from "lucide-react-native";
 
 const COUPON_NOTCH = 7;
 const NOTCH_DIAM = 14;
 
-type StoreDealsOffersHeaderProps = {
-  onBackPress?: () => void;
-  canGoBack?: boolean;
-};
-
-export function StoreDealsOffersHeader({ onBackPress, canGoBack }: StoreDealsOffersHeaderProps) {
-  const insets = useSafeAreaInsets();
+export function StoreDealsOffersHeader() {
   const width = Dimensions.get("window").width;
   const notchCount = Math.ceil(width / NOTCH_DIAM) + 2;
 
@@ -53,11 +39,11 @@ export function StoreDealsOffersHeader({ onBackPress, canGoBack }: StoreDealsOff
   return (
     <View style={[styles.wrap, { width }]}>
       <LinearGradient
-        colors={["#14532D", "#166534", "#15803D"]}
-        locations={[0, 0.5, 1]}
+        colors={["#15803D", "#166534", "#14532D"]}
+        locations={[0, 0.45, 1]}
         start={{ x: 0, y: 0 }}
-        end={{ x: 0.35, y: 1 }}
-        style={[styles.gradient, { paddingTop: insets.top + 8 }]}
+        end={{ x: 0.4, y: 1 }}
+        style={styles.gradient}
       >
         <View style={styles.dotField} pointerEvents="none">
           {Array.from({ length: 9 }).map((_, row) =>
@@ -76,19 +62,7 @@ export function StoreDealsOffersHeader({ onBackPress, canGoBack }: StoreDealsOff
           )}
         </View>
 
-        {canGoBack && onBackPress ? (
-          <Pressable
-            style={[styles.backBtn, { top: insets.top + 6 }]}
-            onPress={onBackPress}
-            hitSlop={12}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-          >
-            <ChevronLeft size={22} color="#FFFFFF" strokeWidth={2.4} />
-          </Pressable>
-        ) : null}
-
-        <View style={[styles.heroRow, canGoBack && styles.heroRowWithBack]}>
+        <View style={styles.heroRow}>
           <View style={styles.titleBlock}>
             <Text style={styles.great}>Great</Text>
             <Text style={styles.offers}>OFFERS</Text>
@@ -115,15 +89,17 @@ export function StoreDealsOffersHeader({ onBackPress, canGoBack }: StoreDealsOff
 const styles = StyleSheet.create({
   wrap: {
     overflow: "visible",
+    marginTop: -10,
   },
   gradient: {
     paddingHorizontal: 18,
+    paddingTop: 14,
     paddingBottom: 22,
     overflow: "hidden",
   },
   dotField: {
     ...StyleSheet.absoluteFillObject,
-    opacity: 0.22,
+    opacity: 0.2,
   },
   dot: {
     position: "absolute",
@@ -132,25 +108,11 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     backgroundColor: "#FFFFFF",
   },
-  backBtn: {
-    position: "absolute",
-    left: 14,
-    zIndex: 2,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "rgba(15,23,42,0.35)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
   heroRow: {
     flexDirection: "row",
     alignItems: "flex-end",
     justifyContent: "space-between",
-    marginTop: 18,
-  },
-  heroRowWithBack: {
-    paddingLeft: 44,
+    marginTop: 10,
   },
   titleBlock: {
     flex: 1,

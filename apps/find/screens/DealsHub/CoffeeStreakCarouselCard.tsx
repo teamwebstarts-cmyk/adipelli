@@ -1,14 +1,16 @@
-import React from "react";
+import React, { useMemo } from "react";
 import {
   Image,
+  Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
-import { Coffee, Star, Zap } from "lucide-react-native";
+import { BlurView } from "expo-blur";
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
 import { resolveImageUrl } from "../../services/utils";
+import { CoffeeCupBadgeIcon } from "./CoffeeCupBadgeIcon";
 
 type CoffeeStreakCarouselCardProps = {
   item: IDealCard;
@@ -17,8 +19,13 @@ type CoffeeStreakCarouselCardProps = {
 };
 
 export function CoffeeStreakCarouselCard({ item, cardWidth, onPress }: CoffeeStreakCarouselCardProps) {
-  const imageUrl = item.productImage ? resolveImageUrl(item.productImage) || item.productImage : undefined;
-  const distance = item.storeDistanceText || "Nearby";
+  const bannerRaw = item.storeImage || item.productImage;
+  const bannerUri = useMemo(
+    () => (bannerRaw ? resolveImageUrl(bannerRaw) || bannerRaw : undefined),
+    [bannerRaw]
+  );
+  const distance = (item.storeDistanceText || "").trim();
+  const distanceLabel = distance && distance.toUpperCase() !== "N/A" ? distance : "Nearby";
 
   return (
     <TouchableOpacity
@@ -26,40 +33,33 @@ export function CoffeeStreakCarouselCard({ item, cardWidth, onPress }: CoffeeStr
       activeOpacity={0.94}
       onPress={() => onPress(item)}
       accessibilityRole="button"
-      accessibilityLabel={`${item.storeName}, Coffee Streak partner`}
+      accessibilityLabel={`${item.storeName}, ${distanceLabel}`}
     >
-      <View style={styles.imageBlock}>
-        {imageUrl ? (
-          <Image source={{ uri: imageUrl }} style={styles.image} />
+      <View style={styles.hero}>
+        {bannerUri ? (
+          <Image source={{ uri: bannerUri }} style={styles.heroImage} resizeMode="cover" />
         ) : (
-          <View style={styles.imageFallback}>
-            <Coffee size={36} color="#166534" strokeWidth={2} />
-          </View>
+          <View style={styles.heroFallback} />
         )}
-        <View style={styles.offerBadge}>
-          <Text style={styles.offerBadgeText} numberOfLines={1}>
-            Earn free coffee
-          </Text>
-        </View>
-        <View style={styles.adDot} accessibilityLabel="Partner">
-          <Text style={styles.adDotText}>★</Text>
-        </View>
-      </View>
-
-      <View style={styles.ratingRow}>
-        <View style={styles.ratingPill}>
-          <Star size={12} color="#FFFFFF" fill="#FFFFFF" strokeWidth={0} />
-          <Text style={styles.ratingText}>Partner</Text>
+        {Platform.OS === "ios" ? (
+          <BlurView intensity={16} tint="light" style={StyleSheet.absoluteFill} />
+        ) : (
+          <View style={[StyleSheet.absoluteFill, styles.androidBlurStandIn]} />
+        )}
+        <View style={styles.heroWash} />
+        <View style={styles.heroIconLayer} pointerEvents="none">
+          <View style={styles.iconBubble}>
+            <CoffeeCupBadgeIcon size={34} color="#166534" />
+          </View>
         </View>
       </View>
 
-      <Text style={styles.storeTitle} numberOfLines={2}>
-        {item.storeName}
-      </Text>
-      <View style={styles.timeRow}>
-        <Zap size={14} color="#16A34A" strokeWidth={2.4} />
-        <Text style={styles.timeText} numberOfLines={1}>
-          {distance}
+      <View style={styles.footer}>
+        <Text style={styles.storeTitle} numberOfLines={1}>
+          {item.storeName}
+        </Text>
+        <Text style={styles.distanceText} numberOfLines={1}>
+          {distanceLabel}
         </Text>
       </View>
     </TouchableOpacity>
@@ -69,106 +69,71 @@ export function CoffeeStreakCarouselCard({ item, cardWidth, onPress }: CoffeeStr
 const styles = StyleSheet.create({
   card: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 20,
+    borderRadius: 18,
     overflow: "hidden",
     borderWidth: 1,
     borderColor: "#E2E8F0",
-    marginBottom: 4,
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 2,
   },
-  imageBlock: {
-    height: 132,
-    backgroundColor: "#F1F5F9",
+  hero: {
+    height: 120,
     position: "relative",
+    overflow: "hidden",
+    backgroundColor: "#E2E8F0",
   },
-  image: {
+  heroImage: {
+    ...StyleSheet.absoluteFillObject,
     width: "100%",
     height: "100%",
-    resizeMode: "cover",
   },
-  imageFallback: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
+  heroFallback: {
+    ...StyleSheet.absoluteFillObject,
     backgroundColor: "#DCFCE7",
   },
-  offerBadge: {
-    position: "absolute",
-    top: 10,
-    left: 10,
-    maxWidth: "88%",
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: "rgba(22, 101, 52, 0.9)",
+  androidBlurStandIn: {
+    backgroundColor: "rgba(248, 250, 252, 0.62)",
   },
-  offerBadgeText: {
-    color: "#FFFFFF",
-    fontSize: 11,
-    fontWeight: "800",
+  heroWash: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(255, 255, 255, 0.22)",
   },
-  adDot: {
-    position: "absolute",
-    bottom: 10,
-    right: 10,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
+  heroIconLayer: {
+    ...StyleSheet.absoluteFillObject,
     alignItems: "center",
     justifyContent: "center",
+    zIndex: 2,
   },
-  adDotText: {
-    color: "#166534",
-    fontSize: 12,
-    fontWeight: "900",
+  iconBubble: {
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    backgroundColor: "rgba(255, 255, 255, 0.9)",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "rgba(226, 232, 240, 0.9)",
   },
-  ratingRow: {
-    flexDirection: "row",
-    paddingHorizontal: 12,
-    marginTop: 10,
-  },
-  ratingPill: {
+  footer: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    backgroundColor: "#166534",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  ratingText: {
-    color: "#FFFFFF",
-    fontSize: 11,
-    fontWeight: "800",
+    justifyContent: "space-between",
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
   },
   storeTitle: {
-    marginTop: 8,
-    paddingHorizontal: 12,
+    flex: 1,
+    minWidth: 0,
     color: "#0F172A",
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: "800",
     letterSpacing: -0.2,
-    lineHeight: 20,
   },
-  timeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingTop: 6,
-    paddingBottom: 14,
-  },
-  timeText: {
-    flex: 1,
+  distanceText: {
+    flexShrink: 0,
+    maxWidth: "42%",
     color: "#64748B",
     fontSize: 12,
-    fontWeight: "600",
+    fontWeight: "700",
+    textAlign: "right",
   },
 });

@@ -17,9 +17,9 @@ import { useNavigation, useFocusEffect, useRoute } from '@react-navigation/nativ
 import { styles } from '../BottomBar/styles';
 import { session } from '../../services/sessionManager';
 
-type AppTabId = 'home' | 'deals' | 'rewards' | 'profile';
+type AppTabId = 'home' | 'deals' | 'rewards' | 'wallet' | 'profile';
 
-const APP_TABS: AppTabId[] = ['home', 'deals', 'rewards', 'profile'];
+const APP_TABS: AppTabId[] = ['home', 'deals', 'rewards', 'wallet', 'profile'];
 
 function isAppTabId(value: unknown): value is AppTabId {
   return typeof value === 'string' && APP_TABS.includes(value as AppTabId);
@@ -231,6 +231,7 @@ const StandaloneBottomBar = () => {
     { id: 'home', icon: 'home', iconOutline: 'home-outline', label: 'Home' },
     { id: 'deals', icon: 'bag-handle', iconOutline: 'bag-handle-outline', label: 'Deals' },
     { id: 'rewards', icon: 'gift', iconOutline: 'gift-outline', label: 'Rewards', badge: rewardsBadgeCount !== null && rewardsBadgeCount > 0 ? rewardsBadgeCount : undefined },
+    { id: 'wallet', icon: 'wallet', iconOutline: 'wallet-outline', label: 'Wallet' },
     { id: 'profile', icon: 'person', iconOutline: 'person-outline', label: 'Profile' },
   ];
 
@@ -244,6 +245,8 @@ const StandaloneBottomBar = () => {
       navigation.navigate('AppTabs', { screen: 'deals' });
     } else if (tabId === 'rewards') {
       navigation.navigate('AppTabs', { screen: 'rewards' });
+    } else if (tabId === 'wallet') {
+      navigation.navigate('AppTabs', { screen: 'wallet' });
     } else if (tabId === 'profile') {
       navigation.navigate('AppTabs', { screen: 'profile' });
     }

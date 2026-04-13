@@ -11,6 +11,8 @@ export interface IDealCard<_Id = string> {
   category?: string;
   storeId: _Id;
   storeName: string;
+  /** Storefront / banner photo (signed URL when from API). Prefer over product art for store-centric UI. */
+  storeImage?: string;
   storeAddress?: string;
   storeDistanceText?: string;
   storeDistanceMeters?: number;

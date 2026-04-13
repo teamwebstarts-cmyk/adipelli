@@ -1,25 +1,30 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { Sparkles, Store, TrendingUp } from "lucide-react-native";
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
 import { dealsHubService } from "../../services";
-import { DealCard } from "./DealCard";
-import { DealsHubContextStrip } from "./DealsHubContextStrip";
-import { PersonalizedInfoModal } from "./PersonalizedInfoModal";
+import { ForYouProductTile } from "./ForYouProductTile";
 
 type ForYouTabProps = {
   lat?: number;
   lng?: number;
-  basketItems: IDealCard[];
-  onOpenDetail: (item: IDealCard) => void;
-  onAddToBasket: (item: IDealCard) => void;
+  onOpenStore: (storeId: string) => void;
 };
+
+function chunkPairs<T>(items: T[]): T[][] {
+  const rows: T[][] = [];
+  for (let i = 0; i < items.length; i += 2) {
+    rows.push(items.slice(i, i + 2));
+  }
+  return rows;
+}
 
 type SectionConfig = {
   key: string;
@@ -35,17 +40,10 @@ function SectionIcon({ icon }: { icon: SectionConfig["icon"] }) {
   return <Sparkles size={16} color="#166534" strokeWidth={2.2} />;
 }
 
-export function ForYouTab({
-  lat,
-  lng,
-  basketItems,
-  onOpenDetail,
-  onAddToBasket,
-}: ForYouTabProps) {
+export function ForYouTab({ lat, lng, onOpenStore }: ForYouTabProps) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [sections, setSections] = useState<SectionConfig[]>([]);
-  const [infoOpen, setInfoOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (typeof lat !== "number" || typeof lng !== "number") {
@@ -68,7 +66,7 @@ export function ForYouTab({
         nextSections.push({
           key: "based",
           title: "Based on your purchases",
-          subtitle: "Deals tied to what you already buy most often.",
+          subtitle: "Picks aligned with what you buy often.",
           icon: "sparkles",
           items: basedOnPurchases,
         });
@@ -77,7 +75,7 @@ export function ForYouTab({
         nextSections.push({
           key: "stores",
           title: "New at your favorite stores",
-          subtitle: "Fresh value from stores you already visit.",
+          subtitle: "From places you already shop.",
           icon: "store",
           items: favoriteStores,
         });
@@ -86,7 +84,7 @@ export function ForYouTab({
         nextSections.push({
           key: "trending",
           title: "Trending near you",
-          subtitle: "Strong nearby offers even when your history is still growing.",
+          subtitle: "Popular deals around you.",
           icon: "trending",
           items: trending.length > 0 ? trending : topDeals.slice(0, 8),
         });
@@ -112,10 +110,10 @@ export function ForYouTab({
     void load();
   }, [load]);
 
-  const basketKeys = useMemo(
-    () => new Set(basketItems.map((item) => `${item.productId}:${item.storeId}`)),
-    [basketItems]
-  );
+  const { width: screenW } = useWindowDimensions();
+  const gridGap = 10;
+  const gridPad = 16;
+  const tileWidth = Math.floor((screenW - gridPad * 2 - gridGap) / 2);
 
   return (
     <ScrollView
@@ -126,17 +124,6 @@ export function ForYouTab({
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#166534"]} />
       }
     >
-      <DealsHubContextStrip
-        eyebrow="FOR YOU"
-        description="Offers ranked from your receipts and rewards—tap below for the full privacy-friendly explanation."
-        actionLabel="How this works"
-        onActionPress={() => setInfoOpen(true)}
-      >
-        <Sparkles size={14} color="#166534" strokeWidth={2.2} />
-      </DealsHubContextStrip>
-
-      <PersonalizedInfoModal visible={infoOpen} onClose={() => setInfoOpen(false)} />
-
       {loading ? (
         <View style={styles.stateCard}>
           <Text style={styles.stateTitle}>Loading personalized offers...</Text>
@@ -164,23 +151,31 @@ export function ForYouTab({
               <Text style={styles.sectionTitle} numberOfLines={1}>
                 {section.title}
               </Text>
-              <Text style={styles.sectionSubtitle} numberOfLines={2}>
+              <Text style={styles.sectionSubtitle} numberOfLines={1}>
                 {section.subtitle}
               </Text>
             </View>
           </View>
 
-          {section.items.map((item) => (
-            <DealCard
-              key={`${section.key}:${item.productId}:${item.storeId}:${item.couponId || "deal"}`}
-              item={item}
-              compact
-              forYouCompact
-              inBasket={basketKeys.has(`${item.productId}:${item.storeId}`)}
-              onPress={onOpenDetail}
-              onAddToBasket={onAddToBasket}
-            />
-          ))}
+          <View style={styles.grid}>
+            {chunkPairs(section.items).map((pair, rowIdx) => (
+              <View
+                key={`${section.key}-row-${rowIdx}`}
+                style={[styles.gridRow, { gap: gridGap, paddingHorizontal: gridPad }]}
+              >
+                <ForYouProductTile
+                  item={pair[0]}
+                  width={tileWidth}
+                  onOpenStore={onOpenStore}
+                />
+                {pair[1] ? (
+                  <ForYouProductTile item={pair[1]} width={tileWidth} onOpenStore={onOpenStore} />
+                ) : (
+                  <View style={{ width: tileWidth }} />
+                )}
+              </View>
+            ))}
+          </View>
         </View>
       ))}
     </ScrollView>
@@ -220,7 +215,14 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   sectionBlock: {
-    marginBottom: 2,
+    marginBottom: 16,
+  },
+  grid: {
+    marginBottom: 4,
+  },
+  gridRow: {
+    flexDirection: "row",
+    marginBottom: 10,
   },
   sectionHeader: {
     flexDirection: "row",

@@ -284,26 +284,6 @@ const StationCard = memo(({ station, navigation, onRefreshStations }: { station:
         activeOpacity={0.93}
         onPress={() => navigation.navigate("station-profile", { stationId: station.id })}
       >
-        {/* Diagonal offer ribbon – top-right corner for streak partners */}
-        {(station as any).isStreakPartner ? (
-          <View style={styles.offerRibbonWrap} pointerEvents="none">
-            <LinearGradient
-              colors={["#1C1917", "#422006", "#B45309", "#D97706"]}
-              locations={[0, 0.35, 0.72, 1]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.offerRibbon}
-            >
-              <View style={styles.offerRibbonInner}>
-                <Coffee size={12} color="#FEF3C7" strokeWidth={2.5} />
-                <Text style={styles.offerRibbonText} numberOfLines={1}>
-                  FREE COFFEE
-                </Text>
-              </View>
-            </LinearGradient>
-          </View>
-        ) : null}
-
         {/* Card Header: Icon | Info | Navigate CTA */}
         <View style={styles.cardHeader}>
           {/* Store logo / icon with live status dot */}

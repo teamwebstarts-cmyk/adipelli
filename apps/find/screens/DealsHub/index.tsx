@@ -2,11 +2,11 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Platform, Text, TouchableOpacity, View } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ShoppingBasket, Sparkles, Store } from "lucide-react-native";
+import { Sparkles, Store } from "lucide-react-native";
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
-import { Header } from "../../components/Header";
 import { locationService } from "../../services";
 import { DealDetailModal } from "./DealDetailModal";
+import { DealsHubHeroHeader } from "./DealsHubHeroHeader";
 import { ForYouTab } from "./ForYouTab";
 import { SmartBasketSheet } from "./SmartBasketSheet";
 import { StoreDealsTab } from "./StoreDealsTab";
@@ -34,31 +34,22 @@ export default function DealsHubScreen() {
     lat: route.params?.lat,
     lng: route.params?.lng,
   });
-  const [locationSubtitle, setLocationSubtitle] = useState<string>(
-    route.params?.locationName || "Nearby deals and personalized offers"
-  );
-
   const bottomChrome = MAIN_TAB_BAR_OFFSET + SEGMENT_BAR_HEIGHT + Math.max(insets.bottom, 8);
 
   useEffect(() => {
     if (typeof route.params?.lat === "number" && typeof route.params?.lng === "number") {
       setCoords({ lat: route.params.lat, lng: route.params.lng });
-      if (route.params?.locationName) {
-        setLocationSubtitle(route.params.locationName);
-      }
       return;
     }
 
     const current = locationService.getCurrentLocation();
     if (current) {
       setCoords({ lat: current.lat, lng: current.lng });
-      setLocationSubtitle(current.label || current.address || "Current location");
     }
 
     const unsubscribe = locationService.subscribe((addr) => {
       if (!addr) return;
       setCoords({ lat: addr.lat, lng: addr.lng });
-      setLocationSubtitle(addr.label || addr.address || "Current location");
     });
 
     return unsubscribe;
@@ -97,32 +88,22 @@ export default function DealsHubScreen() {
     [closeDetail, navigation]
   );
 
-  const basketCount = basketItems.length;
-
-  const headerBasket = (
-    <TouchableOpacity
-      style={styles.headerBasketBtn}
-      onPress={() => setBasketVisible(true)}
-      activeOpacity={0.85}
-      accessibilityRole="button"
-      accessibilityLabel={basketCount ? `Basket, ${basketCount} items` : "Basket, empty"}
-    >
-      <ShoppingBasket size={22} color="#FFFFFF" strokeWidth={2.2} />
-      {basketCount > 0 ? (
-        <View style={styles.headerBasketBadge}>
-          <Text style={styles.headerBasketBadgeText}>{basketCount > 99 ? "99+" : String(basketCount)}</Text>
-        </View>
-      ) : null}
-    </TouchableOpacity>
+  const openForYouStore = useCallback(
+    (storeId: string) => {
+      setBasketVisible(false);
+      navigation.navigate("station-profile", { stationId: storeId });
+    },
+    [navigation]
   );
+
+  const basketCount = basketItems.length;
 
   return (
     <View style={styles.container}>
-      <Header
-        title="Deals Hub"
-        icon={Sparkles}
-        subtitle={locationSubtitle}
-        rightElement={headerBasket}
+      <DealsHubHeroHeader
+        basketCount={basketCount}
+        onBasketPress={() => setBasketVisible(true)}
+        showHero={activeTab === "store"}
         onBackPress={() => {
           try {
             navigation.navigate("home");
@@ -137,13 +118,7 @@ export default function DealsHubScreen() {
           {activeTab === "store" ? (
             <StoreDealsTab lat={coords.lat} lng={coords.lng} basketItems={basketItems} onAddToBasket={addToBasket} />
           ) : (
-            <ForYouTab
-              lat={coords.lat}
-              lng={coords.lng}
-              basketItems={basketItems}
-              onOpenDetail={openDetail}
-              onAddToBasket={addToBasket}
-            />
+            <ForYouTab lat={coords.lat} lng={coords.lng} onOpenStore={openForYouStore} />
           )}
         </View>
       </View>

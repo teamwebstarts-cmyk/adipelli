@@ -15,8 +15,8 @@ import { MapPin } from "lucide-react-native";
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
 import { dealsHubService } from "../../services";
 import { CoffeeStreakCarouselCard } from "./CoffeeStreakCarouselCard";
+import { ShopsDealsImageRail } from "./ShopsDealsImageRail";
 import { StoreDealCarouselCard } from "./StoreDealCarouselCard";
-import { StoreDealsOffersHeader } from "./StoreDealsOffersHeader";
 
 type StoreDealsTabProps = {
   lat?: number;
@@ -27,10 +27,19 @@ type StoreDealsTabProps = {
 
 const CARD_GAP = 14;
 const PRODUCT_CARD_RATIO = 0.84;
-const STREAK_CARD_RATIO = 0.72;
+const DAY_DEALS_GRID_GAP = 10;
+const DAY_DEALS_PAD = 16;
 
 function cardKey(item: IDealCard): string {
   return `${item.source || "deal"}:${String(item.couponId || item.productId)}:${String(item.storeId)}`;
+}
+
+function chunkPairs<T>(items: T[]): T[][] {
+  const rows: T[][] = [];
+  for (let i = 0; i < items.length; i += 2) {
+    rows.push(items.slice(i, i + 2));
+  }
+  return rows;
 }
 
 function partitionBySource(rows: IDealCard[]) {
@@ -73,9 +82,10 @@ export function StoreDealsTab({ lat, lng, basketItems, onAddToBasket }: StoreDea
   const navigation = useNavigation<any>();
   const { width: screenW } = useWindowDimensions();
   const productCardW = Math.round(screenW * PRODUCT_CARD_RATIO);
-  const streakCardW = Math.round(screenW * STREAK_CARD_RATIO);
+  const streakCardW = Math.floor((screenW - 32 - 12) / 2);
+  const dayDealCardW = Math.floor((screenW - DAY_DEALS_PAD * 2 - DAY_DEALS_GRID_GAP) / 2);
   const productSnap = productCardW + CARD_GAP;
-  const streakSnap = streakCardW + CARD_GAP;
+  const streakSnap = streakCardW + 12;
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -149,9 +159,9 @@ export function StoreDealsTab({ lat, lng, basketItems, onAddToBasket }: StoreDea
         productDeals: part.products,
         hasAny:
           part.campaigns.length +
-            part.streaks.length +
-            couponMerged.length +
-            part.products.length >
+          part.streaks.length +
+          couponMerged.length +
+          part.products.length >
           0,
       };
     }
@@ -190,7 +200,7 @@ export function StoreDealsTab({ lat, lng, basketItems, onAddToBasket }: StoreDea
 
   const renderStreak: ListRenderItem<IDealCard> = useCallback(
     ({ item }) => (
-      <View style={{ width: streakCardW, marginRight: CARD_GAP }}>
+      <View style={{ width: streakCardW, marginRight: 12 }}>
         <CoffeeStreakCarouselCard item={item} cardWidth={streakCardW} onPress={goToStore} />
       </View>
     ),
@@ -207,11 +217,6 @@ export function StoreDealsTab({ lat, lng, basketItems, onAddToBasket }: StoreDea
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#166534"]} />
       }
     >
-      <StoreDealsOffersHeader
-        canGoBack={typeof navigation.canGoBack === "function" ? navigation.canGoBack() : false}
-        onBackPress={() => navigation.goBack()}
-      />
-
       <View style={styles.filtersBlock}>
         <Text style={styles.filtersLabel}>Browse by category</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filtersRow}>
@@ -251,24 +256,14 @@ export function StoreDealsTab({ lat, lng, basketItems, onAddToBasket }: StoreDea
         <>
           {campaigns.length ? (
             <View style={styles.carouselSection}>
-              <Text style={styles.sectionLabel}>DEALS FROM SHOPS</Text>
-              <FlatList
-                horizontal
-                data={campaigns}
-                keyExtractor={cardKey}
-                renderItem={renderWideCarouselCard}
-                showsHorizontalScrollIndicator={false}
-                snapToInterval={productSnap}
-                decelerationRate="fast"
-                snapToAlignment="start"
-                contentContainerStyle={styles.hListContent}
-              />
+              <Text style={styles.sectionLabel}>Deals from shops</Text>
+              <ShopsDealsImageRail items={campaigns} onOpenStore={goToStore} />
             </View>
           ) : null}
 
           {streaks.length ? (
             <View style={styles.carouselSection}>
-              <Text style={styles.sectionLabelStrong}>COFFEE STREAK PARTNERS</Text>
+              <Text style={styles.sectionLabel}>Free coffee, close by</Text>
               <FlatList
                 horizontal
                 data={streaks}
@@ -278,14 +273,14 @@ export function StoreDealsTab({ lat, lng, basketItems, onAddToBasket }: StoreDea
                 snapToInterval={streakSnap}
                 decelerationRate="fast"
                 snapToAlignment="start"
-                contentContainerStyle={styles.hListContent}
+                contentContainerStyle={styles.hListContentTight}
               />
             </View>
           ) : null}
 
           {couponRows.length ? (
             <View style={styles.carouselSection}>
-              <Text style={styles.sectionLabel}>COUPONS NEAR YOU</Text>
+              <Text style={styles.sectionLabel}>Coupons near you</Text>
               <FlatList
                 horizontal
                 data={couponRows}
@@ -302,18 +297,32 @@ export function StoreDealsTab({ lat, lng, basketItems, onAddToBasket }: StoreDea
 
           {productDeals.length ? (
             <View style={styles.carouselSection}>
-              <Text style={styles.sectionLabel}>DEALS OF THE DAY</Text>
-              <FlatList
-                horizontal
-                data={productDeals}
-                keyExtractor={cardKey}
-                renderItem={renderWideCarouselCard}
-                showsHorizontalScrollIndicator={false}
-                snapToInterval={productSnap}
-                decelerationRate="fast"
-                snapToAlignment="start"
-                contentContainerStyle={styles.hListContent}
-              />
+              <Text style={styles.sectionLabel}>Deals of the day</Text>
+              <View style={styles.dayDealsGrid}>
+                {chunkPairs(productDeals).map((pair) => (
+                  <View
+                    key={`day-deals-row-${cardKey(pair[0])}`}
+                    style={[styles.dayDealsRow, { gap: DAY_DEALS_GRID_GAP, paddingHorizontal: DAY_DEALS_PAD }]}
+                  >
+                    <StoreDealCarouselCard
+                      item={pair[0]}
+                      cardWidth={dayDealCardW}
+                      hideBasket
+                      onPress={goToStore}
+                    />
+                    {pair[1] ? (
+                      <StoreDealCarouselCard
+                        item={pair[1]}
+                        cardWidth={dayDealCardW}
+                        hideBasket
+                        onPress={goToStore}
+                      />
+                    ) : (
+                      <View style={{ width: dayDealCardW }} />
+                    )}
+                  </View>
+                ))}
+              </View>
             </View>
           ) : null}
         </>
@@ -332,7 +341,7 @@ const styles = StyleSheet.create({
   },
   filtersBlock: {
     marginBottom: 8,
-    paddingTop: 10,
+    paddingTop: 14,
   },
   filtersLabel: {
     marginHorizontal: 16,
@@ -367,34 +376,33 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
   },
   carouselSection: {
-    backgroundColor: "#F1F5F9",
-    paddingTop: 18,
-    paddingBottom: 20,
-    marginBottom: 8,
-    borderTopWidth: 1,
-    borderTopColor: "#E2E8F0",
-    borderBottomWidth: 1,
-    borderBottomColor: "#E2E8F0",
+    backgroundColor: "#F8FAFC",
+    paddingTop: 12,
+    paddingBottom: 10,
+    marginBottom: 0,
   },
   sectionLabel: {
     marginHorizontal: 16,
-    marginBottom: 12,
+    marginBottom: 10,
     color: "#64748B",
-    fontSize: 12,
-    fontWeight: "800",
-    letterSpacing: 0.7,
-  },
-  sectionLabelStrong: {
-    marginHorizontal: 16,
-    marginBottom: 12,
-    color: "#166534",
-    fontSize: 12,
-    fontWeight: "900",
-    letterSpacing: 0.7,
+    fontSize: 13,
+    fontWeight: "700",
+    letterSpacing: 0.15,
   },
   hListContent: {
     paddingLeft: 16,
     paddingRight: 16,
+  },
+  hListContentTight: {
+    paddingLeft: 16,
+    paddingRight: 16,
+  },
+  dayDealsGrid: {
+    marginBottom: 4,
+  },
+  dayDealsRow: {
+    flexDirection: "row",
+    marginBottom: 10,
   },
   stateCard: {
     marginHorizontal: 16,

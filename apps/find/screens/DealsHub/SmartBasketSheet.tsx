@@ -9,8 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
-import { MapPin, ShoppingBasket, Sparkles, Store, X } from "lucide-react-native";
+import { MapPin, ShoppingCart, Sparkles, Store, X } from "lucide-react-native";
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
 import { dealsHubService } from "../../services";
 
@@ -208,11 +207,6 @@ export function SmartBasketSheet({
     );
   }, [combinedItems]);
 
-  const totalSavings = useMemo(
-    () => combinedItems.reduce((sum, item) => sum + estimateOfferValue(item), 0),
-    [combinedItems]
-  );
-
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} />
@@ -221,7 +215,7 @@ export function SmartBasketSheet({
         <View style={styles.headerRow}>
           <View style={styles.headerTitleWrap}>
             <View style={styles.headerIcon}>
-              <ShoppingBasket size={18} color="#166534" strokeWidth={2.3} />
+              <ShoppingCart size={18} color="#166534" strokeWidth={2.3} />
             </View>
             <View>
               <Text style={styles.headerTitle}>Smart Basket</Text>
@@ -232,15 +226,6 @@ export function SmartBasketSheet({
             <X size={18} color="#64748B" strokeWidth={2.3} />
           </TouchableOpacity>
         </View>
-
-        <LinearGradient colors={["#064E3B", "#166534", "#22C55E"]} style={styles.summaryCard}>
-          <Text style={styles.summaryLabel}>Projected basket value</Text>
-          <Text style={styles.summaryValue}>{formatMoney(totalSavings)}</Text>
-          <Text style={styles.summaryHint}>
-            {combinedItems.length} item{combinedItems.length === 1 ? "" : "s"} across {groupedByStore.length} nearby store
-            {groupedByStore.length === 1 ? "" : "s"}, ranked for the best money outcome
-          </Text>
-        </LinearGradient>
 
         <ScrollView contentContainerStyle={styles.content}>
           {loading ? (
@@ -391,31 +376,6 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
     borderColor: "#E2E8F0",
-  },
-  summaryCard: {
-    borderRadius: 22,
-    padding: 18,
-    marginBottom: 18,
-  },
-  summaryLabel: {
-    color: "rgba(255,255,255,0.72)",
-    fontSize: 12,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-  },
-  summaryValue: {
-    color: "#FFFFFF",
-    fontSize: 28,
-    fontWeight: "900",
-    marginTop: 6,
-    letterSpacing: -0.6,
-  },
-  summaryHint: {
-    color: "rgba(255,255,255,0.78)",
-    fontSize: 13,
-    fontWeight: "600",
-    marginTop: 6,
   },
   content: {
     paddingBottom: 24,

@@ -14,6 +14,11 @@ export const styles = StyleSheet.create({
     position: 'relative',
     overflow: 'hidden',
   },
+  headerBgQuiet: {
+    shadowOpacity: 0.03,
+    shadowRadius: 8,
+    elevation: 2,
+  },
   headerBgWithSubtitle: {
     paddingBottom: 22,
   },

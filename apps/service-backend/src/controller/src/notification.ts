@@ -6,53 +6,19 @@ import { UserRole } from "@adipeli/shared-types/src/user";
 import { findNearestVerifiedStoreDocs } from "./storeGeoQueries";
 import { getTodayInTimezone } from "../../services/src/streakService";
 
-const SMART_NEARBY_TITLE = "Smart Notifications";
-const SMART_NEARBY_BODY_MAX = 320;
+const SMART_NEARBY_TITLE = "Nearby Stores";
+const STREAK_REMINDER_TITLE = "Coffee Streak";
 
-/**
- * In-app notification data keys for type smart_nearby:
- * type, dateKey (YYYY-MM-DD, customer tz or UTC), geoBucket (lat_lng ~3 decimals),
- * storeIds (comma-separated, optional deep links later).
- */
 function buildSmartNearbyBody(stores: any[]): string {
-  const sorted = [...stores].sort(
-    (a, b) => (a._distanceMeters ?? Infinity) - (b._distanceMeters ?? Infinity)
-  );
+  const sorted = [...stores].sort((a, b) => (a._distanceMeters ?? Infinity) - (b._distanceMeters ?? Infinity));
   const names = sorted.map((s) => String(s.name || "A store")).filter(Boolean);
-  const rewardNames = sorted
-    .filter((s) => s.isStreakPartner)
-    .map((s) => String(s.name || "A store"))
-    .filter(Boolean);
+  const rewardNames = sorted.filter((s) => s.isStreakPartner).map((s) => String(s.name || "A store")).filter(Boolean);
 
-  let loc = "";
-  const n = names.length;
-  if (n === 0) return "";
-  if (n === 1) {
-    loc = `You're near ${names[0]}.`;
-  } else if (n === 2) {
-    loc = `You're near ${names[0]} and ${names[1]}.`;
-  } else {
-    const others = n - 2;
-    loc = `You're near ${names[0]}, ${names[1]}, and ${others} other${others === 1 ? "" : "s"}.`;
-  }
+  if (names.length === 0) return "";
+  let loc = names.length === 1 ? `You're near ${names[0]}.` : `You're near ${names[0]} and others.`;
+  let reward = rewardNames.length > 0 ? " Earn your Coffee Streak rewards today!" : "";
 
-  let reward = "";
-  if (rewardNames.length === 0) {
-    reward = "";
-  } else if (rewardNames.length === 1) {
-    reward = ` ${rewardNames[0]} has Coffee Streak rewards today.`;
-  } else if (rewardNames.length === 2) {
-    reward = ` ${rewardNames[0]} and ${rewardNames[1]} have Coffee Streak rewards today.`;
-  } else {
-    const a = rewardNames[0];
-    const b = rewardNames[1];
-    const rest = rewardNames.length - 2;
-    reward = ` ${a}, ${b}, and ${rest} other${rest === 1 ? "" : "s"} have Coffee Streak rewards today.`;
-  }
-
-  const full = (loc + reward).trim();
-  if (full.length <= SMART_NEARBY_BODY_MAX) return full;
-  return `${full.slice(0, SMART_NEARBY_BODY_MAX - 1)}…`;
+  return (loc + reward).trim();
 }
 
 const smartNearby = async (req: Request) => {
@@ -68,16 +34,62 @@ const smartNearby = async (req: Request) => {
 
   const Store = (req as any).models.store;
   const Notification = (req as any).models.notification;
+  const StreakRecord = (req as any).models.streakRecord;
   if (!Store || !Notification) {
     throw new Exception("Service unavailable", Exception.Type.InternalError);
   }
 
   const stores = await findNearestVerifiedStoreDocs(Store, lat, lng, Number(radius), Number(limit));
+  const dateKey = getTodayInTimezone(typeof timezone === "string" && timezone ? timezone : undefined);
+
+  // Generate Coffee Streak Reminders
+  if (StreakRecord) {
+    const activeStreaks = await StreakRecord.find({
+      userId: user._id,
+      status: "active",
+      currentStreak: { $gt: 0 }
+    });
+
+    for (const streak of activeStreaks) {
+      if (streak.lastScanDate !== dateKey) {
+        // Fetch store name
+        const store = await Store.findById(streak.storeId).lean();
+        if (store) {
+          // Check if we already created a reminder for this store today
+          const existingReminder = await Notification.findOne({
+            userId: user._id,
+            channel: "inapp",
+            "data.type": "streak_reminder",
+            "data.dateKey": dateKey,
+            "data.storeId": streak.storeId.toString(),
+          });
+
+          if (!existingReminder) {
+            const data = new Map<string, string>();
+            data.set("type", "streak_reminder");
+            data.set("dateKey", dateKey);
+            data.set("storeId", streak.storeId.toString());
+
+            const reminderDoc = new Notification({
+              userId: user._id,
+              channel: "inapp",
+              title: store.name || STREAK_REMINDER_TITLE,
+              body: `Time for coffee! Keep your Day ${streak.currentStreak + 1} streak alive at ${store.name}.`,
+              data,
+              read: false,
+              createdAt: new Date(),
+            });
+            await reminderDoc.save();
+          }
+        }
+      }
+    }
+  }
+
   if (stores.length === 0) {
     return { created: false, reason: "no_nearby_stores" };
   }
 
-  const dateKey = getTodayInTimezone(typeof timezone === "string" && timezone ? timezone : undefined);
   const geoBucket = `${Number(lat).toFixed(3)}_${Number(lng).toFixed(3)}`;
   const body = buildSmartNearbyBody(stores);
   const storeIds = stores.map((s: any) => s._id?.toString?.() ?? String(s._id)).join(",");

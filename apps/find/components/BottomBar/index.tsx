@@ -30,7 +30,7 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
   const lastRewardsCountRef = useRef<number | null>(null);
   const loadRewardsCountTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scaleAnims = useRef<{ [key: string]: Animated.Value }>(
-    ['home', 'deals', 'rewards', 'profile'].reduce((acc, id) => {
+    ['home', 'deals', 'rewards', 'wallet', 'profile'].reduce((acc, id) => {
       acc[id] = new Animated.Value(1);
       return acc;
     }, {} as { [key: string]: Animated.Value })
@@ -193,6 +193,7 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
     { id: 'home', icon: 'home', iconOutline: 'home-outline', label: 'Home' },
     { id: 'deals', icon: 'bag-handle', iconOutline: 'bag-handle-outline', label: 'Deals' },
     { id: 'rewards', icon: 'gift', iconOutline: 'gift-outline', label: 'Rewards', badge: rewardsBadgeCount !== null && rewardsBadgeCount > 0 ? rewardsBadgeCount : undefined },
+    { id: 'wallet', icon: 'wallet', iconOutline: 'wallet-outline', label: 'Wallet' },
     { id: 'profile', icon: 'person', iconOutline: 'person-outline', label: 'Profile' },
   ];
 

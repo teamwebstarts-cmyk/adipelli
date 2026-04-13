@@ -229,6 +229,12 @@ async function signDocumentUrl(url: string | undefined): Promise<string | undefi
   }
 }
 
+async function signedStoreFrontUrl(store: any): Promise<string | undefined> {
+  const raw =
+    store && Array.isArray(store.photos) && store.photos[0] ? String(store.photos[0]) : undefined;
+  return signDocumentUrl(raw);
+}
+
 type NearbyCouponBuildContext = {
   Coupon: any;
   normalizedCategory: string;
@@ -306,10 +312,13 @@ async function buildNearbyCouponCards(ctx: NearbyCouponBuildContext): Promise<ID
 
     if (!matchedStore) continue;
 
+    const couponStoreImage = await signedStoreFrontUrl(matchedStore);
+
     built.push({
       productId: `coupon:${String(coupon._id)}`,
       productName: coupon.name || "Coupon",
       productImage: await signDocumentUrl(coupon.image),
+      storeImage: couponStoreImage,
       category: Array.isArray(coupon.categories) ? coupon.categories[0] : undefined,
       storeId: String(matchedStore._id),
       storeName: matchedStore.name || "Store",
@@ -519,6 +528,7 @@ async function resolveNearbyDeals(
     const imageUrl = Array.isArray(product.images) && product.images.length > 0
       ? await signDocumentUrl(product.images[0])
       : undefined;
+    const dealStoreImage = await signedStoreFrontUrl(store);
 
     if (product.category) {
       categorySet.add(String(product.category));
@@ -528,6 +538,7 @@ async function resolveNearbyDeals(
       productId,
       productName: product.name || "Deal",
       productImage: imageUrl,
+      storeImage: dealStoreImage,
       brand: product.brand,
       category: product.category,
       storeId,
@@ -563,6 +574,7 @@ async function resolveNearbyDeals(
   for (const store of stores) {
     if (!store?.isStreakPartner) continue;
 
+    const streakStoreBanner = await signedStoreFrontUrl(store);
     const storeId = String(store._id);
     const availableProducts = availableProductsByStore.get(storeId);
 
@@ -629,6 +641,7 @@ async function resolveNearbyDeals(
       productId: productIdStr,
       productName: productNameStr,
       productImage,
+      storeImage: streakStoreBanner,
       brand,
       category,
       storeId,
@@ -661,6 +674,7 @@ async function resolveNearbyDeals(
         campaign.bannerConfig?.backgroundImage ||
           (Array.isArray(campaign.creatives) ? campaign.creatives[0] : undefined)
       );
+      const campaignStoreImage = await signedStoreFrontUrl(store);
       const title =
         String(campaign.bannerConfig?.title || "").trim() ||
         String(campaign.name || "").trim() ||
@@ -674,6 +688,7 @@ async function resolveNearbyDeals(
         productId: `campaign:${String(campaign._id)}`,
         productName: title,
         productImage: imageUrl,
+        storeImage: campaignStoreImage,
         category: store.category,
         storeId,
         storeName: store.name || "Store",

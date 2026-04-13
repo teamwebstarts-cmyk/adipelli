@@ -1,18 +1,22 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  FlatList,
+  ListRenderItem,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
-import { MapPin, Tag } from "lucide-react-native";
+import { MapPin } from "lucide-react-native";
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
 import { dealsHubService } from "../../services";
-import { DealCard } from "./DealCard";
-import { DealsHubContextStrip } from "./DealsHubContextStrip";
+import { CoffeeStreakCarouselCard } from "./CoffeeStreakCarouselCard";
+import { StoreDealCarouselCard } from "./StoreDealCarouselCard";
+import { StoreDealsOffersHeader } from "./StoreDealsOffersHeader";
 
 type StoreDealsTabProps = {
   lat?: number;
@@ -20,6 +24,10 @@ type StoreDealsTabProps = {
   basketItems: IDealCard[];
   onAddToBasket: (item: IDealCard) => void;
 };
+
+const CARD_GAP = 14;
+const PRODUCT_CARD_RATIO = 0.84;
+const STREAK_CARD_RATIO = 0.72;
 
 function cardKey(item: IDealCard): string {
   return `${item.source || "deal"}:${String(item.couponId || item.productId)}:${String(item.storeId)}`;
@@ -63,6 +71,12 @@ function mergeCouponRows(fromDeals: IDealCard[], fromApi: IDealCard[] | undefine
 
 export function StoreDealsTab({ lat, lng, basketItems, onAddToBasket }: StoreDealsTabProps) {
   const navigation = useNavigation<any>();
+  const { width: screenW } = useWindowDimensions();
+  const productCardW = Math.round(screenW * PRODUCT_CARD_RATIO);
+  const streakCardW = Math.round(screenW * STREAK_CARD_RATIO);
+  const productSnap = productCardW + CARD_GAP;
+  const streakSnap = streakCardW + CARD_GAP;
+
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [deals, setDeals] = useState<IDealCard[]>([]);
@@ -159,41 +173,44 @@ export function StoreDealsTab({ lat, lng, basketItems, onAddToBasket }: StoreDea
     [basketItems]
   );
 
-  const renderSection = (title: string, items: IDealCard[], hideTitle = false) => {
-    if (!items.length) return null;
-    return (
-      <View style={styles.section}>
-        {!hideTitle ? <Text style={styles.sectionTitle}>{title}</Text> : null}
-        {items.map((item) => (
-          <DealCard
-            key={cardKey(item)}
-            item={item}
-            compact
-            storeDealsMode
-            inBasket={basketKeys.has(`${item.productId}:${item.storeId}`)}
-            onPress={goToStore}
-            onAddToBasket={onAddToBasket}
-          />
-        ))}
+  const renderWideCarouselCard: ListRenderItem<IDealCard> = useCallback(
+    ({ item }) => (
+      <View style={{ width: productCardW, marginRight: CARD_GAP }}>
+        <StoreDealCarouselCard
+          item={item}
+          cardWidth={productCardW}
+          inBasket={basketKeys.has(`${item.productId}:${item.storeId}`)}
+          onPress={goToStore}
+          onAddToBasket={onAddToBasket}
+        />
       </View>
-    );
-  };
+    ),
+    [basketKeys, goToStore, onAddToBasket, productCardW]
+  );
+
+  const renderStreak: ListRenderItem<IDealCard> = useCallback(
+    ({ item }) => (
+      <View style={{ width: streakCardW, marginRight: CARD_GAP }}>
+        <CoffeeStreakCarouselCard item={item} cardWidth={streakCardW} onPress={goToStore} />
+      </View>
+    ),
+    [goToStore, streakCardW]
+  );
 
   return (
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
+      nestedScrollEnabled
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#166534"]} />
       }
     >
-      <DealsHubContextStrip
-        eyebrow="STORE DEALS"
-        description="Deals shops have posted, Coffee Streak partners, coupons, and per-product markdowns near you. Tap a card to open that store."
-      >
-        <Tag size={14} color="#166534" strokeWidth={2.2} />
-      </DealsHubContextStrip>
+      <StoreDealsOffersHeader
+        canGoBack={typeof navigation.canGoBack === "function" ? navigation.canGoBack() : false}
+        onBackPress={() => navigation.goBack()}
+      />
 
       <View style={styles.filtersBlock}>
         <Text style={styles.filtersLabel}>Browse by category</Text>
@@ -232,10 +249,73 @@ export function StoreDealsTab({ lat, lng, basketItems, onAddToBasket }: StoreDea
 
       {!loading && hasAny ? (
         <>
-          {renderSection("Deals from shops", campaigns)}
-          {renderSection("Coffee Streak partners", streaks, true)}
-          {renderSection("Coupons", couponRows)}
-          {renderSection("Product deals", productDeals)}
+          {campaigns.length ? (
+            <View style={styles.carouselSection}>
+              <Text style={styles.sectionLabel}>DEALS FROM SHOPS</Text>
+              <FlatList
+                horizontal
+                data={campaigns}
+                keyExtractor={cardKey}
+                renderItem={renderWideCarouselCard}
+                showsHorizontalScrollIndicator={false}
+                snapToInterval={productSnap}
+                decelerationRate="fast"
+                snapToAlignment="start"
+                contentContainerStyle={styles.hListContent}
+              />
+            </View>
+          ) : null}
+
+          {streaks.length ? (
+            <View style={styles.carouselSection}>
+              <Text style={styles.sectionLabelStrong}>COFFEE STREAK PARTNERS</Text>
+              <FlatList
+                horizontal
+                data={streaks}
+                keyExtractor={cardKey}
+                renderItem={renderStreak}
+                showsHorizontalScrollIndicator={false}
+                snapToInterval={streakSnap}
+                decelerationRate="fast"
+                snapToAlignment="start"
+                contentContainerStyle={styles.hListContent}
+              />
+            </View>
+          ) : null}
+
+          {couponRows.length ? (
+            <View style={styles.carouselSection}>
+              <Text style={styles.sectionLabel}>COUPONS NEAR YOU</Text>
+              <FlatList
+                horizontal
+                data={couponRows}
+                keyExtractor={cardKey}
+                renderItem={renderWideCarouselCard}
+                showsHorizontalScrollIndicator={false}
+                snapToInterval={productSnap}
+                decelerationRate="fast"
+                snapToAlignment="start"
+                contentContainerStyle={styles.hListContent}
+              />
+            </View>
+          ) : null}
+
+          {productDeals.length ? (
+            <View style={styles.carouselSection}>
+              <Text style={styles.sectionLabel}>DEALS OF THE DAY</Text>
+              <FlatList
+                horizontal
+                data={productDeals}
+                keyExtractor={cardKey}
+                renderItem={renderWideCarouselCard}
+                showsHorizontalScrollIndicator={false}
+                snapToInterval={productSnap}
+                decelerationRate="fast"
+                snapToAlignment="start"
+                contentContainerStyle={styles.hListContent}
+              />
+            </View>
+          ) : null}
         </>
       ) : null}
     </ScrollView>
@@ -245,24 +325,14 @@ export function StoreDealsTab({ lat, lng, basketItems, onAddToBasket }: StoreDea
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: "#F8FAFC",
   },
   content: {
     paddingBottom: 148,
   },
-  section: {
-    marginBottom: 4,
-  },
-  sectionTitle: {
-    marginHorizontal: 16,
-    marginTop: 4,
-    marginBottom: 10,
-    color: "#0F172A",
-    fontSize: 15,
-    fontWeight: "900",
-    letterSpacing: -0.2,
-  },
   filtersBlock: {
     marginBottom: 8,
+    paddingTop: 10,
   },
   filtersLabel: {
     marginHorizontal: 16,
@@ -295,6 +365,36 @@ const styles = StyleSheet.create({
   },
   filterPillTextActive: {
     color: "#FFFFFF",
+  },
+  carouselSection: {
+    backgroundColor: "#F1F5F9",
+    paddingTop: 18,
+    paddingBottom: 20,
+    marginBottom: 8,
+    borderTopWidth: 1,
+    borderTopColor: "#E2E8F0",
+    borderBottomWidth: 1,
+    borderBottomColor: "#E2E8F0",
+  },
+  sectionLabel: {
+    marginHorizontal: 16,
+    marginBottom: 12,
+    color: "#64748B",
+    fontSize: 12,
+    fontWeight: "800",
+    letterSpacing: 0.7,
+  },
+  sectionLabelStrong: {
+    marginHorizontal: 16,
+    marginBottom: 12,
+    color: "#166534",
+    fontSize: 12,
+    fontWeight: "900",
+    letterSpacing: 0.7,
+  },
+  hListContent: {
+    paddingLeft: 16,
+    paddingRight: 16,
   },
   stateCard: {
     marginHorizontal: 16,

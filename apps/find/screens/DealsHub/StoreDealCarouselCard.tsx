@@ -18,6 +18,10 @@ type StoreDealCarouselCardProps = {
   onAddToBasket?: (item: IDealCard) => void;
   /** When true, the basket control is hidden (card layout unchanged). */
   hideBasket?: boolean;
+  /** When true, no offer / % pill on the product image (For You). */
+  hideOfferBadge?: boolean;
+  /** When true, offer pill sits on the bottom edge of the photo (Deals of the day grid). */
+  offerBadgeOnImageBottom?: boolean;
 };
 
 function formatMoney(value?: number | null): string {
@@ -62,6 +66,8 @@ export function StoreDealCarouselCard({
   onPress,
   onAddToBasket,
   hideBasket = false,
+  hideOfferBadge = false,
+  offerBadgeOnImageBottom = false,
 }: StoreDealCarouselCardProps) {
   const imageUrl = item.productImage ? resolveImageUrl(item.productImage) || item.productImage : undefined;
   const canAddToBasket =
@@ -139,10 +145,22 @@ export function StoreDealCarouselCard({
               <Sparkles size={28} color="#166534" strokeWidth={2} />
             </View>
           )}
-          {badge ? (
-            <View style={styles.badge}>
-              <Tag size={11} color="#FFFFFF" strokeWidth={2.2} />
-              <Text style={styles.badgeText} numberOfLines={1}>
+          {badge && !hideOfferBadge ? (
+            <View
+              style={[
+                styles.badgeBase,
+                offerBadgeOnImageBottom ? styles.badgeImageBottom : styles.badgeImageTop,
+              ]}
+            >
+              <Tag
+                size={offerBadgeOnImageBottom ? 9 : 11}
+                color={offerBadgeOnImageBottom ? "#DCFCE7" : "#FFFFFF"}
+                strokeWidth={2.2}
+              />
+              <Text
+                style={offerBadgeOnImageBottom ? styles.badgeTextBottom : styles.badgeTextTop}
+                numberOfLines={1}
+              >
                 {badge}
               </Text>
             </View>
@@ -275,23 +293,46 @@ const styles = StyleSheet.create({
     minHeight: 140,
     backgroundColor: "#DCFCE7",
   },
-  badge: {
+  badgeBase: {
     position: "absolute",
-    top: 8,
-    left: 8,
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: 3,
+    flexShrink: 1,
+  },
+  badgeImageTop: {
+    top: 8,
+    left: 8,
     maxWidth: "92%",
     paddingHorizontal: 8,
     paddingVertical: 5,
     borderRadius: 999,
     backgroundColor: "rgba(22, 101, 52, 0.92)",
   },
-  badgeText: {
+  /** Deals of the day: readable strip on lower photo edge. */
+  badgeImageBottom: {
+    bottom: 5,
+    left: 5,
+    right: 5,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+    borderRadius: 10,
+    backgroundColor: "#166534",
+    borderWidth: 1,
+    borderColor: "#14532D",
+    maxWidth: "100%",
+  },
+  badgeTextTop: {
     color: "#FFFFFF",
     fontSize: 10,
     fontWeight: "800",
     flexShrink: 1,
+  },
+  badgeTextBottom: {
+    color: "#F0FDF4",
+    fontSize: 9,
+    fontWeight: "800",
+    flexShrink: 1,
+    letterSpacing: 0.15,
   },
 });

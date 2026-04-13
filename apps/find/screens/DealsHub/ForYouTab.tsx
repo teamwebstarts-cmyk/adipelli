@@ -10,7 +10,11 @@ import {
 import { Sparkles, Store, TrendingUp } from "lucide-react-native";
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
 import { dealsHubService } from "../../services";
-import { ForYouProductTile } from "./ForYouProductTile";
+import { StoreDealCarouselCard } from "./StoreDealCarouselCard";
+
+/** Match Store Deals → Deals of the day grid. */
+const DAY_DEALS_GRID_GAP = 10;
+const DAY_DEALS_PAD = 16;
 
 type ForYouTabProps = {
   lat?: number;
@@ -24,6 +28,10 @@ function chunkPairs<T>(items: T[]): T[][] {
     rows.push(items.slice(i, i + 2));
   }
   return rows;
+}
+
+function forYouGridRowKey(sectionKey: string, first: IDealCard): string {
+  return `${sectionKey}:${String(first.couponId || first.productId)}:${String(first.storeId)}`;
 }
 
 type SectionConfig = {
@@ -111,9 +119,7 @@ export function ForYouTab({ lat, lng, onOpenStore }: ForYouTabProps) {
   }, [load]);
 
   const { width: screenW } = useWindowDimensions();
-  const gridGap = 10;
-  const gridPad = 16;
-  const tileWidth = Math.floor((screenW - gridPad * 2 - gridGap) / 2);
+  const dayDealCardW = Math.floor((screenW - DAY_DEALS_PAD * 2 - DAY_DEALS_GRID_GAP) / 2);
 
   return (
     <ScrollView
@@ -158,20 +164,28 @@ export function ForYouTab({ lat, lng, onOpenStore }: ForYouTabProps) {
           </View>
 
           <View style={styles.grid}>
-            {chunkPairs(section.items).map((pair, rowIdx) => (
+            {chunkPairs(section.items).map((pair) => (
               <View
-                key={`${section.key}-row-${rowIdx}`}
-                style={[styles.gridRow, { gap: gridGap, paddingHorizontal: gridPad }]}
+                key={forYouGridRowKey(section.key, pair[0])}
+                style={[styles.gridRow, { gap: DAY_DEALS_GRID_GAP, paddingHorizontal: DAY_DEALS_PAD }]}
               >
-                <ForYouProductTile
+                <StoreDealCarouselCard
                   item={pair[0]}
-                  width={tileWidth}
-                  onOpenStore={onOpenStore}
+                  cardWidth={dayDealCardW}
+                  hideBasket
+                  hideOfferBadge
+                  onPress={(item) => onOpenStore(String(item.storeId))}
                 />
                 {pair[1] ? (
-                  <ForYouProductTile item={pair[1]} width={tileWidth} onOpenStore={onOpenStore} />
+                  <StoreDealCarouselCard
+                    item={pair[1]}
+                    cardWidth={dayDealCardW}
+                    hideBasket
+                    hideOfferBadge
+                    onPress={(item) => onOpenStore(String(item.storeId))}
+                  />
                 ) : (
-                  <View style={{ width: tileWidth }} />
+                  <View style={{ width: dayDealCardW }} />
                 )}
               </View>
             ))}

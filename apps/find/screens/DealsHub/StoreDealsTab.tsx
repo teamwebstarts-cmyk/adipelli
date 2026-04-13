@@ -308,6 +308,7 @@ export function StoreDealsTab({ lat, lng, basketItems, onAddToBasket }: StoreDea
                       item={pair[0]}
                       cardWidth={dayDealCardW}
                       hideBasket
+                      offerBadgeOnImageBottom
                       onPress={goToStore}
                     />
                     {pair[1] ? (
@@ -315,6 +316,7 @@ export function StoreDealsTab({ lat, lng, basketItems, onAddToBasket }: StoreDea
                         item={pair[1]}
                         cardWidth={dayDealCardW}
                         hideBasket
+                        offerBadgeOnImageBottom
                         onPress={goToStore}
                       />
                     ) : (

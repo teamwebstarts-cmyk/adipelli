@@ -29,10 +29,14 @@ import {
   Percent,
   ListChecks,
   CheckCircle2,
+  ChevronUp,
+  Store,
 } from 'lucide-react-native';
 import { UserRole } from '@adipeli/shared-types/src/user';
 import type { TaskLevel } from '@adipeli/shared-types/src/task';
 import { TASK_LEVELS, normalizeTaskReward } from '@adipeli/shared-types/src/task';
+import Svg, { Circle } from 'react-native-svg';
+import QRCode from 'react-native-qrcode-svg';
 import { styles } from './styles';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Header } from '../../components/Header';
@@ -137,6 +141,23 @@ function isCustomerTaskFullyDone(task: TaskWithProgress): boolean {
   return p.status === 'completed' && (p.progressPercent >= 100 || p.progressValue >= p.progressTarget);
 }
 
+function taskProgressPercent(task: TaskWithProgress): number {
+  if (!task.progress || task.progress.progressTarget <= 0) return 0;
+  const pct = task.progress.progressPercent ?? (task.progress.progressValue / task.progress.progressTarget) * 100;
+  return Math.min(100, Math.max(0, pct || 0));
+}
+
+function taskProgressText(task: TaskWithProgress): string {
+  if (!task.progress || task.progress.progressTarget <= 0) return 'Not started';
+  const current = Math.min(task.progress.progressValue, task.progress.progressTarget);
+  return `${current}/${task.progress.progressTarget}`;
+}
+
+function isCoffeeTask(task: TaskWithProgress): boolean {
+  const hay = `${task.heading || ''} ${task.subHeading || ''} ${task.description || ''}`.toLowerCase();
+  return hay.includes('coffee') || hay.includes('streak');
+}
+
 const LOCKED_TIER_COPY = {
   silver: {
     title: 'Silver locked',
@@ -176,6 +197,9 @@ const RewardsScreen = () => {
   const [scanOpen, setScanOpen] = useState(false);
   const [infoModalOpen, setInfoModalOpen] = useState(false);
   const [lockedTierModal, setLockedTierModal] = useState<null | 'silver' | 'gold'>(null);
+  const [selectedTask, setSelectedTask] = useState<TaskWithProgress | null>(null);
+  const [taskDetailOpen, setTaskDetailOpen] = useState(false);
+  const [showAllTasks, setShowAllTasks] = useState(false);
   const [accessMessage, setAccessMessage] = useState<string | null>(null);
 
   const loadWalletAndTasks = useCallback(async () => {
@@ -259,6 +283,14 @@ const RewardsScreen = () => {
   const openRewardsInfo = useCallback(() => setInfoModalOpen(true), []);
   const closeRewardsInfo = useCallback(() => setInfoModalOpen(false), []);
   const closeLockedTierModal = useCallback(() => setLockedTierModal(null), []);
+  const openTaskDetail = useCallback((task: TaskWithProgress) => {
+    setSelectedTask(task);
+    setTaskDetailOpen(true);
+  }, []);
+  const closeTaskDetail = useCallback(() => setTaskDetailOpen(false), []);
+
+  const selectedTaskDone = selectedTask ? isCustomerTaskFullyDone(selectedTask) : false;
+  const selectedTaskPercent = selectedTask ? (selectedTaskDone ? 100 : taskProgressPercent(selectedTask)) : 0;
 
   const onTierPress = (t: TaskLevel) => {
     const us = wallet?.unlockSilver ?? false;
@@ -403,6 +435,11 @@ const RewardsScreen = () => {
               <Text style={styles.tasksSectionTitle}>Offers & tasks</Text>
               <Text style={styles.tasksSectionSubtitle}>Complete tasks to unlock extra rewards</Text>
             </View>
+            {tasks.length > 4 ? (
+              <TouchableOpacity style={styles.tasksSectionViewAllBtn} onPress={() => setShowAllTasks(true)} activeOpacity={0.85}>
+                <Text style={styles.tasksSectionViewAllText}>View all</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
 
           <View style={styles.tasksSectionBody}>
@@ -420,98 +457,75 @@ const RewardsScreen = () => {
               </View>
             ) : (
               <View style={styles.taskListInner}>
-                {tasks.map((task) => {
+                {(showAllTasks ? tasks : tasks.slice(0, 4)).map((task) => {
                   const taskDone = isCustomerTaskFullyDone(task);
+                  const percent = taskDone ? 100 : taskProgressPercent(task);
                   return (
-                  <View
-                    key={String(task._id)}
-                    style={[styles.taskCardNested, taskDone && styles.taskCardNestedCompleted]}
-                    accessibilityState={taskDone ? { disabled: true } : undefined}
-                  >
-                    {task.image ? (
-                      <Image
-                        source={{ uri: task.image }}
-                        style={[styles.taskCardImage, taskDone && styles.taskCardImageDimmed]}
-                        resizeMode="cover"
-                      />
-                    ) : null}
-                    <View style={styles.taskCardBody}>
-                      <View style={styles.taskCardTitleRow}>
-                        <Text
-                          style={[styles.taskHeading, styles.taskHeadingInRow, taskDone && styles.taskHeadingMuted]}
-                          numberOfLines={2}
-                        >
+                    <TouchableOpacity
+                      key={String(task._id)}
+                      style={[styles.taskCompactCard, taskDone && styles.taskCompactCardDone]}
+                      onPress={() => openTaskDetail(task)}
+                      activeOpacity={0.9}
+                    >
+                      <View style={styles.taskCompactIconWrap}>
+                        {task.image ? (
+                          <Image source={{ uri: task.image }} style={styles.taskCompactIconImage} resizeMode="cover" />
+                        ) : (
+                          <Gift size={20} color="#166534" strokeWidth={2.2} />
+                        )}
+                      </View>
+                      <View style={styles.taskCompactContent}>
+                        <Text style={[styles.taskCompactHeading, taskDone && styles.taskCompactHeadingDone]} numberOfLines={2}>
                           {task.heading}
                         </Text>
-                        {taskDone ? (
-                          <View style={styles.taskCompletedPill} accessibilityRole="text" accessibilityLabel="Completed">
-                            <CheckCircle2 size={15} color="#166534" strokeWidth={2.4} />
-                            <Text style={styles.taskCompletedPillText}>Completed</Text>
-                          </View>
-                        ) : null}
-                      </View>
-                      {task.subHeading ? (
-                        <Text style={[styles.taskSubHeading, taskDone && styles.taskSubHeadingMuted]}>{task.subHeading}</Text>
-                      ) : null}
-                      <View style={[styles.taskRewardRow, taskDone && styles.taskRewardRowMuted]}>
-                        <View style={styles.taskRewardIconWrap}>
-                          <Sparkles size={15} color="#15803D" strokeWidth={2.4} />
+                        <View style={[styles.taskCompactRewardPill, taskDone && styles.taskCompactRewardPillDone]}>
+                          <Sparkles size={13} color="#15803D" strokeWidth={2.2} />
+                          <Text style={styles.taskCompactRewardText}>{normalizeTaskReward(task.reward)}</Text>
                         </View>
-                        <Text style={[styles.taskReward, taskDone && styles.taskRewardMuted]}>
-                          {normalizeTaskReward(task.reward)}
+                        <Text style={styles.taskCompactSub} numberOfLines={2}>
+                          {task.subHeading || task.description}
                         </Text>
                       </View>
-                      <View style={styles.taskExpiresRow}>
-                        <View style={styles.taskExpiresIconWrap}>
-                          <Clock size={13} color="#94A3B8" strokeWidth={2.2} />
-                        </View>
-                        <Text style={styles.taskExpires}>
-                          Expires {new Date(task.expiresAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}
-                        </Text>
-                      </View>
-                      {task.badge ? (
-                        <View style={styles.badgeRow}>
-                          <Text style={styles.badgePill}>{task.badge.toUpperCase()}</Text>
-                        </View>
-                      ) : null}
-                      {task.storeTypeTags && task.storeTypeTags.length > 0 ? (
-                        <View style={styles.tagsRow}>
-                          {task.storeTypeTags.map((tag) => (
-                            <Text key={tag} style={styles.tagChip}>
-                              {tag.replace(/_/g, ' ')}
-                            </Text>
-                          ))}
-                        </View>
-                      ) : null}
-                      <Text style={styles.taskDescription} numberOfLines={4}>
-                        {task.description}
-                      </Text>
-                      {task.progress && task.progress.progressTarget > 0 ? (
-                        <View style={styles.taskProgressBlock}>
-                          <View style={styles.taskProgressHead}>
-                            <Text style={[styles.taskProgressLabel, taskDone && styles.taskProgressLabelDone]}>Progress</Text>
-                            <Text style={[styles.taskProgressValue, taskDone && styles.taskProgressValueDone]}>
-                              {Math.min(task.progress.progressValue, task.progress.progressTarget)}/
-                              {task.progress.progressTarget}
-                            </Text>
-                          </View>
-                          <View style={[styles.taskProgressTrack, taskDone && styles.taskProgressTrackDone]}>
-                            <View
-                              style={[
-                                styles.taskProgressFill,
-                                taskDone && styles.taskProgressFillDone,
-                                {
-                                  width: `${taskDone ? 100 : Math.min(100, Math.max(0, task.progress.progressPercent || 0))}%`,
-                                },
-                              ]}
+                      <View style={styles.taskCompactProgressWrap}>
+                        <View style={styles.taskCompactProgressRing}>
+                          <Svg width={52} height={52} viewBox="0 0 52 52" style={styles.taskCompactProgressSvg}>
+                            <Circle cx="26" cy="26" r="20" stroke="#E2E8F0" strokeWidth="4" fill="none" />
+                            <Circle
+                              cx="26"
+                              cy="26"
+                              r="20"
+                              stroke="#166534"
+                              strokeWidth="4"
+                              fill="none"
+                              strokeLinecap="round"
+                              strokeDasharray={2 * Math.PI * 20}
+                              strokeDashoffset={2 * Math.PI * 20 * (1 - percent / 100)}
+                              transform="rotate(-90 26 26)"
                             />
-                          </View>
+                          </Svg>
+                          <Text style={styles.taskCompactProgressValue}>
+                            {task.progress && task.progress.progressTarget > 0
+                              ? taskProgressText(task)
+                              : taskDone
+                                ? 'Done'
+                                : '--'}
+                          </Text>
                         </View>
-                      ) : null}
-                    </View>
-                  </View>
-                );
+                      </View>
+                    </TouchableOpacity>
+                  );
                 })}
+                {tasks.length > 4 ? (
+                  <TouchableOpacity style={styles.taskShowAllBtn} onPress={() => setShowAllTasks((p) => !p)} activeOpacity={0.85}>
+                    <Text style={styles.taskShowAllText}>{showAllTasks ? 'Show less' : 'View all tasks'}</Text>
+                    <ChevronUp
+                      size={14}
+                      color="#166534"
+                      strokeWidth={2.2}
+                      style={!showAllTasks ? { transform: [{ rotate: '180deg' }] } : undefined}
+                    />
+                  </TouchableOpacity>
+                ) : null}
               </View>
             )}
           </View>
@@ -526,6 +540,107 @@ const RewardsScreen = () => {
           void refresh();
         }}
       />
+
+      <Modal
+        visible={taskDetailOpen && !!selectedTask}
+        transparent
+        animationType="slide"
+        onRequestClose={closeTaskDetail}
+      >
+        <Pressable style={styles.taskDetailBackdrop} onPress={closeTaskDetail}>
+          <Pressable style={styles.taskDetailSheet} onPress={() => {}}>
+            {selectedTask ? (
+              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.taskDetailScrollContent}>
+                <View style={styles.taskDetailHandle} />
+                {isCoffeeTask(selectedTask) ? (
+                  <View style={styles.taskDetailHeroImageCard}>
+                    {selectedTask.image ? (
+                      <Image source={{ uri: selectedTask.image }} style={styles.taskDetailHeroImage} resizeMode="cover" />
+                    ) : (
+                      <View style={styles.taskDetailCoffeeFallback}>
+                        <Gift size={34} color="#166534" strokeWidth={2.2} />
+                        <Text style={styles.taskDetailCoffeeFallbackText}>Coffee task</Text>
+                      </View>
+                    )}
+                  </View>
+                ) : (
+                  <View style={styles.taskDetailBarcodeRow}>
+                    <View style={styles.taskDetailOfferImageCard}>
+                      {selectedTask.image ? (
+                        <Image source={{ uri: selectedTask.image }} style={styles.taskDetailOfferImage} resizeMode="cover" />
+                      ) : (
+                        <View style={styles.taskDetailOfferImageFallback}>
+                          <Gift size={20} color="#166534" strokeWidth={2.2} />
+                        </View>
+                      )}
+                    </View>
+                    <View style={styles.taskDetailQrCard}>
+                      <QRCode
+                        value={`TASK-${String(selectedTask._id).slice(-10).toUpperCase()}`}
+                        size={52}
+                        color="#111827"
+                        backgroundColor="#FFFFFF"
+                      />
+                    </View>
+                  </View>
+                )}
+                <Text style={styles.taskDetailTitle}>{selectedTask.heading}</Text>
+                {!!selectedTask.subHeading && <Text style={styles.taskDetailSubtitle}>{selectedTask.subHeading}</Text>}
+                <Text style={styles.taskDetailHowTitle}>How it works:</Text>
+                <Text style={styles.taskDetailHowLine}>1. Scan your receipts.</Text>
+                <Text style={styles.taskDetailHowLine}>2. Reach the target to unlock reward.</Text>
+                <Text style={styles.taskDetailHowLine}>3. Reward is applied automatically when completed.</Text>
+
+                <View style={styles.taskDetailMetaRow}>
+                  <Clock size={14} color="#6B7280" strokeWidth={2.2} />
+                  <Text style={styles.taskDetailMetaText}>
+                    Expires {new Date(selectedTask.expiresAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}
+                  </Text>
+                </View>
+
+                {selectedTask.storeTypeTags && selectedTask.storeTypeTags.length > 0 ? (
+                  <View>
+                    <Text style={styles.taskDetailSectionLabel}>Eligible store</Text>
+                    <View style={styles.taskDetailTags}>
+                      {selectedTask.storeTypeTags.map((tag) => (
+                        <View key={tag} style={styles.taskDetailTagChip}>
+                          <Store size={11} color="#111827" strokeWidth={2.1} />
+                          <Text style={styles.taskDetailTagText}>{tag.replace(/_/g, ' ')}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                ) : null}
+
+                <View style={styles.taskDetailProgressRow}>
+                  <Text style={styles.taskDetailProgressLabel}>Progress</Text>
+                  <Text style={styles.taskDetailProgressValue}>
+                    {selectedTask.progress && selectedTask.progress.progressTarget > 0
+                      ? taskProgressText(selectedTask)
+                      : selectedTaskDone
+                        ? 'Done'
+                        : '--'}
+                  </Text>
+                </View>
+                <View style={styles.taskDetailProgressTrack}>
+                  <View style={[styles.taskDetailProgressFill, { width: `${selectedTaskPercent}%` }]} />
+                </View>
+
+                <TouchableOpacity
+                  style={styles.taskDetailCta}
+                  activeOpacity={0.88}
+                  onPress={() => {
+                    closeTaskDetail();
+                    setScanOpen(true);
+                  }}
+                >
+                  <Text style={styles.taskDetailCtaText}>Scan to Progress</Text>
+                </TouchableOpacity>
+              </ScrollView>
+            ) : null}
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       <Modal
         visible={infoModalOpen}

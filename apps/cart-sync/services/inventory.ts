@@ -44,6 +44,22 @@ export class Inventory {
     return await apiWithAuth.post(this.mountPath, properties) as IInventory;
   }
 
+  /** Add or update many lines in one HTTP request. See backend POST /inventories/bulk. */
+  async bulkAdd(body: {
+    storeId: string;
+    items: Array<{
+      productId: string;
+      quantity: number;
+      thresholdLow?: number;
+      mergeQuantity?: boolean;
+    }>;
+  }): Promise<{ inventory: IInventory; appliedCount: number; errors?: { productId: string; message: string }[] }> {
+    this.clearCache();
+    return (await apiWithAuth.post(`${this.mountPath}/bulk`, body, {
+      timeout: 120000,
+    })) as { inventory: IInventory; appliedCount: number; errors?: { productId: string; message: string }[] };
+  }
+
   async get(entityId: string): Promise<IInventory | undefined> {
     return await apiWithAuth.get(`${this.mountPath}/${entityId}`) as IInventory | undefined;
   }

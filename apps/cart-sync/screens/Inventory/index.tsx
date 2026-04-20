@@ -1437,7 +1437,7 @@ const InventoryManagement = () => {
     });
   }, []);
 
-  // Add products to inventory from category view - Optimistic Update
+  // Add products from category / auto-populate flow: bulk API + refresh, then success toast and close modals.
   const handleAddProductsToInventory = useCallback(async () => {
     if (!store?._id) {
       Alert.alert('Error', 'Store not found. Please ensure you have a store set up.');
@@ -1464,124 +1464,52 @@ const InventoryManagement = () => {
       return;
     }
 
-    // Save previous state for potential revert
-    const previousInventoryItems = [...inventoryItems];
+    const thresholdLow = 5;
+    const bulkItems = productsToAdd.map(({ productId, quantity }) => ({
+      productId,
+      quantity,
+      thresholdLow,
+    }));
 
     try {
       setIsLoading(true);
-
       console.log(`[Inventory] Adding ${productsToAdd.length} products to inventory...`);
 
-      // Get product data for optimistic update (from category products list we're adding from)
-      const productsToAddData = productsToAdd.map(({ productId, quantity }) => {
-        const product = categoryProducts.find(p => p._id === productId);
-        return { productId, quantity, product };
-      }).filter(item => item.product);
+      const result = await inventoryService.bulkAdd({
+        storeId: store._id,
+        items: bulkItems,
+      });
 
-      // Optimistically update inventory state immediately
-      const currentInventory = inventoryItems.length > 0 ? inventoryItems[0] : null;
-      const thresholdLow = 5;
-
-      if (currentInventory) {
-        // Update existing inventory
-        const updatedProducts = [...(currentInventory.products || [])];
-        
-        productsToAddData.forEach(({ productId, quantity, product }) => {
-          const existingProductIndex = updatedProducts.findIndex(
-            (p: any) => String(p.productId?._id || p.productId) === String(productId)
-          );
-
-          if (existingProductIndex !== -1) {
-            // Update existing product quantity
-            const newQuantity = (updatedProducts[existingProductIndex].quantity || 0) + quantity;
-            updatedProducts[existingProductIndex] = {
-              ...updatedProducts[existingProductIndex],
-              quantity: newQuantity,
-              status: newQuantity > thresholdLow ? InventoryStatus.IN_STOCK : InventoryStatus.LOW_STOCK,
-            };
-          } else {
-            // Add new product - preserve full product object for optimistic update
-            // This prevents "Unknown Product" from showing while data loads
-            updatedProducts.push({
-              productId: product as any, // Use full product object instead of just ID
-              quantity,
-              thresholdLow,
-              status: quantity > thresholdLow ? InventoryStatus.IN_STOCK : InventoryStatus.LOW_STOCK,
-            });
-          }
-        });
-
-        setInventoryItems([{
-          ...currentInventory,
-          products: updatedProducts,
-          lastUpdatedAt: new Date(),
-        }]);
-      } else {
-        // Create new inventory optimistically
-        const newInventory: IInventory = {
-          _id: `temp-${Date.now()}` as any,
-          storeId: store._id as any,
-          products: productsToAddData.map(({ productId, quantity, product }) => ({
-            productId: product as any, // Use full product object instead of just ID for optimistic update
-            quantity,
-            thresholdLow,
-            status: quantity > thresholdLow ? InventoryStatus.IN_STOCK : InventoryStatus.LOW_STOCK,
-          })),
-          lastUpdatedAt: new Date(),
-        };
-        setInventoryItems([newInventory]);
+      try {
+        await fetchInventory(false);
+      } catch (refreshErr) {
+        console.error('[Inventory] Error refreshing after add:', refreshErr);
       }
 
-      // Close modals immediately (optimistic UI)
       setProductStockInputs({});
       setSelectedProducts(new Set());
       setCategoryProductsVisible(false);
       setAutoPopulateVisible(false);
-      setIsLoading(false);
 
-      // Show success message immediately
-      feedback.success(`Added ${productsToAdd.length} product(s) to inventory successfully`);
-
-      // Call API in background (non-blocking)
-      Promise.all(
-        productsToAdd.map(({ productId, quantity }) => {
-          if (!productId || !store._id) {
-            throw new Error('Invalid product or store ID');
-          }
-          return inventoryService.add({
-            storeId: store._id,
-            productId: productId,
-            quantity: quantity,
-            thresholdLow: thresholdLow
-          });
-        })
-      ).then(async () => {
-        console.log('[Inventory] Products added to inventory successfully');
-        // Sync with server after success (silent refresh)
-        try {
-          await fetchInventory(false);
-        } catch (refreshErr) {
-          console.error('[Inventory] Error refreshing after add:', refreshErr);
-          // Don't show error to user - products were added successfully
-        }
-      }).catch((err: any) => {
-        console.error('[Inventory] Error adding products to inventory:', err);
-        // Revert optimistic update on error
-        setInventoryItems(previousInventoryItems);
-        const errorMessage = getUserFriendlyErrorMessage(err);
-        if (err?.response?.status !== 401 && err?.response?.status !== 403) {
-          feedback.error(errorMessage || 'Failed to add products to inventory');
-        }
-      });
+      if (result.errors?.length) {
+        feedback.error(
+          `Only ${result.appliedCount} of ${productsToAdd.length} products were added. Check your connection and try again for the rest.`
+        );
+      } else {
+        feedback.success(
+          `Added ${productsToAdd.length} product(s) to inventory successfully`
+        );
+      }
     } catch (err: any) {
       console.error('[Inventory] Error in handleAddProductsToInventory:', err);
-      // Revert optimistic update on error
-      setInventoryItems(previousInventoryItems);
-      setIsLoading(false);
       const errorMessage = getUserFriendlyErrorMessage(err);
-      feedback.error(errorMessage || 'Failed to add products to inventory');
+      if (err?.response?.status !== 401 && err?.response?.status !== 403) {
+        feedback.error(errorMessage || 'Failed to add products to inventory');
+      }
+    } finally {
+      setIsLoading(false);
     }
-  }, [store?._id, selectedProducts, productStockInputs, categoryProducts, inventoryItems, fetchInventory, feedback]);
+  }, [store?._id, selectedProducts, productStockInputs, fetchInventory, feedback]);
 
   // Convert inventory to products for UI. When user has typed search, use server-side search result; otherwise full inventory.
   const displayInventoryItems = useMemo(
@@ -1609,28 +1537,25 @@ const InventoryManagement = () => {
     if (idsToFetch.length === 0) return;
 
     let cancelled = false;
-    Promise.all(
-      idsToFetch.map((pid) =>
-        storeProductConfigService
-          .get(store._id, pid)
-          .then((doc) => ({ pid, doc }))
-          .catch(() => ({ pid, doc: null }))
-      )
-    ).then((results) => {
-      if (cancelled) return;
-      setStoreProductPriceByProductId((prev) => {
-        const next = { ...prev };
-        results.forEach(({ pid, doc }) => {
-          if (doc && doc.productPrice != null) {
-            next[pid] = doc.productPrice;
-          }
-          // If doc exists but productPrice is null, we intentionally keep it unset
-          // so UI shows no price (instead of "$0").
+    storeProductConfigService
+      .getBatch(store._id, idsToFetch)
+      .then((byPid) => {
+        if (cancelled) return;
+        setStoreProductPriceByProductId((prev) => {
+          const next = { ...prev };
+          idsToFetch.forEach((pid) => {
+            const doc = byPid[pid];
+            if (doc && doc.productPrice != null) {
+              next[pid] = doc.productPrice;
+            }
+          });
+          return next;
         });
-        return next;
+        idsToFetch.forEach((pid) => storeProductPriceFetchedRef.current.add(pid));
+      })
+      .catch(() => {
+        idsToFetch.forEach((pid) => storeProductPriceFetchedRef.current.add(pid));
       });
-      idsToFetch.forEach((pid) => storeProductPriceFetchedRef.current.add(pid));
-    });
 
     return () => {
       cancelled = true;
@@ -3781,10 +3706,10 @@ const InventoryManagement = () => {
               <TouchableOpacity 
                 style={[
                   styles.applyButton, 
-                  selectedProducts.size === 0 && { opacity: 0.6 }
+                  (selectedProducts.size === 0 || isLoading) && { opacity: 0.6 }
                 ]}
                 onPress={handleAddProductsToInventory}
-                disabled={selectedProducts.size === 0}
+                disabled={selectedProducts.size === 0 || isLoading}
               >
                 <PackagePlus color="#FFFFFF" size={20} />
                 <Text style={styles.applyButtonText}>Add to Inventory</Text>

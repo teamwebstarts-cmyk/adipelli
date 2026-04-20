@@ -522,24 +522,24 @@ const StationProfile: React.FC = () => {
             const combined = mapInvToItems(inv);
             const deduped = deduplicateItems(combined);
 
-            // Attach store-specific pricing/deal/description for each product card.
-            const withStoreConfig = await Promise.all(
-              deduped.map(async (item: any) => {
-                try {
-                  const cfg = await storeProductConfigService.get(String(stationId), String(item.id));
-                  if (!cfg) return item;
-                  return {
-                    ...item,
-                    price: cfg.productPrice ?? null,
-                    dealPrice: cfg.dealPrice ?? null,
-                    dealDescription: cfg.dealDescription ?? "",
-                    productDescription: cfg.productDescription ?? "",
-                  };
-                } catch {
-                  return item;
-                }
-              })
-            );
+            const ids = deduped.map((item: any) => String(item.id));
+            let byCfg: Record<string, any> = {};
+            try {
+              byCfg = await storeProductConfigService.getBatch(String(stationId), ids);
+            } catch {
+              byCfg = {};
+            }
+            const withStoreConfig = deduped.map((item: any) => {
+              const cfg = byCfg[String(item.id)];
+              if (!cfg) return item;
+              return {
+                ...item,
+                price: cfg.productPrice ?? null,
+                dealPrice: cfg.dealPrice ?? null,
+                dealDescription: cfg.dealDescription ?? "",
+                productDescription: cfg.productDescription ?? "",
+              };
+            });
 
             setItems(withStoreConfig);
           })

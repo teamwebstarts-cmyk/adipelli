@@ -420,18 +420,13 @@ const SelfCartSystem = () => {
     if (idsToFetch.length === 0) return;
 
     let cancelled = false;
-    Promise.all(
-      idsToFetch.map((pid) =>
-        storeProductConfigService
-          .get(store._id, pid)
-          .then((doc) => ({ pid, doc }))
-          .catch(() => ({ pid, doc: null }))
-      )
-    )
-      .then((results) => {
+    storeProductConfigService
+      .getBatch(store._id, idsToFetch)
+      .then((byPid) => {
         if (cancelled) return;
         const priceById: Record<string, number> = {};
-        results.forEach(({ pid, doc }) => {
+        idsToFetch.forEach((pid) => {
+          const doc = byPid[pid];
           if (doc && doc.productPrice != null) priceById[pid] = doc.productPrice;
         });
 
@@ -476,18 +471,13 @@ const SelfCartSystem = () => {
     if (idsToFetch.length === 0) return;
 
     let cancelled = false;
-    Promise.all(
-      idsToFetch.map((pid) =>
-        storeProductConfigService
-          .get(store._id, pid)
-          .then((doc) => ({ pid, doc }))
-          .catch(() => ({ pid, doc: null }))
-      )
-    )
-      .then((results) => {
+    storeProductConfigService
+      .getBatch(store._id, idsToFetch)
+      .then((byPid) => {
         if (cancelled) return;
         const priceById: Record<string, number> = {};
-        results.forEach(({ pid, doc }) => {
+        idsToFetch.forEach((pid) => {
+          const doc = byPid[pid];
           if (doc && doc.productPrice != null) priceById[pid] = doc.productPrice;
         });
 
@@ -2005,7 +1995,7 @@ const SelfCartSystem = () => {
         }
       }
 
-      // Add taken items to store inventory (all in parallel)
+      // Add taken items to store inventory in one bulk request
       let inventoryUpdateFailed = false;
       try {
         const inventory = await inventoryService.getByStore(store._id);
@@ -2014,7 +2004,12 @@ const SelfCartSystem = () => {
             ? (p.productId as { _id: string })._id
             : (p.productId as string);
 
-        const inventoryPromises: Promise<unknown>[] = [];
+        const bulkItems: {
+          productId: string;
+          quantity: number;
+          thresholdLow: number;
+          mergeQuantity: boolean;
+        }[] = [];
         for (const item of takenItems) {
           if (!item.productId || item.takenQuantity == null || item.takenQuantity <= 0) continue;
           const productId = String(item.productId);
@@ -2022,22 +2017,15 @@ const SelfCartSystem = () => {
           const existingProduct = inventory?.products?.find(
             p => getProductIdFromInv(p) === productId
           );
-          if (inventory?._id && existingProduct) {
-            inventoryPromises.push(inventoryService.updateQuantity(inventory._id, productId, qty, 'add'));
-          } else {
-            inventoryPromises.push(inventoryService.add({
-              storeId: store._id,
-              productId,
-              quantity: qty,
-              thresholdLow: 5,
-            }));
-          }
+          bulkItems.push({
+            productId,
+            quantity: qty,
+            thresholdLow: 5,
+            mergeQuantity: !!(inventory?._id && existingProduct),
+          });
         }
-        if (inventoryPromises.length > 0) {
-          const results = await Promise.allSettled(inventoryPromises);
-          if (results.some(r => r.status === 'rejected')) {
-            inventoryUpdateFailed = true;
-          }
+        if (bulkItems.length > 0) {
+          await inventoryService.bulkAdd({ storeId: store._id, items: bulkItems });
         }
       } catch (invErr: any) {
         console.error('[Cart] Error adding taken items to inventory:', invErr);

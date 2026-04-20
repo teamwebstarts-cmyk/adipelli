@@ -1,10 +1,16 @@
 import express, { Request } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
-import { IInventory, IInventoryProduct, InventoryStatus } from "@adipeli/shared-types/src/inventory";
+import { InventoryStatus } from "@adipeli/shared-types/src/inventory";
 import { UserRole } from "@adipeli/shared-types/src/user";
 import { Types } from "mongoose";
-import { sendLowStockAlert, sendOutOfStockAlert, removeStockAlertsForProduct, getStoreNotificationRecipients } from "./helper/pushNotification";
+import {
+  sendLowStockAlert,
+  sendOutOfStockAlert,
+  removeStockAlertsForProduct,
+  getStoreNotificationRecipients,
+  sendNotificationToUser,
+} from "./helper/pushNotification";
 import { bucket, bucketName } from "../../config/storage";
 
 const router = express.Router();
@@ -130,6 +136,47 @@ const sendStockAlertIfNeeded = async (
   } catch (error) {
     console.error('[Inventory] Error sending stock alert:', error);
     // Don't throw - notification failure shouldn't block inventory update
+  }
+};
+
+/** One notification per recipient instead of N× per-SKU alerts (used after multi-line bulk save). */
+const sendBulkInventoryStockDigest = async (
+  req: Request,
+  storeId: any,
+  counts: { low: number; oos: number; totalLines: number }
+) => {
+  const Store = (req as any).models.store;
+  const User = (req as any).models.user;
+  const Notification = (req as any).models.notification;
+  try {
+    const store = await Store.findById(storeId).lean();
+    if (!store) return;
+    const recipients = await getStoreNotificationRecipients(Store, User, store || {});
+    if (recipients.length === 0) return;
+
+    const parts: string[] = [];
+    if (counts.oos > 0) parts.push(`${counts.oos} out of stock`);
+    if (counts.low > 0) parts.push(`${counts.low} low stock`);
+    const body = `Inventory bulk update (${counts.totalLines} products). ${parts.join(
+      ", "
+    )}. Open the app for details.`;
+
+    await Promise.all(
+      recipients.map(({ userId, pushToken }) =>
+        sendNotificationToUser(Notification, userId, pushToken, {
+          title: "Inventory stock summary",
+          body,
+          data: {
+            type: "bulk_stock_digest",
+            outOfStock: String(counts.oos),
+            lowStock: String(counts.low),
+            totalLines: String(counts.totalLines),
+          },
+        })
+      )
+    );
+  } catch (error) {
+    console.error("[Inventory] Error sending bulk stock digest:", error);
   }
 };
 
@@ -339,6 +386,248 @@ const add = async (req: Request) => {
     }
     throw new Exception(`Inventory operation failed: ${err.message}`, Exception.Type.InternalError);
   }
+};
+
+type BulkAddItem = {
+  productId: string;
+  quantity: number;
+  thresholdLow?: number;
+  /** If true and the product is already in this store inventory, add `quantity` to the existing stock (same as PUT .../quantity with operation "add"). Otherwise the line quantity is set to `quantity` (same as POST /). */
+  mergeQuantity?: boolean;
+};
+
+/** Add or update many products in one request (single DB round-trip for the inventory document). */
+const bulkAdd = async (req: Request) => {
+  const { storeId, items } = req.body as { storeId?: string; items?: BulkAddItem[] };
+  const Inventory = (req as any).models.inventory;
+  const Product = (req as any).models.product;
+
+  if (!storeId) {
+    throw new Exception("Store ID is required", Exception.Type.InvalidParam);
+  }
+  if (!Array.isArray(items) || items.length === 0) {
+    throw new Exception("items must be a non-empty array", Exception.Type.InvalidParam);
+  }
+
+  const errors: { productId: string; message: string }[] = [];
+
+  const uniqueRawIds = [...new Set(items.map((i) => String(i.productId ?? "").trim()).filter(Boolean))];
+  const orConditions: any[] = [];
+  for (const rid of uniqueRawIds) {
+    if (Types.ObjectId.isValid(rid)) {
+      orConditions.push({ _id: new Types.ObjectId(rid) });
+      orConditions.push({ productId: rid });
+    } else {
+      orConditions.push({ productId: rid });
+    }
+  }
+
+  const productDocs =
+    orConditions.length > 0
+      ? await Product.find({ $or: orConditions }).lean().exec()
+      : [];
+
+  const resolveRawToProduct = (rawId: string): any | null => {
+    const rid = String(rawId).trim();
+    if (!rid) return null;
+    for (const p of productDocs) {
+      if (String(p._id) === rid || String(p.productId) === rid) {
+        return p;
+      }
+    }
+    return null;
+  };
+
+  type Agg = { product: any; quantity: number; thresholdLow: number; mergeQuantity: boolean };
+  const aggregated = new Map<string, Agg>();
+
+  for (const row of items) {
+    const rawPid = row.productId;
+    if (rawPid === undefined || rawPid === null || String(rawPid).trim() === "") {
+      errors.push({ productId: String(rawPid), message: "Product ID is required" });
+      continue;
+    }
+    if (row.quantity === undefined || row.quantity < 0 || !Number.isFinite(Number(row.quantity))) {
+      errors.push({ productId: String(rawPid), message: "Valid quantity is required" });
+      continue;
+    }
+    const product = resolveRawToProduct(String(rawPid));
+    if (!product) {
+      errors.push({ productId: String(rawPid), message: "Product not found" });
+      continue;
+    }
+    const key = String(product._id);
+    const thresholdValue = row.thresholdLow !== undefined ? row.thresholdLow : 0;
+    const merge = Boolean(row.mergeQuantity);
+    const prev = aggregated.get(key);
+    if (!prev) {
+      aggregated.set(key, {
+        product,
+        quantity: Number(row.quantity),
+        thresholdLow: thresholdValue,
+        mergeQuantity: merge,
+      });
+    } else {
+      const nextQty = merge ? prev.quantity + Number(row.quantity) : Number(row.quantity);
+      aggregated.set(key, {
+        product,
+        quantity: nextQty,
+        thresholdLow: thresholdValue,
+        mergeQuantity: merge || prev.mergeQuantity,
+      });
+    }
+  }
+
+  if (aggregated.size === 0) {
+    throw new Exception(
+      errors.length ? `No valid products to add: ${errors[0].message}` : "No valid products to add",
+      Exception.Type.InvalidParam
+    );
+  }
+
+  let inventory = await Inventory.findOne({ storeId });
+  if (!inventory) {
+    try {
+      inventory = new Inventory({
+        storeId,
+        products: [],
+        lastUpdatedAt: new Date(),
+      });
+      await inventory.save();
+    } catch (createErr: any) {
+      if (createErr.code === 11000) {
+        inventory = await Inventory.findOne({ storeId });
+        if (!inventory) {
+          throw new Exception("Failed to create or find inventory for this store", Exception.Type.InternalError);
+        }
+      } else {
+        throw createErr;
+      }
+    }
+  }
+
+  const previousStatusByProductKey = new Map<string, InventoryStatus | undefined>();
+  for (const [, agg] of aggregated) {
+    const idx = inventory.products.findIndex((p: any) => {
+      try {
+        return (
+          String(p.productId) === String(agg.product._id) ||
+          String(p.productId) === String(agg.product.productId)
+        );
+      } catch {
+        return false;
+      }
+    });
+    previousStatusByProductKey.set(
+      String(agg.product._id),
+      idx !== -1 ? inventory.products[idx].status : undefined
+    );
+  }
+
+  for (const [, agg] of aggregated) {
+    const { product, quantity: incomingQty, thresholdLow, mergeQuantity } = agg;
+    const thresholdValue = thresholdLow !== undefined ? thresholdLow : 0;
+
+    const productIndex = inventory.products.findIndex((p: any) => {
+      try {
+        return (
+          String(p.productId) === String(product._id) ||
+          String(p.productId) === String(product.productId)
+        );
+      } catch {
+        return false;
+      }
+    });
+
+    let nextQuantity = incomingQty;
+    if (productIndex !== -1 && mergeQuantity) {
+      const current = Number(inventory.products[productIndex].quantity) || 0;
+      nextQuantity = current + incomingQty;
+    }
+
+    const status = calculateStatus(nextQuantity, thresholdValue);
+
+    if (productIndex !== -1) {
+      inventory.products[productIndex].quantity = nextQuantity;
+      inventory.products[productIndex].thresholdLow = thresholdValue;
+      inventory.products[productIndex].status = status;
+    } else {
+      inventory.products.push({
+        productId: product._id,
+        quantity: nextQuantity,
+        thresholdLow: thresholdValue,
+        status,
+      });
+    }
+  }
+
+  inventory.lastUpdatedAt = new Date();
+  const savedInventory = await inventory.save();
+
+  const multiLine = aggregated.size > 1;
+
+  await Promise.all(
+    [...aggregated.values()].map(async (agg) => {
+      const productEntry = savedInventory.products.find(
+        (p: any) =>
+          String(p.productId) === String(agg.product._id) || String(p.productId) === String(agg.product.productId)
+      );
+      if (!productEntry) return;
+      await recordInventoryHistory(
+        req,
+        savedInventory.storeId,
+        savedInventory._id,
+        productEntry.productId,
+        productEntry.quantity,
+        productEntry.thresholdLow,
+        productEntry.status
+      );
+      if (!multiLine) {
+        const previousStatus = previousStatusByProductKey.get(String(agg.product._id));
+        await sendStockAlertIfNeeded(
+          previousStatus,
+          productEntry.status,
+          storeId,
+          agg.product.name || "Unknown Product",
+          productEntry.quantity,
+          productEntry.thresholdLow,
+          req
+        );
+      }
+    })
+  );
+
+  if (multiLine) {
+    let low = 0;
+    let oos = 0;
+    for (const agg of aggregated.values()) {
+      const productEntry = savedInventory.products.find(
+        (p: any) =>
+          String(p.productId) === String(agg.product._id) || String(p.productId) === String(agg.product.productId)
+      );
+      if (!productEntry) continue;
+      const prev = previousStatusByProductKey.get(String(agg.product._id));
+      if (prev === productEntry.status) continue;
+      if (productEntry.status === InventoryStatus.OUT_OF_STOCK) oos += 1;
+      else if (productEntry.status === InventoryStatus.LOW_STOCK) low += 1;
+    }
+    if (low + oos > 0) {
+      await sendBulkInventoryStockDigest(req, storeId, {
+        low,
+        oos,
+        totalLines: aggregated.size,
+      });
+    }
+  }
+
+  await savedInventory.populate(
+    "products.productId",
+    "name productId price category brand description barcode variants images tag"
+  );
+  await savedInventory.populate("storeId", "name ownerId verified location metadata rating");
+
+  const signed = await signInventoryProductImages(savedInventory);
+  return { inventory: signed, appliedCount: aggregated.size, errors: errors.length ? errors : undefined };
 };
 
 // Find inventory by storeId or productId
@@ -1031,6 +1320,7 @@ const getProductHistory = async (req: Request) => {
 };
 
 router.post("/", json(add));
+router.post("/bulk", json(bulkAdd));
 router.get("/", json(find));
 router.get("/store/:storeId/margin-summary", json(getMarginSummary));
 router.get("/store/:storeId", json(getByStore));

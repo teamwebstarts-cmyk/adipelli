@@ -10,4 +10,16 @@ export class StoreProductConfigService {
     });
     return (data as IStoreProductConfig | null) ?? null;
   }
+
+  async getBatch(
+    storeId: string,
+    productIds: string[]
+  ): Promise<Record<string, IStoreProductConfig | null>> {
+    if (!productIds.length) return {};
+    const res = (await apiWithAuth.post(`${this.mountPath}/batch`, {
+      storeId,
+      productIds,
+    })) as { byProductId?: Record<string, IStoreProductConfig | null> };
+    return res?.byProductId ?? {};
+  }
 }

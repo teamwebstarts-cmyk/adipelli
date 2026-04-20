@@ -68,6 +68,95 @@ const getOne = async (req: Request) => {
   return doc ?? null;
 };
 
+/** POST body: { storeId, productIds: string[] } — returns configs for all requested ids in one query (avoids N+1 HTTP). */
+const getBatch = async (req: Request) => {
+  const user = (req as any).user;
+  if (!user?._id) throw new Exception("Unauthorized", Exception.Type.AuthFailed);
+
+  const storeId = req.body?.storeId as string;
+  const productIds = req.body?.productIds as unknown;
+  if (!storeId || !Array.isArray(productIds)) {
+    throw new Exception("storeId and productIds (array) are required", Exception.Type.InvalidParam);
+  }
+
+  const rawList = [...new Set(productIds.map((p) => String(p ?? "").trim()).filter(Boolean))];
+  if (rawList.length === 0) {
+    return { byProductId: {} as Record<string, any> };
+  }
+  if (rawList.length > 15000) {
+    throw new Exception("Too many productIds in one request (max 15000)", Exception.Type.InvalidParam);
+  }
+
+  const Store = (req as any).models.store;
+  const Product = (req as any).models.product;
+  const StoreProductConfig = (req as any).models.storeProductConfig;
+
+  const store = await Store.findById(storeId).lean();
+  if (!store) throw new Exception("Store not found", Exception.Type.NotFound);
+
+  const orConditions: any[] = [];
+  for (const rid of rawList) {
+    if (Types.ObjectId.isValid(rid)) {
+      orConditions.push({ _id: new Types.ObjectId(rid) });
+      orConditions.push({ productId: rid });
+    } else {
+      orConditions.push({ productId: rid });
+    }
+  }
+
+  const productDocs =
+    orConditions.length > 0 ? await Product.find({ $or: orConditions }).lean().exec() : [];
+
+  const resolveRaw = (rawId: string): any | null => {
+    const rid = String(rawId).trim();
+    for (const p of productDocs) {
+      if (String(p._id) === rid || String(p.productId) === rid) {
+        return p;
+      }
+    }
+    return null;
+  };
+
+  const canonicalIds: Types.ObjectId[] = [];
+  const canonicalSet = new Set<string>();
+  for (const rid of rawList) {
+    const p = resolveRaw(rid);
+    if (p) {
+      const idStr = String(p._id);
+      if (!canonicalSet.has(idStr)) {
+        canonicalSet.add(idStr);
+        canonicalIds.push(p._id as Types.ObjectId);
+      }
+    }
+  }
+
+  const storeOid = new Types.ObjectId(storeId);
+  const docs =
+    canonicalIds.length > 0
+      ? await StoreProductConfig.find({ storeId: storeOid, productId: { $in: canonicalIds } })
+          .lean()
+          .exec()
+      : [];
+
+  const cfgByCanonical = new Map<string, any>();
+  for (const d of docs as any[]) {
+    cfgByCanonical.set(String(d.productId), d);
+  }
+
+  const byProductId: Record<string, any> = {};
+  for (const rid of rawList) {
+    const p = resolveRaw(rid);
+    if (!p) {
+      byProductId[rid] = null;
+      continue;
+    }
+    const cfg = cfgByCanonical.get(String(p._id)) ?? null;
+    byProductId[rid] = cfg;
+  }
+
+  return { byProductId };
+};
+
 /** PUT body: storeId, productId, productPrice?, costPrice?, dealPrice?, dealDescription?, productDescription? */
 const upsert = async (req: Request) => {
   const user = (req as any).user;
@@ -130,6 +219,7 @@ const upsert = async (req: Request) => {
   return doc;
 };
 
+router.post("/batch", json(getBatch));
 router.get("/", json(getOne));
 router.put("/", json(upsert));
 

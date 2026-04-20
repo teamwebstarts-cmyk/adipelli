@@ -11,6 +11,19 @@ export class StoreProductConfigService {
     return (data as IStoreProductConfig | null) ?? null;
   }
 
+  /** Fetch many store-specific configs in one request (POST avoids URL length limits). */
+  async getBatch(
+    storeId: string,
+    productIds: string[]
+  ): Promise<Record<string, IStoreProductConfig | null>> {
+    if (!productIds.length) return {};
+    const res = (await apiWithAuth.post(`${this.mountPath}/batch`, {
+      storeId,
+      productIds,
+    })) as { byProductId?: Record<string, IStoreProductConfig | null> };
+    return res?.byProductId ?? {};
+  }
+
   async upsert(body: {
     storeId: string;
     productId: string;

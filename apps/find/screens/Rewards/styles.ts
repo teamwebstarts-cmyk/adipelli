@@ -1790,6 +1790,7 @@ export const styles = StyleSheet.create({
     flexDirection: 'column',
     flexShrink: 1,
     overflow: 'hidden',
+    zIndex: 1,
     shadowColor: '#064E3B',
     shadowOffset: { width: 0, height: -6 },
     shadowOpacity: 0.14,

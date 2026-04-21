@@ -70,6 +70,16 @@ import { formatDuration } from "../../utils/formatters";
 import { resolveImageUrl, calculateStockStatus } from "../../services/utils";
 import { filterProductsForUser } from "../../services/ageRestriction";
 
+/** Cheap category chip right after All + Limited Deal row (case / underscore insensitive). */
+function orderStoreProductCategoriesAfterDeals(categories: string[]): string[] {
+  const list = [...categories];
+  const norm = (c: string) => String(c).trim().toLowerCase().replace(/_/g, " ");
+  const i = list.findIndex((c) => norm(c) === "cheap");
+  if (i <= 0) return list;
+  const [cheap] = list.splice(i, 1);
+  return [cheap, ...list];
+}
+
 const AnimatedIonicons = Animated.createAnimatedComponent(Ionicons);
 
 const writeReviewOverlayWrapper = StyleSheet.create({
@@ -810,15 +820,13 @@ const StationProfile: React.FC = () => {
     [displayedItems, showDealsOnly]
   );
 
-  const dynamicCategories = [
-    { id: "all", name: "All" },
-    ...Array.from(new Set(baseItems.map((i) => i.category || "other"))).map(
-      (cat) => ({
-        id: cat,
-        name: String(cat).charAt(0).toUpperCase() + String(cat).slice(1),
-      })
-    ),
-  ];
+  const orderedProductCategories = useMemo(
+    () =>
+      orderStoreProductCategoriesAfterDeals(
+        Array.from(new Set(baseItems.map((i) => i.category || "other")))
+      ),
+    [baseItems]
+  );
 
   const filteredItems = baseItems.filter((item) => {
     const matchesSearch = String(item.name ?? "").toLowerCase().includes(searchQuery.toLowerCase());
@@ -1509,23 +1517,32 @@ const StationProfile: React.FC = () => {
             contentContainerStyle={styles.tabScroll}
           >
             <TouchableOpacity
+              style={[styles.tabItem, selectedCategory === "all" && styles.tabItemSelected]}
+              onPress={() => setSelectedCategory("all")}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.tabText, selectedCategory === "all" && styles.tabTextSelected]}>
+                All
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
               style={[styles.tabItem, showDealsOnly && styles.tabItemSelected]}
               onPress={() => setShowDealsOnly((prev) => !prev)}
               activeOpacity={0.7}
             >
               <Text style={[styles.tabText, showDealsOnly && styles.tabTextSelected]}>
-                Live Deals
+                Limited Deal
               </Text>
             </TouchableOpacity>
-            {dynamicCategories?.map((cat, index) => (
+            {orderedProductCategories.map((cat) => (
               <TouchableOpacity
-                key={index}
-                style={[styles.tabItem, selectedCategory === cat.id && styles.tabItemSelected]}
-                onPress={() => setSelectedCategory(cat.id)}
+                key={cat}
+                style={[styles.tabItem, selectedCategory === cat && styles.tabItemSelected]}
+                onPress={() => setSelectedCategory(cat)}
                 activeOpacity={0.7}
               >
-                <Text style={[styles.tabText, selectedCategory === cat.id && styles.tabTextSelected]}>
-                  {cat.name}
+                <Text style={[styles.tabText, selectedCategory === cat && styles.tabTextSelected]}>
+                  {String(cat).charAt(0).toUpperCase() + String(cat).slice(1)}
                 </Text>
               </TouchableOpacity>
             ))}
@@ -1584,7 +1601,7 @@ const StationProfile: React.FC = () => {
         <View style={styles.prodImageContainer}>
           {item.dealPrice != null && Number(item.dealPrice) > 0 ? (
             <View style={styles.liveDealBadge}>
-              <Text style={styles.liveDealBadgeText}>Live Deal</Text>
+              <Text style={styles.liveDealBadgeText}>Limited Deal</Text>
             </View>
           ) : null}
           {isValidImageUrl ? (
@@ -1669,7 +1686,7 @@ const StationProfile: React.FC = () => {
           <View style={styles.prodListImageContainer}>
             {item.dealPrice != null && Number(item.dealPrice) > 0 ? (
               <View style={styles.liveDealBadge}>
-                <Text style={styles.liveDealBadgeText}>Live Deal</Text>
+                <Text style={styles.liveDealBadgeText}>Limited Deal</Text>
               </View>
             ) : null}
             {isValidImageUrl ? (

@@ -11,6 +11,7 @@ import {
   Pressable,
   Platform,
   Dimensions,
+  StyleSheet,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -520,7 +521,13 @@ const RewardsScreen = () => {
         animationType="slide"
         onRequestClose={closeTaskDetail}
       >
-        <Pressable style={styles.taskDetailBackdrop} onPress={closeTaskDetail}>
+        <View style={styles.taskDetailBackdrop}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={closeTaskDetail}
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss offer details"
+          />
           <View
             style={[
               styles.taskDetailSheet,
@@ -731,7 +738,7 @@ const RewardsScreen = () => {
               </ScrollView>
             ) : null}
           </View>
-        </Pressable>
+        </View>
       </Modal>
     </View>
   );

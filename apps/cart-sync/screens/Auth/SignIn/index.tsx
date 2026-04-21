@@ -27,6 +27,7 @@ import {
   PRIMARY_CTA_GRADIENT,
   PRIMARY_CTA_LOCATIONS,
 } from "../authTheme";
+import { colors } from "../../../theme/colors";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
 import { authService, session, userService, pushNotificationService } from "../../../services";
@@ -665,7 +666,7 @@ const SignIn = () => {
                   <Ionicons
                     name="mail-outline"
                     size={20}
-                    color={emailFocused ? "#00A859" : "#9CA3AF"}
+                    color={emailFocused ? colors.primary : "#9CA3AF"}
                   />
                 </View>
                 <TextInput
@@ -691,7 +692,7 @@ const SignIn = () => {
                   <Ionicons
                     name="lock-closed-outline"
                     size={20}
-                    color={passwordFocused ? "#00A859" : "#9CA3AF"}
+                    color={passwordFocused ? colors.primary : "#9CA3AF"}
                   />
                 </View>
                 <TextInput
@@ -810,8 +811,8 @@ const SignIn = () => {
       >
         <View style={successStyles.overlay}>
           <LinearGradient
-            colors={["#00A859", "#22C55E", "#A3E635"]}
-            locations={[0, 0.5, 1]}
+            colors={[...PRIMARY_CTA_GRADIENT]}
+            locations={[...PRIMARY_CTA_LOCATIONS]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={successStyles.gradientBackground}
@@ -835,7 +836,7 @@ const SignIn = () => {
                   },
                 ]}
               >
-                <View style={[successStyles.checkmarkCircle, { backgroundColor: '#10B981' }]}>
+                <View style={[successStyles.checkmarkCircle, { backgroundColor: colors.primary }]}>
                 
                   <View style={successStyles.checkmarkInner}>
                     <Ionicons name="checkmark" size={64} color="#FFFFFF" />
@@ -875,7 +876,7 @@ const successStyles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#00A859',
+    backgroundColor: colors.primary,
   },
   gradientBackground: {
     width: '100%',
@@ -897,7 +898,7 @@ const successStyles = StyleSheet.create({
     borderRadius: 70,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#10B981',
+    shadowColor: colors.primary,
     shadowOffset: { width: 0, height: 12 },
     shadowOpacity: 0.4,
     shadowRadius: 20,

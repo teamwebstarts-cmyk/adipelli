@@ -1,4 +1,5 @@
 import { StyleSheet } from "react-native";
+import { colors } from "../../theme/colors";
 
 export const styles = StyleSheet.create({
   flex1: {
@@ -30,7 +31,7 @@ export const styles = StyleSheet.create({
   },
   decorCircle: {
     position: "absolute",
-    backgroundColor: "#22C55E",
+    backgroundColor: colors.primary,
   },
   headerContent: {
     alignItems: "center",
@@ -158,7 +159,7 @@ export const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   inputFocused: {
-    borderColor: "#00A859",
+    borderColor: colors.primary,
     backgroundColor: "#FFFFFF",
     borderWidth: 1.5,
   },
@@ -190,7 +191,7 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   forgotText: {
-    color: "#16A34A",
+    color: colors.primary,
     fontSize: 14,
     fontWeight: "700",
     letterSpacing: 0.15,
@@ -199,7 +200,7 @@ export const styles = StyleSheet.create({
     marginBottom: 18,
     borderRadius: 16,
     overflow: "hidden",
-    shadowColor: "#00A859",
+    shadowColor: colors.primary,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.35,
     shadowRadius: 16,
@@ -283,7 +284,7 @@ export const styles = StyleSheet.create({
     fontWeight: "500",
   },
   linkText: {
-    color: "#16A34A",
+    color: colors.primary,
     fontSize: 15,
     fontWeight: "700",
     letterSpacing: 0.15,
@@ -352,9 +353,9 @@ export const styles = StyleSheet.create({
     overflow: "hidden",
   },
   otpInputContainerFilled: {
-    borderColor: "#00A859",
+    borderColor: colors.primary,
     backgroundColor: "#FFFFFF",
-    shadowColor: "#00A859",
+    shadowColor: colors.primary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,
     shadowRadius: 8,
@@ -371,7 +372,7 @@ export const styles = StyleSheet.create({
     letterSpacing: 1.5,
   },
   otpInputFilled: {
-    borderColor: "#00A859",
+    borderColor: colors.primary,
     backgroundColor: "#FFFFFF",
   },
   otpCheckmark: {
@@ -384,7 +385,7 @@ export const styles = StyleSheet.create({
   },
   verifyButton: {
     marginBottom: 16,
-    shadowColor: "#00A859",
+    shadowColor: colors.primary,
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.35,
     shadowRadius: 12,
@@ -431,10 +432,10 @@ export const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     borderRadius: 12,
     borderWidth: 1.5,
-    borderColor: "#00A859",
+    borderColor: colors.primary,
   },
   resendLinkText: {
-    color: "#00A859",
+    color: colors.primary,
     fontSize: 14,
     fontWeight: "700",
   },
@@ -482,7 +483,7 @@ export const styles = StyleSheet.create({
     backgroundColor: "#cbd5e1",
   },
   navDotActive: {
-    backgroundColor: "#00A859",
+    backgroundColor: colors.primary,
     width: 24,
     height: 8,
     borderRadius: 4,
@@ -506,8 +507,8 @@ export const styles = StyleSheet.create({
     borderColor: "#E2E8F0",
   },
   contactTypeTabActive: {
-    backgroundColor: "#00A859",
-    borderColor: "#00A859",
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   contactTypeText: {
     fontSize: 15,
@@ -545,9 +546,9 @@ export const styles = StyleSheet.create({
     color: "#0f172a",
   },
   forgotOtpInputFilled: {
-    borderColor: "#00A859",
+    borderColor: colors.primary,
     backgroundColor: "#FFFFFF",
-    shadowColor: "#00A859",
+    shadowColor: colors.primary,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 6,
@@ -601,7 +602,7 @@ export const styles = StyleSheet.create({
   },
   modalEmail: {
     fontSize: 16,
-    color: "#00A859",
+    color: colors.primary,
     fontWeight: "600",
     textAlign: "center",
     marginBottom: 24,

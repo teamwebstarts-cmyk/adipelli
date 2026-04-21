@@ -1,5 +1,6 @@
 import React from "react";
 import { View, StyleSheet, Dimensions } from "react-native";
+import { colors } from "../../theme/colors";
 import { styles } from "./styles";
 
 const { width: screenWidth } = Dimensions.get("window");
@@ -14,17 +15,17 @@ export const MINT_GRADIENT = [
 
 export const MINT_GRADIENT_LOCATIONS = [0, 0.35, 0.72, 1] as const;
 
-/** Primary CTA (Sign in, Submit, etc.) */
+/** Primary CTA (Sign in, Submit, etc.) — matches app theme (LoadingScreen, BottomBar) */
 export const PRIMARY_CTA_GRADIENT = [
-  "#00A859",
-  "#84CC16",
-  "#A3E635",
+  colors.primaryLight,
+  colors.primary,
+  colors.primaryDark,
 ] as const;
 
-export const PRIMARY_CTA_LOCATIONS = [0, 0.55, 1] as const;
+export const PRIMARY_CTA_LOCATIONS = [0, 0.5, 1] as const;
 
-export const AUTH_FOCUS = "#00A859";
-export const AUTH_LINK = "#16A34A";
+export const AUTH_FOCUS = colors.primary;
+export const AUTH_LINK = colors.primary;
 export const AUTH_ICON_MUTED = "#9CA3AF";
 
 /** Bokeh circles — shared across auth */

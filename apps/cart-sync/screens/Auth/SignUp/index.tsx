@@ -797,9 +797,10 @@ const SignUp = () => {
                     disabled={isLoading}
                   >
                     <LinearGradient
-                      colors={["#10B981", "#059669", "#047857"]}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 0 }}
+                      colors={[...PRIMARY_CTA_GRADIENT]}
+                      locations={[...PRIMARY_CTA_LOCATIONS]}
+                      start={{ x: 0, y: 0.5 }}
+                      end={{ x: 1, y: 0.5 }}
                       style={styles.gradientButton}
                     >
                       {isLoading ? (

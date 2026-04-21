@@ -5,21 +5,29 @@ import {
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  ScrollView,
-  KeyboardAvoidingView,
   Platform,
   StatusBar,
-  Dimensions,
   Image,
   ActivityIndicator,
   BackHandler,
   Animated,
   Modal,
+  useWindowDimensions,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation } from "@react-navigation/native";
-import { styles } from "../styles"
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { styles } from "../styles";
+import { AuthKeyboardAwareScrollView } from "../AuthKeyboardAwareScrollView";
+import {
+  AuthStaticDecoration,
+  MINT_GRADIENT,
+  MINT_GRADIENT_LOCATIONS,
+  PRIMARY_CTA_GRADIENT,
+  PRIMARY_CTA_LOCATIONS,
+} from "../authTheme";
+import { colors } from "../../../theme/colors";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
 import { authService, session, userService, pushNotificationService } from "../../../services";
@@ -35,41 +43,6 @@ import CustomAlert from "../../../components/CustomAlert";
 import { ensureLocationEnabledAndPermissions } from "../../../utils/ensureLocationPermission";
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
-
-const { width } = Dimensions.get("window");
-
-const StaticDecoration = () => {
-  const circles = [
-    { size: 120, top: -20, left: -40, opacity: 0.08 },
-    { size: 180, top: 80, right: -60, opacity: 0.06 },
-    { size: 90, top: 200, left: 30, opacity: 0.05 },
-    { size: 150, bottom: 50, right: 20, opacity: 0.07 },
-    { size: 100, bottom: -30, left: -30, opacity: 0.06 },
-  ];
-
-  return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      {circles.map((circle, index) => (
-        <View
-          key={index}
-          style={[
-            styles.decorCircle,
-            {
-              width: circle.size,
-              height: circle.size,
-              borderRadius: circle.size / 2,
-              top: circle.top,
-              left: circle.left,
-              right: circle.right,
-              bottom: circle.bottom,
-              opacity: circle.opacity,
-            },
-          ]}
-        />
-      ))}
-    </View>
-  );
-};
 
 const SignIn = () => {
   const [email, setEmail] = useState("");
@@ -91,6 +64,8 @@ const SignIn = () => {
   const navigation = useNavigation<NavProp>();
   const feedback = useFeedback();
   const { setLoggedInFromLogin } = useSession();
+  const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
 
   // Toast State
   const [toast, setToast] = useState<{
@@ -650,7 +625,7 @@ const SignIn = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#061a10" />
+      <StatusBar barStyle="dark-content" backgroundColor="#E8F8F0" />
       <Toast
         visible={toast.visible}
         message={toast.message}
@@ -658,34 +633,32 @@ const SignIn = () => {
         onHide={hideToast}
         duration={4000}
       />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={styles.flex1}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        >
+      <View style={styles.flex1}>
+        <AuthKeyboardAwareScrollView>
           <LinearGradient
-            colors={['#061a10', '#0a3328', '#0d5547']}
-            locations={[0, 0.45, 1]}
-            start={{ x: 0.4, y: 0 }}
-            end={{ x: 0.6, y: 1 }}
-            style={styles.gradientHeader}
+            colors={[...MINT_GRADIENT]}
+            locations={[...MINT_GRADIENT_LOCATIONS]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[
+              styles.gradientFill,
+              {
+                minHeight: windowHeight,
+                paddingTop: Math.max(44, insets.top + 8),
+                paddingBottom: Math.max(12, insets.bottom + 8),
+              },
+            ]}
           >
-            <StaticDecoration />
-            <View style={styles.headerContent}>
+            <AuthStaticDecoration />
+            <View style={styles.screenInner}>
               <View style={styles.logoMark}>
-                <CartSyncLogo iconSize={56} titleSize={48} tagSize={13} />
+                <CartSyncLogo iconSize={72} titleSize={48} tagSize={13} />
               </View>
               <Text style={styles.headerTitle}>Welcome Back!</Text>
               <Text style={styles.headerSubtitle}>Sign in to your account</Text>
-            </View>
-          </LinearGradient>
 
-          <View style={styles.formContainer}>
-            <View style={styles.formCard}>
+              <View style={styles.formContainer}>
+                <View style={styles.formCard}>
               <View
                 style={[styles.inputWrapper, emailFocused && styles.inputFocused]}
               >
@@ -693,13 +666,13 @@ const SignIn = () => {
                   <Ionicons
                     name="mail-outline"
                     size={20}
-                    color={emailFocused ? "#15803d" : "#94a3b8"}
+                    color={emailFocused ? colors.primary : "#9CA3AF"}
                   />
                 </View>
                 <TextInput
                   style={styles.input}
                   placeholder="Email"
-                  placeholderTextColor="#94a3b8"
+                  placeholderTextColor="#9CA3AF"
                   value={email}
                   onChangeText={setEmail}
                   onFocus={() => setEmailFocused(true)}
@@ -719,13 +692,13 @@ const SignIn = () => {
                   <Ionicons
                     name="lock-closed-outline"
                     size={20}
-                    color={passwordFocused ? "#15803d" : "#94a3b8"}
+                    color={passwordFocused ? colors.primary : "#9CA3AF"}
                   />
                 </View>
                 <TextInput
                   style={styles.input}
                   placeholder="Password"
-                  placeholderTextColor="#94a3b8"
+                  placeholderTextColor="#9CA3AF"
                   value={password}
                   onChangeText={setPassword}
                   onFocus={() => setPasswordFocused(true)}
@@ -739,7 +712,7 @@ const SignIn = () => {
                   <Ionicons
                     name={showPassword ? "eye-outline" : "eye-off-outline"}
                     size={20}
-                    color="#94a3b8"
+                    color="#9CA3AF"
                   />
                 </TouchableOpacity>
               </View>
@@ -758,10 +731,10 @@ const SignIn = () => {
                 disabled={isLoading}
               >
                 <LinearGradient
-                  colors={['#061a10', '#0a3328', '#0d5547']}
-                  locations={[0, 0.45, 1]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
+                  colors={[...PRIMARY_CTA_GRADIENT]}
+                  locations={[...PRIMARY_CTA_LOCATIONS]}
+                  start={{ x: 0, y: 0.5 }}
+                  end={{ x: 1, y: 0.5 }}
                   style={styles.gradientButton}
                 >
                   {isLoading ? (
@@ -799,10 +772,12 @@ const SignIn = () => {
                   <Text style={styles.linkText}>Sign Up</Text>
                 </TouchableOpacity>
               </View>
+                </View>
+              </View>
             </View>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+          </LinearGradient>
+        </AuthKeyboardAwareScrollView>
+      </View>
 
       {/* Session Conflict Dialog */}
       <SessionConflictDialog
@@ -836,10 +811,10 @@ const SignIn = () => {
       >
         <View style={successStyles.overlay}>
           <LinearGradient
-            colors={['#061a10', '#0a3328', '#0d5547']}
-            locations={[0, 0.45, 1]}
-            start={{ x: 0.4, y: 0 }}
-            end={{ x: 0.6, y: 1 }}
+            colors={[...PRIMARY_CTA_GRADIENT]}
+            locations={[...PRIMARY_CTA_LOCATIONS]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
             style={successStyles.gradientBackground}
           >
             <Animated.View
@@ -861,7 +836,7 @@ const SignIn = () => {
                   },
                 ]}
               >
-                <View style={[successStyles.checkmarkCircle, { backgroundColor: '#10B981' }]}>
+                <View style={[successStyles.checkmarkCircle, { backgroundColor: colors.primary }]}>
                 
                   <View style={successStyles.checkmarkInner}>
                     <Ionicons name="checkmark" size={64} color="#FFFFFF" />
@@ -901,7 +876,7 @@ const successStyles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#061a10',
+    backgroundColor: colors.primary,
   },
   gradientBackground: {
     width: '100%',
@@ -923,7 +898,7 @@ const successStyles = StyleSheet.create({
     borderRadius: 70,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#10B981',
+    shadowColor: colors.primary,
     shadowOffset: { width: 0, height: 12 },
     shadowOpacity: 0.4,
     shadowRadius: 20,

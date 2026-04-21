@@ -4,71 +4,44 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  StyleSheet,
-  ScrollView,
-  KeyboardAvoidingView,
   Platform,
   StatusBar,
-  Dimensions,
   ActivityIndicator,
+  useWindowDimensions,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation, useRoute } from "@react-navigation/native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
 import { passwordResetService } from "../../../services";
 import { styles } from "../styles";
+import { AuthKeyboardAwareScrollView } from "../AuthKeyboardAwareScrollView";
+import {
+  AuthStaticDecoration,
+  MINT_GRADIENT,
+  MINT_GRADIENT_LOCATIONS,
+  PRIMARY_CTA_GRADIENT,
+  PRIMARY_CTA_LOCATIONS,
+  AUTH_FOCUS,
+  AUTH_ICON_MUTED,
+} from "../authTheme";
 import { useFeedback } from "../../../components/FeedbackSystem";
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
-// Type guard to ensure route params are correct
 interface ResetPasswordParams {
   email: string;
 }
-
-const { width } = Dimensions.get("window");
-
-const StaticDecoration = () => {
-  const circles = [
-    { size: 120, top: -20, left: -40, opacity: 0.08 },
-    { size: 180, top: 80, right: -60, opacity: 0.06 },
-    { size: 90, top: 200, left: 30, opacity: 0.05 },
-    { size: 150, bottom: 50, right: 20, opacity: 0.07 },
-    { size: 100, bottom: -30, left: -30, opacity: 0.06 },
-  ];
-
-  return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      {circles.map((circle, index) => (
-        <View
-          key={index}
-          style={[
-            styles.decorCircle,
-            {
-              width: circle.size,
-              height: circle.size,
-              borderRadius: circle.size / 2,
-              top: circle.top,
-              left: circle.left,
-              right: circle.right,
-              bottom: circle.bottom,
-              opacity: circle.opacity,
-            },
-          ]}
-        />
-      ))}
-    </View>
-  );
-};
 
 const ResetPassword = () => {
   const navigation = useNavigation<NavProp>();
   const route = useRoute();
   const feedback = useFeedback();
+  const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
 
-  // Safely extract email from route params
   const routeParams = route.params as ResetPasswordParams | undefined;
   const email = routeParams?.email || "";
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
@@ -91,7 +64,6 @@ const ResetPassword = () => {
     useRef<TextInput>(null),
   ];
 
-  // Countdown timer for resend button
   useEffect(() => {
     if (countdown > 0) {
       const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
@@ -100,16 +72,14 @@ const ResetPassword = () => {
   }, [countdown]);
 
   const handleOtpChange = (index: number, value: string) => {
-    // Only allow numbers
     if (value && !/^\d+$/.test(value)) {
       return;
     }
 
     const newOtp = [...otp];
-    newOtp[index] = value.slice(-1); // Only take the last character
+    newOtp[index] = value.slice(-1);
     setOtp(newOtp);
 
-    // Auto-focus next input
     if (value && index < 5) {
       otpRefs[index + 1].current?.focus();
     }
@@ -133,7 +103,7 @@ const ResetPassword = () => {
         username: email.trim().toLowerCase(),
       });
       feedback.success("Verification code sent to your email");
-      setCountdown(60); // 60 seconds countdown
+      setCountdown(60);
       setOtp(["", "", "", "", "", ""]);
       otpRefs[0].current?.focus();
     } catch (err: any) {
@@ -177,16 +147,14 @@ const ResetPassword = () => {
       });
 
       feedback.success("Password reset successfully!");
-      
-      // Navigate back to sign in
+
       setTimeout(() => {
         navigation.navigate("sign-in");
       }, 1000);
     } catch (err: any) {
       const errorMessage = err?.response?.data?.message || err?.message || "Failed to reset password";
       feedback.error(errorMessage);
-      
-      // Clear OTP on error
+
       setOtp(["", "", "", "", "", ""]);
       otpRefs[0].current?.focus();
     } finally {
@@ -196,199 +164,193 @@ const ResetPassword = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#061a10" />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={styles.flex1}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        >
+      <StatusBar barStyle="dark-content" backgroundColor="#E8F8F0" />
+      <View style={styles.flex1}>
+        <AuthKeyboardAwareScrollView>
           <LinearGradient
-            colors={['#061a10', '#0a3328', '#0d5547']}
-            locations={[0, 0.45, 1]}
-            start={{ x: 0.4, y: 0 }}
-            end={{ x: 0.6, y: 1 }}
-            style={styles.gradientHeader}
+            colors={[...MINT_GRADIENT]}
+            locations={[...MINT_GRADIENT_LOCATIONS]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[
+              styles.gradientFill,
+              {
+                minHeight: windowHeight,
+                paddingTop: Math.max(44, insets.top + 8),
+                paddingBottom: Math.max(12, insets.bottom + 8),
+              },
+            ]}
           >
-            <StaticDecoration />
-            <TouchableOpacity
-              style={styles.backButtonHeader}
-              onPress={() => navigation.goBack()}
-            >
-              <Ionicons name="arrow-back" size={22} color="#166534" />
-            </TouchableOpacity>
-            <View style={styles.headerContent}>
-              <View style={styles.logoCircle}>
-                <View style={styles.logoInner}>
-                  <Ionicons name="key" size={40} color="#166534" />
-                </View>
-              </View>
-              <Text style={styles.headerTitle}>Reset Password</Text>
-              <Text style={styles.headerSubtitle}>Enter the code sent to</Text>
-              {email && (
-                <Text style={styles.emailHighlight}>{email}</Text>
-              )}
-            </View>
-          </LinearGradient>
-
-          <View style={styles.formContainer}>
-            <View style={styles.formCard}>
-              {/* OTP Input */}
-              <View style={styles.otpContainer}>
-                {otp.map((digit, index) => (
-                  <View
-                    key={index}
-                    style={styles.otpInputWrapper}
-                  >
-                    <View style={[styles.otpInputContainer, digit && styles.otpInputContainerFilled]}>
-                      <TextInput
-                        ref={otpRefs[index]}
-                        style={styles.otpInput}
-                        value={digit}
-                        onChangeText={(value) => handleOtpChange(index, value)}
-                        onKeyPress={({ nativeEvent }) =>
-                          handleKeyPress(index, nativeEvent.key)
-                        }
-                        keyboardType="number-pad"
-                        maxLength={1}
-                        selectTextOnFocus
-                        autoFocus={index === 0}
-                      />
-                    </View>
+            <AuthStaticDecoration />
+            <View style={styles.screenInner}>
+              <View style={styles.headerContent}>
+                <View style={styles.logoCircle}>
+                  <View style={styles.logoInner}>
+                    <Ionicons name="key" size={40} color={AUTH_FOCUS} />
                   </View>
-                ))}
-              </View>
-
-              {/* New Password Input */}
-              <View
-                style={[
-                  styles.inputWrapper,
-                  passwordFocused && styles.inputFocused,
-                  { marginTop: 20 },
-                ]}
-              >
-                <View style={styles.inputIconContainer}>
-                  <Ionicons
-                    name="lock-closed-outline"
-                    size={20}
-                    color={passwordFocused ? "#166534" : "#94a3b8"}
-                  />
                 </View>
-                <TextInput
-                  style={styles.input}
-                  placeholder="New Password"
-                  placeholderTextColor="#94a3b8"
-                  value={newPassword}
-                  onChangeText={setNewPassword}
-                  onFocus={() => setPasswordFocused(true)}
-                  onBlur={() => setPasswordFocused(false)}
-                  secureTextEntry={!showPassword}
-                  autoCapitalize="none"
-                />
-                <TouchableOpacity
-                  onPress={() => setShowPassword(!showPassword)}
-                  style={styles.eyeIcon}
-                >
-                  <Ionicons
-                    name={showPassword ? "eye-outline" : "eye-off-outline"}
-                    size={20}
-                    color="#94a3b8"
-                  />
-                </TouchableOpacity>
+                <Text style={styles.headerTitle}>Reset Password</Text>
+                <Text style={styles.headerSubtitle}>Enter the code sent to</Text>
+                {!!email && (
+                  <View style={styles.emailContainer}>
+                    <Ionicons name="mail-outline" size={18} color={AUTH_FOCUS} />
+                    <Text style={styles.emailHighlight}>{email}</Text>
+                  </View>
+                )}
               </View>
 
-              {/* Confirm Password Input */}
-              <View
-                style={[
-                  styles.inputWrapper,
-                  confirmPasswordFocused && styles.inputFocused,
-                  { marginTop: 15 },
-                ]}
-              >
-                <View style={styles.inputIconContainer}>
-                  <Ionicons
-                    name="lock-closed-outline"
-                    size={20}
-                    color={confirmPasswordFocused ? "#166534" : "#94a3b8"}
-                  />
-                </View>
-                <TextInput
-                  style={styles.input}
-                  placeholder="Confirm Password"
-                  placeholderTextColor="#94a3b8"
-                  value={confirmPassword}
-                  onChangeText={setConfirmPassword}
-                  onFocus={() => setConfirmPasswordFocused(true)}
-                  onBlur={() => setConfirmPasswordFocused(false)}
-                  secureTextEntry={!showConfirmPassword}
-                  autoCapitalize="none"
-                />
-                <TouchableOpacity
-                  onPress={() => setShowConfirmPassword(!showConfirmPassword)}
-                  style={styles.eyeIcon}
-                >
-                  <Ionicons
-                    name={showConfirmPassword ? "eye-outline" : "eye-off-outline"}
-                    size={20}
-                    color="#94a3b8"
-                  />
-                </TouchableOpacity>
-              </View>
+              <View style={styles.formContainer}>
+                <View style={styles.formCard}>
+                  <View style={styles.otpContainer}>
+                    {otp.map((digit, index) => (
+                      <View
+                        key={index}
+                        style={styles.otpInputWrapper}
+                      >
+                        <View style={[styles.otpInputContainer, digit && styles.otpInputContainerFilled]}>
+                          <TextInput
+                            ref={otpRefs[index]}
+                            style={styles.otpInput}
+                            value={digit}
+                            onChangeText={(value) => handleOtpChange(index, value)}
+                            onKeyPress={({ nativeEvent }) =>
+                              handleKeyPress(index, nativeEvent.key)
+                            }
+                            keyboardType="number-pad"
+                            maxLength={1}
+                            selectTextOnFocus
+                            autoFocus={index === 0}
+                          />
+                        </View>
+                      </View>
+                    ))}
+                  </View>
 
-              {/* Reset Password Button */}
-              <TouchableOpacity
-                style={[
-                  styles.primaryButton,
-                  isLoading && styles.buttonDisabled,
-                  { marginTop: 20 },
-                ]}
-                onPress={handleResetPassword}
-                activeOpacity={0.9}
-                disabled={isLoading || otp.some((digit) => !digit) || !newPassword || !confirmPassword}
-              >
-                <LinearGradient
-                  colors={['#061a10', '#0a3328', '#0d5547']}
-                  locations={[0, 0.45, 1]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={styles.gradientButton}
-                >
-                  {isLoading ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                  ) : (
-                    <Text style={styles.primaryButtonText}>Reset Password</Text>
-                  )}
-                </LinearGradient>
-              </TouchableOpacity>
-
-              {/* Resend Code */}
-              <View style={styles.footer}>
-                <Text style={styles.footerText}>Didn't receive the code? </Text>
-                <TouchableOpacity
-                  onPress={handleResendCode}
-                  disabled={countdown > 0 || isResending}
-                >
-                  <Text
+                  <View
                     style={[
-                      styles.linkText,
-                      (countdown > 0 || isResending) && { opacity: 0.5 },
+                      styles.inputWrapper,
+                      passwordFocused && styles.inputFocused,
+                      { marginTop: 20 },
                     ]}
                   >
-                    {countdown > 0
-                      ? `Resend in ${countdown}s`
-                      : isResending
-                      ? "Sending..."
-                      : "Resend Code"}
-                  </Text>
-                </TouchableOpacity>
+                    <View style={styles.inputIconContainer}>
+                      <Ionicons
+                        name="lock-closed-outline"
+                        size={20}
+                        color={passwordFocused ? AUTH_FOCUS : AUTH_ICON_MUTED}
+                      />
+                    </View>
+                    <TextInput
+                      style={styles.input}
+                      placeholder="New Password"
+                      placeholderTextColor={AUTH_ICON_MUTED}
+                      value={newPassword}
+                      onChangeText={setNewPassword}
+                      onFocus={() => setPasswordFocused(true)}
+                      onBlur={() => setPasswordFocused(false)}
+                      secureTextEntry={!showPassword}
+                      autoCapitalize="none"
+                    />
+                    <TouchableOpacity
+                      onPress={() => setShowPassword(!showPassword)}
+                      style={styles.eyeIcon}
+                    >
+                      <Ionicons
+                        name={showPassword ? "eye-outline" : "eye-off-outline"}
+                        size={20}
+                        color={AUTH_ICON_MUTED}
+                      />
+                    </TouchableOpacity>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.inputWrapper,
+                      confirmPasswordFocused && styles.inputFocused,
+                      { marginTop: 15 },
+                    ]}
+                  >
+                    <View style={styles.inputIconContainer}>
+                      <Ionicons
+                        name="lock-closed-outline"
+                        size={20}
+                        color={confirmPasswordFocused ? AUTH_FOCUS : AUTH_ICON_MUTED}
+                      />
+                    </View>
+                    <TextInput
+                      style={styles.input}
+                      placeholder="Confirm Password"
+                      placeholderTextColor={AUTH_ICON_MUTED}
+                      value={confirmPassword}
+                      onChangeText={setConfirmPassword}
+                      onFocus={() => setConfirmPasswordFocused(true)}
+                      onBlur={() => setConfirmPasswordFocused(false)}
+                      secureTextEntry={!showConfirmPassword}
+                      autoCapitalize="none"
+                    />
+                    <TouchableOpacity
+                      onPress={() => setShowConfirmPassword(!showConfirmPassword)}
+                      style={styles.eyeIcon}
+                    >
+                      <Ionicons
+                        name={showConfirmPassword ? "eye-outline" : "eye-off-outline"}
+                        size={20}
+                        color={AUTH_ICON_MUTED}
+                      />
+                    </TouchableOpacity>
+                  </View>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.primaryButton,
+                      isLoading && styles.buttonDisabled,
+                      { marginTop: 20 },
+                    ]}
+                    onPress={handleResetPassword}
+                    activeOpacity={0.9}
+                    disabled={isLoading || otp.some((digit) => !digit) || !newPassword || !confirmPassword}
+                  >
+                    <LinearGradient
+                      colors={[...PRIMARY_CTA_GRADIENT]}
+                      locations={[...PRIMARY_CTA_LOCATIONS]}
+                      start={{ x: 0, y: 0.5 }}
+                      end={{ x: 1, y: 0.5 }}
+                      style={styles.gradientButton}
+                    >
+                      {isLoading ? (
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                      ) : (
+                        <Text style={styles.primaryButtonText}>Reset Password</Text>
+                      )}
+                    </LinearGradient>
+                  </TouchableOpacity>
+
+                  <View style={styles.footer}>
+                    <Text style={styles.footerText}>Didn't receive the code? </Text>
+                    <TouchableOpacity
+                      onPress={handleResendCode}
+                      disabled={countdown > 0 || isResending}
+                    >
+                      <Text
+                        style={[
+                          styles.linkText,
+                          (countdown > 0 || isResending) && { opacity: 0.5 },
+                        ]}
+                      >
+                        {countdown > 0
+                          ? `Resend in ${countdown}s`
+                          : isResending
+                            ? "Sending..."
+                            : "Resend Code"}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
               </View>
             </View>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+          </LinearGradient>
+        </AuthKeyboardAwareScrollView>
+      </View>
     </View>
   );
 };

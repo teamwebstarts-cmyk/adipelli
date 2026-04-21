@@ -32,6 +32,17 @@ const CARD_GAP = 14;
 const PRODUCT_CARD_RATIO = 0.84;
 const DAY_DEALS_GRID_GAP = 10;
 const DAY_DEALS_PAD = 16;
+const DEALS_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
+
+type StoreDealsCachedData = {
+  deals: IDealCard[];
+  coupons: IDealCard[];
+  fallbackCoupons: IDealCard[];
+  categories: string[];
+  timestamp: number;
+};
+
+const storeDealsCache = new Map<string, StoreDealsCachedData>();
 
 function cardKey(item: IDealCard): string {
   return `${item.source || "deal"}:${String(item.couponId || item.productId)}:${String(item.storeId)}`;
@@ -114,12 +125,27 @@ export function StoreDealsTab({ lat, lng, basketItems, onAddToBasket }: StoreDea
     [navigation]
   );
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (forceRefresh = false) => {
     if (typeof lat !== "number" || typeof lng !== "number") {
       setDeals([]);
       setApiCoupons([]);
       setFallbackCoupons([]);
       setCategories([]);
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
+
+    const cacheKey = `${lat.toFixed(3)}:${lng.toFixed(3)}:${selectedCategory}`;
+    const cached = storeDealsCache.get(cacheKey);
+    const now = Date.now();
+    const isCacheFresh = !!cached && now - cached.timestamp < DEALS_CACHE_TTL_MS;
+
+    if (!forceRefresh && isCacheFresh && cached) {
+      setDeals(cached.deals);
+      setApiCoupons(cached.coupons);
+      setFallbackCoupons(cached.fallbackCoupons);
+      setCategories(cached.categories);
       setLoading(false);
       setRefreshing(false);
       return;
@@ -132,10 +158,23 @@ export function StoreDealsTab({ lat, lng, basketItems, onAddToBasket }: StoreDea
         category: selectedCategory !== "All" ? selectedCategory : undefined,
         sortBy: "savings",
       });
-      setDeals(response.deals || []);
-      setApiCoupons(response.coupons || []);
-      setFallbackCoupons(response.fallbackCoupons || []);
-      setCategories(response.categories || []);
+      const nextDeals = response.deals || [];
+      const nextCoupons = response.coupons || [];
+      const nextFallbackCoupons = response.fallbackCoupons || [];
+      const nextCategories = response.categories || [];
+
+      setDeals(nextDeals);
+      setApiCoupons(nextCoupons);
+      setFallbackCoupons(nextFallbackCoupons);
+      setCategories(nextCategories);
+
+      storeDealsCache.set(cacheKey, {
+        deals: nextDeals,
+        coupons: nextCoupons,
+        fallbackCoupons: nextFallbackCoupons,
+        categories: nextCategories,
+        timestamp: now,
+      });
     } catch (error) {
       console.warn("[DealsHub] nearby deals error:", error);
       setDeals([]);
@@ -150,12 +189,12 @@ export function StoreDealsTab({ lat, lng, basketItems, onAddToBasket }: StoreDea
 
   useEffect(() => {
     setLoading(true);
-    void load();
+    void load(false);
   }, [load]);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
-    void load();
+    void load(true);
   }, [load]);
 
   const categoryOptions = useMemo(() => ["All", ...categories], [categories]);

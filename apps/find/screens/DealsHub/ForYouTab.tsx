@@ -18,7 +18,6 @@ import { DH, DH_RADIUS } from "./dealsHubTheme";
 function forYouEyebrow(key: string): string {
   if (key === "based") return "Your purchases";
   if (key === "stores") return "Your stores";
-  if (key === "trending") return "Trending";
   return "Picks";
 }
 
@@ -66,12 +65,10 @@ export function ForYouTab({ lat, lng, onOpenStore }: ForYouTabProps) {
 
     try {
       const response = await dealsHubService.getPersonalized({ lat, lng });
-      const topDeals = response.deals || [];
       const nextSections: SectionConfig[] = [];
 
       const basedOnPurchases = response.sections?.basedOnPurchases || [];
       const favoriteStores = response.sections?.favoriteStores || [];
-      const trending = response.sections?.trending || [];
 
       if (basedOnPurchases.length > 0) {
         nextSections.push({
@@ -87,14 +84,6 @@ export function ForYouTab({ lat, lng, onOpenStore }: ForYouTabProps) {
           title: "New at your favorite stores",
           subtitle: "From places you already shop.",
           items: favoriteStores,
-        });
-      }
-      if (trending.length > 0 || topDeals.length > 0) {
-        nextSections.push({
-          key: "trending",
-          title: "Trending near you",
-          subtitle: "Popular deals around you.",
-          items: trending.length > 0 ? trending : topDeals.slice(0, 8),
         });
       }
 
@@ -149,7 +138,7 @@ export function ForYouTab({ lat, lng, onOpenStore }: ForYouTabProps) {
           </View>
           <Text style={styles.stateTitle}>Recommendations improve as you shop</Text>
           <Text style={styles.stateText}>
-            Scan receipts and use rewards to grow your offer history. Until then, Finder will lean on trending nearby deals.
+            Scan a receipt to unlock personalized picks.
           </Text>
         </View>
       ) : null}

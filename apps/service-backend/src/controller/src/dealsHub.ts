@@ -863,18 +863,29 @@ const personalized = async (req: Request): Promise<IPersonalizedDealsResponse> =
       sections: {
         basedOnPurchases: [],
         favoriteStores: [],
-        trending: [],
       },
     };
   }
 
   const profile = await buildUserPurchaseProfile((req as any).models, String(user._id));
-  const coldStart =
-    profile.historyCount < 3 &&
-    profile.topProductNames.length === 0 &&
-    profile.topKeywords.length === 0 &&
-    profile.topCategories.length === 0 &&
-    profile.topBrands.length === 0;
+  const hasReceiptSignals =
+    profile.historyCount > 0 ||
+    profile.topProductNames.length > 0 ||
+    profile.topKeywords.length > 0 ||
+    profile.topCategories.length > 0 ||
+    profile.topBrands.length > 0 ||
+    profile.frequentStoreIds.length > 0;
+
+  // For You must remain receipt-driven only.
+  if (!hasReceiptSignals) {
+    return {
+      deals: [],
+      sections: {
+        basedOnPurchases: [],
+        favoriteStores: [],
+      },
+    };
+  }
 
   const scored = sourceDeals
     .map((deal) => {
@@ -903,45 +914,35 @@ const personalized = async (req: Request): Promise<IPersonalizedDealsResponse> =
       if (deal.dealPrice != null && profile.avgSpend > 0 && deal.dealPrice <= profile.avgSpend) {
         score += 0.5;
       }
-      let personalizedReason = "Trending near you";
-      let section: keyof NonNullable<IPersonalizedDealsResponse["sections"]> = "trending";
+      let personalizedReason = "";
+      let section: keyof NonNullable<IPersonalizedDealsResponse["sections"]> | null = null;
 
-      if (!coldStart) {
-        if (nameScore >= 2 || keywordScore >= 1.5) {
-          personalizedReason = `Based on items you buy often`;
-          section = "basedOnPurchases";
-        } else if (categoryMatch && deal.category) {
-          personalizedReason = `You often buy ${deal.category}`;
-          section = "basedOnPurchases";
-        } else if (brandMatch && deal.brand) {
-          personalizedReason = `From a brand you already choose`;
-          section = "basedOnPurchases";
-        } else if (isFavoriteStore) {
-          personalizedReason = `New at a store you shop often`;
-          section = "favoriteStores";
-        } else if (deal.source === "streak" && keywordScore >= 0.75) {
-          personalizedReason = `Coffee Streak option that matches what you already buy`;
-          section = "basedOnPurchases";
-        } else if ((deal.savingsPercent ?? 0) >= 25) {
-          personalizedReason = `Top savings near you`;
-        }
+      if (nameScore >= 2 || keywordScore >= 1.5) {
+        personalizedReason = `Based on items you buy often`;
+        section = "basedOnPurchases";
+      } else if (categoryMatch && deal.category) {
+        personalizedReason = `You often buy ${deal.category}`;
+        section = "basedOnPurchases";
+      } else if (brandMatch && deal.brand) {
+        personalizedReason = `From a brand you already choose`;
+        section = "basedOnPurchases";
+      } else if (isFavoriteStore) {
+        personalizedReason = `New at a store you shop often`;
+        section = "favoriteStores";
+      } else if (deal.source === "streak" && keywordScore >= 0.75) {
+        personalizedReason = `Coffee Streak option that matches what you already buy`;
+        section = "basedOnPurchases";
       }
 
       return { ...deal, personalizedReason, section, score };
     })
+    .filter((deal) => deal.section !== null)
     .sort((a, b) => {
-      if (coldStart) {
-        const distanceDiff = (a.storeDistanceMeters ?? Infinity) - (b.storeDistanceMeters ?? Infinity);
-        if (distanceDiff !== 0) return distanceDiff;
-        return (b.savingsPercent ?? 0) - (a.savingsPercent ?? 0);
-      }
       if (b.score !== a.score) return b.score - a.score;
       return (a.storeDistanceMeters ?? Infinity) - (b.storeDistanceMeters ?? Infinity);
     });
 
   const deals = scored.slice(0, MAX_DEAL_RESULTS).map(({ score, section, ...deal }) => deal);
-  const dealsByKey = new Map(deals.map((deal) => [dealKey(deal), deal]));
-
   const basedOnPurchases = scored
     .filter((deal) => deal.section === "basedOnPurchases")
     .slice(0, 8)
@@ -957,22 +958,11 @@ const personalized = async (req: Request): Promise<IPersonalizedDealsResponse> =
     .slice(0, 8)
     .map(({ score, section, ...deal }) => deal);
 
-  const usedKeys = new Set<string>([
-    ...basedOnPurchases.map((deal) => dealKey(deal)),
-    ...favoriteStores.map((deal) => dealKey(deal)),
-  ]);
-
-  const trending = deals
-    .filter((deal) => !usedKeys.has(dealKey(deal)))
-    .slice(0, 8)
-    .map((deal) => dealsByKey.get(dealKey(deal)) || deal);
-
   return {
     deals,
     sections: {
       basedOnPurchases,
       favoriteStores,
-      trending,
     },
   };
 };
@@ -996,7 +986,6 @@ const smartBasket = async (req: Request): Promise<ISmartBasketResult> => {
     sortBy: "savings",
   });
 
-  const profile = await buildUserPurchaseProfile((req as any).models, String(user._id));
   const excluded = new Set<string>(
     Array.isArray(excludeProductIds) ? excludeProductIds.map((id) => String(id)) : []
   );
@@ -1005,57 +994,95 @@ const smartBasket = async (req: Request): Promise<ISmartBasketResult> => {
     (deal) => deal.source !== "campaign"
   );
 
-  const candidateDeals = sourceCandidates
+  const getEffectivePrice = (deal: IDealCard): number => {
+    const dealPrice = Number(deal.dealPrice);
+    if (Number.isFinite(dealPrice) && dealPrice > 0) return dealPrice;
+    const originalPrice = Number(deal.originalPrice);
+    if (Number.isFinite(originalPrice) && originalPrice > 0) return originalPrice;
+    return Number.POSITIVE_INFINITY;
+  };
+
+  const getComparisonKey = (deal: IDealCard): string => {
+    const normalizedName = normalizeText(deal.productName);
+    const normalizedBrand = normalizeText(deal.brand);
+    const normalizedCategory = normalizeText(deal.category);
+    const normalizedDescription = normalizeText(deal.productDescription || deal.dealDescription);
+
+    // Attempt to capture size/variant (e.g. 500ml, 1l, 12oz, 2kg) to avoid
+    // grouping similarly named products with different pack sizes.
+    const sizeSource = [normalizedName, normalizedDescription].filter(Boolean).join(" ");
+    const sizeMatch = sizeSource.match(
+      /\b(\d+(?:\.\d+)?)\s?(ml|l|oz|kg|g|lb|ltr|liter|litre|pack|ct)\b/i
+    );
+    const normalizedSize = sizeMatch
+      ? `${sizeMatch[1]}${String(sizeMatch[2]).toLowerCase()}`
+      : "";
+
+    const normalizedFingerprint = [
+      normalizedName,
+      normalizedBrand,
+      normalizedSize,
+      normalizedCategory,
+    ]
+      .filter(Boolean)
+      .join("|");
+
+    if (normalizedFingerprint) return normalizedFingerprint;
+    return String(deal.productId);
+  };
+
+  const comparableOffers = sourceCandidates
     .filter((deal) => !excluded.has(String(deal.productId)))
-    .map((deal) => {
-      const favoriteStore = profile.frequentStoreIds.includes(String(deal.storeId));
-      const categoryMatch = deal.category
-        ? profile.topCategories.includes(normalizeText(deal.category))
-        : false;
-      const nameScore = productNamePreferenceScore(deal.productName, profile.topProductNames);
-      const keywordScore = keywordPreferenceScore(
-        [deal.productName, deal.brand, deal.category, deal.dealDescription, deal.productDescription],
-        profile.topKeywords
-      );
-      const basketValue = estimateBasketValue(deal);
-      const basketCashbackValue = estimateCashbackValue(deal);
-      let basketPreferenceScore = 0;
-      if (favoriteStore) basketPreferenceScore += 1.5;
-      if (categoryMatch) basketPreferenceScore += 1;
-      if (nameScore > 0) basketPreferenceScore += nameScore * 0.5;
-      if (keywordScore > 0) basketPreferenceScore += keywordScore * 0.75;
-      if (deal.isStreakPartner) basketPreferenceScore += 0.3;
-      return {
-        ...deal,
-        basketValue,
-        basketCashbackValue,
-        basketPreferenceScore,
-      };
-    })
-    .sort((a, b) => {
-      if (b.basketValue !== a.basketValue) return b.basketValue - a.basketValue;
-      if (b.basketCashbackValue !== a.basketCashbackValue) {
-        return b.basketCashbackValue - a.basketCashbackValue;
-      }
-      const savingsDiff = (b.savingsAmount ?? 0) - (a.savingsAmount ?? 0);
-      if (savingsDiff !== 0) return savingsDiff;
-      if (b.basketPreferenceScore !== a.basketPreferenceScore) {
-        return b.basketPreferenceScore - a.basketPreferenceScore;
-      }
-      return (a.storeDistanceMeters ?? Infinity) - (b.storeDistanceMeters ?? Infinity);
-    });
+    .map((deal) => ({
+      ...deal,
+      effectivePrice: getEffectivePrice(deal),
+    }))
+    .filter((deal) => Number.isFinite(deal.effectivePrice));
 
-  const selected: IDealCard[] = [];
-  const usedProductIds = new Set<string>();
-
-  for (const deal of candidateDeals) {
-    if (selected.length >= SMART_BASKET_LIMIT) break;
-    if (usedProductIds.has(String(deal.productId))) continue;
-
-    selected.push(deal);
-    usedProductIds.add(String(deal.productId));
+  const grouped = new Map<string, typeof comparableOffers>();
+  for (const offer of comparableOffers) {
+    const key = getComparisonKey(offer);
+    const existing = grouped.get(key);
+    if (existing) {
+      existing.push(offer);
+    } else {
+      grouped.set(key, [offer]);
+    }
   }
 
+  const comparisonItems = [...grouped.entries()]
+    .map(([comparisonKey, offers]) => {
+      const dedupByStore = new Map<string, (typeof offers)[number]>();
+      for (const offer of offers) {
+        const storeKey = String(offer.storeId);
+        const existing = dedupByStore.get(storeKey);
+        if (!existing || offer.effectivePrice < existing.effectivePrice) {
+          dedupByStore.set(storeKey, offer);
+        }
+      }
+
+      const sortedOffers = [...dedupByStore.values()].sort((a, b) => {
+        if (a.effectivePrice !== b.effectivePrice) return a.effectivePrice - b.effectivePrice;
+        return String(a.storeName).localeCompare(String(b.storeName));
+      });
+
+      const bestOffer = sortedOffers[0];
+      return {
+        comparisonKey,
+        productId: bestOffer.productId,
+        productName: bestOffer.productName,
+        brand: bestOffer.brand,
+        category: bestOffer.category,
+        productImage: bestOffer.productImage,
+        bestOffer,
+        offers: sortedOffers,
+      };
+    })
+    .filter((item) => item.offers.length > 0)
+    .sort((a, b) => a.bestOffer.effectivePrice - b.bestOffer.effectivePrice)
+    .slice(0, SMART_BASKET_LIMIT);
+
+  const selected: IDealCard[] = comparisonItems.map((item) => item.bestOffer);
   const storeGroupsMap = new Map<string, { storeId: string; storeName: string; storeDistanceText?: string; storeDistanceMeters?: number; items: IDealCard[] }>();
   for (const item of selected) {
     const key = String(item.storeId);
@@ -1073,17 +1100,20 @@ const smartBasket = async (req: Request): Promise<ISmartBasketResult> => {
     });
   }
 
-  const storeGroups = [...storeGroupsMap.values()].sort(
-    (a, b) => (a.storeDistanceMeters ?? Infinity) - (b.storeDistanceMeters ?? Infinity)
-  );
+  const storeGroups = [...storeGroupsMap.values()];
   const estimatedSavings = roundCurrency(
-    selected.reduce((sum, item) => sum + estimateBasketValue(item), 0)
+    comparisonItems.reduce((sum, item) => {
+      const best = item.bestOffer.effectivePrice;
+      const max = item.offers.reduce((mx, offer) => Math.max(mx, offer.effectivePrice), best);
+      return sum + Math.max(0, max - best);
+    }, 0)
   );
 
   return {
     basketItems: selected,
     estimatedSavings,
     storeGroups,
+    comparisonItems,
   };
 };
 

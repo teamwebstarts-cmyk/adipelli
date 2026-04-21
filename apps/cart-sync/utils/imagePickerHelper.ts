@@ -9,6 +9,27 @@ export interface PickedFile {
   size?: number;
 }
 
+const getMimeTypeFromName = (name?: string): string | null => {
+  if (!name) return null;
+  const ext = name.split(".").pop()?.toLowerCase();
+  if (!ext) return null;
+
+  const mimeByExt: Record<string, string> = {
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    png: "image/png",
+    gif: "image/gif",
+    webp: "image/webp",
+    heic: "image/heic",
+    heif: "image/heif",
+    pdf: "application/pdf",
+    doc: "application/msword",
+    docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  };
+
+  return mimeByExt[ext] || null;
+};
+
 /**
  * Pick image from camera or gallery
  */
@@ -40,7 +61,7 @@ export const pickImage = async (): Promise<PickedFile | null> => {
               resolve({
                 uri: asset.uri,
                 name: asset.fileName || `photo_${Date.now()}.jpg`,
-                type: asset.type || 'image/jpeg',
+                type: asset.mimeType || getMimeTypeFromName(asset.fileName) || 'image/jpeg',
                 size: asset.fileSize,
               });
             } else {
@@ -70,7 +91,7 @@ export const pickImage = async (): Promise<PickedFile | null> => {
               resolve({
                 uri: asset.uri,
                 name: asset.fileName || `photo_${Date.now()}.jpg`,
-                type: asset.type || 'image/jpeg',
+                type: asset.mimeType || getMimeTypeFromName(asset.fileName) || 'image/jpeg',
                 size: asset.fileSize,
               });
             } else {
@@ -155,7 +176,7 @@ export const pickMultipleImages = async (maxFiles: number = 10): Promise<PickedF
     return result.assets.map((asset) => ({
       uri: asset.uri,
       name: asset.fileName || `photo_${Date.now()}.jpg`,
-      type: asset.type || 'image/jpeg',
+      type: asset.mimeType || getMimeTypeFromName(asset.fileName) || 'image/jpeg',
       size: asset.fileSize,
     }));
   } catch (error) {
@@ -239,7 +260,7 @@ export const pickDocument = async (): Promise<PickedFile | null> => {
               resolve({
                 uri: asset.uri,
                 name: asset.fileName || `document_${Date.now()}.jpg`,
-                type: asset.type || 'image/jpeg',
+                type: asset.mimeType || getMimeTypeFromName(asset.fileName) || 'image/jpeg',
                 size: asset.fileSize,
               });
             } else {
@@ -269,7 +290,7 @@ export const pickDocument = async (): Promise<PickedFile | null> => {
               resolve({
                 uri: asset.uri,
                 name: asset.fileName || `document_${Date.now()}.jpg`,
-                type: asset.type || 'image/jpeg',
+                type: asset.mimeType || getMimeTypeFromName(asset.fileName) || 'image/jpeg',
                 size: asset.fileSize,
               });
             } else {

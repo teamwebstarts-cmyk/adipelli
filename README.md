@@ -116,13 +116,13 @@ This runs:
 If you want the backend by itself:
 
 ```bash
-pnpm --filter service-backend dev
+pnpm --filter web-admin dev
 ```
 
 If you want each web app by itself:
-
+pnpm --filter service-backend dev
 ```bash
-pnpm --filter web-admin dev
+-
 pnpm --filter web-warehouse dev
 pnpm --filter web-manufacturer dev
 ```

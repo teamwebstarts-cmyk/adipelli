@@ -98,22 +98,41 @@ export const upload = multer({
     fileSize: 5 * 1024 * 1024, // 5MB limit
   },
   fileFilter: (req, file, cb) => {
-    // Allow images and documents
-    const allowedMimes = [
-      'image/jpeg',
-      'image/jpg',
-      'image/png',
-      'image/gif',
-      'image/webp',
+    const mimeType = String(file.mimetype || '').toLowerCase();
+    const extension = path.extname(file.originalname || '').toLowerCase();
+
+    // Allow common image mimes (including modern mobile formats), plus PDF/DOC/DOCX.
+    const allowedMimes = new Set([
       'application/pdf',
       'application/msword',
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    ];
+    ]);
 
-    if (allowedMimes.includes(file.mimetype)) {
+    const allowedByExtension = new Set([
+      '.jpg',
+      '.jpeg',
+      '.png',
+      '.gif',
+      '.webp',
+      '.heic',
+      '.heif',
+      '.pdf',
+      '.doc',
+      '.docx',
+    ]);
+
+    const isImageMime = mimeType.startsWith('image/');
+    const isAllowedMime = isImageMime || allowedMimes.has(mimeType);
+    const isFallbackOctetStream = mimeType === 'application/octet-stream' && allowedByExtension.has(extension);
+
+    if (isAllowedMime || isFallbackOctetStream) {
       cb(null, true);
     } else {
-      cb(new Error('Invalid file type. Only images and PDF documents are allowed.'));
+      cb(
+        new Error(
+          `Invalid file type (${mimeType || 'unknown'}). Allowed: images, PDF, DOC, DOCX.`
+        )
+      );
     }
   },
 });

@@ -77,31 +77,64 @@ function getExpoHost() {
   return null;
 }
 
-const getApiBaseUrl = (): string => {
+function unique<T>(values: T[]) {
+  return Array.from(new Set(values));
+}
+
+function getDevApiBaseUrlCandidates() {
+  const devUrls: string[] = [];
+
+  const expoHost = getExpoHost();
+  if (expoHost) {
+    devUrls.push(`http://${expoHost}:${LOCAL_API_PORT}/api/v1/`);
+  }
+
+  if (Platform.OS === "android") {
+    devUrls.push(`http://10.0.2.2:${LOCAL_API_PORT}/api/v1/`);
+  }
+  if (Platform.OS === "ios") {
+    devUrls.push(`http://localhost:${LOCAL_API_PORT}/api/v1/`);
+  }
+  if (Platform.OS === "web") {
+    devUrls.push(`http://localhost:${LOCAL_API_PORT}/api/v1/`);
+  }
+
+  if (devUrls.length === 0) {
+    devUrls.push(`http://localhost:${LOCAL_API_PORT}/api/v1/`);
+  }
+
+  return unique(devUrls.map(normalizeApiBaseUrl));
+}
+
+export const getApiBaseUrlCandidates = (): string[] => {
+  const envUrls =
+    typeof process !== "undefined" ? process.env?.EXPO_PUBLIC_API_BASE_URLS : undefined;
+  if (envUrls && String(envUrls).trim()) {
+    const parsed = String(envUrls)
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean)
+      .map(normalizeApiBaseUrl);
+    if (parsed.length > 0) {
+      return unique(parsed);
+    }
+  }
+
   const envUrl =
     typeof process !== "undefined" ? process.env?.EXPO_PUBLIC_API_BASE_URL : undefined;
   if (envUrl && String(envUrl).trim()) {
-    return normalizeApiBaseUrl(String(envUrl).trim());
+    return [normalizeApiBaseUrl(String(envUrl).trim())];
   }
 
   if (typeof __DEV__ !== "undefined" && __DEV__) {
-    const expoHost = getExpoHost();
-    if (expoHost) {
-      return `http://${expoHost}:${LOCAL_API_PORT}/api/v1/`;
-    }
-
-    if (Platform.OS === "android") {
-      return "http://192.168.1.6:8000/api/v1/";
-    } else if (Platform.OS === "ios") {
-      return "http://192.168.1.6:8000/api/v1/";
-    } else {
-      return "http://192.168.1.6:8000/api/v1/";
-    }
+    return getDevApiBaseUrlCandidates();
   }
-  return "http://192.168.1.6:8000/api/v1/";
+
+  return [PROD_API_BASE_URL];
+  
 };
 
-export const apiBaseUrl = getApiBaseUrl();
+export const apiBaseUrl = getApiBaseUrlCandidates()[0];
 export const serverBaseUrl = apiBaseUrl.replace(/\/api\/v1\/?$/, "");
 
 export async function getAuthToken(): Promise<string | null> {
@@ -141,6 +174,10 @@ export function makeApi(
   options: { baseUrl?: string; contentType?: string } = {}
 ): AxiosInstance {
   const { baseUrl = apiBaseUrl, contentType = "application/json" } = options;
+  const fallbackBaseUrls = [
+    baseUrl,
+    ...getApiBaseUrlCandidates().filter((candidate) => candidate !== baseUrl),
+  ];
   console.log("[makeApi] Creating API instance, withAuth =", withAuth, "baseUrl =", baseUrl);
 
   const api = axios.create({
@@ -148,6 +185,34 @@ export function makeApi(
     headers: { "Content-Type": contentType },
     withCredentials: true,
   });
+
+  const tryFallbackRequest = (error: AxiosError) => {
+    if (!isNetworkError(error) || !error.config) {
+      return null;
+    }
+
+    const requestConfig = error.config as any;
+    const alreadyTried: string[] = Array.isArray(requestConfig.__triedBaseUrls)
+      ? requestConfig.__triedBaseUrls
+      : [requestConfig.baseURL || baseUrl];
+
+    const nextBaseUrl = fallbackBaseUrls.find((candidate) => !alreadyTried.includes(candidate));
+    if (!nextBaseUrl) {
+      return null;
+    }
+
+    requestConfig.__triedBaseUrls = [...alreadyTried, nextBaseUrl];
+    requestConfig.baseURL = nextBaseUrl;
+    api.defaults.baseURL = nextBaseUrl;
+
+    console.warn("[API Retry] Network error, switching backend URL", {
+      from: alreadyTried[alreadyTried.length - 1],
+      to: nextBaseUrl,
+      url: requestConfig.url,
+    });
+
+    return api.request(requestConfig);
+  };
 
   if (withAuth) {
     console.log("[makeApi] Adding auth interceptors");
@@ -203,6 +268,11 @@ export function makeApi(
         return response.data;
       },
       async (error: AxiosError) => {
+        const fallbackResponse = tryFallbackRequest(error);
+        if (fallbackResponse) {
+          return fallbackResponse;
+        }
+
         const isNetErr = isNetworkError(error);
 
         if (isNetErr) {
@@ -279,6 +349,11 @@ export function makeApi(
         return response.data;
       },
       (error: AxiosError) => {
+        const fallbackResponse = tryFallbackRequest(error);
+        if (fallbackResponse) {
+          return fallbackResponse;
+        }
+
         if (isNetworkError(error)) {
           const userMessage = getNetworkErrorMessage(error);
           (error as any).userFriendlyMessage = userMessage;

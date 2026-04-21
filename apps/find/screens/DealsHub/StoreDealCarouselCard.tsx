@@ -72,8 +72,22 @@ function GridPriceBlock({ item }: { item: IDealCard }) {
   if (hasStrike) {
     return (
       <View style={styles.gridPriceRow}>
-        <Text style={styles.gridDealPrice}>{formatMoney(item.dealPrice)}</Text>
-        <Text style={styles.gridWasPrice}>{formatMoney(item.originalPrice)}</Text>
+        <Text
+          style={styles.gridDealPrice}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.72}
+        >
+          {formatMoney(item.dealPrice)}
+        </Text>
+        <Text
+          style={styles.gridWasPrice}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.72}
+        >
+          {formatMoney(item.originalPrice)}
+        </Text>
       </View>
     );
   }
@@ -114,11 +128,6 @@ export function StoreDealCarouselCard({
           : null;
 
   if (variant === "grid") {
-    const storeLogoUri = item.storeImage
-      ? resolveImageUrl(item.storeImage) || item.storeImage
-      : undefined;
-    const logoUri = storeLogoUri || imageUrl;
-
     return (
       <TouchableOpacity
         style={[styles.cardGrid, { width: cardWidth }]}
@@ -161,24 +170,13 @@ export function StoreDealCarouselCard({
 
         <View style={styles.gridBody}>
           <View style={styles.gridStoreRow}>
-            <View style={styles.gridLogoRing}>
-              {logoUri ? (
-                <Image source={{ uri: logoUri }} style={styles.gridLogoImg} />
-              ) : (
-                <Text style={styles.gridLogoLetter}>{item.storeName.charAt(0).toUpperCase()}</Text>
-              )}
-            </View>
-            <Text style={styles.gridStoreName} numberOfLines={1}>
-              {item.storeName}
+            <Text style={styles.gridStoreName} numberOfLines={2}>
+              {item.productName || item.storeName}
             </Text>
             <ChevronRight size={16} color={DH.textMuted} strokeWidth={2.4} />
           </View>
 
           <GridPriceBlock item={item} />
-
-          <Text style={styles.gridSubtitle} numberOfLines={2}>
-            {subtitle(item)}
-          </Text>
 
           {canAddToBasket && onAddToBasket && !hideBasket ? (
             <TouchableOpacity
@@ -284,12 +282,12 @@ const styles = StyleSheet.create({
     ...Platform.select({
       ios: {
         shadowColor: DH.shadow,
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.1,
-        shadowRadius: 20,
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.04,
+        shadowRadius: 8,
       },
       android: {
-        elevation: 6,
+        elevation: 2,
       },
     }),
   },
@@ -419,21 +417,26 @@ const styles = StyleSheet.create({
   },
   gridPriceRow: {
     flexDirection: "row",
-    alignItems: "baseline",
-    flexWrap: "wrap",
-    gap: 8,
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 6,
   },
   gridDealPrice: {
     color: DH.primary,
     fontSize: 18,
     fontWeight: "900",
     letterSpacing: -0.4,
+    flexShrink: 1,
+    minWidth: 0,
+    paddingRight: 4,
   },
   gridWasPrice: {
     color: DH.textMuted,
     fontSize: 12,
     fontWeight: "600",
     textDecorationLine: "line-through",
+    flexShrink: 0,
+    textAlign: "right",
   },
   gridSubtitle: {
     color: DH.textSoft,
@@ -468,12 +471,12 @@ const styles = StyleSheet.create({
     ...Platform.select({
       ios: {
         shadowColor: "#14532D",
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.09,
-        shadowRadius: 14,
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.04,
+        shadowRadius: 8,
       },
       android: {
-        elevation: 5,
+        elevation: 2,
       },
     }),
   },

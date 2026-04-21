@@ -2,7 +2,7 @@ import axios, { AxiosInstance, AxiosError, AxiosResponse } from "axios";
 import { Platform } from "react-native";
 import * as Device from 'expo-device';
 import { session } from "./sessionManager";
-import { apiBaseUrl } from "./config";
+import { apiBaseUrl, getApiBaseUrlCandidates } from "./config";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AUTHINFO_KEY } from "./sessionManager";
 import { logger } from "../utils/logger";
@@ -73,6 +73,10 @@ export function makeApi(
   options: { baseUrl?: string; contentType?: string } = {}
 ): AxiosInstance {
   const { baseUrl = apiBaseUrl, contentType = "application/json" } = options;
+  const fallbackBaseUrls = [
+    baseUrl,
+    ...getApiBaseUrlCandidates().filter((candidate) => candidate !== baseUrl),
+  ];
   logger.debug("[makeApi] Creating API instance", { withAuth, baseUrl });
 
   // Get device info for headers
@@ -90,6 +94,51 @@ export function makeApi(
     withCredentials: withAuth, // Only use credentials for authenticated requests
     timeout: 30000, // 30 seconds timeout
   });
+
+  const isRetriableNetworkError = (error: AxiosError) => {
+    if (error.response) return false;
+    const code = (error.code ?? "").toLowerCase();
+    const message = (error.message ?? "").toLowerCase();
+
+    return (
+      code === "err_network" ||
+      code === "econnaborted" ||
+      code === "etimedout" ||
+      code === "enotfound" ||
+      code === "econnrefused" ||
+      message.includes("network error") ||
+      message.includes("network request failed") ||
+      message.includes("timeout")
+    );
+  };
+
+  const tryFallbackRequest = (error: AxiosError) => {
+    if (!isRetriableNetworkError(error) || !error.config) {
+      return null;
+    }
+
+    const requestConfig = error.config as any;
+    const alreadyTried: string[] = Array.isArray(requestConfig.__triedBaseUrls)
+      ? requestConfig.__triedBaseUrls
+      : [requestConfig.baseURL || baseUrl];
+
+    const nextBaseUrl = fallbackBaseUrls.find((candidate) => !alreadyTried.includes(candidate));
+    if (!nextBaseUrl) {
+      return null;
+    }
+
+    requestConfig.__triedBaseUrls = [...alreadyTried, nextBaseUrl];
+    requestConfig.baseURL = nextBaseUrl;
+    api.defaults.baseURL = nextBaseUrl;
+
+    logger.warn("[API Retry] Network error, switching backend URL", {
+      from: alreadyTried[alreadyTried.length - 1],
+      to: nextBaseUrl,
+      url: requestConfig.url,
+    });
+
+    return api.request(requestConfig);
+  };
 
   if (withAuth) {
     logger.debug("[makeApi] Adding auth interceptors");
@@ -119,6 +168,11 @@ export function makeApi(
         return response.data;
       },
       async (error: AxiosError) => {
+        const fallbackResponse = tryFallbackRequest(error);
+        if (fallbackResponse) {
+          return fallbackResponse;
+        }
+
         // Check if global error handling is suppressed for this request
         const suppressGlobalError = error.config?.headers?.['X-Suppress-Global-Error'] === 'true';
         
@@ -207,6 +261,11 @@ export function makeApi(
         return response.data;
       },
       (error: AxiosError) => {
+        const fallbackResponse = tryFallbackRequest(error);
+        if (fallbackResponse) {
+          return fallbackResponse;
+        }
+
         // Handle all errors for non-auth API calls - show toast for all
         handleApiError(error, true);
 

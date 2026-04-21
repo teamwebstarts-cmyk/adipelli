@@ -20,7 +20,7 @@ const COPY = {
   paragraphs: [
     "Finder ranks nearby deals using your existing receipt scans and rewards activity—categories you buy often and stores you already visit rise to the top.",
     "We never sell this profile. It stays on our servers to match you with better nearby value. The more you use receipts and rewards, the sharper these picks get.",
-    "When history is thin, we blend in strong trending offers near your location so the list never feels empty.",
+    "If you have no receipt history yet, For You stays empty until you scan receipts and build your preference profile.",
   ],
 };
 

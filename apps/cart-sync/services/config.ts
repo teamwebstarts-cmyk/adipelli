@@ -34,22 +34,67 @@ function getExpoHost() {
   return null;
 }
 
-// API Base URL configuration
+function unique<T>(values: T[]) {
+  return Array.from(new Set(values));
+}
+
+function getDevApiBaseUrlCandidates() {
+  const devUrls: string[] = [];
+
+  const expoHost = getExpoHost();
+  if (expoHost) {
+    devUrls.push(`http://${expoHost}:${LOCAL_API_PORT}/api/v1/`);
+  }
+
+  // Emulator-safe URLs as last-resort local fallbacks.
+  if (Platform.OS === "android") {
+    devUrls.push(`http://10.0.2.2:${LOCAL_API_PORT}/api/v1/`);
+  }
+  if (Platform.OS === "ios") {
+    devUrls.push(`http://localhost:${LOCAL_API_PORT}/api/v1/`);
+  }
+  if (Platform.OS === "web") {
+    devUrls.push(`http://localhost:${LOCAL_API_PORT}/api/v1/`);
+  }
+
+  if (devUrls.length === 0) {
+    devUrls.push(`http://localhost:${LOCAL_API_PORT}/api/v1/`);
+  }
+
+  return unique(devUrls.map(normalizeApiBaseUrl));
+}
+
+// API Base URL candidates configuration
 // Priority:
-// 1. EXPO_PUBLIC_API_BASE_URL (set in packages/config/.env.local when you need a fixed LAN IP)
-// 2. Same host as the Expo/Metro dev server (physical device + QR: matches your PC on Wi‑Fi)
-// 3. Emulator: Android 10.0.2.2, iOS localhost
+// 1. EXPO_PUBLIC_API_BASE_URL (if explicitly set)
+// 2. Expo host + known LAN IPs (supports switching between Wi‑Fi networks)
+// 3. Emulator localhost mappings
 // 4. Production API
-const getApiBaseUrl = (): string => {
+export const getApiBaseUrlCandidates = (): string[] => {
+  const envUrls =
+    typeof process !== "undefined" ? process.env?.EXPO_PUBLIC_API_BASE_URLS : undefined;
+  if (envUrls && String(envUrls).trim()) {
+    const parsed = String(envUrls)
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean)
+      .map(normalizeApiBaseUrl);
+    if (parsed.length > 0) {
+      return unique(parsed);
+    }
+  }
+
   const envUrl =
     typeof process !== "undefined" ? process.env?.EXPO_PUBLIC_API_BASE_URL : undefined;
   if (envUrl && String(envUrl).trim()) {
-    return normalizeApiBaseUrl(String(envUrl).trim());
+    return [normalizeApiBaseUrl(String(envUrl).trim())];
   }
-  
-  // Default to local development
-  // In production, this should be set via environment variable
-  return "http://192.168.1.6:8000/api/v1/";
+
+  if (typeof __DEV__ !== "undefined" && __DEV__) {
+    return getDevApiBaseUrlCandidates();
+  }
+
+  return [PROD_API_BASE_URL];
 };
 
-export const apiBaseUrl = getApiBaseUrl();
+export const apiBaseUrl = getApiBaseUrlCandidates()[0];

@@ -19,97 +19,12 @@ type SmartBasketSheetProps = {
   lng?: number;
   addedItems: IDealCard[];
   onClose: () => void;
-  onRemoveItem: (item: IDealCard) => void;
-  onOpenDetail: (item: IDealCard) => void;
   onOpenStore: (storeId: string) => void;
 };
-
-function itemKey(item: IDealCard): string {
-  return `${item.source || "deal"}:${String(item.couponId || item.productId)}:${String(item.storeId)}`;
-}
 
 function formatMoney(value?: number | null): string {
   if (value == null || !Number.isFinite(Number(value))) return "$0.00";
   return `$${Number(value).toFixed(2)}`;
-}
-
-function estimateCouponDiscount(item: IDealCard): number {
-  if (item.source !== "coupon") return 0;
-
-  const couponValue = Number(item.couponValue) || 0;
-  if (couponValue <= 0) return 0;
-
-  if (item.couponType === "fixed") {
-    return couponValue;
-  }
-
-  if (item.couponType === "percentage") {
-    const basePrice =
-      item.originalPrice != null && Number.isFinite(Number(item.originalPrice))
-        ? Number(item.originalPrice)
-        : item.dealPrice != null && Number.isFinite(Number(item.dealPrice))
-          ? Number(item.dealPrice)
-          : 0;
-    if (basePrice <= 0) return 0;
-    return Math.round((basePrice * (couponValue / 100)) * 100) / 100;
-  }
-
-  return 0;
-}
-
-function estimateCheckoutPrice(item: IDealCard): number | null {
-  if (item.source === "deal") {
-    return item.dealPrice != null && Number.isFinite(Number(item.dealPrice))
-      ? Number(item.dealPrice)
-      : item.originalPrice != null && Number.isFinite(Number(item.originalPrice))
-        ? Number(item.originalPrice)
-        : null;
-  }
-
-  if (item.source === "coupon") {
-    const basePrice =
-      item.originalPrice != null && Number.isFinite(Number(item.originalPrice))
-        ? Number(item.originalPrice)
-        : item.dealPrice != null && Number.isFinite(Number(item.dealPrice))
-          ? Number(item.dealPrice)
-          : null;
-    if (basePrice == null) return null;
-
-    if (item.couponType === "fixed") {
-      return Math.max(0, basePrice - (Number(item.couponValue) || 0));
-    }
-
-    if (item.couponType === "percentage") {
-      return Math.max(0, basePrice * (1 - (Number(item.couponValue) || 0) / 100));
-    }
-
-    return basePrice;
-  }
-
-  if (item.originalPrice != null && Number.isFinite(Number(item.originalPrice))) {
-    return Number(item.originalPrice);
-  }
-
-  return item.dealPrice != null && Number.isFinite(Number(item.dealPrice))
-    ? Number(item.dealPrice)
-    : null;
-}
-
-function estimateCashbackValue(item: IDealCard): number {
-  const checkoutPrice = estimateCheckoutPrice(item);
-  const cashbackRate = Number(item.cashbackRate) || 0;
-  if (checkoutPrice == null || checkoutPrice <= 0 || cashbackRate <= 0) return 0;
-  return Math.round((checkoutPrice * cashbackRate) * 100) / 100;
-}
-
-function estimateOfferValue(item: IDealCard): number {
-  const directSavings =
-    item.savingsAmount != null && Number.isFinite(Number(item.savingsAmount))
-      ? Number(item.savingsAmount)
-      : 0;
-  const couponDiscount = estimateCouponDiscount(item);
-  const cashbackValue = estimateCashbackValue(item);
-  return Math.round((directSavings + couponDiscount + cashbackValue) * 100) / 100;
 }
 
 export function SmartBasketSheet({
@@ -118,23 +33,32 @@ export function SmartBasketSheet({
   lng,
   addedItems,
   onClose,
-  onRemoveItem,
-  onOpenDetail,
   onOpenStore,
 }: SmartBasketSheetProps) {
   const [loading, setLoading] = useState(false);
-  const [suggestedItems, setSuggestedItems] = useState<IDealCard[]>([]);
+  const [comparisonItems, setComparisonItems] = useState<
+    Array<{
+      comparisonKey: string;
+      productName: string;
+      brand?: string;
+      category?: string;
+      bestOffer: IDealCard & { effectivePrice: number };
+      offers: Array<IDealCard & { effectivePrice: number }>;
+    }>
+  >([]);
+  const [expandedKey, setExpandedKey] = useState<string | null>(null);
 
   useEffect(() => {
     if (!visible || typeof lat !== "number" || typeof lng !== "number") {
-      setSuggestedItems([]);
+      setComparisonItems([]);
       setLoading(false);
       return;
     }
 
     let mounted = true;
     setLoading(true);
-    setSuggestedItems([]);
+    setComparisonItems([]);
+    setExpandedKey(null);
     dealsHubService
       .getSmartBasket({
         lat,
@@ -143,11 +67,11 @@ export function SmartBasketSheet({
       })
       .then((response) => {
         if (!mounted) return;
-        setSuggestedItems(response.basketItems || []);
+        setComparisonItems(response.comparisonItems || []);
       })
       .catch((error) => {
         console.warn("[DealsHub] smart basket error:", error);
-        if (mounted) setSuggestedItems([]);
+        if (mounted) setComparisonItems([]);
       })
       .finally(() => {
         if (mounted) setLoading(false);
@@ -158,54 +82,10 @@ export function SmartBasketSheet({
     };
   }, [visible, lat, lng, addedItems]);
 
-  const addedKeys = useMemo(() => new Set(addedItems.map((item) => itemKey(item))), [addedItems]);
-
-  const combinedItems = useMemo(() => {
-    const map = new Map<string, IDealCard>();
-    for (const item of addedItems) {
-      map.set(itemKey(item), item);
-    }
-    for (const item of suggestedItems) {
-      const key = itemKey(item);
-      if (!map.has(key)) {
-        map.set(key, item);
-      }
-    }
-    return [...map.values()];
-  }, [addedItems, suggestedItems]);
-
-  const groupedByStore = useMemo(() => {
-    const map = new Map<
-      string,
-      {
-        storeId: string;
-        storeName: string;
-        storeDistanceText?: string;
-        storeDistanceMeters?: number;
-        items: IDealCard[];
-      }
-    >();
-
-    for (const item of combinedItems) {
-      const key = String(item.storeId);
-      const existing = map.get(key);
-      if (existing) {
-        existing.items.push(item);
-        continue;
-      }
-      map.set(key, {
-        storeId: key,
-        storeName: item.storeName,
-        storeDistanceText: item.storeDistanceText,
-        storeDistanceMeters: item.storeDistanceMeters,
-        items: [item],
-      });
-    }
-
-    return [...map.values()].sort(
-      (a, b) => (a.storeDistanceMeters ?? Infinity) - (b.storeDistanceMeters ?? Infinity)
-    );
-  }, [combinedItems]);
+  const totalComparedOffers = useMemo(
+    () => comparisonItems.reduce((sum, item) => sum + item.offers.length, 0),
+    [comparisonItems]
+  );
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -219,7 +99,7 @@ export function SmartBasketSheet({
             </View>
             <View>
               <Text style={styles.headerTitle}>Smart Basket</Text>
-              <Text style={styles.headerSubtitle}>Best-value nearby basket from savings, coupons, and cashback</Text>
+              <Text style={styles.headerSubtitle}>Compare prices across stores and pick the lowest one</Text>
             </View>
           </View>
           <TouchableOpacity style={styles.closeButton} onPress={onClose}>
@@ -235,76 +115,74 @@ export function SmartBasketSheet({
             </View>
           ) : null}
 
-          {!loading && combinedItems.length === 0 ? (
+          {!loading && comparisonItems.length === 0 ? (
             <View style={styles.emptyState}>
               <Sparkles size={22} color="#166534" strokeWidth={2.2} />
-              <Text style={styles.emptyTitle}>Nothing here yet</Text>
+              <Text style={styles.emptyTitle}>No comparable products yet</Text>
               <Text style={styles.emptyText}>
-                Add nearby deals from Store Deals or For You and we’ll turn them into a higher-value basket.
+                We could not find matching products across stores right now. Try again in a bit.
               </Text>
             </View>
           ) : null}
 
-          {groupedByStore.map((group) => (
-            <View key={group.storeId} style={styles.storeCard}>
-              <View style={styles.storeHeader}>
-                <View style={styles.storeHeaderLeft}>
-                  <View style={styles.storeDot}>
-                    <Store size={14} color="#166534" strokeWidth={2.2} />
-                  </View>
-                  <View>
-                    <Text style={styles.storeName}>{group.storeName}</Text>
-                    {group.storeDistanceText ? (
-                      <View style={styles.distanceRow}>
-                        <MapPin size={12} color="#64748B" strokeWidth={2.2} />
-                        <Text style={styles.distanceText}>{group.storeDistanceText}</Text>
-                      </View>
-                    ) : null}
-                  </View>
-                </View>
-                <TouchableOpacity style={styles.storeButton} onPress={() => onOpenStore(group.storeId)}>
-                  <Text style={styles.storeButtonText}>Open store</Text>
-                </TouchableOpacity>
-              </View>
+          {!loading && comparisonItems.length > 0 ? (
+            <Text style={styles.summaryText}>
+              Comparing {comparisonItems.length} products across {totalComparedOffers} store offers
+            </Text>
+          ) : null}
 
-              {group.items.map((item) => {
-                const added = addedKeys.has(itemKey(item));
-                return (
-                  <TouchableOpacity
-                    key={itemKey(item)}
-                    style={styles.itemRow}
-                    activeOpacity={0.92}
-                    onPress={() => onOpenDetail(item)}
-                  >
-                    <View style={styles.itemTextWrap}>
-                      <Text style={styles.itemName} numberOfLines={1}>
-                        {item.productName}
-                      </Text>
+          {comparisonItems.map((item) => {
+            const expanded = expandedKey === item.comparisonKey;
+            return (
+              <TouchableOpacity
+                key={item.comparisonKey}
+                style={styles.storeCard}
+                activeOpacity={0.95}
+                onPress={() =>
+                  setExpandedKey((prev) => (prev === item.comparisonKey ? null : item.comparisonKey))
+                }
+              >
+                <View style={styles.storeHeader}>
+                  <View style={styles.storeHeaderLeft}>
+                    <View style={styles.storeDot}>
+                      <Store size={14} color="#166534" strokeWidth={2.2} />
+                    </View>
+                    <View>
+                      <Text style={styles.storeName} numberOfLines={1}>{item.productName}</Text>
                       <Text style={styles.itemMeta} numberOfLines={1}>
-                        {added ? "Added by you" : "Top value pick"}
+                        Best at {item.bestOffer.storeName}
                       </Text>
                     </View>
-                    <View style={styles.itemActions}>
-                      <Text style={styles.itemSavings}>
-                        {estimateOfferValue(item) > 0
-                          ? `Value ${formatMoney(estimateOfferValue(item))}`
-                          : item.storeDistanceText || "Nearby"}
-                      </Text>
-                      {added ? (
-                        <TouchableOpacity style={styles.removeChip} onPress={() => onRemoveItem(item)}>
-                          <Text style={styles.removeChipText}>Remove</Text>
-                        </TouchableOpacity>
-                      ) : (
-                        <View style={styles.suggestedChip}>
-                          <Text style={styles.suggestedChipText}>Suggested</Text>
+                  </View>
+                  <Text style={styles.itemSavings}>{formatMoney(item.bestOffer.effectivePrice)}</Text>
+                </View>
+
+                {expanded ? (
+                  <View>
+                    {item.offers.map((offer) => (
+                      <View key={`${item.comparisonKey}:${offer.storeId}`} style={styles.itemRow}>
+                        <View style={styles.itemTextWrap}>
+                          <Text style={styles.itemName} numberOfLines={1}>{offer.storeName}</Text>
+                          {offer.storeDistanceText ? (
+                            <View style={styles.distanceRow}>
+                              <MapPin size={12} color="#64748B" strokeWidth={2.2} />
+                              <Text style={styles.distanceText}>{offer.storeDistanceText}</Text>
+                            </View>
+                          ) : null}
                         </View>
-                      )}
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          ))}
+                        <View style={styles.itemActions}>
+                          <Text style={styles.itemSavings}>{formatMoney(offer.effectivePrice)}</Text>
+                          <TouchableOpacity style={styles.storeButton} onPress={() => onOpenStore(String(offer.storeId))}>
+                            <Text style={styles.storeButtonText}>Open store</Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
+              </TouchableOpacity>
+            );
+          })}
         </ScrollView>
       </View>
     </Modal>
@@ -379,6 +257,13 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingBottom: 24,
+  },
+  summaryText: {
+    color: "#64748B",
+    fontSize: 12,
+    fontWeight: "700",
+    marginBottom: 10,
+    paddingHorizontal: 4,
   },
   loadingState: {
     flexDirection: "row",

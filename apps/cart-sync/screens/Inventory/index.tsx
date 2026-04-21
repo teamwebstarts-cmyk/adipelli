@@ -347,7 +347,12 @@ const QuickAddCategoryRow = React.memo(({
   onPress: () => void;
   disabled: boolean;
 }) => (
-  <View style={styles.categoryCard}>
+  <TouchableOpacity
+    style={styles.categoryCard}
+    onPress={onPress}
+    activeOpacity={0.75}
+    disabled={disabled}
+  >
     <View style={styles.categoryCardLeft}>
       <View style={styles.categoryIcon}>
         <Package color="#166534" size={24} />
@@ -359,15 +364,10 @@ const QuickAddCategoryRow = React.memo(({
         </Text>
       </View>
     </View>
-    <TouchableOpacity
-      style={styles.eyeIconButton}
-      onPress={onPress}
-      activeOpacity={0.7}
-      disabled={disabled}
-    >
+    <View style={styles.eyeIconButton}>
       <Eye color="#166534" size={20} />
-    </TouchableOpacity>
-  </View>
+    </View>
+  </TouchableOpacity>
 ));
 QuickAddCategoryRow.displayName = 'QuickAddCategoryRow';
 

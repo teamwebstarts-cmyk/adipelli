@@ -46,7 +46,6 @@ export interface IPersonalizedDealsResponse<_Id = string> {
   sections?: {
     basedOnPurchases: IDealCard<_Id>[];
     favoriteStores: IDealCard<_Id>[];
-    trending: IDealCard<_Id>[];
   };
 }
 
@@ -58,8 +57,24 @@ export interface ISmartBasketStoreGroup<_Id = string> {
   items: IDealCard<_Id>[];
 }
 
+export interface IPriceComparisonOffer<_Id = string> extends IDealCard<_Id> {
+  effectivePrice: number;
+}
+
+export interface IPriceComparisonItem<_Id = string> {
+  comparisonKey: string;
+  productId: _Id | string;
+  productName: string;
+  brand?: string;
+  category?: string;
+  productImage?: string;
+  bestOffer: IPriceComparisonOffer<_Id>;
+  offers: IPriceComparisonOffer<_Id>[];
+}
+
 export interface ISmartBasketResult<_Id = string> {
   basketItems: IDealCard<_Id>[];
   estimatedSavings: number;
   storeGroups: ISmartBasketStoreGroup<_Id>[];
+  comparisonItems?: IPriceComparisonItem<_Id>[];
 }

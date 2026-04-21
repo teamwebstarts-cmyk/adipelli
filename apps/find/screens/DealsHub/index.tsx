@@ -166,11 +166,12 @@ export default function DealsHubScreen() {
 
       <View style={styles.mainColumn}>
         <View style={[styles.tabBody, { paddingBottom: bottomChrome }]}>
-          {activeTab === "store" ? (
+          <View style={{ flex: 1, display: activeTab === "store" ? "flex" : "none" }}>
             <StoreDealsTab lat={coords.lat} lng={coords.lng} basketItems={basketItems} onAddToBasket={addToBasket} />
-          ) : (
+          </View>
+          <View style={{ flex: 1, display: activeTab === "foryou" ? "flex" : "none" }}>
             <ForYouTab lat={coords.lat} lng={coords.lng} onOpenStore={openForYouStore} />
-          )}
+          </View>
         </View>
       </View>
 
@@ -202,8 +203,6 @@ export default function DealsHubScreen() {
         lng={coords.lng}
         addedItems={basketItems}
         onClose={() => setBasketVisible(false)}
-        onRemoveItem={removeFromBasket}
-        onOpenDetail={openDetail}
         onOpenStore={(storeId) => navigation.navigate("station-profile", { stationId: storeId })}
       />
     </View>

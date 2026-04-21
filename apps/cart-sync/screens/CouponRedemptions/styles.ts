@@ -6,78 +6,15 @@ const isSmallScreen = SCREEN_WIDTH < 375;
 export const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F0FDF4',
-  },
-
-  // Header
-  header: {
-    paddingTop: 52,
-    paddingBottom: 24,
-    paddingHorizontal: 20,
-    borderBottomLeftRadius: 32,
-    borderBottomRightRadius: 32,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  headerGradient: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  headerPattern: {
-    position: 'absolute',
-    width: '100%',
-    height: '100%',
-    top: 0,
-    left: 0,
-  },
-  headerCircle: {
-    position: 'absolute',
-    borderRadius: 999,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  headerContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    width: '100%',
-    position: 'relative',
-    zIndex: 2,
-  },
-  backButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.35)',
-  },
-  headerTextBlock: {
-    flex: 1,
-    marginLeft: 16,
-  },
-  headerTitle: {
-    fontSize: 26,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: -0.6,
-  },
-  headerSubtitle: {
-    fontSize: 14,
-    color: 'rgba(255, 255, 255, 0.85)',
-    marginTop: 4,
-    fontWeight: '500',
-  },
-  headerRight: {
-    width: 48,
+    backgroundColor: '#F1F5F9',
   },
 
   // Search
   searchContainer: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
+    paddingHorizontal: isSmallScreen ? 16 : 18,
+    paddingTop: 12,
     paddingBottom: 12,
-    backgroundColor: '#F0FDF4',
+    backgroundColor: '#F1F5F9',
   },
   searchInputWrapper: {
     flexDirection: 'row',
@@ -87,12 +24,12 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 14,
     borderWidth: 1,
-    borderColor: '#D1FAE5',
-    shadowColor: '#166534',
+    borderColor: '#E2E8F0',
+    shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
+    shadowOpacity: 0.05,
     shadowRadius: 12,
-    elevation: 3,
+    elevation: 2,
   },
   searchIcon: {
     marginRight: 12,

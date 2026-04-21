@@ -15,21 +15,21 @@ import {
   Camera as CameraIcon,
   CheckCircle,
   XCircle,
-  ChevronLeft,
   Coffee,
   Gift,
 } from "lucide-react-native";
 import { useNavigation } from "@react-navigation/native";
 import { CameraView, useCameraPermissions } from "expo-camera";
+import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { streakService } from "../../services";
 import type { RedeemBarcodeResult } from "../../services/streak";
+import { COFFEE_STREAK } from "../../styles/coffeeStreakTheme";
 import { isSmallScreen, SCREEN_W } from "../../utils/responsive";
+import { SettingsFlowHeader } from "../../components/SettingsFlowHeader";
 
-/** Cart-sync store app primary (matches Settings / Coffee Streak) */
-const BRAND_GREEN = "#166534";
-const BRAND_GREEN_DARK = "#14532D";
-/** Warm coffee / reward accent (replaces purple — ties to “coffee reward”) */
+const BRAND_GREEN = COFFEE_STREAK.green;
+const BRAND_GREEN_DARK = COFFEE_STREAK.greenDark;
 const COFFEE_AMBER = "#B45309";
 const COFFEE_CREAM = "#FFFBEB";
 
@@ -93,27 +93,10 @@ export default function StreakRewardScannerScreen() {
   };
 
   const renderHeader = () => (
-    <View style={styles.header}>
-      <View style={styles.headerPattern}>
-        <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
-        <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
-        <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
-      </View>
-      <View style={styles.headerContent}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => navigation.goBack()}
-          activeOpacity={0.7}
-        >
-          <ChevronLeft size={isSmallScreen ? 20 : 24} color="#FFFFFF" strokeWidth={2.5} />
-        </TouchableOpacity>
-        <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle}>Scan Reward</Text>
-          <Text style={styles.headerSubtitle}>Confirm customer streak reward</Text>
-        </View>
-        <View style={styles.placeholder} />
-      </View>
-    </View>
+    <SettingsFlowHeader
+      title="Scan reward"
+      subtitle="Customer’s free-drink barcode"
+    />
   );
 
   if (permission === null) {
@@ -122,7 +105,7 @@ export default function StreakRewardScannerScreen() {
         <StatusBar barStyle="light-content" backgroundColor={BRAND_GREEN} />
         {renderHeader()}
         <View style={styles.centerWrap}>
-          <Text style={styles.permissionLoadingText}>Requesting camera access…</Text>
+          <Text style={styles.permissionLoadingText}>Camera…</Text>
         </View>
       </View>
     );
@@ -138,17 +121,24 @@ export default function StreakRewardScannerScreen() {
             <View style={styles.permissionIconWrap}>
               <CameraIcon size={48} color={BRAND_GREEN} strokeWidth={1.5} />
             </View>
-            <Text style={styles.permissionTitle}>Camera access required</Text>
+            <Text style={styles.permissionTitle}>Camera needed</Text>
             <Text style={styles.permissionSubtext}>
-              Camera permission is needed to scan customer reward barcodes.
+              To scan reward barcodes from the Find app.
             </Text>
             <TouchableOpacity
-              style={styles.permissionButton}
+              style={styles.permissionButtonWrap}
               onPress={requestCameraPermission}
-              activeOpacity={0.85}
+              activeOpacity={0.92}
             >
-              <CameraIcon size={20} color="#FFFFFF" strokeWidth={2.5} />
-              <Text style={styles.permissionButtonText}>Allow camera access</Text>
+              <LinearGradient
+                colors={[...COFFEE_STREAK.gradientPrimary]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.permissionButton}
+              >
+                <CameraIcon size={20} color="#FFFFFF" strokeWidth={2.5} />
+                <Text style={styles.permissionButtonText}>Allow camera</Text>
+              </LinearGradient>
             </TouchableOpacity>
           </View>
         </View>
@@ -166,12 +156,15 @@ export default function StreakRewardScannerScreen() {
       <View style={styles.scannerBody}>
         {/* Instruction strip */}
         <View style={styles.instructionStrip}>
-          <View style={styles.instructionIconWrap}>
-            <Coffee size={16} color={COFFEE_AMBER} strokeWidth={2.5} />
+          <View style={styles.instructionAccent} />
+          <View style={styles.instructionInner}>
+            <View style={styles.instructionIconWrap}>
+              <Coffee size={16} color={COFFEE_AMBER} strokeWidth={2.5} />
+            </View>
+            <Text style={styles.instructionStripText}>
+              Align the barcode from the customer&apos;s phone
+            </Text>
           </View>
-          <Text style={styles.instructionStripText}>
-            Point the camera at the barcode on the customer&apos;s phone screen
-          </Text>
         </View>
 
         {/* Camera View */}
@@ -204,14 +197,21 @@ export default function StreakRewardScannerScreen() {
       <View style={[styles.bottomContainer, { paddingBottom: bottomPad }]}>
         <TouchableOpacity
           style={[
-            styles.manualButton,
+            styles.manualButtonWrap,
             scanned && !showResultModal && styles.manualButtonDisabled,
           ]}
           onPress={() => setShowManualEntryModal(true)}
           disabled={scanned && !showResultModal}
-          activeOpacity={0.88}
+          activeOpacity={0.92}
         >
-          <Text style={styles.manualButtonText}>Enter code manually</Text>
+          <LinearGradient
+            colors={[...COFFEE_STREAK.gradientPrimary]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.manualButton}
+          >
+            <Text style={styles.manualButtonText}>Enter code manually</Text>
+          </LinearGradient>
         </TouchableOpacity>
       </View>
       </View>
@@ -233,9 +233,15 @@ export default function StreakRewardScannerScreen() {
             ]}
           >
             <View style={styles.resultModal}>
+              <LinearGradient
+                colors={[COFFEE_STREAK.greenMid, COFFEE_STREAK.greenDark]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.resultModalTopBar}
+              />
               <ScrollView
                 showsVerticalScrollIndicator={false}
-                contentContainerStyle={{ paddingBottom: 24 }}
+                contentContainerStyle={{ paddingBottom: 24, paddingTop: 4 }}
               >
                 <View style={styles.resultModalHeader}>
                   {result?.success ? (
@@ -364,105 +370,53 @@ const styles = StyleSheet.create({
   /** Matches Settings / Coffee Streak (page chrome) */
   screenRoot: {
     flex: 1,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: COFFEE_STREAK.pageBg,
   },
   scannerBody: {
     flex: 1,
     backgroundColor: "#000000",
   },
 
-  /* Header — same as Settings/styles.ts */
-  header: {
-    backgroundColor: BRAND_GREEN,
-    paddingTop: 50,
-    paddingBottom: isSmallScreen ? 16 : 20,
-    paddingHorizontal: isSmallScreen ? 14 : 18,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
-    shadowColor: BRAND_GREEN,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    elevation: 8,
-    position: "relative",
-    overflow: "hidden",
-  },
-  headerPattern: {
-    position: "absolute",
-    width: "100%",
-    height: "100%",
-    top: 0,
-    left: 0,
-  },
-  headerCircle: {
-    position: "absolute",
-    width: 150,
-    height: 150,
-    borderRadius: 75,
-    backgroundColor: "rgba(255, 255, 255, 0.1)",
-  },
-  headerContent: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    position: "relative",
-    zIndex: 2,
-  },
-  backButton: {
-    width: 50,
-    height: 50,
-    borderRadius: 16,
-    backgroundColor: "rgba(255, 255, 255, 0.25)",
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.3)",
-  },
-  headerCenter: {
-    flex: 1,
-    alignItems: "center",
-    marginHorizontal: 12,
-  },
-  headerTitle: {
-    fontSize: isSmallScreen ? 22 : 26,
-    fontWeight: "900",
-    color: "#FFFFFF",
-    marginBottom: 4,
-    letterSpacing: -0.6,
-  },
-  headerSubtitle: {
-    fontSize: isSmallScreen ? 12 : 13,
-    color: "rgba(255, 255, 255, 0.92)",
-    fontWeight: "500",
-  },
-  placeholder: {
-    width: isSmallScreen ? 36 : 40,
-  },
-
   instructionStrip: {
     flexDirection: "row",
+    alignItems: "stretch",
+    backgroundColor: COFFEE_STREAK.surface,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: COFFEE_STREAK.border,
+    shadowColor: COFFEE_STREAK.shadow,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  instructionAccent: {
+    width: 4,
+    backgroundColor: BRAND_GREEN,
+  },
+  instructionInner: {
+    flex: 1,
+    flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    backgroundColor: COFFEE_CREAM,
+    gap: 12,
     paddingHorizontal: isSmallScreen ? 14 : 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "#FEF3C7",
+    paddingVertical: 14,
   },
   instructionIconWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    backgroundColor: "#FEF3C7",
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: COFFEE_CREAM,
     alignItems: "center",
     justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "#FDE68A",
   },
   instructionStripText: {
     flex: 1,
-    fontSize: 13,
+    fontSize: 14,
     color: "#78350F",
-    fontWeight: "600",
-    lineHeight: 18,
+    fontWeight: "700",
+    lineHeight: 20,
   },
 
   cameraContainer: {
@@ -486,14 +440,14 @@ const styles = StyleSheet.create({
   },
   corner: {
     position: "absolute",
-    width: 32,
-    height: 32,
-    borderColor: "#F59E0B",
+    width: 28,
+    height: 28,
+    borderColor: "#FFFFFF",
   },
-  cornerTopLeft: { top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4 },
-  cornerTopRight: { top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4 },
-  cornerBottomLeft: { bottom: 0, left: 0, borderBottomWidth: 4, borderLeftWidth: 4 },
-  cornerBottomRight: { bottom: 0, right: 0, borderBottomWidth: 4, borderRightWidth: 4 },
+  cornerTopLeft: { top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4, borderTopLeftRadius: 4 },
+  cornerTopRight: { top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4, borderTopRightRadius: 4 },
+  cornerBottomLeft: { bottom: 0, left: 0, borderBottomWidth: 4, borderLeftWidth: 4, borderBottomLeftRadius: 4 },
+  cornerBottomRight: { bottom: 0, right: 0, borderBottomWidth: 4, borderRightWidth: 4, borderBottomRightRadius: 4 },
 
   loadingOverlay: {
     ...StyleSheet.absoluteFillObject,
@@ -502,17 +456,19 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   loadingCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 18,
-    paddingHorizontal: 28,
-    paddingVertical: 22,
+    backgroundColor: COFFEE_STREAK.surface,
+    borderRadius: 20,
+    paddingHorizontal: 32,
+    paddingVertical: 24,
     alignItems: "center",
     gap: 12,
-    shadowColor: "#000",
-    shadowOpacity: 0.2,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 10,
+    borderWidth: 1,
+    borderColor: COFFEE_STREAK.border,
+    shadowColor: COFFEE_STREAK.shadow,
+    shadowOpacity: 0.15,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 12,
   },
   loadingText: {
     fontSize: 15,
@@ -523,22 +479,30 @@ const styles = StyleSheet.create({
   bottomContainer: {
     paddingHorizontal: isSmallScreen ? 14 : 18,
     paddingTop: 14,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: COFFEE_STREAK.surface,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "#E2E8F0",
+    borderTopColor: COFFEE_STREAK.border,
+    shadowColor: COFFEE_STREAK.shadow,
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  manualButtonWrap: {
+    borderRadius: 16,
+    overflow: "hidden",
+    shadowColor: BRAND_GREEN_DARK,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.28,
+    shadowRadius: 10,
+    elevation: 6,
   },
   manualButton: {
-    backgroundColor: BRAND_GREEN,
-    paddingVertical: 15,
-    minHeight: 52,
-    borderRadius: 14,
+    paddingVertical: 16,
+    minHeight: 54,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: BRAND_GREEN,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.22,
-    shadowRadius: 8,
-    elevation: 4,
   },
   manualButtonDisabled: {
     opacity: 0.45,
@@ -554,7 +518,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#F8FAFC",
+    backgroundColor: COFFEE_STREAK.pageBg,
   },
   permissionLoadingText: {
     fontSize: 15,
@@ -566,21 +530,21 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     padding: 24,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: COFFEE_STREAK.pageBg,
   },
   permissionCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
+    backgroundColor: COFFEE_STREAK.surface,
+    borderRadius: 24,
     padding: 28,
     alignItems: "center",
     gap: 14,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
-    shadowColor: BRAND_GREEN,
-    shadowOpacity: 0.1,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 4,
+    borderColor: COFFEE_STREAK.border,
+    shadowColor: COFFEE_STREAK.shadow,
+    shadowOpacity: 0.12,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 6,
     width: "100%",
     maxWidth: 400,
   },
@@ -595,27 +559,37 @@ const styles = StyleSheet.create({
     borderColor: "#FCD34D",
   },
   permissionTitle: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: "800",
-    color: "#111827",
+    color: COFFEE_STREAK.text,
     textAlign: "center",
+    letterSpacing: -0.3,
   },
   permissionSubtext: {
     fontSize: 14,
-    color: "#64748B",
+    color: COFFEE_STREAK.textMuted,
     textAlign: "center",
     lineHeight: 21,
-    fontWeight: "500",
+    fontWeight: "600",
+  },
+  permissionButtonWrap: {
+    alignSelf: "stretch",
+    borderRadius: 16,
+    overflow: "hidden",
+    marginTop: 4,
+    shadowColor: BRAND_GREEN_DARK,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 4,
   },
   permissionButton: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    backgroundColor: BRAND_GREEN,
-    paddingVertical: 14,
+    gap: 10,
+    paddingVertical: 15,
     paddingHorizontal: 24,
-    minHeight: 52,
-    borderRadius: 14,
+    minHeight: 54,
     justifyContent: "center",
   },
   permissionButtonText: {
@@ -639,11 +613,22 @@ const styles = StyleSheet.create({
   },
 
   resultModal: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 24,
+    backgroundColor: COFFEE_STREAK.surface,
+    borderRadius: 26,
     padding: 24,
+    paddingTop: 22,
     borderWidth: 1,
-    borderColor: "#F1F5F9",
+    borderColor: COFFEE_STREAK.border,
+    overflow: "hidden",
+  },
+  resultModalTopBar: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 4,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
   },
   resultModalHeader: {
     alignItems: "center",

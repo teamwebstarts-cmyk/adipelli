@@ -3,16 +3,10 @@ import {
   View,
   Text,
   ScrollView,
-  TouchableOpacity,
   StatusBar,
-  Dimensions,
 } from 'react-native';
-import { ChevronLeft } from 'lucide-react-native';
-import { useNavigation } from '@react-navigation/native';
+import { SettingsFlowHeader } from '../../components/SettingsFlowHeader';
 import { styles } from './styles';
-
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const isSmallScreen = SCREEN_WIDTH < 375;
 
 const PRIVACY_SECTIONS: { title: string; body: string | string[] }[] = [
   {
@@ -85,8 +79,6 @@ const PRIVACY_SECTIONS: { title: string; body: string | string[] }[] = [
 ];
 
 const PrivacyPolicyScreen = () => {
-  const navigation = useNavigation();
-
   const renderBody = (body: string | string[]) => {
     if (typeof body === 'string') {
       return body.split('\n\n').map((para, i) => (
@@ -120,36 +112,7 @@ const PrivacyPolicyScreen = () => {
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#166534" />
 
-      <View style={styles.header}>
-        <View style={styles.headerPattern}>
-          <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
-          <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
-          <View
-            style={[
-              styles.headerCircle,
-              { bottom: -20, right: 50, width: 80, height: 80 },
-            ]}
-          />
-        </View>
-        <View style={styles.headerContent}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => navigation.goBack()}
-            activeOpacity={0.7}
-          >
-            <ChevronLeft
-              size={isSmallScreen ? 20 : 24}
-              color="#FFFFFF"
-              strokeWidth={2.5}
-            />
-          </TouchableOpacity>
-          <View style={styles.headerCenter}>
-            <Text style={styles.headerTitle}>Privacy Policy</Text>
-            <Text style={styles.headerSubtitle}>Your data protection</Text>
-          </View>
-          <View style={styles.placeholder} />
-        </View>
-      </View>
+      <SettingsFlowHeader title="Privacy Policy" subtitle="Your data protection" />
 
       <ScrollView
         style={styles.scrollView}

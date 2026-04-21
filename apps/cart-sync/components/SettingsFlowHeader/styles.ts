@@ -1,0 +1,80 @@
+import { StyleSheet } from "react-native";
+import { isSmallScreen, isShortScreen } from "../../utils/responsive";
+
+export const settingsFlowHeaderStyles = StyleSheet.create({
+  header: {
+    backgroundColor: "transparent",
+    paddingTop: isShortScreen ? 48 : 52,
+    paddingBottom: isSmallScreen ? 16 : 20,
+    paddingHorizontal: isSmallScreen ? 16 : 20,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.12,
+    shadowRadius: 20,
+    elevation: 10,
+    position: "relative",
+    overflow: "hidden",
+  },
+  headerGradient: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  headerPattern: {
+    position: "absolute",
+    width: "100%",
+    height: "100%",
+    top: 0,
+    left: 0,
+  },
+  headerCircle: {
+    position: "absolute",
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    backgroundColor: "rgba(255, 255, 255, 0.1)",
+  },
+  headerContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    position: "relative",
+    zIndex: 2,
+  },
+  backButton: {
+    width: 50,
+    height: 50,
+    borderRadius: 16,
+    backgroundColor: "rgba(255, 255, 255, 0.25)",
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.3)",
+  },
+  headerCenter: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: "center",
+    marginHorizontal: 8,
+  },
+  headerTitle: {
+    fontSize: isSmallScreen ? 21 : 24,
+    fontWeight: "800",
+    color: "#FFFFFF",
+    marginBottom: 4,
+    letterSpacing: -0.45,
+    textAlign: "center",
+    width: "100%",
+  },
+  headerSubtitle: {
+    fontSize: isSmallScreen ? 12 : 13,
+    color: "rgba(255, 255, 255, 0.88)",
+    fontWeight: "600",
+    textAlign: "center",
+    lineHeight: isSmallScreen ? 18 : 20,
+    width: "100%",
+  },
+  placeholder: {
+    width: 50,
+  },
+});

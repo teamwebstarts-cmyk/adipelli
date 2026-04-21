@@ -11,9 +11,10 @@ import {
   ScrollView,
   TextInput,
 } from 'react-native';
-import { ChevronLeft, Receipt, User, Calendar, DollarSign, Tag, Package, X, Ticket, Sparkles, Search, Mail, Phone, Scan } from 'lucide-react-native';
+import { Receipt, User, Calendar, DollarSign, Tag, Package, X, Ticket, Sparkles, Search, Mail, Phone, Scan } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
+import { SettingsFlowHeader } from '../../components/SettingsFlowHeader';
 import { styles } from './styles';
 import { couponService } from '../../services/coupon';
 
@@ -387,30 +388,7 @@ const CouponRedemptionsScreen = () => {
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#166534" />
 
-      {/* Header */}
-      <View style={styles.header}>
-        <LinearGradient
-          colors={['#15803d', '#166534', '#14532d']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.headerGradient}
-        />
-        <View style={styles.headerPattern}>
-          <View style={[styles.headerCircle, { top: -60, right: -40, width: 180, height: 180 }]} />
-          <View style={[styles.headerCircle, { top: 80, left: -50, width: 140, height: 140 }]} />
-          <View style={[styles.headerCircle, { bottom: -30, right: 60, width: 100, height: 100 }]} />
-        </View>
-        <View style={styles.headerContent}>
-          <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-            <ChevronLeft size={24} color="#FFFFFF" strokeWidth={2.5} />
-          </TouchableOpacity>
-          <View style={styles.headerTextBlock}>
-            <Text style={styles.headerTitle}>Coupon Redemptions</Text>
-            <Text style={styles.headerSubtitle}>Track your redeemed coupons</Text>
-          </View>
-          <View style={styles.headerRight} />
-        </View>
-      </View>
+      <SettingsFlowHeader title="Coupon Redemptions" subtitle="Track your redeemed coupons" />
 
       {/* Search bar */}
       {!loading && (

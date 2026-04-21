@@ -1,9 +1,18 @@
 import React, { useState, useRef, useCallback, useEffect, useMemo, memo } from 'react';
 import { View, Text, TextInput, TouchableOpacity, Pressable, ScrollView, FlatList, StyleSheet, StatusBar, Platform, ActivityIndicator, Alert, Modal, RefreshControl, AppState, AppStateStatus, Dimensions, Image } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
-import { Plus, Minus, ShoppingCart, Check, X, AlertCircle, ArrowLeft, Search, Package, Clock, Grid3x3, List, ChevronRight, TrendingUp, Filter, Store, ArrowRight, Info, ScanBarcode } from 'lucide-react-native';
+import { Plus, Minus, ShoppingCart, Check, X, AlertCircle, ArrowLeft, Search, Package, Clock, Grid3x3, List, ChevronRight, TrendingUp, Filter, Store, ArrowRight, ScanBarcode } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {styles} from "./styles"
+import {
+  storeNotFoundTitleStyle,
+  storeNotFoundSubtitleStyle,
+  storeNotFoundCtaLabelStyle,
+} from '../../styles/storeNotFoundEmptyState';
+import {
+  pendingApprovalHeaderStyle,
+  pendingApprovalScrollContent,
+} from '../../styles/pendingApprovalEmptyState';
 import { LinearGradient } from 'expo-linear-gradient';
 import { cartService, inventoryService, purchaseService, productService, storeProductConfigService } from '../../services';
 import { ICart, ICartItem, CartItemStatus } from '@adipeli/shared-types/src/cart';
@@ -2781,25 +2790,12 @@ const SelfCartSystem = () => {
                   })()}
 
                   {/* Title */}
-                  <Text style={[styles.emptyStateTitle, {
-                    marginTop: 0,
-                    fontSize: isSmallScreen || isShortScreen ? 24 : 28,
-                    fontWeight: '800',
-                    color: '#1F2937',
-                    marginBottom: 8,
-                  }]}>
+                  <Text style={storeNotFoundTitleStyle(isSmallScreen, isShortScreen)}>
                     {!user ? 'Please Log In' : 'Store Not Found'}
                   </Text>
 
                   {/* Subtitle */}
-                  <Text style={[styles.emptyStateSubtitle, {
-                    fontSize: isSmallScreen || isShortScreen ? 14 : 15,
-                    color: '#6B7280',
-                    lineHeight: isSmallScreen || isShortScreen ? 20 : 22,
-                    maxWidth: 300,
-                    marginBottom: isShortScreen ? 20 : 28,
-                    textAlign: 'center',
-                  }]}>
+                  <Text style={storeNotFoundSubtitleStyle(isSmallScreen, isShortScreen)}>
                     {!user
                       ? 'You need to be logged in to use the cart feature and manage your products.'
                       : 'Set up your store to start using the cart feature, manage inventory, and grow your business.'}
@@ -2836,73 +2832,19 @@ const SelfCartSystem = () => {
                         }}
                       >
                         <Store color="#FFFFFF" size={18} strokeWidth={2.5} />
-                        <Text style={{
-                          fontSize: isSmallScreen || isShortScreen ? 15 : 16,
-                          fontWeight: '700',
-                          color: '#FFFFFF',
-                          letterSpacing: 0.3,
-                        }}>
+                        <Text style={storeNotFoundCtaLabelStyle(isSmallScreen, isShortScreen)}>
                           Set Up Store
                         </Text>
                         <ArrowRight color="#FFFFFF" size={16} strokeWidth={2.5} />
                       </LinearGradient>
                     </TouchableOpacity>
                   )}
-
-                  {/* Additional Info Card */}
-                  {user && !store && (
-                    <View style={{
-                      marginTop: isShortScreen ? 16 : 24,
-                      width: '100%',
-                      maxWidth: 300,
-                      backgroundColor: '#FFFFFF',
-                      borderRadius: 14,
-                      padding: isShortScreen ? 14 : 16,
-                      borderWidth: 1,
-                      borderColor: '#E5E7EB',
-                      shadowColor: '#000',
-                      shadowOffset: { width: 0, height: 2 },
-                      shadowOpacity: 0.05,
-                      shadowRadius: 8,
-                      elevation: 2,
-                    }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
-                        <View style={{
-                          width: 36,
-                          height: 36,
-                          borderRadius: 18,
-                          backgroundColor: '#dcfce7',
-                          justifyContent: 'center',
-                          alignItems: 'center',
-                        }}>
-                          <Info color="#15803d" size={18} />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={{
-                            fontSize: 13,
-                            fontWeight: '600',
-                            color: '#1F2937',
-                            marginBottom: 4,
-                          }}>
-                            Quick Setup
-                          </Text>
-                          <Text style={{
-                            fontSize: 12,
-                            color: '#6B7280',
-                            lineHeight: 17,
-                          }}>
-                            Setting up your store takes just a few minutes. You'll be able to use the cart feature and manage inventory right away.
-                          </Text>
-                        </View>
-                      </View>
-                    </View>
-                  )}
                 </ScrollView>
               </View>
             ) : user && store && !store.verified ? (
               <View style={styles.container}>
                 <StatusBar barStyle="light-content" backgroundColor="#166534" />
-                <View style={styles.header}>
+                <View style={[styles.header, pendingApprovalHeaderStyle]}>
                   <View style={styles.headerPattern}>
                     <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
                     <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
@@ -2913,11 +2855,12 @@ const SelfCartSystem = () => {
                       <Text style={styles.headerTitle}>Self Cart</Text>
                       <Text style={styles.headerSubtitle}>Pending approval</Text>
                     </View>
+                    <View style={styles.headerRight} />
                   </View>
                 </View>
                 <ScrollView
                   style={{ flex: 1 }}
-                  contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 24, paddingVertical: isShortScreen ? 16 : 24 }}
+                  contentContainerStyle={pendingApprovalScrollContent}
                   showsVerticalScrollIndicator={false}
                   bounces={false}
                 >
@@ -2941,12 +2884,12 @@ const SelfCartSystem = () => {
                     );
                   })()}
 
-                  <Text style={[styles.emptyStateTitle, { marginTop: 0, fontSize: isSmallScreen || isShortScreen ? 24 : 28, fontWeight: '800', color: '#1F2937', marginBottom: 8 }]}>
+                  <Text style={storeNotFoundTitleStyle(isSmallScreen, isShortScreen)}>
                     Pending Approval
                   </Text>
 
-                  <Text style={[styles.emptyStateSubtitle, { fontSize: isSmallScreen || isShortScreen ? 14 : 15, color: '#6B7280', lineHeight: isSmallScreen || isShortScreen ? 20 : 22, maxWidth: 300, marginBottom: isShortScreen ? 20 : 28, textAlign: 'center' }]}>
-                    Your store is pending admin approval. Once verified, you'll have full access to the cart feature.
+                  <Text style={storeNotFoundSubtitleStyle(isSmallScreen, isShortScreen)}>
+                    Under review. We'll notify you when it's approved.
                   </Text>
 
                   <TouchableOpacity
@@ -2961,26 +2904,12 @@ const SelfCartSystem = () => {
                       style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: isSmallScreen || isShortScreen ? 13 : 15, paddingHorizontal: 24, borderRadius: 16, gap: 10, shadowColor: '#166534', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.35, shadowRadius: 12, elevation: 8 }}
                     >
                       <Clock color="#FFFFFF" size={18} strokeWidth={2.5} />
-                      <Text style={{ fontSize: isSmallScreen || isShortScreen ? 15 : 16, fontWeight: '700', color: '#FFFFFF', letterSpacing: 0.3 }}>
+                      <Text style={storeNotFoundCtaLabelStyle(isSmallScreen, isShortScreen)}>
                         View Store Status
                       </Text>
                       <ArrowRight color="#FFFFFF" size={16} strokeWidth={2.5} />
                     </LinearGradient>
                   </TouchableOpacity>
-
-                  <View style={{ marginTop: isShortScreen ? 16 : 24, width: '100%', maxWidth: 300, backgroundColor: '#FFFFFF', borderRadius: 14, padding: isShortScreen ? 14 : 16, borderWidth: 1, borderColor: '#E5E7EB', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
-                      <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: '#dcfce7', justifyContent: 'center', alignItems: 'center' }}>
-                        <Info color="#15803d" size={18} />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={{ fontSize: 13, fontWeight: '600', color: '#1F2937', marginBottom: 4 }}>What happens next?</Text>
-                        <Text style={{ fontSize: 12, color: '#6B7280', lineHeight: 17 }}>
-                          Our admin team reviews your store details. You'll be notified once your store is approved and ready to use.
-                        </Text>
-                      </View>
-                    </View>
-                  </View>
                 </ScrollView>
               </View>
             ) : (

@@ -1508,6 +1508,15 @@ const StationProfile: React.FC = () => {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.tabScroll}
           >
+            <TouchableOpacity
+              style={[styles.tabItem, showDealsOnly && styles.tabItemSelected]}
+              onPress={() => setShowDealsOnly((prev) => !prev)}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.tabText, showDealsOnly && styles.tabTextSelected]}>
+                Live Deals
+              </Text>
+            </TouchableOpacity>
             {dynamicCategories?.map((cat, index) => (
               <TouchableOpacity
                 key={index}
@@ -1534,22 +1543,6 @@ const StationProfile: React.FC = () => {
           </View>
           {!loadingProducts && (
             <View style={styles.productHeaderActions}>
-              <TouchableOpacity
-                style={[styles.dealsFilterButton, showDealsOnly && styles.dealsFilterButtonActive]}
-                onPress={() => setShowDealsOnly((prev) => !prev)}
-                activeOpacity={0.75}
-                accessibilityRole="button"
-                accessibilityLabel={showDealsOnly ? "Show all products" : "Show deals only"}
-              >
-                <Ionicons
-                  name={showDealsOnly ? "pricetag" : "pricetag-outline"}
-                  size={14}
-                  color={showDealsOnly ? "#FFFFFF" : "#166534"}
-                />
-                <Text style={[styles.dealsFilterButtonText, showDealsOnly && styles.dealsFilterButtonTextActive]}>
-                  Deals
-                </Text>
-              </TouchableOpacity>
               <View style={styles.productCountBadge}>
                 <Text style={styles.productCountText}>{filteredItems.length}</Text>
               </View>
@@ -1589,6 +1582,11 @@ const StationProfile: React.FC = () => {
         activeOpacity={0.8}
       >
         <View style={styles.prodImageContainer}>
+          {item.dealPrice != null && Number(item.dealPrice) > 0 ? (
+            <View style={styles.liveDealBadge}>
+              <Text style={styles.liveDealBadgeText}>Live Deal</Text>
+            </View>
+          ) : null}
           {isValidImageUrl ? (
             <Image
               source={{ uri: imageUrl }}
@@ -1669,6 +1667,11 @@ const StationProfile: React.FC = () => {
           activeOpacity={0.8}
         >
           <View style={styles.prodListImageContainer}>
+            {item.dealPrice != null && Number(item.dealPrice) > 0 ? (
+              <View style={styles.liveDealBadge}>
+                <Text style={styles.liveDealBadgeText}>Live Deal</Text>
+              </View>
+            ) : null}
             {isValidImageUrl ? (
               <>
                 <Image

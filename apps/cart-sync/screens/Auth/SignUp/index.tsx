@@ -37,6 +37,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Toast, { ToastType } from "../../../components/Toast";
 import { useSession } from "../../../contexts/SessionContext";
 import { ensureLocationEnabledAndPermissions } from "../../../utils/ensureLocationPermission";
+import { getPushNotificationsEnabled } from "../../../services/pushNotification";
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 type SignUpRouteProp = RouteProp<RootStackParamList, "sign-up">;
@@ -350,9 +351,12 @@ const SignUp = () => {
           setLoggedInFromLogin();
           void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => {});
           if (authResponse.user?._id) {
-            pushNotificationService.registerPushToken(authResponse.user._id).catch((err) =>
-              console.warn("[SignUp] Push token registration failed:", err)
-            );
+            const notificationsEnabled = await getPushNotificationsEnabled();
+            if (notificationsEnabled) {
+              pushNotificationService.registerPushToken(authResponse.user._id).catch((err) =>
+                console.warn("[SignUp] Push token registration failed:", err)
+              );
+            }
           }
 
           // Mark as logged in for the first time

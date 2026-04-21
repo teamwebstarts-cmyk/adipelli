@@ -1982,7 +1982,6 @@ export default function SellerDashboard() {
                 <View style={styles.inventoryValueHeroTextCol}>
                   <Text style={styles.inventoryValueHeroLabel}>Total Inventory Value</Text>
                   <Text style={styles.inventoryValueHeroValue}>{totalInventoryValue}</Text>
-                  <Text style={styles.inventoryValueHeroSub}>Avg margin {marginCardValue} • Tap for full margin details</Text>
                 </View>
                 <ChevronRight color="#FFFFFF" size={20} strokeWidth={2.4} />
               </View>

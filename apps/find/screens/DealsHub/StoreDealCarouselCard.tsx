@@ -63,11 +63,24 @@ function subtitle(item: IDealCard): string {
 }
 
 function GridPriceBlock({ item }: { item: IDealCard }) {
-  const showDeal = item.source === "deal" && item.dealPrice != null;
+  const dealPrice =
+    item.dealPrice != null && Number.isFinite(Number(item.dealPrice))
+      ? Number(item.dealPrice)
+      : null;
+  const originalPrice =
+    item.originalPrice != null && Number.isFinite(Number(item.originalPrice))
+      ? Number(item.originalPrice)
+      : null;
+  const currentPrice = dealPrice ?? originalPrice;
+  const hasAnyPrice = currentPrice != null;
   const hasStrike =
-    showDeal &&
-    item.originalPrice != null &&
-    item.originalPrice > (item.dealPrice ?? 0);
+    dealPrice != null &&
+    originalPrice != null &&
+    originalPrice > dealPrice;
+
+  if (!hasAnyPrice) {
+    return null;
+  }
 
   if (hasStrike) {
     return (
@@ -78,7 +91,7 @@ function GridPriceBlock({ item }: { item: IDealCard }) {
           adjustsFontSizeToFit
           minimumFontScale={0.72}
         >
-          {formatMoney(item.dealPrice)}
+          {formatMoney(dealPrice)}
         </Text>
         <Text
           style={styles.gridWasPrice}
@@ -86,21 +99,22 @@ function GridPriceBlock({ item }: { item: IDealCard }) {
           adjustsFontSizeToFit
           minimumFontScale={0.72}
         >
-          {formatMoney(item.originalPrice)}
+          {formatMoney(originalPrice)}
         </Text>
       </View>
     );
   }
   return (
-    <Text
-      style={[
-        styles.gridHeadline,
-        !(item.source === "deal" && item.dealPrice != null) && styles.gridHeadlineNeutral,
-      ]}
-      numberOfLines={2}
-    >
-      {headline(item)}
-    </Text>
+    <View style={styles.gridPriceRow}>
+      <Text
+        style={[styles.gridDealPrice, styles.gridHeadlineNeutral]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.72}
+      >
+        {formatMoney(currentPrice)}
+      </Text>
+    </View>
   );
 }
 

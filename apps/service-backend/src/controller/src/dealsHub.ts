@@ -986,6 +986,14 @@ const smartBasket = async (req: Request): Promise<ISmartBasketResult> => {
     sortBy: "savings",
   });
 
+  const Store = (req as any).models.store;
+  const Inventory = (req as any).models.inventory;
+  const Product = (req as any).models.product;
+  const StoreProductConfig = (req as any).models.storeProductConfig;
+  if (!Store || !Inventory || !Product || !StoreProductConfig) {
+    throw new Exception("Deals service unavailable", Exception.Type.InternalError);
+  }
+
   const excluded = new Set<string>(
     Array.isArray(excludeProductIds) ? excludeProductIds.map((id) => String(id)) : []
   );
@@ -994,13 +1002,158 @@ const smartBasket = async (req: Request): Promise<ISmartBasketResult> => {
     (deal) => deal.source !== "campaign"
   );
 
-  const getEffectivePrice = (deal: IDealCard): number => {
-    const dealPrice = Number(deal.dealPrice);
-    if (Number.isFinite(dealPrice) && dealPrice > 0) return dealPrice;
-    const originalPrice = Number(deal.originalPrice);
-    if (Number.isFinite(originalPrice) && originalPrice > 0) return originalPrice;
-    return Number.POSITIVE_INFINITY;
-  };
+  // Build base offers from nearby inventory so comparison can include products
+  // even when one store has only original price (no deal config).
+  const nearbyStores = await findNearestVerifiedStoreDocs(
+    Store,
+    lat,
+    lng,
+    parseNumber(radius, DEFAULT_RADIUS, { min: 1000 }),
+    parseNumber(limit, DEFAULT_STORE_LIMIT, { min: 1, max: MAX_STORE_LIMIT })
+  );
+
+  const stores = nearbyStores
+    .map((store: any) => {
+      const coords = extractStoreCoords(store);
+      const distanceMeters = coords
+        ? calculateHaversineDistance(lat, lng, coords.lat, coords.lng)
+        : Number.POSITIVE_INFINITY;
+      return {
+        ...store,
+        _distanceMeters: Number.isFinite(distanceMeters) ? distanceMeters : Number.POSITIVE_INFINITY,
+        _distanceText: Number.isFinite(distanceMeters) ? formatDistanceMiles(distanceMeters) : "Nearby",
+      };
+    })
+    .sort((a: any, b: any) => (a._distanceMeters ?? Infinity) - (b._distanceMeters ?? Infinity));
+
+  const storeIds = stores
+    .map((store: any) => String(store._id))
+    .filter((id: string) => Types.ObjectId.isValid(id))
+    .map((id: string) => new Types.ObjectId(id));
+
+  const storeById = new Map<string, any>(stores.map((store: any) => [String(store._id), store]));
+
+  const inventories = await Inventory.find({ storeId: { $in: storeIds } })
+    .select("storeId products.productId products.status")
+    .lean();
+
+  const availableProductsByStore = new Map<string, Set<string>>();
+  const allAvailableProductIds = new Set<string>();
+  for (const inventory of inventories) {
+    const storeId = String(inventory.storeId);
+    const available = new Set<string>();
+    for (const product of inventory.products || []) {
+      if (product?.status === InventoryStatus.OUT_OF_STOCK) continue;
+      const productId = String(product?.productId);
+      if (!productId) continue;
+      available.add(productId);
+      allAvailableProductIds.add(productId);
+    }
+    availableProductsByStore.set(storeId, available);
+  }
+
+  const productIds = [...allAvailableProductIds]
+    .filter((id) => Types.ObjectId.isValid(id))
+    .map((id) => new Types.ObjectId(id));
+
+  const products = productIds.length
+    ? await Product.find({ _id: { $in: productIds } })
+        .select("name category brand images price description")
+        .lean()
+    : [];
+
+  const productById = new Map<string, any>(products.map((product: any) => [String(product._id), product]));
+
+  const dealConfigs = await StoreProductConfig.find({
+    storeId: { $in: storeIds },
+    productId: { $in: productIds },
+  })
+    .select("storeId productId dealPrice productPrice dealDescription productDescription")
+    .lean();
+  const configByStoreProduct = new Map<string, any>();
+  for (const config of dealConfigs) {
+    configByStoreProduct.set(`${String(config.storeId)}:${String(config.productId)}`, config);
+  }
+
+  const baseOffers: IDealCard[] = [];
+  for (const [storeId, productIdSet] of availableProductsByStore.entries()) {
+    const store = storeById.get(storeId);
+    if (!store) continue;
+    for (const productId of productIdSet) {
+      if (excluded.has(productId)) continue;
+      const product = productById.get(productId);
+      if (!product) continue;
+      const config = configByStoreProduct.get(`${storeId}:${productId}`);
+      const productPrice = Number(product?.price);
+      const configProductPrice = Number(config?.productPrice);
+      const configDealPrice = Number(config?.dealPrice);
+      const originalPrice =
+        Number.isFinite(configProductPrice) && configProductPrice > 0
+          ? configProductPrice
+          : Number.isFinite(productPrice) && productPrice > 0
+            ? productPrice
+            : null;
+      const dealPrice =
+        Number.isFinite(configDealPrice) && configDealPrice > 0
+          ? configDealPrice
+          : null;
+      const savingsAmount =
+        originalPrice != null && dealPrice != null && originalPrice > dealPrice
+          ? Math.round((originalPrice - dealPrice) * 100) / 100
+          : 0;
+      const savingsPercent =
+        originalPrice != null && dealPrice != null && originalPrice > 0 && originalPrice > dealPrice
+          ? Math.round(((originalPrice - dealPrice) / originalPrice) * 100)
+          : 0;
+
+      const imageUrl = Array.isArray(product.images) && product.images.length > 0
+        ? await signDocumentUrl(product.images[0])
+        : undefined;
+
+      baseOffers.push({
+        productId,
+        productName: product.name || "Product",
+        productImage: imageUrl,
+        brand: product.brand,
+        category: product.category,
+        storeId,
+        storeName: store.name || "Store",
+        storeAddress: store.location?.address || store.location?.addressLine1,
+        storeDistanceText: store._distanceText,
+        storeDistanceMeters: store._distanceMeters,
+        originalPrice,
+        dealPrice,
+        savingsPercent,
+        savingsAmount,
+        dealDescription: config?.dealDescription || "",
+        productDescription: config?.productDescription || product.description || "",
+        isStreakPartner: !!store.isStreakPartner,
+        source: "deal",
+      });
+    }
+  }
+
+  const mergedCandidatesMap = new Map<string, IDealCard>();
+  for (const item of baseOffers) {
+    mergedCandidatesMap.set(`${String(item.storeId)}:${String(item.productId)}`, item);
+  }
+  for (const item of sourceCandidates) {
+    const key = `${String(item.storeId)}:${String(item.productId)}`;
+    const existing = mergedCandidatesMap.get(key);
+    if (!existing) {
+      mergedCandidatesMap.set(key, item);
+      continue;
+    }
+    // Prefer richer offer data (deal/coupon metadata) from resolved nearby candidates.
+    mergedCandidatesMap.set(key, {
+      ...existing,
+      ...item,
+      dealPrice: item.dealPrice ?? existing.dealPrice,
+      originalPrice: item.originalPrice ?? existing.originalPrice,
+      source: item.source || existing.source,
+    });
+  }
+  const mergedCandidates = [...mergedCandidatesMap.values()];
 
   const getComparisonKey = (deal: IDealCard): string => {
     const normalizedName = normalizeText(deal.productName);
@@ -1031,13 +1184,17 @@ const smartBasket = async (req: Request): Promise<ISmartBasketResult> => {
     return String(deal.productId);
   };
 
-  const comparableOffers = sourceCandidates
+  const comparableOffers = mergedCandidates
     .filter((deal) => !excluded.has(String(deal.productId)))
-    .map((deal) => ({
-      ...deal,
-      effectivePrice: getEffectivePrice(deal),
-    }))
-    .filter((deal) => Number.isFinite(deal.effectivePrice));
+    .map((deal) => {
+      const dealPrice = Number(deal.dealPrice);
+      const originalPrice = Number(deal.originalPrice);
+      return {
+        ...deal,
+        _dealPriceValue: Number.isFinite(dealPrice) && dealPrice > 0 ? dealPrice : null,
+        _originalPriceValue: Number.isFinite(originalPrice) && originalPrice > 0 ? originalPrice : null,
+      };
+    });
 
   const grouped = new Map<string, typeof comparableOffers>();
   for (const offer of comparableOffers) {
@@ -1052,8 +1209,21 @@ const smartBasket = async (req: Request): Promise<ISmartBasketResult> => {
 
   const comparisonItems = [...grouped.entries()]
     .map(([comparisonKey, offers]) => {
-      const dedupByStore = new Map<string, (typeof offers)[number]>();
-      for (const offer of offers) {
+      const pricedOffers = offers
+        .map((offer) => ({
+          ...offer,
+          // Compare by effective price per store:
+          // prefer deal price when present, otherwise use original price.
+          effectivePrice: offer._dealPriceValue ?? offer._originalPriceValue,
+        }))
+        .filter((offer) => offer.effectivePrice != null) as Array<(typeof offers)[number] & { effectivePrice: number }>;
+
+      if (pricedOffers.length < 2) {
+        return null;
+      }
+
+      const dedupByStore = new Map<string, (typeof pricedOffers)[number]>();
+      for (const offer of pricedOffers) {
         const storeKey = String(offer.storeId);
         const existing = dedupByStore.get(storeKey);
         if (!existing || offer.effectivePrice < existing.effectivePrice) {
@@ -1065,6 +1235,10 @@ const smartBasket = async (req: Request): Promise<ISmartBasketResult> => {
         if (a.effectivePrice !== b.effectivePrice) return a.effectivePrice - b.effectivePrice;
         return String(a.storeName).localeCompare(String(b.storeName));
       });
+
+      if (sortedOffers.length < 2) {
+        return null;
+      }
 
       const bestOffer = sortedOffers[0];
       return {
@@ -1078,7 +1252,7 @@ const smartBasket = async (req: Request): Promise<ISmartBasketResult> => {
         offers: sortedOffers,
       };
     })
-    .filter((item) => item.offers.length > 1)
+    .filter((item): item is NonNullable<typeof item> => item != null)
     .sort((a, b) => a.bestOffer.effectivePrice - b.bestOffer.effectivePrice)
     .slice(0, SMART_BASKET_LIMIT);
 

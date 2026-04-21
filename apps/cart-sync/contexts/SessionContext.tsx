@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { AppState, AppStateStatus } from 'react-native';
 import { session } from '../services/utils';
-import { pushNotificationService } from '../services/pushNotification';
+import { getPushNotificationsEnabled, pushNotificationService } from '../services/pushNotification';
 
 interface SessionContextType {
   isLoggedIn: boolean | null;
@@ -72,6 +72,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
                   try {
                     const t = await session.getToken();
                     if (!t) return;
+                    const notificationsEnabled = await getPushNotificationsEnabled();
+                    if (!notificationsEnabled) return;
                     await pushNotificationService.registerPushToken(userId);
                   } catch (pushError: any) {
                     if (pushError?.response?.status === 401 && !retried) {
@@ -104,6 +106,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
             try {
               const t = await session.getToken();
               if (!t) return;
+              const notificationsEnabled = await getPushNotificationsEnabled();
+              if (!notificationsEnabled) return;
               await pushNotificationService.registerPushToken(userId);
             } catch (pushError: any) {
               if (pushError?.response?.status === 401 && !retried) {

@@ -216,8 +216,6 @@ import {
   Store,
   Trash2,
   X,
-  QrCode,
-  Receipt,
   Coffee,
   Mail,
   Lock,
@@ -234,6 +232,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { userService } from '../../services';
 import { Skeleton, SkeletonCard } from '../../components/SkeletonLoader';
 import { UserRole } from '@adipeli/shared-types/src/user';
+import {
+  getPushNotificationsEnabled,
+  pushNotificationService,
+  setPushNotificationsEnabled,
+} from '../../services/pushNotification';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const isSmallScreen = SCREEN_WIDTH < 375;
@@ -270,6 +273,7 @@ const SettingsScreen = () => {
   const { user, isLoading: authLoading, refreshAuthInfo } = useAuth();
   const { refreshSession } = useSession();
   const [pushNotifications, setPushNotifications] = useState(true);
+  const [isUpdatingPushNotifications, setIsUpdatingPushNotifications] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   const [isUpdatingEmail, setIsUpdatingEmail] = useState(false);
@@ -335,6 +339,50 @@ const SettingsScreen = () => {
       return () => clearTimeout(timer);
     }
   }, [changeEmailCountdown]);
+
+  React.useEffect(() => {
+    let isMounted = true;
+    const loadPushNotificationPreference = async () => {
+      const enabled = await getPushNotificationsEnabled();
+      if (isMounted) {
+        setPushNotifications(enabled);
+      }
+    };
+    loadPushNotificationPreference();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const handlePushNotificationsToggle = async (enabled: boolean) => {
+    if (isUpdatingPushNotifications) {
+      return;
+    }
+
+    const previous = pushNotifications;
+    setPushNotifications(enabled);
+    setIsUpdatingPushNotifications(true);
+
+    try {
+      await setPushNotificationsEnabled(enabled);
+
+      if (user?._id) {
+        if (enabled) {
+          await pushNotificationService.registerPushToken(user._id);
+        } else {
+          await pushNotificationService.unregisterPushToken(user._id);
+          await pushNotificationService.clearAllNotifications();
+        }
+      }
+    } catch (error) {
+      console.error('[Settings] Failed to update push notification preference:', error);
+      setPushNotifications(previous);
+      await setPushNotificationsEnabled(previous);
+      Alert.alert('Error', 'Failed to update notification preference. Please try again.');
+    } finally {
+      setIsUpdatingPushNotifications(false);
+    }
+  };
 
   const handleLogout = async () => {
     // Show platform-native confirmation alert
@@ -957,6 +1005,7 @@ const SettingsScreen = () => {
       <Switch
         value={value}
         onValueChange={onValueChange}
+        disabled={isUpdatingPushNotifications}
         trackColor={{ false: '#E5E7EB', true: '#15803d' }}
         thumbColor={value ? '#FFFFFF' : '#F9FAFB'}
         ios_backgroundColor="#E5E7EB"
@@ -1075,18 +1124,6 @@ const SettingsScreen = () => {
             onPress={() => navigation.navigate('store-setup')}
           />
           <SettingsItem
-            IconComponent={QrCode}
-            title="Coupon Scanner"
-            subtitle="Scan customer coupon QR codes to redeem"
-            onPress={() => navigation.navigate('CouponScanner')}
-          />
-          <SettingsItem
-            IconComponent={Receipt}
-            title="Coupon Redemptions"
-            subtitle="View all coupons redeemed at your store"
-            onPress={() => navigation.navigate('CouponRedemptions')}
-          />
-          <SettingsItem
             IconComponent={Coffee}
             title="Coffee Streak Program"
             subtitle="Manage store loyalty streaks and free coffee rewards"
@@ -1113,7 +1150,7 @@ const SettingsScreen = () => {
             title="Push Notifications"
             subtitle="Get notified about updates"
             value={pushNotifications}
-            onValueChange={setPushNotifications}
+            onValueChange={handlePushNotificationsToggle}
           />
         </SettingsSection>
 

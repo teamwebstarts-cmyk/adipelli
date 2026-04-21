@@ -503,6 +503,8 @@ const InventoryManagement = () => {
   const [categoryProducts, setCategoryProducts] = useState<IProduct[]>([]);
   const [isLoadingCategoryProducts, setIsLoadingCategoryProducts] = useState(false);
   const [isLoadingMoreCategoryProducts, setIsLoadingMoreCategoryProducts] = useState(false);
+  const isLoadingMoreCategoryProductsRef = useRef(false);
+  const [isAddingProductsToInventory, setIsAddingProductsToInventory] = useState(false);
   const [isSelectingAllInCategory, setIsSelectingAllInCategory] = useState(false);
   const loadedCategoryProductsCountRef = useRef(0); // displayed count (after dedupe)
   const categoryProductsFetchedRef = useRef(0);     // total fetched from API (for skip param)
@@ -1391,7 +1393,8 @@ const InventoryManagement = () => {
   const handleLoadMoreCategoryProducts = useCallback(() => {
     const cat = selectedCategoryForView;
     const q = categoryProductsSearchQuery.trim();
-    if (!cat || categoryProductsHasReachedEndRef.current || isLoadingMoreCategoryProducts) return;
+    if (!cat || categoryProductsHasReachedEndRef.current || isLoadingMoreCategoryProductsRef.current) return;
+    isLoadingMoreCategoryProductsRef.current = true;
     setIsLoadingMoreCategoryProducts(true);
     const skip = categoryProductsFetchedRef.current;
     const params = q
@@ -1413,7 +1416,10 @@ const InventoryManagement = () => {
         });
       })
       .catch(() => {})
-      .finally(() => setIsLoadingMoreCategoryProducts(false));
+      .finally(() => {
+        isLoadingMoreCategoryProductsRef.current = false;
+        setIsLoadingMoreCategoryProducts(false);
+      });
   }, [selectedCategoryForView, categoryProductsSearchQuery]);
 
   // Stable callbacks for category product list (FlatList) - avoid per-row function creation
@@ -1448,6 +1454,8 @@ const InventoryManagement = () => {
 
   // Add products from category / auto-populate flow: bulk API + refresh, then success toast and close modals.
   const handleAddProductsToInventory = useCallback(async () => {
+    if (isAddingProductsToInventory) return;
+
     if (!store?._id) {
       Alert.alert('Error', 'Store not found. Please ensure you have a store set up.');
       return;
@@ -1481,6 +1489,7 @@ const InventoryManagement = () => {
     }));
 
     try {
+      setIsAddingProductsToInventory(true);
       setIsLoading(true);
       console.log(`[Inventory] Adding ${productsToAdd.length} products to inventory...`);
 
@@ -1517,8 +1526,9 @@ const InventoryManagement = () => {
       }
     } finally {
       setIsLoading(false);
+      setIsAddingProductsToInventory(false);
     }
-  }, [store?._id, selectedProducts, productStockInputs, fetchInventory, feedback]);
+  }, [store?._id, selectedProducts, productStockInputs, fetchInventory, feedback, isAddingProductsToInventory]);
 
   // Convert inventory to products for UI. When user has typed search, use server-side search result; otherwise full inventory.
   const displayInventoryItems = useMemo(
@@ -3582,7 +3592,7 @@ const InventoryManagement = () => {
               data={filteredCategoryProducts}
               keyExtractor={(item, index) => {
                 const id = (item as any)._id ?? (item as any).id;
-                return id ? `${String(id)}-${index}` : `cat-product-${index}`;
+                return id ? String(id) : `cat-product-${index}`;
               }}
               renderItem={({ item: product }) => {
                 const productId = product._id as string;
@@ -3606,9 +3616,10 @@ const InventoryManagement = () => {
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
               initialNumToRender={12}
-              maxToRenderPerBatch={10}
-              windowSize={6}
-              removeClippedSubviews={Platform.OS === 'android'}
+              maxToRenderPerBatch={16}
+              updateCellsBatchingPeriod={50}
+              windowSize={8}
+              removeClippedSubviews={false}
               onEndReached={handleLoadMoreCategoryProducts}
               onEndReachedThreshold={0.4}
               ListFooterComponent={
@@ -3637,13 +3648,19 @@ const InventoryManagement = () => {
               <TouchableOpacity 
                 style={[
                   styles.applyButton, 
-                  (selectedProducts.size === 0 || isLoading) && { opacity: 0.6 }
+                  (selectedProducts.size === 0 || isAddingProductsToInventory) && { opacity: 0.6 }
                 ]}
                 onPress={handleAddProductsToInventory}
-                disabled={selectedProducts.size === 0 || isLoading}
+                disabled={selectedProducts.size === 0 || isAddingProductsToInventory}
               >
-                <PackagePlus color="#FFFFFF" size={20} />
-                <Text style={styles.applyButtonText}>Add to Inventory</Text>
+                {isAddingProductsToInventory ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <PackagePlus color="#FFFFFF" size={20} />
+                )}
+                <Text style={styles.applyButtonText}>
+                  {isAddingProductsToInventory ? 'Adding to Inventory...' : 'Add to Inventory'}
+                </Text>
               </TouchableOpacity>
             </View>
           </View>

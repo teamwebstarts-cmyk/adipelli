@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { View, StyleSheet, Animated, Dimensions, ViewStyle, DimensionValue, Easing, StatusBar, ScrollView } from 'react-native';
+import { View, StyleSheet, Animated, Dimensions, ViewStyle, StyleProp, DimensionValue, Easing, StatusBar, ScrollView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -13,7 +13,7 @@ interface SkeletonProps {
   width?: DimensionValue;
   height?: number;
   borderRadius?: number;
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
 }
 
 export const Skeleton: React.FC<SkeletonProps> = ({
@@ -82,7 +82,7 @@ export const Skeleton: React.FC<SkeletonProps> = ({
 // ============================================
 
 interface SkeletonCardProps {
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
   children?: React.ReactNode;
 }
 

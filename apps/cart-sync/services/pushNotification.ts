@@ -2,17 +2,42 @@ import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { apiWithAuth } from './utils';
+
+export const PUSH_NOTIFICATIONS_ENABLED_KEY = 'settings_push_notifications_enabled';
+
+export const getPushNotificationsEnabled = async (): Promise<boolean> => {
+  try {
+    const stored = await AsyncStorage.getItem(PUSH_NOTIFICATIONS_ENABLED_KEY);
+    if (stored === null) return true;
+    return stored === 'true';
+  } catch (error) {
+    console.warn('[PushNotifications] Failed reading notification preference:', error);
+    return true;
+  }
+};
+
+export const setPushNotificationsEnabled = async (enabled: boolean): Promise<void> => {
+  try {
+    await AsyncStorage.setItem(PUSH_NOTIFICATIONS_ENABLED_KEY, enabled ? 'true' : 'false');
+  } catch (error) {
+    console.warn('[PushNotifications] Failed saving notification preference:', error);
+  }
+};
 
 // Configure how notifications are handled when the app is in the foreground
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: true,
-    shouldShowBanner: true,
-    shouldShowList: true,
-  }),
+  handleNotification: async () => {
+    const enabled = await getPushNotificationsEnabled();
+    return {
+      shouldShowAlert: enabled,
+      shouldPlaySound: enabled,
+      shouldSetBadge: enabled,
+      shouldShowBanner: enabled,
+      shouldShowList: enabled,
+    };
+  },
 });
 
 export class PushNotificationService {

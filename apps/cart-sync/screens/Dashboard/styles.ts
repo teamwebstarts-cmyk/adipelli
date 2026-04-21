@@ -1345,7 +1345,7 @@ export const styles = StyleSheet.create({
     backgroundColor: '#166534',
     borderBottomLeftRadius: 28,
     borderBottomRightRadius: 28,
-    marginBottom: 2,
+    marginBottom: 0,
     ...Platform.select({
       ios: {
         shadowColor: '#166534',
@@ -1357,7 +1357,7 @@ export const styles = StyleSheet.create({
     }),
   },
   marginModalHeaderGradient: {
-    paddingBottom: isSmallScreen ? 20 : 22,
+    paddingBottom: isSmallScreen ? 16 : 18,
     paddingHorizontal: isSmallScreen ? 16 : 20,
     paddingTop: 0,
   },
@@ -1379,6 +1379,7 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    minHeight: isSmallScreen ? 56 : 60,
   },
   marginModalBackBtn: {
     width: 44,
@@ -1411,7 +1412,7 @@ export const styles = StyleSheet.create({
   },
   marginModalScrollContent: {
     padding: isSmallScreen ? 16 : 20,
-    paddingTop: isSmallScreen ? 18 : 22,
+    paddingTop: isSmallScreen ? 12 : 14,
     paddingBottom: 48,
   },
   marginModalSectionEyebrow: {

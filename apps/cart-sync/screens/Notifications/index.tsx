@@ -623,7 +623,7 @@ const NotificationsScreen = () => {
       {isLoading && notifications.length === 0 ? (
         <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
           {[1, 2, 3, 4, 5].map((i) => (
-            <SkeletonCard key={i} style={[styles.notificationCard, { backgroundColor: '#FFF', borderColor: '#E5E7EB' }]}>
+            <SkeletonCard key={i} style={StyleSheet.flatten([styles.notificationCard, { backgroundColor: '#FFF', borderColor: '#E5E7EB' }])}>
               <View style={[styles.iconContainer, { backgroundColor: '#E5E7EB' }]}>
                 <Skeleton width={24} height={24} borderRadius={8} />
               </View>

@@ -33,7 +33,6 @@ import { UserRole, AuthType } from "@adipeli/shared-types/src/user";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Toast, { ToastType } from "../../../components/Toast";
 import FindLogo from "../../../components/FindLogo";
-import CountryCodePicker, { CountryCode, COUNTRY_CODES } from "../../../components/CountryCodePicker";
 import { ensureLocationEnabledAndPermissions } from "../../../utils/ensureLocationPermission";
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
@@ -41,14 +40,13 @@ type NavProp = NativeStackNavigationProp<RootStackParamList>;
 const OTP_LENGTH = 6;
 
 const SignUp = () => {
-  const [selectedCountry, setSelectedCountry] = useState<CountryCode>(COUNTRY_CODES[0]);
-  const [phoneNumber, setPhoneNumber] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [referralCode, setReferralCode] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [phoneFocused, setPhoneFocused] = useState(false);
+  const [emailFocused, setEmailFocused] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
   const [firstNameFocused, setFirstNameFocused] = useState(false);
   const [lastNameFocused, setLastNameFocused] = useState(false);
@@ -209,8 +207,8 @@ const SignUp = () => {
     if (resendTimer > 0 || isResending) return;
     setIsResending(true);
     try {
-      await userService.sendPhoneVerificationCode(contactValue);
-      showFeedback('success', 'New verification code sent to your mobile number');
+      await userService.sendVerificationCode(contactValue);
+      showFeedback('success', 'New verification code sent to your email');
       setResendTimer(60);
     } catch (err: any) {
       const errorMsg = getErrorMessage(err);
@@ -229,18 +227,18 @@ const SignUp = () => {
   const smsOtpProps =
     Platform.OS === "ios"
       ? { textContentType: "oneTimeCode" as const }
-      : { autoComplete: "sms-otp" as const };
+      : { autoComplete: "one-time-code" as const };
 
   const handleRegisterInitiate = async () => {
     try {
-      if (!firstName || !lastName || !phoneNumber || !password) {
+      if (!firstName || !lastName || !email || !password) {
         showFeedback('error', "Please fill in all fields");
         return;
       }
 
-      const digits = phoneNumber.replace(/\D/g, '');
-      if (digits.length < 10) {
-        showFeedback('error', "Please enter a valid mobile number (at least 10 digits)");
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(email.trim())) {
+        showFeedback('error', "Please enter a valid email address");
         return;
       }
 
@@ -249,12 +247,12 @@ const SignUp = () => {
         return;
       }
 
-      const fullPhone = `${selectedCountry.dialCode}${digits}`;
       setIsLoading(true);
-      setContactValue(fullPhone);
+      const normalizedEmail = email.trim().toLowerCase();
+      setContactValue(normalizedEmail);
 
-      await userService.sendPhoneVerificationCode(fullPhone);
-      showFeedback('success', 'Verification code sent to your mobile number');
+      await userService.sendVerificationCode(normalizedEmail);
+      showFeedback('success', 'Verification code sent to your email');
       setStep('otp');
     } catch (err: any) {
       const errorMsg = getErrorMessage(err);
@@ -274,7 +272,7 @@ const SignUp = () => {
     setIsLoading(true);
     try {
       try {
-        await userService.verifyPhone(contactValue, otpCode);
+        await userService.verifyEmail(contactValue, otpCode);
       } catch (verifyError: any) {
         const errorMsg = getErrorMessage(verifyError);
         if (errorMsg.toLowerCase().includes('invalid') || errorMsg.toLowerCase().includes('expired')) {
@@ -291,9 +289,9 @@ const SignUp = () => {
       const userDetail = {
         role: UserRole.CUSTOMER,
         name: fullName,
-        phone: contactValue,
+        email: contactValue,
         auth: { password },
-        phoneVerified: true,
+        emailVerified: true,
       };
 
       const trimmedReferralCode = referralCode?.trim()?.toUpperCase() || undefined;
@@ -355,7 +353,7 @@ const SignUp = () => {
       if (errorMsg.toLowerCase().includes("already registered") ||
           errorMsg.toLowerCase().includes("already exists") ||
           errorMsg.toLowerCase().includes("sign in instead")) {
-        showFeedback('error', "This mobile number is already registered. Please sign in instead.");
+        showFeedback('error', "This email is already registered. Please sign in instead.");
         setTimeout(() => {
           navigation.navigate("sign-in" as any);
         }, 2000);
@@ -423,19 +421,19 @@ const SignUp = () => {
                           style={styles.iconGradient}
                         >
                           <View style={styles.iconBackground}>
-                            <Ionicons name="call" size={40} color={AUTH_FOCUS} />
+                            <Ionicons name="mail" size={40} color={AUTH_FOCUS} />
                           </View>
                         </LinearGradient>
                       </View>
                     </Animated.View>
-                    <Text style={styles.headerTitle}>Mobile Verification</Text>
+                    <Text style={styles.headerTitle}>Email Verification</Text>
                     <Text style={styles.headerSubtitle}>
                       We've sent a verification code to
                     </Text>
                     <View style={styles.emailContainer}>
-                      <Ionicons name="call-outline" size={18} color={AUTH_FOCUS} />
+                      <Ionicons name="mail-outline" size={18} color={AUTH_FOCUS} />
                       <Text style={styles.emailHighlight} numberOfLines={1}>
-                        {`${contactValue.slice(0, Math.min(6, contactValue.length))}****${contactValue.slice(-4)}`}
+                        {contactValue}
                       </Text>
                     </View>
                   </>
@@ -499,25 +497,26 @@ const SignUp = () => {
                       </View>
 
                       <View
-                        style={[styles.inputWrapper, phoneFocused && styles.inputFocused]}
+                        style={[styles.inputWrapper, emailFocused && styles.inputFocused]}
                       >
-                        <View style={styles.phoneInputRow}>
-                          <CountryCodePicker
-                            selectedCountry={selectedCountry}
-                            onSelect={setSelectedCountry}
-                          />
-                          <TextInput
-                            style={styles.input}
-                            placeholder="Mobile number"
-                            placeholderTextColor={AUTH_ICON_MUTED}
-                            value={phoneNumber}
-                            onChangeText={setPhoneNumber}
-                            onFocus={() => setPhoneFocused(true)}
-                            onBlur={() => setPhoneFocused(false)}
-                            keyboardType="phone-pad"
-                            autoCapitalize="none"
+                        <View style={styles.inputIconContainer}>
+                          <Ionicons
+                            name="mail-outline"
+                            size={20}
+                            color={emailFocused ? AUTH_FOCUS : AUTH_ICON_MUTED}
                           />
                         </View>
+                        <TextInput
+                          style={styles.input}
+                          placeholder="Email"
+                          placeholderTextColor={AUTH_ICON_MUTED}
+                          value={email}
+                          onChangeText={setEmail}
+                          onFocus={() => setEmailFocused(true)}
+                          onBlur={() => setEmailFocused(false)}
+                          keyboardType="email-address"
+                          autoCapitalize="none"
+                        />
                       </View>
 
                       <View
@@ -649,7 +648,7 @@ const SignUp = () => {
                           <Text style={styles.otpTitle}>Enter Verification Code</Text>
                         </View>
                         <Text style={styles.otpDescription}>
-                          Enter the 6-digit code from your SMS. You can paste the full code into the first box.
+                          Enter the 6-digit code from your email. You can paste the full code into the first box.
                         </Text>
                       </View>
 
@@ -708,7 +707,7 @@ const SignUp = () => {
 
                       <View style={styles.resendSection}>
                         <View style={styles.resendContainer}>
-                          <Ionicons name="call-outline" size={16} color="#64748b" />
+                          <Ionicons name="mail-outline" size={16} color="#64748b" />
                           <Text style={styles.footerText}>Didn't receive the code? </Text>
                           {resendTimer > 0 ? (
                             <View style={styles.timerContainer}>
@@ -739,7 +738,7 @@ const SignUp = () => {
                           activeOpacity={0.7}
                         >
                           <Ionicons name="pencil-outline" size={16} color="#64748B" />
-                          <Text style={styles.changeEmailText}> Change mobile number</Text>
+                          <Text style={styles.changeEmailText}> Change email address</Text>
                         </TouchableOpacity>
                       </View>
                     </View>

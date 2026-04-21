@@ -10,6 +10,7 @@ import Toast from "./components/Toast";
 import Onboarding from "./screens/Onboarding";
 import AppTabs from "./AppTabs";
 import ForgotScreen from "./screens/Auth/ForgotPassword";
+import ResetPassword from "./screens/Auth/ResetPassword";
 import SignIn from "./screens/Auth/SignIn";
 import SignUp from "./screens/Auth/SignUp";
 import { session } from "./services/sessionManager";
@@ -273,7 +274,8 @@ export default function App() {
         <Stack.Screen name="Onboarding" component={Onboarding} />
         <Stack.Screen name="sign-in" component={SignIn} />
         <Stack.Screen name="sign-up" component={SignUp} />
-        <Stack.Screen name="forgot-password" component={ForgotScreen} />
+        <Stack.Screen name="forget-password" component={ForgotScreen} />
+        <Stack.Screen name="reset-password" component={ResetPassword} />
 
         {/* Onboarding Flow */}
         <Stack.Screen name="AgeVerification" component={require("./screens/Onboarding/AgeVerification").default} />

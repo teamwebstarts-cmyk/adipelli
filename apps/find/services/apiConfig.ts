@@ -90,17 +90,17 @@ function getDevApiBaseUrlCandidates() {
   }
 
   if (Platform.OS === "android") {
-    devUrls.push(`http://10.0.2.2:${LOCAL_API_PORT}/api/v1/`);
+    devUrls.push(`http://192.168.1.6:8000/api/v1/`);
   }
   if (Platform.OS === "ios") {
-    devUrls.push(`http://localhost:${LOCAL_API_PORT}/api/v1/`);
+    devUrls.push(`http://192.168.1.6:8000/api/v1/`);
   }
   if (Platform.OS === "web") {
-    devUrls.push(`http://localhost:${LOCAL_API_PORT}/api/v1/`);
+    devUrls.push(`http://192.168.1.6:8000/api/v1/`);
   }
 
   if (devUrls.length === 0) {
-    devUrls.push(`http://localhost:${LOCAL_API_PORT}/api/v1/`);
+    devUrls.push(`http://192.168.1.6:8000/api/v1/`);
   }
 
   return unique(devUrls.map(normalizeApiBaseUrl));

@@ -15,7 +15,6 @@ import {
 } from "react-native";
 import FindLogo from "../../../components/FindLogo";
 import CustomAlert from "../../../components/CustomAlert";
-import CountryCodePicker, { CountryCode, COUNTRY_CODES } from "../../../components/CountryCodePicker";
 import Toast, { ToastType } from "../../../components/Toast";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -41,11 +40,10 @@ import { ensureLocationEnabledAndPermissions } from "../../../utils/ensureLocati
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
 const SignIn = () => {
-  const [selectedCountry, setSelectedCountry] = useState<CountryCode>(COUNTRY_CODES[0]); // India default
-  const [phoneNumber, setPhoneNumber] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [emailOrPhoneFocused, setEmailOrPhoneFocused] = useState(false);
+  const [emailFocused, setEmailFocused] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [showSuccessScreen, setShowSuccessScreen] = useState(false);
@@ -154,18 +152,15 @@ const SignIn = () => {
     let authToken: string | null = null;
     let user: any = null;
     try {
-      if (!phoneNumber || !password) {
+      if (!email || !password) {
         showFeedback('error', "Please fill all fields");
         return;
       }
 
-      const digits = phoneNumber.replace(/\D/g, '');
-      const fullPhone = `${selectedCountry.dialCode}${digits}`;
-
       setIsLoading(true);
 
       const inputParams = {
-        username: fullPhone,
+        username: email.trim().toLowerCase(),
         password: password,
       };
       console.log('Input Parameters:', inputParams);
@@ -208,7 +203,7 @@ const SignIn = () => {
         await AsyncStorage.setItem(hasLoggedInKey, 'true');
       }
 
-      setUserName(user.name || fullPhone);
+      setUserName(user.name || email);
       setShowSuccessScreen(true);
 
       setTimeout(() => {
@@ -255,7 +250,7 @@ const SignIn = () => {
               if (user && !(await AsyncStorage.getItem(hasLoggedInKey))) {
                 await AsyncStorage.setItem(hasLoggedInKey, 'true');
               }
-              setUserName(user?.name || user?.phone || phoneNumber);
+              setUserName(user?.name || user?.email || email);
               setShowSuccessScreen(true);
 
               setTimeout(() => {
@@ -290,7 +285,7 @@ const SignIn = () => {
         /invalid|incorrect|wrong|password|email|credentials|authentication|username/i.test(errorMessage);
 
       const userMessage = isAuthError
-        ? 'Invalid mobile number or password. Please check and try again.'
+        ? 'Invalid email or password. Please check and try again.'
         : (errorMessage && !/request failed|status code|network error/i.test(errorMessage))
           ? errorMessage
           : 'Unable to sign in. Please check your connection and try again.';
@@ -338,25 +333,26 @@ const SignIn = () => {
               <View style={styles.formContainer}>
                 <View style={styles.formCard}>
                   <View
-                    style={[styles.inputWrapper, emailOrPhoneFocused && styles.inputFocused]}
+                    style={[styles.inputWrapper, emailFocused && styles.inputFocused]}
                   >
-                    <View style={styles.phoneInputRow}>
-                      <CountryCodePicker
-                        selectedCountry={selectedCountry}
-                        onSelect={setSelectedCountry}
-                      />
-                      <TextInput
-                        style={styles.input}
-                        placeholder="Mobile number"
-                        placeholderTextColor="#9CA3AF"
-                        value={phoneNumber}
-                        onChangeText={setPhoneNumber}
-                        onFocus={() => setEmailOrPhoneFocused(true)}
-                        onBlur={() => setEmailOrPhoneFocused(false)}
-                        keyboardType="phone-pad"
-                        autoCapitalize="none"
+                    <View style={styles.inputIconContainer}>
+                      <Ionicons
+                        name="mail-outline"
+                        size={20}
+                        color={emailFocused ? colors.primary : "#9CA3AF"}
                       />
                     </View>
+                    <TextInput
+                      style={styles.input}
+                      placeholder="Email"
+                      placeholderTextColor="#9CA3AF"
+                      value={email}
+                      onChangeText={setEmail}
+                      onFocus={() => setEmailFocused(true)}
+                      onBlur={() => setEmailFocused(false)}
+                      keyboardType="email-address"
+                      autoCapitalize="none"
+                    />
                   </View>
 
                   <View
@@ -395,7 +391,7 @@ const SignIn = () => {
                   </View>
 
                   <TouchableOpacity
-                    onPress={() => navigation.navigate("forgot-password" as any)}
+                    onPress={() => navigation.navigate("forget-password" as any)}
                     style={styles.forgotButton}
                   >
                     <Text style={styles.forgotText}>Forgot Password?</Text>

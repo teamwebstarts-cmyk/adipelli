@@ -1,15 +1,18 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  LayoutAnimation,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
+  UIManager,
   View,
 } from "react-native";
-import { MapPin, ShoppingCart, Sparkles, Store, X } from "lucide-react-native";
+import { ShoppingCart, Sparkles, Store, X } from "lucide-react-native";
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
 import { dealsHubService } from "../../services";
 
@@ -47,6 +50,13 @@ export function SmartBasketSheet({
     }>
   >([]);
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<string>("All");
+
+  useEffect(() => {
+    if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
+      UIManager.setLayoutAnimationEnabledExperimental(true);
+    }
+  }, []);
 
   useEffect(() => {
     if (!visible || typeof lat !== "number" || typeof lng !== "number") {
@@ -59,6 +69,7 @@ export function SmartBasketSheet({
     setLoading(true);
     setComparisonItems([]);
     setExpandedKey(null);
+    setSelectedCategory("All");
     dealsHubService
       .getSmartBasket({
         lat,
@@ -86,6 +97,27 @@ export function SmartBasketSheet({
     () => comparisonItems.reduce((sum, item) => sum + item.offers.length, 0),
     [comparisonItems]
   );
+
+  const categoryOptions = useMemo(() => {
+    const categories = Array.from(
+      new Set(
+        comparisonItems
+          .map((item) => item.category?.trim())
+          .filter((category): category is string => !!category)
+      )
+    ).sort((a, b) => a.localeCompare(b));
+    return ["All", ...categories];
+  }, [comparisonItems]);
+
+  const filteredComparisonItems = useMemo(() => {
+    if (selectedCategory === "All") return comparisonItems;
+    return comparisonItems.filter((item) => item.category === selectedCategory);
+  }, [comparisonItems, selectedCategory]);
+
+  const toggleExpanded = (key: string) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setExpandedKey((prev) => (prev === key ? null : key));
+  };
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -126,57 +158,74 @@ export function SmartBasketSheet({
           ) : null}
 
           {!loading && comparisonItems.length > 0 ? (
-            <Text style={styles.summaryText}>
-              Comparing {comparisonItems.length} products across {totalComparedOffers} store offers
-            </Text>
+            <>
+              <Text style={styles.summaryText}>
+                Comparing {comparisonItems.length} products across {totalComparedOffers} store offers
+              </Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.filterRow}
+              >
+                {categoryOptions.map((category) => {
+                  const active = category === selectedCategory;
+                  return (
+                    <TouchableOpacity
+                      key={category}
+                      style={[styles.filterChip, active && styles.filterChipActive]}
+                      onPress={() => setSelectedCategory(category)}
+                      activeOpacity={0.85}
+                    >
+                      <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
+                        {category}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </>
           ) : null}
 
-          {comparisonItems.map((item) => {
+          {filteredComparisonItems.map((item) => {
             const expanded = expandedKey === item.comparisonKey;
             return (
               <TouchableOpacity
                 key={item.comparisonKey}
                 style={styles.storeCard}
                 activeOpacity={0.95}
-                onPress={() =>
-                  setExpandedKey((prev) => (prev === item.comparisonKey ? null : item.comparisonKey))
-                }
+                onPress={() => toggleExpanded(item.comparisonKey)}
               >
                 <View style={styles.storeHeader}>
                   <View style={styles.storeHeaderLeft}>
                     <View style={styles.storeDot}>
                       <Store size={14} color="#166534" strokeWidth={2.2} />
                     </View>
-                    <View>
-                      <Text style={styles.storeName} numberOfLines={1}>{item.productName}</Text>
+                    <View style={styles.headerTextWrap}>
+                      <Text style={styles.storeName} numberOfLines={2}>{item.productName}</Text>
                       <Text style={styles.itemMeta} numberOfLines={1}>
                         Best at {item.bestOffer.storeName}
                       </Text>
                     </View>
                   </View>
-                  <Text style={styles.itemSavings}>{formatMoney(item.bestOffer.effectivePrice)}</Text>
+                  <Text style={styles.bestPriceText} numberOfLines={1}>
+                    {formatMoney(item.bestOffer.effectivePrice)}
+                  </Text>
                 </View>
 
                 {expanded ? (
                   <View>
                     {item.offers.map((offer) => (
-                      <View key={`${item.comparisonKey}:${offer.storeId}`} style={styles.itemRow}>
+                      <TouchableOpacity
+                        key={`${item.comparisonKey}:${offer.storeId}`}
+                        style={styles.itemRow}
+                        activeOpacity={0.8}
+                        onPress={() => onOpenStore(String(offer.storeId))}
+                      >
                         <View style={styles.itemTextWrap}>
                           <Text style={styles.itemName} numberOfLines={1}>{offer.storeName}</Text>
-                          {offer.storeDistanceText ? (
-                            <View style={styles.distanceRow}>
-                              <MapPin size={12} color="#64748B" strokeWidth={2.2} />
-                              <Text style={styles.distanceText}>{offer.storeDistanceText}</Text>
-                            </View>
-                          ) : null}
                         </View>
-                        <View style={styles.itemActions}>
-                          <Text style={styles.itemSavings}>{formatMoney(offer.effectivePrice)}</Text>
-                          <TouchableOpacity style={styles.storeButton} onPress={() => onOpenStore(String(offer.storeId))}>
-                            <Text style={styles.storeButtonText}>Open store</Text>
-                          </TouchableOpacity>
-                        </View>
-                      </View>
+                        <Text style={styles.itemSavings}>{formatMoney(offer.effectivePrice)}</Text>
+                      </TouchableOpacity>
                     ))}
                   </View>
                 ) : null}
@@ -265,6 +314,31 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     paddingHorizontal: 4,
   },
+  filterRow: {
+    paddingHorizontal: 4,
+    paddingBottom: 12,
+  },
+  filterChip: {
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    backgroundColor: "#FFFFFF",
+    marginRight: 8,
+  },
+  filterChipActive: {
+    backgroundColor: "#166534",
+    borderColor: "#166534",
+  },
+  filterChipText: {
+    color: "#334155",
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  filterChipTextActive: {
+    color: "#FFFFFF",
+  },
   loadingState: {
     flexDirection: "row",
     alignItems: "center",
@@ -316,6 +390,11 @@ const styles = StyleSheet.create({
     gap: 10,
     flex: 1,
   },
+  headerTextWrap: {
+    flex: 1,
+    minWidth: 0,
+    paddingRight: 10,
+  },
   storeDot: {
     width: 36,
     height: 36,
@@ -329,27 +408,11 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "800",
   },
-  distanceRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginTop: 4,
-  },
-  distanceText: {
-    color: "#64748B",
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  storeButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: 12,
-    backgroundColor: "#166534",
-  },
-  storeButtonText: {
-    color: "#FFFFFF",
-    fontSize: 12,
-    fontWeight: "800",
+  bestPriceText: {
+    color: "#166534",
+    fontSize: 13,
+    fontWeight: "900",
+    flexShrink: 0,
   },
   itemRow: {
     flexDirection: "row",
@@ -380,29 +443,6 @@ const styles = StyleSheet.create({
   itemSavings: {
     color: "#166534",
     fontSize: 12,
-    fontWeight: "800",
-    marginBottom: 6,
-  },
-  removeChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: "#FEF2F2",
-  },
-  removeChipText: {
-    color: "#DC2626",
-    fontSize: 11,
-    fontWeight: "800",
-  },
-  suggestedChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: "#DCFCE7",
-  },
-  suggestedChipText: {
-    color: "#166534",
-    fontSize: 11,
     fontWeight: "800",
   },
 });

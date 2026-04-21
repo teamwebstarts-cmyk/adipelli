@@ -1078,7 +1078,7 @@ const smartBasket = async (req: Request): Promise<ISmartBasketResult> => {
         offers: sortedOffers,
       };
     })
-    .filter((item) => item.offers.length > 0)
+    .filter((item) => item.offers.length > 1)
     .sort((a, b) => a.bestOffer.effectivePrice - b.bestOffer.effectivePrice)
     .slice(0, SMART_BASKET_LIMIT);
 

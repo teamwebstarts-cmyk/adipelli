@@ -50,9 +50,9 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
   const [isLoadingSuggestions, setIsLoadingSuggestions] = useState(false);
   const mapRef = useRef<MapView | null>(null);
 
-  // Default location (Delhi, India)
-  const defaultLatitude = 28.6139;
-  const defaultLongitude = 77.2090;
+  // Default location (US center)
+  const defaultLatitude = 39.8283;
+  const defaultLongitude = -98.5795;
 
   // Initialize region
   const [region, setRegion] = useState<Region>({

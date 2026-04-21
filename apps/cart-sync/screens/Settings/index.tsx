@@ -216,8 +216,6 @@ import {
   Store,
   Trash2,
   X,
-  QrCode,
-  Receipt,
   Coffee,
   Mail,
   Lock,
@@ -1055,18 +1053,6 @@ const SettingsScreen = () => {
             title="Manage Store"
             subtitle="Setup store info, location, hours & payments"
             onPress={() => navigation.navigate('store-setup')}
-          />
-          <SettingsItem
-            IconComponent={QrCode}
-            title="Coupon Scanner"
-            subtitle="Scan customer coupon QR codes to redeem"
-            onPress={() => navigation.navigate('CouponScanner')}
-          />
-          <SettingsItem
-            IconComponent={Receipt}
-            title="Coupon Redemptions"
-            subtitle="View all coupons redeemed at your store"
-            onPress={() => navigation.navigate('CouponRedemptions')}
           />
           <SettingsItem
             IconComponent={Coffee}

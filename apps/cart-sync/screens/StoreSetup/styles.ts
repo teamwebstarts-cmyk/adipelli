@@ -1032,13 +1032,6 @@ export const styles = StyleSheet.create({
     color: "#166534",
     fontWeight: "600",
   },
-  coordinatesRow: {
-    flexDirection: "row",
-    gap: 12,
-  },
-  coordinateInput: {
-    flex: 1,
-  },
   helperText: {
     fontSize: 12,
     color: "#6B7280",

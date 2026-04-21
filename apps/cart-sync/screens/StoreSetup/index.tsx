@@ -244,6 +244,8 @@ const StoreSetupWizard = () => {
   const isRestoringState = useRef(false);
   const isUploading = useRef(false); // Flag to prevent navigation during uploads
   const isLocationPickerOpen = useRef(false); // Flag to prevent navigation when location picker is open
+  const suppressAddressAutocompleteRef = useRef(false); // Prevent dropdown re-opening after programmatic address fills
+  const stepScrollRef = useRef<ScrollView | null>(null);
   const previousVerifiedRef = useRef<boolean | undefined>(existingStore?.verified);
 
   const updateGasPriceRaw = useCallback((field: keyof FormData, text: string) => {
@@ -442,6 +444,14 @@ const StoreSetupWizard = () => {
 
   // Address autocomplete - debounced fetch when user types in address
   useEffect(() => {
+    if (suppressAddressAutocompleteRef.current) {
+      suppressAddressAutocompleteRef.current = false;
+      setAddressSuggestions([]);
+      setShowAddressSuggestions(false);
+      setIsLoadingAddressSuggestions(false);
+      return;
+    }
+
     const query = (formData.addressLine1 || "").trim();
     if (query.length < 3) {
       setAddressSuggestions([]);
@@ -474,6 +484,7 @@ const StoreSetupWizard = () => {
   const handleSelectAddressSuggestion = useCallback(async (suggestion: { placeId: string; description: string }) => {
     setShowAddressSuggestions(false);
     setAddressSuggestions([]);
+    suppressAddressAutocompleteRef.current = true;
     try {
       const details = await locationService.fetchPlaceDetailsOnce(suggestion.placeId) as { formattedAddress?: string; lat?: number; lng?: number } | undefined;
       if (details?.lat == null || details?.lng == null) return;
@@ -832,6 +843,10 @@ const StoreSetupWizard = () => {
 
     if (currentStep < 4) {
       setCurrentStep(currentStep + 1);
+      // Always reset to top when moving to the next step.
+      requestAnimationFrame(() => {
+        stepScrollRef.current?.scrollTo({ y: 0, animated: false });
+      });
     }
   };
 
@@ -887,7 +902,10 @@ const StoreSetupWizard = () => {
       ...(zipCode && { zipCode }),
     };
 
+    suppressAddressAutocompleteRef.current = true;
     setFormData(updated);
+    setAddressSuggestions([]);
+    setShowAddressSuggestions(false);
     setValidationErrors((prev) => {
       const next = { ...prev };
       if (addressLine1) delete next.addressLine1;
@@ -933,6 +951,7 @@ const StoreSetupWizard = () => {
           if (fallbackAddr) addressLine1 = fallbackAddr;
         }
 
+        suppressAddressAutocompleteRef.current = true;
         setFormData((prev) => ({
           ...prev,
           latitude: location.latitude.toString(),
@@ -942,6 +961,8 @@ const StoreSetupWizard = () => {
           ...(state && { state }),
           ...(zipCode && { zipCode }),
         }));
+        setAddressSuggestions([]);
+        setShowAddressSuggestions(false);
         setValidationErrors((prev) => {
           const next = { ...prev };
           if (addressLine1) delete next.addressLine1;
@@ -1676,8 +1697,8 @@ const StoreSetupWizard = () => {
             style={styles.embeddedMap}
             provider={Platform.OS === "android" ? PROVIDER_GOOGLE : PROVIDER_DEFAULT}
             initialRegion={{
-              latitude: formData.latitude ? parseFloat(formData.latitude) : 28.6139,
-              longitude: formData.longitude ? parseFloat(formData.longitude) : 77.209,
+              latitude: formData.latitude ? parseFloat(formData.latitude) : 39.8283,
+              longitude: formData.longitude ? parseFloat(formData.longitude) : -98.5795,
               latitudeDelta: 0.015,
               longitudeDelta: 0.0121,
             }}
@@ -1693,8 +1714,29 @@ const StoreSetupWizard = () => {
                   latitude: parseFloat(formData.latitude),
                   longitude: parseFloat(formData.longitude),
                 }}
-                pinColor="#166534"
-              />
+              >
+                <View style={{ alignItems: "center", justifyContent: "center" }}>
+                  <View
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 17,
+                      backgroundColor: "#166534",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      borderWidth: 2,
+                      borderColor: "#FFFFFF",
+                      shadowColor: "#000",
+                      shadowOffset: { width: 0, height: 2 },
+                      shadowOpacity: 0.25,
+                      shadowRadius: 3,
+                      elevation: 4,
+                    }}
+                  >
+                    <MapPin size={20} color="#FFFFFF" fill="#FFFFFF" />
+                  </View>
+                </View>
+              </Marker>
             )}
           </MapView>
         </TouchableOpacity>
@@ -1726,34 +1768,6 @@ const StoreSetupWizard = () => {
         </View>
       </View>
 
-      <View style={styles.coordinatesRow}>
-        <View style={styles.coordinateInput}>
-          <Text style={styles.label}>Latitude</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="0.000000"
-            value={formData.latitude}
-            onChangeText={(text) => updateField("latitude", text)}
-            keyboardType="decimal-pad"
-            placeholderTextColor="#9CA3AF"
-            blurOnSubmit={false}
-            returnKeyType="next"
-          />
-        </View>
-        <View style={styles.coordinateInput}>
-          <Text style={styles.label}>Longitude</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="0.000000"
-            value={formData.longitude}
-            onChangeText={(text) => updateField("longitude", text)}
-            keyboardType="decimal-pad"
-            placeholderTextColor="#9CA3AF"
-            blurOnSubmit={false}
-            returnKeyType="done"
-          />
-        </View>
-      </View>
     </View>
   ), [
     formData.addressLine1,
@@ -1761,8 +1775,6 @@ const StoreSetupWizard = () => {
     formData.city,
     formData.state,
     formData.zipCode,
-    formData.latitude,
-    formData.longitude,
     updateField,
     validationErrors,
     addressSuggestions,
@@ -3182,6 +3194,7 @@ const StoreSetupWizard = () => {
         keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
       >
         <ScrollView
+          ref={stepScrollRef}
           style={styles.scrollView}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"

@@ -29,7 +29,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow $(PRODUCT_NAME) to access your camera to scan customer coupon QR codes."
+          "cameraPermission": "Allow $(PRODUCT_NAME) to access your camera for barcode and QR scanning features."
         }
       ],
       [

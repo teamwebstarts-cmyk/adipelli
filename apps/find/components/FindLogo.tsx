@@ -11,7 +11,7 @@ export default function FindLogo({
   findSize = 52,
   tagSize = 15,
   showTagline = true,
-  taglineColor = 'rgba(255,255,255,0.9)',
+  taglineColor = '#64748B',
 }: Props) {
   return (
     <View style={styles.container}>

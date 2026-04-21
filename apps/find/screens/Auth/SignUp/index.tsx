@@ -442,7 +442,7 @@ const SignUp = () => {
                 ) : (
                   <>
                     <View style={styles.logoMark}>
-                      <FindLogo findSize={72} tagSize={13} taglineColor="#64748B" />
+                      <FindLogo findSize={72} tagSize={13} />
                     </View>
                     <Text style={styles.headerTitle}>Create Account</Text>
                     <Text style={styles.headerSubtitle}>Join us today</Text>

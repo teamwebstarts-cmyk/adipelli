@@ -15,8 +15,6 @@ import SignUp from "./screens/Auth/SignUp";
 import ForgetPassword from "./screens/Auth/ForgotPassword";
 import EmailVerification from "./screens/Auth/EmailVerification";
 import ResetPassword from "./screens/Auth/ResetPassword";
-import CouponScannerScreen from "./screens/CouponScanner";
-import CouponRedemptionsScreen from "./screens/CouponRedemptions";
 import CoffeeStreakProgramScreen from "./screens/CoffeeStreakProgram";
 import CoffeeStreakHistoryScreen from "./screens/CoffeeStreakHistory";
 import StreakRewardScannerScreen from "./screens/StreakRewardScanner";
@@ -289,8 +287,6 @@ function AppContent() {
             component={AppTabs} 
             options={{ gestureEnabled: false }}
           />
-          <Stack.Screen name="CouponScanner" component={CouponScannerScreen} />
-          <Stack.Screen name="CouponRedemptions" component={CouponRedemptionsScreen} />
           <Stack.Screen name="CoffeeStreakProgram" component={CoffeeStreakProgramScreen} />
           <Stack.Screen name="CoffeeStreakHistory" component={CoffeeStreakHistoryScreen} />
           <Stack.Screen name="StreakRewardScanner" component={StreakRewardScannerScreen} />

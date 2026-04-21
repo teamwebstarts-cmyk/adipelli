@@ -1,8 +1,10 @@
-import React, { useCallback } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FlatList,
   Image,
   ListRenderItem,
+  NativeSyntheticEvent,
+  NativeScrollEvent,
   StyleSheet,
   TouchableOpacity,
   useWindowDimensions,
@@ -11,6 +13,11 @@ import {
 import { Coffee } from "lucide-react-native";
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
 import { resolveImageUrl } from "../../services/utils";
+import { DH } from "./dealsHubTheme";
+
+/** Same rhythm as station profile “Store deals” carousel. */
+const AUTO_INTERVAL_MS = 5000;
+const PAUSE_AFTER_USER_MS = 12000;
 
 type ShopsDealsImageRailProps = {
   items: IDealCard[];
@@ -19,9 +26,53 @@ type ShopsDealsImageRailProps = {
 
 export function ShopsDealsImageRail({ items, onOpenStore }: ShopsDealsImageRailProps) {
   const { width: screenW } = useWindowDimensions();
-  const tileW = screenW - 32;
   const gap = 12;
+  const tileW = screenW - 32;
   const snap = tileW + gap;
+
+  const listRef = useRef<FlatList<IDealCard>>(null);
+  const pauseUntilRef = useRef(0);
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  const railKey = useMemo(
+    () => items.map((item) => `${String(item.productId)}:${String(item.storeId)}`).join(","),
+    [items]
+  );
+
+  useEffect(() => {
+    setActiveIndex(0);
+    const t = requestAnimationFrame(() => {
+      listRef.current?.scrollToOffset({ offset: 0, animated: false });
+    });
+    return () => cancelAnimationFrame(t);
+  }, [railKey]);
+
+  useEffect(() => {
+    if (items.length <= 1) return;
+    const tick = () => {
+      if (Date.now() < pauseUntilRef.current) return;
+      setActiveIndex((prev) => {
+        const next = (prev + 1) % items.length;
+        listRef.current?.scrollToOffset({ offset: next * snap, animated: true });
+        return next;
+      });
+    };
+    const id = setInterval(tick, AUTO_INTERVAL_MS);
+    return () => clearInterval(id);
+  }, [items.length, snap, railKey]);
+
+  const onScrollBeginDrag = useCallback(() => {
+    pauseUntilRef.current = Date.now() + PAUSE_AFTER_USER_MS;
+  }, []);
+
+  const onMomentumScrollEnd = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const x = e.nativeEvent.contentOffset.x;
+      const idx = Math.round(x / snap);
+      setActiveIndex(Math.max(0, Math.min(items.length - 1, idx)));
+    },
+    [items.length, snap]
+  );
 
   const renderItem: ListRenderItem<IDealCard> = useCallback(
     ({ item }) => {
@@ -48,23 +99,39 @@ export function ShopsDealsImageRail({ items, onOpenStore }: ShopsDealsImageRailP
     [gap, onOpenStore, tileW]
   );
 
+  const keyExtractor = useCallback(
+    (item: IDealCard) =>
+      `shop-deal-img:${String(item.source || "deal")}:${String(item.productId)}:${String(item.storeId)}`,
+    []
+  );
+
   if (!items.length) return null;
 
   return (
-    <FlatList
-      horizontal
-      data={items}
-      keyExtractor={(item) =>
-        `shop-deal-img:${String(item.source || "deal")}:${String(item.productId)}:${String(item.storeId)}`
-      }
-      renderItem={renderItem}
-      showsHorizontalScrollIndicator={false}
-      snapToInterval={snap}
-      decelerationRate="fast"
-      snapToAlignment="start"
-      pagingEnabled
-      contentContainerStyle={styles.listContent}
-    />
+    <View>
+      <FlatList
+        ref={listRef}
+        horizontal
+        data={items}
+        keyExtractor={keyExtractor}
+        renderItem={renderItem}
+        showsHorizontalScrollIndicator={false}
+        snapToInterval={snap}
+        decelerationRate="fast"
+        snapToAlignment="start"
+        contentContainerStyle={styles.listContent}
+        onScrollBeginDrag={onScrollBeginDrag}
+        onMomentumScrollEnd={onMomentumScrollEnd}
+        windowSize={5}
+      />
+      {items.length > 1 ? (
+        <View style={styles.dotsRow}>
+          {items.map((_, i) => (
+            <View key={`shop-rail-dot:${i}`} style={[styles.dot, i === activeIndex && styles.dotActive]} />
+          ))}
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -93,5 +160,24 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "#DCFCE7",
+  },
+  dotsRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: 12,
+    gap: 6,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "rgba(22, 101, 52, 0.2)",
+  },
+  dotActive: {
+    width: 22,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: DH.primary,
   },
 });

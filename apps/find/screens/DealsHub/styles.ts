@@ -1,9 +1,13 @@
 import { Platform, StyleSheet } from "react-native";
+import { DH, DH_RADIUS } from "./dealsHubTheme";
 
 export const styles = StyleSheet.create({
+  gradientRoot: {
+    flex: 1,
+  },
   container: {
     flex: 1,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "transparent",
   },
   mainColumn: {
     flex: 1,
@@ -12,34 +16,47 @@ export const styles = StyleSheet.create({
     flex: 1,
     minHeight: 0,
   },
-  /** Sits above the main app tab bar — thumb-friendly segment control (DESIGN.md: primary #166534, neutrals #64748B) */
-  bottomSegmentWrap: {
+  bottomSegmentPosition: {
     position: "absolute",
-    left: 0,
-    right: 0,
-    backgroundColor: "#FFFFFF",
-    borderTopWidth: 1,
-    borderTopColor: "#E2E8F0",
-    paddingHorizontal: 14,
-    paddingTop: 10,
+    left: 16,
+    right: 16,
+  },
+  /** iOS: frosted glass floating segment */
+  bottomSegmentBlur: {
+    borderRadius: DH_RADIUS.segment,
+    overflow: "hidden",
+    padding: 5,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(255,255,255,0.7)",
     ...Platform.select({
       ios: {
-        shadowColor: "#0F172A",
-        shadowOffset: { width: 0, height: -4 },
-        shadowOpacity: 0.08,
-        shadowRadius: 12,
+        shadowColor: "#000000",
+        shadowOffset: { width: 0, height: 14 },
+        shadowOpacity: 0.12,
+        shadowRadius: 28,
       },
+    }),
+  },
+  /** Android: opaque surface (blur not used) */
+  bottomSegmentSolid: {
+    borderRadius: DH_RADIUS.segment,
+    overflow: "hidden",
+    padding: 5,
+    backgroundColor: "rgba(255,255,255,0.98)",
+    borderWidth: 1,
+    borderColor: DH.borderHair,
+    ...Platform.select({
       android: {
-        elevation: 10,
+        elevation: 16,
       },
     }),
   },
   bottomSegmentInner: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    backgroundColor: "#F1F5F9",
-    borderRadius: 14,
+    gap: 4,
+    backgroundColor: "rgba(15, 23, 42, 0.05)",
+    borderRadius: 18,
     padding: 4,
   },
   bottomTabButton: {
@@ -49,29 +66,30 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
     paddingVertical: 12,
-    borderRadius: 12,
+    borderRadius: 15,
   },
   bottomTabButtonActive: {
-    backgroundColor: "#166534",
+    backgroundColor: DH.primary,
+    ...Platform.select({
+      ios: {
+        shadowColor: DH.primary,
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.38,
+        shadowRadius: 10,
+      },
+      android: {
+        elevation: 6,
+      },
+    }),
   },
   bottomTabLabel: {
     fontSize: 13,
-    fontWeight: "800",
-    color: "#64748B",
+    fontWeight: "700",
+    color: DH.textMuted,
+    letterSpacing: 0.15,
   },
   bottomTabLabelActive: {
     color: "#FFFFFF",
-  },
-  /** Header basket — matches translucent header controls (DESIGN.md accent for count) */
-  headerBasketBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: "rgba(255,255,255,0.22)",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.32)",
   },
   headerBasketBadge: {
     position: "absolute",

@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  ActivityIndicator,
   FlatList,
   ListRenderItem,
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -17,6 +19,7 @@ import { dealsHubService } from "../../services";
 import { CoffeeStreakCarouselCard } from "./CoffeeStreakCarouselCard";
 import { ShopsDealsImageRail } from "./ShopsDealsImageRail";
 import { StoreDealCarouselCard } from "./StoreDealCarouselCard";
+import { DH, DH_RADIUS } from "./dealsHubTheme";
 
 type StoreDealsTabProps = {
   lat?: number;
@@ -63,6 +66,15 @@ function partitionBySource(rows: IDealCard[]) {
     }
   }
   return { campaigns, streaks, coupons, products };
+}
+
+function SectionHeader({ title, subtitle }: { title: string; subtitle?: string }) {
+  return (
+    <View style={styles.sectionHeaderBlock}>
+      <Text style={styles.sectionTitleMain}>{title}</Text>
+      {subtitle ? <Text style={styles.sectionSubtitle}>{subtitle}</Text> : null}
+    </View>
+  );
 }
 
 function mergeCouponRows(fromDeals: IDealCard[], fromApi: IDealCard[] | undefined): IDealCard[] {
@@ -214,12 +226,15 @@ export function StoreDealsTab({ lat, lng, basketItems, onAddToBasket }: StoreDea
       showsVerticalScrollIndicator={false}
       nestedScrollEnabled
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#166534"]} />
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[DH.primary]} tintColor={DH.primary} />
       }
     >
-      <View style={styles.filtersBlock}>
-        <Text style={styles.filtersLabel}>Browse by category</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filtersRow}>
+      <View style={styles.filtersSection}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filtersRow}
+        >
           {categoryOptions.map((category) => {
             const active = selectedCategory === category;
             return (
@@ -227,6 +242,9 @@ export function StoreDealsTab({ lat, lng, basketItems, onAddToBasket }: StoreDea
                 key={category}
                 style={[styles.filterPill, active && styles.filterPillActive]}
                 onPress={() => setSelectedCategory(category)}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
               >
                 <Text style={[styles.filterPillText, active && styles.filterPillTextActive]}>{category}</Text>
               </TouchableOpacity>
@@ -237,17 +255,22 @@ export function StoreDealsTab({ lat, lng, basketItems, onAddToBasket }: StoreDea
 
       {loading ? (
         <View style={styles.stateCard}>
-          <Text style={styles.stateTitle}>Loading nearby deals...</Text>
-          <Text style={styles.stateText}>We’re matching store pricing, inventory, and nearby locations.</Text>
+          <View style={styles.stateIconCircle}>
+            <ActivityIndicator size="large" color={DH.primary} />
+          </View>
+          <Text style={styles.stateTitle}>Loading deals…</Text>
+          <Text style={styles.stateText}>Hang on — we’re fetching offers near you.</Text>
         </View>
       ) : null}
 
       {!loading && !hasAny ? (
         <View style={styles.stateCard}>
-          <MapPin size={18} color="#166534" strokeWidth={2.2} />
-          <Text style={styles.stateTitle}>No nearby deals yet</Text>
+          <View style={styles.stateIconCircleMuted}>
+            <MapPin size={22} color={DH.primary} strokeWidth={2.2} />
+          </View>
+          <Text style={styles.stateTitle}>No deals yet</Text>
           <Text style={styles.stateText}>
-            Once nearby stores add deal pricing or promotions, this screen will surface them here first.
+            Nothing in range right now. Try again later or widen your search area.
           </Text>
         </View>
       ) : null}
@@ -256,14 +279,14 @@ export function StoreDealsTab({ lat, lng, basketItems, onAddToBasket }: StoreDea
         <>
           {campaigns.length ? (
             <View style={styles.carouselSection}>
-              <Text style={styles.sectionLabel}>Deals from shops</Text>
+              <SectionHeader title="Deals from shops" subtitle="Stores with offers near you" />
               <ShopsDealsImageRail items={campaigns} onOpenStore={goToStore} />
             </View>
           ) : null}
 
           {streaks.length ? (
             <View style={styles.carouselSection}>
-              <Text style={styles.sectionLabel}>Free coffee, close by</Text>
+              <SectionHeader title="Free coffee nearby" subtitle="Coffee Streak partners" />
               <FlatList
                 horizontal
                 data={streaks}
@@ -280,7 +303,7 @@ export function StoreDealsTab({ lat, lng, basketItems, onAddToBasket }: StoreDea
 
           {couponRows.length ? (
             <View style={styles.carouselSection}>
-              <Text style={styles.sectionLabel}>Coupons near you</Text>
+              <SectionHeader title="Coupons" subtitle="Use in store where available" />
               <FlatList
                 horizontal
                 data={couponRows}
@@ -297,7 +320,7 @@ export function StoreDealsTab({ lat, lng, basketItems, onAddToBasket }: StoreDea
 
           {productDeals.length ? (
             <View style={styles.carouselSection}>
-              <Text style={styles.sectionLabel}>Deals of the day</Text>
+              <SectionHeader title="Deals of the day" subtitle="Top savings today" />
               <View style={styles.dayDealsGrid}>
                 {chunkPairs(productDeals).map((pair) => (
                   <View
@@ -307,16 +330,16 @@ export function StoreDealsTab({ lat, lng, basketItems, onAddToBasket }: StoreDea
                     <StoreDealCarouselCard
                       item={pair[0]}
                       cardWidth={dayDealCardW}
+                      variant="grid"
                       hideBasket
-                      offerBadgeOnImageBottom
                       onPress={goToStore}
                     />
                     {pair[1] ? (
                       <StoreDealCarouselCard
                         item={pair[1]}
                         cardWidth={dayDealCardW}
+                        variant="grid"
                         hideBasket
-                        offerBadgeOnImageBottom
                         onPress={goToStore}
                       />
                     ) : (
@@ -336,60 +359,94 @@ export function StoreDealsTab({ lat, lng, basketItems, onAddToBasket }: StoreDea
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "transparent",
   },
   content: {
     paddingBottom: 148,
+    paddingTop: 0,
   },
-  filtersBlock: {
-    marginBottom: 8,
-    paddingTop: 14,
-  },
-  filtersLabel: {
+  filtersSection: {
     marginHorizontal: 16,
-    marginBottom: 10,
-    color: "#475569",
-    fontSize: 13,
-    fontWeight: "800",
+    marginBottom: 18,
+    marginTop: 8,
+    backgroundColor: "transparent",
   },
   filtersRow: {
-    paddingHorizontal: 16,
+    paddingRight: 4,
+    paddingLeft: 0,
     paddingBottom: 2,
+    flexDirection: "row",
+    alignItems: "center",
   },
   filterPillActive: {
-    backgroundColor: "#166534",
-    borderColor: "#166534",
+    backgroundColor: DH.primary,
+    borderColor: DH.primary,
+    ...Platform.select({
+      ios: {
+        shadowColor: DH.primary,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.22,
+        shadowRadius: 8,
+      },
+      android: {
+        elevation: 4,
+      },
+    }),
   },
   filterPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
     borderRadius: 999,
-    backgroundColor: "#FFFFFF",
-    marginRight: 10,
+    marginRight: 8,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "rgba(12, 10, 9, 0.1)",
+    backgroundColor: "rgba(255, 255, 255, 0.72)",
+    ...Platform.select({
+      ios: {
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.04,
+        shadowRadius: 4,
+      },
+      android: {
+        elevation: 1,
+      },
+    }),
   },
   filterPillText: {
-    color: "#475569",
+    color: DH.text,
     fontSize: 13,
-    fontWeight: "800",
+    fontWeight: "600",
+    letterSpacing: -0.1,
   },
   filterPillTextActive: {
     color: "#FFFFFF",
+    fontWeight: "700",
   },
   carouselSection: {
-    backgroundColor: "#F8FAFC",
-    paddingTop: 12,
-    paddingBottom: 10,
+    backgroundColor: "transparent",
+    paddingTop: 6,
+    paddingBottom: 8,
     marginBottom: 0,
   },
-  sectionLabel: {
+  sectionHeaderBlock: {
     marginHorizontal: 16,
     marginBottom: 10,
-    color: "#64748B",
-    fontSize: 13,
+  },
+  sectionTitleMain: {
+    color: DH.ink,
+    fontSize: 18,
     fontWeight: "700",
-    letterSpacing: 0.15,
+    letterSpacing: -0.35,
+    lineHeight: 24,
+  },
+  sectionSubtitle: {
+    marginTop: 2,
+    color: DH.textMuted,
+    fontSize: 12,
+    fontWeight: "500",
+    lineHeight: 16,
+    maxWidth: "96%",
   },
   hListContent: {
     paddingLeft: 16,
@@ -408,28 +465,62 @@ const styles = StyleSheet.create({
   },
   stateCard: {
     marginHorizontal: 16,
-    marginTop: 8,
-    marginBottom: 14,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 22,
-    padding: 22,
+    marginTop: 4,
+    marginBottom: 16,
+    backgroundColor: DH.surfaceCard,
+    borderRadius: DH_RADIUS.sheet,
+    padding: 24,
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: DH.borderHair,
+    ...Platform.select({
+      ios: {
+        shadowColor: DH.shadow,
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.07,
+        shadowRadius: 20,
+      },
+      android: {
+        elevation: 4,
+      },
+    }),
+  },
+  stateIconCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: DH.surfaceMint,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: DH.borderHair,
+  },
+  stateIconCircleMuted: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: DH.surfaceMint,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: DH.borderLight,
   },
   stateTitle: {
-    marginTop: 10,
-    color: "#0F172A",
+    color: DH.ink,
     fontSize: 18,
     fontWeight: "900",
     textAlign: "center",
+    letterSpacing: -0.3,
   },
   stateText: {
     marginTop: 8,
-    color: "#64748B",
-    fontSize: 13,
-    lineHeight: 20,
+    color: DH.textMuted,
+    fontSize: 14,
+    lineHeight: 21,
     fontWeight: "600",
     textAlign: "center",
+    maxWidth: 300,
   },
 });

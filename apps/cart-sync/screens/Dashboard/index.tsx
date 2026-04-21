@@ -14,6 +14,7 @@ import {
   StyleSheet,
   Image,
   Linking,
+  Platform,
 } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -40,13 +41,12 @@ import {
   ArrowLeft,
   Store,
   ArrowRight,
-  Info,
   Clock,
   Percent,
   DollarSign,
   Layers,
 } from 'lucide-react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../../types/navigation";
 
@@ -67,7 +67,17 @@ import { useSession } from '../../contexts/SessionContext';
 import { Skeleton, SkeletonCard } from '../../components/SkeletonLoader';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 import { cartEvents } from '../../utils/cartEvents';
+import { SettingsFlowHeader } from '../../components/SettingsFlowHeader';
 import { styles } from './styles';
+import {
+  storeNotFoundTitleStyle,
+  storeNotFoundSubtitleStyle,
+  storeNotFoundCtaLabelStyle,
+} from '../../styles/storeNotFoundEmptyState';
+import {
+  pendingApprovalHeaderStyle,
+  pendingApprovalScrollContent,
+} from '../../styles/pendingApprovalEmptyState';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const isSmallScreen = SCREEN_WIDTH < 375;
@@ -189,7 +199,8 @@ const AllNewProductsModalContent = ({
   onViewDetails?: (product: IProduct) => void;
 }) => {
   const modalFeedback = useFeedback();
-  
+  const allProductsInsets = useSafeAreaInsets();
+
   // Local handlers that use modal's feedback system
   const handleAddToInventoryLocal = useCallback(async (product: IProduct) => {
     try {
@@ -214,40 +225,18 @@ const AllNewProductsModalContent = ({
   }, [onAddToCart, modalFeedback]);
   
   return (
-    <View style={allNewProductsStyles.container}>
+    <SafeAreaView style={allNewProductsStyles.container} edges={['bottom', 'left', 'right']}>
       <StatusBar barStyle="light-content" backgroundColor="#166534" />
-      
-      {/* Header with Pattern */}
-      <View style={allNewProductsStyles.header}>
-        {/* Decorative Pattern Circles */}
-        <View style={allNewProductsStyles.headerPattern}>
-          <View style={[allNewProductsStyles.headerCircle, { top: -50, right: -30 }]} />
-          <View style={[allNewProductsStyles.headerCircle, { top: 100, left: -40 }]} />
-          <View style={[allNewProductsStyles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
-        </View>
-        
-        <View style={allNewProductsStyles.headerContent}>
-          <View style={allNewProductsStyles.headerRow}>
-            <TouchableOpacity 
-              style={allNewProductsStyles.backButton} 
-              activeOpacity={0.8}
-              onPress={onClose}
-            >
-              <ArrowLeft size={20} color="#FFFFFF" strokeWidth={2.5} />
-            </TouchableOpacity>
-            
-            <View style={allNewProductsStyles.headerTextContainer}>
-              <Text style={allNewProductsStyles.headerTitle}>All New Products</Text>
-              <Text style={allNewProductsStyles.headerSubtitle}>
-                {products.length} fresh items added today
-              </Text>
-            </View>
-          </View>
-        </View>
-      </View>
+      <SettingsFlowHeader
+        title="All New Products"
+        subtitle={`${products.length} fresh items added today`}
+        onPressBack={onClose}
+        headerStyle={{
+          paddingTop: allProductsInsets.top + (isSmallScreen ? 8 : 10),
+        }}
+      />
 
-      {/* Products Grid */}
-      <ScrollView 
+      <ScrollView
         style={allNewProductsStyles.scrollView}
         contentContainerStyle={allNewProductsStyles.productsContainer}
         showsVerticalScrollIndicator={false}
@@ -284,7 +273,7 @@ const AllNewProductsModalContent = ({
           </View>
         )}
       </ScrollView>
-    </View>
+    </SafeAreaView>
   );
 };
 
@@ -308,70 +297,6 @@ const allNewProductsStyles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F8FAFC',
-  },
-  header: {
-    backgroundColor: '#166534',
-    paddingTop: 40,
-    paddingBottom: 20,
-    paddingHorizontal: isSmallScreen ? 14 : 18,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
-    shadowColor: '#166534',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    elevation: 8,
-    position: 'relative',
-    overflow: 'hidden',
-  },
-  headerPattern: {
-    position: 'absolute',
-    width: '100%',
-    height: '100%',
-    top: 0,
-    left: 0,
-  },
-  headerCircle: {
-    position: 'absolute',
-    width: 150,
-    height: 150,
-    borderRadius: 75,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-  },
-  headerContent: {
-    position: 'relative',
-    zIndex: 2,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: isSmallScreen ? 10 : 14,
-  },
-  backButton: {
-    width: 50,
-    height: 50,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 3,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.3)',
-  },
-  headerTextContainer: {
-    flex: 1,
-  },
-  headerTitle: {
-    fontSize: isSmallScreen ? 22 : 26,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    marginBottom: 4,
-    letterSpacing: -0.6,
-  },
-  headerSubtitle: {
-    fontSize: isSmallScreen ? 12 : 13,
-    color: 'rgba(255, 255, 255, 0.92)',
-    fontWeight: '500',
   },
   scrollView: {
     flex: 1,
@@ -751,6 +676,7 @@ export default function SellerDashboard() {
   const feedback = useFeedback();
   const navigation = useNavigation<NavProp>();
   const queryClient = useQueryClient();
+  const insets = useSafeAreaInsets();
   const { user, store: authStore, isLoading: authLoading } = useAuth();
   const { isLoggedIn } = useSession();
   const [isLoading, setIsLoading] = useState(false);
@@ -1703,25 +1629,12 @@ export default function SellerDashboard() {
           })()}
 
           {/* Title */}
-          <Text style={[styles.emptyStateTitle, {
-            marginTop: 0,
-            fontSize: isSmallScreen || isShortScreen ? 24 : 28,
-            fontWeight: '800',
-            color: '#1F2937',
-            marginBottom: 8,
-          }]}>
+          <Text style={storeNotFoundTitleStyle(isSmallScreen, isShortScreen)}>
             Store Not Found
           </Text>
 
           {/* Subtitle */}
-          <Text style={[styles.emptyStateSubtitle, {
-            fontSize: isSmallScreen || isShortScreen ? 14 : 15,
-            color: '#6B7280',
-            lineHeight: isSmallScreen || isShortScreen ? 20 : 22,
-            maxWidth: 300,
-            marginBottom: isShortScreen ? 20 : 28,
-            textAlign: 'center',
-          }]}>
+          <Text style={storeNotFoundSubtitleStyle(isSmallScreen, isShortScreen)}>
             Set up your store to start using the dashboard, manage inventory, and grow your business.
           </Text>
 
@@ -1751,64 +1664,12 @@ export default function SellerDashboard() {
               }}
             >
               <Store color="#FFFFFF" size={18} strokeWidth={2.5} />
-              <Text style={{
-                fontSize: isSmallScreen || isShortScreen ? 15 : 16,
-                fontWeight: '700',
-                color: '#FFFFFF',
-                letterSpacing: 0.3,
-              }}>
+              <Text style={storeNotFoundCtaLabelStyle(isSmallScreen, isShortScreen)}>
                 Set Up Store
               </Text>
               <ArrowRight color="#FFFFFF" size={16} strokeWidth={2.5} />
             </LinearGradient>
           </TouchableOpacity>
-
-          {/* Additional Info Card */}
-          <View style={{
-            marginTop: isShortScreen ? 16 : 24,
-            width: '100%',
-            maxWidth: 300,
-            backgroundColor: '#FFFFFF',
-            borderRadius: 14,
-            padding: isShortScreen ? 14 : 16,
-            borderWidth: 1,
-            borderColor: '#E5E7EB',
-            shadowColor: '#000',
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.05,
-            shadowRadius: 8,
-            elevation: 2,
-          }}>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
-              <View style={{
-                width: 36,
-                height: 36,
-                borderRadius: 18,
-                backgroundColor: '#dcfce7',
-                justifyContent: 'center',
-                alignItems: 'center',
-              }}>
-                <Info color="#15803d" size={18} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={{
-                  fontSize: 13,
-                  fontWeight: '600',
-                  color: '#1F2937',
-                  marginBottom: 4,
-                }}>
-                  Quick Setup
-                </Text>
-                <Text style={{
-                  fontSize: 12,
-                  color: '#6B7280',
-                  lineHeight: 17,
-                }}>
-                  Setting up your store takes just a few minutes. You'll be able to use the dashboard and manage inventory right away.
-                </Text>
-              </View>
-            </View>
-          </View>
         </ScrollView>
       </View>
     );
@@ -1821,7 +1682,7 @@ export default function SellerDashboard() {
     return (
       <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#166534" />
-        <View style={styles.header}>
+        <View style={[styles.header, pendingApprovalHeaderStyle]}>
           <View style={styles.headerPattern}>
             <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
             <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
@@ -1837,7 +1698,7 @@ export default function SellerDashboard() {
         </View>
         <ScrollView
           style={{ flex: 1 }}
-          contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 24, paddingVertical: isShortScreen ? 16 : 24 }}
+          contentContainerStyle={pendingApprovalScrollContent}
           showsVerticalScrollIndicator={false}
           bounces={false}
         >
@@ -1861,12 +1722,12 @@ export default function SellerDashboard() {
             );
           })()}
 
-          <Text style={[styles.emptyStateTitle, { marginTop: 0, fontSize: isSmallScreen || isShortScreen ? 24 : 28, fontWeight: '800', color: '#1F2937', marginBottom: 8 }]}>
+          <Text style={storeNotFoundTitleStyle(isSmallScreen, isShortScreen)}>
             Pending Approval
           </Text>
 
-          <Text style={[styles.emptyStateSubtitle, { fontSize: isSmallScreen || isShortScreen ? 14 : 15, color: '#6B7280', lineHeight: isSmallScreen || isShortScreen ? 20 : 22, maxWidth: 300, marginBottom: isShortScreen ? 20 : 28, textAlign: 'center' }]}>
-            Your store is pending admin approval. Once verified, you'll have full access to the dashboard.
+          <Text style={storeNotFoundSubtitleStyle(isSmallScreen, isShortScreen)}>
+            Under review. We'll notify you when it's approved.
           </Text>
 
           <TouchableOpacity
@@ -1881,26 +1742,12 @@ export default function SellerDashboard() {
               style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: isSmallScreen || isShortScreen ? 13 : 15, paddingHorizontal: 24, borderRadius: 16, gap: 10, shadowColor: '#166534', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.35, shadowRadius: 12, elevation: 8 }}
             >
               <Clock color="#FFFFFF" size={18} strokeWidth={2.5} />
-              <Text style={{ fontSize: isSmallScreen || isShortScreen ? 15 : 16, fontWeight: '700', color: '#FFFFFF', letterSpacing: 0.3 }}>
+              <Text style={storeNotFoundCtaLabelStyle(isSmallScreen, isShortScreen)}>
                 View Store Status
               </Text>
               <ArrowRight color="#FFFFFF" size={16} strokeWidth={2.5} />
             </LinearGradient>
           </TouchableOpacity>
-
-          <View style={{ marginTop: isShortScreen ? 16 : 24, width: '100%', maxWidth: 300, backgroundColor: '#FFFFFF', borderRadius: 14, padding: isShortScreen ? 14 : 16, borderWidth: 1, borderColor: '#E5E7EB', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
-              <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: '#dcfce7', justifyContent: 'center', alignItems: 'center' }}>
-                <Info color="#15803d" size={18} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 13, fontWeight: '600', color: '#1F2937', marginBottom: 4 }}>What happens next?</Text>
-                <Text style={{ fontSize: 12, color: '#6B7280', lineHeight: 17 }}>
-                  Our admin team reviews your store details. You'll be notified once your store is approved and ready to use.
-                </Text>
-              </View>
-            </View>
-          </View>
         </ScrollView>
       </View>
     );
@@ -1969,12 +1816,7 @@ export default function SellerDashboard() {
             accessibilityRole="button"
             accessibilityLabel={`Total inventory value ${totalInventoryValue}. Double tap for margin and inventory details.`}
           >
-            <LinearGradient
-              colors={['#15803d', '#166534']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.inventoryValueHeroGradient}
-            >
+            <View style={styles.inventoryValueHeroInner}>
               <View style={styles.inventoryValueHeroRow}>
                 <View style={styles.inventoryValueHeroIconWrap}>
                   <DollarSign size={20} color="#166534" strokeWidth={2.2} />
@@ -1983,9 +1825,9 @@ export default function SellerDashboard() {
                   <Text style={styles.inventoryValueHeroLabel}>Total Inventory Value</Text>
                   <Text style={styles.inventoryValueHeroValue}>{totalInventoryValue}</Text>
                 </View>
-                <ChevronRight color="#FFFFFF" size={20} strokeWidth={2.4} />
+                <ChevronRight color="#15803d" size={20} strokeWidth={2.4} />
               </View>
-            </LinearGradient>
+            </View>
           </TouchableOpacity>
 
           <View style={styles.ultraCompactGrid}>
@@ -2207,6 +2049,8 @@ export default function SellerDashboard() {
         visible={showAllProductsModal}
         animationType="slide"
         transparent={false}
+        presentationStyle="fullScreen"
+        statusBarTranslucent={Platform.OS === 'android'}
         onRequestClose={() => setShowAllProductsModal(false)}
       >
         <AllNewProductsModal
@@ -2226,16 +2070,23 @@ export default function SellerDashboard() {
         visible={marginModalVisible}
         animationType="slide"
         transparent={false}
+        presentationStyle="fullScreen"
+        statusBarTranslucent={Platform.OS === 'android'}
         onRequestClose={() => setMarginModalVisible(false)}
       >
-        <SafeAreaView style={styles.marginModalRoot} edges={['top', 'left', 'right']}>
+        <SafeAreaView style={styles.marginModalRoot} edges={['bottom', 'left', 'right']}>
           <StatusBar barStyle="light-content" backgroundColor="#166534" />
           <View style={styles.marginModalHeaderOuter}>
             <LinearGradient
               colors={['#15803d', '#166534', '#14532d']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
-              style={styles.marginModalHeaderGradient}
+              style={[
+                styles.marginModalHeaderGradient,
+                {
+                  paddingTop: insets.top + (isSmallScreen ? 8 : 10),
+                },
+              ]}
             >
               <View style={styles.marginModalHeaderPattern} pointerEvents="none">
                 <View style={[styles.marginModalHeaderCircle, { top: -50, right: -30 }]} />
@@ -2372,16 +2223,6 @@ export default function SellerDashboard() {
                     <Text style={styles.marginModalCountValue}>{String(marginSummary.totalUnits)}</Text>
                     <Text style={styles.marginModalCountLabel}>Total units</Text>
                   </View>
-                </View>
-
-                <View style={styles.marginModalInfoCard}>
-                  <View style={styles.marginModalInfoIconWrap}>
-                    <Info color="#166534" size={18} strokeWidth={2.2} />
-                  </View>
-                  <Text style={styles.marginModalInfoText}>
-                    Unit selling price uses your store price when set; otherwise the catalog price. Cost comes from the cost
-                    price in each product's inventory details.
-                  </Text>
                 </View>
               </>
             ) : null}

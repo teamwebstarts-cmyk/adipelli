@@ -5,22 +5,16 @@ import {
   ScrollView,
   TouchableOpacity,
   StatusBar,
-  Dimensions,
   Linking,
 } from 'react-native';
-import { ChevronLeft, Mail, Smartphone, Clock, AlertTriangle, Briefcase } from 'lucide-react-native';
-import { useNavigation } from '@react-navigation/native';
+import { Mail, Smartphone, Clock, AlertTriangle, Briefcase } from 'lucide-react-native';
+import { SettingsFlowHeader } from '../../components/SettingsFlowHeader';
 import { styles } from './styles';
-
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const isSmallScreen = SCREEN_WIDTH < 375;
 
 const SUPPORT_EMAIL = 'findsupport@adipelli.com';
 const BUSINESS_EMAIL = 'support@adipelli.com';
 
 const ContactSupportScreen = () => {
-  const navigation = useNavigation();
-
   const handleEmailPress = (email: string) => {
     Linking.openURL(`mailto:${email}`);
   };
@@ -29,36 +23,7 @@ const ContactSupportScreen = () => {
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#166534" />
 
-      <View style={styles.header}>
-        <View style={styles.headerPattern}>
-          <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
-          <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
-          <View
-            style={[
-              styles.headerCircle,
-              { bottom: -20, right: 50, width: 80, height: 80 },
-            ]}
-          />
-        </View>
-        <View style={styles.headerContent}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => navigation.goBack()}
-            activeOpacity={0.7}
-          >
-            <ChevronLeft
-              size={isSmallScreen ? 20 : 24}
-              color="#FFFFFF"
-              strokeWidth={2.5}
-            />
-          </TouchableOpacity>
-          <View style={styles.headerCenter}>
-            <Text style={styles.headerTitle}>Contact Support</Text>
-            <Text style={styles.headerSubtitle}>We're here to help</Text>
-          </View>
-          <View style={styles.placeholder} />
-        </View>
-      </View>
+      <SettingsFlowHeader title="Contact Support" subtitle="We're here to help" />
 
       <ScrollView
         style={styles.scrollView}

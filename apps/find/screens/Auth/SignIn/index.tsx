@@ -5,24 +5,32 @@ import {
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  ScrollView,
-  KeyboardAvoidingView,
   Platform,
   StatusBar,
   Image,
   ActivityIndicator,
   Animated,
   Modal,
-  Dimensions,
+  useWindowDimensions,
 } from "react-native";
 import FindLogo from "../../../components/FindLogo";
 import CustomAlert from "../../../components/CustomAlert";
 import CountryCodePicker, { CountryCode, COUNTRY_CODES } from "../../../components/CountryCodePicker";
 import Toast, { ToastType } from "../../../components/Toast";
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation } from "@react-navigation/native";
-import { styles } from "../styles"
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { styles } from "../styles";
+import { AuthKeyboardAwareScrollView } from "../AuthKeyboardAwareScrollView";
+import {
+  AuthStaticDecoration,
+  MINT_GRADIENT,
+  MINT_GRADIENT_LOCATIONS,
+  PRIMARY_CTA_GRADIENT,
+  PRIMARY_CTA_LOCATIONS,
+} from "../authTheme";
+import { colors } from "../../../theme/colors";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
 import { authService, session, pushNotificationService } from "../../../services";
@@ -30,42 +38,7 @@ import { AuthType, UserRole } from "@adipeli/shared-types/src/user";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ensureLocationEnabledAndPermissions } from "../../../utils/ensureLocationPermission";
 
-const { width, height } = Dimensions.get('window');
-
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
-
-const StaticDecoration = () => {
-  const circles = [
-    { size: 120, top: -20, left: -40, opacity: 0.08 },
-    { size: 180, top: 80, right: -60, opacity: 0.06 },
-    { size: 90, top: 200, left: 30, opacity: 0.05 },
-    { size: 150, bottom: 50, right: 20, opacity: 0.07 },
-    { size: 100, bottom: -30, left: -30, opacity: 0.06 },
-  ];
-
-  return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      {circles.map((circle, index) => (
-        <View
-          key={index}
-          style={[
-            styles.decorCircle,
-            {
-              width: circle.size,
-              height: circle.size,
-              borderRadius: circle.size / 2,
-              top: circle.top,
-              left: circle.left,
-              right: circle.right,
-              bottom: circle.bottom,
-              opacity: circle.opacity,
-            },
-          ]}
-        />
-      ))}
-    </View>
-  );
-};
 
 const SignIn = () => {
   const [selectedCountry, setSelectedCountry] = useState<CountryCode>(COUNTRY_CODES[0]); // India default
@@ -78,6 +51,8 @@ const SignIn = () => {
   const [showSuccessScreen, setShowSuccessScreen] = useState(false);
   const [userName, setUserName] = useState("");
   const navigation = useNavigation<NavProp>();
+  const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
 
   // Toast State
   const [toast, setToast] = useState<{
@@ -126,7 +101,6 @@ const SignIn = () => {
   };
 
   const showFeedback = (type: 'success' | 'error', message: string) => {
-    // Only show toast for errors, success will use animated screen
     if (type === 'error') {
       setToast({
         visible: true,
@@ -140,16 +114,12 @@ const SignIn = () => {
     setToast(prev => ({ ...prev, visible: false }));
   };
 
-  // Animated Success Screen
   useEffect(() => {
     if (showSuccessScreen) {
-      // Reset and start animations immediately
-      successOpacity.setValue(1); // Show immediately
+      successOpacity.setValue(1);
       successScale.setValue(1);
 
-      // Start animations
       Animated.sequence([
-        // Checkmark animation with delay
         Animated.delay(200),
         Animated.parallel([
           Animated.spring(checkmarkScale, {
@@ -164,7 +134,6 @@ const SignIn = () => {
             useNativeDriver: true,
           }),
         ]),
-        // Content fade in
         Animated.delay(100),
         Animated.timing(contentOpacity, {
           toValue: 1,
@@ -173,7 +142,6 @@ const SignIn = () => {
         }),
       ]).start();
     } else {
-      // Reset animations
       successScale.setValue(0);
       successOpacity.setValue(0);
       checkmarkScale.setValue(0);
@@ -202,7 +170,6 @@ const SignIn = () => {
       };
       console.log('Input Parameters:', inputParams);
 
-      // Step 1: Authenticate with authType 'local'
       const authResponse = await authService.authenticate(AuthType.local, inputParams);
 
       console.log("This is the auth response", authResponse)
@@ -211,7 +178,6 @@ const SignIn = () => {
       user = authResponse.user;
       console.log("This is the user", user)
 
-      // Strict Role Check: Only Allow Customers
       if (user.role !== UserRole.CUSTOMER) {
         showFeedback('error', 'Access Denied: Only customers can log in to this application.');
         setIsLoading(false);
@@ -222,15 +188,12 @@ const SignIn = () => {
         throw new Error('Failed to get authToken');
       }
 
-      // In development, force login to avoid stale-session conflicts
-      // during frequent restarts. Production keeps the existing prompt flow.
       if (__DEV__) {
         await session.start(authToken, true);
       } else {
         await session.start(authToken);
       }
 
-      // Prompt for location permission/services on successful login.
       void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => {});
       if (user?._id) {
         pushNotificationService.registerPushToken(user._id).catch((err) =>
@@ -245,13 +208,9 @@ const SignIn = () => {
         await AsyncStorage.setItem(hasLoggedInKey, 'true');
       }
 
-      // Referral codes are only collected on Sign Up — no popup after login
-
-      // Show professional animated success screen immediately
       setUserName(user.name || fullPhone);
       setShowSuccessScreen(true);
 
-      // Navigate after showing success screen - keep success visible during navigation
       setTimeout(() => {
         if (user.onboardingCompleted) {
           navigation.reset({
@@ -264,20 +223,16 @@ const SignIn = () => {
             routes: [{ name: "AgeVerification" }],
           });
         }
-        // Hide success screen only after navigation completes
         setTimeout(() => {
           setShowSuccessScreen(false);
         }, 500);
       }, 2000);
     } catch (err: any) {
-      // Log for debugging only; never expose raw error to user
       const status = err?.response?.status;
       if (__DEV__) console.warn('Login failed:', status, err?.response?.data?.message ?? err?.message);
 
-      // Handle session conflict (another active session exists)
       if (err.response && err.response.status === 409 && err.response.data.code === 'SESSION_CONFLICT') {
         console.log('Session conflict detected - prompting user to force login');
-        // Prompt the user to force login (invalidate other sessions) or cancel
         showAlert(
           'Session Conflict',
           'An active session already exists for this account. Do you want to force login and invalidate other sessions?',
@@ -290,19 +245,16 @@ const SignIn = () => {
               }
               await session.start(authToken, true);
 
-              // Prompt for location permission/services on forced login.
               void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => {});
               if (user?._id) {
                 pushNotificationService.registerPushToken(user._id).catch((err) =>
                   console.warn("[SignIn] Push token registration failed:", err)
                 );
               }
-              // after forcing login, mark first login and navigate
               const hasLoggedInKey = `user_${user?._id}_has_logged_in`;
               if (user && !(await AsyncStorage.getItem(hasLoggedInKey))) {
                 await AsyncStorage.setItem(hasLoggedInKey, 'true');
               }
-              // Show professional animated success screen
               setUserName(user?.name || user?.phone || phoneNumber);
               setShowSuccessScreen(true);
 
@@ -327,12 +279,10 @@ const SignIn = () => {
         return;
       }
 
-      // Also check for the custom error when user chose to stay logged in elsewhere
       if (err.name === 'SESSION_CONFLICT_USER_CHOICE') {
-        return; // Don't show the credentials error message
+        return;
       }
 
-      // Use only server message or friendly fallback; never show raw Axios/network error to user
       const errorMessage = err?.response?.data?.message ?? '';
       const isAuthError =
         status === 401 ||
@@ -353,7 +303,7 @@ const SignIn = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#061a10" />
+      <StatusBar barStyle="dark-content" backgroundColor="#E8F8F0" />
       <Toast
         visible={toast.visible}
         message={toast.message}
@@ -361,138 +311,149 @@ const SignIn = () => {
         onHide={hideToast}
         duration={4000}
       />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={styles.flex1}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        >
+      <View style={styles.flex1}>
+        <AuthKeyboardAwareScrollView>
           <LinearGradient
-            colors={['#061a10', '#0a3328', '#0d5547']}
-            locations={[0, 0.45, 1]}
-            start={{ x: 0.4, y: 0 }}
-            end={{ x: 0.6, y: 1 }}
-            style={styles.gradientHeader}
+            colors={[...MINT_GRADIENT]}
+            locations={[...MINT_GRADIENT_LOCATIONS]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[
+              styles.gradientFill,
+              {
+                minHeight: windowHeight,
+                paddingTop: Math.max(44, insets.top + 8),
+                paddingBottom: Math.max(12, insets.bottom + 8),
+              },
+            ]}
           >
-            <StaticDecoration />
-            <View style={styles.headerContent}>
+            <AuthStaticDecoration />
+            <View style={styles.screenInner}>
               <View style={styles.logoMark}>
-                <FindLogo findSize={52} tagSize={13} />
+                <FindLogo findSize={72} tagSize={13} />
               </View>
               <Text style={styles.headerTitle}>Welcome Back!</Text>
               <Text style={styles.headerSubtitle}>Sign in to your account</Text>
+
+              <View style={styles.formContainer}>
+                <View style={styles.formCard}>
+                  <View
+                    style={[styles.inputWrapper, emailOrPhoneFocused && styles.inputFocused]}
+                  >
+                    <View style={styles.phoneInputRow}>
+                      <CountryCodePicker
+                        selectedCountry={selectedCountry}
+                        onSelect={setSelectedCountry}
+                      />
+                      <TextInput
+                        style={styles.input}
+                        placeholder="Mobile number"
+                        placeholderTextColor="#9CA3AF"
+                        value={phoneNumber}
+                        onChangeText={setPhoneNumber}
+                        onFocus={() => setEmailOrPhoneFocused(true)}
+                        onBlur={() => setEmailOrPhoneFocused(false)}
+                        keyboardType="phone-pad"
+                        autoCapitalize="none"
+                      />
+                    </View>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.inputWrapper,
+                      passwordFocused && styles.inputFocused,
+                    ]}
+                  >
+                    <View style={styles.inputIconContainer}>
+                      <Ionicons
+                        name="lock-closed-outline"
+                        size={20}
+                        color={passwordFocused ? colors.primary : "#9CA3AF"}
+                      />
+                    </View>
+                    <TextInput
+                      style={styles.input}
+                      placeholder="Password"
+                      placeholderTextColor="#9CA3AF"
+                      value={password}
+                      onChangeText={setPassword}
+                      onFocus={() => setPasswordFocused(true)}
+                      onBlur={() => setPasswordFocused(false)}
+                      secureTextEntry={!showPassword}
+                    />
+                    <TouchableOpacity
+                      onPress={() => setShowPassword(!showPassword)}
+                      style={styles.eyeIcon}
+                    >
+                      <Ionicons
+                        name={showPassword ? "eye-outline" : "eye-off-outline"}
+                        size={20}
+                        color="#9CA3AF"
+                      />
+                    </TouchableOpacity>
+                  </View>
+
+                  <TouchableOpacity
+                    onPress={() => navigation.navigate("forgot-password" as any)}
+                    style={styles.forgotButton}
+                  >
+                    <Text style={styles.forgotText}>Forgot Password?</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[styles.primaryButton, isLoading && styles.buttonDisabled]}
+                    onPress={handleSubmit}
+                    activeOpacity={0.9}
+                    disabled={isLoading}
+                  >
+                    <LinearGradient
+                      colors={[...PRIMARY_CTA_GRADIENT]}
+                      locations={[...PRIMARY_CTA_LOCATIONS]}
+                      start={{ x: 0, y: 0.5 }}
+                      end={{ x: 1, y: 0.5 }}
+                      style={styles.gradientButton}
+                    >
+                      {isLoading ? (
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                      ) : (
+                        <Text style={styles.primaryButtonText}>Sign In</Text>
+                      )}
+                    </LinearGradient>
+                  </TouchableOpacity>
+
+                  <View style={styles.divider}>
+                    <View style={styles.dividerLine} />
+                    <Text style={styles.dividerText}>OR</Text>
+                    <View style={styles.dividerLine} />
+                  </View>
+
+                  <TouchableOpacity
+                    style={[styles.googleButton, isLoading && styles.buttonDisabled]}
+                    activeOpacity={0.9}
+                    disabled={isLoading}
+                  >
+                    <Image
+                      source={{
+                        uri: "https://cdn-icons-png.flaticon.com/512/300/300221.png",
+                      }}
+                      style={styles.googleLogo}
+                    />
+                    <Text style={styles.googleButtonText}>Continue with Google</Text>
+                  </TouchableOpacity>
+
+                  <View style={styles.footer}>
+                    <Text style={styles.footerText}>Don't have an account? </Text>
+                    <TouchableOpacity onPress={() => navigation.navigate("sign-up" as any)}>
+                      <Text style={styles.linkText}>Sign Up</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </View>
             </View>
           </LinearGradient>
-
-          <View style={styles.formContainer}>
-            <View style={styles.formCard}>
-              <View
-                style={[styles.inputWrapper, emailOrPhoneFocused && styles.inputFocused]}
-              >
-                <View style={styles.phoneInputRow}>
-                  <CountryCodePicker
-                    selectedCountry={selectedCountry}
-                    onSelect={setSelectedCountry}
-                  />
-                  <TextInput
-                    style={styles.input}
-                    placeholder="Mobile number"
-                    placeholderTextColor="#94a3b8"
-                    value={phoneNumber}
-                    onChangeText={setPhoneNumber}
-                    onFocus={() => setEmailOrPhoneFocused(true)}
-                    onBlur={() => setEmailOrPhoneFocused(false)}
-                    keyboardType="phone-pad"
-                    autoCapitalize="none"
-                  />
-                </View>
-              </View>
-
-              <View
-                style={[
-                  styles.inputWrapper,
-                  passwordFocused && styles.inputFocused,
-                ]}
-              >
-                <View style={styles.inputIconContainer}>
-                  <Ionicons
-                    name="lock-closed-outline"
-                    size={20}
-                    color={passwordFocused ? "#166534" : "#94a3b8"}
-                  />
-                </View>
-                <TextInput
-                  style={styles.input}
-                  placeholder="Password"
-                  placeholderTextColor="#94a3b8"
-                  value={password}
-                  onChangeText={setPassword}
-                  onFocus={() => setPasswordFocused(true)}
-                  onBlur={() => setPasswordFocused(false)}
-                  secureTextEntry={!showPassword}
-                />
-                <TouchableOpacity
-                  onPress={() => setShowPassword(!showPassword)}
-                  style={styles.eyeIcon}
-                >
-                  <Ionicons
-                    name={showPassword ? "eye-outline" : "eye-off-outline"}
-                    size={20}
-                    color="#94a3b8"
-                  />
-                </TouchableOpacity>
-              </View>
-
-              <TouchableOpacity
-                onPress={() => navigation.navigate("forgot-password" as any)}
-                style={styles.forgotButton}
-              >
-                <Text style={styles.forgotText}>Forgot Password?</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.primaryButton, styles.gradientButton, { backgroundColor: '#166534' }, isLoading && styles.buttonDisabled]}
-                onPress={handleSubmit}
-                activeOpacity={0.9}
-                disabled={isLoading}
-              >
-                {isLoading ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.primaryButtonText}>Sign In</Text>
-                )}
-              </TouchableOpacity>
-
-              <View style={styles.divider}>
-                <View style={styles.dividerLine} />
-                <Text style={styles.dividerText}>OR</Text>
-                <View style={styles.dividerLine} />
-              </View>
-
-              <TouchableOpacity style={styles.googleButton} activeOpacity={0.9}>
-                <Image
-                  source={{
-                    uri: "https://cdn-icons-png.flaticon.com/512/300/300221.png",
-                  }}
-                  style={styles.googleLogo}
-                />
-                <Text style={styles.googleButtonText}>Continue with Google</Text>
-              </TouchableOpacity>
-
-              <View style={styles.footer}>
-                <Text style={styles.footerText}>Don't have an account? </Text>
-                <TouchableOpacity onPress={() => navigation.navigate("sign-up" as any)}>
-                  <Text style={styles.linkText}>Sign Up</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-      {/* Custom Alert - Only for errors and confirmations */}
+        </AuthKeyboardAwareScrollView>
+      </View>
       <CustomAlert
         visible={alertConfig.visible && alertConfig.type !== 'success'}
         title={alertConfig.title}
@@ -504,7 +465,6 @@ const SignIn = () => {
         cancelText="Cancel"
       />
 
-      {/* Professional Animated Success Screen */}
       <Modal
         visible={showSuccessScreen}
         transparent={true}
@@ -515,10 +475,10 @@ const SignIn = () => {
       >
         <View style={successStyles.overlay}>
           <LinearGradient
-            colors={['#061a10', '#0a3328', '#0d5547']}
-            locations={[0, 0.45, 1]}
-            start={{ x: 0.4, y: 0 }}
-            end={{ x: 0.6, y: 1 }}
+            colors={[...PRIMARY_CTA_GRADIENT]}
+            locations={[...PRIMARY_CTA_LOCATIONS]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
             style={successStyles.gradientBackground}
           >
             <Animated.View
@@ -530,7 +490,6 @@ const SignIn = () => {
                 },
               ]}
             >
-              {/* Animated Checkmark */}
               <Animated.View
                 style={[
                   successStyles.checkmarkContainer,
@@ -540,14 +499,13 @@ const SignIn = () => {
                   },
                 ]}
               >
-                <View style={[successStyles.checkmarkCircle, { backgroundColor: '#10B981' }]}>
+                <View style={[successStyles.checkmarkCircle, { backgroundColor: colors.primary }]}>
                   <View style={successStyles.checkmarkInner}>
                     <Ionicons name="checkmark" size={64} color="#FFFFFF" />
                   </View>
                 </View>
               </Animated.View>
 
-              {/* Success Content */}
               <Animated.View
                 style={[
                   successStyles.contentContainer,
@@ -579,7 +537,7 @@ const successStyles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#061a10',
+    backgroundColor: colors.primary,
   },
   gradientBackground: {
     width: '100%',
@@ -601,7 +559,7 @@ const successStyles = StyleSheet.create({
     borderRadius: 70,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#10B981',
+    shadowColor: colors.primary,
     shadowOffset: { width: 0, height: 12 },
     shadowOpacity: 0.4,
     shadowRadius: 20,

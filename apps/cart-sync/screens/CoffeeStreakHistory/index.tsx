@@ -10,8 +10,11 @@ import {
   View,
 } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
-import { ChevronLeft, Flame, History, Trophy, TrendingUp } from "lucide-react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { Camera, Flame, Trophy, TrendingUp } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SettingsFlowHeader } from "../../components/SettingsFlowHeader";
+import { COFFEE_STREAK } from "../../styles/coffeeStreakTheme";
 import type {
   OwnerStreakActiveItem,
   OwnerStreakRewardItem,
@@ -20,7 +23,7 @@ import type {
 import { streakService } from "../../services";
 import { isSmallScreen } from "../../utils/responsive";
 
-const BRAND_GREEN = "#166534";
+const BRAND_GREEN = COFFEE_STREAK.green;
 const PAGE_SIZE = 20;
 
 export type CoffeeStreakHistoryTab = "active" | "rewards" | "scans";
@@ -39,6 +42,13 @@ function formatDateTime(iso: string): string {
   } catch {
     return iso;
   }
+}
+
+function initialsFromName(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
 export default function CoffeeStreakHistoryScreen() {
@@ -139,93 +149,146 @@ export default function CoffeeStreakHistoryScreen() {
   }) => {
     if (tab === "active") {
       const row = item as OwnerStreakActiveItem;
+      const initials = initialsFromName(row.customerName || "");
       return (
         <View style={styles.row}>
-          <View style={styles.rowIcon}>
-            <Flame size={18} color={BRAND_GREEN} />
+          <View style={[styles.rowAvatar, styles.rowAvatarGreen]}>
+            <Text style={styles.rowAvatarText}>{initials}</Text>
           </View>
           <View style={styles.rowBody}>
-            <Text style={styles.rowTitle}>{row.customerName}</Text>
-            <Text style={styles.rowMeta}>
-              Day {row.currentStreak} streak
-              {row.lastScanDate ? ` · Last scan ${row.lastScanDate}` : ""}
+            <View style={styles.rowTitleRow}>
+              <Text style={styles.rowTitle} numberOfLines={1}>
+                {row.customerName}
+              </Text>
+              <View style={styles.badgeGreen}>
+                <Text style={styles.badgeGreenText}>Day {row.currentStreak}</Text>
+              </View>
+            </View>
+            <Text style={styles.rowMeta} numberOfLines={2}>
+              {row.lastScanDate ? `Last scan ${row.lastScanDate}` : "No scan date"}
             </Text>
             {row.storeName ? (
-              <Text style={styles.rowStore}>{row.storeName}</Text>
+              <Text style={styles.rowStore} numberOfLines={1}>
+                {row.storeName}
+              </Text>
             ) : null}
           </View>
+          <Flame size={18} color={COFFEE_STREAK.successBorder} strokeWidth={2} style={styles.rowTrailingIcon} />
         </View>
       );
     }
     if (tab === "rewards") {
       const row = item as OwnerStreakRewardItem;
+      const initials = initialsFromName(row.customerName || "");
       return (
         <View style={styles.row}>
-          <View style={[styles.rowIcon, styles.rowIconAmber]}>
-            <Trophy size={18} color="#B45309" />
+          <View style={[styles.rowAvatar, styles.rowAvatarAmber]}>
+            <Text style={[styles.rowAvatarText, styles.rowAvatarTextAmber]}>{initials}</Text>
           </View>
           <View style={styles.rowBody}>
-            <Text style={styles.rowTitle}>{row.customerName}</Text>
-            <Text style={styles.rowMeta}>Claimed {formatDateTime(row.redeemedAt)}</Text>
+            <View style={styles.rowTitleRow}>
+              <Text style={styles.rowTitle} numberOfLines={1}>
+                {row.customerName}
+              </Text>
+              <View style={styles.badgeAmber}>
+                <Trophy size={11} color={COFFEE_STREAK.warningIcon} strokeWidth={2.5} />
+                <Text style={styles.badgeAmberText}>Reward</Text>
+              </View>
+            </View>
+            <Text style={styles.rowMeta} numberOfLines={2}>
+              {formatDateTime(row.redeemedAt)}
+            </Text>
             {row.storeName ? (
-              <Text style={styles.rowStore}>{row.storeName}</Text>
+              <Text style={styles.rowStore} numberOfLines={1}>
+                {row.storeName}
+              </Text>
             ) : null}
           </View>
         </View>
       );
     }
     const row = item as OwnerStreakScanTodayItem;
+    const initials = initialsFromName(row.customerName || "");
     return (
       <View style={styles.row}>
-        <View style={[styles.rowIcon, styles.rowIconTeal]}>
-          <TrendingUp size={18} color="#0E7490" />
+        <View style={[styles.rowAvatar, styles.rowAvatarTeal]}>
+          <Text style={[styles.rowAvatarText, styles.rowAvatarTextTeal]}>{initials}</Text>
         </View>
         <View style={styles.rowBody}>
-          <Text style={styles.rowTitle}>{row.customerName}</Text>
-          <Text style={styles.rowMeta}>
-            Scanned {formatDateTime(row.scannedAt)}
-            {row.receiptTime ? ` · Receipt ${row.receiptTime}` : ""}
+          <View style={styles.rowTitleRow}>
+            <Text style={styles.rowTitle} numberOfLines={1}>
+              {row.customerName}
+            </Text>
+            <View style={styles.badgeTeal}>
+              <Text style={styles.badgeTealText}>Today</Text>
+            </View>
+          </View>
+          <Text style={styles.rowMeta} numberOfLines={2}>
+            {formatDateTime(row.scannedAt)}
+            {row.receiptTime ? ` · ${row.receiptTime}` : ""}
           </Text>
           {row.storeName ? (
-            <Text style={styles.rowStore}>{row.storeName}</Text>
+            <Text style={styles.rowStore} numberOfLines={1}>
+              {row.storeName}
+            </Text>
           ) : null}
         </View>
       </View>
     );
   };
 
-  const emptyCopy =
+  const listContextHeader =
+    !loading && items.length > 0 ? (
+      <View style={styles.listContextHeader}>
+        <Text style={styles.listContextLabel}>
+          {tab === "active"
+            ? "Active streaks"
+            : tab === "rewards"
+              ? "Rewards"
+              : "Scans today"}
+        </Text>
+        <Text style={styles.listContextMeta}>
+          {total <= items.length
+            ? `${total} ${total === 1 ? "entry" : "entries"}`
+            : `${items.length} of ${total}`}
+        </Text>
+      </View>
+    ) : null;
+
+  const emptyConfig =
     tab === "active"
-      ? "No active streaks right now."
+      ? {
+          Icon: Flame,
+          title: "No active streaks",
+          sub: "Customers building a streak in Find will appear here.",
+          gradient: ["#DCFCE7", "#ECFDF5"] as const,
+          iconColor: BRAND_GREEN,
+          cta: null as null | "scanner",
+        }
       : tab === "rewards"
-        ? "No rewards claimed yet."
-        : "No valid scans today yet.";
+        ? {
+            Icon: Trophy,
+            title: "No rewards yet",
+            sub: "Scan a customer’s reward barcode when they claim a free drink.",
+            gradient: ["#FEF3C7", "#FFFBEB"] as const,
+            iconColor: COFFEE_STREAK.warningIcon,
+            cta: "scanner" as const,
+          }
+        : {
+            Icon: TrendingUp,
+            title: "No scans today",
+            sub: "Today’s valid receipt scans from Find show up here.",
+            gradient: ["#CFFAFE", "#ECFEFF"] as const,
+            iconColor: COFFEE_STREAK.infoIcon,
+            cta: null as null | "scanner",
+          };
+  const EmptyStateIcon = emptyConfig.Icon;
 
   return (
     <View style={styles.screenRoot}>
       <StatusBar barStyle="light-content" backgroundColor={BRAND_GREEN} />
 
-      <View style={styles.header}>
-        <View style={[styles.headerCircle, { top: -40, right: -30 }]} />
-        <View style={[styles.headerCircle, { bottom: -50, left: -40, opacity: 0.5 }]} />
-        <View style={styles.headerContent}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => navigation.goBack()}
-            activeOpacity={0.85}
-          >
-            <ChevronLeft size={22} color="#FFFFFF" strokeWidth={2.5} />
-          </TouchableOpacity>
-          <View style={styles.headerTitleBlock}>
-            <View style={styles.headerTitleRow}>
-              <History size={20} color="#FFFFFF" strokeWidth={2.2} />
-              <Text style={styles.headerTitle}>Activity</Text>
-            </View>
-            <Text style={styles.headerSubtitle}>Streaks, rewards, and today&apos;s scans</Text>
-          </View>
-          <View style={styles.headerSpacer} />
-        </View>
-      </View>
+      <SettingsFlowHeader title="Activity" subtitle="Who’s streaking, rewards & scans" />
 
       <View style={styles.body}>
         {error && !loading ? (
@@ -240,11 +303,13 @@ export default function CoffeeStreakHistoryScreen() {
         {loading && items.length === 0 ? (
           <View style={styles.centered}>
             <ActivityIndicator size="large" color={BRAND_GREEN} />
+            <Text style={styles.loadingHint}>Loading activity…</Text>
           </View>
         ) : (
           <FlatList
             style={styles.listFlex}
             data={items}
+            ListHeaderComponent={listContextHeader}
             keyExtractor={(item, index) => {
               const sid = "storeId" in item ? item.storeId : "";
               const t =
@@ -268,12 +333,50 @@ export default function CoffeeStreakHistoryScreen() {
             onEndReachedThreshold={0.35}
             ListEmptyComponent={
               !loading ? (
-                <Text style={styles.emptyText}>{emptyCopy}</Text>
+                <View style={styles.emptyWrap}>
+                  <View style={styles.emptyCard}>
+                    <LinearGradient
+                      colors={[...emptyConfig.gradient]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={styles.emptyIconGradient}
+                    >
+                      <View style={styles.emptyIconInner}>
+                        <EmptyStateIcon size={32} color={emptyConfig.iconColor} strokeWidth={2.2} />
+                      </View>
+                    </LinearGradient>
+                    <Text style={styles.emptyTitle}>{emptyConfig.title}</Text>
+                    <Text style={styles.emptySub}>{emptyConfig.sub}</Text>
+                    {emptyConfig.cta === "scanner" ? (
+                      <TouchableOpacity
+                        style={styles.emptyCtaWrap}
+                        onPress={() => navigation.navigate("StreakRewardScanner")}
+                        activeOpacity={0.92}
+                      >
+                        <LinearGradient
+                          colors={[...COFFEE_STREAK.gradientPrimary]}
+                          start={{ x: 0, y: 0 }}
+                          end={{ x: 1, y: 1 }}
+                          style={styles.emptyCta}
+                        >
+                          <Camera size={18} color="#FFFFFF" strokeWidth={2.2} />
+                          <Text style={styles.emptyCtaText}>Scan reward</Text>
+                        </LinearGradient>
+                      </TouchableOpacity>
+                    ) : null}
+                    <View style={styles.emptyRefreshHint}>
+                      <Text style={styles.emptyRefreshText}>Pull down to refresh</Text>
+                    </View>
+                  </View>
+                </View>
               ) : null
             }
             ListFooterComponent={
               loadingMore ? (
-                <ActivityIndicator style={styles.footerSpinner} color={BRAND_GREEN} />
+                <View style={styles.footerLoadWrap}>
+                  <ActivityIndicator color={BRAND_GREEN} />
+                  <Text style={styles.footerLoadText}>Loading more…</Text>
+                </View>
               ) : null
             }
           />
@@ -282,32 +385,35 @@ export default function CoffeeStreakHistoryScreen() {
 
       <View
         style={[
-          styles.bottomTabBar,
-          { paddingBottom: Math.max(10, insets.bottom) },
+          styles.bottomTabOuter,
+          { paddingBottom: Math.max(12, insets.bottom) },
         ]}
       >
-        {tabs.map(({ key, label, Icon }) => {
-          const active = tab === key;
-          return (
-            <TouchableOpacity
-              key={key}
-              style={[styles.bottomTab, active && styles.bottomTabActive]}
-              onPress={() => setTab(key)}
-              activeOpacity={0.75}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: active }}
-            >
-              <Icon
-                size={22}
-                color={active ? BRAND_GREEN : "#94A3B8"}
-                strokeWidth={active ? 2.4 : 2}
-              />
-              <Text style={[styles.bottomTabLabel, active && styles.bottomTabLabelActive]}>
-                {label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
+        <View style={styles.bottomTabBar}>
+          {tabs.map(({ key, label, Icon }) => {
+            const active = tab === key;
+            return (
+              <TouchableOpacity
+                key={key}
+                style={[styles.bottomTab, active && styles.bottomTabActive]}
+                onPress={() => setTab(key)}
+                activeOpacity={0.85}
+                accessibilityRole="tab"
+                accessibilityLabel={`${label} tab`}
+                accessibilityState={{ selected: active }}
+              >
+                <Icon
+                  size={19}
+                  color={active ? "#FFFFFF" : COFFEE_STREAK.textSecondary}
+                  strokeWidth={active ? 2.4 : 2}
+                />
+                <Text style={[styles.bottomTabLabel, active && styles.bottomTabLabelActive]}>
+                  {label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
       </View>
     </View>
   );
@@ -316,71 +422,7 @@ export default function CoffeeStreakHistoryScreen() {
 const styles = StyleSheet.create({
   screenRoot: {
     flex: 1,
-    backgroundColor: "#F8FAFC",
-  },
-  header: {
-    backgroundColor: BRAND_GREEN,
-    paddingTop: 50,
-    paddingBottom: isSmallScreen ? 16 : 20,
-    paddingHorizontal: isSmallScreen ? 14 : 18,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
-    shadowColor: BRAND_GREEN,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    elevation: 8,
-    position: "relative",
-    overflow: "hidden",
-  },
-  headerCircle: {
-    position: "absolute",
-    width: 150,
-    height: 150,
-    borderRadius: 75,
-    backgroundColor: "rgba(255, 255, 255, 0.1)",
-  },
-  headerContent: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    position: "relative",
-    zIndex: 2,
-  },
-  backButton: {
-    width: 50,
-    height: 50,
-    borderRadius: 16,
-    backgroundColor: "rgba(255, 255, 255, 0.25)",
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.3)",
-  },
-  headerTitleBlock: {
-    flex: 1,
-    alignItems: "center",
-    paddingHorizontal: 8,
-  },
-  headerTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  headerTitle: {
-    fontSize: isSmallScreen ? 20 : 22,
-    fontWeight: "800",
-    color: "#FFFFFF",
-    letterSpacing: -0.3,
-  },
-  headerSubtitle: {
-    marginTop: 4,
-    fontSize: 12,
-    color: "rgba(255,255,255,0.88)",
-    textAlign: "center",
-  },
-  headerSpacer: {
-    width: 50,
+    backgroundColor: COFFEE_STREAK.pageBg,
   },
   body: {
     flex: 1,
@@ -389,44 +431,67 @@ const styles = StyleSheet.create({
   listFlex: {
     flex: 1,
   },
+  bottomTabOuter: {
+    paddingHorizontal: isSmallScreen ? 14 : 18,
+    paddingTop: 10,
+    backgroundColor: "transparent",
+  },
   bottomTabBar: {
     flexDirection: "row",
-    alignItems: "stretch",
-    backgroundColor: "#FFFFFF",
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "#E2E8F0",
-    paddingTop: 8,
-    paddingHorizontal: 4,
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: -3 },
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    elevation: 16,
+    alignItems: "center",
+    backgroundColor: COFFEE_STREAK.surfaceMuted,
+    borderRadius: 20,
+    padding: 4,
+    borderWidth: 1,
+    borderColor: COFFEE_STREAK.border,
   },
   bottomTab: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 6,
-    borderRadius: 12,
-    marginHorizontal: 2,
+    paddingVertical: 11,
+    borderRadius: 16,
   },
   bottomTabActive: {
-    backgroundColor: "#F0FDF4",
+    backgroundColor: BRAND_GREEN,
   },
   bottomTabLabel: {
-    marginTop: 4,
+    marginTop: 5,
     fontSize: 11,
-    fontWeight: "700",
-    color: "#94A3B8",
-    letterSpacing: -0.2,
+    fontWeight: "800",
+    color: COFFEE_STREAK.textSecondary,
+    letterSpacing: 0.15,
   },
   bottomTabLabelActive: {
-    color: BRAND_GREEN,
+    color: "#FFFFFF",
   },
   listContent: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
+    paddingHorizontal: isSmallScreen ? 16 : 18,
+    paddingTop: 8,
+    paddingBottom: 16,
+  },
+  listContextHeader: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "space-between",
+    paddingTop: 8,
+    paddingBottom: 14,
+    marginBottom: 4,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: COFFEE_STREAK.border,
+  },
+  listContextLabel: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: COFFEE_STREAK.textMuted,
+    textTransform: "uppercase",
+    letterSpacing: 1,
+  },
+  listContextMeta: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: COFFEE_STREAK.text,
+    letterSpacing: -0.2,
   },
   listEmpty: {
     flexGrow: 1,
@@ -434,75 +499,240 @@ const styles = StyleSheet.create({
   },
   row: {
     flexDirection: "row",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    padding: 14,
+    alignItems: "center",
+    backgroundColor: COFFEE_STREAK.surface,
+    borderRadius: 20,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    elevation: 1,
+    borderColor: COFFEE_STREAK.border,
   },
-  rowIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: "#DCFCE7",
+  rowAvatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
-    marginRight: 12,
+    marginRight: 14,
   },
-  rowIconAmber: {
-    backgroundColor: "#FEF3C7",
+  rowAvatarGreen: {
+    backgroundColor: COFFEE_STREAK.success,
+    borderWidth: 1,
+    borderColor: COFFEE_STREAK.successBorder,
   },
-  rowIconTeal: {
-    backgroundColor: "#CFFAFE",
+  rowAvatarAmber: {
+    backgroundColor: COFFEE_STREAK.warning,
+    borderWidth: 1,
+    borderColor: "#FDE68A",
+  },
+  rowAvatarTeal: {
+    backgroundColor: COFFEE_STREAK.info,
+    borderWidth: 1,
+    borderColor: "#A5F3FC",
+  },
+  rowAvatarText: {
+    fontSize: 17,
+    fontWeight: "800",
+    color: BRAND_GREEN,
+    letterSpacing: -0.5,
+  },
+  rowAvatarTextAmber: {
+    color: COFFEE_STREAK.warningIcon,
+  },
+  rowAvatarTextTeal: {
+    color: COFFEE_STREAK.infoIcon,
   },
   rowBody: {
     flex: 1,
     minWidth: 0,
   },
+  rowTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 6,
+  },
   rowTitle: {
+    flex: 1,
     fontSize: 16,
-    fontWeight: "700",
-    color: "#0F172A",
+    fontWeight: "800",
+    color: COFFEE_STREAK.text,
+    letterSpacing: -0.25,
   },
   rowMeta: {
-    marginTop: 4,
     fontSize: 13,
-    color: "#64748B",
-    lineHeight: 18,
-  },
-  rowStore: {
-    marginTop: 4,
-    fontSize: 12,
-    color: "#94A3B8",
+    color: COFFEE_STREAK.textMuted,
+    lineHeight: 19,
     fontWeight: "500",
   },
-  emptyText: {
-    textAlign: "center",
-    fontSize: 15,
-    color: "#64748B",
+  rowStore: {
+    marginTop: 6,
+    fontSize: 12,
+    color: COFFEE_STREAK.textSubtle,
+    fontWeight: "600",
+  },
+  badgeGreen: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: COFFEE_STREAK.success,
+    borderWidth: 1,
+    borderColor: COFFEE_STREAK.successBorder,
+  },
+  badgeGreenText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: COFFEE_STREAK.greenDark,
+    letterSpacing: -0.1,
+  },
+  badgeAmber: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: COFFEE_STREAK.warning,
+    borderWidth: 1,
+    borderColor: "#FCD34D",
+  },
+  badgeAmberText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: COFFEE_STREAK.warningIcon,
+  },
+  badgeTeal: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: COFFEE_STREAK.info,
+    borderWidth: 1,
+    borderColor: "#67E8F9",
+  },
+  badgeTealText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: COFFEE_STREAK.infoIcon,
+  },
+  rowTrailingIcon: {
+    marginLeft: 6,
+    opacity: 0.85,
+  },
+  emptyWrap: {
+    flexGrow: 1,
+    justifyContent: "center",
+    paddingHorizontal: isSmallScreen ? 20 : 24,
+    paddingVertical: 32,
+  },
+  emptyCard: {
+    backgroundColor: "transparent",
+    borderRadius: 24,
+    paddingVertical: 32,
     paddingHorizontal: 24,
+    alignItems: "center",
+    borderWidth: 0,
+    maxWidth: 400,
+    width: "100%",
+    alignSelf: "center",
+  },
+  emptyIconGradient: {
+    width: 88,
+    height: 88,
+    borderRadius: 28,
+    padding: 3,
+    marginBottom: 22,
+  },
+  emptyIconInner: {
+    flex: 1,
+    borderRadius: 25,
+    backgroundColor: "transparent",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 0,
+  },
+  emptyTitle: {
+    fontSize: 19,
+    fontWeight: "800",
+    color: COFFEE_STREAK.text,
+    textAlign: "center",
+    letterSpacing: -0.4,
+    marginBottom: 10,
+  },
+  emptySub: {
+    fontSize: 15,
+    color: COFFEE_STREAK.textMuted,
+    textAlign: "center",
+    lineHeight: 22,
+    fontWeight: "500",
+    paddingHorizontal: 4,
+  },
+  emptyCtaWrap: {
+    marginTop: 22,
+    borderRadius: 16,
+    overflow: "hidden",
+    minWidth: 212,
+    alignSelf: "center",
+  },
+  emptyCta: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    paddingVertical: 15,
+    paddingHorizontal: 24,
+  },
+  emptyCtaText: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontWeight: "800",
+    letterSpacing: -0.2,
+  },
+  emptyRefreshHint: {
+    marginTop: 20,
+    paddingTop: 18,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: COFFEE_STREAK.border,
+    width: "100%",
+    alignItems: "center",
+  },
+  emptyRefreshText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: COFFEE_STREAK.textSubtle,
+    letterSpacing: 0.2,
   },
   centered: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
+    paddingHorizontal: 24,
   },
-  footerSpinner: {
-    paddingVertical: 16,
+  loadingHint: {
+    marginTop: 16,
+    fontSize: 15,
+    fontWeight: "600",
+    color: COFFEE_STREAK.textMuted,
+  },
+  footerLoadWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    paddingVertical: 22,
+  },
+  footerLoadText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: COFFEE_STREAK.textMuted,
   },
   errorBanner: {
-    marginHorizontal: 16,
-    marginTop: 10,
+    marginHorizontal: isSmallScreen ? 16 : 18,
+    marginTop: 12,
     marginBottom: 8,
-    padding: 12,
-    backgroundColor: "#FEF2F2",
-    borderRadius: 12,
+    padding: 14,
+    backgroundColor: COFFEE_STREAK.dangerTint,
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: "#FECACA",
   },

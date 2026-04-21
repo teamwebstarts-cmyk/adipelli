@@ -1,14 +1,17 @@
 import React from "react";
 import {
   Image,
+  Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
-import { ChevronRight, ShoppingBasket, Sparkles, Tag } from "lucide-react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { ChevronRight, MapPin, ShoppingBasket, Sparkles, Tag } from "lucide-react-native";
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
 import { resolveImageUrl } from "../../services/utils";
+import { DH, DH_RADIUS } from "./dealsHubTheme";
 
 type StoreDealCarouselCardProps = {
   item: IDealCard;
@@ -20,8 +23,8 @@ type StoreDealCarouselCardProps = {
   hideBasket?: boolean;
   /** When true, no offer / % pill on the product image (For You). */
   hideOfferBadge?: boolean;
-  /** When true, offer pill sits on the bottom edge of the photo (Deals of the day grid). */
-  offerBadgeOnImageBottom?: boolean;
+  /** `rail` — wide horizontal carousel (default). `grid` — vertical tile for 2-column grids. */
+  variant?: "rail" | "grid";
 };
 
 function formatMoney(value?: number | null): string {
@@ -59,6 +62,34 @@ function subtitle(item: IDealCard): string {
   );
 }
 
+function GridPriceBlock({ item }: { item: IDealCard }) {
+  const showDeal = item.source === "deal" && item.dealPrice != null;
+  const hasStrike =
+    showDeal &&
+    item.originalPrice != null &&
+    item.originalPrice > (item.dealPrice ?? 0);
+
+  if (hasStrike) {
+    return (
+      <View style={styles.gridPriceRow}>
+        <Text style={styles.gridDealPrice}>{formatMoney(item.dealPrice)}</Text>
+        <Text style={styles.gridWasPrice}>{formatMoney(item.originalPrice)}</Text>
+      </View>
+    );
+  }
+  return (
+    <Text
+      style={[
+        styles.gridHeadline,
+        !(item.source === "deal" && item.dealPrice != null) && styles.gridHeadlineNeutral,
+      ]}
+      numberOfLines={2}
+    >
+      {headline(item)}
+    </Text>
+  );
+}
+
 export function StoreDealCarouselCard({
   item,
   cardWidth,
@@ -67,7 +98,7 @@ export function StoreDealCarouselCard({
   onAddToBasket,
   hideBasket = false,
   hideOfferBadge = false,
-  offerBadgeOnImageBottom = false,
+  variant = "rail",
 }: StoreDealCarouselCardProps) {
   const imageUrl = item.productImage ? resolveImageUrl(item.productImage) || item.productImage : undefined;
   const canAddToBasket =
@@ -81,6 +112,90 @@ export function StoreDealCarouselCard({
         : (item.savingsPercent ?? 0) > 0
           ? `${Math.round(item.savingsPercent!)}% off`
           : null;
+
+  if (variant === "grid") {
+    const storeLogoUri = item.storeImage
+      ? resolveImageUrl(item.storeImage) || item.storeImage
+      : undefined;
+    const logoUri = storeLogoUri || imageUrl;
+
+    return (
+      <TouchableOpacity
+        style={[styles.cardGrid, { width: cardWidth }]}
+        activeOpacity={0.92}
+        onPress={() => onPress(item)}
+        accessibilityRole="button"
+        accessibilityLabel={[item.storeName, headline(item), item.storeDistanceText].filter(Boolean).join(". ")}
+      >
+        <View style={styles.gridImageSection}>
+          {imageUrl ? (
+            <Image source={{ uri: imageUrl }} style={styles.gridHeroImg} />
+          ) : (
+            <View style={styles.gridImageFallback}>
+              <Sparkles size={32} color={DH.primary} strokeWidth={2} />
+            </View>
+          )}
+          <LinearGradient
+            colors={["transparent", "rgba(12, 10, 9, 0.55)"]}
+            locations={[0.35, 1]}
+            style={styles.gridImageGradient}
+            pointerEvents="none"
+          />
+          {badge && !hideOfferBadge ? (
+            <View style={styles.gridBadgePill}>
+              <Tag size={11} color={DH.primary} strokeWidth={2.2} />
+              <Text style={styles.gridBadgeText} numberOfLines={1}>
+                {badge}
+              </Text>
+            </View>
+          ) : null}
+          {item.storeDistanceText ? (
+            <View style={styles.gridDistanceChip} accessible={false} accessibilityElementsHidden>
+              <MapPin size={11} color="#FAFAF9" strokeWidth={2.2} />
+              <Text style={styles.gridDistanceText} numberOfLines={1}>
+                {item.storeDistanceText}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+
+        <View style={styles.gridBody}>
+          <View style={styles.gridStoreRow}>
+            <View style={styles.gridLogoRing}>
+              {logoUri ? (
+                <Image source={{ uri: logoUri }} style={styles.gridLogoImg} />
+              ) : (
+                <Text style={styles.gridLogoLetter}>{item.storeName.charAt(0).toUpperCase()}</Text>
+              )}
+            </View>
+            <Text style={styles.gridStoreName} numberOfLines={1}>
+              {item.storeName}
+            </Text>
+            <ChevronRight size={16} color={DH.textMuted} strokeWidth={2.4} />
+          </View>
+
+          <GridPriceBlock item={item} />
+
+          <Text style={styles.gridSubtitle} numberOfLines={2}>
+            {subtitle(item)}
+          </Text>
+
+          {canAddToBasket && onAddToBasket && !hideBasket ? (
+            <TouchableOpacity
+              style={[styles.gridBasketBtn, inBasket && styles.gridBasketBtnOn]}
+              onPress={() => onAddToBasket(item)}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              activeOpacity={0.88}
+              accessibilityRole="button"
+              accessibilityLabel={inBasket ? "In basket" : "Add to basket"}
+            >
+              <ShoppingBasket size={17} color={inBasket ? DH.primary : "#FFFFFF"} strokeWidth={2.2} />
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      </TouchableOpacity>
+    );
+  }
 
   return (
     <TouchableOpacity
@@ -146,21 +261,9 @@ export function StoreDealCarouselCard({
             </View>
           )}
           {badge && !hideOfferBadge ? (
-            <View
-              style={[
-                styles.badgeBase,
-                offerBadgeOnImageBottom ? styles.badgeImageBottom : styles.badgeImageTop,
-              ]}
-            >
-              <Tag
-                size={offerBadgeOnImageBottom ? 9 : 11}
-                color={offerBadgeOnImageBottom ? "#DCFCE7" : "#FFFFFF"}
-                strokeWidth={2.2}
-              />
-              <Text
-                style={offerBadgeOnImageBottom ? styles.badgeTextBottom : styles.badgeTextTop}
-                numberOfLines={1}
-              >
+            <View style={[styles.badgeBase, styles.badgeImageTop]}>
+              <Tag size={11} color="#FFFFFF" strokeWidth={2.2} />
+              <Text style={styles.badgeTextTop} numberOfLines={1}>
                 {badge}
               </Text>
             </View>
@@ -172,6 +275,186 @@ export function StoreDealCarouselCard({
 }
 
 const styles = StyleSheet.create({
+  cardGrid: {
+    backgroundColor: DH.surfaceCard,
+    borderRadius: DH_RADIUS.card,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: DH.borderHair,
+    ...Platform.select({
+      ios: {
+        shadowColor: DH.shadow,
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.1,
+        shadowRadius: 20,
+      },
+      android: {
+        elevation: 6,
+      },
+    }),
+  },
+  gridImageSection: {
+    width: "100%",
+    aspectRatio: 1,
+    backgroundColor: DH.surface2,
+    overflow: "hidden",
+  },
+  gridHeroImg: {
+    width: "100%",
+    height: "100%",
+    resizeMode: "cover",
+  },
+  gridImageGradient: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: "48%",
+  },
+  gridImageFallback: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: DH.surfaceMint,
+  },
+  gridBadgePill: {
+    position: "absolute",
+    top: 10,
+    left: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    maxWidth: "78%",
+    backgroundColor: "rgba(255, 255, 255, 0.96)",
+    borderWidth: 1,
+    borderColor: "rgba(22, 101, 52, 0.12)",
+    ...Platform.select({
+      ios: {
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.06,
+        shadowRadius: 6,
+      },
+    }),
+  },
+  gridBadgeText: {
+    color: DH.primaryDark,
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.2,
+    flexShrink: 1,
+  },
+  gridDistanceChip: {
+    position: "absolute",
+    bottom: 8,
+    right: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: "rgba(12, 10, 9, 0.42)",
+    maxWidth: "55%",
+  },
+  gridDistanceText: {
+    color: "#FAFAF9",
+    fontSize: 10,
+    fontWeight: "700",
+    flexShrink: 1,
+  },
+  gridBody: {
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 12,
+    gap: 4,
+  },
+  gridStoreRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 2,
+  },
+  gridLogoRing: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    overflow: "hidden",
+    backgroundColor: DH.surface2,
+    borderWidth: 1,
+    borderColor: DH.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  gridLogoImg: {
+    width: "100%",
+    height: "100%",
+    resizeMode: "cover",
+  },
+  gridLogoLetter: {
+    color: DH.primary,
+    fontSize: 12,
+    fontWeight: "800",
+  },
+  gridStoreName: {
+    flex: 1,
+    minWidth: 0,
+    color: DH.ink,
+    fontSize: 13,
+    fontWeight: "700",
+    letterSpacing: -0.15,
+  },
+  gridHeadline: {
+    color: DH.primary,
+    fontSize: 17,
+    fontWeight: "800",
+    letterSpacing: -0.35,
+    lineHeight: 22,
+  },
+  gridHeadlineNeutral: {
+    color: DH.text,
+  },
+  gridPriceRow: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  gridDealPrice: {
+    color: DH.primary,
+    fontSize: 18,
+    fontWeight: "900",
+    letterSpacing: -0.4,
+  },
+  gridWasPrice: {
+    color: DH.textMuted,
+    fontSize: 12,
+    fontWeight: "600",
+    textDecorationLine: "line-through",
+  },
+  gridSubtitle: {
+    color: DH.textSoft,
+    fontSize: 11,
+    fontWeight: "600",
+    lineHeight: 15,
+    marginTop: 2,
+  },
+  gridBasketBtn: {
+    marginTop: 6,
+    alignSelf: "flex-end",
+    minWidth: 44,
+    minHeight: 44,
+    borderRadius: 14,
+    backgroundColor: DH.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  gridBasketBtnOn: {
+    backgroundColor: "#BBF7D0",
+  },
   card: {
     flexDirection: "row",
     backgroundColor: "#FFFFFF",
@@ -181,7 +464,18 @@ const styles = StyleSheet.create({
     paddingRight: 10,
     minHeight: 188,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "rgba(20, 83, 45, 0.08)",
+    ...Platform.select({
+      ios: {
+        shadowColor: "#14532D",
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.09,
+        shadowRadius: 14,
+      },
+      android: {
+        elevation: 5,
+      },
+    }),
   },
   left: {
     flex: 1,
@@ -309,30 +603,10 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: "rgba(22, 101, 52, 0.92)",
   },
-  /** Deals of the day: readable strip on lower photo edge. */
-  badgeImageBottom: {
-    bottom: 5,
-    left: 5,
-    right: 5,
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-    borderRadius: 10,
-    backgroundColor: "#166534",
-    borderWidth: 1,
-    borderColor: "#14532D",
-    maxWidth: "100%",
-  },
   badgeTextTop: {
     color: "#FFFFFF",
     fontSize: 10,
     fontWeight: "800",
     flexShrink: 1,
-  },
-  badgeTextBottom: {
-    color: "#F0FDF4",
-    fontSize: 9,
-    fontWeight: "800",
-    flexShrink: 1,
-    letterSpacing: 0.15,
   },
 });

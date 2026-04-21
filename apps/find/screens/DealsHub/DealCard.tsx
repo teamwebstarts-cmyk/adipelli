@@ -1,6 +1,7 @@
 import React from "react";
 import {
   Image,
+  Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -422,7 +423,18 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "rgba(20, 83, 45, 0.08)",
+    ...Platform.select({
+      ios: {
+        shadowColor: "#14532D",
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.08,
+        shadowRadius: 16,
+      },
+      android: {
+        elevation: 4,
+      },
+    }),
   },
   cardFlat: {
     shadowColor: "transparent",
@@ -802,8 +814,19 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "rgba(20, 83, 45, 0.08)",
     gap: 12,
+    ...Platform.select({
+      ios: {
+        shadowColor: "#14532D",
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.06,
+        shadowRadius: 12,
+      },
+      android: {
+        elevation: 3,
+      },
+    }),
   },
   streakMiniIconWrap: {
     width: 44,

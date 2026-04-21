@@ -19,7 +19,6 @@ import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/dat
 import { LinearGradient } from "expo-linear-gradient";
 import {
   Calendar,
-  ChevronLeft,
   ChevronRight,
   Clock,
   ImagePlus,
@@ -30,20 +29,21 @@ import {
   Trash2,
 } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { isSmallScreen } from "../../utils/responsive";
 import { pickImage, PickedFile } from "../../utils/imagePickerHelper";
 import { adCampaignService, uploadService } from "../../services";
 import { useAuth } from "../../hooks/useAuth";
+import { SettingsFlowHeader } from "../../components/SettingsFlowHeader";
 import { IAdCampaign } from "@adipeli/shared-types/src/adCampaign";
+import { COFFEE_STREAK } from "../../styles/coffeeStreakTheme";
 
 type MainTab = "create" | "running";
 type CreateSubTab = "upload" | "generate";
 
-/** Matches Settings / Coffee Streak / StreakRewardScanner */
-const BRAND_GREEN = "#166534";
-const BRAND_GREEN_DARK = "#14532D";
-const BRAND_GREEN_LIGHT = "#15803d";
-const PAGE_BG = "#F8FAFC";
+/** Align with Coffee Streak / settings flows */
+const BRAND_GREEN = COFFEE_STREAK.green;
+const BRAND_GREEN_DARK = COFFEE_STREAK.greenDark;
+const BRAND_GREEN_LIGHT = COFFEE_STREAK.greenMid;
+const PAGE_BG = COFFEE_STREAK.pageBg;
 
 const clampDateOrder = (startAt: Date, endAt: Date) => {
   if (endAt.getTime() <= startAt.getTime()) {
@@ -148,16 +148,16 @@ export default function StoreAdCreatorScreen() {
       else ended.push(c);
     }
     const out: { title: string; subtitle?: string; data: IAdCampaign[] }[] = [];
-    if (live.length) out.push({ title: "Live now", data: sortDealsForPhase("live", live) });
+    if (live.length) out.push({ title: "Live", data: sortDealsForPhase("live", live) });
     if (upcoming.length) {
       out.push({
         title: "Upcoming",
-        subtitle: "Not live yet — starts later",
+        subtitle: "Starts later",
         data: sortDealsForPhase("upcoming", upcoming),
       });
     }
     if (ended.length) {
-      out.push({ title: "Ended", subtitle: "Past date range or inactive window", data: sortDealsForPhase("ended", ended) });
+      out.push({ title: "Ended", subtitle: "Older deals", data: sortDealsForPhase("ended", ended) });
     }
     return out;
   }, [storeDeals]);
@@ -256,7 +256,7 @@ export default function StoreAdCreatorScreen() {
       if (!up?.url) throw new Error("Upload failed");
       setUploadedImageUrl(up.url);
     } catch (e: any) {
-      Alert.alert("Upload failed", e?.message || "Could not upload image.");
+      Alert.alert("Upload failed", e?.message || "Try again.");
       setPickedFile(null);
     } finally {
       setIsBusy(false);
@@ -270,7 +270,7 @@ export default function StoreAdCreatorScreen() {
 
   const runGenerate = async () => {
     if (!prompt.trim()) {
-      Alert.alert("Description required", "Describe the deal image you want.");
+      Alert.alert("Add a prompt", "Describe the image you want.");
       return;
     }
     clearDatePicker();
@@ -285,7 +285,7 @@ export default function StoreAdCreatorScreen() {
       if (!urls.length) throw new Error("No images generated");
       setGeneratedUrls(urls);
     } catch (e: any) {
-      Alert.alert("Generation failed", e?.message || "Could not generate images.");
+      Alert.alert("Could not generate", e?.message || "Try again.");
       setGeneratedUrls([]);
     } finally {
       setIsBusy(false);
@@ -350,15 +350,15 @@ export default function StoreAdCreatorScreen() {
 
   const onCreateDeal = async () => {
     if (!store?._id) {
-      Alert.alert("No store", "Your store must be set up to create deals.");
+      Alert.alert("Store needed", "Finish store setup in Settings first.");
       return;
     }
     const imageUrl = chosenImageUrl;
     if (!imageUrl) {
       if (createSubTab === "upload") {
-        Alert.alert("No image", "Upload a photo first.");
+        Alert.alert("Add an image", "Choose a photo first.");
       } else {
-        Alert.alert("Select an image", "Generate images, then tap one to select it for this deal.");
+        Alert.alert("Pick an image", "Generate, then tap one option.");
       }
       return;
     }
@@ -397,7 +397,7 @@ export default function StoreAdCreatorScreen() {
           backgroundImage: imageUrl,
         },
       });
-      Alert.alert("Deal created", "Your deal will show to customers based on the dates you set.");
+      Alert.alert("Published", "Shoppers may see it in Find during your dates.");
       setAdTitle("");
       setAdDescription("");
       setPrompt("");
@@ -416,7 +416,7 @@ export default function StoreAdCreatorScreen() {
 
   const confirmDeleteDeal = (deal: IAdCampaign) => {
     const id = String((deal as any)._id);
-    Alert.alert("Delete deal", "Remove this deal from your store? This cannot be undone.", [
+    Alert.alert("Delete deal?", "This cannot be undone.", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete",
@@ -529,7 +529,7 @@ export default function StoreAdCreatorScreen() {
       </View>
       <Text style={styles.emptyRunningTitle}>No deals yet</Text>
       <Text style={styles.emptyRunningSub}>
-        When you publish a deal, it will show here (live, upcoming, and ended). Switch to Create deal to add one.
+        Published deals show here. Open New deal to create one.
       </Text>
     </View>
   );
@@ -537,11 +537,11 @@ export default function StoreAdCreatorScreen() {
   const noStoreRunning = (
     <View style={styles.emptyRunningWrap}>
       <View style={[styles.emptyIconCircle, styles.emptyIconCircleMuted]}>
-        <Tag size={32} color="#64748B" strokeWidth={2} />
+        <Tag size={32} color={COFFEE_STREAK.textMuted} strokeWidth={2} />
       </View>
-      <Text style={styles.emptyRunningTitle}>Set up your store first</Text>
+      <Text style={styles.emptyRunningTitle}>Finish store setup</Text>
       <Text style={styles.emptyRunningSub}>
-        Complete store setup in Settings, then return here to create promotions customers can discover.
+        Complete setup in Settings, then come back here.
       </Text>
     </View>
   );
@@ -549,29 +549,11 @@ export default function StoreAdCreatorScreen() {
   return (
     <View style={styles.screen}>
       <StatusBar barStyle="light-content" backgroundColor={BRAND_GREEN} />
-      <View style={[styles.header, { paddingTop: headerPadTop }]}>
-        <View style={styles.headerPattern}>
-          <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
-          <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
-          <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
-        </View>
-        <View style={styles.headerContent}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => navigation.goBack()}
-            activeOpacity={0.75}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-          >
-            <ChevronLeft size={isSmallScreen ? 22 : 26} color="#FFFFFF" strokeWidth={2.5} />
-          </TouchableOpacity>
-          <View style={styles.headerCenter}>
-            <Text style={styles.headerTitle}>Special deals</Text>
-            <Text style={styles.headerSubtitle}>Promote your store in the Find app</Text>
-          </View>
-          <View style={styles.headerPlaceholder} />
-        </View>
-      </View>
+      <SettingsFlowHeader
+        title="Special deals"
+        subtitle="Banners in Find"
+        headerStyle={{ paddingTop: headerPadTop }}
+      />
 
       <View style={styles.mainTabShell}>
         <View style={styles.mainTabRow}>
@@ -579,13 +561,16 @@ export default function StoreAdCreatorScreen() {
             style={[styles.mainTabBtn, mainTab === "create" && styles.mainTabBtnActive]}
             onPress={() => goMainTab("create")}
             activeOpacity={0.88}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: mainTab === "create" }}
+            accessibilityLabel="New deal"
           >
             <ImagePlus
               size={18}
-              color={mainTab === "create" ? "#FFFFFF" : "#64748B"}
+              color={mainTab === "create" ? "#FFFFFF" : COFFEE_STREAK.textMuted}
               strokeWidth={2.2}
             />
-            <Text style={[styles.mainTabText, mainTab === "create" && styles.mainTabTextActive]}>Create</Text>
+            <Text style={[styles.mainTabText, mainTab === "create" && styles.mainTabTextActive]}>New deal</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.mainTabBtn, mainTab === "running" && styles.mainTabBtnActive]}
@@ -594,16 +579,25 @@ export default function StoreAdCreatorScreen() {
               loadRunningDeals();
             }}
             activeOpacity={0.88}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: mainTab === "running" }}
+            accessibilityLabel="All deals"
           >
             <ListChecks
               size={18}
-              color={mainTab === "running" ? "#FFFFFF" : "#64748B"}
+              color={mainTab === "running" ? "#FFFFFF" : COFFEE_STREAK.textMuted}
               strokeWidth={2.2}
             />
-            <Text style={[styles.mainTabText, mainTab === "running" && styles.mainTabTextActive]}>Running</Text>
+            <Text style={[styles.mainTabText, mainTab === "running" && styles.mainTabTextActive]}>All deals</Text>
           </TouchableOpacity>
         </View>
       </View>
+
+      {mainTab === "create" ? (
+        <Text style={styles.contextLine} numberOfLines={2}>
+          Add an image, optional text, and when the deal runs.
+        </Text>
+      ) : null}
 
       {mainTab === "running" ? (
         <View style={styles.runningWrap}>
@@ -612,7 +606,7 @@ export default function StoreAdCreatorScreen() {
           ) : loadingRunning && !refreshingRunning ? (
             <View style={styles.centered}>
               <ActivityIndicator size="large" color={BRAND_GREEN} />
-              <Text style={styles.loadingSub}>Loading your deals…</Text>
+              <Text style={styles.loadingSub}>Loading…</Text>
             </View>
           ) : (
             <SectionList
@@ -645,17 +639,19 @@ export default function StoreAdCreatorScreen() {
                 style={[styles.subTabBtn, createSubTab === "upload" && styles.subTabBtnActive]}
                 onPress={() => switchCreateSub("upload")}
                 activeOpacity={0.88}
+                accessibilityLabel="Upload photo from library"
               >
                 <ImagePlus size={17} color={createSubTab === "upload" ? "#FFFFFF" : BRAND_GREEN} strokeWidth={2.2} />
-                <Text style={[styles.subTabText, createSubTab === "upload" && styles.subTabTextActive]}>Upload photo</Text>
+                <Text style={[styles.subTabText, createSubTab === "upload" && styles.subTabTextActive]}>Photo</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.subTabBtn, createSubTab === "generate" && styles.subTabBtnActive]}
                 onPress={() => switchCreateSub("generate")}
                 activeOpacity={0.88}
+                accessibilityLabel="Generate with AI"
               >
                 <Sparkles size={17} color={createSubTab === "generate" ? "#FFFFFF" : BRAND_GREEN} strokeWidth={2.2} />
-                <Text style={[styles.subTabText, createSubTab === "generate" && styles.subTabTextActive]}>AI generate</Text>
+                <Text style={[styles.subTabText, createSubTab === "generate" && styles.subTabTextActive]}>AI</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -667,21 +663,22 @@ export default function StoreAdCreatorScreen() {
             ]}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
           >
             {createSubTab === "upload" ? (
               <View style={styles.card}>
                 <View style={styles.cardHeaderRow}>
                   <View style={styles.cardAccent} />
                   <View style={styles.cardHeaderText}>
-                    <Text style={styles.cardTitle}>Banner image</Text>
-                    <Text style={styles.cardHint}>Wide photos work best. One image per deal—you can replace it before publishing.</Text>
+                    <Text style={styles.cardTitle}>Deal image</Text>
+                    <Text style={styles.cardHint}>Wide images look best. You can change it before you publish.</Text>
                   </View>
                 </View>
                 <TouchableOpacity style={styles.primaryBtn} onPress={onPickSingleImage} disabled={isBusy} activeOpacity={0.9}>
                   {isBusy && pickedFile && !uploadedImageUrl ? (
                     <ActivityIndicator color="#FFFFFF" />
                   ) : (
-                    <Text style={styles.primaryBtnText}>{uploadedImageUrl ? "Replace image" : "Choose from library"}</Text>
+                    <Text style={styles.primaryBtnText}>{uploadedImageUrl ? "Replace" : "Choose photo"}</Text>
                   )}
                 </TouchableOpacity>
                 {uploadedImageUrl ? (
@@ -694,7 +691,7 @@ export default function StoreAdCreatorScreen() {
                       />
                     </View>
                     <TouchableOpacity style={styles.clearPhotoBtn} onPress={clearUploadImage} disabled={isBusy} activeOpacity={0.9}>
-                      <Text style={styles.clearPhotoText}>Remove image</Text>
+                      <Text style={styles.clearPhotoText}>Remove</Text>
                     </TouchableOpacity>
                   </View>
                 ) : null}
@@ -704,20 +701,20 @@ export default function StoreAdCreatorScreen() {
                 <View style={styles.cardHeaderRow}>
                   <View style={[styles.cardAccent, styles.cardAccentSecondary]} />
                   <View style={styles.cardHeaderText}>
-                    <Text style={styles.cardTitle}>Describe your promo</Text>
-                    <Text style={styles.cardHint}>Be specific about products, discount, and mood—we will generate wide banner options.</Text>
+                    <Text style={styles.cardTitle}>AI image</Text>
+                    <Text style={styles.cardHint}>Mention product, offer, and style. We create wide banners.</Text>
                   </View>
                 </View>
                 <Text style={styles.fieldLabel}>Prompt</Text>
                 <TextInput
                   value={prompt}
                   onChangeText={setPrompt}
-                  placeholder="e.g. Fresh coffee promo, 20% off pastries, bright morning light"
+                  placeholder="e.g. 20% off pastries, warm morning light"
                   placeholderTextColor="#94A3B8"
                   style={styles.textArea}
                   multiline
                 />
-                <Text style={styles.fieldLabel}>Number of variations</Text>
+                <Text style={styles.fieldLabel}>Versions</Text>
                 <View style={styles.chipRow}>
                   {[1, 2, 3, 4].map((n) => (
                     <TouchableOpacity
@@ -780,23 +777,23 @@ export default function StoreAdCreatorScreen() {
               <View style={styles.cardHeaderRow}>
                 <View style={[styles.cardAccent, styles.cardAccentAmber]} />
                 <View style={styles.cardHeaderText}>
-                  <Text style={styles.cardTitle}>Deal copy & schedule</Text>
-                  <Text style={styles.cardHint}>Title and description appear on the banner. Set when the deal is visible to shoppers.</Text>
+                  <Text style={styles.cardTitle}>Text & schedule</Text>
+                  <Text style={styles.cardHint}>Shown on the banner. Pick when the deal is live.</Text>
                 </View>
               </View>
-              <Text style={styles.fieldLabel}>Title (optional)</Text>
+              <Text style={styles.fieldLabel}>Title</Text>
               <TextInput
                 value={adTitle}
                 onChangeText={setAdTitle}
-                placeholder="e.g. Weekend breakfast bundle"
+                placeholder="e.g. Weekend breakfast deal"
                 placeholderTextColor="#94A3B8"
                 style={styles.input}
               />
-              <Text style={styles.fieldLabel}>Description (optional)</Text>
+              <Text style={styles.fieldLabel}>Subtitle</Text>
               <TextInput
                 value={adDescription}
                 onChangeText={setAdDescription}
-                placeholder="Short line customers read under the title"
+                placeholder="Short line under the title"
                 placeholderTextColor="#94A3B8"
                 style={styles.textArea}
                 multiline
@@ -836,8 +833,8 @@ export default function StoreAdCreatorScreen() {
               <View style={styles.hintBanner}>
                 <Text style={styles.hintBannerText}>
                   {createSubTab === "upload"
-                    ? "Upload a banner image and confirm dates to publish."
-                    : "Generate images, pick one, then confirm dates to publish."}
+                    ? "Add a photo and set start and end times."
+                    : "Generate, pick one image, then set dates."}
                 </Text>
               </View>
             ) : null}
@@ -863,7 +860,7 @@ export default function StoreAdCreatorScreen() {
                 ) : (
                   <>
                     <Megaphone size={20} color="#FFFFFF" strokeWidth={2.2} />
-                    <Text style={styles.publishBtnText}>Publish deal</Text>
+                    <Text style={styles.publishBtnText}>Publish</Text>
                   </>
                 )}
               </LinearGradient>
@@ -895,75 +892,6 @@ export default function StoreAdCreatorScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: PAGE_BG },
-  /** Same chrome as Settings / StreakRewardScanner */
-  header: {
-    backgroundColor: BRAND_GREEN,
-    paddingBottom: isSmallScreen ? 16 : 20,
-    paddingHorizontal: isSmallScreen ? 14 : 18,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
-    shadowColor: BRAND_GREEN,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    elevation: 8,
-    position: "relative",
-    overflow: "hidden",
-  },
-  headerPattern: {
-    position: "absolute",
-    width: "100%",
-    height: "100%",
-    top: 0,
-    left: 0,
-  },
-  headerCircle: {
-    position: "absolute",
-    width: 150,
-    height: 150,
-    borderRadius: 75,
-    backgroundColor: "rgba(255, 255, 255, 0.1)",
-  },
-  headerContent: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    position: "relative",
-    zIndex: 2,
-  },
-  backButton: {
-    width: 50,
-    height: 50,
-    borderRadius: 16,
-    backgroundColor: "rgba(255, 255, 255, 0.25)",
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.3)",
-  },
-  headerCenter: {
-    flex: 1,
-    alignItems: "center",
-    marginHorizontal: 12,
-  },
-  headerTitle: {
-    fontSize: isSmallScreen ? 22 : 26,
-    fontWeight: "900",
-    color: "#FFFFFF",
-    marginBottom: 4,
-    letterSpacing: -0.6,
-    textAlign: "center",
-  },
-  headerSubtitle: {
-    fontSize: isSmallScreen ? 12 : 13,
-    color: "rgba(255, 255, 255, 0.92)",
-    fontWeight: "500",
-    textAlign: "center",
-    lineHeight: 18,
-  },
-  headerPlaceholder: {
-    width: isSmallScreen ? 36 : 40,
-  },
   mainTabShell: {
     marginHorizontal: 16,
     marginTop: -12,
@@ -990,9 +918,19 @@ const styles = StyleSheet.create({
     minHeight: 48,
   },
   mainTabBtnActive: { backgroundColor: BRAND_GREEN },
-  mainTabText: { fontSize: 14, fontWeight: "700", color: "#64748B" },
+  mainTabText: { fontSize: 14, fontWeight: "700", color: COFFEE_STREAK.textMuted },
   mainTabTextActive: { color: "#FFFFFF" },
-  subTabShell: { marginHorizontal: 16, marginTop: 14 },
+  contextLine: {
+    marginHorizontal: 20,
+    marginTop: 10,
+    marginBottom: 2,
+    fontSize: 13,
+    fontWeight: "500",
+    color: COFFEE_STREAK.textSecondary,
+    lineHeight: 18,
+    textAlign: "center",
+  },
+  subTabShell: { marginHorizontal: 16, marginTop: 12 },
   subTabRow: {
     flexDirection: "row",
     backgroundColor: "#ECFDF5",
@@ -1037,7 +975,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
   },
   cardAccentSecondary: { backgroundColor: BRAND_GREEN_LIGHT },
-  cardAccentAmber: { backgroundColor: "#B45309" },
+  cardAccentAmber: { backgroundColor: COFFEE_STREAK.warningIcon },
   cardHeaderText: { flex: 1 },
   cardTitle: { fontSize: 17, fontWeight: "800", color: "#0F172A", marginBottom: 6, letterSpacing: -0.3 },
   cardHint: { fontSize: 13, color: "#475569", lineHeight: 19 },
@@ -1180,14 +1118,20 @@ const styles = StyleSheet.create({
   dateLabel: { fontSize: 15, fontWeight: "600", color: "#334155" },
   dateValue: { fontSize: 13, fontWeight: "600", color: "#0F172A", textAlign: "right", flex: 1 },
   hintBanner: {
-    backgroundColor: "#FEF3C7",
+    backgroundColor: COFFEE_STREAK.warning,
     borderRadius: 12,
     padding: 14,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: "rgba(245,158,11,0.35)",
+    borderColor: "rgba(180, 83, 9, 0.25)",
   },
-  hintBannerText: { fontSize: 13, color: "#92400E", lineHeight: 19, fontWeight: "600", textAlign: "center" },
+  hintBannerText: {
+    fontSize: 13,
+    color: COFFEE_STREAK.warningIcon,
+    lineHeight: 19,
+    fontWeight: "600",
+    textAlign: "center",
+  },
   publishBtn: { borderRadius: 16, overflow: "hidden", marginTop: 2 },
   publishBtnGrad: {
     flexDirection: "row",

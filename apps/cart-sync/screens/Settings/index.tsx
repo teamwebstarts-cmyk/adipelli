@@ -186,7 +186,7 @@
 
 // export default SettingsScreen;
 
-import React, { useState, ReactNode, useRef } from 'react';
+import React, { useState, ReactNode, useRef, Children } from 'react';
 import {
   View,
   Text,
@@ -222,6 +222,7 @@ import {
   Sparkles,
 } from 'lucide-react-native';
 import { useNavigation, NavigationProp } from '@react-navigation/native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { styles } from './styles';
 import { useAuth } from '../../hooks/useAuth';
 import { session } from '../../services/utils';
@@ -940,12 +941,22 @@ const SettingsScreen = () => {
     setChangeEmailOtp(['', '', '', '', '', '']);
   };
 
-  const SettingsSection = ({ title, children }: SettingsSectionProps) => (
-    <View style={styles.section}>
-      <Text style={styles.sectionTitle}>{title}</Text>
-      <View style={styles.sectionContent}>{children}</View>
-    </View>
-  );
+  const SettingsSection = ({ title, children }: SettingsSectionProps) => {
+    const rows = Children.toArray(children).filter((c) => c != null && c !== false);
+    return (
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>{title}</Text>
+        <View style={styles.sectionContent}>
+          {rows.map((child, index) => (
+            <React.Fragment key={index}>
+              {child}
+              {index < rows.length - 1 ? <View style={styles.rowSeparator} /> : null}
+            </React.Fragment>
+          ))}
+        </View>
+      </View>
+    );
+  };
 
   const SettingsItem = ({
     IconComponent,
@@ -969,7 +980,7 @@ const SettingsScreen = () => {
         </View>
       </View>
       {rightElement || (
-        <ChevronRight size={isSmallScreen ? 18 : 20} color="#9CA3AF" strokeWidth={2} />
+        <ChevronRight size={isSmallScreen ? 18 : 20} color="#CBD5E1" strokeWidth={2.2} />
       )}
     </TouchableOpacity>
   );
@@ -1006,10 +1017,15 @@ const SettingsScreen = () => {
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#166534" />
 
-      {/* Header - Consistent with Dashboard/Inventory/Cart */}
+      {/* Header — gradient + pattern aligned with Store Setup / tabs */}
       <View style={styles.header}>
-        {/* Decorative Pattern Circles */}
-        <View style={styles.headerPattern}>
+        <LinearGradient
+          colors={['#15803d', '#166534', '#14532d']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.headerGradient}
+        />
+        <View style={styles.headerPattern} pointerEvents="none">
           <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
           <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
           <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
@@ -1018,13 +1034,15 @@ const SettingsScreen = () => {
           <TouchableOpacity
             style={styles.backButton}
             onPress={() => navigation.goBack()}
-            activeOpacity={0.7}
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
           >
-            <ChevronLeft size={isSmallScreen ? 20 : 24} color="#FFFFFF" strokeWidth={2.5} />
+            <ChevronLeft size={isSmallScreen ? 22 : 24} color="#FFFFFF" strokeWidth={2.5} />
           </TouchableOpacity>
           <View style={styles.headerCenter}>
             <Text style={styles.headerTitle}>Settings</Text>
-            <Text style={styles.headerSubtitle}>Manage your account & preferences</Text>
+            <Text style={styles.headerSubtitle}>Account, store & preferences</Text>
           </View>
           <View style={styles.placeholder} />
         </View>
@@ -1093,7 +1111,7 @@ const SettingsScreen = () => {
                 {user?.email || 'No email available'}
               </Text>
             </View>
-            <ChevronRight size={isSmallScreen ? 18 : 20} color="#C7C7CC" strokeWidth={2} />
+            <ChevronRight size={isSmallScreen ? 18 : 20} color="#CBD5E1" strokeWidth={2.2} />
           </TouchableOpacity>
         </SettingsSection>
 
@@ -1113,8 +1131,8 @@ const SettingsScreen = () => {
           />
           <SettingsItem
             IconComponent={Sparkles}
-            title="Create Store Special Deals"
-            subtitle="Upload photos or generate with AI"
+            title="Special deals"
+            subtitle="Banners in Find — photo or AI"
             onPress={() => navigation.navigate('StoreAdCreator')}
           />
         </SettingsSection>
@@ -1171,6 +1189,7 @@ const SettingsScreen = () => {
 
         {/* Account Actions */}
         <View style={styles.accountActionsSection}>
+          <Text style={styles.accountActionsLabel}>Session & data</Text>
           <TouchableOpacity
             style={[styles.logoutButton, (isLoggingOut || isDeletingAccount) && styles.buttonDisabled]}
             activeOpacity={0.85}
@@ -1178,7 +1197,7 @@ const SettingsScreen = () => {
             disabled={isLoggingOut || isDeletingAccount}
           >
             <View style={styles.buttonIconContainer}>
-              <LogOut size={isSmallScreen ? 18 : 20} color="#DC2626" strokeWidth={2.5} />
+              <LogOut size={isSmallScreen ? 18 : 20} color="#475569" strokeWidth={2.5} />
             </View>
             <Text style={styles.logoutText}>
               {isLoggingOut ? 'Logging out...' : 'Logout'}

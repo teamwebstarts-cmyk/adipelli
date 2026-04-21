@@ -41,6 +41,7 @@ import {
 } from "lucide-react-native";
 import { Dropdown } from "react-native-element-dropdown";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
+import { LinearGradient } from "expo-linear-gradient";
 import {styles} from "./styles"
 import { storeService, uploadService, userService, categoryService, companyService } from "../../services";
 import { locationService } from "../../services/location";
@@ -71,6 +72,8 @@ export type OpeningHoursEntry = {
 };
 
 const WEEK_DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
+
+const SETUP_STEP_LABELS = ["Store", "Location", "Documents", "Review"] as const;
 
 function formatTime24to12(hhmm: string): string {
   if (!hhmm || !/^\d{1,2}:\d{2}$/.test(hhmm)) return "";
@@ -239,6 +242,7 @@ const StoreSetupWizard = () => {
   const [addressSuggestions, setAddressSuggestions] = useState<{ placeId: string; description: string }[]>([]);
   const [isLoadingAddressSuggestions, setIsLoadingAddressSuggestions] = useState(false);
   const [showAddressSuggestions, setShowAddressSuggestions] = useState(false);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
   const navigation = useNavigation();
   const isInitialMount = useRef(true);
   const isRestoringState = useRef(false);
@@ -253,6 +257,19 @@ const StoreSetupWizard = () => {
       ...prev,
       [field]: parseGasPriceFromDigits(text),
     }));
+  }, []);
+
+  // Footer safe-area padding stacks with KeyboardAvoidingView and looks like a gap above the keyboard.
+  // Android: expo resize + KAV padding double-shifts — only use KAV on iOS.
+  useEffect(() => {
+    const showEvt = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvt = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const subShow = Keyboard.addListener(showEvt, () => setKeyboardVisible(true));
+    const subHide = Keyboard.addListener(hideEvt, () => setKeyboardVisible(false));
+    return () => {
+      subShow.remove();
+      subHide.remove();
+    };
   }, []);
 
   // Save form data to AsyncStorage whenever it changes
@@ -1155,31 +1172,42 @@ const StoreSetupWizard = () => {
   };
 
   const ProgressBar = () => (
-    <View style={styles.progressContainer}>
-      {[1, 2, 3, 4].map((step) => (
-        <View key={step} style={styles.progressStep}>
-          <View
-            style={[
-              styles.progressCircle,
-              currentStep >= step && styles.progressCircleActive,
-            ]}
-          >
-            {currentStep > step ? (
-              <CheckCircle size={16} color="#fff" />
-            ) : (
-              <Text style={styles.progressNumber}>{step}</Text>
-            )}
-          </View>
-          {step < 4 && (
+    <View style={styles.progressWrapper}>
+      <View style={styles.progressRow}>
+        {[1, 2, 3, 4].map((step) => (
+          <View key={step} style={styles.progressStep}>
             <View
               style={[
-                styles.progressLine,
-                currentStep > step && styles.progressLineActive,
+                styles.progressCircle,
+                currentStep >= step && styles.progressCircleActive,
               ]}
-            />
-          )}
-        </View>
-      ))}
+            >
+              {currentStep > step ? (
+                <CheckCircle size={18} color="#fff" strokeWidth={2.5} />
+              ) : (
+                <Text
+                  style={[
+                    styles.progressDigit,
+                    currentStep >= step
+                      ? styles.progressDigitOnActive
+                      : styles.progressDigitOnInactive,
+                  ]}
+                >
+                  {step}
+                </Text>
+              )}
+            </View>
+            {step < 4 && (
+              <View
+                style={[
+                  styles.progressLine,
+                  currentStep > step && styles.progressLineActive,
+                ]}
+              />
+            )}
+          </View>
+        ))}
+      </View>
     </View>
   );
 
@@ -1651,11 +1679,6 @@ const StoreSetupWizard = () => {
         </View>
         {validationErrors.state && (
           <Text style={styles.errorText}>{validationErrors.state}</Text>
-        )}
-        {!formData.state && (
-          <Text style={styles.helperText}>
-            Tip: State will be auto-filled when you use "Use Current Location" or set a location on the map
-          </Text>
         )}
       </View>
 
@@ -2412,8 +2435,8 @@ const StoreSetupWizard = () => {
 
         <Text style={styles.successDescription}>
           {existingStore?.verified 
-            ? "Your store has been verified and is ready to go. Start managing your inventory and sales now."
-            : "Your store information has been submitted successfully. However, your store setup is NOT complete yet. It's currently pending admin approval. You'll be notified once your store is verified and approved by the admin. Only after admin approval will your store setup be considered complete."}
+            ? "Your store is approved and ready to use."
+            : "We're reviewing your store. You'll get a notification when it's approved."}
         </Text>
 
         {/* Store Info Card */}
@@ -2491,8 +2514,8 @@ const StoreSetupWizard = () => {
           ) : storeManagers.length === 0 ? (
             <View style={styles.emptyManagersContainer}>
               <UserCircle2 size={40} color="#9CA3AF" />
-              <Text style={styles.emptyManagersText}>No store managers added yet</Text>
-              <Text style={styles.emptyManagersSubtext}>Add store managers to help manage your store</Text>
+              <Text style={styles.emptyManagersText}>No managers yet</Text>
+              <Text style={styles.emptyManagersSubtext}>Tap Add to invite someone</Text>
             </View>
           ) : (
             storeManagers.map((manager: any, index: number) => (
@@ -2560,7 +2583,9 @@ const StoreSetupWizard = () => {
             >
               <ChevronLeft size={28} color="#FFFFFF" strokeWidth={2.5} />
             </TouchableOpacity>
-            <Text style={styles.globalHeaderTitle}>Manage Store</Text>
+            <View style={styles.headerTitleCenter}>
+              <Text style={styles.globalHeaderTitle}>Manage Store</Text>
+            </View>
             <View style={styles.globalPlaceholder} />
           </View>
         </View>
@@ -3133,7 +3158,9 @@ const StoreSetupWizard = () => {
             >
               <ChevronLeft size={28} color="#FFFFFF" strokeWidth={2.5} />
             </TouchableOpacity>
-            <Text style={styles.globalHeaderTitle}>Manage Store</Text>
+            <View style={styles.headerTitleCenter}>
+              <Text style={styles.globalHeaderTitle}>Manage Store</Text>
+            </View>
             <View style={styles.globalPlaceholder} />
           </View>
         </View>
@@ -3172,7 +3199,12 @@ const StoreSetupWizard = () => {
           >
             <ChevronLeft size={28} color="#FFFFFF" strokeWidth={2.5} />
           </TouchableOpacity>
-          <Text style={styles.globalHeaderTitle}>Store Setup</Text>
+          <View style={styles.headerTitleCenter}>
+            <Text style={styles.globalHeaderTitle}>Store Setup</Text>
+            <Text style={styles.globalHeaderStepSubtitle}>
+              Step {currentStep} of 4 · {SETUP_STEP_LABELS[currentStep - 1]}
+            </Text>
+          </View>
           <View style={styles.globalPlaceholder} />
         </View>
       </View>
@@ -3190,14 +3222,16 @@ const StoreSetupWizard = () => {
 
       <KeyboardAvoidingView
         style={styles.keyboardAvoid}
-        behavior="padding"
-        keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        enabled={Platform.OS === "ios"}
+        keyboardVerticalOffset={0}
       >
         <ScrollView
           ref={stepScrollRef}
           style={styles.scrollView}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           contentContainerStyle={styles.scrollViewContent}
         >
           <Pressable
@@ -3235,7 +3269,12 @@ const StoreSetupWizard = () => {
           </Pressable>
         </ScrollView>
 
-        <View style={styles.buttonContainer}>
+        <View
+          style={[
+            styles.buttonContainer,
+            keyboardVisible && styles.buttonContainerKeyboardOpen,
+          ]}
+        >
         {currentStep > 1 && (
           <TouchableOpacity style={styles.backButton} onPress={prevStep}>
             <Text style={styles.backButtonText}>Back</Text>
@@ -3249,16 +3288,29 @@ const StoreSetupWizard = () => {
           ]}
           onPress={currentStep === 4 ? handleSubmit : nextStep}
           disabled={isLoading}
+          activeOpacity={0.92}
         >
           {isLoading ? (
-            <ActivityIndicator size="small" color="#fff" />
+            <LinearGradient
+              colors={["#15803d", "#166534", "#14532d"]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.nextButtonGradient}
+            >
+              <ActivityIndicator size="small" color="#fff" />
+            </LinearGradient>
           ) : (
-            <>
+            <LinearGradient
+              colors={["#15803d", "#166534", "#14532d"]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.nextButtonGradient}
+            >
               <Text style={styles.nextButtonText}>
                 {currentStep === 4 ? "Submit for Review" : "Continue"}
               </Text>
-              <ChevronRight size={20} color="#fff" />
-            </>
+              <ChevronRight size={20} color="#fff" strokeWidth={2.5} />
+            </LinearGradient>
           )}
         </TouchableOpacity>
         </View>

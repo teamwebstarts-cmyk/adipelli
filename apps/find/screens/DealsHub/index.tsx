@@ -1,22 +1,26 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Platform, Text, TouchableOpacity, View } from "react-native";
+import { BlurView } from "expo-blur";
+import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Sparkles, Store } from "lucide-react-native";
+import { ShoppingCart, Sparkles, Store } from "lucide-react-native";
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
+import { Header } from "../../components/Header";
+import { styles as headerStyles } from "../../components/Header/styles";
 import { locationService } from "../../services";
 import { DealDetailModal } from "./DealDetailModal";
-import { DealsHubHeroHeader } from "./DealsHubHeroHeader";
 import { ForYouTab } from "./ForYouTab";
 import { SmartBasketSheet } from "./SmartBasketSheet";
 import { StoreDealsTab } from "./StoreDealsTab";
+import { DH } from "./dealsHubTheme";
 import { styles } from "./styles";
 
 type DealsHubTab = "store" | "foryou";
 
 /** Space reserved for the custom glass bottom tab bar (see BottomBar/styles). */
 const MAIN_TAB_BAR_OFFSET = Platform.OS === "ios" ? 96 : 92;
-const SEGMENT_BAR_HEIGHT = 58;
+const SEGMENT_BAR_HEIGHT = 62;
 
 function itemKey(item: IDealCard): string {
   return `${item.source || "deal"}:${String(item.couponId || item.productId)}:${String(item.storeId)}`;
@@ -98,12 +102,41 @@ export default function DealsHubScreen() {
 
   const basketCount = basketItems.length;
 
+  const segmentInner = (
+    <View style={styles.bottomSegmentInner}>
+      <TouchableOpacity
+        style={[styles.bottomTabButton, activeTab === "store" && styles.bottomTabButtonActive]}
+        onPress={() => setActiveTab("store")}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: activeTab === "store" }}
+      >
+        <Store size={18} color={activeTab === "store" ? "#FFFFFF" : DH.textMuted} strokeWidth={2} />
+        <Text style={[styles.bottomTabLabel, activeTab === "store" && styles.bottomTabLabelActive]}>Store Deals</Text>
+      </TouchableOpacity>
+      <TouchableOpacity
+        style={[styles.bottomTabButton, activeTab === "foryou" && styles.bottomTabButtonActive]}
+        onPress={() => setActiveTab("foryou")}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: activeTab === "foryou" }}
+      >
+        <Sparkles size={18} color={activeTab === "foryou" ? "#FFFFFF" : DH.textMuted} strokeWidth={2} />
+        <Text style={[styles.bottomTabLabel, activeTab === "foryou" && styles.bottomTabLabelActive]}>For You</Text>
+      </TouchableOpacity>
+    </View>
+  );
+
   return (
+    <LinearGradient
+      colors={[DH.surface, DH.surface2, "#ECECEA"]}
+      locations={[0, 0.45, 1]}
+      start={{ x: 0.5, y: 0 }}
+      end={{ x: 0.5, y: 1 }}
+      style={styles.gradientRoot}
+    >
     <View style={styles.container}>
-      <DealsHubHeroHeader
-        basketCount={basketCount}
-        onBasketPress={() => setBasketVisible(true)}
-        showHero={activeTab === "store"}
+      <Header
+        title="Deals"
+        subtitle={activeTab === "store" ? "Nearby stores" : "Picked for you"}
         onBackPress={() => {
           try {
             navigation.navigate("home");
@@ -111,6 +144,24 @@ export default function DealsHubScreen() {
             navigation.goBack();
           }
         }}
+        rightElement={
+          <TouchableOpacity
+            style={[headerStyles.backBtn, { position: "relative" }]}
+            onPress={() => setBasketVisible(true)}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel={basketCount ? `Basket, ${basketCount} items` : "Basket, empty"}
+          >
+            <ShoppingCart size={22} color="#FFFFFF" strokeWidth={2} />
+            {basketCount > 0 ? (
+              <View style={styles.headerBasketBadge}>
+                <Text style={styles.headerBasketBadgeText}>
+                  {basketCount > 99 ? "99+" : String(basketCount)}
+                </Text>
+              </View>
+            ) : null}
+          </TouchableOpacity>
+        }
       />
 
       <View style={styles.mainColumn}>
@@ -124,35 +175,16 @@ export default function DealsHubScreen() {
       </View>
 
       <View
-        style={[
-          styles.bottomSegmentWrap,
-          {
-            bottom: MAIN_TAB_BAR_OFFSET,
-            paddingBottom: Math.max(insets.bottom, 10),
-          },
-        ]}
+        style={[styles.bottomSegmentPosition, { bottom: MAIN_TAB_BAR_OFFSET, paddingBottom: Math.max(insets.bottom, 12) }]}
         accessibilityRole="tablist"
       >
-        <View style={styles.bottomSegmentInner}>
-          <TouchableOpacity
-            style={[styles.bottomTabButton, activeTab === "store" && styles.bottomTabButtonActive]}
-            onPress={() => setActiveTab("store")}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: activeTab === "store" }}
-          >
-            <Store size={18} color={activeTab === "store" ? "#FFFFFF" : "#64748B"} strokeWidth={2.2} />
-            <Text style={[styles.bottomTabLabel, activeTab === "store" && styles.bottomTabLabelActive]}>Store Deals</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.bottomTabButton, activeTab === "foryou" && styles.bottomTabButtonActive]}
-            onPress={() => setActiveTab("foryou")}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: activeTab === "foryou" }}
-          >
-            <Sparkles size={18} color={activeTab === "foryou" ? "#FFFFFF" : "#64748B"} strokeWidth={2.2} />
-            <Text style={[styles.bottomTabLabel, activeTab === "foryou" && styles.bottomTabLabelActive]}>For You</Text>
-          </TouchableOpacity>
-        </View>
+        {Platform.OS === "ios" ? (
+          <BlurView intensity={80} tint="light" style={styles.bottomSegmentBlur}>
+            {segmentInner}
+          </BlurView>
+        ) : (
+          <View style={styles.bottomSegmentSolid}>{segmentInner}</View>
+        )}
       </View>
 
       <DealDetailModal
@@ -175,5 +207,6 @@ export default function DealsHubScreen() {
         onOpenStore={(storeId) => navigation.navigate("station-profile", { stationId: storeId })}
       />
     </View>
+    </LinearGradient>
   );
 }

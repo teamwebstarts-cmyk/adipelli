@@ -469,6 +469,71 @@ export const styles = StyleSheet.create({
     color: '#475569',
     fontWeight: '500',
   },
+  dealHighlightCard: {
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(22, 101, 52, 0.18)',
+    shadowColor: '#166534',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 3,
+  },
+  dealTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  dealChip: {
+    backgroundColor: '#166534',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  dealChipText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+  },
+  dealPriceBlock: {
+    marginBottom: 10,
+  },
+  dealPriceLabel: {
+    fontSize: 12,
+    color: '#15803D',
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+    marginBottom: 2,
+  },
+  dealPriceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  dealPriceValue: {
+    fontSize: 28,
+    fontWeight: '900',
+    color: '#166534',
+    letterSpacing: -0.8,
+  },
+  dealOriginalPrice: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#64748B',
+    textDecorationLine: 'line-through',
+    marginTop: 6,
+  },
+  dealDescriptionText: {
+    fontSize: 14,
+    lineHeight: 21,
+    color: '#14532D',
+    fontWeight: '600',
+  },
 
   // --- SPECS SCROLL ---
   specsScroll: {

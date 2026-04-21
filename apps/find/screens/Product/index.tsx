@@ -694,14 +694,38 @@ const ProductDetailsScreen: React.FC<Props> = ({ route }) => {
                 </View>
                 <Text style={styles.sectionHeader}>Deal Info</Text>
               </View>
-              <View style={styles.descriptionCard}>
+
+              <LinearGradient
+                colors={['#ECFDF5', '#DCFCE7', '#BBF7D0']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.dealHighlightCard}
+              >
+                <View style={styles.dealTopRow}>
+                  <View style={styles.dealChip}>
+                    <Text style={styles.dealChipText}>Limited Deal</Text>
+                  </View>
+                  <MaterialCommunityIcons name="lightning-bolt" size={18} color="#166534" />
+                </View>
+
                 {product.dealPrice != null && Number(product.dealPrice) > 0 ? (
-                  <Text style={styles.descriptionText}>Deal Price: ${Number(product.dealPrice).toFixed(2)}</Text>
+                  <View style={styles.dealPriceBlock}>
+                    <Text style={styles.dealPriceLabel}>Now at</Text>
+                    <View style={styles.dealPriceRow}>
+                      <Text style={styles.dealPriceValue}>${Number(product.dealPrice).toFixed(2)}</Text>
+                      {product.productPrice != null && Number(product.productPrice) > 0 ? (
+                        <Text style={styles.dealOriginalPrice}>${Number(product.productPrice).toFixed(2)}</Text>
+                      ) : null}
+                    </View>
+                  </View>
                 ) : null}
+
                 {product.dealDescription && String(product.dealDescription).trim().length > 0 ? (
-                  <Text style={styles.descriptionText}>{String(product.dealDescription).trim()}</Text>
-                ) : null}
-              </View>
+                  <Text style={styles.dealDescriptionText}>{String(product.dealDescription).trim()}</Text>
+                ) : (
+                  <Text style={styles.dealDescriptionText}>Grab this offer while it is still active at this store.</Text>
+                )}
+              </LinearGradient>
             </View>
           ) : null}
 

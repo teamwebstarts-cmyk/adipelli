@@ -1173,6 +1173,35 @@ export const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#FFFFFF',
   },
+  productHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  dealsFilterButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#ECFDF5',
+    borderColor: 'rgba(22, 101, 52, 0.18)',
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 14,
+  },
+  dealsFilterButtonActive: {
+    backgroundColor: '#166534',
+    borderColor: '#166534',
+  },
+  dealsFilterButtonText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#166534',
+    letterSpacing: 0.2,
+  },
+  dealsFilterButtonTextActive: {
+    color: '#FFFFFF',
+  },
 
   productsGrid: {
     paddingBottom: 150,
@@ -1300,6 +1329,28 @@ export const styles = StyleSheet.create({
     marginTop: 2,
     marginBottom: 4,
   },
+  dealPriceWrap: {
+    marginTop: 2,
+    marginBottom: 4,
+  },
+  dealPriceRowInline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  prodDealPriceText: {
+    fontSize: 17,
+    fontWeight: '900',
+    color: '#166534',
+  },
+  prodOriginalPriceText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#94A3B8',
+    textDecorationLine: 'line-through',
+    marginTop: 2,
+  },
   prodTitle: {
     fontSize: 15,
     fontWeight: '700',
@@ -1418,6 +1469,17 @@ export const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#166534',
     marginBottom: 6,
+  },
+  prodListDealPrice: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: '#166534',
+  },
+  prodListOriginalPrice: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#94A3B8',
+    textDecorationLine: 'line-through',
   },
   prodListMeta: {
     flexDirection: 'row',

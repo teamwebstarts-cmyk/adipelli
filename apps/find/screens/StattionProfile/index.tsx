@@ -314,6 +314,7 @@ const StationProfile: React.FC = () => {
   const [userProfile, setUserProfile] = useState<any | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
+  const [showDealsOnly, setShowDealsOnly] = useState(false);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [isLiked, setIsLiked] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -799,9 +800,19 @@ const StationProfile: React.FC = () => {
 
   const displayedItems = useMemo(() => filterProductsForUser(items, userProfile), [items, userProfile]);
 
+  const baseItems = useMemo(
+    () =>
+      showDealsOnly
+        ? displayedItems.filter(
+            (item) => item.dealPrice != null && Number.isFinite(Number(item.dealPrice)) && Number(item.dealPrice) > 0
+          )
+        : displayedItems,
+    [displayedItems, showDealsOnly]
+  );
+
   const dynamicCategories = [
     { id: "all", name: "All" },
-    ...Array.from(new Set(displayedItems.map((i) => i.category || "other"))).map(
+    ...Array.from(new Set(baseItems.map((i) => i.category || "other"))).map(
       (cat) => ({
         id: cat,
         name: String(cat).charAt(0).toUpperCase() + String(cat).slice(1),
@@ -809,7 +820,7 @@ const StationProfile: React.FC = () => {
     ),
   ];
 
-  const filteredItems = displayedItems.filter((item) => {
+  const filteredItems = baseItems.filter((item) => {
     const matchesSearch = String(item.name ?? "").toLowerCase().includes(searchQuery.toLowerCase());
     const matchesCategory = selectedCategory === "all" || item.category === selectedCategory;
     return matchesSearch && matchesCategory;
@@ -1522,8 +1533,26 @@ const StationProfile: React.FC = () => {
             <Text style={styles.sectionTitle}>Products</Text>
           </View>
           {!loadingProducts && (
-            <View style={styles.productCountBadge}>
-              <Text style={styles.productCountText}>{filteredItems.length}</Text>
+            <View style={styles.productHeaderActions}>
+              <TouchableOpacity
+                style={[styles.dealsFilterButton, showDealsOnly && styles.dealsFilterButtonActive]}
+                onPress={() => setShowDealsOnly((prev) => !prev)}
+                activeOpacity={0.75}
+                accessibilityRole="button"
+                accessibilityLabel={showDealsOnly ? "Show all products" : "Show deals only"}
+              >
+                <Ionicons
+                  name={showDealsOnly ? "pricetag" : "pricetag-outline"}
+                  size={14}
+                  color={showDealsOnly ? "#FFFFFF" : "#166534"}
+                />
+                <Text style={[styles.dealsFilterButtonText, showDealsOnly && styles.dealsFilterButtonTextActive]}>
+                  Deals
+                </Text>
+              </TouchableOpacity>
+              <View style={styles.productCountBadge}>
+                <Text style={styles.productCountText}>{filteredItems.length}</Text>
+              </View>
             </View>
           )}
         </View>
@@ -1586,9 +1615,20 @@ const StationProfile: React.FC = () => {
         <View style={styles.prodContent}>
           <Text style={styles.prodName} numberOfLines={1}>{item.name}</Text>
           <Text style={styles.prodCategory}>{item.category}</Text>
-          {item.price != null && Number(item.price) > 0 ? (
-            <Text style={styles.prodPriceText}>${Number(item.price).toFixed(2)}</Text>
-          ) : null}
+          <View style={styles.dealPriceWrap}>
+            {item.dealPrice != null && Number(item.dealPrice) > 0 ? (
+              <>
+                <View style={styles.dealPriceRowInline}>
+                  <Text style={styles.prodDealPriceText}>${Number(item.dealPrice).toFixed(2)}</Text>
+                  {item.price != null && Number(item.price) > 0 ? (
+                    <Text style={styles.prodOriginalPriceText}>${Number(item.price).toFixed(2)}</Text>
+                  ) : null}
+                </View>
+              </>
+            ) : item.price != null && Number(item.price) > 0 ? (
+              <Text style={styles.prodPriceText}>${Number(item.price).toFixed(2)}</Text>
+            ) : null}
+          </View>
           {/* Product stock status hidden
           <View style={styles.prodPriceRow}>
             <View style={[styles.stockBadgeInline, { backgroundColor: stockInfo.bgColor }]}>
@@ -1656,9 +1696,20 @@ const StationProfile: React.FC = () => {
           <View style={styles.prodListContent}>
             <Text style={styles.prodListTitle} numberOfLines={1}>{item.name}</Text>
             <Text style={styles.prodListCategory}>{item.category}</Text>
-            {item.price != null && Number(item.price) > 0 ? (
-              <Text style={styles.prodListPrice}>${Number(item.price).toFixed(2)}</Text>
-            ) : null}
+            <View style={styles.dealPriceWrap}>
+              {item.dealPrice != null && Number(item.dealPrice) > 0 ? (
+                <>
+                  <View style={styles.dealPriceRowInline}>
+                    <Text style={styles.prodListDealPrice}>${Number(item.dealPrice).toFixed(2)}</Text>
+                    {item.price != null && Number(item.price) > 0 ? (
+                      <Text style={styles.prodListOriginalPrice}>${Number(item.price).toFixed(2)}</Text>
+                    ) : null}
+                  </View>
+                </>
+              ) : item.price != null && Number(item.price) > 0 ? (
+                <Text style={styles.prodListPrice}>${Number(item.price).toFixed(2)}</Text>
+              ) : null}
+            </View>
             {/* Product stock status hidden
             <View style={styles.prodListMeta}>
               <View style={[styles.stockBadgeInline, { backgroundColor: stockInfo.bgColor }]}>
@@ -1956,10 +2007,12 @@ const StationProfile: React.FC = () => {
                 </View>
               </View>
               <Text style={styles.emptyStateText}>
-                {searchQuery ? 'No Products Found' : 'No Products Available'}
+                {showDealsOnly ? 'No Deal Products Found' : searchQuery ? 'No Products Found' : 'No Products Available'}
               </Text>
               <Text style={styles.emptyStateSubtext}>
-                {searchQuery
+                {showDealsOnly
+                  ? 'No active deals are available for this store right now. Try turning off Deals filter.'
+                  : searchQuery
                   ? 'Try searching with different keywords or browse other categories'
                   : 'This store doesn\'t have any products listed yet. Check back later!'}
               </Text>

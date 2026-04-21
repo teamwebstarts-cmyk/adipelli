@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -128,6 +128,7 @@ const RewardsScreen = () => {
   const [taskDetailOpen, setTaskDetailOpen] = useState(false);
   const [showAllTasks, setShowAllTasks] = useState(false);
   const [accessMessage, setAccessMessage] = useState<string | null>(null);
+  const hasLoadedRef = useRef(false);
 
   const loadWalletAndTasks = useCallback(async () => {
     const user = await session.getUser();
@@ -172,6 +173,7 @@ const RewardsScreen = () => {
       setWallet(null);
       setTasks([]);
     } finally {
+      hasLoadedRef.current = true;
       setLoading(false);
       setRefreshing(false);
     }
@@ -179,7 +181,7 @@ const RewardsScreen = () => {
 
   useFocusEffect(
     useCallback(() => {
-      setLoading(true);
+      if (!hasLoadedRef.current) setLoading(true);
       void refresh();
     }, [refresh])
   );
@@ -189,13 +191,7 @@ const RewardsScreen = () => {
     void refresh();
   }, [refresh]);
 
-  const cashbackForTier = wallet
-    ? activeTier === 'bronze'
-      ? wallet.bronze
-      : activeTier === 'silver'
-        ? wallet.silver
-        : wallet.gold
-    : 0;
+  const cashbackForTier = wallet ? (wallet.totalCashback ?? wallet.bronze + wallet.silver + wallet.gold) : 0;
 
   const canUseRewards = !accessMessage;
 

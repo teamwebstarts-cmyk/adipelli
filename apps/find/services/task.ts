@@ -6,6 +6,7 @@ export type RewardsWallet = {
   bronze: number;
   silver: number;
   gold: number;
+  totalCashback?: number;
   monthKey?: string;
   monthSpend?: number;
   unlockSilver?: boolean;

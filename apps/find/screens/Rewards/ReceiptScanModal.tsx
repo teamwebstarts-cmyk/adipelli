@@ -291,11 +291,11 @@ export function ReceiptScanFlow({ rewardsTier, onClose, onScanSuccess }: Receipt
                       </>
                     )
                   ) : cashbackCredited > 0 ? (
-                    <>Added to Gold (1.2% after 20 receipts or $400 that UTC day).</>
+                    <>Added to Gold (1.2% after 20 receipts or $800 that UTC day).</>
                   ) : (
                     <>
                       Gold pays after <Text style={styles.successEm}>20 receipts</Text> or{' '}
-                      <Text style={styles.successEm}>$400</Text> that UTC day (1.2%). Receipt in Digital receipts.
+                      <Text style={styles.successEm}>$800</Text> that UTC day (1.2%). Receipt in Digital receipts.
                     </>
                   )}
                 </Text>

@@ -286,13 +286,17 @@ const getRewardsWallet = async (req: Request) => {
   const Purchase = (req as any).models.purchase;
   const u = await User.findById(user._id).select("rewardsCashbackByTier").lean();
   const r = (u as any)?.rewardsCashbackByTier || {};
+  const bronze = Number(r.bronze) || 0;
+  const silver = Number(r.silver) || 0;
+  const gold = Number(r.gold) || 0;
   const monthKey = utcMonthKey(new Date());
   const monthSpend = await sumCustomerRewardsMonthSpend(Purchase, String(user._id), monthKey);
 
   return {
-    bronze: Number(r.bronze) || 0,
-    silver: Number(r.silver) || 0,
-    gold: Number(r.gold) || 0,
+    bronze,
+    silver,
+    gold,
+    totalCashback: Math.round((bronze + silver + gold) * 100) / 100,
     monthKey,
     monthSpend,
     unlockSilver: monthSpend >= UNLOCK_SILVER_MONTH_USD,

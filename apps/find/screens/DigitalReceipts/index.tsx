@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -41,10 +41,10 @@ import { styles } from './styles';
 const RECEIPT_DETAIL_SHEET_HEIGHT = Math.round(Dimensions.get('window').height * 0.72);
 
 const HERO_GRADIENT: [string, string, string] = ['#064E3B', '#166534', '#22C55E'];
-const DAILY_CASHBACK_STEPS: Array<{ tier: TaskLevel; minReceipts: number; minSpend: number; rateLabel: string }> = [
-  { tier: 'bronze', minReceipts: 10, minSpend: 200, rateLabel: '0.8%' },
-  { tier: 'silver', minReceipts: 15, minSpend: 300, rateLabel: '1%' },
-  { tier: 'gold', minReceipts: 20, minSpend: 400, rateLabel: '1.2%' },
+const TIER_UNLOCK_STEPS: Array<{ tier: TaskLevel; minSpend: number; rateLabel: string }> = [
+  { tier: 'bronze', minSpend: 200, rateLabel: '0.8%' },
+  { tier: 'silver', minSpend: 400, rateLabel: '1%' },
+  { tier: 'gold', minSpend: 800, rateLabel: '1.2%' },
 ];
 
 function formatCash(n: number): string {
@@ -88,6 +88,7 @@ const DigitalReceiptsScreen = () => {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [detail, setDetail] = useState<CustomerReceiptDetail | null>(null);
+  const hasLoadedRef = useRef(false);
 
   const load = useCallback(async () => {
     const user = await session.getUser();
@@ -131,6 +132,7 @@ const DigitalReceiptsScreen = () => {
       setReceipts([]);
       setWallet(null);
     } finally {
+      hasLoadedRef.current = true;
       setLoading(false);
       setRefreshing(false);
     }
@@ -138,7 +140,7 @@ const DigitalReceiptsScreen = () => {
 
   useFocusEffect(
     useCallback(() => {
-      setLoading(true);
+      if (!hasLoadedRef.current) setLoading(true);
       void refresh();
     }, [refresh])
   );
@@ -161,29 +163,16 @@ const DigitalReceiptsScreen = () => {
   const canScan = !accessMessage;
 
   const scanTier = useMemo(() => highestUnlockedScanTier(wallet), [wallet]);
-  const todayUtcKey = useMemo(() => new Date().toISOString().slice(0, 10), []);
-  const todayReceipts = useMemo(
-    () => receipts.filter((r) => String(r.createdAt || '').slice(0, 10) === todayUtcKey),
-    [receipts, todayUtcKey]
-  );
-  const todayReceiptCount = todayReceipts.length;
-  const todaySpend = useMemo(
-    () => Math.round(todayReceipts.reduce((sum, r) => sum + (Number(r.grandTotal) || 0), 0) * 100) / 100,
-    [todayReceipts]
-  );
+  const monthSpend = useMemo(() => Math.round((wallet?.monthSpend || 0) * 100) / 100, [wallet?.monthSpend]);
   const progressStep = useMemo(() => {
-    const bronzeDone = todayReceiptCount >= 10 || todaySpend >= 200;
-    const silverDone = todayReceiptCount >= 15 || todaySpend >= 300;
-    if (!bronzeDone) return DAILY_CASHBACK_STEPS[0];
-    if (!silverDone) return DAILY_CASHBACK_STEPS[1];
-    return DAILY_CASHBACK_STEPS[2];
-  }, [todayReceiptCount, todaySpend]);
-  const receiptsProgressPct = Math.min(100, Math.round((todayReceiptCount / progressStep.minReceipts) * 100));
-  const spendProgressPct = Math.min(100, Math.round((todaySpend / progressStep.minSpend) * 100));
-  const progressDone = todayReceiptCount >= progressStep.minReceipts || todaySpend >= progressStep.minSpend;
+    if (monthSpend < TIER_UNLOCK_STEPS[1].minSpend) return TIER_UNLOCK_STEPS[1];
+    return TIER_UNLOCK_STEPS[2];
+  }, [monthSpend]);
+  const spendProgressPct = Math.min(100, Math.round((monthSpend / progressStep.minSpend) * 100));
+  const progressDone = monthSpend >= progressStep.minSpend;
   const progressTitle = progressDone && progressStep.tier === 'gold'
-    ? 'Gold goal done today'
-    : `${progressStep.tier.charAt(0).toUpperCase() + progressStep.tier.slice(1)} today`;
+    ? 'Gold unlocked this month'
+    : `${progressStep.tier.charAt(0).toUpperCase() + progressStep.tier.slice(1)} unlock progress`;
 
   const openReceipt = useCallback(async (id: string) => {
     setDetail(null);
@@ -266,23 +255,13 @@ const DigitalReceiptsScreen = () => {
               </Text>
             </View>
             <Text style={styles.progressHint}>
-              Today (UTC): meet receipts or spend to unlock daily cash back for this tier.
+              This month: keep scanning receipts to unlock the next cashback tier.
             </Text>
 
-            <View style={styles.progressMetricRow}>
-              <Text style={styles.progressMetricLabel}>Receipts</Text>
-              <Text style={styles.progressMetricValue}>
-                {Math.min(todayReceiptCount, progressStep.minReceipts)}/{progressStep.minReceipts}
-              </Text>
-            </View>
-            <View style={styles.progressTrack}>
-              <View style={[styles.progressFill, { width: `${receiptsProgressPct}%` }]} />
-            </View>
-
             <View style={[styles.progressMetricRow, { marginTop: 12 }]}>
-              <Text style={styles.progressMetricLabel}>Spending</Text>
+              <Text style={styles.progressMetricLabel}>Monthly spending</Text>
               <Text style={styles.progressMetricValue}>
-                {formatCash(Math.min(todaySpend, progressStep.minSpend))}/{formatCash(progressStep.minSpend)}
+                {formatCash(Math.min(monthSpend, progressStep.minSpend))}/{formatCash(progressStep.minSpend)}
               </Text>
             </View>
             <View style={styles.progressTrack}>

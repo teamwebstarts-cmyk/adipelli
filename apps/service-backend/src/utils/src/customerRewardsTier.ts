@@ -32,32 +32,9 @@ export async function sumCustomerRewardsMonthSpend(Purchase: any, userId: string
 }
 
 export async function applyMonthlyTierBalanceTransfers(req: Request, userId: string) {
-  const Purchase = (req as any).models.purchase;
-  const User = (req as any).models.user;
-  const monthKey = utcMonthKey(new Date());
-  const spend = await sumCustomerRewardsMonthSpend(Purchase, userId, monthKey);
-  const u = await User.findById(userId).select("rewardsCashbackByTier").lean();
-  const b = Number((u as any)?.rewardsCashbackByTier?.bronze) || 0;
-  const s = Number((u as any)?.rewardsCashbackByTier?.silver) || 0;
-
-  if (spend >= UNLOCK_GOLD_MONTH_USD && (b > 0 || s > 0)) {
-    const mv = b + s;
-    await User.updateOne(
-      { _id: userId },
-      {
-        $set: { "rewardsCashbackByTier.bronze": 0, "rewardsCashbackByTier.silver": 0 },
-        $inc: { "rewardsCashbackByTier.gold": mv },
-      }
-    );
-    return;
-  }
-  if (spend >= UNLOCK_SILVER_MONTH_USD && spend < UNLOCK_GOLD_MONTH_USD && b > 0) {
-    await User.updateOne(
-      { _id: userId },
-      {
-        $set: { "rewardsCashbackByTier.bronze": 0 },
-        $inc: { "rewardsCashbackByTier.silver": b },
-      }
-    );
-  }
+  void req;
+  void userId;
+  // Keep tier balances immutable once earned.
+  // Unlocks still depend on monthly spend, but historical tier buckets should not be zeroed/moved.
+  return;
 }

@@ -416,7 +416,7 @@ const SILVER_DAILY_MIN_SPEND = 300;
 
 const GOLD_CASHBACK_RATE = 0.012;
 const GOLD_DAILY_MIN_RECEIPTS = 20;
-const GOLD_DAILY_MIN_SPEND = 400;
+const GOLD_DAILY_MIN_SPEND = 800;
 
 function utcDayKey(d: Date): string {
   return d.toISOString().slice(0, 10);

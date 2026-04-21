@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState, type ComponentType } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -10,9 +10,11 @@ import {
   Modal,
   Pressable,
   Platform,
+  Dimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   Sparkles,
   Info,
@@ -23,26 +25,25 @@ import {
   Gift,
   Medal,
   Clock,
-  X,
-  Layers,
-  CalendarDays,
-  Percent,
-  ListChecks,
   CheckCircle2,
   ChevronUp,
   Store,
+  X,
+  ListChecks,
 } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { UserRole } from '@adipeli/shared-types/src/user';
 import type { TaskLevel } from '@adipeli/shared-types/src/task';
 import { TASK_LEVELS, normalizeTaskReward } from '@adipeli/shared-types/src/task';
 import Svg, { Circle } from 'react-native-svg';
 import QRCode from 'react-native-qrcode-svg';
 import { styles } from './styles';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Header } from '../../components/Header';
-import { ReceiptScanModal } from './ReceiptScanModal';
 import { session, taskCustomerService, type RewardsWallet } from '../../services';
 import type { TaskWithProgress } from '../../services/task';
+
+/** Explicit height so ScrollView + flex children get a real layout (maxHeight-only sheets often collapse). */
+const TASK_DETAIL_SHEET_HEIGHT = Math.round(Dimensions.get('window').height * 0.72);
 
 const tierLabels: Record<TaskLevel, string> = {
   bronze: 'Bronze',
@@ -58,76 +59,6 @@ const tierAccent: Record<TaskLevel, { activeBg: string; activeBorder: string; ch
 };
 
 const walletGradientColors: [string, string, string] = ['#064E3B', '#166534', '#22C55E'];
-
-type GuidelineBlock = { title: string; lines: string[] };
-
-const REWARDS_GUIDELINES: { sectionTitle: string; icon: ComponentType<{ size?: number; color?: string; strokeWidth?: number }>; blocks: GuidelineBlock[] }[] = [
-  {
-    sectionTitle: 'Tier tabs',
-    icon: Layers,
-    blocks: [
-      {
-        title: 'What you see',
-        lines: [
-          'Bronze, Silver, and Gold each have their own cash back balance.',
-          'Tap a tier to view that balance. Receipt scans use the tier you have selected when you open the camera.',
-        ],
-      },
-    ],
-  },
-  {
-    sectionTitle: 'Unlocking Silver & Gold',
-    icon: Medal,
-    blocks: [
-      {
-        title: 'Silver',
-        lines: ['Spend $400 on rewards receipt scans in the current calendar month (UTC).', 'When Silver unlocks, your Bronze balance rolls into Silver.'],
-      },
-      {
-        title: 'Gold',
-        lines: ['Spend $800 on rewards receipt scans in the current calendar month (UTC).', 'When Gold unlocks, lower-tier balances roll up into Gold.'],
-      },
-    ],
-  },
-  {
-    sectionTitle: 'Daily cash back (per tier)',
-    icon: Percent,
-    blocks: [
-      {
-        title: 'How it works',
-        lines: [
-          'Cash back applies at most once per UTC day for each tier, after you pass that tier’s “daily bar” for the day.',
-          'The daily bar = minimum receipts or minimum spend that day (see below).',
-        ],
-      },
-      {
-        title: 'Bronze — 0.8%',
-        lines: ['After 10 receipts or $200 in total spend that UTC day.'],
-      },
-      {
-        title: 'Silver — 1%',
-        lines: ['After 15 receipts or $300 in total spend that UTC day.'],
-      },
-      {
-        title: 'Gold — 1.2%',
-        lines: ['After 20 receipts or $400 in total spend that UTC day.'],
-      },
-    ],
-  },
-  {
-    sectionTitle: 'Offers & tasks',
-    icon: ListChecks,
-    blocks: [
-      {
-        title: 'Same tasks, different tab',
-        lines: [
-          'Task list is the same on every tier tab.',
-          'Only your displayed balance and which tier your receipt scan counts toward change when you switch tabs.',
-        ],
-      },
-    ],
-  },
-];
 
 function formatCash(n: number): string {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n);
@@ -153,50 +84,45 @@ function taskProgressText(task: TaskWithProgress): string {
   return `${current}/${task.progress.progressTarget}`;
 }
 
+/** Progress ring geometry — keep in sync with `taskCompactProgressRing` / SVG in task rows */
+const TASK_ROW_RING = { size: 56, cx: 28, cy: 28, r: 22, stroke: 3.5 } as const;
+const TASK_ROW_RING_LEN = 2 * Math.PI * TASK_ROW_RING.r;
+
+/** Highest tier the member has unlocked (balances roll up when a higher tier unlocks). */
+function getHighestUnlockedTier(wallet: RewardsWallet | null): TaskLevel {
+  if (!wallet) return 'bronze';
+  if (wallet.unlockGold) return 'gold';
+  if (wallet.unlockSilver) return 'silver';
+  return 'bronze';
+}
+
+/** Lower tiers are finished once a higher tier is unlocked — tabs are non-interactive. */
+function isTierSuperseded(t: TaskLevel, wallet: RewardsWallet | null): boolean {
+  if (!wallet) return false;
+  if (t === 'bronze') return !!(wallet.unlockSilver || wallet.unlockGold);
+  if (t === 'silver') return !!wallet.unlockGold;
+  return false;
+}
+
 function isCoffeeTask(task: TaskWithProgress): boolean {
   const hay = `${task.heading || ''} ${task.subHeading || ''} ${task.description || ''}`.toLowerCase();
   return hay.includes('coffee') || hay.includes('streak');
 }
 
-const LOCKED_TIER_COPY = {
-  silver: {
-    title: 'Silver locked',
-    subtitle: 'Unlock with monthly receipt spend',
-    introKicker: 'How to unlock',
-    introGradient: ['#F1F5F9', '#E2E8F0'] as const,
-    introIconGradient: ['#475569', '#64748B'] as const,
-    introBody:
-      'Spend $400 on rewards receipt scans in the current calendar month (UTC) to unlock Silver and access the Silver cash back balance.',
-    bullets: [
-      'When Silver unlocks, your Bronze cash back balance rolls into Silver.',
-      'Keep scanning while you qualify; then use the Silver tab for that balance.',
-    ],
-  },
-  gold: {
-    title: 'Gold locked',
-    subtitle: 'Top tier — unlock with spend',
-    introKicker: 'How to unlock',
-    introGradient: ['#FFFBEB', '#FEF3C7'] as const,
-    introIconGradient: ['#A16207', '#CA8A04'] as const,
-    introBody:
-      'Spend $800 on rewards receipt scans in the current calendar month (UTC) to unlock Gold and access the Gold cash back balance.',
-    bullets: [
-      'When Gold unlocks, lower-tier balances roll up into Gold.',
-      'Keep scanning — rewards receipt spend this month (UTC) counts toward the $800 unlock.',
-    ],
-  },
-} as const;
+type RewardsScreenNavigation = NativeStackNavigationProp<{
+  'rewards-how-it-works': undefined;
+  'rewards-locked-tier': { tier: TaskLevel };
+  'rewards-receipt-scan': { rewardsTier: TaskLevel };
+  'digital-receipts': undefined;
+}>;
 
 const RewardsScreen = () => {
-  const navigation = useNavigation();
-  const [tier, setTier] = useState<TaskLevel>('bronze');
+  const insets = useSafeAreaInsets();
+  const navigation = useNavigation<RewardsScreenNavigation>();
   const [wallet, setWallet] = useState<RewardsWallet | null>(null);
   const [tasks, setTasks] = useState<TaskWithProgress[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [scanOpen, setScanOpen] = useState(false);
-  const [infoModalOpen, setInfoModalOpen] = useState(false);
-  const [lockedTierModal, setLockedTierModal] = useState<null | 'silver' | 'gold'>(null);
   const [selectedTask, setSelectedTask] = useState<TaskWithProgress | null>(null);
   const [taskDetailOpen, setTaskDetailOpen] = useState(false);
   const [showAllTasks, setShowAllTasks] = useState(false);
@@ -205,13 +131,13 @@ const RewardsScreen = () => {
   const loadWalletAndTasks = useCallback(async () => {
     const user = await session.getUser();
     if (!user?._id) {
-      setAccessMessage('Sign in to see your rewards, tasks, and cashback.');
+      setAccessMessage('Sign in to see rewards and cash back.');
       setWallet(null);
       setTasks([]);
       return;
     }
     if (user.role !== UserRole.CUSTOMER) {
-      setAccessMessage('Rewards & Offers is available for customer accounts.');
+      setAccessMessage('Rewards are for customer accounts only.');
       setWallet(null);
       setTasks([]);
       return;
@@ -225,16 +151,8 @@ const RewardsScreen = () => {
     setTasks(list);
   }, []);
 
-  useEffect(() => {
-    if (!wallet) return;
-    const us = wallet.unlockSilver ?? false;
-    const ug = wallet.unlockGold ?? false;
-    setTier((prev) => {
-      if (prev === 'gold' && !ug) return us ? 'silver' : 'bronze';
-      if (prev === 'silver' && !us) return 'bronze';
-      return prev;
-    });
-  }, [wallet]);
+  /** Always show the member's current tier (highest unlocked); receipt scans use this tier. */
+  const activeTier = useMemo(() => getHighestUnlockedTier(wallet), [wallet]);
 
   const refresh = useCallback(async () => {
     const user = await session.getUser();
@@ -271,18 +189,19 @@ const RewardsScreen = () => {
   }, [refresh]);
 
   const cashbackForTier = wallet
-    ? tier === 'bronze'
+    ? activeTier === 'bronze'
       ? wallet.bronze
-      : tier === 'silver'
+      : activeTier === 'silver'
         ? wallet.silver
         : wallet.gold
     : 0;
 
   const canUseRewards = !accessMessage;
 
-  const openRewardsInfo = useCallback(() => setInfoModalOpen(true), []);
-  const closeRewardsInfo = useCallback(() => setInfoModalOpen(false), []);
-  const closeLockedTierModal = useCallback(() => setLockedTierModal(null), []);
+  const openRewardsInfo = useCallback(() => {
+    navigation.navigate('rewards-how-it-works');
+  }, [navigation]);
+
   const openTaskDetail = useCallback((task: TaskWithProgress) => {
     setSelectedTask(task);
     setTaskDetailOpen(true);
@@ -293,24 +212,24 @@ const RewardsScreen = () => {
   const selectedTaskPercent = selectedTask ? (selectedTaskDone ? 100 : taskProgressPercent(selectedTask)) : 0;
 
   const onTierPress = (t: TaskLevel) => {
+    if (isTierSuperseded(t, wallet)) return;
     const us = wallet?.unlockSilver ?? false;
     const ug = wallet?.unlockGold ?? false;
     if (t === 'silver' && !us) {
-      setLockedTierModal('silver');
+      navigation.navigate('rewards-locked-tier', { tier: 'silver' });
       return;
     }
     if (t === 'gold' && !ug) {
-      setLockedTierModal('gold');
+      navigation.navigate('rewards-locked-tier', { tier: 'gold' });
       return;
     }
-    setTier(t);
   };
 
   return (
     <View style={styles.container}>
       <Header
         title="Rewards & Offers"
-        subtitle="Cash back, tiers & member tasks"
+        subtitle="Cash back & tasks"
         icon={Sparkles}
         rightElement={
           <TouchableOpacity
@@ -348,9 +267,9 @@ const RewardsScreen = () => {
                 <Sparkles size={18} color="rgba(255,255,255,0.95)" strokeWidth={2.2} />
                 <Text style={styles.heroCardKicker}>Your balance</Text>
               </View>
-              <View style={[styles.tierChip, { backgroundColor: tierAccent[tier].chipBg }]}>
-                <Medal size={12} color={tierAccent[tier].chipText} strokeWidth={2.4} />
-                <Text style={[styles.tierChipText, { color: tierAccent[tier].chipText }]}>{tierLabels[tier]}</Text>
+              <View style={[styles.tierChip, { backgroundColor: tierAccent[activeTier].chipBg }]}>
+                <Medal size={12} color={tierAccent[activeTier].chipText} strokeWidth={2.4} />
+                <Text style={[styles.tierChipText, { color: tierAccent[activeTier].chipText }]}>{tierLabels[activeTier]}</Text>
               </View>
             </View>
             {loading && !wallet ? (
@@ -358,10 +277,12 @@ const RewardsScreen = () => {
             ) : (
               <Text style={styles.heroAmount}>{formatCash(cashbackForTier)}</Text>
             )}
-            <Text style={styles.heroHint}>Scan qualifying receipts to grow your cash back.</Text>
+            <Text style={styles.heroHint}>Scan receipts to earn cash back.</Text>
             <TouchableOpacity
               style={[styles.heroScanBtn, !canUseRewards && styles.heroScanBtnDisabled]}
-              onPress={() => canUseRewards && setScanOpen(true)}
+              onPress={() =>
+                canUseRewards && navigation.navigate('rewards-receipt-scan', { rewardsTier: activeTier })
+              }
               activeOpacity={0.9}
               disabled={!canUseRewards}
             >
@@ -376,28 +297,37 @@ const RewardsScreen = () => {
             {TASK_LEVELS.map((t) => {
               const locked =
                 (t === 'silver' && !(wallet?.unlockSilver ?? false)) || (t === 'gold' && !(wallet?.unlockGold ?? false));
-              const active = tier === t && !locked;
+              const superseded = isTierSuperseded(t, wallet);
+              const active = activeTier === t && !locked && !superseded;
               const accent = tierAccent[t];
               return (
                 <TouchableOpacity
                   key={t}
                   style={[
                     styles.tab,
-                    !active && styles.tabIdleOutline,
+                    !active && !superseded && styles.tabIdleOutline,
                     active && { backgroundColor: accent.activeBg, borderColor: accent.activeBorder },
-                    locked && styles.tabLocked,
+                    locked && !superseded && styles.tabLocked,
+                    superseded && styles.tabSuperseded,
                   ]}
                   onPress={() => onTierPress(t)}
-                  activeOpacity={0.85}
+                  activeOpacity={superseded ? 1 : 0.85}
+                  disabled={superseded}
+                  accessibilityState={{ disabled: superseded, selected: active }}
                 >
                   <View style={styles.tabInner}>
-                    {locked ? <Lock size={14} color={active ? '#E5E7EB' : '#9CA3AF'} strokeWidth={2.4} /> : null}
+                    {superseded ? (
+                      <CheckCircle2 size={14} color="#94A3B8" strokeWidth={2.4} />
+                    ) : locked ? (
+                      <Lock size={14} color={active ? '#E5E7EB' : '#9CA3AF'} strokeWidth={2.4} />
+                    ) : null}
                     <Text
                       style={[
                         styles.tabText,
                         active && styles.tabTextOnAccent,
-                        !active && !locked && styles.tabTextIdle,
-                        locked && !active && styles.tabTextMuted,
+                        !active && !locked && !superseded && styles.tabTextIdle,
+                        locked && !active && !superseded && styles.tabTextMuted,
+                        superseded && styles.tabTextSuperseded,
                       ]}
                     >
                       {tierLabels[t]}
@@ -411,7 +341,7 @@ const RewardsScreen = () => {
 
         <TouchableOpacity
           style={styles.navToDigitalBtn}
-          onPress={() => navigation.navigate('digital-receipts' as never)}
+          onPress={() => navigation.navigate('digital-receipts')}
           activeOpacity={0.9}
         >
           <View style={styles.navToDigitalLeft}>
@@ -420,27 +350,38 @@ const RewardsScreen = () => {
             </View>
             <View style={styles.navToDigitalTextCol}>
               <Text style={styles.navToDigitalLabel}>Digital receipts</Text>
-              <Text style={styles.navToDigitalSub}>View past scans & history</Text>
+              <Text style={styles.navToDigitalSub}>Past scans</Text>
             </View>
           </View>
           <ChevronRight size={20} color="#94A3B8" strokeWidth={2.2} />
         </TouchableOpacity>
 
         <View style={styles.tasksSectionCard}>
-          <View style={styles.tasksSectionHeaderRow}>
-            <View style={styles.tasksSectionIconCircle}>
-              <Gift size={22} color="#166534" strokeWidth={2.2} />
+          <LinearGradient
+            colors={['#ECFDF5', '#D1FAE5', '#F0FDF4']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.tasksSectionHeaderGradient}
+          >
+            <View style={styles.tasksSectionHeaderRow}>
+              <View style={styles.tasksSectionIconCircle}>
+                <Gift size={24} color="#166534" strokeWidth={2.1} />
+              </View>
+              <View style={styles.tasksSectionHeaderText}>
+                <Text style={styles.tasksSectionKicker}>Perks</Text>
+                <Text style={styles.tasksSectionTitle}>Offers & tasks</Text>
+                <Text style={styles.tasksSectionSubtitle}>Finish tasks for extra rewards</Text>
+              </View>
             </View>
-            <View style={styles.tasksSectionHeaderText}>
-              <Text style={styles.tasksSectionTitle}>Offers & tasks</Text>
-              <Text style={styles.tasksSectionSubtitle}>Complete tasks to unlock extra rewards</Text>
-            </View>
-            {tasks.length > 4 ? (
-              <TouchableOpacity style={styles.tasksSectionViewAllBtn} onPress={() => setShowAllTasks(true)} activeOpacity={0.85}>
-                <Text style={styles.tasksSectionViewAllText}>View all</Text>
-              </TouchableOpacity>
+            {!loading && tasks.length > 0 ? (
+              <View style={styles.tasksSectionCountPill}>
+                <Text style={styles.tasksSectionCountText}>
+                  {tasks.filter((t) => !isCustomerTaskFullyDone(t)).length} open
+                  {tasks.length > 1 ? ` · ${tasks.length} total` : ''}
+                </Text>
+              </View>
             ) : null}
-          </View>
+          </LinearGradient>
 
           <View style={styles.tasksSectionBody}>
             {loading ? (
@@ -452,35 +393,57 @@ const RewardsScreen = () => {
                 <View style={styles.emptyTasksIconWrap}>
                   <Gift size={28} color="#166534" strokeWidth={1.8} />
                 </View>
-                <Text style={styles.emptyTasksTitle}>You are all caught up</Text>
-                <Text style={styles.emptyTasksText}>New offers and tasks will appear here when stores add them.</Text>
+                <Text style={styles.emptyTasksTitle}>You are all set</Text>
+                <Text style={styles.emptyTasksText}>New offers will show up when stores add them.</Text>
               </View>
             ) : (
               <View style={styles.taskListInner}>
-                {(showAllTasks ? tasks : tasks.slice(0, 4)).map((task) => {
+                {(showAllTasks ? tasks : tasks.slice(0, 4)).map((task, taskIdx, taskArr) => {
                   const taskDone = isCustomerTaskFullyDone(task);
                   const percent = taskDone ? 100 : taskProgressPercent(task);
+                  const isLastRow = taskIdx === taskArr.length - 1;
                   return (
                     <TouchableOpacity
                       key={String(task._id)}
-                      style={[styles.taskCompactCard, taskDone && styles.taskCompactCardDone]}
+                      style={[
+                        styles.taskCompactCard,
+                        taskDone && styles.taskCompactCardDone,
+                        isLastRow && styles.taskCompactCardLast,
+                      ]}
                       onPress={() => openTaskDetail(task)}
-                      activeOpacity={0.9}
+                      activeOpacity={0.88}
                     >
                       <View style={styles.taskCompactIconWrap}>
                         {task.image ? (
                           <Image source={{ uri: task.image }} style={styles.taskCompactIconImage} resizeMode="cover" />
                         ) : (
-                          <Gift size={20} color="#166534" strokeWidth={2.2} />
+                          <Gift size={22} color="#166534" strokeWidth={2.1} />
                         )}
                       </View>
                       <View style={styles.taskCompactContent}>
                         <Text style={[styles.taskCompactHeading, taskDone && styles.taskCompactHeadingDone]} numberOfLines={2}>
                           {task.heading}
                         </Text>
-                        <View style={[styles.taskCompactRewardPill, taskDone && styles.taskCompactRewardPillDone]}>
-                          <Sparkles size={13} color="#15803D" strokeWidth={2.2} />
-                          <Text style={styles.taskCompactRewardText}>{normalizeTaskReward(task.reward)}</Text>
+                        <View style={styles.taskCompactStatusRow}>
+                          <View style={[styles.taskCompactRewardPill, taskDone && styles.taskCompactRewardPillDone]}>
+                            <Sparkles size={14} color={taskDone ? '#94A3B8' : '#D97706'} strokeWidth={2.2} />
+                            <Text
+                              style={[styles.taskCompactRewardText, taskDone && styles.taskCompactRewardTextDone]}
+                              numberOfLines={1}
+                            >
+                              {normalizeTaskReward(task.reward)}
+                            </Text>
+                          </View>
+                          <View style={[styles.taskCompactStatusPill, taskDone && styles.taskCompactStatusPillDone]}>
+                            {taskDone ? (
+                              <CheckCircle2 size={12} color="#166534" strokeWidth={2.4} />
+                            ) : (
+                              <Clock size={12} color="#047857" strokeWidth={2.3} />
+                            )}
+                            <Text style={[styles.taskCompactStatusText, taskDone && styles.taskCompactStatusTextDone]}>
+                              {taskDone ? 'Done' : 'Active'}
+                            </Text>
+                          </View>
                         </View>
                         <Text style={styles.taskCompactSub} numberOfLines={2}>
                           {task.subHeading || task.description}
@@ -488,30 +451,49 @@ const RewardsScreen = () => {
                       </View>
                       <View style={styles.taskCompactProgressWrap}>
                         <View style={styles.taskCompactProgressRing}>
-                          <Svg width={52} height={52} viewBox="0 0 52 52" style={styles.taskCompactProgressSvg}>
-                            <Circle cx="26" cy="26" r="20" stroke="#E2E8F0" strokeWidth="4" fill="none" />
+                          <Svg
+                            width={TASK_ROW_RING.size}
+                            height={TASK_ROW_RING.size}
+                            viewBox={`0 0 ${TASK_ROW_RING.size} ${TASK_ROW_RING.size}`}
+                            style={styles.taskCompactProgressSvg}
+                          >
                             <Circle
-                              cx="26"
-                              cy="26"
-                              r="20"
-                              stroke="#166534"
-                              strokeWidth="4"
+                              cx={TASK_ROW_RING.cx}
+                              cy={TASK_ROW_RING.cy}
+                              r={TASK_ROW_RING.r}
+                              stroke="#E8EEF4"
+                              strokeWidth={TASK_ROW_RING.stroke}
+                              fill="none"
+                            />
+                            <Circle
+                              cx={TASK_ROW_RING.cx}
+                              cy={TASK_ROW_RING.cy}
+                              r={TASK_ROW_RING.r}
+                              stroke={taskDone ? '#22C55E' : '#15803D'}
+                              strokeWidth={TASK_ROW_RING.stroke}
                               fill="none"
                               strokeLinecap="round"
-                              strokeDasharray={2 * Math.PI * 20}
-                              strokeDashoffset={2 * Math.PI * 20 * (1 - percent / 100)}
-                              transform="rotate(-90 26 26)"
+                              strokeDasharray={TASK_ROW_RING_LEN}
+                              strokeDashoffset={TASK_ROW_RING_LEN * (1 - percent / 100)}
+                              transform={`rotate(-90 ${TASK_ROW_RING.cx} ${TASK_ROW_RING.cy})`}
                             />
                           </Svg>
-                          <Text style={styles.taskCompactProgressValue}>
+                          <Text
+                            style={styles.taskCompactProgressValue}
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                            minimumFontScale={0.7}
+                            {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+                          >
                             {task.progress && task.progress.progressTarget > 0
                               ? taskProgressText(task)
                               : taskDone
                                 ? 'Done'
-                                : '--'}
+                                : '—'}
                           </Text>
                         </View>
                       </View>
+                      <ChevronRight size={18} color="#94A3B8" strokeWidth={2.2} style={styles.taskCompactChevron} />
                     </TouchableOpacity>
                   );
                 })}
@@ -532,15 +514,6 @@ const RewardsScreen = () => {
         </View>
       </ScrollView>
 
-      <ReceiptScanModal
-        visible={scanOpen}
-        rewardsTier={tier}
-        onClose={() => setScanOpen(false)}
-        onCompleted={() => {
-          void refresh();
-        }}
-      />
-
       <Modal
         visible={taskDetailOpen && !!selectedTask}
         transparent
@@ -548,63 +521,158 @@ const RewardsScreen = () => {
         onRequestClose={closeTaskDetail}
       >
         <Pressable style={styles.taskDetailBackdrop} onPress={closeTaskDetail}>
-          <Pressable style={styles.taskDetailSheet} onPress={() => {}}>
+          <View
+            style={[
+              styles.taskDetailSheet,
+              { paddingBottom: Math.max(insets.bottom, 14), height: TASK_DETAIL_SHEET_HEIGHT },
+            ]}
+          >
+            <View style={styles.taskDetailHandleWrap}>
+              <View style={styles.taskDetailHandle} />
+            </View>
+            <View style={styles.taskDetailHeadBar}>
+              <View style={styles.taskDetailHeadIconCircle}>
+                <Gift size={22} color="#166534" strokeWidth={2.1} />
+              </View>
+              <View style={styles.taskDetailHeadTextBlock}>
+                <Text style={styles.taskDetailHeadKicker}>Task</Text>
+                <Text style={styles.taskDetailHeadTitle} numberOfLines={1}>
+                  Offer
+                </Text>
+              </View>
+              <Pressable
+                onPress={closeTaskDetail}
+                style={styles.taskDetailCloseBtn}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel="Close"
+              >
+                <X size={20} color="#475569" strokeWidth={2.2} />
+              </Pressable>
+            </View>
             {selectedTask ? (
-              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.taskDetailScrollContent}>
-                <View style={styles.taskDetailHandle} />
-                {isCoffeeTask(selectedTask) ? (
-                  <View style={styles.taskDetailHeroImageCard}>
-                    {selectedTask.image ? (
-                      <Image source={{ uri: selectedTask.image }} style={styles.taskDetailHeroImage} resizeMode="cover" />
-                    ) : (
-                      <View style={styles.taskDetailCoffeeFallback}>
-                        <Gift size={34} color="#166534" strokeWidth={2.2} />
-                        <Text style={styles.taskDetailCoffeeFallbackText}>Coffee task</Text>
-                      </View>
-                    )}
-                  </View>
-                ) : (
-                  <View style={styles.taskDetailBarcodeRow}>
-                    <View style={styles.taskDetailOfferImageCard}>
-                      {selectedTask.image ? (
-                        <Image source={{ uri: selectedTask.image }} style={styles.taskDetailOfferImage} resizeMode="cover" />
-                      ) : (
-                        <View style={styles.taskDetailOfferImageFallback}>
-                          <Gift size={20} color="#166534" strokeWidth={2.2} />
-                        </View>
-                      )}
-                    </View>
-                    <View style={styles.taskDetailQrCard}>
-                      <QRCode
-                        value={`TASK-${String(selectedTask._id).slice(-10).toUpperCase()}`}
-                        size={52}
-                        color="#111827"
-                        backgroundColor="#FFFFFF"
-                      />
-                    </View>
-                  </View>
-                )}
-                <Text style={styles.taskDetailTitle}>{selectedTask.heading}</Text>
-                {!!selectedTask.subHeading && <Text style={styles.taskDetailSubtitle}>{selectedTask.subHeading}</Text>}
-                <Text style={styles.taskDetailHowTitle}>How it works:</Text>
-                <Text style={styles.taskDetailHowLine}>1. Scan your receipts.</Text>
-                <Text style={styles.taskDetailHowLine}>2. Reach the target to unlock reward.</Text>
-                <Text style={styles.taskDetailHowLine}>3. Reward is applied automatically when completed.</Text>
-
-                <View style={styles.taskDetailMetaRow}>
-                  <Clock size={14} color="#6B7280" strokeWidth={2.2} />
-                  <Text style={styles.taskDetailMetaText}>
-                    Expires {new Date(selectedTask.expiresAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}
+              <ScrollView
+                style={styles.taskDetailScroll}
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={styles.taskDetailScrollContent}
+                keyboardShouldPersistTaps="handled"
+                nestedScrollEnabled
+                bounces
+              >
+                <View
+                  style={[
+                    styles.taskDetailStatusPill,
+                    selectedTaskDone ? styles.taskDetailStatusPillDone : styles.taskDetailStatusPillActive,
+                  ]}
+                >
+                  {selectedTaskDone ? (
+                    <CheckCircle2 size={15} color="#166534" strokeWidth={2.4} />
+                  ) : (
+                    <Clock size={15} color="#047857" strokeWidth={2.3} />
+                  )}
+                  <Text
+                    style={[
+                      styles.taskDetailStatusPillText,
+                      selectedTaskDone && styles.taskDetailStatusPillTextDone,
+                    ]}
+                  >
+                    {selectedTaskDone ? 'Done' : 'Active'}
                   </Text>
                 </View>
 
+                <View style={styles.taskDetailHeroWrap}>
+                  {isCoffeeTask(selectedTask) ? (
+                    <View style={styles.taskDetailHeroImageCard}>
+                      {selectedTask.image ? (
+                        <Image source={{ uri: selectedTask.image }} style={styles.taskDetailHeroImage} resizeMode="cover" />
+                      ) : (
+                        <View style={styles.taskDetailCoffeeFallback}>
+                          <Gift size={34} color="#166534" strokeWidth={2.2} />
+                          <Text style={styles.taskDetailCoffeeFallbackText}>Coffee offer</Text>
+                        </View>
+                      )}
+                    </View>
+                  ) : (
+                    <View style={styles.taskDetailBarcodeRow}>
+                      <View style={styles.taskDetailOfferImageCard}>
+                        {selectedTask.image ? (
+                          <Image source={{ uri: selectedTask.image }} style={styles.taskDetailOfferImage} resizeMode="cover" />
+                        ) : (
+                          <View style={styles.taskDetailOfferImageFallback}>
+                            <Gift size={20} color="#166534" strokeWidth={2.2} />
+                          </View>
+                        )}
+                      </View>
+                      <View style={styles.taskDetailQrCard}>
+                        <QRCode
+                          value={`TASK-${String(selectedTask._id).slice(-10).toUpperCase()}`}
+                          size={52}
+                          color="#111827"
+                          backgroundColor="#FFFFFF"
+                        />
+                      </View>
+                    </View>
+                  )}
+                </View>
+
+                <Text style={styles.taskDetailTitle}>{selectedTask.heading}</Text>
+                {!!selectedTask.subHeading ? (
+                  <Text style={styles.taskDetailSubtitle}>{selectedTask.subHeading}</Text>
+                ) : null}
+
+                <LinearGradient
+                  colors={['#FFFBEB', '#FEF9C3']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.taskDetailRewardBanner}
+                >
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={styles.taskDetailRewardBannerLabel}>Reward</Text>
+                    <Text style={styles.taskDetailRewardBannerValue} numberOfLines={3}>
+                      {normalizeTaskReward(selectedTask.reward)}
+                    </Text>
+                  </View>
+                  <View style={styles.taskDetailRewardSparkle}>
+                    <Sparkles size={24} color="#CA8A04" strokeWidth={2} />
+                  </View>
+                </LinearGradient>
+
+                <View style={styles.taskDetailStepsCard}>
+                  <View style={styles.taskDetailStepsHead}>
+                    <ListChecks size={18} color="#166534" strokeWidth={2.2} />
+                    <Text style={styles.taskDetailHowTitle}>How it works</Text>
+                  </View>
+                  {[
+                    'Scan receipts from eligible stores.',
+                    'Reach the task goal to get the reward.',
+                    'We add the reward when you finish.',
+                  ].map((step, idx) => (
+                    <View key={String(idx)} style={styles.taskDetailStepRow}>
+                      <View style={styles.taskDetailStepNum}>
+                        <Text style={styles.taskDetailStepNumText}>{idx + 1}</Text>
+                      </View>
+                      <Text style={styles.taskDetailStepText}>{step}</Text>
+                    </View>
+                  ))}
+                </View>
+
+                <View style={styles.taskDetailMetaCard}>
+                  <Clock size={18} color="#64748B" strokeWidth={2.2} />
+                  <View style={styles.taskDetailMetaTextCol}>
+                    <Text style={styles.taskDetailMetaLabel}>Expires</Text>
+                    <Text style={styles.taskDetailMetaText}>
+                      {new Date(selectedTask.expiresAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}
+                    </Text>
+                  </View>
+                </View>
+
                 {selectedTask.storeTypeTags && selectedTask.storeTypeTags.length > 0 ? (
-                  <View>
-                    <Text style={styles.taskDetailSectionLabel}>Eligible store</Text>
+                  <View style={styles.taskDetailTagsSection}>
+                    <Text style={styles.taskDetailSectionLabel}>Stores</Text>
                     <View style={styles.taskDetailTags}>
                       {selectedTask.storeTypeTags.map((tag) => (
                         <View key={tag} style={styles.taskDetailTagChip}>
-                          <Store size={11} color="#111827" strokeWidth={2.1} />
+                          <Store size={11} color="#166534" strokeWidth={2.1} />
                           <Text style={styles.taskDetailTagText}>{tag.replace(/_/g, ' ')}</Text>
                         </View>
                       ))}
@@ -612,289 +680,58 @@ const RewardsScreen = () => {
                   </View>
                 ) : null}
 
-                <View style={styles.taskDetailProgressRow}>
-                  <Text style={styles.taskDetailProgressLabel}>Progress</Text>
-                  <Text style={styles.taskDetailProgressValue}>
-                    {selectedTask.progress && selectedTask.progress.progressTarget > 0
-                      ? taskProgressText(selectedTask)
-                      : selectedTaskDone
-                        ? 'Done'
-                        : '--'}
-                  </Text>
-                </View>
-                <View style={styles.taskDetailProgressTrack}>
-                  <View style={[styles.taskDetailProgressFill, { width: `${selectedTaskPercent}%` }]} />
+                <View style={styles.taskDetailProgressCard}>
+                  <View style={styles.taskDetailProgressRow}>
+                    <Text style={styles.taskDetailProgressLabel}>Progress</Text>
+                    <Text style={styles.taskDetailProgressValue}>
+                      {selectedTask.progress && selectedTask.progress.progressTarget > 0
+                        ? taskProgressText(selectedTask)
+                        : selectedTaskDone
+                          ? 'Done'
+                          : '—'}
+                    </Text>
+                  </View>
+                  <View style={styles.taskDetailProgressTrack}>
+                    <LinearGradient
+                      colors={selectedTaskDone ? ['#22C55E', '#16A34A'] : ['#15803D', '#22C55E']}
+                      start={{ x: 0, y: 0.5 }}
+                      end={{ x: 1, y: 0.5 }}
+                      style={[styles.taskDetailProgressFill, { width: `${selectedTaskPercent}%` }]}
+                    />
+                  </View>
                 </View>
 
-                <TouchableOpacity
-                  style={styles.taskDetailCta}
-                  activeOpacity={0.88}
-                  onPress={() => {
-                    closeTaskDetail();
-                    setScanOpen(true);
-                  }}
-                >
-                  <Text style={styles.taskDetailCtaText}>Scan to Progress</Text>
-                </TouchableOpacity>
+                {selectedTaskDone ? (
+                  <View style={styles.taskDetailCompletedBanner}>
+                    <CheckCircle2 size={22} color="#166534" strokeWidth={2.2} />
+                    <Text style={styles.taskDetailCompletedText}>Offer finished — reward applied.</Text>
+                  </View>
+                ) : (
+                  <TouchableOpacity
+                    style={styles.taskDetailCtaWrap}
+                    activeOpacity={0.92}
+                    onPress={() => {
+                      closeTaskDetail();
+                      navigation.navigate('rewards-receipt-scan', { rewardsTier: activeTier });
+                    }}
+                  >
+                    <LinearGradient
+                      colors={['#065F46', '#166534', '#15803D']}
+                      start={{ x: 0, y: 0.5 }}
+                      end={{ x: 1, y: 0.5 }}
+                      style={styles.taskDetailCta}
+                    >
+                      <View style={styles.taskDetailCtaRow}>
+                        <Camera size={21} color="#FFFFFF" strokeWidth={2.2} />
+                        <Text style={styles.taskDetailCtaText}>Scan receipt</Text>
+                      </View>
+                    </LinearGradient>
+                  </TouchableOpacity>
+                )}
               </ScrollView>
             ) : null}
-          </Pressable>
-        </Pressable>
-      </Modal>
-
-      <Modal
-        visible={infoModalOpen}
-        animationType="slide"
-        {...(Platform.OS === 'ios' ? { presentationStyle: 'pageSheet' as const } : {})}
-        onRequestClose={closeRewardsInfo}
-      >
-        <SafeAreaView style={styles.infoModalSafe} edges={['top', 'left', 'right', 'bottom']}>
-          <View style={styles.infoModalBody}>
-            <LinearGradient
-              colors={['#022C22', '#064E3B', '#166534']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.infoModalHeaderGradient}
-            >
-              <View style={styles.infoModalHeaderGlow} />
-              <View style={styles.infoModalHeaderGlow2} />
-              <View style={styles.infoModalHandle} />
-              <View style={styles.infoModalHeaderRow}>
-                <View style={styles.infoModalHeaderTextCol}>
-                  <View style={styles.infoModalTitleRow}>
-                    <View style={styles.infoModalTitleBadge}>
-                      <Sparkles size={14} color="#FFFFFF" strokeWidth={2.4} />
-                    </View>
-                    <Text style={styles.infoModalTitle}>How rewards work</Text>
-                  </View>
-                  <Text style={styles.infoModalSubtitle}>Tiers, cash back & member tasks</Text>
-                </View>
-                <Pressable
-                  onPress={closeRewardsInfo}
-                  style={({ pressed }) => [styles.infoModalClose, pressed && styles.infoModalClosePressed]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Close"
-                >
-                  <X size={20} color="#FFFFFF" strokeWidth={2.2} />
-                </Pressable>
-              </View>
-            </LinearGradient>
-            <ScrollView
-              style={styles.infoModalScroll}
-              contentContainerStyle={styles.infoModalScrollContent}
-              showsVerticalScrollIndicator
-              keyboardShouldPersistTaps="handled"
-            >
-            <LinearGradient
-              colors={['#ECFDF5', '#D1FAE5']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.infoModalIntro}
-            >
-              <View style={styles.infoModalIntroIcon}>
-                <LinearGradient
-                  colors={['#166534', '#15803D']}
-                  style={styles.infoModalIntroIconInner}
-                >
-                  <Sparkles size={20} color="#FFFFFF" strokeWidth={2.2} />
-                </LinearGradient>
-              </View>
-              <View style={styles.infoModalIntroCopy}>
-                <Text style={styles.infoModalIntroKicker}>Quick overview</Text>
-                <Text style={styles.infoModalIntroText}>
-                  Switch Bronze, Silver, or Gold tabs to see each balance. Scan receipts for cash back and complete tasks for
-                  extra rewards.
-                </Text>
-              </View>
-            </LinearGradient>
-
-            {REWARDS_GUIDELINES.map((section) => {
-              const SectionIcon = section.icon;
-              return (
-                <View key={section.sectionTitle} style={styles.infoSectionCard}>
-                  <View style={styles.infoSectionTitleRow}>
-                    <LinearGradient colors={['#166534', '#15803D']} style={styles.infoSectionIconWrap}>
-                      <SectionIcon size={18} color="#FFFFFF" strokeWidth={2.2} />
-                    </LinearGradient>
-                    <Text style={styles.infoSectionTitle}>{section.sectionTitle}</Text>
-                  </View>
-                  {section.blocks.map((block) => (
-                    <View key={`${section.sectionTitle}-${block.title}`} style={styles.infoBlock}>
-                      <Text style={styles.infoBlockTitle}>{block.title}</Text>
-                      {block.lines.map((line, lineIdx) => (
-                        <View key={`${block.title}-${lineIdx}`} style={styles.infoBulletRow}>
-                          <View style={styles.infoBulletIconWrap}>
-                            <CheckCircle2 size={17} color="#15803D" strokeWidth={2.4} />
-                          </View>
-                          <Text style={styles.infoBulletText}>{line}</Text>
-                        </View>
-                      ))}
-                    </View>
-                  ))}
-                </View>
-              );
-            })}
-
-            <View style={styles.infoUtcNote}>
-              <LinearGradient colors={['#FEF3C7', '#FFFBEB']} style={styles.infoUtcIconRing}>
-                <CalendarDays size={18} color="#B45309" strokeWidth={2.2} />
-              </LinearGradient>
-              <View style={styles.infoUtcNoteCopy}>
-                <Text style={styles.infoUtcNoteLabel}>Time zone</Text>
-                <Text style={styles.infoUtcNoteText}>
-                  Monthly spend limits and “per day” rules use <Text style={styles.infoUtcBold}>UTC</Text> (Coordinated Universal Time), not your local clock.
-                </Text>
-              </View>
-            </View>
-            </ScrollView>
-            <View style={styles.infoModalFooter}>
-              <Pressable
-                onPress={closeRewardsInfo}
-                style={({ pressed }) => [styles.infoModalGotItWrap, pressed && styles.infoModalGotItPressed]}
-              >
-                <LinearGradient
-                  colors={['#166534', '#15803D', '#22C55E']}
-                  start={{ x: 0, y: 0.5 }}
-                  end={{ x: 1, y: 0.5 }}
-                  style={styles.infoModalGotIt}
-                >
-                  <Text style={styles.infoModalGotItText}>Got it</Text>
-                </LinearGradient>
-              </Pressable>
-            </View>
           </View>
-        </SafeAreaView>
-      </Modal>
-
-      <Modal
-        visible={lockedTierModal !== null}
-        animationType="slide"
-        {...(Platform.OS === 'ios' ? { presentationStyle: 'pageSheet' as const } : {})}
-        onRequestClose={closeLockedTierModal}
-      >
-        {lockedTierModal ? (
-          <SafeAreaView style={styles.infoModalSafe} edges={['top', 'left', 'right', 'bottom']}>
-            <View style={styles.infoModalBody}>
-              <LinearGradient
-                colors={['#022C22', '#064E3B', '#166534']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.infoModalHeaderGradient}
-              >
-                <View style={styles.infoModalHeaderGlow} />
-                <View style={styles.infoModalHeaderGlow2} />
-                <View style={styles.infoModalHandle} />
-                <View style={styles.infoModalHeaderRow}>
-                  <View style={styles.infoModalHeaderTextCol}>
-                    <View style={styles.infoModalTitleRow}>
-                      <View style={styles.infoModalTitleBadge}>
-                        <Lock size={14} color="#FFFFFF" strokeWidth={2.4} />
-                      </View>
-                      <Text style={styles.infoModalTitle}>{LOCKED_TIER_COPY[lockedTierModal].title}</Text>
-                    </View>
-                    <Text style={styles.infoModalSubtitle}>{LOCKED_TIER_COPY[lockedTierModal].subtitle}</Text>
-                  </View>
-                  <Pressable
-                    onPress={closeLockedTierModal}
-                    style={({ pressed }) => [styles.infoModalClose, pressed && styles.infoModalClosePressed]}
-                    accessibilityRole="button"
-                    accessibilityLabel="Close"
-                  >
-                    <X size={20} color="#FFFFFF" strokeWidth={2.2} />
-                  </Pressable>
-                </View>
-              </LinearGradient>
-              <ScrollView
-                style={styles.infoModalScroll}
-                contentContainerStyle={styles.infoModalScrollContent}
-                showsVerticalScrollIndicator
-                keyboardShouldPersistTaps="handled"
-              >
-                <LinearGradient
-                  colors={[...LOCKED_TIER_COPY[lockedTierModal].introGradient]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={[
-                    styles.infoModalIntro,
-                    lockedTierModal === 'silver' ? styles.lockedTierIntroSilver : styles.lockedTierIntroGold,
-                  ]}
-                >
-                  <View style={styles.infoModalIntroIcon}>
-                    <LinearGradient
-                      colors={[...LOCKED_TIER_COPY[lockedTierModal].introIconGradient]}
-                      style={styles.infoModalIntroIconInner}
-                    >
-                      <Lock size={20} color="#FFFFFF" strokeWidth={2.2} />
-                    </LinearGradient>
-                  </View>
-                  <View style={styles.infoModalIntroCopy}>
-                    <Text
-                      style={[
-                        styles.infoModalIntroKicker,
-                        lockedTierModal === 'silver' ? styles.lockedTierKickerSilver : styles.lockedTierKickerGold,
-                      ]}
-                    >
-                      {LOCKED_TIER_COPY[lockedTierModal].introKicker}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.infoModalIntroText,
-                        lockedTierModal === 'silver' ? styles.lockedTierIntroTextSilver : styles.lockedTierIntroTextGold,
-                      ]}
-                    >
-                      {LOCKED_TIER_COPY[lockedTierModal].introBody}
-                    </Text>
-                  </View>
-                </LinearGradient>
-
-                <View style={styles.infoSectionCard}>
-                  <View style={styles.infoSectionTitleRow}>
-                    <LinearGradient colors={['#166534', '#15803D']} style={styles.infoSectionIconWrap}>
-                      <CheckCircle2 size={18} color="#FFFFFF" strokeWidth={2.2} />
-                    </LinearGradient>
-                    <Text style={styles.infoSectionTitle}>What happens next</Text>
-                  </View>
-                  {LOCKED_TIER_COPY[lockedTierModal].bullets.map((line, idx) => (
-                    <View key={String(idx)} style={styles.infoBulletRow}>
-                      <View style={styles.infoBulletIconWrap}>
-                        <CheckCircle2 size={17} color="#15803D" strokeWidth={2.4} />
-                      </View>
-                      <Text style={styles.infoBulletText}>{line}</Text>
-                    </View>
-                  ))}
-                </View>
-
-                <View style={styles.infoUtcNote}>
-                  <LinearGradient colors={['#FEF3C7', '#FFFBEB']} style={styles.infoUtcIconRing}>
-                    <CalendarDays size={18} color="#B45309" strokeWidth={2.2} />
-                  </LinearGradient>
-                  <View style={styles.infoUtcNoteCopy}>
-                    <Text style={styles.infoUtcNoteLabel}>Calendar month</Text>
-                    <Text style={styles.infoUtcNoteText}>
-                      Spend targets are for the <Text style={styles.infoUtcBold}>current calendar month in UTC</Text>, not your
-                      local date alone.
-                    </Text>
-                  </View>
-                </View>
-              </ScrollView>
-              <View style={styles.infoModalFooter}>
-                <Pressable
-                  onPress={closeLockedTierModal}
-                  style={({ pressed }) => [styles.infoModalGotItWrap, pressed && styles.infoModalGotItPressed]}
-                >
-                  <LinearGradient
-                    colors={['#166534', '#15803D', '#22C55E']}
-                    start={{ x: 0, y: 0.5 }}
-                    end={{ x: 1, y: 0.5 }}
-                    style={styles.infoModalGotIt}
-                  >
-                    <Text style={styles.infoModalGotItText}>Got it</Text>
-                  </LinearGradient>
-                </Pressable>
-              </View>
-            </View>
-          </SafeAreaView>
-        ) : null}
+        </Pressable>
       </Modal>
     </View>
   );

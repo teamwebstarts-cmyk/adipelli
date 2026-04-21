@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  Dimensions,
   LayoutAnimation,
   Modal,
   Platform,
@@ -12,9 +13,15 @@ import {
   UIManager,
   View,
 } from "react-native";
-import { ShoppingCart, Sparkles, Store, X } from "lucide-react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ChevronDown, ChevronUp, ShoppingCart, Sparkles, Store, X } from "lucide-react-native";
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
 import { dealsHubService } from "../../services";
+
+const WINDOW_H = Dimensions.get("window").height;
+/** ~72% — shorter sheet, more backdrop visible. */
+const SHEET_HEIGHT = Math.round(WINDOW_H * 0.72);
 
 type SmartBasketSheetProps = {
   visible: boolean;
@@ -38,6 +45,7 @@ export function SmartBasketSheet({
   onClose,
   onOpenStore,
 }: SmartBasketSheetProps) {
+  const insets = useSafeAreaInsets();
   const [loading, setLoading] = useState(false);
   const [comparisonItems, setComparisonItems] = useState<
     Array<{
@@ -119,211 +127,347 @@ export function SmartBasketSheet({
     setExpandedKey((prev) => (prev === key ? null : key));
   };
 
+  const padBottom = Math.max(insets.bottom, 14);
+
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} />
-      <View style={styles.sheet}>
-        <View style={styles.handle} />
-        <View style={styles.headerRow}>
-          <View style={styles.headerTitleWrap}>
-            <View style={styles.headerIcon}>
-              <ShoppingCart size={18} color="#166534" strokeWidth={2.3} />
-            </View>
-            <View>
-              <Text style={styles.headerTitle}>Smart Basket</Text>
-              <Text style={styles.headerSubtitle}>Compare prices across stores and pick the lowest one</Text>
-            </View>
+      <View style={styles.overlay}>
+        <Pressable style={styles.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
+        <View style={[styles.sheet, { height: SHEET_HEIGHT, paddingBottom: padBottom }]}>
+          <View style={styles.handleWrap}>
+            <View style={styles.handle} />
           </View>
-          <TouchableOpacity style={styles.closeButton} onPress={onClose}>
-            <X size={18} color="#64748B" strokeWidth={2.3} />
-          </TouchableOpacity>
-        </View>
 
-        <ScrollView contentContainerStyle={styles.content}>
-          {loading ? (
-            <View style={styles.loadingState}>
-              <ActivityIndicator size="small" color="#166534" />
-              <Text style={styles.loadingText}>Building your smart basket...</Text>
+          <View style={styles.headBar}>
+            <View style={styles.headIconCircle}>
+              <ShoppingCart size={22} color="#166534" strokeWidth={2.1} />
             </View>
-          ) : null}
-
-          {!loading && comparisonItems.length === 0 ? (
-            <View style={styles.emptyState}>
-              <Sparkles size={22} color="#166534" strokeWidth={2.2} />
-              <Text style={styles.emptyTitle}>No comparable products yet</Text>
-              <Text style={styles.emptyText}>
-                We could not find matching products across stores right now. Try again in a bit.
+            <View style={styles.headTextBlock}>
+              <Text style={styles.headKicker}>Compare nearby</Text>
+              <Text style={styles.headTitle} numberOfLines={1}>
+                Smart Basket
               </Text>
             </View>
-          ) : null}
+            <Pressable
+              onPress={onClose}
+              style={styles.closeBtn}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+            >
+              <X size={20} color="#475569" strokeWidth={2.2} />
+            </Pressable>
+          </View>
 
-          {!loading && comparisonItems.length > 0 ? (
-            <>
-              <Text style={styles.summaryText}>
-                Comparing {comparisonItems.length} products across {totalComparedOffers} store offers
-              </Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.filterRow}
-              >
-                {categoryOptions.map((category) => {
-                  const active = category === selectedCategory;
-                  return (
-                    <TouchableOpacity
-                      key={category}
-                      style={[styles.filterChip, active && styles.filterChipActive]}
-                      onPress={() => setSelectedCategory(category)}
-                      activeOpacity={0.85}
-                    >
-                      <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
-                        {category}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            </>
-          ) : null}
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            nestedScrollEnabled
+          >
+            {loading ? (
+              <View style={styles.loadingCard}>
+                <ActivityIndicator size="small" color="#166534" />
+                <Text style={styles.loadingText}>Finding best prices…</Text>
+              </View>
+            ) : null}
 
-          {filteredComparisonItems.map((item) => {
-            const expanded = expandedKey === item.comparisonKey;
-            return (
-              <TouchableOpacity
-                key={item.comparisonKey}
-                style={styles.storeCard}
-                activeOpacity={0.95}
-                onPress={() => toggleExpanded(item.comparisonKey)}
-              >
-                <View style={styles.storeHeader}>
-                  <View style={styles.storeHeaderLeft}>
-                    <View style={styles.storeDot}>
-                      <Store size={14} color="#166534" strokeWidth={2.2} />
-                    </View>
-                    <View style={styles.headerTextWrap}>
-                      <Text style={styles.storeName} numberOfLines={2}>{item.productName}</Text>
-                      <Text style={styles.itemMeta} numberOfLines={1}>
-                        Best at {item.bestOffer.storeName}
-                      </Text>
-                    </View>
-                  </View>
-                  <Text style={styles.bestPriceText} numberOfLines={1}>
-                    {formatMoney(item.bestOffer.effectivePrice)}
+            {!loading && comparisonItems.length === 0 ? (
+              <View style={styles.emptyCard}>
+                <LinearGradient colors={["#ECFDF5", "#D1FAE5"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.emptyIconRing}>
+                  <Sparkles size={26} color="#166534" strokeWidth={2} />
+                </LinearGradient>
+                <Text style={styles.emptyTitle}>Nothing to compare yet</Text>
+                <Text style={styles.emptyText}>No matching products across stores right now. Try again later.</Text>
+              </View>
+            ) : null}
+
+            {!loading && comparisonItems.length > 0 ? (
+              <>
+                <View style={styles.summaryPill}>
+                  <Text style={styles.summaryPillText}>
+                    {comparisonItems.length} products · {totalComparedOffers} offers
                   </Text>
                 </View>
-
-                {expanded ? (
-                  <View>
-                    {item.offers.map((offer) => (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.filterRow}
+                  nestedScrollEnabled
+                >
+                  {categoryOptions.map((category) => {
+                    const active = category === selectedCategory;
+                    return (
                       <TouchableOpacity
-                        key={`${item.comparisonKey}:${offer.storeId}`}
-                        style={styles.itemRow}
-                        activeOpacity={0.8}
-                        onPress={() => onOpenStore(String(offer.storeId))}
+                        key={category}
+                        style={[styles.filterChip, active && styles.filterChipActive]}
+                        onPress={() => setSelectedCategory(category)}
+                        activeOpacity={0.85}
                       >
-                        <View style={styles.itemTextWrap}>
-                          <Text style={styles.itemName} numberOfLines={1}>{offer.storeName}</Text>
-                        </View>
-                        <Text style={styles.itemSavings}>{formatMoney(offer.effectivePrice)}</Text>
+                        <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>{category}</Text>
                       </TouchableOpacity>
-                    ))}
+                    );
+                  })}
+                </ScrollView>
+              </>
+            ) : null}
+
+            {filteredComparisonItems.map((item) => {
+              const expanded = expandedKey === item.comparisonKey;
+              return (
+                <View key={item.comparisonKey} style={styles.productCard}>
+                  <View style={styles.productCardAccent} />
+                  <View style={styles.productCardInner}>
+                    <Pressable
+                      style={styles.productHeaderPress}
+                      onPress={() => toggleExpanded(item.comparisonKey)}
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded }}
+                    >
+                      <View style={styles.storeIconWrap}>
+                        <Store size={16} color="#166534" strokeWidth={2.2} />
+                      </View>
+                      <View style={styles.productTitleCol}>
+                        <Text style={styles.productName} numberOfLines={2}>
+                          {item.productName}
+                        </Text>
+                        <Text style={styles.productMeta} numberOfLines={1}>
+                          Best: {item.bestOffer.storeName}
+                        </Text>
+                      </View>
+                      <View style={styles.productHeaderRight}>
+                        <LinearGradient
+                          colors={["#DCFCE7", "#BBF7D0"]}
+                          start={{ x: 0, y: 0.5 }}
+                          end={{ x: 1, y: 0.5 }}
+                          style={styles.bestPricePill}
+                        >
+                          <Text style={styles.bestPriceLabel}>Lowest</Text>
+                          <Text style={styles.bestPriceValue} numberOfLines={1}>
+                            {formatMoney(item.bestOffer.effectivePrice)}
+                          </Text>
+                        </LinearGradient>
+                        {expanded ? (
+                          <ChevronUp size={18} color="#94A3B8" strokeWidth={2.2} style={styles.chevron} />
+                        ) : (
+                          <ChevronDown size={18} color="#94A3B8" strokeWidth={2.2} style={styles.chevron} />
+                        )}
+                      </View>
+                    </Pressable>
+
+                    {expanded ? (
+                      <View style={styles.offersBlock}>
+                        <Text style={styles.offersHint}>Tap a store to open it</Text>
+                        {item.offers.map((offer, idx) => (
+                          <TouchableOpacity
+                            key={`${item.comparisonKey}:${offer.storeId}`}
+                            style={[styles.offerRow, idx > 0 && styles.offerRowBorder]}
+                            activeOpacity={0.82}
+                            onPress={() => onOpenStore(String(offer.storeId))}
+                          >
+                            <Text style={styles.offerStoreName} numberOfLines={1}>
+                              {offer.storeName}
+                            </Text>
+                            <Text
+                              style={[
+                                styles.offerPrice,
+                                offer.effectivePrice === item.bestOffer.effectivePrice && styles.offerPriceBest,
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {formatMoney(offer.effectivePrice)}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    ) : null}
                   </View>
-                ) : null}
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+                </View>
+              );
+            })}
+          </ScrollView>
+        </View>
       </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
+  overlay: {
     flex: 1,
-    backgroundColor: "rgba(15, 23, 42, 0.35)",
+    justifyContent: "flex-end",
+  },
+  backdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(15, 23, 42, 0.52)",
   },
   sheet: {
-    maxHeight: "82%",
-    backgroundColor: "#F8FAFC",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 24,
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
+    backgroundColor: "#ECF4F0",
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    width: "100%",
+    flexDirection: "column",
+    overflow: "hidden",
+    shadowColor: "#064E3B",
+    shadowOffset: { width: 0, height: -6 },
+    shadowOpacity: 0.14,
+    shadowRadius: 20,
+    elevation: 20,
+  },
+  handleWrap: {
+    alignItems: "center",
+    paddingTop: 10,
+    paddingBottom: 6,
   },
   handle: {
-    alignSelf: "center",
-    width: 54,
-    height: 6,
-    borderRadius: 999,
+    width: 36,
+    height: 4,
+    borderRadius: 2,
     backgroundColor: "#CBD5E1",
-    marginBottom: 16,
   },
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 16,
-  },
-  headerTitleWrap: {
+  headBar: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    flex: 1,
+    paddingHorizontal: 16,
+    paddingBottom: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "rgba(226, 232, 240, 0.65)",
   },
-  headerIcon: {
-    width: 40,
-    height: 40,
+  headIconCircle: {
+    width: 44,
+    height: 44,
     borderRadius: 14,
-    backgroundColor: "#DCFCE7",
+    backgroundColor: "rgba(255, 255, 255, 0.55)",
     alignItems: "center",
     justifyContent: "center",
   },
-  headerTitle: {
-    color: "#0F172A",
-    fontSize: 20,
-    fontWeight: "900",
+  headTextBlock: {
+    flex: 1,
+    minWidth: 0,
   },
-  headerSubtitle: {
+  headKicker: {
+    fontSize: 11,
+    fontWeight: "800",
     color: "#64748B",
-    fontSize: 13,
-    fontWeight: "600",
+    letterSpacing: 0.85,
+    textTransform: "uppercase",
+    marginBottom: 4,
   },
-  closeButton: {
-    width: 36,
-    height: 36,
+  headTitle: {
+    fontSize: 18,
+    fontWeight: "800",
+    color: "#0F172A",
+    letterSpacing: -0.35,
+  },
+  closeBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: "transparent",
+    borderWidth: 1,
+    borderColor: "rgba(226, 232, 240, 0.8)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  scroll: {
+    flex: 1,
+    minHeight: 120,
+  },
+  scrollContent: {
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 8,
+  },
+  loadingCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 12,
+    paddingVertical: 28,
+    paddingHorizontal: 20,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#D1FAE5",
+    marginBottom: 12,
+  },
+  loadingText: {
+    color: "#166534",
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  emptyCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
+    padding: 22,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    marginBottom: 12,
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    elevation: 2,
+  },
+  emptyIconRing: {
+    width: 56,
+    height: 56,
     borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
+    marginBottom: 12,
   },
-  content: {
-    paddingBottom: 24,
+  emptyTitle: {
+    color: "#0F172A",
+    fontSize: 17,
+    fontWeight: "800",
+    letterSpacing: -0.3,
   },
-  summaryText: {
+  emptyText: {
+    marginTop: 8,
     color: "#64748B",
+    fontSize: 14,
+    fontWeight: "500",
+    textAlign: "center",
+    lineHeight: 21,
+    maxWidth: 300,
+  },
+  summaryPill: {
+    alignSelf: "flex-start",
+    backgroundColor: "#FFFFFF",
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "#D1FAE5",
+    marginBottom: 12,
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 1,
+  },
+  summaryPillText: {
+    color: "#166534",
     fontSize: 12,
-    fontWeight: "700",
-    marginBottom: 10,
-    paddingHorizontal: 4,
+    fontWeight: "800",
+    letterSpacing: 0.2,
   },
   filterRow: {
-    paddingHorizontal: 4,
-    paddingBottom: 12,
+    paddingBottom: 14,
+    gap: 8,
+    flexDirection: "row",
+    alignItems: "center",
   },
   filterChip: {
     borderWidth: 1,
     borderColor: "#E2E8F0",
     borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     backgroundColor: "#FFFFFF",
     marginRight: 8,
   },
@@ -332,117 +476,140 @@ const styles = StyleSheet.create({
     borderColor: "#166534",
   },
   filterChipText: {
-    color: "#334155",
-    fontSize: 12,
+    color: "#475569",
+    fontSize: 13,
     fontWeight: "700",
   },
   filterChipTextActive: {
     color: "#FFFFFF",
   },
-  loadingState: {
+  productCard: {
     flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 20,
-    gap: 10,
-  },
-  loadingText: {
-    color: "#166534",
-    fontWeight: "700",
-  },
-  emptyState: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 22,
-    padding: 24,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-  },
-  emptyTitle: {
-    marginTop: 10,
-    color: "#0F172A",
-    fontSize: 18,
-    fontWeight: "900",
-  },
-  emptyText: {
-    marginTop: 8,
-    color: "#64748B",
-    textAlign: "center",
-    lineHeight: 20,
-  },
-  storeCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 22,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    marginBottom: 14,
-  },
-  storeHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    borderRadius: 16,
     marginBottom: 12,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.07,
+    shadowRadius: 10,
+    elevation: 3,
   },
-  storeHeaderLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    flex: 1,
+  productCardAccent: {
+    width: 5,
+    backgroundColor: "#166534",
   },
-  headerTextWrap: {
+  productCardInner: {
     flex: 1,
     minWidth: 0,
-    paddingRight: 10,
+    paddingVertical: 4,
   },
-  storeDot: {
-    width: 36,
-    height: 36,
-    borderRadius: 14,
-    backgroundColor: "#DCFCE7",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  storeName: {
-    color: "#166534",
-    fontSize: 15,
-    fontWeight: "800",
-  },
-  bestPriceText: {
-    color: "#166534",
-    fontSize: 13,
-    fontWeight: "900",
-    flexShrink: 0,
-  },
-  itemRow: {
+  productHeaderPress: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
     paddingVertical: 12,
-    borderTopWidth: 1,
-    borderTopColor: "#F1F5F9",
+    paddingHorizontal: 12,
+    gap: 10,
   },
-  itemTextWrap: {
+  storeIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: "#ECFDF5",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "#BBF7D0",
+  },
+  productTitleCol: {
     flex: 1,
-    marginRight: 12,
+    minWidth: 0,
   },
-  itemName: {
+  productName: {
     color: "#0F172A",
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: "800",
+    letterSpacing: -0.2,
+    lineHeight: 20,
   },
-  itemMeta: {
+  productMeta: {
     color: "#64748B",
     fontSize: 12,
     fontWeight: "600",
     marginTop: 4,
   },
-  itemActions: {
-    alignItems: "flex-end",
+  productHeaderRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    flexShrink: 0,
   },
-  itemSavings: {
-    color: "#166534",
-    fontSize: 12,
+  bestPricePill: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "rgba(22, 101, 52, 0.15)",
+    minWidth: 72,
+    alignItems: "center",
+  },
+  bestPriceLabel: {
+    fontSize: 9,
     fontWeight: "800",
+    color: "#166534",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+  },
+  bestPriceValue: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: "#14532D",
+    letterSpacing: -0.3,
+    marginTop: 2,
+  },
+  chevron: {
+    marginLeft: 2,
+  },
+  offersBlock: {
+    paddingHorizontal: 12,
+    paddingBottom: 10,
+  },
+  offersHint: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#94A3B8",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+    marginBottom: 6,
+    marginLeft: 2,
+  },
+  offerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 12,
+    gap: 12,
+  },
+  offerRowBorder: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: "#E2E8F0",
+  },
+  offerStoreName: {
+    flex: 1,
+    color: "#0F172A",
+    fontSize: 14,
+    fontWeight: "700",
+    minWidth: 0,
+  },
+  offerPrice: {
+    color: "#475569",
+    fontSize: 14,
+    fontWeight: "800",
+    flexShrink: 0,
+  },
+  offerPriceBest: {
+    color: "#166534",
   },
 });

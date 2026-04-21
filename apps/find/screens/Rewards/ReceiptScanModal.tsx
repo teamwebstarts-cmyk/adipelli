@@ -1,17 +1,16 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  Modal,
   TouchableOpacity,
   ActivityIndicator,
   Image,
   ScrollView,
-  Platform,
   Pressable,
+  StatusBar,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -37,11 +36,11 @@ type PickedAsset = {
   mimeType: string;
 };
 
-export type ReceiptScanModalProps = {
-  visible: boolean;
+export type ReceiptScanFlowProps = {
   rewardsTier: TaskLevel;
   onClose: () => void;
-  onCompleted: () => void;
+  /** Called when the receipt is processed successfully (before the user taps Done). */
+  onScanSuccess?: () => void;
 };
 
 const TIER_LABEL: Record<TaskLevel, string> = {
@@ -60,23 +59,15 @@ const HEADER_GRADIENT: [string, string, string] = ['#022C22', '#064E3B', '#16653
 
 function friendlyError(e: unknown): string {
   const err = e as { response?: { data?: { message?: string } }; message?: string };
-  return err?.response?.data?.message || err?.message || 'Could not process this receipt.';
+  return err?.response?.data?.message || err?.message || 'Could not read this receipt.';
 }
 
-export function ReceiptScanModal({ visible, rewardsTier, onClose, onCompleted }: ReceiptScanModalProps) {
+export function ReceiptScanFlow({ rewardsTier, onClose, onScanSuccess }: ReceiptScanFlowProps) {
+  const insets = useSafeAreaInsets();
   const [step, setStep] = useState<Step>('pick');
   const [asset, setAsset] = useState<PickedAsset | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cashbackCredited, setCashbackCredited] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (visible) {
-      setStep('pick');
-      setAsset(null);
-      setError(null);
-      setCashbackCredited(null);
-    }
-  }, [visible]);
 
   const handleClose = useCallback(() => {
     onClose();
@@ -86,7 +77,7 @@ export function ReceiptScanModal({ visible, rewardsTier, onClose, onCompleted }:
     setError(null);
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
     if (status !== 'granted') {
-      setError('Camera access is needed to photograph a receipt.');
+      setError('Allow camera to scan.');
       return;
     }
     const res = await ImagePicker.launchCameraAsync({
@@ -123,35 +114,30 @@ export function ReceiptScanModal({ visible, rewardsTier, onClose, onCompleted }:
       });
       setCashbackCredited(out.summary.cashbackCredited);
       setStep('done');
-      onCompleted();
+      onScanSuccess?.();
     } catch (e: unknown) {
       setStep('preview');
       setError(friendlyError(e));
     }
-  }, [asset, rewardsTier, onCompleted]);
+  }, [asset, rewardsTier, onScanSuccess]);
 
   const finishDone = useCallback(() => {
     handleClose();
   }, [handleClose]);
 
-  if (!visible) {
-    return null;
-  }
-
   const tierChip = TIER_CHIP[rewardsTier];
 
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      {...(Platform.OS === 'ios' ? { presentationStyle: 'pageSheet' as const } : {})}
-      onRequestClose={handleClose}
-    >
-      <SafeAreaView style={styles.safe} edges={['top', 'left', 'right', 'bottom']}>
-        <LinearGradient colors={HEADER_GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.headerGradient}>
+    <View style={styles.safe}>
+      <StatusBar barStyle="light-content" />
+        <LinearGradient
+          colors={HEADER_GRADIENT}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[styles.headerGradient, { paddingTop: insets.top + 12 }]}
+        >
           <View style={styles.headerGlow} />
           <View style={styles.headerGlow2} />
-          <View style={styles.handle} />
           <View style={styles.headerRow}>
             <View style={styles.headerLeft}>
               <View style={styles.headerIconBadge}>
@@ -159,7 +145,7 @@ export function ReceiptScanModal({ visible, rewardsTier, onClose, onCompleted }:
               </View>
               <View style={styles.headerTitleCol}>
                 <Text style={styles.headerTitle}>Scan receipt</Text>
-                <Text style={styles.headerSubtitle}>Credits apply to your {TIER_LABEL[rewardsTier]} balance</Text>
+                <Text style={styles.headerSubtitle}>Counts toward {TIER_LABEL[rewardsTier]}</Text>
                 <View style={[styles.tierChip, { backgroundColor: tierChip.bg }]}>
                   <Medal size={12} color={tierChip.text} strokeWidth={2.4} />
                   <Text style={[styles.tierChipText, { color: tierChip.text }]}>{TIER_LABEL[rewardsTier]}</Text>
@@ -180,7 +166,7 @@ export function ReceiptScanModal({ visible, rewardsTier, onClose, onCompleted }:
 
         <ScrollView
           style={styles.body}
-          contentContainerStyle={styles.bodyContent}
+          contentContainerStyle={[styles.bodyContent, { paddingBottom: 36 + insets.bottom }]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
@@ -202,15 +188,14 @@ export function ReceiptScanModal({ visible, rewardsTier, onClose, onCompleted }:
                   </LinearGradient>
                 </View>
                 <View style={styles.introCopy}>
-                  <Text style={styles.introKicker}>Tips for a clean scan</Text>
+                  <Text style={styles.introKicker}>Tips</Text>
                   <Text style={styles.introLead}>
-                    Use good light, keep the full receipt in frame, and avoid heavy blur. We read line items and add cash back
-                    to your {TIER_LABEL[rewardsTier]} tier — nothing changes store inventory.
+                    Good light, full receipt in frame, avoid blur. Cash back goes to your {TIER_LABEL[rewardsTier]} balance.
                   </Text>
                 </View>
               </LinearGradient>
 
-              <Text style={styles.sectionHeading}>Add a photo</Text>
+              <Text style={styles.sectionHeading}>Add photo</Text>
 
               <TouchableOpacity style={styles.optionCardOutline} onPress={pickFromCamera} activeOpacity={0.9}>
                 <View style={styles.optionIconGreen}>
@@ -218,7 +203,7 @@ export function ReceiptScanModal({ visible, rewardsTier, onClose, onCompleted }:
                 </View>
                 <View style={styles.optionTextCol}>
                   <Text style={styles.optionTitleDark}>Take photo</Text>
-                  <Text style={styles.optionSubDark}>Use your camera now</Text>
+                  <Text style={styles.optionSubDark}>Open camera</Text>
                 </View>
                 <Ionicons name="chevron-forward" size={20} color="#94A3B8" />
               </TouchableOpacity>
@@ -229,7 +214,7 @@ export function ReceiptScanModal({ visible, rewardsTier, onClose, onCompleted }:
             <>
               <View style={styles.previewHeader}>
                 <FileImage size={18} color="#166534" strokeWidth={2.2} />
-                <Text style={styles.previewHeaderText}>Review your photo</Text>
+                <Text style={styles.previewHeaderText}>Preview</Text>
               </View>
               <View style={styles.previewFrame}>
                 <Image source={{ uri: asset.uri }} style={styles.preview} resizeMode="contain" />
@@ -243,11 +228,11 @@ export function ReceiptScanModal({ visible, rewardsTier, onClose, onCompleted }:
                   }}
                   activeOpacity={0.85}
                 >
-                  <Text style={styles.ghostLabel}>Choose again</Text>
+                  <Text style={styles.ghostLabel}>Retake</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.extractBtn} onPress={processReceipt} activeOpacity={0.9}>
                   <LinearGradient colors={['#166534', '#15803D']} style={styles.extractGradient}>
-                    <Text style={styles.extractLabel}>Extract & credit</Text>
+                    <Text style={styles.extractLabel}>Submit</Text>
                     <Ionicons name="document-text-outline" size={18} color="#fff" />
                   </LinearGradient>
                 </TouchableOpacity>
@@ -260,11 +245,11 @@ export function ReceiptScanModal({ visible, rewardsTier, onClose, onCompleted }:
               <LinearGradient colors={['#DCFCE7', '#ECFDF5']} style={styles.processingIconRing}>
                 <ActivityIndicator size="large" color="#166534" />
               </LinearGradient>
-              <Text style={styles.processingTitle}>Reading your receipt</Text>
-              <Text style={styles.processingText}>We are extracting totals and line items. This can take up to a minute.</Text>
+              <Text style={styles.processingTitle}>Processing…</Text>
+              <Text style={styles.processingText}>Usually under a minute.</Text>
               <View style={styles.processingHintRow}>
                 <Loader2 size={14} color="#64748B" strokeWidth={2.2} />
-                <Text style={styles.processingHint}>Stay on this screen</Text>
+                <Text style={styles.processingHint}>Keep this screen open</Text>
               </View>
             </View>
           )}
@@ -278,7 +263,7 @@ export function ReceiptScanModal({ visible, rewardsTier, onClose, onCompleted }:
                   </LinearGradient>
                 </View>
                 <Text style={styles.successTitle}>
-                  {cashbackCredited > 0 ? 'Cash back added' : 'Receipt saved'}
+                  {cashbackCredited > 0 ? 'Cash back added' : 'Saved'}
                 </Text>
                 {cashbackCredited > 0 ? (
                   <View style={styles.amountPill}>
@@ -289,40 +274,28 @@ export function ReceiptScanModal({ visible, rewardsTier, onClose, onCompleted }:
                 <Text style={styles.successBody}>
                   {rewardsTier === 'bronze' ? (
                     cashbackCredited > 0 ? (
-                      <>
-                        We added this to your Bronze balance (0.8% of your qualifying daily total — once per UTC day when you
-                        hit 10 receipts or $200 spend that day).
-                      </>
+                      <>Added to Bronze (0.8% of today’s qualifying total, once per UTC day after 10 receipts or $200).</>
                     ) : (
                       <>
-                        Bronze cash back runs once per UTC day when you reach <Text style={styles.successEm}>10 receipts</Text> or{' '}
-                        <Text style={styles.successEm}>$200</Text> total spend that day (0.8% of that day’s total). Your receipt is
-                        in Digital receipts.
+                        Bronze pays once per UTC day after <Text style={styles.successEm}>10 receipts</Text> or{' '}
+                        <Text style={styles.successEm}>$200</Text> (0.8% that day). Receipt is in Digital receipts.
                       </>
                     )
                   ) : rewardsTier === 'silver' ? (
                     cashbackCredited > 0 ? (
-                      <>
-                        We added this to your Silver balance (1% of your qualifying daily total — once per UTC day when you hit
-                        15 receipts or $300 spend).
-                      </>
+                      <>Added to Silver (1% after 15 receipts or $300 that UTC day).</>
                     ) : (
                       <>
-                        Silver cash back runs once per UTC day when you reach <Text style={styles.successEm}>15 receipts</Text> or{' '}
-                        <Text style={styles.successEm}>$300</Text> spend (1% of that day’s total). Your receipt is in Digital
-                        receipts.
+                        Silver pays after <Text style={styles.successEm}>15 receipts</Text> or{' '}
+                        <Text style={styles.successEm}>$300</Text> that UTC day (1%). Receipt in Digital receipts.
                       </>
                     )
                   ) : cashbackCredited > 0 ? (
-                    <>
-                      We added this to your Gold balance (1.2% of your qualifying daily total — once per UTC day when you hit 20
-                      receipts or $400 spend).
-                    </>
+                    <>Added to Gold (1.2% after 20 receipts or $400 that UTC day).</>
                   ) : (
                     <>
-                      Gold cash back runs once per UTC day when you reach <Text style={styles.successEm}>20 receipts</Text> or{' '}
-                      <Text style={styles.successEm}>$400</Text> spend (1.2% of that day’s total). Your receipt is in Digital
-                      receipts.
+                      Gold pays after <Text style={styles.successEm}>20 receipts</Text> or{' '}
+                      <Text style={styles.successEm}>$400</Text> that UTC day (1.2%). Receipt in Digital receipts.
                     </>
                   )}
                 </Text>
@@ -336,8 +309,7 @@ export function ReceiptScanModal({ visible, rewardsTier, onClose, onCompleted }:
             </>
           )}
         </ScrollView>
-      </SafeAreaView>
-    </Modal>
+    </View>
   );
 }
 
@@ -345,7 +317,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#F1F5F9' },
   headerGradient: {
     paddingHorizontal: 16,
-    paddingTop: 6,
+    paddingTop: 0,
     paddingBottom: 18,
     borderBottomLeftRadius: 22,
     borderBottomRightRadius: 22,
@@ -373,14 +345,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(34, 197, 94, 0.12)',
     bottom: -25,
     left: -15,
-  },
-  handle: {
-    alignSelf: 'center',
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: 'rgba(255,255,255,0.35)',
-    marginBottom: 12,
   },
   headerRow: {
     flexDirection: 'row',

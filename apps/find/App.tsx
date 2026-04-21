@@ -29,6 +29,9 @@ import LocationSelectScreen from "./screens/Location/LocationSelectScreen";
 import MapLocationScreen from "./screens/Location/MapLocationScreen";
 import NavigationScreen from "./screens/Location/NavigationScreen";
 import RewardsScreen from "./screens/Rewards";
+import RewardsHowItWorksScreen from "./screens/Rewards/RewardsHowItWorksScreen";
+import RewardsLockedTierScreen from "./screens/Rewards/RewardsLockedTierScreen";
+import RewardsReceiptScanScreen from "./screens/Rewards/RewardsReceiptScanScreen";
 import DigitalReceiptsScreen from "./screens/DigitalReceipts";
 import ProfileScreen from "./screens/Profile";
 import NotificationScreen from "./screens/Notifications";
@@ -297,6 +300,9 @@ export default function App() {
 
         <Stack.Screen name="Rewards" component={RewardsScreen} />
         <Stack.Screen name="rewards" component={RewardsScreen} />
+        <Stack.Screen name="rewards-how-it-works" component={RewardsHowItWorksScreen} />
+        <Stack.Screen name="rewards-locked-tier" component={RewardsLockedTierScreen} />
+        <Stack.Screen name="rewards-receipt-scan" component={RewardsReceiptScanScreen} />
         <Stack.Screen name="digital-receipts" component={DigitalReceiptsScreen} />
         <Stack.Screen name="profile" component={ProfileScreen} />
         <Stack.Screen name="alerts" component={NotificationScreen} />

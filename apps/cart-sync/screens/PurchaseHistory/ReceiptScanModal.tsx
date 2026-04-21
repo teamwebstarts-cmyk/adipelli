@@ -9,8 +9,9 @@ import {
   Image,
   ScrollView,
   Platform,
+  StatusBar,
 } from "react-native";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -149,14 +150,15 @@ export function ReceiptScanModal({ visible, storeId, onClose, onCompleted }: Rec
   const bottomPad = Math.max(insets.bottom + 20, 28);
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={handleClose}>
-      <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
+    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={handleClose}>
+      <View style={styles.safe}>
+        <StatusBar barStyle="light-content" />
         <View style={styles.heroWrap}>
           <LinearGradient
             colors={[BRAND_LIGHT, BRAND, "#14532D"]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
-            style={styles.hero}
+            style={[styles.hero, { paddingTop: insets.top + 12 }]}
           >
             <View style={styles.heroGlow} pointerEvents="none" />
             <View style={styles.heroRow}>
@@ -313,7 +315,7 @@ export function ReceiptScanModal({ visible, storeId, onClose, onCompleted }: Rec
             </>
           )}
         </ScrollView>
-      </SafeAreaView>
+      </View>
     </Modal>
   );
 }
@@ -336,7 +338,7 @@ const styles = StyleSheet.create({
   },
   hero: {
     paddingHorizontal: 20,
-    paddingTop: Platform.OS === "android" ? 10 : 6,
+    paddingTop: 0,
     paddingBottom: 20,
   },
   heroGlow: {

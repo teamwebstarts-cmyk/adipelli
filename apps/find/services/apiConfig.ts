@@ -44,7 +44,7 @@ function getNetworkErrorMessage(error: AxiosError): string {
   return "Please check your internet connection and try again.";
 }
 
-const PROD_API_BASE_URL = "http://192.168.1.6:8000/api/v1/";
+const PROD_API_BASE_URL = "https://api.adipelli.com/api/v1/";
 const LOCAL_API_PORT = "8000";
 
 function normalizeApiBaseUrl(value: string) {

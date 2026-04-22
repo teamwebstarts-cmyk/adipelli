@@ -39,3 +39,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+
+#Services apiConfig.ts
+services/apiConfig.ts

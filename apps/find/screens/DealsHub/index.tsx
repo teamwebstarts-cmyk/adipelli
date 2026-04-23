@@ -4,7 +4,7 @@ import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ShoppingCart, Sparkles, Store } from "lucide-react-native";
+import { ArrowDownUp, Sparkles, Store } from "lucide-react-native";
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
 import { Header } from "../../components/Header";
 import { styles as headerStyles } from "../../components/Header/styles";
@@ -150,9 +150,9 @@ export default function DealsHubScreen() {
             onPress={() => setBasketVisible(true)}
             activeOpacity={0.85}
             accessibilityRole="button"
-            accessibilityLabel={basketCount ? `Basket, ${basketCount} items` : "Basket, empty"}
+            accessibilityLabel={basketCount ? `Compare prices, ${basketCount} items` : "Compare prices"}
           >
-            <ShoppingCart size={22} color="#FFFFFF" strokeWidth={2} />
+            <ArrowDownUp size={22} color="#FFFFFF" strokeWidth={2} />
             {basketCount > 0 ? (
               <View style={styles.headerBasketBadge}>
                 <Text style={styles.headerBasketBadgeText}>

@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  ActivityIndicator,
+  Animated,
   Dimensions,
+  Easing,
   LayoutAnimation,
   Modal,
   Platform,
@@ -12,19 +15,22 @@ import {
   TouchableOpacity,
   UIManager,
   View,
+  Image,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ArrowDownUp, Heart, ChevronDown, ChevronUp, Search, Sparkles, Store, X } from "lucide-react-native";
+import { ScanSearch, Heart, ChevronDown, ChevronUp, Search, Sparkles, Store, X, Tag, MapPin, Fuel, Clock, Star, Info, Navigation, Package } from "lucide-react-native";
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
-import { dealsHubService } from "../../services";
+import { dealsHubService, searchService } from "../../services";
+import { resolveImageUrl } from "../../services/utils";
 
 const WINDOW_H = Dimensions.get("window").height;
 /** ~72% — shorter sheet, more backdrop visible. */
 const SHEET_HEIGHT = Math.round(WINDOW_H * 0.72);
 const SMART_BASKET_LOCAL_KEY = "@find/smart-basket-v2";
 const DEFAULT_CACHE_TTL_MS = 60 * 60 * 1000;
+const POPULAR_SEARCH_KEYWORDS = ["Candies", "Coffee", "Bread", "Chicken", "Soda"] as const;
 
 type ComparisonItem = {
   comparisonKey: string;
@@ -78,24 +84,58 @@ export function SmartBasketSheet({
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const [defaultKeys, setDefaultKeys] = useState<string[]>([]);
   const [hasManualSelection, setHasManualSelection] = useState(false);
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [suggestions, setSuggestions] = useState<
     Array<{
       comparisonKey: string;
       productId: string;
       productName: string;
-      bestPrice: number;
       category?: string;
+      image?: string;
     }>
   >([]);
+  const [typeaheadLoading, setTypeaheadLoading] = useState(false);
   const [savedBasketId, setSavedBasketId] = useState<string | null>(null);
+  const [compareLoading, setCompareLoading] = useState(false);
+  const [compareSearchTerm, setCompareSearchTerm] = useState("");
+  // Tracks the result state after user picks a suggestion
+  type CompareOutcome =
+    | { kind: "multi" }
+    | { kind: "single"; storeName: string; price: number | null; productName: string; storeId: string }
+    | { kind: "none"; productName: string };
+  const [compareOutcome, setCompareOutcome] = useState<CompareOutcome | null>(null);
   const searchDebounce = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
   const initializedRef = useRef(false);
+  const searchCardAnim = useRef(new Animated.Value(0)).current;
+  const searchFocusAnim = useRef(new Animated.Value(0)).current;
+  const suggestionsAnim = useRef(new Animated.Value(0)).current;
+  const statusAnim = useRef(new Animated.Value(0)).current;
+  const cardsAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
       UIManager.setLayoutAnimationEnabledExperimental(true);
     }
   }, []);
+
+  useEffect(() => {
+    Animated.timing(searchCardAnim, {
+      toValue: visible ? 1 : 0,
+      duration: visible ? 280 : 160,
+      easing: visible ? Easing.out(Easing.cubic) : Easing.in(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
+  }, [visible, searchCardAnim]);
+
+  useEffect(() => {
+    Animated.timing(searchFocusAnim, {
+      toValue: isSearchFocused ? 1 : 0,
+      duration: 180,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
+  }, [isSearchFocused, searchFocusAnim]);
 
   useEffect(() => {
     if (!visible || typeof lat !== "number" || typeof lng !== "number") return;
@@ -236,89 +276,259 @@ export function SmartBasketSheet({
     return selectedOnly.filter((item) => item.category === selectedCategory);
   }, [comparisonItems, selectedCategory, selectedKeys, defaultKeys, hasManualSelection]);
 
-  const buildSuggestions = (queryValue: string, pool: ComparisonItem[]) => {
-    const q = queryValue.trim().toLowerCase();
-    if (!q) return [];
-    const ranked = pool
-      .map((item) => {
-        const name = String(item.productName || "").toLowerCase();
-        const starts = name.startsWith(q);
-        const includes = name.includes(q);
-        const score = starts ? 0 : includes ? 1 : 9;
-        return { item, score };
-      })
-      .filter((row) => row.score < 9)
-      .sort((a, b) => a.score - b.score || a.item.productName.localeCompare(b.item.productName))
-      .slice(0, 5)
-      .map((row) => ({
-        comparisonKey: row.item.comparisonKey,
-        productId: String(row.item.productId),
-        productName: row.item.productName,
-        bestPrice: row.item.bestOffer.effectivePrice,
-        category: row.item.category,
-      }));
-    return ranked;
-  };
-
+  // ── Typeahead: lightweight product name lookup (same API as Dashboard SearchDropdown) ──
   useEffect(() => {
     if (!visible) return;
     if (searchDebounce.current) clearTimeout(searchDebounce.current);
     const q = searchQuery.trim();
+
+    // Clear immediately when user empties input
     if (!q) {
       setSuggestions([]);
+      setTypeaheadLoading(false);
       return;
     }
-    searchDebounce.current = setTimeout(() => {
-      const localSuggestions = buildSuggestions(q, comparisonItems);
-      setSuggestions(localSuggestions);
-      if (localSuggestions.length >= 3 || q.length < 2 || typeof lat !== "number" || typeof lng !== "number") return;
-      dealsHubService
-        .searchSmartBasket({
-          lat,
-          lng,
-          query: q,
-          maxComparisons: 25,
-          excludeProductIds: addedItems.map((item) => String(item.productId)),
-        })
-        .then((response) => {
-          const remoteItems = (response.comparisonItems || []) as ComparisonItem[];
-          if (remoteItems.length > 0) {
-            setComparisonItems((prev) => (prev.length > remoteItems.length ? prev : remoteItems));
-          }
-          setSuggestions(buildSuggestions(q, remoteItems.length > 0 ? remoteItems : comparisonItems));
-        })
-        .catch(() => undefined);
-    }, 180);
+
+    setTypeaheadLoading(true);
+
+    searchDebounce.current = setTimeout(async () => {
+      // Cancel any previous in-flight request
+      if (abortRef.current) abortRef.current.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      try {
+        // Use the SAME lightweight suggest API as the Dashboard search
+        // This returns product names instantly without doing price comparison
+        const response = await searchService.suggest({
+          q,
+          types: "product",
+          limit: 5,
+          ...(typeof lat === "number" && typeof lng === "number" ? { lat, lng } : {}),
+        });
+        if (controller.signal.aborted) return;
+
+        const products = (response?.products || []) as Array<{
+          id?: string;
+          _id?: string;
+          productId?: string;
+          name: string;
+          category?: string;
+          image?: string;
+        }>;
+
+        // Map to suggestion shape, de-duplicate
+        const seen = new Set<string>();
+        const mapped = products
+          .filter((p) => {
+            const id = String(p.id || p._id || p.productId || p.name);
+            if (seen.has(id)) return false;
+            seen.add(id);
+            return true;
+          })
+          .slice(0, 5)
+          .map((p) => ({
+            comparisonKey: String(p.id || p._id || p.productId || ""),
+            productId: String(p.id || p._id || p.productId || ""),
+            productName: p.name,
+            category: p.category,
+            image: p.image,
+          }));
+
+        setSuggestions(mapped);
+      } catch (err: any) {
+        if (err?.name === "AbortError") return;
+      } finally {
+        if (!controller.signal.aborted) setTypeaheadLoading(false);
+      }
+    }, 200);
+
     return () => {
       if (searchDebounce.current) clearTimeout(searchDebounce.current);
+      if (abortRef.current) abortRef.current.abort();
     };
-  }, [searchQuery, visible, lat, lng, comparisonItems, addedItems]);
+  }, [searchQuery, visible, lat, lng]);
+
+  useEffect(() => {
+    const showSuggestionsPanel = searchQuery.trim().length >= 1;
+    Animated.timing(suggestionsAnim, {
+      toValue: showSuggestionsPanel ? 1 : 0,
+      duration: showSuggestionsPanel ? 170 : 130,
+      easing: showSuggestionsPanel ? Easing.out(Easing.cubic) : Easing.in(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
+  }, [searchQuery, suggestionsAnim]);
+
+  useEffect(() => {
+    const showStatus = compareLoading || !!compareOutcome;
+    Animated.timing(statusAnim, {
+      toValue: showStatus ? 1 : 0,
+      duration: showStatus ? 170 : 110,
+      easing: showStatus ? Easing.out(Easing.cubic) : Easing.in(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
+  }, [compareLoading, compareOutcome, statusAnim]);
+
+  useEffect(() => {
+    const showCards = !loading && searchQuery.trim() === "" && filteredComparisonItems.length > 0;
+    Animated.timing(cardsAnim, {
+      toValue: showCards ? 1 : 0,
+      duration: showCards ? 180 : 90,
+      easing: showCards ? Easing.out(Easing.cubic) : Easing.in(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
+  }, [loading, searchQuery, filteredComparisonItems.length, cardsAnim]);
+
+  useEffect(() => {
+    if (compareOutcome?.kind !== "none") return;
+    const timer = setTimeout(() => {
+      setCompareOutcome((prev) => (prev?.kind === "none" ? null : prev));
+    }, 2200);
+    return () => clearTimeout(timer);
+  }, [compareOutcome]);
+
+  useEffect(() => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+  }, [suggestions.length, typeaheadLoading, filteredComparisonItems.length, compareOutcome, compareLoading]);
+
+  const searchModuleAnimatedStyle = useMemo(
+    () => ({
+      opacity: searchCardAnim,
+      transform: [
+        {
+          translateY: searchCardAnim.interpolate({
+            inputRange: [0, 1],
+            outputRange: [12, 0],
+          }),
+        },
+        {
+          scale: searchFocusAnim.interpolate({
+            inputRange: [0, 1],
+            outputRange: [1, 1.01],
+          }),
+        },
+      ],
+      shadowOpacity: searchFocusAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [0.06, 0.12],
+      }),
+    }),
+    [searchCardAnim, searchFocusAnim]
+  );
+
+  const suggestionsAnimatedStyle = useMemo(
+    () => ({
+      opacity: suggestionsAnim,
+      transform: [
+        {
+          translateY: suggestionsAnim.interpolate({
+            inputRange: [0, 1],
+            outputRange: [-6, 0],
+          }),
+        },
+        {
+          scaleY: suggestionsAnim.interpolate({
+            inputRange: [0, 1],
+            outputRange: [0.96, 1],
+          }),
+        },
+      ],
+    }),
+    [suggestionsAnim]
+  );
+
+  const statusAnimatedStyle = useMemo(
+    () => ({
+      opacity: statusAnim,
+      transform: [
+        {
+          translateY: statusAnim.interpolate({
+            inputRange: [0, 1],
+            outputRange: [8, 0],
+          }),
+        },
+      ],
+    }),
+    [statusAnim]
+  );
+
+  const cardsAnimatedStyle = useMemo(
+    () => ({
+      opacity: cardsAnim,
+      transform: [
+        {
+          translateY: cardsAnim.interpolate({
+            inputRange: [0, 1],
+            outputRange: [14, 0],
+          }),
+        },
+      ],
+    }),
+    [cardsAnim]
+  );
 
   const selectSuggestionAndCompare = async (suggestion: {
     comparisonKey: string;
     productId: string;
     productName: string;
-    bestPrice: number;
     category?: string;
   }) => {
     if (typeof lat !== "number" || typeof lng !== "number") return;
-    setLoading(true);
+    setCompareLoading(true);
+    setCompareSearchTerm(suggestion.productName);
+    setSuggestions([]);
+    setSearchQuery("");
+    setCompareOutcome(null);
     try {
       const response = await dealsHubService.searchSmartBasket({
         lat,
         lng,
         productIds: [suggestion.productId],
-        maxComparisons: 12,
+        maxComparisons: 20,
         excludeProductIds: addedItems.map((item) => String(item.productId)),
       });
-      const items = response.comparisonItems || [];
-      setComparisonItems(items);
+      const items = (response.comparisonItems || []) as ComparisonItem[];
+
+      if (items.length === 0) {
+        // Product not found near user at all
+        setCompareOutcome({ kind: "none", productName: suggestion.productName });
+        return;
+      }
+
+      const allOffers = items.flatMap((i) => i.offers);
+      const uniqueStores = new Set(allOffers.map((o) => String(o.storeId)));
+
+      if (uniqueStores.size <= 1) {
+        // Available in only one store — show single-store card
+        const firstOffer = allOffers[0];
+        const hasPrice =
+          firstOffer?.effectivePrice != null &&
+          Number.isFinite(firstOffer.effectivePrice) &&
+          firstOffer.effectivePrice > 0;
+        setCompareOutcome({
+          kind: "single",
+          productName: suggestion.productName,
+          storeName: firstOffer?.storeName ?? "Nearby store",
+          storeId: String(firstOffer?.storeId ?? ""),
+          price: hasPrice ? firstOffer.effectivePrice : null,
+        });
+        setComparisonItems(items);
+        setSelectedKeys(items.map((i) => i.comparisonKey));
+        setDefaultKeys([]);
+        setHasManualSelection(true);
+        setExpandedKey(null);
+        return;
+      }
+
+      // Multi-store — full comparison
       const keys = items.map((item) => item.comparisonKey);
+      setComparisonItems(items);
       setSelectedKeys(keys);
       setDefaultKeys([]);
       setHasManualSelection(true);
       setExpandedKey(keys[0] || null);
-      setSuggestions([]);
+      setCompareOutcome({ kind: "multi" });
+
       const payload = {
         comparisonItems: items,
         selectedKeys: keys,
@@ -339,13 +549,19 @@ export function SmartBasketSheet({
     } catch (error) {
       console.warn("[DealsHub] smart basket compare error:", error);
     } finally {
-      setLoading(false);
+      setCompareLoading(false);
     }
   };
 
   const clearSearch = () => {
     setSearchQuery("");
     setSuggestions([]);
+    setCompareOutcome(null);
+  };
+
+  const handlePopularKeywordPress = (keyword: string) => {
+    setSearchQuery(keyword);
+    setCompareOutcome(null);
   };
 
   const saveSelection = async (nextKeys: string[]) => {
@@ -414,7 +630,7 @@ export function SmartBasketSheet({
 
           <View style={styles.headBar}>
             <View style={styles.headIconCircle}>
-              <ArrowDownUp size={22} color="#166534" strokeWidth={2.1} />
+              <ScanSearch size={22} color="#166534" strokeWidth={2.1} />
             </View>
             <View style={styles.headTextBlock}>
               <Text style={styles.headTitle} numberOfLines={1}>
@@ -442,139 +658,276 @@ export function SmartBasketSheet({
           >
 
 
-            <View style={styles.searchWrap}>
-              <View style={[styles.searchInputWrap, searchQuery.length > 0 && styles.searchInputWrapFocused]}>
-                <Search size={15} color={searchQuery.length > 0 ? "#166534" : "#94A3B8"} />
-                <TextInput
-                  value={searchQuery}
-                  onChangeText={setSearchQuery}
-                  placeholder="Type a product name…"
-                  placeholderTextColor="#94A3B8"
-                  style={styles.searchInput}
-                  returnKeyType="search"
-                  autoCorrect={false}
-                  autoCapitalize="none"
-                />
-                {searchQuery.trim().length > 0 ? (
-                  <TouchableOpacity onPress={clearSearch} style={styles.clearIconBtn} activeOpacity={0.8}>
-                    <X size={13} color="#64748B" />
-                  </TouchableOpacity>
-                ) : null}
+            <Animated.View style={[styles.searchModuleCard, searchModuleAnimatedStyle]}>
+              <View style={styles.searchWrap}>
+                <View style={[styles.searchInputWrap, searchQuery.length > 0 && styles.searchInputWrapFocused]}>
+                  <Search size={16} color="#64748B" strokeWidth={2.2} />
+                  <TextInput
+                    value={searchQuery}
+                    onChangeText={setSearchQuery}
+                    onFocus={() => setIsSearchFocused(true)}
+                    onBlur={() => setIsSearchFocused(false)}
+                    placeholder="Search any product…"
+                    placeholderTextColor="#94A3B8"
+                    style={styles.searchInput}
+                    returnKeyType="search"
+                    autoCorrect={false}
+                    autoCapitalize="none"
+                  />
+                  {searchQuery.trim().length > 0 ? (
+                    <TouchableOpacity onPress={clearSearch} style={styles.clearIconBtn} activeOpacity={0.8}>
+                      <X size={13} color="#64748B" />
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
               </View>
-            </View>
+              <View style={styles.popularRow}>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.popularChipRow}
+                >
+                  {POPULAR_SEARCH_KEYWORDS.map((keyword, idx) => (
+                    <TouchableOpacity
+                      key={keyword}
+                      onPress={() => handlePopularKeywordPress(keyword)}
+                      activeOpacity={0.82}
+                      style={[
+                        styles.popularChip,
+                        idx === 0 && styles.popularChipAccent,
+                        searchQuery.trim().toLowerCase() === keyword.toLowerCase() && styles.popularChipActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.popularChipText,
+                          idx === 0 && styles.popularChipTextAccent,
+                          searchQuery.trim().toLowerCase() === keyword.toLowerCase() && styles.popularChipTextActive,
+                        ]}
+                      >
+                        {keyword}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </View>
+            </Animated.View>
 
 
 
-            {suggestions.length > 0 ? (
-              <View style={styles.suggestBox}>
-                {suggestions.map((item, idx) => {
-                  const q = searchQuery.trim().toLowerCase();
-                  const name: string = item.productName;
-                  const matchStart = name.toLowerCase().indexOf(q);
+            {/* ── Typeahead dropdown ────────────────────────────────── */}
+            {searchQuery.trim().length >= 1 ? (
+              <Animated.View style={[styles.suggestBox, suggestionsAnimatedStyle]}>
+                {typeaheadLoading && (
+                  <View style={styles.loadingState}>
+                    <ActivityIndicator size="small" color="#166534" />
+                    <View style={styles.loadingTextWrap}>
+                      <Text style={styles.loadingText}>Searching products...</Text>
+                      <Text style={styles.loadingSubText} numberOfLines={1}>
+                        Looking for "{searchQuery.trim()}"
+                      </Text>
+                    </View>
+                  </View>
+                )}
+
+                {/* Suggestion rows */}
+                {!typeaheadLoading && suggestions.map((item, idx) => {
                   return (
                     <TouchableOpacity
                       key={`${item.comparisonKey}-suggest`}
-                      style={[styles.suggestRow, idx === 0 && styles.suggestRowFirst]}
+                      style={styles.dropdownRow}
                       onPress={() => selectSuggestionAndCompare(item)}
                       activeOpacity={0.82}
                     >
-                      <View style={styles.suggestIconWrap}>
-                        <Search size={13} color="#94A3B8" strokeWidth={2} />
-                      </View>
-                      <View style={styles.suggestTextCol}>
-                        {matchStart >= 0 ? (
-                          <Text style={styles.suggestTitle} numberOfLines={1}>
-                            {name.slice(0, matchStart)}
-                            <Text style={styles.suggestHighlight}>{name.slice(matchStart, matchStart + q.length)}</Text>
-                            {name.slice(matchStart + q.length)}
-                          </Text>
+                        {item.image ? (
+                            <Image
+                                source={{ uri: resolveImageUrl(item.image) }}
+                                style={styles.productImageSmall}
+                                resizeMode="cover"
+                            />
                         ) : (
-                          <Text style={styles.suggestTitle} numberOfLines={1}>{name}</Text>
+                            <View style={[styles.productImageSmall, {
+                                backgroundColor: '#dcfce7',
+                                justifyContent: 'center',
+                                alignItems: 'center',
+                                borderWidth: 0
+                            }]}>
+                                <Package size={20} color="#166534" />
+                            </View>
                         )}
-                        {item.category ? (
-                          <Text style={styles.suggestMeta} numberOfLines={1}>{item.category}</Text>
-                        ) : null}
-                      </View>
-                      <Text style={styles.suggestPrice}>{formatMoney(item.bestPrice)}</Text>
+                        <View style={styles.dropdownRowContent}>
+                            <Text style={styles.dropdownRowTitle}>{item.productName}</Text>
+                            <View style={styles.dropdownRowMeta}>
+                                <View style={[styles.metaBadge, { backgroundColor: '#dcfce7' }]}>
+                                    <Text style={[styles.metaText, { color: '#166534' }]}>
+                                        {item.category || 'Product'}
+                                    </Text>
+                                </View>
+                            </View>
+                        </View>
                     </TouchableOpacity>
                   );
                 })}
-              </View>
+
+                {/* No matches state */}
+                {!typeaheadLoading && suggestions.length === 0 ? (
+                  <View style={styles.suggestEmptyRow}>
+                    <View style={[styles.iconBoxLarge, { backgroundColor: '#FEF2F2' }]}>
+                        <X size={32} color="#EF4444" />
+                    </View>
+                    <Text style={styles.suggestEmptyTitle}>No matches found</Text>
+                    <Text style={styles.suggestEmptyText}>Try checking for typos or using different keywords.</Text>
+                  </View>
+                ) : null}
+              </Animated.View>
             ) : null}
 
-            {!loading && filteredComparisonItems.length === 0 ? (
+            {/* ── Single-store availability card ─────────────────────────── */}
+            {compareOutcome?.kind === "single" ? (
+              <Animated.View style={[styles.singleStoreCard, statusAnimatedStyle]}>
+                <View style={styles.singleStoreIconWrap}>
+                  <MapPin size={20} color="#166534" strokeWidth={2.1} />
+                </View>
+                <View style={styles.singleStoreTextCol}>
+                  <Text style={styles.singleStoreProduct} numberOfLines={2}>
+                    {compareOutcome.productName}
+                  </Text>
+                  <Text style={styles.singleStoreLabel}>
+                    Available at{" "}
+                    <Text style={styles.singleStoreName}>{compareOutcome.storeName}</Text>
+                  </Text>
+                  {compareOutcome.price != null ? (
+                    <Text style={styles.singleStorePrice}>{formatMoney(compareOutcome.price)}</Text>
+                  ) : (
+                    <View style={styles.noPriceTag}>
+                      <Tag size={11} color="#94A3B8" strokeWidth={2} />
+                      <Text style={styles.noPriceTagText}>No price listed</Text>
+                    </View>
+                  )}
+                </View>
+                {compareOutcome.storeId ? (
+                  <TouchableOpacity
+                    style={styles.visitStoreBtn}
+                    activeOpacity={0.82}
+                    onPress={() => onOpenStore(compareOutcome.storeId)}
+                  >
+                    <Store size={14} color="#FFFFFF" strokeWidth={2.2} />
+                    <Text style={styles.visitStoreBtnText}>Visit</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </Animated.View>
+            ) : null}
+
+            {/* ── Not found near user ────────────────────────────────────── */}
+            {compareOutcome?.kind === "none" ? (
+              <Animated.View style={[styles.notFoundStrip, statusAnimatedStyle]}>
+                <Text style={styles.notFoundStripText} numberOfLines={1}>
+                  No nearby match. Try another keyword.
+                </Text>
+                <X size={14} color="#DC2626" strokeWidth={2.4} />
+              </Animated.View>
+            ) : null}
+
+            {/* ── Compare progress state ───────────────────────────────────── */}
+            {compareLoading ? (
+              <Animated.View style={[styles.loadingCard, statusAnimatedStyle]}>
+                <ActivityIndicator size="small" color="#166534" />
+                <View style={styles.loadingTextWrap}>
+                  <Text style={styles.loadingCardText}>Comparing nearby prices...</Text>
+                  <Text style={styles.loadingSubText} numberOfLines={1}>
+                    Checking stores for "{compareSearchTerm}"
+                  </Text>
+                </View>
+              </Animated.View>
+            ) : null}
+
+            {/* ── Default empty state: only when no products loaded at all ── */}
+            {!loading && compareOutcome == null && filteredComparisonItems.length === 0 && comparisonItems.length === 0 && suggestions.length === 0 && searchQuery.trim() === "" ? (
               <View style={styles.emptyCard}>
                 <LinearGradient colors={["#ECFDF5", "#D1FAE5"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.emptyIconRing}>
                   <Sparkles size={26} color="#166534" strokeWidth={2} />
                 </LinearGradient>
-                <Text style={styles.emptyTitle}>Try another keyword</Text>
-                <Text style={styles.emptyText}>No comparable products found in 2+ stores for this query.</Text>
+                <Text style={styles.emptyTitle}>Search a product</Text>
+                <Text style={styles.emptyText}>Type a product name above and tap to compare prices across nearby stores.</Text>
               </View>
             ) : null}
 
-            {!loading && filteredComparisonItems.length > 0 ? (
+            {/* ── Comparison cards (default on open OR after multi-store select) ── */}
+            {!loading && searchQuery.trim() === "" && filteredComparisonItems.length > 0 ? (
               <>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.filterRow}
-                  nestedScrollEnabled
-                >
-                  {categoryOptions.map((category) => {
-                    const active = category === selectedCategory;
-                    return (
-                      <TouchableOpacity
-                        key={category}
-                        style={[styles.filterChip, active && styles.filterChipActive]}
-                        onPress={() => setSelectedCategory(category)}
-                        activeOpacity={0.85}
-                      >
-                        <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>{category}</Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
+                {categoryOptions.length > 2 ? (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.filterRow}
+                    nestedScrollEnabled
+                  >
+                    {categoryOptions.map((category) => {
+                      const active = category === selectedCategory;
+                      return (
+                        <TouchableOpacity
+                          key={category}
+                          style={[styles.filterChip, active && styles.filterChipActive]}
+                          onPress={() => setSelectedCategory(category)}
+                          activeOpacity={0.85}
+                        >
+                          <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>{category}</Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+                ) : null}
               </>
             ) : null}
 
-            {filteredComparisonItems.map((item) => {
+            {!loading && searchQuery.trim() === "" ? filteredComparisonItems.map((item) => {
               const expanded = expandedKey === item.comparisonKey;
               const isFav = selectedKeys.includes(item.comparisonKey);
               return (
-                <View key={item.comparisonKey} style={styles.productCard}>
+                <Animated.View key={item.comparisonKey} style={[styles.productCard, cardsAnimatedStyle]}>
                   <TouchableOpacity
                     onPress={() => toggleSaved(item.comparisonKey)}
                     activeOpacity={0.7}
                     style={styles.heartFloat}
                     accessibilityRole="button"
                     accessibilityLabel="Favourite"
-                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                   >
                     <Heart
-                      size={18}
+                      size={20}
                       color={isFav ? "#EF4444" : "#CBD5E1"}
                       fill={isFav ? "#EF4444" : "none"}
                       strokeWidth={2}
                     />
                   </TouchableOpacity>
+
                   <Pressable
-                    style={styles.productHeaderPress}
+                    style={styles.productStationHeader}
                     onPress={() => toggleExpanded(item.comparisonKey)}
                     accessibilityRole="button"
                     accessibilityState={{ expanded }}
                   >
-                    <View style={styles.storeIconWrap}>
-                      <Store size={16} color="#166534" strokeWidth={2.2} />
+                    <View style={styles.productStationLeft}>
+                      <View style={styles.productImageContainer}>
+                        {item.productImage ? (
+                          <Image source={{ uri: resolveImageUrl(item.productImage) }} style={styles.productImage} />
+                        ) : (
+                          <Text style={styles.productEmoji}>🛍️</Text>
+                        )}
+                      </View>
+                      <View style={styles.productStationInfo}>
+                        <Text style={styles.productName} numberOfLines={2}>
+                          {item.productName}
+                        </Text>
+                        <Text style={styles.productCategory} numberOfLines={1}>
+                          {item.category || item.brand || "Product"}
+                        </Text>
+                      </View>
                     </View>
-                    <View style={styles.productTitleCol}>
-                      <Text style={styles.productName} numberOfLines={2}>
-                        {item.productName}
-                      </Text>
-                      <Text style={styles.productMeta} numberOfLines={1}>
-                        Best: {item.bestOffer.storeName}
-                      </Text>
-                    </View>
-                    <View style={styles.productHeaderRight}>
+                  </Pressable>
+
+                  <View style={styles.productStationFooter}>
+                    <View style={styles.priceStockSection}>
                       <LinearGradient
                         colors={["#166534", "#14532D"]}
                         start={{ x: 0, y: 0.5 }}
@@ -586,13 +939,23 @@ export function SmartBasketSheet({
                           {formatMoney(item.bestOffer.effectivePrice)}
                         </Text>
                       </LinearGradient>
-                      {expanded ? (
-                        <ChevronUp size={18} color="#94A3B8" strokeWidth={2.2} style={styles.chevron} />
-                      ) : (
-                        <ChevronDown size={18} color="#94A3B8" strokeWidth={2.2} style={styles.chevron} />
-                      )}
+                      <Text style={styles.bestPriceStoreName} numberOfLines={1}>
+                        at {item.bestOffer.storeName}
+                      </Text>
                     </View>
-                  </Pressable>
+                    <View style={styles.actionButtons}>
+                      <TouchableOpacity
+                        style={styles.directionButton}
+                        onPress={() => toggleExpanded(item.comparisonKey)}
+                      >
+                        {expanded ? (
+                          <ChevronUp size={20} color="#FFFFFF" strokeWidth={2.5} />
+                        ) : (
+                          <ChevronDown size={20} color="#FFFFFF" strokeWidth={2.5} />
+                        )}
+                      </TouchableOpacity>
+                    </View>
+                  </View>
 
                   {expanded ? (
                     <View style={styles.offersBlock}>
@@ -620,9 +983,10 @@ export function SmartBasketSheet({
                       ))}
                     </View>
                   ) : null}
-                </View>
+                </Animated.View>
               );
-            })}
+            }) : null}
+
           </ScrollView>
         </View>
       </View>
@@ -713,14 +1077,30 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 12,
-    paddingTop: 10,
+    paddingTop: 12,
     paddingBottom: 8,
   },
 
+  searchModuleCard: {
+    marginTop: 8,
+    marginBottom: 12,
+    borderRadius: 16,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    paddingHorizontal: 12,
+    paddingTop: 12,
+    paddingBottom: 10,
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    elevation: 2,
+  },
   searchWrap: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 10,
+    marginBottom: 8,
   },
   searchInputWrap: {
     flex: 1,
@@ -753,56 +1133,147 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: "#F1F5F9",
   },
+  popularRow: {
+    marginTop: 2,
+  },
+  popularChipRow: {
+    paddingRight: 2,
+  },
+  popularChip: {
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    backgroundColor: "#FFFFFF",
+    marginRight: 8,
+  },
+  popularChipAccent: {
+    borderColor: "#86EFAC",
+    backgroundColor: "#ECFDF5",
+  },
+  popularChipActive: {
+    backgroundColor: "#166534",
+    borderColor: "#166534",
+  },
+  popularChipText: {
+    color: "#475569",
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  popularChipTextAccent: {
+    color: "#166534",
+  },
+  popularChipTextActive: {
+    color: "#FFFFFF",
+  },
 
   suggestBox: {
     backgroundColor: "#FFFFFF",
-    borderWidth: 1.5,
-    borderColor: "#166534",
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
     borderRadius: 16,
     marginBottom: 12,
     overflow: "hidden",
-    shadowColor: "#166534",
+    shadowColor: "#0F172A",
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 4,
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    elevation: 3,
   },
-  suggestRowFirst: {},
-  suggestRow: {
+  loadingState: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
     paddingHorizontal: 14,
-    paddingVertical: 11,
+    paddingVertical: 12,
+    gap: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "#F1F5F9",
-  },
-  suggestIconWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
+    borderBottomColor: "#E2E8F0",
     backgroundColor: "#F8FAFC",
-    alignItems: "center",
-    justifyContent: "center",
   },
-  suggestTextCol: {
+  loadingTextWrap: {
     flex: 1,
     minWidth: 0,
   },
-  suggestTitle: {
-    color: "#0F172A",
-    fontSize: 14,
-    fontWeight: "600",
-  },
-  suggestHighlight: {
+  loadingText: {
     color: "#166534",
-    fontWeight: "800",
+    fontSize: 13,
+    fontWeight: "700",
   },
-  suggestMeta: {
-    color: "#94A3B8",
-    fontSize: 11,
+  loadingSubText: {
+    marginTop: 2,
+    color: "#64748B",
+    fontSize: 12,
     fontWeight: "500",
-    marginTop: 1,
+  },
+  dropdownRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+  },
+  productImageSmall: {
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    marginRight: 14,
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  dropdownRowContent: {
+    flex: 1,
+    justifyContent: 'center',
+    gap: 2,
+  },
+  dropdownRowTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#1E293B',
+  },
+  dropdownRowMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 2,
+  },
+  metaBadge: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    marginRight: 8,
+  },
+  metaText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  iconBoxLarge: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  suggestEmptyRow: {
+    padding: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  suggestEmptyTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#1E293B',
+    marginBottom: 8,
+    marginTop: 16,
+  },
+  suggestEmptyText: {
+    textAlign: 'center',
+    color: '#94A3B8',
+    fontSize: 13,
+    lineHeight: 20,
+    paddingHorizontal: 20,
   },
   suggestPrice: {
     color: "#166534",
@@ -876,6 +1347,42 @@ const styles = StyleSheet.create({
     lineHeight: 21,
     maxWidth: 300,
   },
+  loadingCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-start",
+    gap: 10,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 14,
+    padding: 18,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: "#BBF7D0",
+  },
+  notFoundStrip: {
+    minHeight: 40,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    marginBottom: 10,
+    backgroundColor: "#FEF2F2",
+    borderWidth: 1,
+    borderColor: "#FECACA",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  notFoundStripText: {
+    flex: 1,
+    color: "#B91C1C",
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  loadingCardText: {
+    color: "#166534",
+    fontSize: 14,
+    fontWeight: "700",
+  },
   filterRow: {
     paddingBottom: 14,
     gap: 8,
@@ -911,65 +1418,85 @@ const styles = StyleSheet.create({
     overflow: "visible",
     borderWidth: 1,
     borderColor: "#E2E8F0",
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 2 },
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
+    shadowRadius: 10,
+    elevation: 3,
+    padding: 16,
   },
   heartFloat: {
     position: "absolute",
-    top: -6,
-    right: -4,
+    top: 16,
+    right: 16,
     zIndex: 10,
-    padding: 4,
   },
-  productHeaderPress: {
+  productStationHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    marginBottom: 16,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: "#F1F5F9",
+  },
+  productStationLeft: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-    gap: 10,
+    flex: 1,
   },
-  storeIconWrap: {
-    width: 40,
-    height: 40,
+  productImageContainer: {
+    width: 48,
+    height: 48,
     borderRadius: 12,
-    backgroundColor: "#ECFDF5",
+    backgroundColor: "#F8FAFC",
     alignItems: "center",
     justifyContent: "center",
+    marginRight: 12,
     borderWidth: 1,
-    borderColor: "#BBF7D0",
+    borderColor: "#E2E8F0",
+    overflow: "hidden",
   },
-  productTitleCol: {
+  productImage: {
+    width: "100%",
+    height: "100%",
+    resizeMode: "contain",
+  },
+  productEmoji: {
+    fontSize: 24,
+  },
+  productStationInfo: {
     flex: 1,
-    minWidth: 0,
+    paddingRight: 30, // Make room for the heart icon
   },
   productName: {
-    color: "#0F172A",
-    fontSize: 15,
-    fontWeight: "800",
-    letterSpacing: -0.2,
-    lineHeight: 20,
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#1E293B",
+    marginBottom: 4,
   },
-  productMeta: {
-    color: "#64748B",
+  productCategory: {
     fontSize: 12,
-    fontWeight: "600",
-    marginTop: 4,
+    color: "#64748B",
+    fontWeight: "500",
   },
-  productHeaderRight: {
+  productStationFooter: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  priceStockSection: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    flexShrink: 0,
+    gap: 8,
+    flex: 1,
   },
   bestPricePill: {
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 12,
-    minWidth: 72,
     alignItems: "center",
+    justifyContent: "center",
   },
   bestPriceLabel: {
     fontSize: 9,
@@ -985,9 +1512,23 @@ const styles = StyleSheet.create({
     letterSpacing: -0.3,
     marginTop: 2,
   },
-
-  chevron: {
-    marginLeft: 2,
+  bestPriceStoreName: {
+    fontSize: 13,
+    color: "#64748B",
+    fontWeight: "600",
+    flexShrink: 1,
+  },
+  actionButtons: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  directionButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: "#166534",
+    alignItems: "center",
+    justifyContent: "center",
   },
   offersBlock: {
     paddingHorizontal: 12,
@@ -1028,5 +1569,88 @@ const styles = StyleSheet.create({
   },
   offerPriceBest: {
     color: "#166534",
+  },
+
+  // ── Single-store availability card ───────────────────────────────────
+  singleStoreCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
+    marginBottom: 12,
+    padding: 16,
+    gap: 14,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    elevation: 3,
+  },
+  singleStoreIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: "#F8FAFC",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    flexShrink: 0,
+  },
+  singleStoreTextCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 3,
+  },
+  singleStoreProduct: {
+    color: "#0F172A",
+    fontSize: 15,
+    fontWeight: "800",
+    letterSpacing: -0.2,
+    lineHeight: 20,
+  },
+  singleStoreLabel: {
+    color: "#64748B",
+    fontSize: 13,
+    fontWeight: "500",
+  },
+  singleStoreName: {
+    color: "#166534",
+    fontWeight: "700",
+  },
+  singleStorePrice: {
+    color: "#166534",
+    fontSize: 15,
+    fontWeight: "900",
+    letterSpacing: -0.3,
+    marginTop: 2,
+  },
+  noPriceTag: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginTop: 4,
+  },
+  noPriceTagText: {
+    color: "#94A3B8",
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  visitStoreBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: "#166534",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    flexShrink: 0,
+  },
+  visitStoreBtnText: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "700",
   },
 });

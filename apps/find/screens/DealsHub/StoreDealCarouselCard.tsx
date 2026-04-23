@@ -159,22 +159,27 @@ export function StoreDealCarouselCard({
             </View>
           )}
           <LinearGradient
-            colors={["transparent", "rgba(12, 10, 9, 0.55)"]}
-            locations={[0.35, 1]}
+            colors={["transparent", "rgba(0, 0, 0, 0.7)"]}
+            locations={[0.4, 1]}
             style={styles.gridImageGradient}
             pointerEvents="none"
           />
           {badge && !hideOfferBadge ? (
-            <View style={styles.gridBadgePill}>
-              <Tag size={11} color={DH.primary} strokeWidth={2.2} />
+            <LinearGradient
+              colors={["#EA580C", "#DC2626"]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.gridBadgePill}
+            >
+              <Tag size={10} color="#FFFFFF" strokeWidth={2.2} />
               <Text style={styles.gridBadgeText} numberOfLines={1}>
                 {badge}
               </Text>
-            </View>
+            </LinearGradient>
           ) : null}
           {item.storeDistanceText ? (
             <View style={styles.gridDistanceChip} accessible={false} accessibilityElementsHidden>
-              <MapPin size={11} color="#FAFAF9" strokeWidth={2.2} />
+              <MapPin size={10} color="#FAFAF9" strokeWidth={2.2} />
               <Text style={styles.gridDistanceText} numberOfLines={1}>
                 {item.storeDistanceText}
               </Text>
@@ -183,12 +188,9 @@ export function StoreDealCarouselCard({
         </View>
 
         <View style={styles.gridBody}>
-          <View style={styles.gridStoreRow}>
-            <Text style={styles.gridStoreName} numberOfLines={2}>
-              {item.productName || item.storeName}
-            </Text>
-            <ChevronRight size={16} color={DH.textMuted} strokeWidth={2.4} />
-          </View>
+          <Text style={styles.gridStoreName} numberOfLines={2}>
+            {item.productName || item.brand || item.category || "Special Offer"}
+          </Text>
 
           <GridPriceBlock item={item} />
 
@@ -288,27 +290,27 @@ export function StoreDealCarouselCard({
 
 const styles = StyleSheet.create({
   cardGrid: {
-    backgroundColor: DH.surfaceCard,
-    borderRadius: DH_RADIUS.card,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
     overflow: "hidden",
     borderWidth: 1,
-    borderColor: DH.borderHair,
+    borderColor: "#E2E8F0",
     ...Platform.select({
       ios: {
-        shadowColor: DH.shadow,
-        shadowOffset: { width: 0, height: 3 },
-        shadowOpacity: 0.04,
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.07,
         shadowRadius: 8,
       },
       android: {
-        elevation: 2,
+        elevation: 3,
       },
     }),
   },
   gridImageSection: {
     width: "100%",
-    aspectRatio: 1,
-    backgroundColor: DH.surface2,
+    aspectRatio: 1.33,
+    backgroundColor: "#F1F5F9",
     overflow: "hidden",
   },
   gridHeroImg: {
@@ -321,13 +323,13 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    height: "48%",
+    height: "60%",
   },
   gridImageFallback: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: DH.surfaceMint,
+    backgroundColor: "#DCFCE7",
   },
   gridBadgePill: {
     position: "absolute",
@@ -335,122 +337,85 @@ const styles = StyleSheet.create({
     left: 10,
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 10,
-    maxWidth: "78%",
-    backgroundColor: "rgba(255, 255, 255, 0.96)",
-    borderWidth: 1,
-    borderColor: "rgba(22, 101, 52, 0.12)",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
     ...Platform.select({
       ios: {
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.06,
+        shadowColor: "#EA580C",
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.35,
         shadowRadius: 6,
+      },
+      android: {
+        elevation: 4,
       },
     }),
   },
   gridBadgeText: {
-    color: DH.primaryDark,
-    fontSize: 11,
+    color: "#FFFFFF",
+    fontSize: 10,
     fontWeight: "800",
-    letterSpacing: 0.2,
+    letterSpacing: 0.3,
+    textTransform: "uppercase",
     flexShrink: 1,
   },
   gridDistanceChip: {
     position: "absolute",
-    bottom: 8,
-    right: 8,
+    bottom: 10,
+    left: 10,
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: 999,
-    backgroundColor: "rgba(12, 10, 9, 0.42)",
-    maxWidth: "55%",
   },
   gridDistanceText: {
     color: "#FAFAF9",
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "700",
     flexShrink: 1,
   },
   gridBody: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     paddingTop: 10,
     paddingBottom: 12,
     gap: 4,
   },
-  gridStoreRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginBottom: 2,
-  },
-  gridLogoRing: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    overflow: "hidden",
-    backgroundColor: DH.surface2,
-    borderWidth: 1,
-    borderColor: DH.border,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  gridLogoImg: {
-    width: "100%",
-    height: "100%",
-    resizeMode: "cover",
-  },
-  gridLogoLetter: {
-    color: DH.primary,
-    fontSize: 12,
-    fontWeight: "800",
-  },
   gridStoreName: {
-    flex: 1,
-    minWidth: 0,
-    color: DH.ink,
+    color: "#111827",
     fontSize: 13,
-    fontWeight: "700",
-    letterSpacing: -0.15,
+    fontWeight: "800",
+    lineHeight: 17,
+    letterSpacing: -0.2,
   },
   gridHeadline: {
-    color: DH.primary,
+    color: "#166534",
     fontSize: 17,
     fontWeight: "800",
     letterSpacing: -0.35,
     lineHeight: 22,
   },
   gridHeadlineNeutral: {
-    color: DH.text,
+    color: "#111827",
   },
   gridPriceRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    gap: 6,
+    gap: 4,
   },
   gridDealPrice: {
-    color: DH.primary,
-    fontSize: 18,
+    color: "#166534",
+    fontSize: 16,
     fontWeight: "900",
-    letterSpacing: -0.4,
+    letterSpacing: -0.5,
     flexShrink: 1,
-    minWidth: 0,
-    paddingRight: 4,
   },
   gridWasPrice: {
-    color: DH.textMuted,
+    color: "#94A3B8",
     fontSize: 12,
     fontWeight: "600",
     textDecorationLine: "line-through",
-    flexShrink: 0,
-    textAlign: "right",
+    flexShrink: 1,
   },
   gridSubtitle: {
     color: DH.textSoft,

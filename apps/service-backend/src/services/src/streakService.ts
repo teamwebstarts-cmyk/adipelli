@@ -193,7 +193,7 @@ async function saveRejectedScan(
   models: Models,
   userId: string,
   storeId: string,
-  imageUrl: string,
+  imageUrl: string | undefined,
   aiResult: AIReceiptResult,
   reason:
     | "DUPLICATE_RECEIPT"
@@ -215,7 +215,7 @@ async function saveRejectedScan(
     await models.receiptScan.create({
       userId: toObjectId(userId),
       storeId: toObjectId(storeId),
-      imageUrl,
+      ...(imageUrl ? { imageUrl } : {}),
       merchantName: aiResult.storeName,
       receiptDate: aiResult.receiptDate || fallbackReceiptDate,
       receiptTime: aiResult.receiptTime,
@@ -258,7 +258,7 @@ export async function processReceiptScan(
   userId: string,
   storeId: string,
   aiResult: AIReceiptResult,
-  imageUrl: string,
+  imageUrl?: string,
   userTimezone?: string
 ) {
   const today = getTodayInTimezone(userTimezone);
@@ -506,7 +506,7 @@ export async function processReceiptScan(
       userId: normalizedUserId,
       storeId: normalizedStoreId,
       streakRecordId: updatedRecord._id,
-      imageUrl,
+      ...(imageUrl ? { imageUrl } : {}),
       merchantName: aiResult.storeName,
       receiptDate: aiResult.receiptDate || today,
       receiptTime: aiResult.receiptTime,

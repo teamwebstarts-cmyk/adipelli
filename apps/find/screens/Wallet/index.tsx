@@ -796,7 +796,7 @@ export default function WalletScreen() {
                     style={styles.actionButton}
                     onPress={() => setWithdrawModalVisible(true)}
                     activeOpacity={0.8}
-                    disabled={availableBalance < (walletInfo?.limits?.minWithdrawalAmount || 2)}
+                    disabled={availableBalance < (walletInfo?.limits?.minWithdrawalAmount || 20)}
                   >
                     <LinearGradient
                       colors={["#4ADE80", "#22C55E", "#166534"]}
@@ -1025,86 +1025,86 @@ export default function WalletScreen() {
                   </Text>
 
                   <View style={styles.limitsInner}>
-                  <View style={styles.limitsContent}>
-                    {/* Min & Max */}
-                    <View style={styles.limitRow}>
-                      <View style={styles.limitRowLeft}>
-                        <DollarSign size={18} color="#64748B" strokeWidth={2} />
-                        <Text style={styles.limitRowLabel}>Minimum Amount</Text>
-                      </View>
-                      <Text style={styles.limitRowValue}>
-                        ${walletInfo.limits.minWithdrawalAmount}
-                      </Text>
-                    </View>
-
-                    <View style={styles.limitRow}>
-                      <View style={styles.limitRowLeft}>
-                        <DollarSign size={18} color="#64748B" strokeWidth={2} />
-                        <Text style={styles.limitRowLabel}>Maximum Amount</Text>
-                      </View>
-                      <Text style={styles.limitRowValue}>
-                        ${walletInfo.limits.maxWithdrawalAmount}
-                      </Text>
-                    </View>
-
-                    {/* Daily Limit Progress */}
-                    <View style={styles.dailyLimitSection}>
-                      <View style={styles.dailyLimitHeader}>
+                    <View style={styles.limitsContent}>
+                      {/* Min & Max */}
+                      <View style={styles.limitRow}>
                         <View style={styles.limitRowLeft}>
-                          <Clock size={18} color="#16A34A" strokeWidth={2} />
-                          <Text style={styles.limitRowLabel}>Daily Limit</Text>
+                          <DollarSign size={18} color="#64748B" strokeWidth={2} />
+                          <Text style={styles.limitRowLabel}>Minimum Amount</Text>
                         </View>
-                        <Text style={styles.dailyLimitTotal}>
-                          ${walletInfo.limits.dailyWithdrawalLimit}
+                        <Text style={styles.limitRowValue}>
+                          ${walletInfo.limits.minWithdrawalAmount}
                         </Text>
                       </View>
 
-                      <View style={styles.progressBarContainer}>
-                        <View style={styles.progressBarBg}>
-                          <View
-                            style={[
-                              styles.progressBarFill,
-                              {
-                                width: `${(() => {
-                                  const cap = Number(walletInfo.limits.dailyWithdrawalLimit);
-                                  if (!Number.isFinite(cap) || cap <= 0) return 0;
-                                  const rem = Number(walletInfo.limits.remainingDailyLimit);
-                                  const r = Number.isFinite(rem) ? rem : 0;
-                                  return Math.min(100, Math.max(0, ((cap - r) / cap) * 100));
-                                })()}%`,
-                              },
-                            ]}
-                          />
+                      <View style={styles.limitRow}>
+                        <View style={styles.limitRowLeft}>
+                          <DollarSign size={18} color="#64748B" strokeWidth={2} />
+                          <Text style={styles.limitRowLabel}>Maximum Amount</Text>
+                        </View>
+                        <Text style={styles.limitRowValue}>
+                          ${walletInfo.limits.maxWithdrawalAmount}
+                        </Text>
+                      </View>
+
+                      {/* Daily Limit Progress */}
+                      <View style={styles.dailyLimitSection}>
+                        <View style={styles.dailyLimitHeader}>
+                          <View style={styles.limitRowLeft}>
+                            <Clock size={18} color="#16A34A" strokeWidth={2} />
+                            <Text style={styles.limitRowLabel}>Daily Limit</Text>
+                          </View>
+                          <Text style={styles.dailyLimitTotal}>
+                            ${walletInfo.limits.dailyWithdrawalLimit}
+                          </Text>
+                        </View>
+
+                        <View style={styles.progressBarContainer}>
+                          <View style={styles.progressBarBg}>
+                            <View
+                              style={[
+                                styles.progressBarFill,
+                                {
+                                  width: `${(() => {
+                                    const cap = Number(walletInfo.limits.dailyWithdrawalLimit);
+                                    if (!Number.isFinite(cap) || cap <= 0) return 0;
+                                    const rem = Number(walletInfo.limits.remainingDailyLimit);
+                                    const r = Number.isFinite(rem) ? rem : 0;
+                                    return Math.min(100, Math.max(0, ((cap - r) / cap) * 100));
+                                  })()}%`,
+                                },
+                              ]}
+                            />
+                          </View>
+                        </View>
+
+                        <View style={styles.progressLabels}>
+                          <Text style={styles.progressLabelLeft}>
+                            Used: $
+                            {(() => {
+                              const cap = Number(walletInfo.limits.dailyWithdrawalLimit);
+                              const rem = Number(walletInfo.limits.remainingDailyLimit);
+                              if (!Number.isFinite(cap) || !Number.isFinite(rem)) return "0.00";
+                              return Math.max(0, cap - rem).toFixed(2);
+                            })()}
+                          </Text>
+                          <Text style={styles.progressLabelRight}>
+                            Remaining: $
+                            {Number.isFinite(Number(walletInfo.limits.remainingDailyLimit))
+                              ? Math.max(0, Number(walletInfo.limits.remainingDailyLimit)).toFixed(2)
+                              : "0.00"}
+                          </Text>
                         </View>
                       </View>
 
-                      <View style={styles.progressLabels}>
-                        <Text style={styles.progressLabelLeft}>
-                          Used: $
-                          {(() => {
-                            const cap = Number(walletInfo.limits.dailyWithdrawalLimit);
-                            const rem = Number(walletInfo.limits.remainingDailyLimit);
-                            if (!Number.isFinite(cap) || !Number.isFinite(rem)) return "0.00";
-                            return Math.max(0, cap - rem).toFixed(2);
-                          })()}
-                        </Text>
-                        <Text style={styles.progressLabelRight}>
-                          Remaining: $
-                          {Number.isFinite(Number(walletInfo.limits.remainingDailyLimit))
-                            ? Math.max(0, Number(walletInfo.limits.remainingDailyLimit)).toFixed(2)
-                            : "0.00"}
+                      {/* Reset Notice */}
+                      <View style={styles.resetNotice}>
+                        <Clock size={14} color="#94A3B8" strokeWidth={2} />
+                        <Text style={styles.resetNoticeText}>
+                          Daily limit resets at midnight
                         </Text>
                       </View>
                     </View>
-
-                    {/* Reset Notice */}
-                    <View style={styles.resetNotice}>
-                      <Clock size={14} color="#94A3B8" strokeWidth={2} />
-                      <Text style={styles.resetNoticeText}>
-                        Daily limit resets at midnight
-                      </Text>
-                    </View>
-                  </View>
                   </View>
                 </View>
               )}
@@ -1122,8 +1122,8 @@ export default function WalletScreen() {
         onClose={() => setWithdrawModalVisible(false)}
         onSubmit={handleWithdraw}
         limits={{
-          min: walletInfo?.limits?.minWithdrawalAmount || 2,
-          max: walletInfo?.limits?.maxWithdrawalAmount || 100,
+          min: walletInfo?.limits?.minWithdrawalAmount || 20,
+          max: walletInfo?.limits?.maxWithdrawalAmount || 50,
           remaining: walletInfo?.limits?.remainingDailyLimit || 50,
         }}
         balance={availableBalance}

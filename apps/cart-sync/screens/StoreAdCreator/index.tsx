@@ -101,6 +101,10 @@ export default function StoreAdCreatorScreen() {
       ? (StatusBar.currentHeight || 0) + 12
       : Math.max(insets.top, 14) + 8;
   const { store, user } = useAuth();
+  const isApprovalPending = !store ? false : !store.verified;
+  const approvalTitle = "Pending approval";
+  const approvalMessage =
+    "Your shop is pending admin approval. This feature unlocks after approval.";
 
   const [mainTab, setMainTab] = useState<MainTab>("create");
   const [createSubTab, setCreateSubTab] = useState<CreateSubTab>("upload");
@@ -234,6 +238,10 @@ export default function StoreAdCreatorScreen() {
   };
 
   const switchCreateSub = (sub: CreateSubTab) => {
+    if (isApprovalPending) {
+      Alert.alert(approvalTitle, approvalMessage);
+      return;
+    }
     clearDatePicker();
     setCreateSubTab(sub);
     if (sub === "upload") {
@@ -246,6 +254,10 @@ export default function StoreAdCreatorScreen() {
   };
 
   const onPickSingleImage = async () => {
+    if (isApprovalPending) {
+      Alert.alert(approvalTitle, approvalMessage);
+      return;
+    }
     const file = await pickImage();
     if (!file) return;
     setPickedFile(file);
@@ -269,6 +281,10 @@ export default function StoreAdCreatorScreen() {
   };
 
   const runGenerate = async () => {
+    if (isApprovalPending) {
+      Alert.alert(approvalTitle, approvalMessage);
+      return;
+    }
     if (!prompt.trim()) {
       Alert.alert("Add a prompt", "Describe the image you want.");
       return;
@@ -293,6 +309,10 @@ export default function StoreAdCreatorScreen() {
   };
 
   const openDatePicker = (field: "start" | "end") => {
+    if (isApprovalPending) {
+      Alert.alert(approvalTitle, approvalMessage);
+      return;
+    }
     if (isBusy) return;
     pickerFieldRef.current = field;
     if (Platform.OS === "android") {
@@ -349,6 +369,10 @@ export default function StoreAdCreatorScreen() {
   };
 
   const onCreateDeal = async () => {
+    if (isApprovalPending) {
+      Alert.alert(approvalTitle, approvalMessage);
+      return;
+    }
     if (!store?._id) {
       Alert.alert("Store needed", "Finish store setup in Settings first.");
       return;
@@ -415,6 +439,10 @@ export default function StoreAdCreatorScreen() {
   };
 
   const confirmDeleteDeal = (deal: IAdCampaign) => {
+    if (isApprovalPending) {
+      Alert.alert(approvalTitle, approvalMessage);
+      return;
+    }
     const id = String((deal as any)._id);
     Alert.alert("Delete deal?", "This cannot be undone.", [
       { text: "Cancel", style: "cancel" },
@@ -500,7 +528,7 @@ export default function StoreAdCreatorScreen() {
         <TouchableOpacity
           style={styles.dealDeleteBtn}
           onPress={() => confirmDeleteDeal(item)}
-          disabled={isBusy}
+          disabled={isBusy || isApprovalPending}
           accessibilityRole="button"
           accessibilityLabel="Delete deal"
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -593,6 +621,13 @@ export default function StoreAdCreatorScreen() {
         </View>
       </View>
 
+      {isApprovalPending ? (
+        <View style={styles.pendingBanner}>
+          <Text style={styles.pendingBannerTitle}>{approvalTitle}</Text>
+          <Text style={styles.pendingBannerText}>{approvalMessage}</Text>
+        </View>
+      ) : null}
+
       {mainTab === "create" ? (
         <Text style={styles.contextLine} numberOfLines={2}>
           Add an image, optional text, and when the deal runs.
@@ -674,7 +709,12 @@ export default function StoreAdCreatorScreen() {
                     <Text style={styles.cardHint}>Wide images look best. You can change it before you publish.</Text>
                   </View>
                 </View>
-                <TouchableOpacity style={styles.primaryBtn} onPress={onPickSingleImage} disabled={isBusy} activeOpacity={0.9}>
+                <TouchableOpacity
+                  style={styles.primaryBtn}
+                  onPress={onPickSingleImage}
+                  disabled={isBusy || isApprovalPending}
+                  activeOpacity={0.9}
+                >
                   {isBusy && pickedFile && !uploadedImageUrl ? (
                     <ActivityIndicator color="#FFFFFF" />
                   ) : (
@@ -690,7 +730,12 @@ export default function StoreAdCreatorScreen() {
                         style={styles.previewGradient}
                       />
                     </View>
-                    <TouchableOpacity style={styles.clearPhotoBtn} onPress={clearUploadImage} disabled={isBusy} activeOpacity={0.9}>
+                    <TouchableOpacity
+                      style={styles.clearPhotoBtn}
+                      onPress={clearUploadImage}
+                      disabled={isBusy || isApprovalPending}
+                      activeOpacity={0.9}
+                    >
                       <Text style={styles.clearPhotoText}>Remove</Text>
                     </TouchableOpacity>
                   </View>
@@ -721,7 +766,7 @@ export default function StoreAdCreatorScreen() {
                       key={n}
                       style={[styles.chip, sampleCount === n && styles.chipActive]}
                       onPress={() => setSampleCount(n)}
-                      disabled={isBusy}
+                      disabled={isBusy || isApprovalPending}
                     >
                       <Text style={[styles.chipText, sampleCount === n && styles.chipTextActive]}>{n}</Text>
                     </TouchableOpacity>
@@ -730,7 +775,12 @@ export default function StoreAdCreatorScreen() {
                 <Text style={styles.cardHintSmall}>
                   Output matches the wide banner shape used on the Find app home feed.
                 </Text>
-                <TouchableOpacity style={styles.aiBtn} onPress={runGenerate} disabled={isBusy} activeOpacity={0.9}>
+                <TouchableOpacity
+                  style={styles.aiBtn}
+                  onPress={runGenerate}
+                  disabled={isBusy || isApprovalPending}
+                  activeOpacity={0.9}
+                >
                   {isBusy ? (
                     <ActivityIndicator color="#FFFFFF" />
                   ) : (
@@ -799,7 +849,12 @@ export default function StoreAdCreatorScreen() {
                 multiline
               />
               <Text style={styles.scheduleSectionLabel}>Schedule</Text>
-              <TouchableOpacity style={styles.dateRow} onPress={() => openDatePicker("start")} disabled={isBusy} activeOpacity={0.75}>
+              <TouchableOpacity
+                style={styles.dateRow}
+                onPress={() => openDatePicker("start")}
+                disabled={isBusy || isApprovalPending}
+                activeOpacity={0.75}
+              >
                 <View style={styles.dateRowLeft}>
                   <View style={styles.dateIconWrap}>
                     <Calendar size={18} color={BRAND_GREEN} strokeWidth={2.2} />
@@ -813,7 +868,12 @@ export default function StoreAdCreatorScreen() {
                   <ChevronRight size={18} color="#94A3B8" strokeWidth={2.2} />
                 </View>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.dateRow, styles.dateRowLast]} onPress={() => openDatePicker("end")} disabled={isBusy} activeOpacity={0.75}>
+              <TouchableOpacity
+                style={[styles.dateRow, styles.dateRowLast]}
+                onPress={() => openDatePicker("end")}
+                disabled={isBusy || isApprovalPending}
+                activeOpacity={0.75}
+              >
                 <View style={styles.dateRowLeft}>
                   <View style={styles.dateIconWrap}>
                     <Clock size={18} color={BRAND_GREEN} strokeWidth={2.2} />
@@ -840,9 +900,12 @@ export default function StoreAdCreatorScreen() {
             ) : null}
 
             <TouchableOpacity
-              style={[styles.publishBtn, (!canCreate || isBusy) && styles.publishBtnDisabled]}
+              style={[
+                styles.publishBtn,
+                (!canCreate || isBusy || isApprovalPending) && styles.publishBtnDisabled,
+              ]}
               onPress={onCreateDeal}
-              disabled={!canCreate || isBusy}
+              disabled={!canCreate || isBusy || isApprovalPending}
               activeOpacity={0.92}
             >
               <LinearGradient
@@ -920,6 +983,28 @@ const styles = StyleSheet.create({
   mainTabBtnActive: { backgroundColor: BRAND_GREEN },
   mainTabText: { fontSize: 14, fontWeight: "700", color: COFFEE_STREAK.textMuted },
   mainTabTextActive: { color: "#FFFFFF" },
+  pendingBanner: {
+    backgroundColor: "#FEF3C7",
+    borderColor: "#FDE68A",
+    borderWidth: 1,
+    borderRadius: 14,
+    marginHorizontal: 16,
+    marginTop: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  pendingBannerTitle: {
+    color: "#92400E",
+    fontSize: 13,
+    fontWeight: "800",
+    marginBottom: 4,
+  },
+  pendingBannerText: {
+    color: "#92400E",
+    fontSize: 12,
+    fontWeight: "600",
+    lineHeight: 17,
+  },
   contextLine: {
     marginHorizontal: 20,
     marginTop: 10,

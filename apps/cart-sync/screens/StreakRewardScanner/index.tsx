@@ -27,6 +27,7 @@ import type { RedeemBarcodeResult } from "../../services/streak";
 import { COFFEE_STREAK } from "../../styles/coffeeStreakTheme";
 import { isSmallScreen, SCREEN_W } from "../../utils/responsive";
 import { SettingsFlowHeader } from "../../components/SettingsFlowHeader";
+import { ModalDimmedBackdrop } from "../../components/ModalDimmedBackdrop";
 
 const BRAND_GREEN = COFFEE_STREAK.green;
 const BRAND_GREEN_DARK = COFFEE_STREAK.greenDark;
@@ -169,51 +170,51 @@ export default function StreakRewardScannerScreen() {
 
         {/* Camera View */}
         <View style={styles.cameraContainer}>
-        <CameraView
-          style={styles.camera}
-          onBarcodeScanned={scanned ? undefined : handleBarCodeScanned}
-          barcodeScannerSettings={{ barcodeTypes: ["code128"] }}
-        />
+          <CameraView
+            style={styles.camera}
+            onBarcodeScanned={scanned ? undefined : handleBarCodeScanned}
+            barcodeScannerSettings={{ barcodeTypes: ["code128"] }}
+          />
 
-        {/* Scan Frame */}
-        <View style={styles.scanFrame}>
-          <View style={[styles.corner, styles.cornerTopLeft]} />
-          <View style={[styles.corner, styles.cornerTopRight]} />
-          <View style={[styles.corner, styles.cornerBottomLeft]} />
-          <View style={[styles.corner, styles.cornerBottomRight]} />
+          {/* Scan Frame */}
+          <View style={styles.scanFrame}>
+            <View style={[styles.corner, styles.cornerTopLeft]} />
+            <View style={[styles.corner, styles.cornerTopRight]} />
+            <View style={[styles.corner, styles.cornerBottomLeft]} />
+            <View style={[styles.corner, styles.cornerBottomRight]} />
+          </View>
+
+          {loading && (
+            <View style={styles.loadingOverlay}>
+              <View style={styles.loadingCard}>
+                <Coffee size={28} color={COFFEE_AMBER} strokeWidth={2} />
+                <Text style={styles.loadingText}>Verifying reward…</Text>
+              </View>
+            </View>
+          )}
         </View>
 
-        {loading && (
-          <View style={styles.loadingOverlay}>
-            <View style={styles.loadingCard}>
-              <Coffee size={28} color={COFFEE_AMBER} strokeWidth={2} />
-              <Text style={styles.loadingText}>Verifying reward…</Text>
-            </View>
-          </View>
-        )}
-      </View>
-
-      {/* Bottom bar */}
-      <View style={[styles.bottomContainer, { paddingBottom: bottomPad }]}>
-        <TouchableOpacity
-          style={[
-            styles.manualButtonWrap,
-            scanned && !showResultModal && styles.manualButtonDisabled,
-          ]}
-          onPress={() => setShowManualEntryModal(true)}
-          disabled={scanned && !showResultModal}
-          activeOpacity={0.92}
-        >
-          <LinearGradient
-            colors={[...COFFEE_STREAK.gradientPrimary]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.manualButton}
+        {/* Bottom bar */}
+        <View style={[styles.bottomContainer, { paddingBottom: bottomPad }]}>
+          <TouchableOpacity
+            style={[
+              styles.manualButtonWrap,
+              scanned && !showResultModal && styles.manualButtonDisabled,
+            ]}
+            onPress={() => setShowManualEntryModal(true)}
+            disabled={scanned && !showResultModal}
+            activeOpacity={0.92}
           >
-            <Text style={styles.manualButtonText}>Enter code manually</Text>
-          </LinearGradient>
-        </TouchableOpacity>
-      </View>
+            <LinearGradient
+              colors={[...COFFEE_STREAK.gradientPrimary]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.manualButton}
+            >
+              <Text style={styles.manualButtonText}>Enter code manually</Text>
+            </LinearGradient>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Result Modal */}
@@ -224,13 +225,17 @@ export default function StreakRewardScannerScreen() {
         onRequestClose={resetScanner}
         statusBarTranslucent
       >
-        <View style={styles.modalOverlayWrapper}>
-          <View style={styles.modalOverlayBg} />
+        <ModalDimmedBackdrop
+          onRequestClose={resetScanner}
+          contentLayout="bottom"
+          backdropColor="rgba(15, 23, 42, 0.65)"
+        >
           <View
             style={[
               styles.modalOverlay,
               { paddingBottom: Math.max(16, insets.bottom + 12) },
             ]}
+            pointerEvents="box-none"
           >
             <View style={styles.resultModal}>
               <LinearGradient
@@ -292,7 +297,7 @@ export default function StreakRewardScannerScreen() {
               </ScrollView>
             </View>
           </View>
-        </View>
+        </ModalDimmedBackdrop>
       </Modal>
 
       {/* Manual Entry Modal */}

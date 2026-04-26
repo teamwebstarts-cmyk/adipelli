@@ -11,7 +11,8 @@
     "test:watch": "jest --watch",
     "eas:login": "eas login",
     "eas:credentials": "eas credentials",
-    "eas:build": "eas build --platform android --profile production"
+    "eas:build": "eas build --platform android --profile production",
+    "eas:build:ios": "eas build --platform ios --profile production"
   },
   "dependencies": {
     "@adipeli/shared-types": "workspace:*",

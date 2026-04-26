@@ -65,20 +65,20 @@ declare const global: typeof globalThis & { onunhandledrejection?: ((event: any)
 if (typeof globalThis !== 'undefined' || (typeof global !== 'undefined')) {
   const globalObj = typeof globalThis !== 'undefined' ? globalThis : global as any;
   const originalUnhandledRejection = globalObj.onunhandledrejection;
-  
+
   globalObj.onunhandledrejection = (event: any) => {
     const reason = event?.reason || event;
     const errorMessage = reason?.message || reason?.toString() || String(reason || '');
-    
+
     // Check if this is a navigation-related rejection - suppress it completely
-    const isNavigationRejection = 
+    const isNavigationRejection =
       errorMessage.includes('NAVIGATE') ||
       errorMessage.includes('navigation') ||
       errorMessage.includes('payload') ||
       errorMessage.includes('No route found') ||
       errorMessage.includes('navigation state') ||
       errorMessage.includes('The action');
-    
+
     if (isNavigationRejection) {
       // Prevent default error overlay from showing
       event?.preventDefault?.();
@@ -88,7 +88,7 @@ if (typeof globalThis !== 'undefined' || (typeof global !== 'undefined')) {
       }
       return;
     }
-    
+
     // For other rejections, call original handler if it exists
     if (originalUnhandledRejection) {
       originalUnhandledRejection(event);
@@ -145,7 +145,7 @@ function AppContent() {
   // Set up push notification listeners when app mounts
   useEffect(() => {
     console.log('[App] Setting up push notification listeners');
-    
+
     // Set up notification listeners
     const cleanup = pushNotificationService.setupNotificationListeners(
       // When notification is received (app in foreground)
@@ -254,49 +254,49 @@ function AppContent() {
     >
       <AuthProvider>
         <FeedbackProvider>
-        <Stack.Navigator
-          screenOptions={{ 
-            headerShown: false,
-            animation: 'none', // Disable animation to prevent flash
-            animationDuration: 0, // Ensure no animation delay
-          }}
-          initialRouteName={initialRouteName}
-        >
-          {/* Auth screens - disable gestures to prevent back navigation after logout */}
-          <Stack.Screen 
-            name="Onboarding" 
-            component={Onboarding} 
-            options={{ gestureEnabled: false }}
-          />
-          <Stack.Screen 
-            name="sign-in" 
-            component={SignIn} 
-            options={{ gestureEnabled: false }}
-          />
-          <Stack.Screen 
-            name="sign-up" 
-            component={SignUp} 
-            options={{ gestureEnabled: false }}
-          />
-          <Stack.Screen name="email-verification" component={EmailVerification} />
-          <Stack.Screen name="forget-password" component={ForgetPassword} />
-          <Stack.Screen name="reset-password" component={ResetPassword} />
-          {/* App screens - disable gesture on AppTabs to prevent swipe back to auth screens */}
-          <Stack.Screen 
-            name="AppTabs" 
-            component={AppTabs} 
-            options={{ gestureEnabled: false }}
-          />
-          <Stack.Screen name="CoffeeStreakProgram" component={CoffeeStreakProgramScreen} />
-          <Stack.Screen name="CoffeeStreakHistory" component={CoffeeStreakHistoryScreen} />
-          <Stack.Screen name="StreakRewardScanner" component={StreakRewardScannerScreen} />
-          <Stack.Screen name="StoreAdCreator" component={StoreAdCreatorScreen} />
-          <Stack.Screen name="HelpCenter" component={HelpCenterScreen} />
-          <Stack.Screen name="ContactSupport" component={ContactSupportScreen} />
-          <Stack.Screen name="TermsService" component={TermsServiceScreen} />
-          <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
-        </Stack.Navigator>
-      </FeedbackProvider>
+          <Stack.Navigator
+            screenOptions={{
+              headerShown: false,
+              animation: 'none', // Disable animation to prevent flash
+              animationDuration: 0, // Ensure no animation delay
+            }}
+            initialRouteName={initialRouteName}
+          >
+            {/* Auth screens - disable gestures to prevent back navigation after logout */}
+            <Stack.Screen
+              name="Onboarding"
+              component={Onboarding}
+              options={{ gestureEnabled: false }}
+            />
+            <Stack.Screen
+              name="sign-in"
+              component={SignIn}
+              options={{ gestureEnabled: false }}
+            />
+            <Stack.Screen
+              name="sign-up"
+              component={SignUp}
+              options={{ gestureEnabled: false }}
+            />
+            <Stack.Screen name="email-verification" component={EmailVerification} />
+            <Stack.Screen name="forget-password" component={ForgetPassword} />
+            <Stack.Screen name="reset-password" component={ResetPassword} />
+            {/* App screens - disable gesture on AppTabs to prevent swipe back to auth screens */}
+            <Stack.Screen
+              name="AppTabs"
+              component={AppTabs}
+              options={{ gestureEnabled: false }}
+            />
+            <Stack.Screen name="CoffeeStreakProgram" component={CoffeeStreakProgramScreen} />
+            <Stack.Screen name="CoffeeStreakHistory" component={CoffeeStreakHistoryScreen} />
+            <Stack.Screen name="StreakRewardScanner" component={StreakRewardScannerScreen} />
+            <Stack.Screen name="StoreAdCreator" component={StoreAdCreatorScreen} />
+            <Stack.Screen name="HelpCenter" component={HelpCenterScreen} />
+            <Stack.Screen name="ContactSupport" component={ContactSupportScreen} />
+            <Stack.Screen name="TermsService" component={TermsServiceScreen} />
+            <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
+          </Stack.Navigator>
+        </FeedbackProvider>
       </AuthProvider>
     </NavigationContainer>
   );

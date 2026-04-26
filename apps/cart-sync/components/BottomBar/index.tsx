@@ -93,7 +93,7 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
       if (lastCartCountRef.current !== safeCount) {
         lastCartCountRef.current = safeCount;
         setCartBadgeCount(safeCount);
-        
+
         // Also update navigation params (access from closure, not dependencies)
         try {
           const cartRoute = state.routes.find((r: any) => r.name === 'cart');
@@ -297,7 +297,7 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
                         />
                       </View>
                     )}
-                    
+
                     <View style={styles.iconWrapper}>
                       <Ionicons
                         name={(isActive ? item.icon : item.iconOutline) as any}

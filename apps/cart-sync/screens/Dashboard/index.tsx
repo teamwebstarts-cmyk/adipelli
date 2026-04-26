@@ -52,7 +52,7 @@ import { RootStackParamList } from "../../types/navigation";
 
 type NavProp = NativeStackNavigationProp<any>;
 
-import { inventoryService, storeService, cartService, productService, adCampaignService, notificationService } from '../../services';
+import { inventoryService, storeService, cartService, productService, adCampaignService } from '../../services';
 import { IInventory, InventoryStatus } from '@adipeli/shared-types/src/inventory';
 import { IStore } from '@adipeli/shared-types/src/store';
 import { ICart, CartItemStatus } from '@adipeli/shared-types/src/cart';
@@ -99,14 +99,14 @@ const ProductImage = memo(({ imageUri, containerStyle }: { imageUri: string | nu
   );
 });
 
-const ProductCard = memo(({ 
-  product, 
-  onAddToInventory, 
-  onAddToCart, 
+const ProductCard = memo(({
+  product,
+  onAddToInventory,
+  onAddToCart,
   isAddingProduct,
   onViewDetails,
-}: { 
-  product: IProduct; 
+}: {
+  product: IProduct;
   onAddToInventory: (product: IProduct) => void;
   onAddToCart: (product: IProduct) => void;
   isAddingProduct: boolean;
@@ -114,72 +114,72 @@ const ProductCard = memo(({
 }) => {
   const imageUri = product.images && Array.isArray(product.images) && product.images.length > 0 ? product.images[0] : null;
   return (
-  <View style={[allNewProductsStyles.productCard, { width: CARD_WIDTH }]}>
-    {product.tags && product.tags.includes('new') && (
-      <View style={allNewProductsStyles.newBadge}>
-        <Sparkles size={9} color="#FFFFFF" strokeWidth={2.5} />
-        <Text style={allNewProductsStyles.newBadgeText}>NEW</Text>
-      </View>
-    )}
-    
-    <TouchableOpacity
-      activeOpacity={0.8}
-      onPress={() => onViewDetails && onViewDetails(product)}
-    >
-      {imageUri ? (
-        <ProductImage imageUri={imageUri} containerStyle={allNewProductsStyles.productIconContainer} />
-      ) : (
-        <LinearGradient
-          colors={['#f0fdf4', '#dcfce7', '#bbf7d0']}
-          style={allNewProductsStyles.productIconContainer}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-        >
-          <View style={allNewProductsStyles.productIconGlow} />
-          <Feather name="box" size={isSmallScreen ? 28 : 32} color="#15803d" strokeWidth={2} />
-        </LinearGradient>
-      )}
-      
-      <View style={allNewProductsStyles.cardContent}>
-        <Text style={allNewProductsStyles.productTitle} numberOfLines={2}>
-          {product.name || 'Unnamed Product'}
-        </Text>
-        <View style={allNewProductsStyles.productMeta}>
-          <View style={allNewProductsStyles.categoryBadge}>
-            <Tag size={10} color="#15803d" strokeWidth={2.5} />
-            <Text style={allNewProductsStyles.categoryText} numberOfLines={1}>
-              {(product.category || 'Uncategorized').replace(/_/g, ' ')}
-            </Text>
-          </View>
-          {product.brand && (
-            <Text style={allNewProductsStyles.productBrand} numberOfLines={1}>
-              {product.brand}
-            </Text>
-          )}
+    <View style={[allNewProductsStyles.productCard, { width: CARD_WIDTH }]}>
+      {product.tags && product.tags.includes('new') && (
+        <View style={allNewProductsStyles.newBadge}>
+          <Sparkles size={9} color="#FFFFFF" strokeWidth={2.5} />
+          <Text style={allNewProductsStyles.newBadgeText}>NEW</Text>
         </View>
+      )}
+
+      <TouchableOpacity
+        activeOpacity={0.8}
+        onPress={() => onViewDetails && onViewDetails(product)}
+      >
+        {imageUri ? (
+          <ProductImage imageUri={imageUri} containerStyle={allNewProductsStyles.productIconContainer} />
+        ) : (
+          <LinearGradient
+            colors={['#f0fdf4', '#dcfce7', '#bbf7d0']}
+            style={allNewProductsStyles.productIconContainer}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+          >
+            <View style={allNewProductsStyles.productIconGlow} />
+            <Feather name="box" size={isSmallScreen ? 28 : 32} color="#15803d" strokeWidth={2} />
+          </LinearGradient>
+        )}
+
+        <View style={allNewProductsStyles.cardContent}>
+          <Text style={allNewProductsStyles.productTitle} numberOfLines={2}>
+            {product.name || 'Unnamed Product'}
+          </Text>
+          <View style={allNewProductsStyles.productMeta}>
+            <View style={allNewProductsStyles.categoryBadge}>
+              <Tag size={10} color="#15803d" strokeWidth={2.5} />
+              <Text style={allNewProductsStyles.categoryText} numberOfLines={1}>
+                {(product.category || 'Uncategorized').replace(/_/g, ' ')}
+              </Text>
+            </View>
+            {product.brand && (
+              <Text style={allNewProductsStyles.productBrand} numberOfLines={1}>
+                {product.brand}
+              </Text>
+            )}
+          </View>
+        </View>
+      </TouchableOpacity>
+
+      <View style={allNewProductsStyles.buttonGroup}>
+        <TouchableOpacity
+          style={allNewProductsStyles.inventoryButton}
+          activeOpacity={0.7}
+          onPress={() => onAddToInventory(product)}
+          disabled={isAddingProduct}
+        >
+          <Text style={allNewProductsStyles.buttonText}>Add to Inventory</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={allNewProductsStyles.cartButton}
+          activeOpacity={0.7}
+          onPress={() => onAddToCart(product)}
+          disabled={isAddingProduct}
+        >
+          <Text style={allNewProductsStyles.cartButtonText}>Add to Cart</Text>
+        </TouchableOpacity>
       </View>
-    </TouchableOpacity>
-    
-    <View style={allNewProductsStyles.buttonGroup}>
-      <TouchableOpacity 
-        style={allNewProductsStyles.inventoryButton} 
-        activeOpacity={0.7}
-        onPress={() => onAddToInventory(product)}
-        disabled={isAddingProduct}
-      >
-        <Text style={allNewProductsStyles.buttonText}>Add to Inventory</Text>
-      </TouchableOpacity>
-      
-      <TouchableOpacity 
-        style={allNewProductsStyles.cartButton} 
-        activeOpacity={0.7}
-        onPress={() => onAddToCart(product)}
-        disabled={isAddingProduct}
-      >
-        <Text style={allNewProductsStyles.cartButtonText}>Add to Cart</Text>
-      </TouchableOpacity>
     </View>
-  </View>
   );
 });
 
@@ -212,7 +212,7 @@ const AllNewProductsModalContent = ({
       modalFeedback.error('Failed to add product to inventory');
     }
   }, [onAddToInventory, modalFeedback]);
-  
+
   const handleAddToCartLocal = useCallback(async (product: IProduct) => {
     try {
       // Call parent handler with suppressFeedback flag
@@ -223,7 +223,7 @@ const AllNewProductsModalContent = ({
       modalFeedback.error('Failed to add product to cart');
     }
   }, [onAddToCart, modalFeedback]);
-  
+
   return (
     <SafeAreaView style={allNewProductsStyles.container} edges={['bottom', 'left', 'right']}>
       <StatusBar barStyle="light-content" backgroundColor="#166534" />
@@ -523,7 +523,7 @@ function DynamicBanner({ banners }: { banners: BannerItem[] }) {
           );
           if (banner.link) {
             return (
-              <TouchableOpacity key={banner.id} onPress={() => Linking.openURL(banner.link!).catch(() => {})} activeOpacity={0.9} style={{ width: bannerWidth, marginRight: 16 }}>
+              <TouchableOpacity key={banner.id} onPress={() => Linking.openURL(banner.link!).catch(() => { })} activeOpacity={0.9} style={{ width: bannerWidth, marginRight: 16 }}>
                 {card}
               </TouchableOpacity>
             );
@@ -720,7 +720,7 @@ export default function SellerDashboard() {
         lastCartBadgeRef.current = total;
         const nav = navigationRef.current;
         setTimeout(() => {
-          try { (nav as any)?.setParams?.({ cartBadgeCount: total }); } catch (_) {}
+          try { (nav as any)?.setParams?.({ cartBadgeCount: total }); } catch (_) { }
         }, 0);
       }
     }
@@ -789,7 +789,7 @@ export default function SellerDashboard() {
   const fetchDashboardData = async (isRefresh = false, silentRefetch = false) => {
     if (!isMountedRef.current) return;
     const currentStore = authStore || store;
-    
+
     if (!currentStore?._id) {
       if (isMountedRef.current) {
         setIsRefreshing(false);
@@ -809,18 +809,6 @@ export default function SellerDashboard() {
       }
 
       console.log('[Dashboard] Fetching data for storeId:', currentStore._id);
-
-      // Fetch unread notification count (store team feed - owner + managers see same count)
-      if (user?._id) {
-        try {
-          const { count } = await notificationService.getUnreadCount(user._id, 'inapp', true);
-          if (isMountedRef.current) setUnreadNotificationCount(count || 0);
-          console.log('[Dashboard] Unread notifications:', count);
-        } catch (notifErr) {
-          if (isMountedRef.current) setUnreadNotificationCount(0);
-        }
-      }
-      if (!isMountedRef.current) return;
 
       // Fetch inventory data - get single inventory for store
       try {
@@ -844,7 +832,7 @@ export default function SellerDashboard() {
           if (stores && stores.length > 0 && isMountedRef.current) {
             setStore(stores[0]);
           }
-        } catch (storeErr) {}
+        } catch (storeErr) { }
       }
       if (!isMountedRef.current) return;
 
@@ -864,7 +852,7 @@ export default function SellerDashboard() {
             const nav = navigationRef.current;
             if (isMountedRef.current) {
               setTimeout(() => {
-                try { (nav as any)?.setParams?.({ cartBadgeCount: totalItems }); } catch (_) {}
+                try { (nav as any)?.setParams?.({ cartBadgeCount: totalItems }); } catch (_) { }
               }, 0);
               setCarts([shoppingCart]);
             }
@@ -953,7 +941,7 @@ export default function SellerDashboard() {
     if (cachedCart?.mappedItems?.length && !cancelled) {
       const count = cachedCart.mappedItems.reduce((s: number, i: any) => s + (i.quantity || 0), 0);
       setTimeout(() => {
-        if (!cancelled) try { (navigationRef.current as any)?.setParams?.({ cartBadgeCount: count }); } catch (_) {}
+        if (!cancelled) try { (navigationRef.current as any)?.setParams?.({ cartBadgeCount: count }); } catch (_) { }
       }, 0);
     }
 
@@ -986,13 +974,13 @@ export default function SellerDashboard() {
       if (cachedCart?.mappedItems?.length) {
         const count = cachedCart.mappedItems.reduce((s: number, i: any) => s + (i.quantity || 0), 0);
         setTimeout(() => {
-          try { (navigationRef.current as any)?.setParams?.({ cartBadgeCount: count }); } catch (_) {}
+          try { (navigationRef.current as any)?.setParams?.({ cartBadgeCount: count }); } catch (_) { }
         }, 0);
       }
 
       // Single background refetch only (avoid duplicate fetch - fetchDashboardData was redundant)
       dashboardQueryRef.current?.refetch();
-      marginQuery.refetch().catch(() => {});
+      marginQuery.refetch().catch(() => { });
     }, [authStore?._id, store?._id, user?._id, authLoading, marginQuery.refetch])
   );
 
@@ -1010,7 +998,7 @@ export default function SellerDashboard() {
   const calculateStats = useCallback(() => {
     // Get the single inventory document (should be one per store)
     const inventory = inventoryItems.length > 0 ? inventoryItems[0] : null;
-    
+
     if (!inventory || !inventory.products || inventory.products.length === 0) {
       return {
         totalProducts: 0,
@@ -1061,11 +1049,11 @@ export default function SellerDashboard() {
   // Update navigation params with alert badge count (out of stock + low stock)
   // Use ref to track previous value and only update when it changes
   const prevAlertCountRef = useRef<number | null>(null);
-  
+
   useFocusEffect(
     useCallback(() => {
       const alertCount = stats.outOfStock + stats.lowStock;
-      
+
       // Only update if the count actually changed; defer to next tick to avoid update depth loop
       if (prevAlertCountRef.current !== alertCount) {
         prevAlertCountRef.current = alertCount;
@@ -1078,9 +1066,9 @@ export default function SellerDashboard() {
           }
         }, 0);
       }
-      
-      return () => {};
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
+      return () => { };
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [stats.outOfStock, stats.lowStock])
   );
 
@@ -1106,8 +1094,8 @@ export default function SellerDashboard() {
       // Check if product already exists (needed for API call - use updateQuantity vs add)
       const existingProductIndex = currentInventory
         ? (currentInventory.products || []).findIndex(
-            (p: any) => String(p.productId?._id || p.productId) === String(product._id)
-          )
+          (p: any) => String(p.productId?._id || p.productId) === String(product._id)
+        )
         : -1;
 
       if (currentInventory) {
@@ -1118,8 +1106,8 @@ export default function SellerDashboard() {
           updatedProducts[existingProductIndex] = {
             ...updatedProducts[existingProductIndex],
             quantity: (updatedProducts[existingProductIndex].quantity || 0) + quantity,
-            status: (updatedProducts[existingProductIndex].quantity || 0) + quantity > thresholdLow 
-              ? InventoryStatus.IN_STOCK 
+            status: (updatedProducts[existingProductIndex].quantity || 0) + quantity > thresholdLow
+              ? InventoryStatus.IN_STOCK
               : InventoryStatus.LOW_STOCK,
           };
           setInventoryItems([{
@@ -1170,11 +1158,11 @@ export default function SellerDashboard() {
       const apiCall = productExists && inventoryId
         ? inventoryService.updateQuantity(inventoryId, String(product._id), 1, 'add')
         : inventoryService.add({
-            storeId: authStore._id,
-            productId: product._id,
-            quantity: 1,
-            thresholdLow: 5,
-          });
+          storeId: authStore._id,
+          productId: product._id,
+          quantity: 1,
+          thresholdLow: 5,
+        });
 
       apiCall.then(async () => {
         queryClient.invalidateQueries({ queryKey: inventoryMarginQueryKeys.summary(authStore._id) });
@@ -1224,9 +1212,9 @@ export default function SellerDashboard() {
       // Optimistically update cart badge count immediately
       const currentCart = carts.length > 0 ? carts[0] : null;
       let newCartBadgeCount = previousCartBadgeCount;
-      
+
       if (currentCart && currentCart.items) {
-        const existingItem = currentCart.items.find((item: any) => 
+        const existingItem = currentCart.items.find((item: any) =>
           (item.productId?._id || item.productId) === product._id
         );
         if (existingItem) {
@@ -1254,7 +1242,7 @@ export default function SellerDashboard() {
       // Get or create shopping cart
       cartService.getByStoreAndOwner(authStore._id, user._id).then(async (cart) => {
         let cartToUse = cart;
-        
+
         if (!cartToUse || !cartToUse._id) {
           cartToUse = await cartService.add({
             storeId: authStore._id,
@@ -1266,9 +1254,9 @@ export default function SellerDashboard() {
         }
 
         const cartId = cartToUse._id || '';
-        
+
         // Check if product already in cart
-        const existingItem = cartToUse.items?.find((item: any) => 
+        const existingItem = cartToUse.items?.find((item: any) =>
           (item.productId?._id || item.productId) === product._id
         );
 
@@ -1291,7 +1279,7 @@ export default function SellerDashboard() {
         if (updatedCart) {
           // Calculate total items count
           const totalItems = updatedCart.items?.reduce((sum, item) => sum + (item.qty || 0), 0) || 0;
-          
+
           // Update navigation params with actual count
           try {
             navigation.setParams({
@@ -1300,9 +1288,9 @@ export default function SellerDashboard() {
           } catch (navErr) {
             console.log('[Dashboard] Navigation params update skipped:', navErr);
           }
-          
+
           setCarts([updatedCart]);
-          
+
           // Emit cart update event for real-time sync with Cart screen
           cartEvents.emit();
         }
@@ -1337,7 +1325,7 @@ export default function SellerDashboard() {
       setIsAddingProduct(false);
     }
   };
-  
+
   const handleViewProductDetails = useCallback((product: IProduct) => {
     try {
       (navigation as any).navigate('AppTabs', {
@@ -1348,7 +1336,7 @@ export default function SellerDashboard() {
       console.log('[Dashboard] Navigation to product detail skipped:', error);
     }
   }, [navigation]);
-  
+
   const marginSummary = marginQuery.data;
   const totalInventoryValue =
     marginQuery.isError
@@ -1756,7 +1744,7 @@ export default function SellerDashboard() {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#166534" />
-      
+
       {/* Green Header with Rounded Bottom */}
       <View style={styles.header}>
         {/* Subtle decorative circles */}
@@ -1789,28 +1777,28 @@ export default function SellerDashboard() {
         </View>
       </View>
 
-      <ScrollView 
-          style={styles.scrollView}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}
-          refreshControl={
-            <RefreshControl 
-              refreshing={isRefreshing} 
-              onRefresh={onRefresh} 
-              colors={['#15803d']}
-              tintColor="#15803d"
-              progressBackgroundColor="#FFFFFF"
-            />
-          }
-          onScrollBeginDrag={() => setSelectedProductDropdown(null)}
-        >
-          {/* Inventory Overview - Enhanced Stats Grid */}
+      <ScrollView
+        style={styles.scrollView}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={onRefresh}
+            colors={['#15803d']}
+            tintColor="#15803d"
+            progressBackgroundColor="#FFFFFF"
+          />
+        }
+        onScrollBeginDrag={() => setSelectedProductDropdown(null)}
+      >
+        {/* Inventory Overview - Enhanced Stats Grid */}
         <View style={styles.ultraCompactStatsSection}>
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={() => {
               setMarginModalVisible(true);
-              marginQuery.refetch().catch(() => {});
+              marginQuery.refetch().catch(() => { });
             }}
             style={styles.inventoryValueHeroCard}
             accessibilityRole="button"
@@ -1900,7 +1888,7 @@ export default function SellerDashboard() {
               <Text style={styles.sectionTitle}>New Products</Text>
             </View>
             {newProducts.length > 4 && (
-              <TouchableOpacity 
+              <TouchableOpacity
                 style={styles.viewAllButton}
                 onPress={() => setShowAllProductsModal(true)}
                 activeOpacity={0.7}
@@ -1943,8 +1931,8 @@ export default function SellerDashboard() {
               <Text style={styles.emptyProductsText}>No new products available</Text>
             </View>
           ) : (
-            <ScrollView 
-              horizontal 
+            <ScrollView
+              horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.productsContainer}
               snapToInterval={isSmallScreen ? 196 : SCREEN_WIDTH < 390 ? 220 : 240}
@@ -1973,8 +1961,8 @@ export default function SellerDashboard() {
           <View style={styles.sectionHeader}>
             <Text style={styles.quickSectionTitle}>Quick Actions</Text>
           </View>
-          
-          <TouchableOpacity 
+
+          <TouchableOpacity
             style={styles.actionCard}
             onPress={() => navigation.navigate("AppTabs", { screen: "inventory" })}
             activeOpacity={0.7}
@@ -1996,7 +1984,7 @@ export default function SellerDashboard() {
             </View>
           </TouchableOpacity>
 
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.actionCard}
             onPress={() => navigation.navigate("AppTabs", { screen: "cart" })}
             activeOpacity={0.7}
@@ -2018,7 +2006,7 @@ export default function SellerDashboard() {
             </View>
           </TouchableOpacity>
 
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.actionCard}
             onPress={() => navigation.navigate("AppTabs", { screen: "purchase-history" })}
             activeOpacity={0.7}

@@ -44,7 +44,7 @@
     },
     "android": {
       "softwareKeyboardLayoutMode": "resize",
-      "versionCode": 4,
+      "versionCode": 5,
       "package": "com.anonymous.find",
       "notification": {
         "icon": "./assets/find-notif-white.png",

@@ -34,7 +34,8 @@
           "androidAppId": "ca-app-pub-2475311890585694~1103212848",
           "iosAppId": "ca-app-pub-2475311890585694~9372585103"
         }
-      ]
+      ],
+      "expo-web-browser"
     ],
     "ios": {
       "supportsTablet": true,

@@ -42,7 +42,8 @@
         }
       ],
       "@react-native-community/datetimepicker",
-      "expo-font"
+      "expo-font",
+      "expo-web-browser"
     ],
     "extra": {
       "googleMapsApiKey": "AIzaSyBz4gCOQXBA5bW8sgR9HTNJ2Og6TqhRuKw",

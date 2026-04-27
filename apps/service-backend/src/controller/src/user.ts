@@ -16,6 +16,107 @@ import { trackReferralSignup } from "../../services/src/referralService";
 const crypt = new Crypt();
 const router = express.Router();
 
+function getGoogleAudiencesForLinking(): string[] {
+  const csvAudiences = (process.env.GOOGLE_ALLOWED_AUDIENCES || '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean);
+
+  return Array.from(
+    new Set(
+      [
+        process.env.GOOGLE_WEB_CLIENT_ID,
+        process.env.GOOGLE_CLIENT_ID,
+        process.env.GOOGLE_ANDROID_CLIENT_ID,
+        process.env.GOOGLE_IOS_CLIENT_ID,
+        process.env.GOOGLE_ANDROID_CLIENT_ID_FIND,
+        process.env.GOOGLE_IOS_CLIENT_ID_FIND,
+        process.env.GOOGLE_ANDROID_CLIENT_ID_CARTSYNC,
+        process.env.GOOGLE_IOS_CLIENT_ID_CARTSYNC,
+        ...csvAudiences,
+      ].filter(Boolean) as string[]
+    )
+  );
+}
+
+const linkGoogleAccount = async (req: Request) => {
+  const currentUserId = (req as any)?.user?._id;
+  const { idToken } = req.body || {};
+  if (!currentUserId) {
+    throw new Exception("Unauthorized", Exception.Type.AuthFailed);
+  }
+  if (!idToken) {
+    throw new Exception("idToken is required", Exception.Type.InvalidParam);
+  }
+
+  const audiences = getGoogleAudiencesForLinking();
+  if (!audiences.length) {
+    throw new Exception("Google OAuth audiences are not configured", Exception.Type.InternalError);
+  }
+
+  const { OAuth2Client } = require('google-auth-library');
+  const client = new OAuth2Client(audiences[0]);
+  const ticket = await client.verifyIdToken({
+    idToken,
+    audience: audiences.length > 1 ? audiences : audiences[0],
+  });
+  const payload = ticket.getPayload();
+
+  if (!payload || !payload.sub || !payload.email) {
+    throw new Exception("Invalid Google token payload", Exception.Type.AuthFailed);
+  }
+  if (!payload.email_verified) {
+    throw new Exception("Google email is not verified", Exception.Type.AuthFailed);
+  }
+  if (payload.iss !== 'accounts.google.com' && payload.iss !== 'https://accounts.google.com') {
+    throw new Exception("Invalid Google token issuer", Exception.Type.AuthFailed);
+  }
+
+  const User = (req as any).models.user;
+  const user = await User.findById(currentUserId).select('+local +gmailRefreshToken +googleSubject');
+  if (!user) {
+    throw new Exception("User not found", Exception.Type.NotFound);
+  }
+
+  if (user.googleSubject || user.gmailRefreshToken) {
+    console.info('[Auth][GoogleLink] Already linked', { userId: user._id });
+    return { message: "Google account is already linked", userId: user._id };
+  }
+
+  const existingGoogleOwner = await User.findOne({
+    $or: [{ googleSubject: payload.sub }, { gmailRefreshToken: payload.sub }],
+    _id: { $ne: user._id },
+  }).select('_id email');
+  if (existingGoogleOwner) {
+    console.warn('[Auth][GoogleLink] Conflict: subject linked elsewhere', {
+      userId: user._id,
+      existingUserId: existingGoogleOwner._id,
+    });
+    throw new Exception("This Google account is already linked to another user", Exception.Type.AlreadyExists);
+  }
+
+  const normalizedGoogleEmail = String(payload.email).toLowerCase();
+  if (user.email && user.email.toLowerCase() !== normalizedGoogleEmail) {
+    console.warn('[Auth][GoogleLink] Email mismatch', {
+      userId: user._id,
+      accountEmail: user.email?.toLowerCase(),
+      googleEmail: normalizedGoogleEmail,
+    });
+    throw new Exception("Google email does not match your account email", Exception.Type.InvalidParam);
+  }
+
+  user.googleSubject = payload.sub;
+  user.gmailRefreshToken = payload.sub;
+  await user.save();
+  console.info('[Auth][GoogleLink] Linked successfully', { userId: user._id, email: normalizedGoogleEmail });
+
+  return {
+    message: "Google account linked successfully",
+    userId: user._id,
+    email: normalizedGoogleEmail,
+  };
+};
+
 const add = async (req: Request) => {
   const { userDetails, referralCode } = req.body;
 
@@ -92,7 +193,7 @@ const add = async (req: Request) => {
       newUser.local = {
         password: await crypt.encrypt(password), // Hash password
       };
-      
+
       // Store plain password temporarily for creator-invited users (admin/warehouse/manufacturer)
       if (isCreatorCreatingSameRole) {
         (newUser as any).tempPassword = password;
@@ -310,15 +411,15 @@ const findCreatedByMe = async (req: Request) => {
 const get = async (req: Request) => {
   const { id } = req.params;
   const User = (req as any).models.user;
-  
+
   // Ensure id is a string (not an array)
   const userId = Array.isArray(id) ? id[0] : id;
-  
+
   // Validate that id is a valid ObjectId to prevent route conflicts
   if (!Types.ObjectId.isValid(userId)) {
     throw new Exception("Invalid user ID format", Exception.Type.InvalidParam);
   }
-  
+
   const user = await User.findById(userId).select("-auth.passwordHash");
 
   if (!user) {
@@ -848,6 +949,7 @@ router.get("/", json(find));
 router.get("/created-by-me", json(findCreatedByMe));
 router.post("/update-email", json(updateEmail));
 router.post("/update-phone", json(updatePhone));
+router.post("/me/link/google", json(linkGoogleAccount));
 router.get("/:id", json(get));
 router.put("/:id", json(update));
 router.put("/:id/password", json(updatePassword));

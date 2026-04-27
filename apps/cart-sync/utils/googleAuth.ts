@@ -27,6 +27,14 @@ export interface GoogleUserInfo {
  */
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 
+function getEnvValue(...keys: string[]): string | undefined {
+  for (const key of keys) {
+    const value = process.env[key];
+    if (value) return value;
+  }
+  return undefined;
+}
+
 export async function authenticateWithGoogle(): Promise<GoogleUserInfo> {
   try {
     // Check if running in Expo Go
@@ -35,18 +43,26 @@ export async function authenticateWithGoogle(): Promise<GoogleUserInfo> {
     // Get Google Client ID based on platform
     // For native apps (Android/iOS), you MUST use the respective Client IDs from Google Console
     // For Expo Go, you are limited to Web Client ID with proxy (deprecated) or limited functionality
-    const androidClientId = process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID;
-    const iosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
-    const webClientId =
-      process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID ||
-      '237635410193-a73ngt4deocj9dsrlchgvn1cah8eneda.apps.googleusercontent.com';
+    const androidClientId = getEnvValue(
+      'EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID_CARTSYNC',
+      'EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID'
+    );
+    const iosClientId = getEnvValue(
+      'EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID_CARTSYNC',
+      'EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID'
+    );
+    const webClientId = getEnvValue(
+      'EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID_CARTSYNC',
+      'EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID',
+      'EXPO_PUBLIC_GOOGLE_CLIENT_ID'
+    );
 
     // Select the correct ID based on platform
     // Force Web Client ID if in Expo Go, as Native IDs don't work with exp:// scheme
     let clientId: string | undefined;
 
     if (isExpoGo) {
-      clientId = webClientId;
+      clientId = webClientId || androidClientId || iosClientId;
       console.log('NOTICE: Running in Expo Go. Forcing Web Client ID.');
     } else {
       clientId = Platform.select({
@@ -56,7 +72,10 @@ export async function authenticateWithGoogle(): Promise<GoogleUserInfo> {
       });
     }
 
-    if (!clientId) {
+    const missingPlatformClientId =
+      (Platform.OS === 'android' && !androidClientId) ||
+      (Platform.OS === 'ios' && !iosClientId);
+    if (!clientId || missingPlatformClientId) {
       throw new Error('No Google Client ID configured for this platform.');
     }
 
@@ -68,7 +87,7 @@ export async function authenticateWithGoogle(): Promise<GoogleUserInfo> {
       // Use Expo Auth Proxy for Expo Go
       // We explicitly define this to match what you added in Google Console
       // This solves the "Access Blocked" error by being exact match
-      redirectUri = "https://auth.expo.io/@tanisha06/nativeAppPoc";
+      redirectUri = AuthSession.makeRedirectUri({ useProxy: true });
       console.log('Using Expo Auth Proxy URI (Explicit):', redirectUri);
 
       // Debug helper
@@ -76,7 +95,7 @@ export async function authenticateWithGoogle(): Promise<GoogleUserInfo> {
       console.log('Debug: Default makeRedirectUri() would be:', defaultRedirect);
     } else {
       redirectUri = AuthSession.makeRedirectUri({
-        scheme: 'nativeAppPoc',
+        scheme: Constants.expoConfig?.scheme || 'Cart-Sync',
       });
     }
 

@@ -53,14 +53,14 @@ const SignIn = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [showSuccessScreen, setShowSuccessScreen] = useState(false);
   const [userName, setUserName] = useState("");
-  
+
   // Session conflict state
   const [showSessionConflict, setShowSessionConflict] = useState(false);
   const [sessionConflictInfo, setSessionConflictInfo] = useState<SessionConflictInfo | null>(null);
   const [pendingAuthToken, setPendingAuthToken] = useState<string | null>(null);
   const [pendingUser, setPendingUser] = useState<any>(null);
   const [isForceLoginLoading, setIsForceLoginLoading] = useState(false);
-  
+
   const navigation = useNavigation<NavProp>();
   const feedback = useFeedback();
   const { setLoggedInFromLogin } = useSession();
@@ -193,8 +193,8 @@ const SignIn = () => {
 
       // Ensure we can auto-detect user location for nearby flows.
       // OSes require the user to enable location services/permission; we guide them.
-      void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => {});
-      
+      void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => { });
+
       const hasLoggedInKey = `user_${user._id}_has_logged_in`;
       const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));
 
@@ -220,13 +220,13 @@ const SignIn = () => {
         }
       }, 1200);
     } catch (sessionErr: any) {
-      
-      
+
+
       // Check if this is a session conflict during session.start
       if (sessionErr.response?.status === 409 && sessionErr.response?.data?.code === 'SESSION_CONFLICT') {
         const conflictData = sessionErr.response.data;
         console.log('[SignIn] Session conflict detected:', conflictData);
-        
+
         // Store the auth token and user for later use
         setPendingAuthToken(authToken);
         setPendingUser(user);
@@ -249,7 +249,7 @@ const SignIn = () => {
       // Re-authenticate to get a fresh authToken (in case the previous one expired)
       let authToken = pendingAuthToken;
       let user = pendingUser;
-      
+
       // If we don't have pending credentials, try to re-authenticate
       if (!authToken || !user) {
         if (!email || !password) {
@@ -258,7 +258,7 @@ const SignIn = () => {
           setIsForceLoginLoading(false);
           return;
         }
-        
+
         // Re-authenticate to get fresh tokens
         try {
           const authResponse = await authService.authenticate(AuthType.local, {
@@ -294,7 +294,7 @@ const SignIn = () => {
       setLoggedInFromLogin();
 
       // Ensure we can auto-detect user location for nearby flows.
-      void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => {});
+      void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => { });
 
       const hasLoggedInKey = `user_${user._id}_has_logged_in`;
       const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));
@@ -308,7 +308,7 @@ const SignIn = () => {
       setPendingAuthToken(null);
       setPendingUser(null);
       setSessionConflictInfo(null);
-      
+
       // Show professional animated success screen
       setUserName(user.name || email);
       setShowSuccessScreen(true);
@@ -333,7 +333,7 @@ const SignIn = () => {
             username: email,
             password: password,
           });
-          
+
           // Strict Role Check: Only Allow Owners and Store Managers
           if (authResponse.user?.role === UserRole.CUSTOMER) {
             try {
@@ -346,40 +346,40 @@ const SignIn = () => {
             setIsForceLoginLoading(false);
             return;
           }
-          
+
           await session.start(authResponse.authToken, true);
           setLoggedInFromLogin();
 
           // Ensure we can auto-detect user location for nearby flows.
-          void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => {});
+          void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => { });
 
           setShowSessionConflict(false);
           setPendingAuthToken(null);
           setPendingUser(null);
           setSessionConflictInfo(null);
-          
+
           // Show professional animated success screen
           setUserName(authResponse.user?.name || email);
           setShowSuccessScreen(true);
-          
+
           setTimeout(() => {
             try {
               navigation.reset({
                 index: 0,
                 routes: [{ name: "AppTabs", params: { screen: "home" } }],
               });
-          setTimeout(() => setShowSuccessScreen(false), 400);
-        } catch (navError) {
-          console.log('[SignIn] Navigation error handled silently:', navError);
-          setShowSuccessScreen(false);
-        }
-      }, 1200);
-      return;
+              setTimeout(() => setShowSuccessScreen(false), 400);
+            } catch (navError) {
+              console.log('[SignIn] Navigation error handled silently:', navError);
+              setShowSuccessScreen(false);
+            }
+          }, 1200);
+          return;
         } catch (retryErr) {
           console.error('[SignIn] Retry also failed:', retryErr);
         }
       }
-      
+
       feedback.error("Failed to login. Please try again.");
     } finally {
       setIsForceLoginLoading(false);
@@ -450,9 +450,9 @@ const SignIn = () => {
       // Step 2: Try to start session WITHOUT force first
       // This will check for existing sessions
       await completeLogin(authToken, user, false);
-      
+
     } catch (err: any) {
-      
+
 
       // Check if this is a session conflict error from session.start
       if (err.response?.status === 409 && err.response?.data?.code === 'SESSION_CONFLICT') {
@@ -460,14 +460,14 @@ const SignIn = () => {
         // This is a fallback in case it wasn't caught there
         const conflictData = err.response.data;
         console.log('[SignIn] Session conflict in main handler:', conflictData);
-        
+
         // We need to re-authenticate to get a fresh token
         try {
           const authResponse = await authService.authenticate(AuthType.local, {
             username: email,
             password: password,
           });
-          
+
           // Strict Role Check: Only Allow Owners and Store Managers
           if (authResponse.user?.role === UserRole.CUSTOMER) {
             try {
@@ -479,7 +479,7 @@ const SignIn = () => {
             setIsLoading(false);
             return;
           }
-          
+
           setPendingAuthToken(authResponse.authToken);
           setPendingUser(authResponse.user);
           setSessionConflictInfo({
@@ -541,6 +541,7 @@ const SignIn = () => {
       // The backend will verify the token and either login or register the user
       const authResponse = await authService.authenticate(AuthType.google, {
         idToken: googleUser.idToken,
+        clientApp: 'cart-sync',
       });
 
       const authToken = authResponse.authToken;
@@ -591,7 +592,7 @@ const SignIn = () => {
       if (err.response?.status === 409 && err.response?.data?.code === 'SESSION_CONFLICT') {
         const conflictData = err.response.data;
         console.log('[SignIn] Google auth session conflict:', conflictData);
-        
+
         // For Google auth, we can't easily re-authenticate without user interaction
         // So show the conflict dialog with what we have
         setSessionConflictInfo({
@@ -600,6 +601,13 @@ const SignIn = () => {
           description: conflictData.description,
         });
         setShowSessionConflict(true);
+        return;
+      }
+
+      if (err.response?.status === 409 && err.response?.data?.code === 'LINK_REQUIRED') {
+        feedback.error(
+          "This email already has a password account. Sign in with email/password first, then link Google from account settings.",
+        );
         return;
       }
 
@@ -659,119 +667,119 @@ const SignIn = () => {
 
               <View style={styles.formContainer}>
                 <View style={styles.formCard}>
-              <View
-                style={[styles.inputWrapper, emailFocused && styles.inputFocused]}
-              >
-                <View style={styles.inputIconContainer}>
-                  <Ionicons
-                    name="mail-outline"
-                    size={20}
-                    color={emailFocused ? colors.primary : "#9CA3AF"}
-                  />
-                </View>
-                <TextInput
-                  style={styles.input}
-                  placeholder="Email"
-                  placeholderTextColor="#9CA3AF"
-                  value={email}
-                  onChangeText={setEmail}
-                  onFocus={() => setEmailFocused(true)}
-                  onBlur={() => setEmailFocused(false)}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                />
-              </View>
+                  <View
+                    style={[styles.inputWrapper, emailFocused && styles.inputFocused]}
+                  >
+                    <View style={styles.inputIconContainer}>
+                      <Ionicons
+                        name="mail-outline"
+                        size={20}
+                        color={emailFocused ? colors.primary : "#9CA3AF"}
+                      />
+                    </View>
+                    <TextInput
+                      style={styles.input}
+                      placeholder="Email"
+                      placeholderTextColor="#9CA3AF"
+                      value={email}
+                      onChangeText={setEmail}
+                      onFocus={() => setEmailFocused(true)}
+                      onBlur={() => setEmailFocused(false)}
+                      keyboardType="email-address"
+                      autoCapitalize="none"
+                    />
+                  </View>
 
-              <View
-                style={[
-                  styles.inputWrapper,
-                  passwordFocused && styles.inputFocused,
-                ]}
-              >
-                <View style={styles.inputIconContainer}>
-                  <Ionicons
-                    name="lock-closed-outline"
-                    size={20}
-                    color={passwordFocused ? colors.primary : "#9CA3AF"}
-                  />
-                </View>
-                <TextInput
-                  style={styles.input}
-                  placeholder="Password"
-                  placeholderTextColor="#9CA3AF"
-                  value={password}
-                  onChangeText={setPassword}
-                  onFocus={() => setPasswordFocused(true)}
-                  onBlur={() => setPasswordFocused(false)}
-                  secureTextEntry={!showPassword}
-                />
-                <TouchableOpacity
-                  onPress={() => setShowPassword(!showPassword)}
-                  style={styles.eyeIcon}
-                >
-                  <Ionicons
-                    name={showPassword ? "eye-outline" : "eye-off-outline"}
-                    size={20}
-                    color="#9CA3AF"
-                  />
-                </TouchableOpacity>
-              </View>
+                  <View
+                    style={[
+                      styles.inputWrapper,
+                      passwordFocused && styles.inputFocused,
+                    ]}
+                  >
+                    <View style={styles.inputIconContainer}>
+                      <Ionicons
+                        name="lock-closed-outline"
+                        size={20}
+                        color={passwordFocused ? colors.primary : "#9CA3AF"}
+                      />
+                    </View>
+                    <TextInput
+                      style={styles.input}
+                      placeholder="Password"
+                      placeholderTextColor="#9CA3AF"
+                      value={password}
+                      onChangeText={setPassword}
+                      onFocus={() => setPasswordFocused(true)}
+                      onBlur={() => setPasswordFocused(false)}
+                      secureTextEntry={!showPassword}
+                    />
+                    <TouchableOpacity
+                      onPress={() => setShowPassword(!showPassword)}
+                      style={styles.eyeIcon}
+                    >
+                      <Ionicons
+                        name={showPassword ? "eye-outline" : "eye-off-outline"}
+                        size={20}
+                        color="#9CA3AF"
+                      />
+                    </TouchableOpacity>
+                  </View>
 
-              <TouchableOpacity
-                onPress={() => navigation.navigate("forget-password")}
-                style={styles.forgotButton}
-              >
-                <Text style={styles.forgotText}>Forgot Password?</Text>
-              </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => navigation.navigate("forget-password")}
+                    style={styles.forgotButton}
+                  >
+                    <Text style={styles.forgotText}>Forgot Password?</Text>
+                  </TouchableOpacity>
 
-              <TouchableOpacity
-                style={[styles.primaryButton, isLoading && styles.buttonDisabled]}
-                onPress={handleSubmit}
-                activeOpacity={0.9}
-                disabled={isLoading}
-              >
-                <LinearGradient
-                  colors={[...PRIMARY_CTA_GRADIENT]}
-                  locations={[...PRIMARY_CTA_LOCATIONS]}
-                  start={{ x: 0, y: 0.5 }}
-                  end={{ x: 1, y: 0.5 }}
-                  style={styles.gradientButton}
-                >
-                  {isLoading ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                  ) : (
-                    <Text style={styles.primaryButtonText}>Sign In</Text>
-                  )}
-                </LinearGradient>
-              </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.primaryButton, isLoading && styles.buttonDisabled]}
+                    onPress={handleSubmit}
+                    activeOpacity={0.9}
+                    disabled={isLoading}
+                  >
+                    <LinearGradient
+                      colors={[...PRIMARY_CTA_GRADIENT]}
+                      locations={[...PRIMARY_CTA_LOCATIONS]}
+                      start={{ x: 0, y: 0.5 }}
+                      end={{ x: 1, y: 0.5 }}
+                      style={styles.gradientButton}
+                    >
+                      {isLoading ? (
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                      ) : (
+                        <Text style={styles.primaryButtonText}>Sign In</Text>
+                      )}
+                    </LinearGradient>
+                  </TouchableOpacity>
 
-              <View style={styles.divider}>
-                <View style={styles.dividerLine} />
-                <Text style={styles.dividerText}>OR</Text>
-                <View style={styles.dividerLine} />
-              </View>
+                  <View style={styles.divider}>
+                    <View style={styles.dividerLine} />
+                    <Text style={styles.dividerText}>OR</Text>
+                    <View style={styles.dividerLine} />
+                  </View>
 
-              <TouchableOpacity
-                style={[styles.googleButton, isLoading && styles.buttonDisabled]}
-                onPress={handleGoogleSignIn}
-                activeOpacity={0.9}
-                disabled={isLoading}
-              >
-                <Image
-                  source={{
-                    uri: "https://cdn-icons-png.flaticon.com/512/300/300221.png",
-                  }}
-                  style={styles.googleLogo}
-                />
-                <Text style={styles.googleButtonText}>Continue with Google</Text>
-              </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.googleButton, isLoading && styles.buttonDisabled]}
+                    onPress={handleGoogleSignIn}
+                    activeOpacity={0.9}
+                    disabled={isLoading}
+                  >
+                    <Image
+                      source={{
+                        uri: "https://cdn-icons-png.flaticon.com/512/300/300221.png",
+                      }}
+                      style={styles.googleLogo}
+                    />
+                    <Text style={styles.googleButtonText}>Continue with Google</Text>
+                  </TouchableOpacity>
 
-              <View style={styles.footer}>
-                <Text style={styles.footerText}>Don't have an account? </Text>
-                <TouchableOpacity onPress={() => navigation.navigate("sign-up")}>
-                  <Text style={styles.linkText}>Sign Up</Text>
-                </TouchableOpacity>
-              </View>
+                  <View style={styles.footer}>
+                    <Text style={styles.footerText}>Don't have an account? </Text>
+                    <TouchableOpacity onPress={() => navigation.navigate("sign-up")}>
+                      <Text style={styles.linkText}>Sign Up</Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
               </View>
             </View>
@@ -837,7 +845,7 @@ const SignIn = () => {
                 ]}
               >
                 <View style={[successStyles.checkmarkCircle, { backgroundColor: colors.primary }]}>
-                
+
                   <View style={successStyles.checkmarkInner}>
                     <Ionicons name="checkmark" size={64} color="#FFFFFF" />
                   </View>

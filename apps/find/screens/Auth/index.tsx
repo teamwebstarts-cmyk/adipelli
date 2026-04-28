@@ -56,8 +56,9 @@ const StaticDecoration = () => {
 };
 
 // API Services
-import { userService, authService } from "../../services";
-import { UserRole } from "@adipeli/shared-types/src/user";
+import { userService, authService, session } from "../../services";
+import { AuthType, UserRole } from "@adipeli/shared-types/src/user";
+import { authenticateWithGoogle } from "../../utils/googleAuth";
 
 const AuthScreens = () => {
   const [screen, setScreen] = useState("login");
@@ -203,7 +204,8 @@ const AuthScreens = () => {
     setIsLoading(true);
     try {
       const res = await authService.authenticate("local", { email, password });
-      // Store token/user if needed, but for now assuming service handles session or just navigate
+      // Persist the session so the token survives app restarts
+      await session.start(res.authToken);
       navigation.reset({ index: 0, routes: [{ name: "AppTabs" }] });
     } catch (e: any) {
       const errorMsg = e?.response?.data?.message || e?.message || "Login failed";
@@ -273,6 +275,43 @@ const AuthScreens = () => {
       console.error(e);
       const errorMsg = e?.response?.data?.message || e?.message || "Registration failed";
       showToast(errorMsg, 'error');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    if (isLoading) return;
+    setIsLoading(true);
+    try {
+      const googleUser = await authenticateWithGoogle();
+
+      if (!googleUser.idToken) {
+        throw new Error('No ID token received from Google');
+      }
+
+      // Authenticate against backend — backend verifies the ID token
+      const authResponse = await authService.authenticate(AuthType.google, {
+        idToken: googleUser.idToken,
+        clientApp: 'find',
+      });
+
+      const { authToken, user } = authResponse;
+      if (!authToken || !user) {
+        throw new Error('Authentication failed: no token or user returned');
+      }
+
+      // Persist the session token so it survives app restarts
+      await session.start(authToken);
+
+      navigation.reset({ index: 0, routes: [{ name: 'AppTabs' }] });
+    } catch (e: any) {
+      const message = e?.response?.data?.message || e?.message || 'Google sign in failed';
+      // Don't show toast for user-initiated cancellations
+      if (message.includes('cancelled') || message.includes('dismiss')) {
+        return;
+      }
+      showToast(message, 'error');
     } finally {
       setIsLoading(false);
     }
@@ -391,7 +430,12 @@ const AuthScreens = () => {
               <View style={styles.dividerLine} />
             </View>
 
-            <TouchableOpacity style={styles.googleButton} activeOpacity={0.9}>
+            <TouchableOpacity
+              style={[styles.googleButton, isLoading && { opacity: 0.6 }]}
+              activeOpacity={0.9}
+              onPress={handleGoogleSignIn}
+              disabled={isLoading}
+            >
               <Image
                 source={{
                   uri: "https://cdn-icons-png.flaticon.com/512/300/300221.png",

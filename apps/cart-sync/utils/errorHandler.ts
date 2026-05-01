@@ -14,7 +14,32 @@ export function getUserFriendlyErrorMessage(error: any): string {
   if (error?.response) {
     const status = error.response.status;
     const data = error.response.data;
-    const serverMessage = data?.message || data?.error || '';
+    const serverCode = typeof data?.code === 'string' ? data.code : '';
+    const validationMessages =
+      Array.isArray(data?.errors) && data.errors.length > 0
+        ? data.errors
+            .map((e: { message?: string }) => (typeof e?.message === 'string' ? e.message : ''))
+            .filter(Boolean)
+            .join(' ')
+        : '';
+
+    const CODE_FALLBACKS: Record<string, string> = {
+      TOKEN_EXPIRED: 'Your session has expired. Please log in again.',
+      UNAUTHORIZED: 'Please log in to continue.',
+      SESSION_CONFLICT: "You're already signed in on another device.",
+      FORBIDDEN: "You don't have permission to do that.",
+      NOT_FOUND: "We couldn't find that.",
+      DUPLICATE_KEY: 'That value is already in use.',
+      VALIDATION_FAILED: 'Please check your input and try again.',
+      INTERNAL_ERROR: 'Something went wrong on our side. Please try again.',
+    };
+
+    const serverMessage =
+      validationMessages ||
+      (typeof data?.message === 'string' ? data.message : '') ||
+      (typeof data?.description === 'string' ? data.description : '') ||
+      (typeof data?.error === 'string' ? data.error : '') ||
+      (serverCode && CODE_FALLBACKS[serverCode] ? CODE_FALLBACKS[serverCode] : '');
     const url = error?.config?.url || '';
     const isPublicAuthRequest =
       url.includes('auth') ||

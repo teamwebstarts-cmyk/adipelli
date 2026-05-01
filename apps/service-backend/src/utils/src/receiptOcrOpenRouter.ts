@@ -1,4 +1,5 @@
 import axios, { isAxiosError } from "axios";
+import { PaymentType } from "@adipeli/shared-types/src/purchase";
 
 export type ReceiptOcrLine = {
   name: string;
@@ -14,6 +15,11 @@ export type ReceiptOcrResult = {
   subTotal?: number;
   tax?: number;
   grandTotal?: number;
+  /**
+   * How the receipt says the bill was settled (footer / tender line), when visible.
+   * Used to set {@link PaymentType} on imported purchases (e.g. CASH vs card / digital).
+   */
+  paymentMethod?: string;
 };
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
@@ -108,7 +114,9 @@ function parsePayload(content: string): ReceiptOcrResult {
   }
 
   if (parsed && typeof parsed === "object") {
+    const po = parsed as Record<string, unknown>;
     const rawLines = Array.isArray(parsed.lines) ? parsed.lines : Array.isArray(parsed.items) ? parsed.items : [];
+    const pm = paymentMethodFromParsed(po);
     return {
       warehouseName:
         typeof parsed.warehouseName === "string" && parsed.warehouseName.trim()
@@ -122,10 +130,59 @@ function parsePayload(content: string): ReceiptOcrResult {
       subTotal: num(parsed.subTotal),
       tax: num(parsed.tax),
       grandTotal: num(parsed.grandTotal ?? parsed.total),
+      ...(pm !== undefined ? { paymentMethod: pm } : {}),
     };
   }
 
   throw new Error("OCR model did not return a JSON object or array");
+}
+
+function paymentMethodFromParsed(parsed: Record<string, unknown>): string | undefined {
+  const tryStr = (v: unknown): string | undefined => {
+    if (typeof v !== "string") return undefined;
+    const t = v.trim().slice(0, 160);
+    return t || undefined;
+  };
+  const fromMethod = tryStr(parsed.paymentMethod);
+  if (fromMethod) return fromMethod;
+  const fromPayment = tryStr(parsed.payment);
+  if (fromPayment) return fromPayment;
+  const fromPayType = tryStr(parsed.payType ?? parsed.pay_type ?? parsed.paymentType ?? parsed.payment_type);
+  return fromPayType;
+}
+
+/** Map receipt OCR payment text onto persisted {@link PaymentType} values. */
+export function inferPaymentTypeFromReceiptOcr(ocr: Pick<ReceiptOcrResult, "paymentMethod">): PaymentType {
+  const raw = (ocr.paymentMethod || "").trim().toLowerCase();
+  if (!raw) {
+    return PaymentType.COD;
+  }
+
+  const storeCredit =
+    /\b(store credit|house account|house charge|acct credit|on account\b|billing account\b|staff meal\b|meal comp\b|company account\b|ar charge\b)/i.test(
+      raw
+    );
+  if (storeCredit) {
+    return PaymentType.CREDIT;
+  }
+
+  const digital =
+    /\b(visa\b|mastercard|master\s*card\b|\bmc\b\b|maestro|amex|american express|\bdiscover\b|diners|cirrus\b|\bdebit\b|\bdc\b\b|credit card|paid with card|\bcredit\b|\bcf\b|eftpos\b|interac\b|tap\b|contactless|\bchip\b|\bpin\b|apple\s*pay|google\s*pay|samsung\s*pay|paypal|venmo|zelle|digital wallet|\bnfc\b|paid online|online payment|internet payment|\bgateway\b|qr\b|qr\s*pay|\bupi\b|phonepe|\bgpay\b|paytm\b|wechat\b|alipay\b|paynow\b|ideal\b|fpx\b)/i.test(
+      raw
+    );
+  if (digital) {
+    return PaymentType.PREPAID;
+  }
+
+  const cashLike =
+    /\b(cash\b|\$?\s*cash\b|usd cash\b|exact cash|cash tender\b|coins?\b|change given|cheque|check\b|money order\b|banknote)/i.test(
+      raw
+    );
+  if (cashLike) {
+    return PaymentType.COD;
+  }
+
+  return PaymentType.COD;
 }
 
 /**
@@ -152,13 +209,15 @@ export async function extractReceiptFromImageBase64(
     '  "lines": [ { "name": string, "qty": number, "unitPrice": number, "lineTotal"?: number } ],\n' +
     '  "subTotal"?: number,\n' +
     '  "tax"?: number,\n' +
-    '  "grandTotal"?: number\n' +
+    '  "grandTotal"?: number,\n' +
+    '  "paymentMethod": string | null\n' +
     "}\n" +
     "warehouseName: the store or supplier name printed on the receipt header (e.g. chain name, wholesaler), or null if unreadable.\n" +
     "lines: product line items only. unitPrice = price per unit. lineTotal = full line amount if printed; omit if only unit price exists.\n" +
     "If only line total and qty are visible, set unitPrice = lineTotal/qty.\n" +
     "subTotal/tax/grandTotal: include if printed on receipt; omit if not visible.\n" +
-    "Exclude payment method rows and pure tax summary lines as line items.\n" +
+    "paymentMethod: if the receipt shows how payment was tendered (cash, debit, Visa, Mastercard, tap, Apple Pay, ONLINE, UPI, etc.), copy a SHORT label consistent with what is printed; otherwise null.\n" +
+    "Exclude payment-method rows from lines; use paymentMethod for tender type only.\n" +
     "If you cannot read the receipt, return {\"warehouseName\":null,\"lines\":[]}.";
 
   const postOnce = async () =>

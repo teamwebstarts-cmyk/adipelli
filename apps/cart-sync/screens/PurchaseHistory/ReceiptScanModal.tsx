@@ -49,6 +49,9 @@ export function ReceiptScanModal({ visible, storeId, onClose, onCompleted }: Rec
     inventoryAdded: number;
     inventoryUpdated: number;
     manualOnly: number;
+    receiptOutcome?: 'created' | 'replaced' | 'merged';
+    purchaseId?: string;
+    receiptFingerprint?: string;
   } | null>(null);
 
   useEffect(() => {
@@ -282,13 +285,24 @@ export function ReceiptScanModal({ visible, storeId, onClose, onCompleted }: Rec
                 <View style={styles.successIconWrap}>
                   <Ionicons name="checkmark-circle" size={40} color="#16a34a" />
                 </View>
-                <Text style={styles.successTitle}>Purchase saved</Text>
+                <Text style={styles.successTitle}>
+                  {resultSummary.receiptOutcome === 'merged'
+                    ? 'Purchase updated (same supplier)'
+                    : resultSummary.receiptOutcome === 'replaced'
+                      ? 'Purchase refreshed'
+                      : 'Purchase saved'}
+                </Text>
                 <Text style={styles.successBody}>
-                  {resultSummary.linesParsed} line{resultSummary.linesParsed === 1 ? "" : "s"} from the receipt.{" "}
+                  {resultSummary.receiptOutcome === 'merged' ?
+                    `Items were merged into your existing slip for this supplier (same warehouse name match). Matching products had quantities combined; new lines were added. `
+                  : resultSummary.receiptOutcome === 'replaced' ?
+                    `This scan matched an already-imported receipt (same line items & totals fingerprint). Lines and totals were replaced with what we read here. `
+                  : null}
+                  {resultSummary.linesParsed} line{resultSummary.linesParsed === 1 ? '' : 's'} from this scan.{' '}
                   {resultSummary.matchedCatalog} matched your catalog
                   {resultSummary.manualOnly > 0
                     ? `; ${resultSummary.manualOnly} saved as name/price only (not in catalog).`
-                    : "."}
+                    : '.'}
                 </Text>
                 <View style={styles.statGrid}>
                   <View style={styles.statCell}>

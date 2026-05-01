@@ -5,6 +5,7 @@
 import axios, { AxiosInstance, AxiosError, AxiosResponse } from "axios";
 import { Platform } from "react-native";
 import Constants from "expo-constants";
+import { getApiErrorUserMessage } from "../utils/apiErrorMessage";
 
 export const AUTHINFO_KEY = "authInfo";
 
@@ -152,21 +153,30 @@ export async function getAuthToken(): Promise<string | null> {
   }
 }
 
-function showErrorToast(
-  errorCode: "403" | "500",
-  type: "subscription" | "generic",
-  errorMsg?: string
-) {
-  let message = errorMsg || "An unexpected error occurred.";
-  if (errorCode === "403") {
-    message =
-      type === "subscription"
-        ? errorMsg || "Access denied. Check your subscription."
-        : errorMsg || "You don't have permission to access this resource.";
-  } else if (errorCode === "500") {
-    message = errorMsg || "Server is currently unavailable. Try again later.";
+function shouldSuppressGlobalApiToast(error: AxiosError): boolean {
+  if (error.config?.headers?.["X-Suppress-Global-Error"] === "true") return true;
+
+  const status = error.response?.status;
+  const method = (error.config?.method || "").toLowerCase();
+  const url = error.config?.url || "";
+  const isSessionDelete = url.includes("/session") && method === "delete";
+
+  if (status === 401 && isSessionDelete) return true;
+
+  if (status === 403) {
+    const msg =
+      getApiErrorUserMessage(error).toLowerCase();
+    if (
+      msg.includes("only customers") ||
+      msg.includes("only owners") ||
+      msg.includes("permission") ||
+      msg.includes("access denied")
+    ) {
+      return true;
+    }
   }
-  console.error("[API ERROR]", message);
+
+  return false;
 }
 
 export function makeApi(
@@ -236,7 +246,6 @@ export function makeApi(
         console.log("[API Request] Token:", !!token);
 
         if (!token) {
-          console.error("[API Request] No token found - session inactive. Clearing and redirecting to login.");
           try {
             const { session } = await import("./sessionManager");
             session.clearSessionCache();
@@ -296,15 +305,10 @@ export function makeApi(
           }
         } else if (error.response) {
           const status = error.response.status;
-          const data: any = error.response.data;
-          const errorMessage = data?.message || "Unexpected error";
+          const userMessage = getApiErrorUserMessage(error);
+          (error as any).userFriendlyMessage = userMessage;
 
-          const isExpected403 =
-            status === 403 &&
-            (errorMessage.includes("Only customers") ||
-              errorMessage.includes("Only owners") ||
-              errorMessage.includes("permission") ||
-              errorMessage.includes("access denied"));
+          const suppress = shouldSuppressGlobalApiToast(error);
 
           if (status === 401) {
             console.warn("[API Response] Session expired. Navigate to login.");
@@ -321,18 +325,18 @@ export function makeApi(
             } catch (clearError) {
               console.error("[API Response] Failed to clear session on 401", clearError);
             }
-          } else if (status === 403) {
-            if (!isExpected403) {
-              console.error("[API Response] Error intercepted:", status, error?.response?.data);
-              showErrorToast("403", "subscription", errorMessage);
-            } else {
-              console.log(`[API Response] Access denied (expected): ${errorMessage}`);
+          }
+
+          if (!suppress && networkErrorHandler) {
+            try {
+              networkErrorHandler(userMessage);
+            } catch (e) {
+              console.warn("[API Response] Toast handler failed", e);
             }
-          } else if (status >= 500) {
-            console.error("[API Response] Error intercepted:", status, error?.response?.data);
-            showErrorToast("500", "generic", errorMessage);
-          } else {
-            console.error("[API Response] Error intercepted:", status, error?.response?.data);
+          } else if (!suppress && __DEV__) {
+            console.warn("[API Response]", status, error.response?.data);
+          } else if (suppress) {
+            console.log("[API Response] Suppressed toast for handled/expected error", status);
           }
         } else {
           console.error("[API Response] Error intercepted:", error?.message);
@@ -369,14 +373,22 @@ export function makeApi(
               console.warn("[API Response] Network error handler failed", e);
             }
           }
-        } else {
-          console.error("[API Response] Error (no auth):", error?.response?.status, error?.response?.data);
+        } else if (error.response) {
+          const userMessage = getApiErrorUserMessage(error);
+          (error as any).userFriendlyMessage = userMessage;
+          const suppress = shouldSuppressGlobalApiToast(error);
           if (
-            error.response &&
             error.response.status === 409 &&
             (error.response.data as any)?.code === "SESSION_CONFLICT"
           ) {
             console.warn("[API Response] Session conflict detected", error.response.data);
+          }
+          if (!suppress && networkErrorHandler) {
+            try {
+              networkErrorHandler(userMessage);
+            } catch (e) {
+              console.warn("[API Response] Toast handler failed (no-auth)", e);
+            }
           }
         }
         return Promise.reject(error);

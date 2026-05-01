@@ -6,7 +6,7 @@ import { json } from "../../middleware/src/middlewareFactory";
 import { IPurchase, PaymentType, PurchaseStatus } from "@adipeli/shared-types/src/purchase";
 import { UserRole } from "@adipeli/shared-types/src/user";
 import { TASK_LEVELS, TaskLevel } from "@adipeli/shared-types/src/task";
-import { extractReceiptFromImageBase64 } from "../../utils/src/receiptOcrOpenRouter";
+import { extractReceiptFromImageBase64, inferPaymentTypeFromReceiptOcr } from "../../utils/src/receiptOcrOpenRouter";
 import {
   applyMonthlyTierBalanceTransfers,
   sumCustomerRewardsMonthSpend,
@@ -116,6 +116,196 @@ async function findBestWarehouseMatch(Warehouse: any, rawName: string | null | u
   const list = await Warehouse.find({ name: new RegExp(escaped, "i") }).limit(5).lean();
   if (list.length === 1) {
     return list[0];
+  }
+  return null;
+}
+
+function normalizeReceiptSupplierLabel(name: string | null | undefined): string {
+  return String(name ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+}
+
+function ledgerSupplierMatchesStoredPurchase(
+  doc: { warehouseId?: unknown; receiptWarehouseName?: string | null },
+  warehouseObjectId: Types.ObjectId | undefined,
+  receiptWarehouseName: string | undefined
+): boolean {
+  if (warehouseObjectId != null && doc.warehouseId) {
+    return String(doc.warehouseId) === String(warehouseObjectId);
+  }
+  const a = normalizeReceiptSupplierLabel(receiptWarehouseName);
+  const b = normalizeReceiptSupplierLabel(doc.receiptWarehouseName);
+  return a.length > 0 && a === b;
+}
+
+/** Catalog product lines only (manual receipt lines skipped). */
+function catalogLinesForInventory(rows: Array<{ productId?: unknown; qty?: number }>) {
+  return rows.filter((r) => r.productId != null && String(r.productId).length && (Number(r.qty) || 0) > 0);
+}
+
+function ledgerItemMergeKey(it: { productId?: unknown; snapshot?: { name?: string } }): string {
+  const pid = it.productId;
+  if (pid != null && String(pid).length > 0) {
+    return `p:${String(pid)}`;
+  }
+  const n = normalizeReceiptSupplierLabel(it.snapshot?.name);
+  return `n:${n}`;
+}
+
+function cloneLedgerLineItem(raw: any): any {
+  const row: Record<string, unknown> = {
+    qty: Number(raw.qty) || 0,
+    unitPrice: Number(raw.unitPrice) || 0,
+    totalPrice: Number(raw.totalPrice) || 0,
+  };
+  if (raw.productId != null) row.productId = raw.productId;
+  if (raw.snapshot != null && typeof raw.snapshot === "object") {
+    row.snapshot = { ...raw.snapshot };
+  }
+  return row;
+}
+
+function mergeLedgerLineItems(existing: any[] | undefined | null, incoming: any[]): any[] {
+  const map = new Map<string, any>();
+  const orderKeys: string[] = [];
+
+  const applyRow = (row: any) => {
+    const k = ledgerItemMergeKey(row);
+    const piece = cloneLedgerLineItem(row);
+    const prev = map.get(k);
+    if (!prev) {
+      map.set(k, piece);
+      orderKeys.push(k);
+      return;
+    }
+    const qty = (Number(prev.qty) || 0) + (Number(piece.qty) || 0);
+    const totalPrice =
+      Math.round(((Number(prev.totalPrice) || 0) + (Number(piece.totalPrice) || 0)) * 100) / 100;
+    const unitPrice = qty > 0 ? Math.round((totalPrice / qty) * 10000) / 10000 : Number(piece.unitPrice) || 0;
+    map.set(k, {
+      ...prev,
+      qty,
+      unitPrice,
+      totalPrice,
+      snapshot:
+        prev.snapshot || piece.snapshot
+          ? {
+              ...(typeof prev.snapshot === "object" && prev.snapshot ? prev.snapshot : {}),
+              ...(typeof piece.snapshot === "object" && piece.snapshot ? piece.snapshot : {}),
+              ...(Number.isFinite(unitPrice) ? { price: unitPrice } : {}),
+            }
+          : undefined,
+    });
+  };
+
+  for (const raw of existing || []) applyRow(raw);
+  for (const raw of incoming) applyRow(raw);
+
+  return orderKeys.map((k) => map.get(k));
+}
+
+type ReceiptLedgerSummary = {
+  linesParsed: number;
+  matchedCatalog: number;
+  inventoryAdded: number;
+  inventoryUpdated: number;
+  manualOnly: number;
+};
+
+async function applyCatalogInventoryReceiptDeltas(
+  req: Request,
+  storeId: string,
+  Inventory: any,
+  lines: Array<{ productId?: unknown; qty?: number }>,
+  operation: "add" | "subtract",
+  summary: ReceiptLedgerSummary,
+  countInReceiptSummary = true
+) {
+  let inventory = await Inventory.findOne({ storeId });
+  if (!inventory && operation === "add") {
+    inventory = new Inventory({
+      storeId,
+      products: [],
+      lastUpdatedAt: new Date(),
+    });
+    await inventory.save();
+  }
+  if (!inventory) return;
+
+  for (const line of catalogLinesForInventory(lines)) {
+    const qty = Number(line.qty) || 0;
+    const pid = String(line.productId);
+    const idx = inventory.products.findIndex((p: any) => String(p.productId) === pid);
+
+    const prevBody = req.body;
+    if (operation === "add") {
+      if (idx === -1) {
+        (req as any).body = {
+          storeId,
+          productId: pid,
+          quantity: qty,
+          thresholdLow: 0,
+        };
+        try {
+          await inventoryAddProduct(req);
+          if (countInReceiptSummary) {
+            summary.inventoryAdded += 1;
+          }
+        } finally {
+          (req as any).body = prevBody;
+        }
+      } else {
+        const prevParams = (req as any).params;
+        (req as any).params = { id: String(inventory._id), productId: pid };
+        (req as any).body = { quantity: qty, operation: "add" };
+        try {
+          await inventoryUpdateQuantity(req);
+          if (countInReceiptSummary) {
+            summary.inventoryUpdated += 1;
+          }
+        } finally {
+          (req as any).params = prevParams;
+          (req as any).body = prevBody;
+        }
+      }
+    } else {
+      if (idx !== -1) {
+        const prevParams = (req as any).params;
+        (req as any).params = { id: String(inventory._id), productId: pid };
+        (req as any).body = { quantity: qty, operation: "subtract" };
+        try {
+          await inventoryUpdateQuantity(req);
+          if (countInReceiptSummary) {
+            summary.inventoryUpdated += 1;
+          }
+        } finally {
+          (req as any).params = prevParams;
+          (req as any).body = prevBody;
+        }
+      }
+    }
+    inventory = await Inventory.findOne({ storeId });
+  }
+}
+
+async function findRecentLedgerPurchaseMatchingSupplier(Purchase: any, ownerOid: Types.ObjectId, storeOid: Types.ObjectId, wh: Types.ObjectId | undefined, warehouseName?: string): Promise<any | null> {
+  const keyFromName = normalizeReceiptSupplierLabel(warehouseName);
+  if (wh == null && keyFromName.length === 0) {
+    return null;
+  }
+  const candidates = await Purchase.find({
+    ownerId: ownerOid,
+    storeId: storeOid,
+  })
+    .sort({ createdAt: -1 })
+    .limit(80)
+    .lean();
+  for (const p of candidates) {
+    if (ledgerSupplierMatchesStoredPurchase(p, wh, warehouseName)) {
+      return p;
+    }
   }
   return null;
 }
@@ -278,17 +468,11 @@ const fromReceipt = async (req: Request) => {
     : undefined;
   const receiptWarehouseName = ocr.warehouseName?.trim() || undefined;
 
-  let inventory = await Inventory.findOne({ storeId });
-  if (!inventory) {
-    inventory = new Inventory({
-      storeId,
-      products: [],
-      lastUpdatedAt: new Date(),
-    });
-    await inventory.save();
-  }
-
-  const summary = {
+  const summary: ReceiptLedgerSummary & {
+    receiptOutcome?: "created" | "replaced" | "merged";
+    purchaseId?: string;
+    receiptFingerprint?: string;
+  } = {
     linesParsed: lines.length,
     matchedCatalog: 0,
     inventoryAdded: 0,
@@ -321,38 +505,6 @@ const fromReceipt = async (req: Request) => {
       await Product.updateOne({ _id: product._id }, { $set: { price: unitPrice } });
     }
 
-    const pid = String(product._id);
-    const idx = inventory!.products.findIndex((p: any) => String(p.productId) === pid);
-
-    const prevBody = req.body;
-    if (idx === -1) {
-      (req as any).body = {
-        storeId,
-        productId: pid,
-        quantity: line.qty,
-        thresholdLow: 0,
-      };
-      try {
-        await inventoryAddProduct(req);
-      } finally {
-        (req as any).body = prevBody;
-      }
-      summary.inventoryAdded += 1;
-    } else {
-      const prevParams = (req as any).params;
-      (req as any).params = { id: String(inventory!._id), productId: pid };
-      (req as any).body = { quantity: line.qty, operation: "add" };
-      try {
-        await inventoryUpdateQuantity(req);
-      } finally {
-        (req as any).params = prevParams;
-        (req as any).body = prevBody;
-      }
-      summary.inventoryUpdated += 1;
-    }
-
-    inventory = await Inventory.findOne({ storeId });
-
     const snapshot = {
       name: product.name,
       price: unitPrice,
@@ -380,26 +532,166 @@ const fromReceipt = async (req: Request) => {
     grandTotal: grandFromReceipt != null ? grandFromReceipt : lineSubTotal + taxFromReceipt,
   };
 
-  const notesPrefix = "Imported from receipt scan.";
-  const newPurchase: Partial<IPurchase<Types.ObjectId>> = {
-    ownerId: new Types.ObjectId(String(user._id)),
-    storeId: new Types.ObjectId(String(storeId)),
-    warehouseId: warehouseObjectId,
-    receiptWarehouseName,
-    createdAt: new Date(),
-    items: processedItems,
+  const fingerprint = buildReceiptFingerprint({
+    warehouseName: ocr.warehouseName ?? receiptWarehouseName ?? null,
     totals,
-    payment: PaymentType.COD,
-    status: PurchaseStatus.FULFILLED,
-    notes: notesPrefix,
-  };
+    items: processedItems.map((it) => ({
+      name: it.snapshot?.name,
+      qty: it.qty,
+      unitPrice: it.unitPrice,
+      totalPrice: it.totalPrice,
+    })),
+  });
+  summary.receiptFingerprint = fingerprint;
+
+  const inferredPayment = inferPaymentTypeFromReceiptOcr(ocr);
+  const notesPrefix =
+    ocr.paymentMethod?.trim()?.length ?
+      `Imported from receipt scan. Tender: ${ocr.paymentMethod.trim()}.`
+    : "Imported from receipt scan.";
+
+  const ownerOid = new Types.ObjectId(String(user._id));
+  const storeOid = new Types.ObjectId(String(storeId));
 
   try {
+    const dupRows = await Purchase.find({
+      ownerId: ownerOid,
+      storeId: storeOid,
+      receiptFingerprint: fingerprint,
+    })
+      .sort({ createdAt: -1 })
+      .limit(1)
+      .lean();
+
+    const existingFingerprintMatch = dupRows[0];
+
+    if (existingFingerprintMatch) {
+      summary.receiptOutcome = "replaced";
+      summary.purchaseId = String(existingFingerprintMatch._id);
+
+      await applyCatalogInventoryReceiptDeltas(
+        req,
+        storeId,
+        Inventory,
+        existingFingerprintMatch.items || [],
+        "subtract",
+        summary,
+        false
+      );
+      await applyCatalogInventoryReceiptDeltas(req, storeId, Inventory, processedItems, "add", summary, true);
+
+      const updated = await Purchase.findByIdAndUpdate(
+        existingFingerprintMatch._id,
+        {
+          $set: {
+            warehouseId: warehouseObjectId,
+            receiptWarehouseName,
+            items: processedItems,
+            totals,
+            payment: inferredPayment,
+            notes: notesPrefix,
+            receiptFingerprint: fingerprint,
+            status: PurchaseStatus.FULFILLED,
+          },
+        },
+        { new: true }
+      );
+      if (!updated) {
+        throw new Exception("Receipt purchase update failed", Exception.Type.InternalError);
+      }
+
+      const savedPurchaseDoc = typeof (updated as any).toObject === "function" ? (updated as any).toObject() : updated;
+      return { purchase: savedPurchaseDoc as any, summary };
+    }
+
+    const mergeTarget = await findRecentLedgerPurchaseMatchingSupplier(
+      Purchase,
+      ownerOid,
+      storeOid,
+      warehouseObjectId,
+      receiptWarehouseName
+    );
+
+    if (mergeTarget) {
+      summary.receiptOutcome = "merged";
+      summary.purchaseId = String(mergeTarget._id);
+
+      await applyCatalogInventoryReceiptDeltas(req, storeId, Inventory, processedItems, "add", summary);
+
+      const mergedItems = mergeLedgerLineItems(mergeTarget.items || [], processedItems);
+
+      const round2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
+      const mergedTotals = {
+        subTotal: round2((Number(mergeTarget.totals?.subTotal) || 0) + totals.subTotal),
+        tax: round2((Number(mergeTarget.totals?.tax) || 0) + totals.tax),
+        grandTotal: round2((Number(mergeTarget.totals?.grandTotal) || 0) + totals.grandTotal),
+      };
+
+      const existingNotes =
+        mergeTarget.notes && String(mergeTarget.notes).trim().length ?
+          String(mergeTarget.notes).trim()
+        : undefined;
+      const mergeNoteTs = new Date().toISOString().slice(0, 16).replace("T", " ");
+      const mergeNotePiece =
+        inferredPayment ?
+          `[${mergeNoteTs}] Merged receipt import (same supplier). Tender note: ${String(ocr.paymentMethod || "").slice(0, 80)}.`
+        : `[${mergeNoteTs}] Merged receipt import (same supplier).`;
+
+      const mergedNotes = existingNotes ? `${existingNotes}\n${mergeNotePiece}` : `${mergeNotePiece} ${notesPrefix}`;
+
+      const updatedMerge = await Purchase.findByIdAndUpdate(
+        mergeTarget._id,
+        {
+          $set: {
+            warehouseId: warehouseObjectId ?? mergeTarget.warehouseId,
+            receiptWarehouseName: receiptWarehouseName ?? mergeTarget.receiptWarehouseName,
+            items: mergedItems,
+            totals: mergedTotals,
+            payment: inferredPayment,
+            notes: mergedNotes.slice(0, 8000),
+            status: PurchaseStatus.FULFILLED,
+          },
+        },
+        { new: true }
+      );
+
+      if (!updatedMerge) {
+        throw new Exception("Receipt merge update failed", Exception.Type.InternalError);
+      }
+
+      const savedMerged =
+        typeof (updatedMerge as any).toObject === "function" ? (updatedMerge as any).toObject() : updatedMerge;
+      return { purchase: savedMerged as any, summary };
+    }
+
+    summary.receiptOutcome = "created";
+    await applyCatalogInventoryReceiptDeltas(req, storeId, Inventory, processedItems, "add", summary);
+
+    const newPurchase: Partial<IPurchase<Types.ObjectId>> = {
+      ownerId: ownerOid,
+      storeId: storeOid,
+      warehouseId: warehouseObjectId,
+      receiptWarehouseName,
+      createdAt: new Date(),
+      items: processedItems,
+      totals,
+      payment: inferredPayment,
+      status: PurchaseStatus.FULFILLED,
+      notes: notesPrefix,
+      receiptFingerprint: fingerprint,
+    };
+
     const purchaseInstance = new Purchase(newPurchase);
     const savedPurchase = await purchaseInstance.save();
-    return { purchase: savedPurchase, summary };
+    summary.purchaseId = String(savedPurchase._id);
+
+    const savedFresh = typeof savedPurchase?.toObject === "function" ? savedPurchase.toObject() : savedPurchase;
+    return { purchase: savedFresh as any, summary };
   } catch (err: any) {
     console.error(err);
+    if (err instanceof Exception) {
+      throw err;
+    }
     throw new Exception(`Purchase creation failed: ${err.message}`, Exception.Type.InternalError);
   }
 };
@@ -771,9 +1063,12 @@ const fromReceiptRewards = async (req: Request) => {
     createdAt: new Date(),
     items: processedItems,
     totals,
-    payment: PaymentType.COD,
+    payment: inferPaymentTypeFromReceiptOcr(ocr),
     status: PurchaseStatus.FULFILLED,
-    notes,
+    notes:
+      ocr.paymentMethod?.trim()?.length ?
+        `${notes} Tender: ${ocr.paymentMethod.trim()}.`
+      : notes,
   };
 
   try {

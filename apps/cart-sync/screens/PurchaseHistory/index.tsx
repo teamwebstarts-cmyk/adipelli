@@ -22,7 +22,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import * as Print from 'expo-print';
 import { purchaseService } from '../../services';
-import { IPurchase, PurchaseStatus } from '@adipeli/shared-types/src/purchase';
+import { IPurchase, PaymentType, PurchaseStatus } from '@adipeli/shared-types/src/purchase';
 import { useAuth } from '../../hooks/useAuth';
 import { Package, AlertCircle, Store, ArrowRight, Clock, BarChart3, FileDown, ScanLine } from 'lucide-react-native';
 import { useFeedback } from '../../components/FeedbackSystem';
@@ -40,6 +40,21 @@ import {
   pendingApprovalScrollContent,
   pendingApprovalScreenBackground,
 } from '../../styles/pendingApprovalEmptyState';
+
+/** Display payment in purchase history aligned with scanned receipt semantics. */
+function formatPurchasePaymentLabel(payment: string | undefined): string {
+  if (!payment) return 'N/A';
+  switch (payment.toLowerCase()) {
+    case PaymentType.COD:
+      return 'Cash';
+    case PaymentType.PREPAID:
+      return 'Card / digital';
+    case PaymentType.CREDIT:
+      return 'Store credit';
+    default:
+      return payment.toUpperCase();
+  }
+}
 
 // Memoized Search Input Component to prevent re-renders and fix typing issues
 const SearchInput = React.memo(({ 
@@ -260,7 +275,7 @@ export default function PurchaseHistory() {
     const date = formatDate(purchase.createdAt);
     const time = formatTime(purchase.createdAt);
     const status = purchase.status ? purchase.status.charAt(0).toUpperCase() + purchase.status.slice(1) : 'N/A';
-    const payment = purchase.payment ? String(purchase.payment).toUpperCase() : 'N/A';
+    const payment = formatPurchasePaymentLabel(purchase.payment);
     const items = (purchase.items || []).map((item: any) => {
       const upcValue = item.snapshot?.upc || item.productId?.upc || '';
       const unit = item.unitPrice;
@@ -1229,9 +1244,7 @@ export default function PurchaseHistory() {
                     <View>
                       <Text style={styles.modalInfoLabel}>Payment</Text>
                       <Text style={styles.modalInfoValue}>
-                        {selectedPurchase.payment 
-                          ? selectedPurchase.payment.toUpperCase() 
-                          : 'N/A'}
+                        {formatPurchasePaymentLabel(selectedPurchase.payment)}
                       </Text>
                     </View>
                   </View>

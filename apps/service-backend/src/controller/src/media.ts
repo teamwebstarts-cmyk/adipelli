@@ -1,27 +1,7 @@
 import { Request, Response } from 'express';
 import { uploadToGCS, deleteFromGCS } from '../../config/storage';
 import { Exception } from "../../utils/src/exception";
-
-// Helper function to map Exception types to HTTP status codes
-function getStatusCode(exceptionType: Exception.Type): number {
-  switch (exceptionType) {
-    case Exception.Type.InvalidParam:
-      return 400;
-    case Exception.Type.AlreadyExists:
-      return 409;
-    case Exception.Type.NotFound:
-      return 404;
-    case Exception.Type.AuthFailed:
-      return 403;
-    case Exception.Type.InvalidData:
-      return 401;
-    case Exception.Type.SessionConflict:
-      return 409;
-    case Exception.Type.InternalError:
-    default:
-      return 500;
-  }
-}
+import { sendControllerError } from "../../utils/src/apiErrors";
 
 /**
  * Upload a single file (image or document)
@@ -51,15 +31,9 @@ const uploadFile = async (req: Request, res: Response) => {
       url: publicUrl,
       originalName: file.originalname,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[Media] Upload error:', err);
-    if (err instanceof Exception) {
-      const statusCode = getStatusCode(err.type);
-      return res.status(statusCode).json({ message: err.message });
-    }
-    return res.status(500).json({ 
-      message: err.message || 'Failed to upload file' 
-    });
+    return sendControllerError(res, err);
   }
 };
 
@@ -105,15 +79,9 @@ const uploadMultiple = async (req: Request, res: Response) => {
     }
 
     return res.status(201).json(uploadedMedia);
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[Media] Multiple upload error:', err);
-    if (err instanceof Exception) {
-      const statusCode = getStatusCode(err.type);
-      return res.status(statusCode).json({ message: err.message });
-    }
-    return res.status(500).json({ 
-      message: err.message || 'Failed to upload files' 
-    });
+    return sendControllerError(res, err);
   }
 };
 

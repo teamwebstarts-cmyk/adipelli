@@ -1,5 +1,6 @@
 import express, { Request, Response } from "express";
 import { Exception } from "../../utils/src/exception";
+import { sendControllerError } from "../../utils/src/apiErrors";
 import { json } from "../../middleware/src/middlewareFactory";
 import { apiLimiter } from "../../middleware/src/rateLimiter";
 import {
@@ -15,28 +16,10 @@ import logger from "../../utils/src/logger";
 
 const router = express.Router({ mergeParams: true });
 
-function getStatusCode(type: Exception.Type) {
-  switch (type) {
-    case Exception.Type.InvalidParam:
-      return 400;
-    case Exception.Type.AlreadyExists:
-      return 409;
-    case Exception.Type.NotFound:
-      return 404;
-    case Exception.Type.AuthFailed:
-      return 403;
-    case Exception.Type.InternalError:
-    default:
-      return 500;
-  }
-}
-
-function sendError(res: Response, error: any) {
-  if (error instanceof Exception) {
-    return res.status(getStatusCode(error.type)).json({ message: error.message });
-  }
-  logger.error("[referral-controller] Unexpected error", { error: error?.message });
-  return res.status(500).json({ message: error?.message || "Something went wrong" });
+function sendError(res: Response, error: unknown) {
+  return sendControllerError(res, error, (msg, meta) =>
+    logger.error(`[referral-controller] ${msg}`, meta)
+  );
 }
 
 /**

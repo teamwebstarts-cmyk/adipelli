@@ -50,6 +50,10 @@ export class Purchase {
       inventoryAdded: number;
       inventoryUpdated: number;
       manualOnly: number;
+      /** Server: merged into existing supplier row, replaced identical slip, or new purchase */
+      receiptOutcome?: 'created' | 'replaced' | 'merged';
+      purchaseId?: string;
+      receiptFingerprint?: string;
     };
   }> {
     this.clearCache();
@@ -63,6 +67,9 @@ export class Purchase {
         inventoryAdded: number;
         inventoryUpdated: number;
         manualOnly: number;
+        receiptOutcome?: 'created' | 'replaced' | 'merged';
+        purchaseId?: string;
+        receiptFingerprint?: string;
       };
     };
   }

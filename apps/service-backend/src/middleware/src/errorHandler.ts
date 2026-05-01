@@ -1,28 +1,14 @@
 import { Request, Response, NextFunction } from "express";
+import jwt from "jsonwebtoken";
 import { Exception } from "../../utils/src/exception";
 import logger from "../../utils/src/logger";
-
-// Define your getResponseCode function if not defined
-function getResponseCode(err: any): number {
-  switch ((err as Exception)?.type) {
-    case Exception.Type.InvalidParam:
-      return 400; // Bad Request
-    case Exception.Type.NotFound:
-      return 404; // Not Found
-    case Exception.Type.AlreadyExists:
-      return 409; // Conflict
-    case Exception.Type.InternalError:
-      return 500; // Internal Server Error
-    case Exception.Type.InvalidData:
-      return 401; // Unauthorized
-    case Exception.Type.AuthFailed:
-      return 403; // Forbidden
-    case Exception.Type.SessionConflict:
-      return 409; // Conflict
-    default:
-      return 500;
-  }
-}
+import {
+  ApiErrorCode,
+  buildApiErrorBody,
+  getApiCodeForException,
+  getHttpStatusForException,
+  invalidDataLooksLikeAuth,
+} from "../../utils/src/apiErrors";
 
 function logRequestContext(req: Request) {
   const { baseUrl, path, method, query, headers, body, protocol } = req;
@@ -38,87 +24,135 @@ function logRequestContext(req: Request) {
       referrer: headers.referer,
     },
     protocol,
-    body: (JSON.stringify(body, null, 2) || "").slice(0, 500), // Limit body size
+    body: (JSON.stringify(body, null, 2) || "").slice(0, 500),
   };
   logger.error("Request Context", requestDetails);
 }
 
-process.on("uncaughtException", (err: Error) => {
-  logger.error("Uncaught exception", { message: err.message, stack: err.stack });
-});
+function statusForUnknownError(err: unknown): number {
+  if (err instanceof Exception) {
+    return getHttpStatusForException(err);
+  }
+  return 500;
+}
 
-process.on("unhandledRejection", (reason: any, promise: Promise<any>) => {
-  logger.error("Unhandled rejection", {
-    reason: reason instanceof Error ? { message: reason.message, stack: reason.stack } : reason,
-    promise: promise?.toString(),
-  });
-  // In production, you might want to exit the process
-  // For now, just log it
-});
+export function errorHandler(err: unknown, req: Request, res: Response, next: NextFunction) {
+  if (res.headersSent) {
+    return next(err);
+  }
 
-export function errorHandler(err: any, req: Request, res: Response, next: NextFunction) {
   logRequestContext(req);
 
-  // Log the error for debugging with detailed stack and custom fields if available
+  const anyErr = err as any;
   logger.error("Error occurred", {
-    message: err.message,
-    stack: err.stack,
-    type: (err as Exception)?.type || "Unknown",
-    ...(err.code ? { code: err.code } : {}),
-    ...(err.path ? { path: err.path } : {}),
-    ...(err.data ? { data: err.data } : {}),
+    message: anyErr?.message,
+    stack: anyErr?.stack,
+    type: err instanceof Exception ? Exception.Type[err.type] : "Unknown",
+    ...(anyErr?.code !== undefined ? { code: anyErr.code } : {}),
+    ...(anyErr?.path ? { path: anyErr.path } : {}),
+    ...(anyErr?.data !== undefined ? { data: anyErr.data } : {}),
   });
 
-  // --- HANDLE SESSION CONFLICT FIRST ---
+  const isProduction = process.env.NODE_ENV === "production";
+
+  // --- Session conflict (keep extra fields for existing clients) ---
   if (err instanceof Exception && err.type === Exception.Type.SessionConflict) {
-    // Extract session conflict data from the exception
     const conflictData = err.data && err.data.length > 0 ? err.data[0] : {};
     return res.status(409).json({
-      code: 'SESSION_CONFLICT',
+      success: false,
+      code: ApiErrorCode.SESSION_CONFLICT,
       message: err.message,
       existingSession: conflictData.existingSession || null,
       userId: conflictData.userId || null,
-      description: conflictData.message || 'You are already logged in on another device.',
+      description:
+        conflictData.message || "You are already logged in on another device.",
     });
   }
 
-  // Determine status code
-  const statusCode = getResponseCode(err);
-
-  // Handle predictable errors
-  if (err instanceof Exception && err.type === Exception.Type.InvalidData) {
-    res.status(401).json({ message: "Token expired. Please log in again." });
-    return;
+  // --- JWT (Passport / jsonwebtoken) ---
+  if (err instanceof jwt.TokenExpiredError) {
+    return res
+      .status(401)
+      .json(
+        buildApiErrorBody(
+          ApiErrorCode.TOKEN_EXPIRED,
+          "Your session has expired. Please log in again."
+        )
+      );
+  }
+  if (err instanceof jwt.JsonWebTokenError) {
+    return res
+      .status(401)
+      .json(
+        buildApiErrorBody(
+          ApiErrorCode.UNAUTHORIZED,
+          "Invalid or missing authentication. Please log in again."
+        )
+      );
   }
 
-  if (err.name === "ValidationError") {
-    const errors = Object.values(err.errors).map((val: any) => val.message);
-    res.status(400).json({ message: `Validation failed: ${errors.join(". ")}` });
-    return;
+  // --- App Exception ---
+  if (err instanceof Exception) {
+    const status = getHttpStatusForException(err);
+    const code = getApiCodeForException(err);
+
+    let details: unknown =
+      err.data?.length === 1 ? err.data[0] : err.data?.length ? err.data : undefined;
+
+    const tokenCopy =
+      err.type === Exception.Type.InvalidData && invalidDataLooksLikeAuth(err.message)
+        ? "Your session has expired. Please log in again."
+        : err.message;
+
+    return res.status(status).json(
+      buildApiErrorBody(code, tokenCopy, {
+        ...(details !== undefined ? { details } : {}),
+      })
+    );
   }
 
-  if (err.name === "CastError") {
-    res.status(400).json({ message: `Invalid value for ${err.path}: ${err.value}` });
-    return;
+  // --- Mongoose validation ---
+  if (anyErr?.name === "ValidationError" && anyErr.errors) {
+    const errors = Object.values(anyErr.errors).map((val: any) => ({
+      path: val?.path,
+      message: val?.message ?? String(val),
+    }));
+    const message = errors.map((e) => e.message).filter(Boolean).join(". ") || "Validation failed.";
+    return res.status(400).json(
+      buildApiErrorBody(ApiErrorCode.VALIDATION_FAILED, message, { errors })
+    );
   }
 
-  if (err.code === 11000) {
-    const key = Object.keys(err.keyValue)[0];
-    const value = err.keyValue[key];
-    res.status(400).json({ message: `Duplicate key error: ${key} (${value})` });
-    return;
+  // --- Mongoose cast ---
+  if (anyErr?.name === "CastError") {
+    return res.status(400).json(
+      buildApiErrorBody(
+        ApiErrorCode.INVALID_VALUE,
+        `Invalid value for ${anyErr.path}: ${anyErr.value}`
+      )
+    );
   }
 
-  // Handle unpredictable errors
-  const responseMessage =
-    process.env.NODE_ENV !== "production"
-      ? `Unexpected error: ${err.message}`
-      : "Server error. Try again. If it repeats, contact admin.";
+  // --- Duplicate key ---
+  if (anyErr?.code === 11000 && anyErr.keyValue && typeof anyErr.keyValue === "object") {
+    const keys = Object.keys(anyErr.keyValue);
+    const key = keys[0] ?? "field";
+    const value = anyErr.keyValue[key];
+    return res.status(409).json(
+      buildApiErrorBody(
+        ApiErrorCode.DUPLICATE_KEY,
+        `An account or record with this ${key} already exists.`
+      )
+    );
+  }
 
-  // Include the error stack in non-production environments for debugging
-  res.status(statusCode).json({
-    message: statusCode === 500 ? responseMessage : err.message,
-    ...(process.env.NODE_ENV !== "production" && { stack: err.stack }),
-    ...(err.data ? { data: err.data } : {}),
+  const statusCode = statusForUnknownError(err);
+  const responseMessage = !isProduction
+    ? `Unexpected error: ${anyErr?.message ?? String(err)}`
+    : "Server error. Try again. If it repeats, contact support.";
+
+  return res.status(statusCode).json({
+    ...buildApiErrorBody(ApiErrorCode.INTERNAL_ERROR, statusCode === 500 ? responseMessage : (anyErr?.message ?? responseMessage)),
+    ...(!isProduction && anyErr?.stack ? { stack: anyErr.stack } : {}),
   });
 }

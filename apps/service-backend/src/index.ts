@@ -8,6 +8,9 @@ import { initialize } from "./auth/src";
 import { config } from "./utils/src/config";
 import { router as controllerRouter } from "./controller/src";
 import { errorHandler } from "./middleware/src/errorHandler";
+import { registerProcessErrorHandlers } from "./middleware/src/processErrorHandlers";
+
+registerProcessErrorHandlers();
 
 
 const DEFAULT_CLIENT_URL = config("CLIENT_URL");

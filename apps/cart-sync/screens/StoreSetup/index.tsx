@@ -964,9 +964,8 @@ const StoreSetupWizard = () => {
           state = addressData.region ?? "";
           zipCode = addressData.postalCode ?? "";
         }
-        if (!addressLine1) {
-          const fallbackAddr = await reverseGeocode(location.latitude, location.longitude);
-          if (fallbackAddr) addressLine1 = fallbackAddr;
+        if (!addressLine1 && addressData?.fullAddress) {
+          addressLine1 = addressData.fullAddress;
         }
 
         suppressAddressAutocompleteRef.current = true;

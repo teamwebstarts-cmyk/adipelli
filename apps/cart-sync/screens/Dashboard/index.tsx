@@ -16,7 +16,7 @@ import {
   Linking,
   Platform,
 } from 'react-native';
-import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { useNavigation, useFocusEffect, useRoute } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
 import {
@@ -287,9 +287,11 @@ const AllNewProductsModal = (props: {
   onViewDetails?: (product: IProduct) => void;
 }) => {
   return (
-    <FeedbackProvider>
-      <AllNewProductsModalContent {...props} />
-    </FeedbackProvider>
+    <View style={{ flex: 1 }}>
+      <FeedbackProvider>
+        <AllNewProductsModalContent {...props} />
+      </FeedbackProvider>
+    </View>
   );
 };
 
@@ -737,6 +739,38 @@ export default function SellerDashboard() {
   const [adBanners, setAdBanners] = useState<BannerItem[]>([]);
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const [marginModalVisible, setMarginModalVisible] = useState(false);
+
+  // Handle navigation resets
+  const route = useRoute();
+  const params = route.params as { reset?: number; openNewProductsModal?: boolean } | undefined;
+  const resetParam = params?.reset;
+  const openNewProductsModal = params?.openNewProductsModal;
+  
+  useFocusEffect(
+    useCallback(() => {
+      if (resetParam) {
+        setShowAllProductsModal(false);
+        setMarginModalVisible(false);
+        
+        // Clear the param after handling it
+        try {
+          (navigation as any).setParams({ reset: undefined });
+        } catch (_) {}
+      } else if (openNewProductsModal) {
+        setShowAllProductsModal(true);
+        // Clear the param after handling it
+        try {
+          (navigation as any).setParams({ openNewProductsModal: undefined });
+        } catch (_) {}
+      }
+
+      return () => {
+        // Ensure modals don't persist when navigating away via bottom tabs or back actions
+        setShowAllProductsModal(false);
+        setMarginModalVisible(false);
+      };
+    }, [resetParam, openNewProductsModal, navigation])
+  );
 
   // Treat prefetch cache or local state as "has data" so focus from Inventory shows content instantly
   const hasAnyData = hasCachedData || inventoryItems.length > 0 || carts.length > 0;
@@ -1326,11 +1360,12 @@ export default function SellerDashboard() {
     }
   };
 
-  const handleViewProductDetails = useCallback((product: IProduct) => {
+  const handleViewProductDetails = useCallback((product: IProduct, fromModal: boolean = false) => {
     try {
+      setShowAllProductsModal(false);
       (navigation as any).navigate('AppTabs', {
         screen: 'inventory',
-        params: { fromDashboardProduct: product },
+        params: { fromDashboardProduct: product, navToken: Date.now(), openNewProductsModalOnBack: fromModal },
       });
     } catch (error) {
       console.log('[Dashboard] Navigation to product detail skipped:', error);
@@ -1839,7 +1874,7 @@ export default function SellerDashboard() {
                   const statusFilter = index === 0 ? 'Out of Stock' : 'Low Stock';
                   (navigation as any).navigate('AppTabs', {
                     screen: 'inventory',
-                    params: { statusFilter },
+                    params: { statusFilter, forceList: true, navToken: Date.now() },
                   });
                 };
 
@@ -2050,7 +2085,7 @@ export default function SellerDashboard() {
           onAddToInventory={handleAddToInventory}
           onAddToCart={handleAddToCart}
           isAddingProduct={isAddingProduct}
-          onViewDetails={handleViewProductDetails}
+          onViewDetails={(product) => handleViewProductDetails(product, true)}
         />
       </Modal>
 

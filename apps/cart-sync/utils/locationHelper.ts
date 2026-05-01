@@ -33,10 +33,33 @@ export const getCurrentLocation = async (): Promise<LocationData | null> => {
       return null;
     }
 
-    // Get current position
-    const location = await Location.getCurrentPositionAsync({
+    // Try to get last known position first for speed
+    try {
+      const lastKnown = await Location.getLastKnownPositionAsync();
+      if (lastKnown && lastKnown.timestamp) {
+        // If the location is less than 5 minutes old, use it
+        const age = Date.now() - lastKnown.timestamp;
+        if (age < 5 * 60 * 1000) {
+          return {
+            latitude: lastKnown.coords.latitude,
+            longitude: lastKnown.coords.longitude,
+          };
+        }
+      }
+    } catch (e) {
+      console.warn("Failed to get last known position", e);
+    }
+
+    // Fallback to getting current position with a timeout (10 seconds)
+    const locationPromise = Location.getCurrentPositionAsync({
       accuracy: Location.Accuracy.Balanced,
     });
+    
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      setTimeout(() => reject(new Error("Location request timed out")), 10000);
+    });
+    
+    const location = await Promise.race([locationPromise, timeoutPromise]);
 
     return {
       latitude: location.coords.latitude,

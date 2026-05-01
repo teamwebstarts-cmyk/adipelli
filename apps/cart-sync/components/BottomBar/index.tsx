@@ -191,6 +191,7 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
   const navItems = allNavItems;
 
   const handleTabPress = (tabId: string) => {
+    const isActive = state.routes[state.index]?.name === tabId;
     setActiveTab(tabId);
 
     const event = navigation.emit({
@@ -201,7 +202,16 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
 
     if (!event.defaultPrevented) {
       requestAnimationFrame(() => {
-        (navigation as any).navigate(tabId);
+        if (isActive) {
+          // Double-tap or tap on active tab resets to root/list view
+          (navigation as any).navigate(tabId, {
+            reset: Date.now(),
+            forceList: true,
+            navToken: Date.now()
+          });
+        } else {
+          (navigation as any).navigate(tabId);
+        }
       });
     }
 

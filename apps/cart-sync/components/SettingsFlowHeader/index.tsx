@@ -15,7 +15,8 @@ export type SettingsFlowHeaderProps = {
   onPressBack?: () => void;
 };
 
-export function SettingsFlowHeader({ title, subtitle, headerStyle, onPressBack }: SettingsFlowHeaderProps) {
+// Inner component that can safely call useNavigation() — only mounted when navigation context exists
+function SettingsFlowHeaderWithNav({ title, subtitle, headerStyle, onPressBack }: SettingsFlowHeaderProps) {
   const navigation = useNavigation();
 
   const handleBack = () => {
@@ -26,6 +27,21 @@ export function SettingsFlowHeader({ title, subtitle, headerStyle, onPressBack }
     }
   };
 
+  return <SettingsFlowHeaderUI title={title} subtitle={subtitle} headerStyle={headerStyle} handleBack={handleBack} />;
+}
+
+// Pure UI — no navigation hooks, safe inside native Modals
+function SettingsFlowHeaderUI({
+  title,
+  subtitle,
+  headerStyle,
+  handleBack,
+}: {
+  title: string;
+  subtitle?: string;
+  headerStyle?: StyleProp<ViewStyle>;
+  handleBack: () => void;
+}) {
   return (
     <View style={[styles.header, headerStyle]}>
       <LinearGradient
@@ -57,4 +73,30 @@ export function SettingsFlowHeader({ title, subtitle, headerStyle, onPressBack }
       </View>
     </View>
   );
+}
+
+/**
+ * SettingsFlowHeader
+ *
+ * When `onPressBack` is provided (e.g. inside a native Modal that breaks the
+ * React Navigation context), we skip useNavigation() entirely so we don't get
+ * "Couldn't find a 'route' in context" errors.
+ *
+ * When `onPressBack` is NOT provided, we fall through to the nav-aware variant
+ * so the default goBack() still works in regular screens.
+ */
+export function SettingsFlowHeader(props: SettingsFlowHeaderProps) {
+  if (props.onPressBack) {
+    // Safe path — no React Navigation hooks needed
+    return (
+      <SettingsFlowHeaderUI
+        title={props.title}
+        subtitle={props.subtitle}
+        headerStyle={props.headerStyle}
+        handleBack={props.onPressBack}
+      />
+    );
+  }
+  // Nav-aware path — requires React Navigation context
+  return <SettingsFlowHeaderWithNav {...props} />;
 }

@@ -27,6 +27,7 @@ import {
   Sparkles,
   Tag,
   Trash2,
+  Pencil,
 } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { pickImage, PickedFile } from "../../utils/imagePickerHelper";
@@ -108,6 +109,7 @@ export default function StoreAdCreatorScreen() {
 
   const [mainTab, setMainTab] = useState<MainTab>("create");
   const [createSubTab, setCreateSubTab] = useState<CreateSubTab>("upload");
+  const [editingDeal, setEditingDeal] = useState<IAdCampaign | null>(null);
 
   // Upload: single image
   const [pickedFile, setPickedFile] = useState<PickedFile | null>(null);
@@ -197,8 +199,8 @@ export default function StoreAdCreatorScreen() {
   );
 
   const chosenImageUrl = useMemo(() => {
-    if (createSubTab === "upload") return uploadedImageUrl;
-    return selectedGeneratedUrl;
+    if (createSubTab === "upload") return uploadedImageUrl || selectedGeneratedUrl;
+    return selectedGeneratedUrl || uploadedImageUrl;
   }, [createSubTab, uploadedImageUrl, selectedGeneratedUrl]);
 
   const canCreate =
@@ -244,13 +246,6 @@ export default function StoreAdCreatorScreen() {
     }
     clearDatePicker();
     setCreateSubTab(sub);
-    if (sub === "upload") {
-      setGeneratedUrls([]);
-      setSelectedGeneratedUrl(null);
-    } else {
-      setPickedFile(null);
-      setUploadedImageUrl(null);
-    }
   };
 
   const onPickSingleImage = async () => {
@@ -405,8 +400,7 @@ export default function StoreAdCreatorScreen() {
     setIsBusy(true);
     try {
       const now = new Date();
-      const initialStatus = startAt.getTime() <= now.getTime() ? "running" : "approved";
-      await adCampaignService.add({
+      const payload = {
         name: finalTitle,
         status: initialStatus,
         storeId: store._id,
@@ -420,8 +414,17 @@ export default function StoreAdCreatorScreen() {
           alignment: "left",
           backgroundImage: imageUrl,
         },
-      });
-      Alert.alert("Published", "Shoppers may see it in Find during your dates.");
+      };
+
+      if (editingDeal) {
+        await adCampaignService.modify(String((editingDeal as any)._id), payload);
+        Alert.alert("Updated", "Deal has been updated successfully.");
+      } else {
+        await adCampaignService.add(payload);
+        Alert.alert("Published", "Shoppers may see it in Find during your dates.");
+      }
+
+      setEditingDeal(null);
       setAdTitle("");
       setAdDescription("");
       setPrompt("");
@@ -469,6 +472,27 @@ export default function StoreAdCreatorScreen() {
     if (Array.isArray(cr) && cr[0]) return cr[0] as string;
     const bg = (c as any).bannerConfig?.backgroundImage;
     return typeof bg === "string" ? bg : "";
+  };
+
+  const onEditDeal = (deal: IAdCampaign) => {
+    if (isApprovalPending) {
+      Alert.alert(approvalTitle, approvalMessage);
+      return;
+    }
+    setEditingDeal(deal);
+    setAdTitle((deal as any).bannerConfig?.title || deal.name || "");
+    setAdDescription((deal as any).bannerConfig?.description || "");
+    setStartAt(deal.startAt ? new Date(deal.startAt as any) : new Date());
+    setEndAt(deal.endAt ? new Date(deal.endAt as any) : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000));
+    
+    const uri = thumbFromDeal(deal);
+    setUploadedImageUrl(uri || null);
+    setPickedFile(null);
+    setGeneratedUrls([]);
+    setSelectedGeneratedUrl(null);
+    
+    switchCreateSub("upload");
+    goMainTab("create");
   };
 
   const renderRunningItem = ({ item }: { item: IAdCampaign }) => {
@@ -525,16 +549,28 @@ export default function StoreAdCreatorScreen() {
             </Text>
           </View>
         </View>
-        <TouchableOpacity
-          style={styles.dealDeleteBtn}
-          onPress={() => confirmDeleteDeal(item)}
-          disabled={isBusy || isApprovalPending}
-          accessibilityRole="button"
-          accessibilityLabel="Delete deal"
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <Trash2 size={20} color="#DC2626" strokeWidth={2.2} />
-        </TouchableOpacity>
+        <View style={styles.dealActionButtons}>
+          <TouchableOpacity
+            style={styles.dealEditBtn}
+            onPress={() => onEditDeal(item)}
+            disabled={isBusy || isApprovalPending}
+            accessibilityRole="button"
+            accessibilityLabel="Edit deal"
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Pencil size={20} color={BRAND_GREEN} strokeWidth={2.2} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.dealDeleteBtn}
+            onPress={() => confirmDeleteDeal(item)}
+            disabled={isBusy || isApprovalPending}
+            accessibilityRole="button"
+            accessibilityLabel="Delete deal"
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Trash2 size={20} color="#DC2626" strokeWidth={2.2} />
+          </TouchableOpacity>
+        </View>
       </View>
     );
   };
@@ -587,18 +623,24 @@ export default function StoreAdCreatorScreen() {
         <View style={styles.mainTabRow}>
           <TouchableOpacity
             style={[styles.mainTabBtn, mainTab === "create" && styles.mainTabBtnActive]}
-            onPress={() => goMainTab("create")}
+            onPress={() => {
+              if (mainTab !== "create") {
+                goMainTab("create");
+              }
+            }}
             activeOpacity={0.88}
             accessibilityRole="tab"
             accessibilityState={{ selected: mainTab === "create" }}
-            accessibilityLabel="New deal"
+            accessibilityLabel={editingDeal ? "Edit deal" : "New deal"}
           >
             <ImagePlus
               size={18}
               color={mainTab === "create" ? "#FFFFFF" : COFFEE_STREAK.textMuted}
               strokeWidth={2.2}
             />
-            <Text style={[styles.mainTabText, mainTab === "create" && styles.mainTabTextActive]}>New deal</Text>
+            <Text style={[styles.mainTabText, mainTab === "create" && styles.mainTabTextActive]}>
+              {editingDeal ? "Edit deal" : "New deal"}
+            </Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.mainTabBtn, mainTab === "running" && styles.mainTabBtnActive]}
@@ -899,35 +941,61 @@ export default function StoreAdCreatorScreen() {
               </View>
             ) : null}
 
-            <TouchableOpacity
-              style={[
-                styles.publishBtn,
-                (!canCreate || isBusy || isApprovalPending) && styles.publishBtnDisabled,
-              ]}
-              onPress={onCreateDeal}
-              disabled={!canCreate || isBusy || isApprovalPending}
-              activeOpacity={0.92}
-            >
-              <LinearGradient
-                colors={
-                  canCreate && !isBusy
-                    ? [BRAND_GREEN_LIGHT, BRAND_GREEN]
-                    : ["#94A3B8", "#64748B"]
-                }
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.publishBtnGrad}
+            <View style={{ flexDirection: 'row', gap: 12, marginTop: 2 }}>
+              {editingDeal && (
+                <TouchableOpacity
+                  style={[styles.publishBtn, { flex: 1, backgroundColor: '#F1F5F9' }]}
+                  onPress={() => {
+                    setEditingDeal(null);
+                    setAdTitle("");
+                    setAdDescription("");
+                    setPrompt("");
+                    setPickedFile(null);
+                    setUploadedImageUrl(null);
+                    setGeneratedUrls([]);
+                    setSelectedGeneratedUrl(null);
+                    setStartAt(new Date());
+                    setEndAt(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000));
+                    goMainTab("running");
+                  }}
+                  activeOpacity={0.92}
+                >
+                  <View style={[styles.publishBtnGrad, { backgroundColor: '#F1F5F9' }]}>
+                    <Text style={[styles.publishBtnText, { color: '#475569' }]}>Cancel</Text>
+                  </View>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity
+                style={[
+                  styles.publishBtn,
+                  (!canCreate || isBusy || isApprovalPending) && styles.publishBtnDisabled,
+                  { flex: editingDeal ? 2 : 1 }
+                ]}
+                onPress={onCreateDeal}
+                disabled={!canCreate || isBusy || isApprovalPending}
+                activeOpacity={0.92}
               >
-                {isBusy ? (
-                  <ActivityIndicator color="#FFFFFF" />
-                ) : (
-                  <>
-                    <Megaphone size={20} color="#FFFFFF" strokeWidth={2.2} />
-                    <Text style={styles.publishBtnText}>Publish</Text>
-                  </>
-                )}
-              </LinearGradient>
-            </TouchableOpacity>
+                <LinearGradient
+                  colors={
+                    canCreate && !isBusy
+                      ? [BRAND_GREEN_LIGHT, BRAND_GREEN]
+                      : ["#94A3B8", "#64748B"]
+                  }
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.publishBtnGrad}
+                >
+                  {isBusy ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <>
+                      <Megaphone size={20} color="#FFFFFF" strokeWidth={2.2} />
+                      <Text style={styles.publishBtnText}>{editingDeal ? "Update" : "Publish"}</Text>
+                    </>
+                  )}
+                </LinearGradient>
+              </TouchableOpacity>
+            </View>
           </ScrollView>
           {Platform.OS === "ios" && iosPickerField != null ? (
             <DateTimePicker
@@ -1316,6 +1384,18 @@ const styles = StyleSheet.create({
   dealName: { fontSize: 16, fontWeight: "700", color: "#0F172A", letterSpacing: -0.2 },
   dealMetaRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 },
   dealMeta: { fontSize: 13, color: "#64748B", flex: 1 },
+  dealActionButtons: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  dealEditBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: "#F0FDF4",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   dealDeleteBtn: {
     width: 44,
     height: 44,

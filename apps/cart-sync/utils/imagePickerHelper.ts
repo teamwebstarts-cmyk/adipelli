@@ -118,6 +118,33 @@ export const pickImage = async (): Promise<PickedFile | null> => {
  */
 export const pickPhotoForStore = async (): Promise<PickedFile | null> => {
   try {
+    // Try ImagePicker first for better compression and UI
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    
+    if (status === 'granted') {
+      const imgResult = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        quality: 0.4, // Compress image significantly to reduce upload time
+        allowsEditing: false,
+      });
+      
+      if (!imgResult.canceled && imgResult.assets && imgResult.assets.length > 0) {
+        const asset = imgResult.assets[0];
+        return {
+          uri: asset.uri,
+          name: asset.fileName || `photo_${Date.now()}.jpg`,
+          type: asset.mimeType || getMimeTypeFromName(asset.fileName) || 'image/jpeg',
+          size: asset.fileSize,
+        };
+      }
+      if (imgResult.canceled) return null;
+    }
+  } catch (error) {
+    console.warn('ImagePicker failed, falling back to DocumentPicker', error);
+  }
+
+  // Fallback to DocumentPicker
+  try {
     const result = await DocumentPicker.getDocumentAsync({
       type: 'image/*',
       copyToCacheDirectory: true,

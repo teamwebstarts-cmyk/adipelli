@@ -3,8 +3,9 @@
   "version": "1.0.0",
   "main": "index.ts",
   "scripts": {
-    "start": "expo start",
-    "start:clear": "expo start --clear",
+    "start": "expo start --dev-client",
+    "start:go": "expo start --go",
+    "start:clear": "expo start --dev-client --clear",
     "android": "expo run:android",
     "android:release": "cd android && NODE_ENV=production ./gradlew assembleRelease",
     "ios": "expo run:ios",

@@ -381,6 +381,8 @@ const InventoryManagement = () => {
   const { user, store, isLoading: authLoading, refreshAuthInfo } = useAuth();
   const { isLoggedIn } = useSession();
   const [currentScreen, setCurrentScreen] = useState('list');
+  const [cameFromDashboard, setCameFromDashboard] = useState(false);
+  const [cameFromModal, setCameFromModal] = useState(false);
   const [viewMode, setViewMode] = useState('list');
   const [searchInputValue, setSearchInputValue] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -411,11 +413,13 @@ const InventoryManagement = () => {
     fromDashboardProduct?: IProduct;
     forceList?: boolean;
     navToken?: number;
+    openNewProductsModalOnBack?: boolean;
   } | undefined;
   const statusFilterParam = params?.statusFilter ?? '';
   const fromProductId = params?.fromDashboardProduct?._id ?? '';
   const forceListParam = params?.forceList === true;
   const navTokenParam = params?.navToken ?? 0;
+  const openNewProductsModalOnBackParam = params?.openNewProductsModalOnBack;
   useFocusEffect(
     useCallback(() => {
       const statusFilter = params?.statusFilter;
@@ -425,6 +429,8 @@ const InventoryManagement = () => {
       if (forceList) {
         setCurrentScreen('list');
         setSelectedProduct(null);
+        setCameFromDashboard(false);
+        setCameFromModal(false);
       }
 
       if (statusFilter && VALID_STATUS_FILTERS.includes(statusFilter)) {
@@ -452,6 +458,8 @@ const InventoryManagement = () => {
         };
         setSelectedProduct(detailProduct);
         setCurrentScreen('detail');
+        setCameFromDashboard(true);
+        setCameFromModal(!!params.openNewProductsModalOnBack);
       }
 
       return () => {
@@ -461,10 +469,11 @@ const InventoryManagement = () => {
             fromDashboardProduct: undefined,
             forceList: undefined,
             navToken: undefined,
+            openNewProductsModalOnBack: undefined,
           });
         } catch (_) { }
       };
-    }, [statusFilterParam, fromProductId, forceListParam, navTokenParam])
+    }, [statusFilterParam, fromProductId, forceListParam, navTokenParam, openNewProductsModalOnBackParam])
   );
   const [selectedProduct, setSelectedProduct] = useState<any>(null);
   const [stockAdjustment, setStockAdjustment] = useState('');
@@ -543,6 +552,15 @@ const InventoryManagement = () => {
     useCallback(() => {
       const handleHardwareBack = () => {
         if (currentScreen === 'detail') {
+          if (cameFromDashboard) {
+            setCurrentScreen('list');
+            setSelectedProduct(null);
+            setCameFromDashboard(false);
+            const shouldOpenModal = cameFromModal;
+            setCameFromModal(false);
+            (navigation as any).navigate('home', { openNewProductsModal: shouldOpenModal });
+            return true; // We handled it
+          }
           setCurrentScreen('list');
           setSelectedProduct(null);
           return true;
@@ -556,7 +574,7 @@ const InventoryManagement = () => {
 
       const backHandler = BackHandler.addEventListener('hardwareBackPress', handleHardwareBack);
       return () => backHandler.remove();
-    }, [currentScreen])
+    }, [currentScreen, cameFromDashboard, cameFromModal, navigation])
   );
 
   // Tour guide state and refs
@@ -3971,12 +3989,16 @@ const InventoryManagement = () => {
             <View style={{ width: 40 }} />
           </View>
 
-          <ScrollView
-            style={styles.formScroll}
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.formScrollContent}
-            keyboardShouldPersistTaps="handled"
+          <KeyboardAvoidingView 
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined} 
+            style={{ flex: 1 }}
           >
+            <ScrollView
+              style={styles.formScroll}
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.formScrollContent}
+              keyboardShouldPersistTaps="handled"
+            >
             {/* Image Upload Section */}
             <View style={styles.imageUploadSection}>
               {uploadedImageUrl ? (
@@ -4452,6 +4474,7 @@ const InventoryManagement = () => {
               </TouchableOpacity>
             </View>
           </ScrollView>
+          </KeyboardAvoidingView>
         </View>
       </View>
     );
@@ -4483,7 +4506,18 @@ const InventoryManagement = () => {
               <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
             </View>
             <TouchableOpacity
-              onPress={() => setCurrentScreen('list')}
+              onPress={() => {
+                if (cameFromDashboard) {
+                  setCurrentScreen('list');
+                  setSelectedProduct(null);
+                  setCameFromDashboard(false);
+                  const shouldOpenModal = cameFromModal;
+                  setCameFromModal(false);
+                  (navigation as any).navigate('home', { openNewProductsModal: shouldOpenModal });
+                } else {
+                  setCurrentScreen('list');
+                }
+              }}
               style={styles.backButton}
             >
               <ChevronLeft color="#FFFFFF" size={28} />

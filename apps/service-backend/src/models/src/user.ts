@@ -56,6 +56,7 @@ const UserSchema = new Schema(
     emailVerified: { type: Boolean, default: false },
     phoneVerified: { type: Boolean, default: false },
     local: { type: LocalSchema, select: false },
+    googleSubject: { type: String, select: false, sparse: true, index: true },
     gmailRefreshToken: { type: String, select: false },
     profile: { type: ProfileSchema },
     preferences: { type: Map, of: String },

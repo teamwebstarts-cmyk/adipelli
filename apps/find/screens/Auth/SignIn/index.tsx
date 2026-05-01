@@ -36,6 +36,7 @@ import { authService, session, pushNotificationService } from "../../../services
 import { AuthType, UserRole } from "@adipeli/shared-types/src/user";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ensureLocationEnabledAndPermissions } from "../../../utils/ensureLocationPermission";
+import { authenticateWithGoogle } from "../../../utils/googleAuth";
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -189,7 +190,7 @@ const SignIn = () => {
         await session.start(authToken);
       }
 
-      void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => {});
+      void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => { });
       if (user?._id) {
         pushNotificationService.registerPushToken(user._id).catch((err) =>
           console.warn("[SignIn] Push token registration failed:", err)
@@ -240,7 +241,7 @@ const SignIn = () => {
               }
               await session.start(authToken, true);
 
-              void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => {});
+              void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => { });
               if (user?._id) {
                 pushNotificationService.registerPushToken(user._id).catch((err) =>
                   console.warn("[SignIn] Push token registration failed:", err)
@@ -291,6 +292,88 @@ const SignIn = () => {
           : 'Unable to sign in. Please check your connection and try again.';
 
       showFeedback('error', userMessage);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    try {
+      setIsLoading(true);
+      const googleUser = await authenticateWithGoogle();
+
+      if (!googleUser.idToken) {
+        throw new Error("No ID token received from Google");
+      }
+
+      const authResponse = await authService.authenticate(AuthType.google, {
+        idToken: googleUser.idToken,
+        clientApp: 'find',
+      });
+
+      const authToken = authResponse.authToken;
+      const user = authResponse.user;
+      if (!authToken || !user) {
+        throw new Error('Authentication failed');
+      }
+
+      if (user.role !== UserRole.CUSTOMER) {
+        showFeedback('error', 'Access Denied: Only customers can log in to this application.');
+        return;
+      }
+
+      if (__DEV__) {
+        await session.start(authToken, true);
+      } else {
+        await session.start(authToken);
+      }
+
+      void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => { });
+      if (user?._id) {
+        pushNotificationService.registerPushToken(user._id).catch((err) =>
+          console.warn("[SignIn] Push token registration failed:", err)
+        );
+      }
+      const hasLoggedInKey = `user_${user._id}_has_logged_in`;
+      const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));
+      if (isFirstLogin) {
+        await AsyncStorage.setItem(hasLoggedInKey, 'true');
+      }
+      setUserName(user.name || googleUser.email);
+      setShowSuccessScreen(true);
+
+      setTimeout(() => {
+        if (user.onboardingCompleted) {
+          navigation.reset({
+            index: 0,
+            routes: [{ name: "AppTabs", params: { screen: "home" } }],
+          });
+        } else {
+          navigation.reset({
+            index: 0,
+            routes: [{ name: "AgeVerification" }],
+          });
+        }
+        setTimeout(() => setShowSuccessScreen(false), 500);
+      }, 2000);
+    } catch (err: any) {
+      const errorCode = err?.response?.data?.code;
+      const errorMessage = err?.response?.data?.message || err?.message || "Google sign in failed";
+
+      if (String(errorMessage).toLowerCase().includes('cancelled')) {
+        return;
+      }
+
+      if (errorCode === 'LINK_REQUIRED') {
+        showAlert(
+          'Link Google Account',
+          'This email already has a password account. Sign in with password first, then link Google from settings.',
+          'info'
+        );
+        return;
+      }
+
+      showFeedback('error', errorMessage);
     } finally {
       setIsLoading(false);
     }
@@ -428,6 +511,7 @@ const SignIn = () => {
                     style={[styles.googleButton, isLoading && styles.buttonDisabled]}
                     activeOpacity={0.9}
                     disabled={isLoading}
+                    onPress={handleGoogleSignIn}
                   >
                     <Image
                       source={{

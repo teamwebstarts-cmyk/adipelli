@@ -57,7 +57,11 @@ Useful optional variables:
 
 - `ALLOWED_ORIGINS` for production CORS restrictions.
 - `GOOGLE_MAPS_API_KEY` for Google Maps-related features.
-- `GOOGLE_CLIENT_ID`, `GOOGLE_ANDROID_CLIENT_ID`, `GOOGLE_IOS_CLIENT_ID` for Google auth flows.
+- Google auth audiences/client IDs for backend verification. Recommended vars:
+  - `GOOGLE_ALLOWED_AUDIENCES` (comma-separated)
+  - `GOOGLE_WEB_CLIENT_ID`
+  - `GOOGLE_ANDROID_CLIENT_ID_FIND`, `GOOGLE_IOS_CLIENT_ID_FIND`
+  - `GOOGLE_ANDROID_CLIENT_ID_CARTSYNC`, `GOOGLE_IOS_CLIENT_ID_CARTSYNC`
 - `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER` for SMS flows.
 - `GCS_PROJECT_ID`, `GCS_BUCKET_NAME`, and either `GCS_KEY_FILE` or `GCS_CLIENT_EMAIL` plus `GCS_PRIVATE_KEY` for Google Cloud Storage.
 
@@ -84,16 +88,23 @@ VITE_GOOGLE_CLIENT_ID=your-google-client-id
 
 ### Expo apps
 
-- `apps/cart-sync` uses `EXPO_PUBLIC_API_BASE_URL` and Google auth variables such as `EXPO_PUBLIC_GOOGLE_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`, and `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`.
-- `apps/find` uses `EXPO_PUBLIC_API_BASE_URL`.
+- `apps/cart-sync` uses `EXPO_PUBLIC_API_BASE_URL` and Google auth variables:
+  - `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID_CARTSYNC`
+  - `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID_CARTSYNC`
+  - optional fallback `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID_CARTSYNC`
+- `apps/find` uses `EXPO_PUBLIC_API_BASE_URL` and Google auth variables:
+  - `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID_FIND`
+  - `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID_FIND`
+  - optional fallback `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID_FIND`
 
 Example:
 
 ```env
 EXPO_PUBLIC_API_BASE_URL=http://localhost:8000/api/v1
-EXPO_PUBLIC_GOOGLE_CLIENT_ID=your-google-client-id
-EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID=your-android-client-id
-EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID=your-ios-client-id
+EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID_FIND=your-find-android-client-id
+EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID_FIND=your-find-ios-client-id
+EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID_CARTSYNC=your-cartsync-android-client-id
+EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID_CARTSYNC=your-cartsync-ios-client-id
 ```
 
 ## Run the apps

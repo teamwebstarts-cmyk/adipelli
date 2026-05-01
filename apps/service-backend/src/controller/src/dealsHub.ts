@@ -7,6 +7,8 @@ import type {
   IDealCard,
   INearbyDealsResponse,
   IPersonalizedDealsResponse,
+  ISavedSmartBasket,
+  ISmartBasketSearchResponse,
   ISmartBasketResult,
 } from "@adipeli/shared-types/src/dealsHub";
 import type { TaskLevel } from "@adipeli/shared-types/src/task";
@@ -43,6 +45,21 @@ type NearbyDealsArgs = {
   limit: number;
   category?: string;
   sortBy?: "savings" | "distance";
+};
+
+type SmartBasketBuildArgs = {
+  lat: number;
+  lng: number;
+  radius: number;
+  limit: number;
+  excludeProductIds?: string[];
+  query?: string;
+  categories?: string[];
+  brands?: string[];
+  productIds?: string[];
+  storeIds?: string[];
+  maxComparisons?: number;
+  sortMode?: "best_price" | "max_savings";
 };
 
 type InternalDealCard = IDealCard & {
@@ -446,8 +463,8 @@ async function resolveNearbyDeals(
 
   const products = productIds.length
     ? await Product.find({ _id: { $in: productIds } })
-        .select("name category brand images price description")
-        .lean()
+      .select("name category brand images price description")
+      .lean()
     : [];
 
   const productById = new Map<string, any>(products.map((product: any) => [String(product._id), product]));
@@ -476,16 +493,16 @@ async function resolveNearbyDeals(
   const now = new Date();
   const activeStoreCampaigns = storeIds.length
     ? await AdCampaign.find({
-        storeId: { $in: storeIds },
-        status: "running",
-        "target.audience": "customers",
-        $and: [
-          { $or: [{ startAt: { $exists: false } }, { startAt: null }, { startAt: { $lte: now } }] },
-          { $or: [{ endAt: { $exists: false } }, { endAt: null }, { endAt: { $gte: now } }] },
-        ],
-      })
-        .select("storeId name creatives bannerConfig")
-        .lean()
+      storeId: { $in: storeIds },
+      status: "running",
+      "target.audience": "customers",
+      $and: [
+        { $or: [{ startAt: { $exists: false } }, { startAt: null }, { startAt: { $lte: now } }] },
+        { $or: [{ endAt: { $exists: false } }, { endAt: null }, { endAt: { $gte: now } }] },
+      ],
+    })
+      .select("storeId name creatives bannerConfig")
+      .lean()
     : [];
 
   const normalizedCategory = normalizeText(args.category);
@@ -672,7 +689,7 @@ async function resolveNearbyDeals(
 
       const imageUrl = await signDocumentUrl(
         campaign.bannerConfig?.backgroundImage ||
-          (Array.isArray(campaign.creatives) ? campaign.creatives[0] : undefined)
+        (Array.isArray(campaign.creatives) ? campaign.creatives[0] : undefined)
       );
       const campaignStoreImage = await signedStoreFrontUrl(store);
       const title =
@@ -967,22 +984,29 @@ const personalized = async (req: Request): Promise<IPersonalizedDealsResponse> =
   };
 };
 
-const smartBasket = async (req: Request): Promise<ISmartBasketResult> => {
-  const user = (req as any).user;
-  if (!user?._id) {
-    throw new Exception("Authentication required", Exception.Type.AuthFailed);
-  }
-
-  const { lat, lng, radius, limit, excludeProductIds } = req.body ?? {};
-  if (typeof lat !== "number" || typeof lng !== "number") {
-    throw new Exception("Latitude and longitude are required", Exception.Type.InvalidParam);
-  }
-
+const buildSmartBasketResult = async (
+  req: Request,
+  args: SmartBasketBuildArgs
+): Promise<ISmartBasketResult> => {
+  const {
+    lat,
+    lng,
+    radius,
+    limit,
+    excludeProductIds,
+    query,
+    categories,
+    brands,
+    productIds: selectedProductIdsRaw,
+    storeIds: selectedStoreIdsRaw,
+    maxComparisons,
+    sortMode,
+  } = args;
   const nearby = await resolveNearbyDeals(req, {
     lat,
     lng,
-    radius: parseNumber(radius, DEFAULT_RADIUS, { min: 1000 }),
-    limit: parseNumber(limit, DEFAULT_STORE_LIMIT, { min: 1, max: MAX_STORE_LIMIT }),
+    radius,
+    limit,
     sortBy: "savings",
   });
 
@@ -994,9 +1018,16 @@ const smartBasket = async (req: Request): Promise<ISmartBasketResult> => {
     throw new Exception("Deals service unavailable", Exception.Type.InternalError);
   }
 
-  const excluded = new Set<string>(
-    Array.isArray(excludeProductIds) ? excludeProductIds.map((id) => String(id)) : []
+  const excluded = new Set<string>(Array.isArray(excludeProductIds) ? excludeProductIds.map((id) => String(id)) : []);
+  const selectedProducts = new Set<string>(
+    Array.isArray(selectedProductIdsRaw) ? selectedProductIdsRaw.map((id) => String(id)) : []
   );
+  const selectedStores = new Set<string>(
+    Array.isArray(selectedStoreIdsRaw) ? selectedStoreIdsRaw.map((id) => String(id)) : []
+  );
+  const normalizedQuery = normalizeText(query || "");
+  const categorySet = new Set((categories || []).map((c) => normalizeText(c)).filter(Boolean));
+  const brandSet = new Set((brands || []).map((b) => normalizeText(b)).filter(Boolean));
 
   const sourceCandidates = (nearby.deals.length > 0 ? nearby.deals : nearby.fallbackCoupons || []).filter(
     (deal) => deal.source !== "campaign"
@@ -1004,13 +1035,7 @@ const smartBasket = async (req: Request): Promise<ISmartBasketResult> => {
 
   // Build base offers from nearby inventory so comparison can include products
   // even when one store has only original price (no deal config).
-  const nearbyStores = await findNearestVerifiedStoreDocs(
-    Store,
-    lat,
-    lng,
-    parseNumber(radius, DEFAULT_RADIUS, { min: 1000 }),
-    parseNumber(limit, DEFAULT_STORE_LIMIT, { min: 1, max: MAX_STORE_LIMIT })
-  );
+  const nearbyStores = await findNearestVerifiedStoreDocs(Store, lat, lng, radius, limit);
 
   const stores = nearbyStores
     .map((store: any) => {
@@ -1026,14 +1051,14 @@ const smartBasket = async (req: Request): Promise<ISmartBasketResult> => {
     })
     .sort((a: any, b: any) => (a._distanceMeters ?? Infinity) - (b._distanceMeters ?? Infinity));
 
-  const storeIds = stores
+  const storeObjectIds = stores
     .map((store: any) => String(store._id))
     .filter((id: string) => Types.ObjectId.isValid(id))
     .map((id: string) => new Types.ObjectId(id));
 
   const storeById = new Map<string, any>(stores.map((store: any) => [String(store._id), store]));
 
-  const inventories = await Inventory.find({ storeId: { $in: storeIds } })
+  const inventories = await Inventory.find({ storeId: { $in: storeObjectIds } })
     .select("storeId products.productId products.status")
     .lean();
 
@@ -1052,21 +1077,21 @@ const smartBasket = async (req: Request): Promise<ISmartBasketResult> => {
     availableProductsByStore.set(storeId, available);
   }
 
-  const productIds = [...allAvailableProductIds]
+  const productObjectIds = [...allAvailableProductIds]
     .filter((id) => Types.ObjectId.isValid(id))
     .map((id) => new Types.ObjectId(id));
 
-  const products = productIds.length
-    ? await Product.find({ _id: { $in: productIds } })
-        .select("name category brand images price description")
-        .lean()
+  const products = productObjectIds.length
+    ? await Product.find({ _id: { $in: productObjectIds } })
+      .select("name category brand images price description")
+      .lean()
     : [];
 
   const productById = new Map<string, any>(products.map((product: any) => [String(product._id), product]));
 
   const dealConfigs = await StoreProductConfig.find({
-    storeId: { $in: storeIds },
-    productId: { $in: productIds },
+    storeId: { $in: storeObjectIds },
+    productId: { $in: productObjectIds },
   })
     .select("storeId productId dealPrice productPrice dealDescription productDescription")
     .lean();
@@ -1153,7 +1178,20 @@ const smartBasket = async (req: Request): Promise<ISmartBasketResult> => {
       source: item.source || existing.source,
     });
   }
-  const mergedCandidates = [...mergedCandidatesMap.values()];
+  const mergedCandidates = [...mergedCandidatesMap.values()].filter((deal) => {
+    if (excluded.has(String(deal.productId))) return false;
+    if (selectedProducts.size > 0 && !selectedProducts.has(String(deal.productId))) return false;
+    if (selectedStores.size > 0 && !selectedStores.has(String(deal.storeId))) return false;
+    if (categorySet.size > 0 && !categorySet.has(normalizeText(deal.category || ""))) return false;
+    if (brandSet.size > 0 && !brandSet.has(normalizeText(deal.brand || ""))) return false;
+    if (normalizedQuery) {
+      const searchable = normalizeText(
+        [deal.productName, deal.brand, deal.category, deal.dealDescription, deal.productDescription].join(" ")
+      );
+      if (!searchable.includes(normalizedQuery)) return false;
+    }
+    return true;
+  });
 
   const getComparisonKey = (deal: IDealCard): string => {
     const normalizedName = normalizeText(deal.productName);
@@ -1184,17 +1222,15 @@ const smartBasket = async (req: Request): Promise<ISmartBasketResult> => {
     return String(deal.productId);
   };
 
-  const comparableOffers = mergedCandidates
-    .filter((deal) => !excluded.has(String(deal.productId)))
-    .map((deal) => {
-      const dealPrice = Number(deal.dealPrice);
-      const originalPrice = Number(deal.originalPrice);
-      return {
-        ...deal,
-        _dealPriceValue: Number.isFinite(dealPrice) && dealPrice > 0 ? dealPrice : null,
-        _originalPriceValue: Number.isFinite(originalPrice) && originalPrice > 0 ? originalPrice : null,
-      };
-    });
+  const comparableOffers = mergedCandidates.map((deal) => {
+    const dealPrice = Number(deal.dealPrice);
+    const originalPrice = Number(deal.originalPrice);
+    return {
+      ...deal,
+      _dealPriceValue: Number.isFinite(dealPrice) && dealPrice > 0 ? dealPrice : null,
+      _originalPriceValue: Number.isFinite(originalPrice) && originalPrice > 0 ? originalPrice : null,
+    };
+  });
 
   const grouped = new Map<string, typeof comparableOffers>();
   for (const offer of comparableOffers) {
@@ -1253,8 +1289,13 @@ const smartBasket = async (req: Request): Promise<ISmartBasketResult> => {
       };
     })
     .filter((item): item is NonNullable<typeof item> => item != null)
-    .sort((a, b) => a.bestOffer.effectivePrice - b.bestOffer.effectivePrice)
-    .slice(0, SMART_BASKET_LIMIT);
+    .sort((a, b) =>
+      sortMode === "max_savings"
+        ? (b.offers[b.offers.length - 1].effectivePrice - b.bestOffer.effectivePrice) -
+        (a.offers[a.offers.length - 1].effectivePrice - a.bestOffer.effectivePrice)
+        : a.bestOffer.effectivePrice - b.bestOffer.effectivePrice
+    )
+    .slice(0, Math.max(1, Math.min(maxComparisons ?? SMART_BASKET_LIMIT, 100)));
 
   const selected: IDealCard[] = comparisonItems.map((item) => item.bestOffer);
   const storeGroupsMap = new Map<string, { storeId: string; storeName: string; storeDistanceText?: string; storeDistanceMeters?: number; items: IDealCard[] }>();
@@ -1291,8 +1332,113 @@ const smartBasket = async (req: Request): Promise<ISmartBasketResult> => {
   };
 };
 
+const smartBasket = async (req: Request): Promise<ISmartBasketResult> => {
+  const user = (req as any).user;
+  if (!user?._id) {
+    throw new Exception("Authentication required", Exception.Type.AuthFailed);
+  }
+  const { lat, lng, radius, limit, excludeProductIds, query, categories, brands, productIds, storeIds, maxComparisons, sortMode } = req.body ?? {};
+  if (typeof lat !== "number" || typeof lng !== "number") {
+    throw new Exception("Latitude and longitude are required", Exception.Type.InvalidParam);
+  }
+  return buildSmartBasketResult(req, {
+    lat,
+    lng,
+    radius: parseNumber(radius, DEFAULT_RADIUS, { min: 1000 }),
+    limit: parseNumber(limit, DEFAULT_STORE_LIMIT, { min: 1, max: MAX_STORE_LIMIT }),
+    excludeProductIds,
+    query,
+    categories,
+    brands,
+    productIds,
+    storeIds,
+    maxComparisons: parseNumber(maxComparisons, SMART_BASKET_LIMIT, { min: 1, max: 100 }),
+    sortMode: sortMode === "max_savings" ? "max_savings" : "best_price",
+  });
+};
+
+const smartBasketSearch = async (req: Request): Promise<ISmartBasketSearchResponse> => {
+  const result = await smartBasket(req);
+  const { query, categories, brands } = req.body ?? {};
+  return {
+    ...result,
+    appliedFilters: {
+      query: typeof query === "string" ? query : undefined,
+      categories: Array.isArray(categories) ? categories : undefined,
+      brands: Array.isArray(brands) ? brands : undefined,
+    },
+    totalComparableCount: result.comparisonItems?.length ?? 0,
+  };
+};
+
+const createSmartBasket = async (req: Request): Promise<ISavedSmartBasket> => {
+  const user = (req as any).user;
+  const SmartBasketModel = (req as any).models.smartBasket;
+  if (!user?._id || !SmartBasketModel) {
+    throw new Exception("Smart basket persistence unavailable", Exception.Type.InternalError);
+  }
+  const payload = req.body ?? {};
+  const doc = await SmartBasketModel.create({
+    userId: user._id,
+    name: typeof payload.name === "string" && payload.name.trim() ? payload.name.trim() : "My Comparison",
+    query: typeof payload.query === "string" ? payload.query.trim() : undefined,
+    selectedComparisonKeys: Array.isArray(payload.selectedComparisonKeys) ? payload.selectedComparisonKeys.map(String) : [],
+    comparisonItems: Array.isArray(payload.comparisonItems) ? payload.comparisonItems : [],
+  });
+  return doc.toObject();
+};
+
+const listSmartBaskets = async (req: Request): Promise<ISavedSmartBasket[]> => {
+  const user = (req as any).user;
+  const SmartBasketModel = (req as any).models.smartBasket;
+  if (!user?._id || !SmartBasketModel) {
+    throw new Exception("Smart basket persistence unavailable", Exception.Type.InternalError);
+  }
+  return SmartBasketModel.find({ userId: user._id }).sort({ updatedAt: -1 }).limit(30).lean();
+};
+
+const getSmartBasketById = async (req: Request): Promise<ISavedSmartBasket> => {
+  const user = (req as any).user;
+  const SmartBasketModel = (req as any).models.smartBasket;
+  const doc = await SmartBasketModel.findOne({ _id: req.params.id, userId: user._id }).lean();
+  if (!doc) throw new Exception("Saved basket not found", Exception.Type.NotFound);
+  return doc;
+};
+
+const updateSmartBasketById = async (req: Request): Promise<ISavedSmartBasket> => {
+  const user = (req as any).user;
+  const SmartBasketModel = (req as any).models.smartBasket;
+  const payload = req.body ?? {};
+  const updates: Record<string, unknown> = {};
+  if (typeof payload.name === "string") updates.name = payload.name.trim() || "My Comparison";
+  if (typeof payload.query === "string") updates.query = payload.query.trim();
+  if (Array.isArray(payload.selectedComparisonKeys)) updates.selectedComparisonKeys = payload.selectedComparisonKeys.map(String);
+  if (Array.isArray(payload.comparisonItems)) updates.comparisonItems = payload.comparisonItems;
+  const doc = await SmartBasketModel.findOneAndUpdate(
+    { _id: req.params.id, userId: user._id },
+    { $set: updates },
+    { new: true }
+  ).lean();
+  if (!doc) throw new Exception("Saved basket not found", Exception.Type.NotFound);
+  return doc;
+};
+
+const deleteSmartBasketById = async (req: Request): Promise<{ success: boolean }> => {
+  const user = (req as any).user;
+  const SmartBasketModel = (req as any).models.smartBasket;
+  const result = await SmartBasketModel.deleteOne({ _id: req.params.id, userId: user._id });
+  if (!result.deletedCount) throw new Exception("Saved basket not found", Exception.Type.NotFound);
+  return { success: true };
+};
+
 router.post("/nearby-deals", json(nearbyDeals));
 router.post("/personalized", json(personalized));
 router.post("/smart-basket", json(smartBasket));
+router.post("/smart-basket/search", json(smartBasketSearch));
+router.post("/smart-baskets", json(createSmartBasket));
+router.get("/smart-baskets", json(listSmartBaskets));
+router.get("/smart-baskets/:id", json(getSmartBasketById));
+router.patch("/smart-baskets/:id", json(updateSmartBasketById));
+router.delete("/smart-baskets/:id", json(deleteSmartBasketById));
 
 export { router };

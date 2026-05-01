@@ -93,7 +93,7 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
       if (lastCartCountRef.current !== safeCount) {
         lastCartCountRef.current = safeCount;
         setCartBadgeCount(safeCount);
-        
+
         // Also update navigation params (access from closure, not dependencies)
         try {
           const cartRoute = state.routes.find((r: any) => r.name === 'cart');
@@ -191,6 +191,7 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
   const navItems = allNavItems;
 
   const handleTabPress = (tabId: string) => {
+    const isActive = state.routes[state.index]?.name === tabId;
     setActiveTab(tabId);
 
     const event = navigation.emit({
@@ -201,7 +202,16 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
 
     if (!event.defaultPrevented) {
       requestAnimationFrame(() => {
-        (navigation as any).navigate(tabId);
+        if (isActive) {
+          // Double-tap or tap on active tab resets to root/list view
+          (navigation as any).navigate(tabId, {
+            reset: Date.now(),
+            forceList: true,
+            navToken: Date.now()
+          });
+        } else {
+          (navigation as any).navigate(tabId);
+        }
       });
     }
 
@@ -297,7 +307,7 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
                         />
                       </View>
                     )}
-                    
+
                     <View style={styles.iconWrapper}>
                       <Ionicons
                         name={(isActive ? item.icon : item.iconOutline) as any}

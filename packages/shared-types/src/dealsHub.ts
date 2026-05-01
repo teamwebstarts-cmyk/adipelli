@@ -78,3 +78,37 @@ export interface ISmartBasketResult<_Id = string> {
   storeGroups: ISmartBasketStoreGroup<_Id>[];
   comparisonItems?: IPriceComparisonItem<_Id>[];
 }
+
+export interface ISmartBasketSearchRequest {
+  lat: number;
+  lng: number;
+  query?: string;
+  categories?: string[];
+  brands?: string[];
+  productIds?: string[];
+  storeIds?: string[];
+  excludeProductIds?: string[];
+  radius?: number;
+  limit?: number;
+  maxComparisons?: number;
+  sortMode?: "best_price" | "max_savings";
+}
+
+export interface ISmartBasketSearchResponse<_Id = string> extends ISmartBasketResult<_Id> {
+  appliedFilters?: {
+    query?: string;
+    categories?: string[];
+    brands?: string[];
+  };
+  totalComparableCount?: number;
+}
+
+export interface ISavedSmartBasket<_Id = string> {
+  _id: _Id;
+  name: string;
+  query?: string;
+  selectedComparisonKeys: string[];
+  comparisonItems: IPriceComparisonItem<_Id>[];
+  createdAt: string;
+  updatedAt: string;
+}

@@ -133,7 +133,7 @@ export interface WithdrawalHistoryResponse {
  * Wallet Service - wallet balance, PayPal linking, withdrawals
  */
 export class WalletService {
-  constructor(private readonly mountPath: string) {}
+  constructor(private readonly mountPath: string) { }
 
   /**
    * Get wallet balance and summary
@@ -159,8 +159,8 @@ export class WalletService {
       },
       limits:
         data.limits ?? {
-          minWithdrawalAmount: 2,
-          maxWithdrawalAmount: 100,
+          minWithdrawalAmount: 20,
+          maxWithdrawalAmount: 50,
           dailyWithdrawalLimit: 50,
           withdrawalsToday: 0,
           remainingDailyLimit: 50,

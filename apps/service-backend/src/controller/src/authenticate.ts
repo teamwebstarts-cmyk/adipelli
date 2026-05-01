@@ -15,6 +15,39 @@ import { normalizePhone } from './helper/otpManager';
 const crypt = new Crypt();
 const router = express.Router();
 
+function getGoogleAudiences(): string[] {
+  const envList = (process.env.GOOGLE_ALLOWED_AUDIENCES || '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean);
+
+  return Array.from(
+    new Set(
+      [
+        process.env.GOOGLE_WEB_CLIENT_ID,
+        process.env.GOOGLE_CLIENT_ID,
+        process.env.GOOGLE_ANDROID_CLIENT_ID,
+        process.env.GOOGLE_IOS_CLIENT_ID,
+        process.env.GOOGLE_ANDROID_CLIENT_ID_FIND,
+        process.env.GOOGLE_IOS_CLIENT_ID_FIND,
+        process.env.GOOGLE_ANDROID_CLIENT_ID_CARTSYNC,
+        process.env.GOOGLE_IOS_CLIENT_ID_CARTSYNC,
+        ...envList,
+      ].filter(Boolean) as string[]
+    )
+  );
+}
+
+function getClientApp(req: Request): 'find' | 'cart-sync' | 'unknown' {
+  const appFromBody = String((req.body as any)?.clientApp || '').toLowerCase();
+  const appFromHeader = String((req.headers['x-client-app'] as string) || '').toLowerCase();
+  const app = appFromBody || appFromHeader;
+
+  if (app === 'find') return 'find';
+  if (app === 'cart-sync' || app === 'cartsync') return 'cart-sync';
+  return 'unknown';
+}
+
 // Utility function to get the partner organization
 export async function getPartner(req: Request): Promise<IOrganization> {
   let partner = (req as any).partner;
@@ -84,6 +117,8 @@ router.post('/', async (req: Request, res: Response, next) => {
 
       case 'google': {
         const { idToken } = req.body;
+        const clientApp = getClientApp(req);
+        const authLogContext: Record<string, any> = { clientApp };
 
         if (!idToken) {
           return res.status(400).json({ message: 'Missing idToken' });
@@ -91,14 +126,11 @@ router.post('/', async (req: Request, res: Response, next) => {
 
         // Verify the Google ID Token
         const { OAuth2Client } = require('google-auth-library');
-        const client = new OAuth2Client(config('GOOGLE_CLIENT_ID'));
-
-        // Collect all allowed audiences
-        const audiences = [
-          config('GOOGLE_CLIENT_ID'),
-          process.env.GOOGLE_ANDROID_CLIENT_ID,
-          process.env.GOOGLE_IOS_CLIENT_ID
-        ].filter(Boolean); // Remove undefined/null
+        const audiences = getGoogleAudiences();
+        if (!audiences.length) {
+          return res.status(500).json({ message: 'Google OAuth audiences are not configured on server' });
+        }
+        const client = new OAuth2Client(audiences[0]);
 
         const ticket = await client.verifyIdToken({
           idToken: idToken,
@@ -114,40 +146,86 @@ router.post('/', async (req: Request, res: Response, next) => {
         const email = payload.email;
         const name = payload.name;
         const picture = payload.picture;
+        const issuer = payload.iss;
+        const emailVerified = payload.email_verified;
+        authLogContext.email = email;
+        authLogContext.issuer = issuer;
+
+        if (!googleId || !email) {
+          throw new Exception("Invalid Google token payload", Exception.Type.AuthFailed);
+        }
+        if (!emailVerified) {
+          throw new Exception("Google email is not verified", Exception.Type.AuthFailed);
+        }
+        if (issuer !== 'accounts.google.com' && issuer !== 'https://accounts.google.com') {
+          throw new Exception("Invalid Google token issuer", Exception.Type.AuthFailed);
+        }
 
         const User = (req as any).models.user;
+        const normalizedEmail = email.toLowerCase();
 
-        // Find user by Google ID or Email
+        // Existing linked Google account lookup (new + legacy fields).
         let user = await User.findOne({
           $or: [
-            { 'auth.googleId': googleId }, // Check nested auth object for Google ID
-            { gmailRefreshToken: googleId }, // Legacy check
-            { email: email?.toLowerCase() }
-          ]
+            { googleSubject: googleId },
+            { gmailRefreshToken: googleId },
+            { 'auth.googleId': googleId },
+          ],
         });
 
         if (!user) {
-          // Create new user if not found
-          const userCode = await generateUserCode(User, UserRole.OWNER);
+          const emailUser = await User.findOne({ email: normalizedEmail });
+          if (emailUser) {
+            // Professional-safe rule: do not auto-link local credentials implicitly.
+            if (emailUser.authType === 'local') {
+              console.warn('[Auth][Google] Link required for local account', authLogContext);
+              return res.status(409).json({
+                code: 'LINK_REQUIRED',
+                message: 'Account exists with email/password. Sign in with password first, then link Google from settings.',
+                email: normalizedEmail,
+                userId: emailUser._id,
+              });
+            }
+            user = emailUser;
+          }
+        }
+
+        if (!user) {
+          const role = clientApp === 'find' ? UserRole.CUSTOMER : UserRole.OWNER;
+          const userCode = await generateUserCode(User, role);
           user = new User({
             name: name,
-            email: email?.toLowerCase(),
+            email: normalizedEmail,
             authType: 'google',
+            googleSubject: googleId,
             gmailRefreshToken: googleId,
             emailVerified: true,
-            role: UserRole.OWNER,
+            role,
             userCode,
             profile: {
               picture: picture
             }
           });
           await user.save();
+          console.info('[Auth][Google] Created new user', { ...authLogContext, userId: user._id, role });
         } else {
-          // Update existing user with Google ID if missing (linking accounts)
+          // Backward-compatible linking data hydration.
+          if (!user.googleSubject) {
+            user.googleSubject = googleId;
+          }
           if (!user.gmailRefreshToken) {
             user.gmailRefreshToken = googleId;
-            await user.save();
           }
+          await user.save();
+          console.info('[Auth][Google] Logged in existing user', { ...authLogContext, userId: user._id, role: user.role });
+        }
+
+        // Optional app-level role safety on server side
+        if (clientApp === 'find' && user.role !== UserRole.CUSTOMER) {
+          throw new Exception('Access denied for Find app: only customer accounts are allowed.', Exception.Type.AuthFailed);
+        }
+        if (clientApp === 'cart-sync' && user.role === UserRole.CUSTOMER) {
+          throw new Exception('Access denied for Cart-Sync app: customer accounts must use Find app.', Exception.Type.AuthFailed);
         }
 
         // Create a new session

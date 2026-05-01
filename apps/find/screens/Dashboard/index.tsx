@@ -593,7 +593,7 @@ export default function CustomerHomeScreen() {
         setUnreadNotificationCount(0);
       }
     };
-    
+
     const timer = setTimeout(loadUnreadNotificationCount, 400);
     return () => clearTimeout(timer);
   }, [user]);
@@ -1036,7 +1036,7 @@ export default function CustomerHomeScreen() {
                           <TouchableOpacity
                             style={[styles.adButton, { backgroundColor: banner.accentColor }]}
                             activeOpacity={0.88}
-                            onPress={() => { const url = banner.config?.buttonLink; if (url && typeof url === "string" && (url.startsWith("http://") || url.startsWith("https://"))) Linking.openURL(url).catch(() => {}); }}
+                            onPress={() => { const url = banner.config?.buttonLink; if (url && typeof url === "string" && (url.startsWith("http://") || url.startsWith("https://"))) Linking.openURL(url).catch(() => { }); }}
                           >
                             <View style={styles.adButtonTextWrap}>
                               <Text style={[styles.adButtonText, { color: getButtonLabelColor(banner.accentColor, banner.config?.buttonTextColor) }]}>{banner.config?.buttonText ?? "Shop Now"}</Text>
@@ -1058,7 +1058,7 @@ export default function CustomerHomeScreen() {
             );
             if (banner.link) {
               return (
-                <TouchableOpacity key={banner.id} activeOpacity={0.9} onPress={() => Linking.openURL(banner.link).catch(() => {})} style={{ width: bannerWidth, marginRight: 16 }}>
+                <TouchableOpacity key={banner.id} activeOpacity={0.9} onPress={() => Linking.openURL(banner.link).catch(() => { })} style={{ width: bannerWidth, marginRight: 16 }}>
                   {cardContent}
                 </TouchableOpacity>
               );

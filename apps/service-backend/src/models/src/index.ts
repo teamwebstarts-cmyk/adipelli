@@ -30,6 +30,7 @@ import { task } from "./task";
 import { taskProgress } from "./taskProgress";
 import { referral } from "./referral";
 import { wallet, walletTransaction, withdrawal } from "./wallet";
+import { smartBasket } from "./smartBasket";
 
 export class Models {
   readonly organization;
@@ -65,6 +66,7 @@ export class Models {
   readonly wallet;
   readonly walletTransaction;
   readonly withdrawal;
+  readonly smartBasket;
 
   constructor(readonly connection: Connection) {
     this.organization = organization(this.connection);
@@ -100,6 +102,7 @@ export class Models {
     this.wallet = wallet(this.connection);
     this.walletTransaction = walletTransaction(this.connection);
     this.withdrawal = withdrawal(this.connection);
+    this.smartBasket = smartBasket(this.connection);
   }
 }
 

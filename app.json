@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "extra": {
+      "eas": {
+        "projectId": "28855b13-ef12-46dd-b477-0c416f463fea"
+      }
+    },
+    "android": {
+      "package": "com.anuragmourya975.adipeli_monorepo"
+    }
+  }
+}

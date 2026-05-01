@@ -15,7 +15,7 @@ const ReceiptScanSchema = new Schema<_ReceiptScan>(
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
     storeId: { type: Schema.Types.ObjectId, ref: "Store" },
     streakRecordId: { type: Schema.Types.ObjectId, ref: "StreakRecord" },
-    imageUrl: { type: String, required: true },
+    imageUrl: { type: String },
     merchantName: { type: String },
     receiptDate: { type: String },
     receiptTime: { type: String },

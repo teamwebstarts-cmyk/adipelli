@@ -28,7 +28,7 @@ export interface IReceiptScan<_Id = string> {
   userId: _Id;
   storeId?: _Id;
   streakRecordId?: _Id;
-  imageUrl: string;
+  imageUrl?: string;
   merchantName?: string;
   receiptDate?: string;
   receiptTime?: string;

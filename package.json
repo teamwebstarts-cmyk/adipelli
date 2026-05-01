@@ -24,6 +24,7 @@
     "@adipeli/shared-types": "workspace:*"
   },
   "devDependencies": {
+    "@expo/config-plugins": "^55.0.8",
     "concurrently": "^9.2.1",
     "nodemon": "^3.0.1",
     "ts-node": "^10.9.1",

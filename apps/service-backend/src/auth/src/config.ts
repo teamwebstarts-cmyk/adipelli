@@ -39,12 +39,20 @@ export function addLocalStrategy(checkUser: (req: Request, username: string, pas
 }
 
 export function addGoogleStrategy(name: string, callbackUrl: string) {
+  const clientID = process.env.GOOGLE_WEB_CLIENT_ID || process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_WEB_CLIENT_SECRET || process.env.GOOGLE_CLIENT_SECRET;
+
+  if (!clientID || !clientSecret) {
+    logger.warn(`[Auth] Skipping Google strategy "${name}" because GOOGLE_WEB_CLIENT_ID/GOOGLE_WEB_CLIENT_SECRET are not configured.`);
+    return;
+  }
+
   passport.use(
     name,
     new GoogleStrategy(
       {
-        clientID: '237635410193-a73ngt4deocj9dsrlchgvn1cah8eneda.apps.googleusercontent.com',
-        clientSecret: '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',
+        clientID,
+        clientSecret,
         callbackURL: callbackUrl,
       },
 

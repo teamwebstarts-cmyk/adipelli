@@ -63,6 +63,9 @@ const NotificationsScreen = () => {
   const modalScale = useRef(new Animated.Value(0)).current;
   const modalOpacity = useRef(new Animated.Value(0)).current;
   const hasLoadedDataRef = useRef(false);
+  const lastFetchedAtRef = useRef(0);
+  const isModalOpenRef = useRef(false);
+  const FOCUS_REFRESH_THROTTLE_MS = 30000;
 
   // Format time ago
   const formatTimeAgo = (date: Date | string | undefined): string => {
@@ -194,6 +197,7 @@ const NotificationsScreen = () => {
       });
 
       setNotifications(formattedNotifications);
+      lastFetchedAtRef.current = Date.now();
     } catch (err: any) {
       console.error("[Notifications] Error fetching notifications:", err);
       feedback.error(`Failed to load notifications: ${err?.message || "Unknown error"}`);
@@ -221,7 +225,13 @@ const NotificationsScreen = () => {
         hasLoadedDataRef.current = true;
         requestAnimationFrame(() => fetchNotificationsRef.current?.());
       } else if (user?._id) {
-        requestAnimationFrame(() => fetchNotificationsRef.current?.(true));
+        const now = Date.now();
+        const shouldSkipForModal = isModalOpenRef.current;
+        const shouldSkipForThrottle = now - lastFetchedAtRef.current < FOCUS_REFRESH_THROTTLE_MS;
+
+        if (!shouldSkipForModal && !shouldSkipForThrottle) {
+          requestAnimationFrame(() => fetchNotificationsRef.current?.(true));
+        }
       }
     }, [user?._id])
   );
@@ -248,9 +258,9 @@ const NotificationsScreen = () => {
         await notificationService.markAsRead(id);
       }
       await notificationService.delete(id);
-      
+
       // Remove from UI
-      setNotifications(notifications.filter((notif) => notif.id !== id));
+      setNotifications((prev) => prev.filter((notif) => notif.id !== id));
     } catch (err: any) {
       console.error("[Notifications] Error dismissing notification:", err);
       feedback.error("Failed to dismiss notification");
@@ -263,8 +273,8 @@ const NotificationsScreen = () => {
     try {
       await notificationService.markAsRead(id);
       // Update local state
-      setNotifications(
-        notifications.map((notif) =>
+      setNotifications((prev) =>
+        prev.map((notif) =>
           notif.id === id ? { ...notif, read: true, notification: { ...notif.notification, read: true } } : notif
         )
       );
@@ -348,7 +358,7 @@ const NotificationsScreen = () => {
     // Get gradient colors based on notification type
     const getGradientColors = (): [string, string, string] => {
       if (item.icon === "alert") {
-        return item.color === "#EF4444" 
+        return item.color === "#EF4444"
           ? ["#FEF2F2", "#FEE2E2", "#FECACA"] as [string, string, string]
           : ["#FFFBEB", "#FEF3C7", "#FDE68A"] as [string, string, string];
       } else if (item.icon === "package") {
@@ -390,10 +400,10 @@ const NotificationsScreen = () => {
             {!item.read && (
               <View style={[styles.accentBar, { backgroundColor: item.color }]} />
             )}
-            
+
             {/* Decorative circle */}
             <View style={[styles.decorativeCircle, { backgroundColor: `${item.color}10` }]} />
-            
+
             <LinearGradient
               colors={[item.bgColor, item.bgColor]}
               style={styles.iconContainer}
@@ -437,6 +447,10 @@ const NotificationsScreen = () => {
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
+  useEffect(() => {
+    isModalOpenRef.current = modalVisible;
+  }, [modalVisible]);
+
   const closeModal = () => {
     Animated.parallel([
       Animated.spring(modalScale, {
@@ -462,7 +476,7 @@ const NotificationsScreen = () => {
     const IconComponent = getIcon(selectedNotification.icon);
     const getGradientColors = (): [string, string, string] => {
       if (selectedNotification.icon === "alert") {
-        return selectedNotification.color === "#EF4444" 
+        return selectedNotification.color === "#EF4444"
           ? ["#FEF2F2", "#FEE2E2", "#FECACA"] as [string, string, string]
           : ["#FFFBEB", "#FEF3C7", "#FDE68A"] as [string, string, string];
       } else if (selectedNotification.icon === "package") {
@@ -645,9 +659,9 @@ const NotificationsScreen = () => {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
           refreshControl={
-            <RefreshControl 
-              refreshing={isRefreshing} 
-              onRefresh={onRefresh} 
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={onRefresh}
               colors={['#166534']}
               tintColor="#166534"
             />

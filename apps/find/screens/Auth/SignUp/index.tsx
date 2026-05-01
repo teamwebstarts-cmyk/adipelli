@@ -34,6 +34,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Toast, { ToastType } from "../../../components/Toast";
 import FindLogo from "../../../components/FindLogo";
 import { ensureLocationEnabledAndPermissions } from "../../../utils/ensureLocationPermission";
+import { authenticateWithGoogle } from "../../../utils/googleAuth";
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -319,7 +320,7 @@ const SignUp = () => {
         if (authResponse.authToken) {
           await session.start(authResponse.authToken);
 
-          void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => {});
+          void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => { });
           if (authResponse.user?._id) {
             pushNotificationService.registerPushToken(authResponse.user._id).catch((err) =>
               console.warn("[SignUp] Push token registration failed:", err)
@@ -351,8 +352,8 @@ const SignUp = () => {
       console.error("Registration Error", err);
 
       if (errorMsg.toLowerCase().includes("already registered") ||
-          errorMsg.toLowerCase().includes("already exists") ||
-          errorMsg.toLowerCase().includes("sign in instead")) {
+        errorMsg.toLowerCase().includes("already exists") ||
+        errorMsg.toLowerCase().includes("sign in instead")) {
         showFeedback('error', "This email is already registered. Please sign in instead.");
         setTimeout(() => {
           navigation.navigate("sign-in" as any);
@@ -360,6 +361,71 @@ const SignUp = () => {
       } else {
         showFeedback('error', errorMsg);
       }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleGoogleSignUp = async () => {
+    try {
+      setIsLoading(true);
+      const googleUser = await authenticateWithGoogle();
+      if (!googleUser.idToken) {
+        throw new Error("No ID token received from Google");
+      }
+
+      const authResponse = await authService.authenticate(AuthType.google, {
+        idToken: googleUser.idToken,
+        clientApp: "find",
+      });
+
+      const authToken = authResponse.authToken;
+      const user = authResponse.user;
+      if (!authToken || !user) {
+        throw new Error("Authentication failed");
+      }
+
+      if (user.role !== UserRole.CUSTOMER) {
+        showFeedback('error', 'Access Denied: Only customers can use this app.');
+        return;
+      }
+
+      if (__DEV__) {
+        await session.start(authToken, true);
+      } else {
+        await session.start(authToken);
+      }
+
+      void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => { });
+      if (user?._id) {
+        pushNotificationService.registerPushToken(user._id).catch((err) =>
+          console.warn("[SignUp] Push token registration failed:", err)
+        );
+      }
+
+      const hasLoggedInKey = `user_${user._id}_has_logged_in`;
+      await AsyncStorage.setItem(hasLoggedInKey, 'true');
+
+      if (user.onboardingCompleted) {
+        navigation.reset({
+          index: 0,
+          routes: [{ name: "AppTabs", params: { screen: "home" } }],
+        });
+      } else {
+        navigation.reset({
+          index: 0,
+          routes: [{ name: "AgeVerification" }],
+        });
+      }
+    } catch (err: any) {
+      const errorCode = err?.response?.data?.code;
+      const message = err?.response?.data?.message || err?.message || "Google sign up failed";
+      if (String(message).toLowerCase().includes('cancelled')) return;
+      if (errorCode === 'LINK_REQUIRED') {
+        showFeedback('error', 'This email already has a password account. Sign in with password first, then link Google in settings.');
+        return;
+      }
+      showFeedback('error', message);
     } finally {
       setIsLoading(false);
     }
@@ -621,6 +687,7 @@ const SignUp = () => {
                         style={[styles.googleButton, isLoading && styles.buttonDisabled]}
                         activeOpacity={0.9}
                         disabled={isLoading}
+                        onPress={handleGoogleSignUp}
                       >
                         <Image
                           source={{

@@ -2,6 +2,7 @@
   "expo": {
     "name": "Find",
     "slug": "find",
+    "scheme": "find",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -33,7 +34,8 @@
           "androidAppId": "ca-app-pub-2475311890585694~1103212848",
           "iosAppId": "ca-app-pub-2475311890585694~9372585103"
         }
-      ]
+      ],
+      "expo-web-browser"
     ],
     "ios": {
       "supportsTablet": true,

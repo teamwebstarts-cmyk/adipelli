@@ -3,7 +3,7 @@ import { Exception } from "../../utils/src/exception";
 import { sendControllerError } from "../../utils/src/apiErrors";
 import logger from "../../utils/src/logger";
 import { json } from "../../middleware/src/middlewareFactory";
-import { upload, uploadToGCS } from "../../config/storage";
+import { upload } from "../../config/storage";
 import {
   analyzeReceipt,
   fileBufferToDataUrl,
@@ -441,7 +441,6 @@ router.post("/scan", streakScanLimiter, upload.single("receipt"), async (req: Re
 
     const userTimezone = timezone || user.timezone;
     const todayForAI = getTodayInTimezone(userTimezone);
-    const imageUrl = await uploadToGCS(file, "receipt-scans");
     const imageDataUrl = fileBufferToDataUrl(file.buffer, file.mimetype);
     const aiResult = await analyzeReceipt(imageDataUrl, todayForAI);
 
@@ -450,7 +449,7 @@ router.post("/scan", streakScanLimiter, upload.single("receipt"), async (req: Re
       user._id.toString(),
       storeId,
       aiResult,
-      imageUrl,
+      undefined,
       userTimezone
     );
     if (result?.success) {

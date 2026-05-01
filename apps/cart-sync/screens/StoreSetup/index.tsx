@@ -42,7 +42,7 @@ import {
 import { Dropdown } from "react-native-element-dropdown";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import { LinearGradient } from "expo-linear-gradient";
-import {styles} from "./styles"
+import { styles } from "./styles"
 import { storeService, uploadService, userService, categoryService, companyService } from "../../services";
 import { locationService } from "../../services/location";
 import { useAuth } from "../../hooks/useAuth";
@@ -56,6 +56,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFeedback } from "../../components/FeedbackSystem";
 import { Skeleton, SkeletonCard } from "../../components/SkeletonLoader";
 import { handleError } from "../../utils/errorHandler";
+import { ModalDimmedBackdrop } from "../../components/ModalDimmedBackdrop";
 
 interface UploadedFile {
   url: string;
@@ -297,10 +298,10 @@ const StoreSetupWizard = () => {
             console.log('[StoreSetup] Skipping restore - submitted:', isSubmitted, 'uploading:', isUploading.current, 'locationPicker:', isLocationPickerOpen.current);
             return;
           }
-          
+
           const savedFormData = await AsyncStorage.getItem(STORE_SETUP_STORAGE_KEY);
           const savedStep = await AsyncStorage.getItem(STORE_SETUP_STEP_KEY);
-          
+
           if (savedFormData) {
             isRestoringState.current = true;
             try {
@@ -368,17 +369,17 @@ const StoreSetupWizard = () => {
   // Check if store already exists when component loads (only on initial mount)
   // Don't run this if we're in the middle of setting up a store (have saved form data) or uploading
   useEffect(() => {
-      const checkExistingStore = async () => {
+    const checkExistingStore = async () => {
       // Don't check if we're uploading or location picker is open - this prevents navigation
       if (isUploading.current || isLocationPickerOpen.current) {
         console.log('[StoreSetup] Skipping store check - upload:', isUploading.current, 'locationPicker:', isLocationPickerOpen.current);
         return;
       }
-      
+
       if (isInitialMount.current && !authLoading && existingStore) {
         // Check if user has saved form data - if yes, they're in the middle of setup
         const savedFormData = await AsyncStorage.getItem(STORE_SETUP_STORAGE_KEY);
-        
+
         if (!savedFormData) {
           // No saved form data - store already exists, default to approval screen
           setIsSubmitted(true);
@@ -390,7 +391,7 @@ const StoreSetupWizard = () => {
       }
       isInitialMount.current = false;
     };
-    
+
     checkExistingStore();
   }, [authLoading, existingStore]);
 
@@ -678,12 +679,12 @@ const StoreSetupWizard = () => {
     // Set uploading flag to prevent navigation
     isUploading.current = true;
     setUploadingType(type); // Set which upload type is active
-    
+
     try {
       // Save current state before opening picker (in case component unmounts)
       await AsyncStorage.setItem(STORE_SETUP_STORAGE_KEY, JSON.stringify(formData));
       await AsyncStorage.setItem(STORE_SETUP_STEP_KEY, currentStep.toString());
-      
+
       if (type === "photo") {
         // Pick and upload photo (DocumentPicker for gallery so it works on Android & iOS)
         const file = await pickPhotoForStore();
@@ -706,7 +707,7 @@ const StoreSetupWizard = () => {
 
         // Upload to server
         const uploadedMedia = await uploadService.uploadFile(file);
-        
+
         setUploadProgress(100);
 
         // Add to photos array - use functional update to ensure we have latest state
@@ -731,7 +732,7 @@ const StoreSetupWizard = () => {
         // Save state again right before opening document picker (extra safety)
         await AsyncStorage.setItem(STORE_SETUP_STORAGE_KEY, JSON.stringify(formData));
         await AsyncStorage.setItem(STORE_SETUP_STEP_KEY, currentStep.toString());
-        
+
         const file = await pickDocumentOnly();
         if (!file) {
           // User cancelled - don't do anything, just return
@@ -755,14 +756,14 @@ const StoreSetupWizard = () => {
 
         // Show uploading state
         setUploadProgress(10);
-        
+
         // Save state before upload starts
         await AsyncStorage.setItem(STORE_SETUP_STORAGE_KEY, JSON.stringify(formData));
         await AsyncStorage.setItem(STORE_SETUP_STEP_KEY, currentStep.toString());
 
         // Upload to server
         const uploadedMedia = await uploadService.uploadFile(file);
-        
+
         setUploadProgress(100);
 
         // Update document field - use functional update to ensure we have latest state
@@ -781,7 +782,7 @@ const StoreSetupWizard = () => {
             });
           return updated;
         });
-        
+
         // Also save step immediately
         AsyncStorage.setItem(STORE_SETUP_STEP_KEY, currentStep.toString())
           .catch((err) => {
@@ -816,7 +817,7 @@ const StoreSetupWizard = () => {
     try {
       // Delete from server (GCS)
       await uploadService.delete(photoUrl);
-      
+
       // Remove from local state
       updateField(
         "storePhotos",
@@ -835,7 +836,7 @@ const StoreSetupWizard = () => {
 
       // Delete from server (GCS)
       await uploadService.delete(doc.url);
-      
+
       // Remove from local state
       if (type === "gst") {
         updateField("gstDocument", null);
@@ -874,7 +875,7 @@ const StoreSetupWizard = () => {
   const handleOpenLocationPicker = async () => {
     // Set flag to prevent navigation
     isLocationPickerOpen.current = true;
-    
+
     // Save current state before opening picker (in case component unmounts)
     try {
       await AsyncStorage.setItem(STORE_SETUP_STORAGE_KEY, JSON.stringify(formData));
@@ -882,7 +883,7 @@ const StoreSetupWizard = () => {
     } catch (err) {
       console.error('Error saving form data before opening location picker:', err);
     }
-    
+
     setShowLocationPicker(true);
   };
 
@@ -963,9 +964,8 @@ const StoreSetupWizard = () => {
           state = addressData.region ?? "";
           zipCode = addressData.postalCode ?? "";
         }
-        if (!addressLine1) {
-          const fallbackAddr = await reverseGeocode(location.latitude, location.longitude);
-          if (fallbackAddr) addressLine1 = fallbackAddr;
+        if (!addressLine1 && addressData?.fullAddress) {
+          addressLine1 = addressData.fullAddress;
         }
 
         suppressAddressAutocompleteRef.current = true;
@@ -1115,15 +1115,15 @@ const StoreSetupWizard = () => {
         categories: formData.categories,
         ...(hasGasStation && gasStationPriceNum != null
           ? {
-              gasStationPrice: gasStationPriceNum,
-              gasStationPriceUnit: formData.gasStationPriceUnit,
-              ...(regularCash != null && { gasStationPriceRegularCash: regularCash }),
-              ...(regularCredit != null && { gasStationPriceRegularCredit: regularCredit }),
-              ...(midgradeCash != null && { gasStationPriceMidgradeCash: midgradeCash }),
-              ...(midgradeCredit != null && { gasStationPriceMidgradeCredit: midgradeCredit }),
-              ...(dieselCash != null && { gasStationPriceDieselCash: dieselCash }),
-              ...(dieselCredit != null && { gasStationPriceDieselCredit: dieselCredit }),
-            }
+            gasStationPrice: gasStationPriceNum,
+            gasStationPriceUnit: formData.gasStationPriceUnit,
+            ...(regularCash != null && { gasStationPriceRegularCash: regularCash }),
+            ...(regularCredit != null && { gasStationPriceRegularCredit: regularCredit }),
+            ...(midgradeCash != null && { gasStationPriceMidgradeCash: midgradeCash }),
+            ...(midgradeCredit != null && { gasStationPriceMidgradeCredit: midgradeCredit }),
+            ...(dieselCash != null && { gasStationPriceDieselCash: dieselCash }),
+            ...(dieselCredit != null && { gasStationPriceDieselCredit: dieselCredit }),
+          }
           : {}),
         companyId: formData.companyId || undefined,
         openingHours: (formData.openingHours || []).length > 0 ? formData.openingHours : undefined,
@@ -1151,16 +1151,16 @@ const StoreSetupWizard = () => {
       } else {
         // Call the API to create a new store
         const createdStore = await storeService.add(storeData);
-        
+
         console.log("Store created successfully:", createdStore);
-        
+
         // Clear saved form data after successful submission
         await AsyncStorage.removeItem(STORE_SETUP_STORAGE_KEY);
         await AsyncStorage.removeItem(STORE_SETUP_STEP_KEY);
-        
+
         // Refresh auth info to get the newly created store
         await refreshAuthInfo();
-        
+
         setIsSubmitted(true);
       }
     } catch (err: any) {
@@ -2043,13 +2043,13 @@ const StoreSetupWizard = () => {
   // Fetch store managers
   const fetchStoreManagers = useCallback(async () => {
     if (!existingStore?._id) return;
-    
+
     setIsLoadingManagers(true);
     try {
       const store = await storeService.get(existingStore._id);
       if (store?.storeManagers && store.storeManagers.length > 0) {
         // Fetch user details for each manager
-        const managerPromises = store.storeManagers.map((managerId: string) => 
+        const managerPromises = store.storeManagers.map((managerId: string) =>
           userService.get(managerId).catch(() => null)
         );
         const managers = await Promise.all(managerPromises);
@@ -2076,7 +2076,7 @@ const StoreSetupWizard = () => {
   // Add store manager
   const handleAddStoreManager = async () => {
     if (!existingStore?._id) return;
-    
+
     if (!newManagerData.name || !newManagerData.email || !newManagerData.password) {
       Alert.alert('Error', 'Please fill in all fields');
       return;
@@ -2100,7 +2100,7 @@ const StoreSetupWizard = () => {
   // Remove store manager
   const handleRemoveStoreManager = async (managerId: string) => {
     if (!existingStore?._id) return;
-    
+
     Alert.alert(
       'Remove Store Manager',
       'Are you sure you want to remove this store manager?',
@@ -2245,10 +2245,10 @@ const StoreSetupWizard = () => {
       const payload = storeHoursModalType === "24x7"
         ? WEEK_DAYS.map((day) => ({ day, is24hr: true }))
         : openingHoursModal.map((e) => {
-            if (e.is24hr) return { day: e.day, is24hr: true };
-            if (e.isClosed) return { day: e.day, isClosed: true };
-            return { day: e.day, open: e.open || "09:00", close: e.close || "18:00" };
-          });
+          if (e.is24hr) return { day: e.day, is24hr: true };
+          if (e.isClosed) return { day: e.day, isClosed: true };
+          return { day: e.day, open: e.open || "09:00", close: e.close || "18:00" };
+        });
       await storeService.update(existingStore._id, { openingHours: payload });
       await refreshAuthInfo();
       setShowStoreHoursModal(false);
@@ -2310,9 +2310,9 @@ const StoreSetupWizard = () => {
       // Photos and documents mapping
       const storePhotos: UploadedFile[] = Array.isArray(store.photos)
         ? store.photos.map((url: string, index: number) => ({
-            url,
-            originalName: `Photo ${index + 1}`,
-          }))
+          url,
+          originalName: `Photo ${index + 1}`,
+        }))
         : [];
 
       const gstDocumentUrl: string | undefined = store.gstDocument;
@@ -2326,8 +2326,8 @@ const StoreSetupWizard = () => {
           (Array.isArray(store.categories) && store.categories.length > 0
             ? store.categories
             : store.category
-            ? [store.category]
-            : []) || [],
+              ? [store.category]
+              : []) || [],
         gasStationPrice: "",
         gasStationPriceUnit: store.gasStationPriceUnit || "GALLON",
         gasStationPriceRegularCash:
@@ -2370,18 +2370,18 @@ const StoreSetupWizard = () => {
         storePhotos,
         gstDocument: gstDocumentUrl
           ? {
-              url: gstDocumentUrl,
-              originalName:
-                (metadata && (metadata.gstDocument as string)) || "GST Certificate",
-            }
+            url: gstDocumentUrl,
+            originalName:
+              (metadata && (metadata.gstDocument as string)) || "GST Certificate",
+          }
           : null,
         licenseDocument: licenseDocumentUrl
           ? {
-              url: licenseDocumentUrl,
-              originalName:
-                (metadata && (metadata.licenseDocument as string)) ||
-                "Business License",
-            }
+            url: licenseDocumentUrl,
+            originalName:
+              (metadata && (metadata.licenseDocument as string)) ||
+              "Business License",
+          }
           : null,
       };
 
@@ -2428,13 +2428,13 @@ const StoreSetupWizard = () => {
         </View>
 
         <Text style={styles.successTitle}>
-          {existingStore?.verified 
-            ? "Setup Complete!" 
+          {existingStore?.verified
+            ? "Setup Complete!"
             : "Pending Approval"}
         </Text>
 
         <Text style={styles.successDescription}>
-          {existingStore?.verified 
+          {existingStore?.verified
             ? "Your store is approved and ready to use."
             : "We're reviewing your store. You'll get a notification when it's approved."}
         </Text>
@@ -2604,127 +2604,133 @@ const StoreSetupWizard = () => {
           onRequestClose={() => setShowAddManagerModal(false)}
           statusBarTranslucent
         >
-          <View style={styles.modalOverlayWrapper}>
-            <View style={styles.modalOverlayBg} />
+          <ModalDimmedBackdrop
+            onRequestClose={() => {
+              setShowAddManagerModal(false);
+              setNewManagerData({ name: '', email: '', password: '' });
+            }}
+            backdropColor="rgba(0,0,0,0.65)"
+          >
             <KeyboardAvoidingView
               style={styles.modalKeyboardAvoid}
               behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
               keyboardVerticalOffset={Platform.OS === 'ios' ? 40 : 20}
+              pointerEvents="box-none"
             >
-            <View style={styles.modalOverlayContent}>
-              <ScrollView
-                style={{ width: '100%' }}
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingVertical: 20, paddingHorizontal: 24 }}
-              >
-              <View style={styles.modalContent}>
-              {/* Modal Header */}
-              <View style={styles.modalHeader}>
-                <View style={styles.modalIconBox}>
-                  <UserCircle2 color="#166534" size={20} strokeWidth={2.5} />
-                </View>
-                <Text style={styles.modalTitle}>Add Store Manager</Text>
-                <TouchableOpacity
-                  onPress={() => {
-                    setShowAddManagerModal(false);
-                    setNewManagerData({ name: '', email: '', password: '' });
-                  }}
-                  style={styles.closeButton}
-                  activeOpacity={0.7}
+              <View style={[styles.modalOverlayContent, { maxHeight: '92%', flex: 0, alignSelf: 'center', width: '100%' }]} pointerEvents="box-none">
+                <ScrollView
+                  style={{ width: '100%' }}
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingVertical: 20, paddingHorizontal: 24 }}
                 >
-                  <X color="#6B7280" size={20} strokeWidth={2.5} />
-                </TouchableOpacity>
-              </View>
+                  <View style={styles.modalContent}>
+                    {/* Modal Header */}
+                    <View style={styles.modalHeader}>
+                      <View style={styles.modalIconBox}>
+                        <UserCircle2 color="#166534" size={20} strokeWidth={2.5} />
+                      </View>
+                      <Text style={styles.modalTitle}>Add Store Manager</Text>
+                      <TouchableOpacity
+                        onPress={() => {
+                          setShowAddManagerModal(false);
+                          setNewManagerData({ name: '', email: '', password: '' });
+                        }}
+                        style={styles.closeButton}
+                        activeOpacity={0.7}
+                      >
+                        <X color="#6B7280" size={20} strokeWidth={2.5} />
+                      </TouchableOpacity>
+                    </View>
 
-              {/* Name Input */}
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>
-                  Full Name <Text style={styles.required}>*</Text>
-                </Text>
-                <View style={styles.modalInputWrapper}>
-                  <UserCircle2 color="#9CA3AF" size={18} strokeWidth={2} />
-                  <TextInput
-                    value={newManagerData.name}
-                    onChangeText={(text) => setNewManagerData({ ...newManagerData, name: text })}
-                    placeholder="Enter manager name"
-                    placeholderTextColor="#9CA3AF"
-                    style={styles.modalInput}
-                    autoCapitalize="words"
-                  />
-                </View>
-              </View>
+                    {/* Name Input */}
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>
+                        Full Name <Text style={styles.required}>*</Text>
+                      </Text>
+                      <View style={styles.modalInputWrapper}>
+                        <UserCircle2 color="#9CA3AF" size={18} strokeWidth={2} />
+                        <TextInput
+                          value={newManagerData.name}
+                          onChangeText={(text) => setNewManagerData({ ...newManagerData, name: text })}
+                          placeholder="Enter manager name"
+                          placeholderTextColor="#9CA3AF"
+                          style={styles.modalInput}
+                          autoCapitalize="words"
+                        />
+                      </View>
+                    </View>
 
-              {/* Email Input */}
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>
-                  Email Address <Text style={styles.required}>*</Text>
-                </Text>
-                <View style={styles.modalInputWrapper}>
-                  <Mail color="#9CA3AF" size={18} strokeWidth={2} />
-                  <TextInput
-                    value={newManagerData.email}
-                    onChangeText={(text) => setNewManagerData({ ...newManagerData, email: text })}
-                    placeholder="Enter manager email"
-                    placeholderTextColor="#9CA3AF"
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                    style={styles.modalInput}
-                  />
-                </View>
-              </View>
+                    {/* Email Input */}
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>
+                        Email Address <Text style={styles.required}>*</Text>
+                      </Text>
+                      <View style={styles.modalInputWrapper}>
+                        <Mail color="#9CA3AF" size={18} strokeWidth={2} />
+                        <TextInput
+                          value={newManagerData.email}
+                          onChangeText={(text) => setNewManagerData({ ...newManagerData, email: text })}
+                          placeholder="Enter manager email"
+                          placeholderTextColor="#9CA3AF"
+                          keyboardType="email-address"
+                          autoCapitalize="none"
+                          style={styles.modalInput}
+                        />
+                      </View>
+                    </View>
 
-              {/* Password Input */}
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>
-                  Password <Text style={styles.required}>*</Text>
-                </Text>
-                <View style={styles.modalInputWrapper}>
-                  <Lock color="#9CA3AF" size={18} strokeWidth={2} />
-                  <TextInput
-                    value={newManagerData.password}
-                    onChangeText={(text) => setNewManagerData({ ...newManagerData, password: text })}
-                    placeholder="Enter password"
-                    placeholderTextColor="#9CA3AF"
-                    secureTextEntry
-                    style={styles.modalInput}
-                  />
-                </View>
-              </View>
+                    {/* Password Input */}
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>
+                        Password <Text style={styles.required}>*</Text>
+                      </Text>
+                      <View style={styles.modalInputWrapper}>
+                        <Lock color="#9CA3AF" size={18} strokeWidth={2} />
+                        <TextInput
+                          value={newManagerData.password}
+                          onChangeText={(text) => setNewManagerData({ ...newManagerData, password: text })}
+                          placeholder="Enter password"
+                          placeholderTextColor="#9CA3AF"
+                          secureTextEntry
+                          style={styles.modalInput}
+                        />
+                      </View>
+                    </View>
 
-              {/* Action Buttons */}
-              <View style={styles.modalActions}>
-                <TouchableOpacity
-                  onPress={() => {
-                    setShowAddManagerModal(false);
-                    setNewManagerData({ name: '', email: '', password: '' });
-                  }}
-                  style={styles.cancelButton}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.cancelButtonText}>Cancel</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={handleAddStoreManager}
-                  style={[styles.submitButton, isAddingManager && { opacity: 0.6 }]}
-                  activeOpacity={0.8}
-                  disabled={isAddingManager}
-                >
-                  {isAddingManager ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                  ) : (
-                    <>
-                      <Check color="#FFF" size={18} strokeWidth={3} />
-                      <Text style={styles.submitButtonText}>Add Manager</Text>
-                    </>
-                  )}
-                </TouchableOpacity>
+                    {/* Action Buttons */}
+                    <View style={styles.modalActions}>
+                      <TouchableOpacity
+                        onPress={() => {
+                          setShowAddManagerModal(false);
+                          setNewManagerData({ name: '', email: '', password: '' });
+                        }}
+                        style={styles.cancelButton}
+                        activeOpacity={0.7}
+                      >
+                        <Text style={styles.cancelButtonText}>Cancel</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={handleAddStoreManager}
+                        style={[styles.submitButton, isAddingManager && { opacity: 0.6 }]}
+                        activeOpacity={0.8}
+                        disabled={isAddingManager}
+                      >
+                        {isAddingManager ? (
+                          <ActivityIndicator size="small" color="#FFFFFF" />
+                        ) : (
+                          <>
+                            <Check color="#FFF" size={18} strokeWidth={3} />
+                            <Text style={styles.submitButtonText}>Add Manager</Text>
+                          </>
+                        )}
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                </ScrollView>
               </View>
-              </View>
-            </ScrollView>
-            </View>
             </KeyboardAvoidingView>
-          </View>
+          </ModalDimmedBackdrop>
         </Modal>
 
         {/* Change gas prices modal - gas stations only */}
@@ -2735,174 +2741,177 @@ const StoreSetupWizard = () => {
           onRequestClose={() => setShowGasPriceModal(false)}
           statusBarTranslucent
         >
-          <View style={styles.modalOverlayWrapper}>
-            <View style={styles.modalOverlayBg} />
+          <ModalDimmedBackdrop
+            onRequestClose={() => setShowGasPriceModal(false)}
+            backdropColor="rgba(0,0,0,0.65)"
+          >
             <KeyboardAvoidingView
               style={styles.modalKeyboardAvoid}
               behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
               keyboardVerticalOffset={Platform.OS === 'ios' ? 40 : 20}
+              pointerEvents="box-none"
             >
-            <View style={styles.modalOverlayContent}>
-              <ScrollView
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator={false}
-                style={{ width: '100%' }}
-                contentContainerStyle={{
-                  flexGrow: 1,
-                  justifyContent: 'center',
-                  paddingVertical: 20,
-                  paddingHorizontal: 4,
-                  alignItems: 'center',
-                }}
-              >
-              <View style={styles.modalContent}>
-                <View style={styles.modalHeader}>
-                  <View style={styles.modalIconBox}>
-                    <Store color="#166534" size={20} strokeWidth={2.5} />
-                  </View>
-                  <Text style={styles.modalTitle}>Change gas prices</Text>
-                  <TouchableOpacity onPress={() => setShowGasPriceModal(false)} style={styles.closeButton} activeOpacity={0.7}>
-                    <X color="#6B7280" size={20} strokeWidth={2.5} />
-                  </TouchableOpacity>
-                </View>
-                <Text style={styles.gasPriceModalHint}>Set fuel prices per gallon (Regular, Midgrade, Diesel — Cash and Credit). Customers may also report prices in the Find app.</Text>
-                <ScrollView style={{ maxHeight: 320, width: '100%' }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingRight: 4 }}>
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.inputLabel}>Regular</Text>
-                    <View style={{ flexDirection: "row", gap: 12, marginTop: 6 }}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.inputLabel, { fontSize: 12, marginBottom: 4 }]}>Cash</Text>
-                        <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
-                          <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
-                          <TextInput
-                            style={(styles as Record<string, object>).gasPriceInputRtl}
-                            placeholder="0.00"
-                            placeholderTextColor="#9CA3AF"
-                            keyboardType="number-pad"
-                            value={gasPriceRegularCash}
-                            onChangeText={(text) => setGasPriceRegularCash(parseGasPriceFromDigits(text))}
-                            autoCorrect={false}
-                            maxLength={4}
-                          />
-                          <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>⁹</Text>
-                        </View>
+              <View style={[styles.modalOverlayContent, { maxHeight: '92%', flex: 0, alignSelf: 'center', width: '100%' }]} pointerEvents="box-none">
+                <ScrollView
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator={false}
+                  style={{ width: '100%' }}
+                  contentContainerStyle={{
+                    flexGrow: 1,
+                    justifyContent: 'center',
+                    paddingVertical: 20,
+                    paddingHorizontal: 4,
+                    alignItems: 'center',
+                  }}
+                >
+                  <View style={styles.modalContent}>
+                    <View style={styles.modalHeader}>
+                      <View style={styles.modalIconBox}>
+                        <Store color="#166534" size={20} strokeWidth={2.5} />
                       </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.inputLabel, { fontSize: 12, marginBottom: 4 }]}>Credit</Text>
-                        <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
-                          <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
-                          <TextInput
-                            style={(styles as Record<string, object>).gasPriceInputRtl}
-                            placeholder="0.00"
-                            placeholderTextColor="#9CA3AF"
-                            keyboardType="number-pad"
-                            value={gasPriceRegularCredit}
-                            onChangeText={(text) => setGasPriceRegularCredit(parseGasPriceFromDigits(text))}
-                            autoCorrect={false}
-                            maxLength={4}
-                          />
-                          <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>⁹</Text>
-                        </View>
-                      </View>
+                      <Text style={styles.modalTitle}>Change gas prices</Text>
+                      <TouchableOpacity onPress={() => setShowGasPriceModal(false)} style={styles.closeButton} activeOpacity={0.7}>
+                        <X color="#6B7280" size={20} strokeWidth={2.5} />
+                      </TouchableOpacity>
                     </View>
-                  </View>
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.inputLabel}>Midgrade</Text>
-                    <View style={{ flexDirection: "row", gap: 12, marginTop: 6 }}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.inputLabel, { fontSize: 12, marginBottom: 4 }]}>Cash</Text>
-                        <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
-                          <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
-                          <TextInput
-                            style={(styles as Record<string, object>).gasPriceInputRtl}
-                            placeholder="0.00"
-                            placeholderTextColor="#9CA3AF"
-                            keyboardType="number-pad"
-                            value={gasPriceMidgradeCash}
-                            onChangeText={(text) => setGasPriceMidgradeCash(parseGasPriceFromDigits(text))}
-                            autoCorrect={false}
-                            maxLength={4}
-                          />
-                          <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>⁹</Text>
+                    <Text style={styles.gasPriceModalHint}>Set fuel prices per gallon (Regular, Midgrade, Diesel — Cash and Credit). Customers may also report prices in the Find app.</Text>
+                    <ScrollView style={{ maxHeight: 320, width: '100%' }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingRight: 4 }}>
+                      <View style={styles.inputGroup}>
+                        <Text style={styles.inputLabel}>Regular</Text>
+                        <View style={{ flexDirection: "row", gap: 12, marginTop: 6 }}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={[styles.inputLabel, { fontSize: 12, marginBottom: 4 }]}>Cash</Text>
+                            <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
+                              <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
+                              <TextInput
+                                style={(styles as Record<string, object>).gasPriceInputRtl}
+                                placeholder="0.00"
+                                placeholderTextColor="#9CA3AF"
+                                keyboardType="number-pad"
+                                value={gasPriceRegularCash}
+                                onChangeText={(text) => setGasPriceRegularCash(parseGasPriceFromDigits(text))}
+                                autoCorrect={false}
+                                maxLength={4}
+                              />
+                              <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>⁹</Text>
+                            </View>
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Text style={[styles.inputLabel, { fontSize: 12, marginBottom: 4 }]}>Credit</Text>
+                            <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
+                              <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
+                              <TextInput
+                                style={(styles as Record<string, object>).gasPriceInputRtl}
+                                placeholder="0.00"
+                                placeholderTextColor="#9CA3AF"
+                                keyboardType="number-pad"
+                                value={gasPriceRegularCredit}
+                                onChangeText={(text) => setGasPriceRegularCredit(parseGasPriceFromDigits(text))}
+                                autoCorrect={false}
+                                maxLength={4}
+                              />
+                              <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>⁹</Text>
+                            </View>
+                          </View>
                         </View>
                       </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.inputLabel, { fontSize: 12, marginBottom: 4 }]}>Credit</Text>
-                        <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
-                          <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
-                          <TextInput
-                            style={(styles as Record<string, object>).gasPriceInputRtl}
-                            placeholder="0.00"
-                            placeholderTextColor="#9CA3AF"
-                            keyboardType="number-pad"
-                            value={gasPriceMidgradeCredit}
-                            onChangeText={(text) => setGasPriceMidgradeCredit(parseGasPriceFromDigits(text))}
-                            autoCorrect={false}
-                            maxLength={4}
-                          />
-                          <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>⁹</Text>
+                      <View style={styles.inputGroup}>
+                        <Text style={styles.inputLabel}>Midgrade</Text>
+                        <View style={{ flexDirection: "row", gap: 12, marginTop: 6 }}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={[styles.inputLabel, { fontSize: 12, marginBottom: 4 }]}>Cash</Text>
+                            <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
+                              <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
+                              <TextInput
+                                style={(styles as Record<string, object>).gasPriceInputRtl}
+                                placeholder="0.00"
+                                placeholderTextColor="#9CA3AF"
+                                keyboardType="number-pad"
+                                value={gasPriceMidgradeCash}
+                                onChangeText={(text) => setGasPriceMidgradeCash(parseGasPriceFromDigits(text))}
+                                autoCorrect={false}
+                                maxLength={4}
+                              />
+                              <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>⁹</Text>
+                            </View>
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Text style={[styles.inputLabel, { fontSize: 12, marginBottom: 4 }]}>Credit</Text>
+                            <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
+                              <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
+                              <TextInput
+                                style={(styles as Record<string, object>).gasPriceInputRtl}
+                                placeholder="0.00"
+                                placeholderTextColor="#9CA3AF"
+                                keyboardType="number-pad"
+                                value={gasPriceMidgradeCredit}
+                                onChangeText={(text) => setGasPriceMidgradeCredit(parseGasPriceFromDigits(text))}
+                                autoCorrect={false}
+                                maxLength={4}
+                              />
+                              <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>⁹</Text>
+                            </View>
+                          </View>
                         </View>
                       </View>
-                    </View>
-                  </View>
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.inputLabel}>Diesel</Text>
-                    <View style={{ flexDirection: "row", gap: 12, marginTop: 6 }}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.inputLabel, { fontSize: 12, marginBottom: 4 }]}>Cash</Text>
-                        <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
-                          <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
-                          <TextInput
-                            style={(styles as Record<string, object>).gasPriceInputRtl}
-                            placeholder="0.00"
-                            placeholderTextColor="#9CA3AF"
-                            keyboardType="number-pad"
-                            value={gasPriceDieselCash}
-                            onChangeText={(text) => setGasPriceDieselCash(parseGasPriceFromDigits(text))}
-                            autoCorrect={false}
-                            maxLength={4}
-                          />
-                          <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>⁹</Text>
+                      <View style={styles.inputGroup}>
+                        <Text style={styles.inputLabel}>Diesel</Text>
+                        <View style={{ flexDirection: "row", gap: 12, marginTop: 6 }}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={[styles.inputLabel, { fontSize: 12, marginBottom: 4 }]}>Cash</Text>
+                            <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
+                              <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
+                              <TextInput
+                                style={(styles as Record<string, object>).gasPriceInputRtl}
+                                placeholder="0.00"
+                                placeholderTextColor="#9CA3AF"
+                                keyboardType="number-pad"
+                                value={gasPriceDieselCash}
+                                onChangeText={(text) => setGasPriceDieselCash(parseGasPriceFromDigits(text))}
+                                autoCorrect={false}
+                                maxLength={4}
+                              />
+                              <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>⁹</Text>
+                            </View>
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Text style={[styles.inputLabel, { fontSize: 12, marginBottom: 4 }]}>Credit</Text>
+                            <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
+                              <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
+                              <TextInput
+                                style={(styles as Record<string, object>).gasPriceInputRtl}
+                                placeholder="0.00"
+                                placeholderTextColor="#9CA3AF"
+                                keyboardType="number-pad"
+                                value={gasPriceDieselCredit}
+                                onChangeText={(text) => setGasPriceDieselCredit(parseGasPriceFromDigits(text))}
+                                autoCorrect={false}
+                                maxLength={4}
+                              />
+                              <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>⁹</Text>
+                            </View>
+                          </View>
                         </View>
                       </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.inputLabel, { fontSize: 12, marginBottom: 4 }]}>Credit</Text>
-                        <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
-                          <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
-                          <TextInput
-                            style={(styles as Record<string, object>).gasPriceInputRtl}
-                            placeholder="0.00"
-                            placeholderTextColor="#9CA3AF"
-                            keyboardType="number-pad"
-                            value={gasPriceDieselCredit}
-                            onChangeText={(text) => setGasPriceDieselCredit(parseGasPriceFromDigits(text))}
-                            autoCorrect={false}
-                            maxLength={4}
-                          />
-                          <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>⁹</Text>
-                        </View>
-                      </View>
+                    </ScrollView>
+                    <View style={styles.modalActions}>
+                      <TouchableOpacity onPress={() => setShowGasPriceModal(false)} style={styles.cancelButton} activeOpacity={0.7}>
+                        <Text style={styles.cancelButtonText}>Cancel</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={handleSaveGasPrice}
+                        style={[styles.submitButton, savingGasPrice && { opacity: 0.6 }]}
+                        activeOpacity={0.8}
+                        disabled={savingGasPrice}
+                      >
+                        {savingGasPrice ? <ActivityIndicator size="small" color="#FFFFFF" /> : <><Check color="#FFF" size={18} strokeWidth={3} /><Text style={styles.submitButtonText}>Save</Text></>}
+                      </TouchableOpacity>
                     </View>
                   </View>
                 </ScrollView>
-                <View style={styles.modalActions}>
-                  <TouchableOpacity onPress={() => setShowGasPriceModal(false)} style={styles.cancelButton} activeOpacity={0.7}>
-                    <Text style={styles.cancelButtonText}>Cancel</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={handleSaveGasPrice}
-                    style={[styles.submitButton, savingGasPrice && { opacity: 0.6 }]}
-                    activeOpacity={0.8}
-                    disabled={savingGasPrice}
-                  >
-                    {savingGasPrice ? <ActivityIndicator size="small" color="#FFFFFF" /> : <><Check color="#FFF" size={18} strokeWidth={3} /><Text style={styles.submitButtonText}>Save</Text></>}
-                  </TouchableOpacity>
-                </View>
               </View>
-            </ScrollView>
-            </View>
             </KeyboardAvoidingView>
-          </View>
+          </ModalDimmedBackdrop>
         </Modal>
 
         {/* Change store hours modal - full screen */}
@@ -2913,26 +2922,29 @@ const StoreSetupWizard = () => {
           onRequestClose={() => setShowStoreHoursModal(false)}
           statusBarTranslucent
         >
-          <View style={[styles.modalOverlayWrapper, StyleSheet.absoluteFill]}>
-            <View style={styles.modalOverlayBg} />
+          <ModalDimmedBackdrop
+            onRequestClose={() => setShowStoreHoursModal(false)}
+            contentLayout="bottom"
+            backdropColor="rgba(0,0,0,0.65)"
+          >
             <KeyboardAvoidingView
               style={styles.modalKeyboardAvoid}
               behavior={Platform.OS === "ios" ? "padding" : "height"}
               keyboardVerticalOffset={Platform.OS === "ios" ? 40 : 20}
+              pointerEvents="box-none"
             >
-              <View style={[styles.modalOverlayContent, { justifyContent: "flex-start", paddingHorizontal: 16 }]}>
+              <View style={[styles.modalOverlayContent, { justifyContent: "flex-start", paddingHorizontal: 16, maxHeight: "92%", width: "100%" }]} pointerEvents="box-none">
                 <ScrollView
                   keyboardShouldPersistTaps="handled"
                   showsVerticalScrollIndicator={true}
-                  style={{ width: "100%", flex: 1 }}
+                  style={{ width: "100%" }}
                   contentContainerStyle={{
-                    flexGrow: 1,
                     paddingVertical: 20,
                     paddingHorizontal: 16,
                     paddingBottom: 40,
                   }}
                 >
-                  <View style={[styles.modalContent, { maxWidth: "100%" }]}>
+                  <View style={[styles.modalContent, { maxWidth: "100%", borderTopLeftRadius: 20, borderTopRightRadius: 20, overflow: "hidden" }]}>
                     <View style={styles.modalHeader}>
                       <View style={styles.modalIconBox}>
                         <Clock color="#166534" size={20} strokeWidth={2.5} />
@@ -3088,7 +3100,7 @@ const StoreSetupWizard = () => {
                 </ScrollView>
               </View>
             </KeyboardAvoidingView>
-          </View>
+          </ModalDimmedBackdrop>
         </Modal>
 
         {/* Time picker — Android: native, iOS: modal with Confirm */}
@@ -3108,7 +3120,7 @@ const StoreSetupWizard = () => {
               activeOpacity={1}
               onPress={() => setTimePickerFor(null)}
             >
-              <TouchableOpacity style={styles.pickerContent} activeOpacity={1} onPress={() => {}}>
+              <TouchableOpacity style={styles.pickerContent} activeOpacity={1} onPress={() => { }}>
                 <Text style={styles.pickerTitle}>
                   {timePickerFor?.field === "open" ? "Opening time" : "Closing time"}
                 </Text>
@@ -3241,31 +3253,31 @@ const StoreSetupWizard = () => {
               Keyboard.dismiss();
             }}
           >
-          {authLoading ? (
-            <View style={{ paddingHorizontal: 20, paddingTop: 24 }}>
-              <Skeleton width={100} height={16} borderRadius={4} style={{ marginBottom: 16 }} />
-              <SkeletonCard style={{ padding: 16, marginBottom: 12 }}>
-                <Skeleton width={80} height={14} borderRadius={4} />
-                <Skeleton width="100%" height={48} borderRadius={8} style={{ marginTop: 8 }} />
-              </SkeletonCard>
-              <SkeletonCard style={{ padding: 16, marginBottom: 12 }}>
-                <Skeleton width={60} height={14} borderRadius={4} />
-                <Skeleton width="100%" height={48} borderRadius={8} style={{ marginTop: 8 }} />
-              </SkeletonCard>
-              <Skeleton width={120} height={16} borderRadius={4} style={{ marginTop: 24, marginBottom: 12 }} />
-              <SkeletonCard style={{ padding: 16 }}>
-                <Skeleton width={70} height={14} borderRadius={4} />
-                <Skeleton width="100%" height={80} borderRadius={8} style={{ marginTop: 8 }} />
-              </SkeletonCard>
-            </View>
-          ) : (
-            <>
-              {currentStep === 1 && Step1}
-              {currentStep === 2 && Step2}
-              {currentStep === 3 && <Step3 />}
-              {currentStep === 4 && <Step4 />}
-            </>
-          )}
+            {authLoading ? (
+              <View style={{ paddingHorizontal: 20, paddingTop: 24 }}>
+                <Skeleton width={100} height={16} borderRadius={4} style={{ marginBottom: 16 }} />
+                <SkeletonCard style={{ padding: 16, marginBottom: 12 }}>
+                  <Skeleton width={80} height={14} borderRadius={4} />
+                  <Skeleton width="100%" height={48} borderRadius={8} style={{ marginTop: 8 }} />
+                </SkeletonCard>
+                <SkeletonCard style={{ padding: 16, marginBottom: 12 }}>
+                  <Skeleton width={60} height={14} borderRadius={4} />
+                  <Skeleton width="100%" height={48} borderRadius={8} style={{ marginTop: 8 }} />
+                </SkeletonCard>
+                <Skeleton width={120} height={16} borderRadius={4} style={{ marginTop: 24, marginBottom: 12 }} />
+                <SkeletonCard style={{ padding: 16 }}>
+                  <Skeleton width={70} height={14} borderRadius={4} />
+                  <Skeleton width="100%" height={80} borderRadius={8} style={{ marginTop: 8 }} />
+                </SkeletonCard>
+              </View>
+            ) : (
+              <>
+                {currentStep === 1 && Step1}
+                {currentStep === 2 && Step2}
+                {currentStep === 3 && <Step3 />}
+                {currentStep === 4 && <Step4 />}
+              </>
+            )}
           </Pressable>
         </ScrollView>
 
@@ -3275,44 +3287,44 @@ const StoreSetupWizard = () => {
             keyboardVisible && styles.buttonContainerKeyboardOpen,
           ]}
         >
-        {currentStep > 1 && (
-          <TouchableOpacity style={styles.backButton} onPress={prevStep}>
-            <Text style={styles.backButtonText}>Back</Text>
-          </TouchableOpacity>
-        )}
-        <TouchableOpacity
-          style={[
-            styles.nextButton,
-            currentStep === 1 && styles.nextButtonFull,
-            isLoading && styles.nextButtonDisabled,
-          ]}
-          onPress={currentStep === 4 ? handleSubmit : nextStep}
-          disabled={isLoading}
-          activeOpacity={0.92}
-        >
-          {isLoading ? (
-            <LinearGradient
-              colors={["#15803d", "#166534", "#14532d"]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.nextButtonGradient}
-            >
-              <ActivityIndicator size="small" color="#fff" />
-            </LinearGradient>
-          ) : (
-            <LinearGradient
-              colors={["#15803d", "#166534", "#14532d"]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.nextButtonGradient}
-            >
-              <Text style={styles.nextButtonText}>
-                {currentStep === 4 ? "Submit for Review" : "Continue"}
-              </Text>
-              <ChevronRight size={20} color="#fff" strokeWidth={2.5} />
-            </LinearGradient>
+          {currentStep > 1 && (
+            <TouchableOpacity style={styles.backButton} onPress={prevStep}>
+              <Text style={styles.backButtonText}>Back</Text>
+            </TouchableOpacity>
           )}
-        </TouchableOpacity>
+          <TouchableOpacity
+            style={[
+              styles.nextButton,
+              currentStep === 1 && styles.nextButtonFull,
+              isLoading && styles.nextButtonDisabled,
+            ]}
+            onPress={currentStep === 4 ? handleSubmit : nextStep}
+            disabled={isLoading}
+            activeOpacity={0.92}
+          >
+            {isLoading ? (
+              <LinearGradient
+                colors={["#15803d", "#166534", "#14532d"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.nextButtonGradient}
+              >
+                <ActivityIndicator size="small" color="#fff" />
+              </LinearGradient>
+            ) : (
+              <LinearGradient
+                colors={["#15803d", "#166534", "#14532d"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.nextButtonGradient}
+              >
+                <Text style={styles.nextButtonText}>
+                  {currentStep === 4 ? "Submit for Review" : "Continue"}
+                </Text>
+                <ChevronRight size={20} color="#fff" strokeWidth={2.5} />
+              </LinearGradient>
+            )}
+          </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
 
@@ -3347,7 +3359,7 @@ const StoreSetupWizard = () => {
             activeOpacity={1}
             onPress={() => setTimePickerFor(null)}
           >
-            <TouchableOpacity style={styles.pickerContent} activeOpacity={1} onPress={() => {}}>
+            <TouchableOpacity style={styles.pickerContent} activeOpacity={1} onPress={() => { }}>
               <Text style={styles.pickerTitle}>
                 {timePickerFor?.field === "open" ? "Opening time" : "Closing time"}
               </Text>

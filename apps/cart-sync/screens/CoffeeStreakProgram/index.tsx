@@ -34,6 +34,7 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { streakService } from "../../services";
+import { useAuth } from "../../hooks/useAuth";
 import type { OwnerStreakDashboard } from "../../services/streak";
 import { COFFEE_STREAK } from "../../styles/coffeeStreakTheme";
 import { isSmallScreen } from "../../utils/responsive";
@@ -54,6 +55,7 @@ type DashboardState = OwnerStreakDashboard | null;
 export default function CoffeeStreakProgramScreen() {
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
+  const { store: authStore, isLoading: authLoading } = useAuth();
   const [dashboard, setDashboard] = useState<DashboardState>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -133,6 +135,10 @@ export default function CoffeeStreakProgramScreen() {
   const store = stores[0] || null;
   const storeId = store?._id?.toString() || "";
   const isStreakActive = !!store?.isStreakPartner;
+  const isApprovalPending = !authLoading && !!authStore && !authStore.verified;
+  const approvalTitle = "Pending approval";
+  const approvalMessage =
+    "Your shop is pending admin approval. This feature unlocks after approval.";
 
   const howItWorks = useMemo(
     () => [
@@ -191,6 +197,10 @@ export default function CoffeeStreakProgramScreen() {
   };
 
   const handleToggle = async (sid: string, enabled: boolean) => {
+    if (isApprovalPending) {
+      Alert.alert(approvalTitle, approvalMessage);
+      return;
+    }
     const previousStores = stores;
     setToggleLoading((current) => ({ ...current, [sid]: true }));
     setDashboard((current) =>
@@ -225,6 +235,10 @@ export default function CoffeeStreakProgramScreen() {
   };
 
   const handleSaveAliases = async (sid: string) => {
+    if (isApprovalPending) {
+      Alert.alert(approvalTitle, approvalMessage);
+      return;
+    }
     const aliases = (aliasDrafts[sid] || "")
       .split(",")
       .map((value) => value.trim())
@@ -378,6 +392,7 @@ export default function CoffeeStreakProgramScreen() {
               <Switch
                 value={isStreakActive}
                 onValueChange={(enabled) => handleToggle(storeId, enabled)}
+                disabled={isApprovalPending}
                 trackColor={{ false: "#E2E8F0", true: "#86EFAC" }}
                 thumbColor={isStreakActive ? "#166534" : "#FFFFFF"}
                 ios_backgroundColor="#E2E8F0"
@@ -386,6 +401,13 @@ export default function CoffeeStreakProgramScreen() {
             )}
           </View>
         </View>
+
+        {isApprovalPending ? (
+          <View style={styles.pendingBanner}>
+            <Text style={styles.pendingBannerTitle}>{approvalTitle}</Text>
+            <Text style={styles.pendingBannerText}>{approvalMessage}</Text>
+          </View>
+        ) : null}
 
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Stats</Text>
@@ -396,7 +418,9 @@ export default function CoffeeStreakProgramScreen() {
             style={styles.statCard}
             activeOpacity={0.82}
             onPress={() =>
-              navigation.navigate("CoffeeStreakHistory", { initialTab: "active" })
+              isApprovalPending
+                ? Alert.alert(approvalTitle, approvalMessage)
+                : navigation.navigate("CoffeeStreakHistory", { initialTab: "active" })
             }
           >
             <View style={[styles.statAccent, { backgroundColor: COFFEE_STREAK.green }]} />
@@ -413,7 +437,9 @@ export default function CoffeeStreakProgramScreen() {
             style={styles.statCard}
             activeOpacity={0.82}
             onPress={() =>
-              navigation.navigate("CoffeeStreakHistory", { initialTab: "rewards" })
+              isApprovalPending
+                ? Alert.alert(approvalTitle, approvalMessage)
+                : navigation.navigate("CoffeeStreakHistory", { initialTab: "rewards" })
             }
           >
             <View style={[styles.statAccent, { backgroundColor: COFFEE_STREAK.warningIcon }]} />
@@ -430,7 +456,9 @@ export default function CoffeeStreakProgramScreen() {
             style={styles.statCard}
             activeOpacity={0.82}
             onPress={() =>
-              navigation.navigate("CoffeeStreakHistory", { initialTab: "scans" })
+              isApprovalPending
+                ? Alert.alert(approvalTitle, approvalMessage)
+                : navigation.navigate("CoffeeStreakHistory", { initialTab: "scans" })
             }
           >
             <View style={[styles.statAccent, { backgroundColor: COFFEE_STREAK.infoIcon }]} />
@@ -492,30 +520,30 @@ export default function CoffeeStreakProgramScreen() {
           </TouchableOpacity>
 
           {expandedHowItWorks ? (
-          <View style={styles.howItWorksExpanded}>
-            {howItWorks.map((step, index) => {
-              const StepIcon = step.icon;
-              return (
-                <View key={index} style={styles.howStep}>
-                  <View style={styles.howStepLeft}>
-                    <View
-                      style={[styles.howStepIcon, { backgroundColor: step.bg }]}
-                    >
-                      <StepIcon size={18} color={step.color} />
+            <View style={styles.howItWorksExpanded}>
+              {howItWorks.map((step, index) => {
+                const StepIcon = step.icon;
+                return (
+                  <View key={index} style={styles.howStep}>
+                    <View style={styles.howStepLeft}>
+                      <View
+                        style={[styles.howStepIcon, { backgroundColor: step.bg }]}
+                      >
+                        <StepIcon size={18} color={step.color} />
+                      </View>
+                      {index < howItWorks.length - 1 && (
+                        <View style={styles.howStepLine} />
+                      )}
                     </View>
-                    {index < howItWorks.length - 1 && (
-                      <View style={styles.howStepLine} />
-                    )}
-                  </View>
 
-                  <View style={styles.howStepContent}>
-                    <Text style={styles.howStepTitle}>{step.title}</Text>
-                    <Text style={styles.howStepDesc}>{step.desc}</Text>
+                    <View style={styles.howStepContent}>
+                      <Text style={styles.howStepTitle}>{step.title}</Text>
+                      <Text style={styles.howStepDesc}>{step.desc}</Text>
+                    </View>
                   </View>
-                </View>
-              );
-            })}
-          </View>
+                );
+              })}
+            </View>
           ) : null}
         </View>
 
@@ -581,10 +609,11 @@ export default function CoffeeStreakProgramScreen() {
                 <TouchableOpacity
                   style={[
                     styles.aliasSaveBtn,
-                    configLoading[storeId] && styles.aliasSaveBtnDisabled,
+                    (configLoading[storeId] || isApprovalPending) &&
+                    styles.aliasSaveBtnDisabled,
                   ]}
                   onPress={() => handleSaveAliases(storeId)}
-                  disabled={configLoading[storeId]}
+                  disabled={configLoading[storeId] || isApprovalPending}
                   activeOpacity={0.84}
                 >
                   {configLoading[storeId] ? (
@@ -611,8 +640,15 @@ export default function CoffeeStreakProgramScreen() {
         ]}
       >
         <TouchableOpacity
-          style={styles.bottomActionPrimaryWrap}
-          onPress={() => navigation.navigate("StreakRewardScanner")}
+          style={[
+            styles.bottomActionPrimaryWrap,
+            isApprovalPending && styles.actionDisabled,
+          ]}
+          onPress={() =>
+            isApprovalPending
+              ? Alert.alert(approvalTitle, approvalMessage)
+              : navigation.navigate("StreakRewardScanner")
+          }
           activeOpacity={0.92}
         >
           <LinearGradient
@@ -628,9 +664,14 @@ export default function CoffeeStreakProgramScreen() {
           </LinearGradient>
         </TouchableOpacity>
         <TouchableOpacity
-          style={styles.bottomActionSecondary}
+          style={[
+            styles.bottomActionSecondary,
+            isApprovalPending && styles.actionDisabled,
+          ]}
           onPress={() =>
-            navigation.navigate("CoffeeStreakHistory", { initialTab: "active" })
+            isApprovalPending
+              ? Alert.alert(approvalTitle, approvalMessage)
+              : navigation.navigate("CoffeeStreakHistory", { initialTab: "active" })
           }
           activeOpacity={0.88}
         >
@@ -671,6 +712,26 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
     letterSpacing: 1,
     marginLeft: 2,
+  },
+  pendingBanner: {
+    backgroundColor: "#FEF3C7",
+    borderColor: "#FDE68A",
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  pendingBannerTitle: {
+    color: "#92400E",
+    fontSize: 13,
+    fontWeight: "800",
+    marginBottom: 4,
+  },
+  pendingBannerText: {
+    color: "#92400E",
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: "600",
   },
 
   sectionIconBadge: {
@@ -1126,6 +1187,9 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: "#166534",
     letterSpacing: -0.2,
+  },
+  actionDisabled: {
+    opacity: 0.6,
   },
 
   footerText: {

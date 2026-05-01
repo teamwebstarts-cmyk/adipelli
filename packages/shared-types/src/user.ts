@@ -26,6 +26,8 @@ export interface IUser<_Id = string> {
   phoneVerified?: boolean;
   authType: AuthType;
   local?: { password: string };
+  /** Stable Google account subject (sub claim). */
+  googleSubject?: string;
   gmailRefreshToken?: string;
   history?: _Id[];
   profile?: {

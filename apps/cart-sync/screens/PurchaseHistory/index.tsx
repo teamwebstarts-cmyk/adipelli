@@ -30,6 +30,7 @@ import { Skeleton, SkeletonCard } from '../../components/SkeletonLoader';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 import { PurchaseHistoryChart } from './PurchaseHistoryChart';
 import { ReceiptScanModal } from './ReceiptScanModal';
+import { ModalDimmedBackdrop } from '../../components/ModalDimmedBackdrop';
 import {
   storeNotFoundTitleStyle,
   storeNotFoundSubtitleStyle,
@@ -57,13 +58,13 @@ function formatPurchasePaymentLabel(payment: string | undefined): string {
 }
 
 // Memoized Search Input Component to prevent re-renders and fix typing issues
-const SearchInput = React.memo(({ 
-  value, 
-  onChangeText, 
-  placeholder 
-}: { 
-  value: string; 
-  onChangeText: (text: string) => void; 
+const SearchInput = React.memo(({
+  value,
+  onChangeText,
+  placeholder
+}: {
+  value: string;
+  onChangeText: (text: string) => void;
   placeholder: string;
 }) => {
   // Use ref to avoid dependency on onChangeText which might change
@@ -137,7 +138,7 @@ export default function PurchaseHistory() {
           setIsInitialLoading(true);
         }
       }
-      
+
       const fetchedPurchases = await purchaseService.find({ storeId: store._id });
       setPurchases(fetchedPurchases || []);
     } catch (err: any) {
@@ -490,7 +491,7 @@ export default function PurchaseHistory() {
               Alert.alert('Error', 'Purchase ID is missing');
               return;
             }
-            
+
             try {
               setIsLoading(true);
               await purchaseService.delete(purchase._id);
@@ -735,7 +736,7 @@ export default function PurchaseHistory() {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#166534" />
-      
+
       {/* Header */}
       <View style={styles.header}>
         {/* Subtle decorative circles */}
@@ -774,14 +775,14 @@ export default function PurchaseHistory() {
         </View>
       </View>
 
-      <ScrollView 
-        style={styles.content} 
+      <ScrollView
+        style={styles.content}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         refreshControl={
-          <RefreshControl 
-            refreshing={isRefreshing} 
-            onRefresh={onRefresh} 
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={onRefresh}
             colors={['#166534']}
             tintColor="#166534"
           />
@@ -945,101 +946,101 @@ export default function PurchaseHistory() {
               Start adding purchases to see them here
             </Text>
           </View>
-            ) : (
-              filteredPurchases.map((item, index) => {
-                const displayStatus = getStatusForDisplay(item.status);
-                const supplierLabel = getPurchaseSupplierLabel(item);
-                const itemCount = item.items?.length || 0;
-                const lineSum = (item.items || []).reduce((s, it: any) => s + (Number(it.totalPrice) || 0), 0);
-                const totalAmount =
-                  item.totals?.grandTotal ?? item.totals?.subTotal ?? lineSum;
+        ) : (
+          filteredPurchases.map((item, index) => {
+            const displayStatus = getStatusForDisplay(item.status);
+            const supplierLabel = getPurchaseSupplierLabel(item);
+            const itemCount = item.items?.length || 0;
+            const lineSum = (item.items || []).reduce((s, it: any) => s + (Number(it.totalPrice) || 0), 0);
+            const totalAmount =
+              item.totals?.grandTotal ?? item.totals?.subTotal ?? lineSum;
 
-                const accentColor = displayStatus === 'completed' ? '#16a34a' : '#F59E0B';
-                const iconBg = displayStatus === 'completed' ? ['#f0fdf4', '#dcfce7'] as const : ['#fffbeb', '#fef3c7'] as const;
+            const accentColor = displayStatus === 'completed' ? '#16a34a' : '#F59E0B';
+            const iconBg = displayStatus === 'completed' ? ['#f0fdf4', '#dcfce7'] as const : ['#fffbeb', '#fef3c7'] as const;
 
-                return (
-                  <TouchableOpacity
-                    key={item._id || `purchase-${index}`}
-                    style={[styles.purchaseCard, { borderLeftColor: accentColor }]}
-                    onPress={() => handlePurchaseClick(item)}
-                    activeOpacity={0.75}
-                  >
-                    {/* Card Header */}
-                    <View style={styles.cardHeader}>
-                      <View style={styles.warehouseIconContainer}>
-                        <LinearGradient
-                          colors={iconBg}
-                          style={styles.warehouseIcon}
-                          start={{ x: 0, y: 0 }}
-                          end={{ x: 1, y: 1 }}
-                        >
-                          <Ionicons name="business" size={20} color={accentColor} />
-                        </LinearGradient>
+            return (
+              <TouchableOpacity
+                key={item._id || `purchase-${index}`}
+                style={[styles.purchaseCard, { borderLeftColor: accentColor }]}
+                onPress={() => handlePurchaseClick(item)}
+                activeOpacity={0.75}
+              >
+                {/* Card Header */}
+                <View style={styles.cardHeader}>
+                  <View style={styles.warehouseIconContainer}>
+                    <LinearGradient
+                      colors={iconBg}
+                      style={styles.warehouseIcon}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                    >
+                      <Ionicons name="business" size={20} color={accentColor} />
+                    </LinearGradient>
+                  </View>
+                  <View style={styles.purchaseInfo}>
+                    <Text style={styles.warehouseName}>{supplierLabel}</Text>
+                    <View style={styles.dateTimeRow}>
+                      <View style={styles.dateTimeItem}>
+                        <Ionicons name="calendar-outline" size={11} color="#9CA3AF" />
+                        <Text style={styles.dateTimeText}>{formatDate(item.createdAt)}</Text>
                       </View>
-                      <View style={styles.purchaseInfo}>
-                        <Text style={styles.warehouseName}>{supplierLabel}</Text>
-                        <View style={styles.dateTimeRow}>
-                          <View style={styles.dateTimeItem}>
-                            <Ionicons name="calendar-outline" size={11} color="#9CA3AF" />
-                            <Text style={styles.dateTimeText}>{formatDate(item.createdAt)}</Text>
-                          </View>
-                          <View style={styles.dateTimeDivider} />
-                          <View style={styles.dateTimeItem}>
-                            <Ionicons name="time-outline" size={11} color="#9CA3AF" />
-                            <Text style={styles.dateTimeText}>{formatTime(item.createdAt)}</Text>
-                          </View>
-                        </View>
-                      </View>
-                      <View style={styles.cardHeaderRight}>
-                        <TouchableOpacity
-                          style={styles.downloadButton}
-                          onPress={(e) => {
-                            e?.stopPropagation?.();
-                            handleDownloadPurchasePdf(item);
-                          }}
-                          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                        >
-                          <Ionicons name="download-outline" size={18} color="#166534" />
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          style={styles.deleteButton}
-                          onPress={() => handleDeletePurchase(item)}
-                          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                        >
-                          <Ionicons name="trash-outline" size={15} color="#EF4444" />
-                        </TouchableOpacity>
+                      <View style={styles.dateTimeDivider} />
+                      <View style={styles.dateTimeItem}>
+                        <Ionicons name="time-outline" size={11} color="#9CA3AF" />
+                        <Text style={styles.dateTimeText}>{formatTime(item.createdAt)}</Text>
                       </View>
                     </View>
+                  </View>
+                  <View style={styles.cardHeaderRight}>
+                    <TouchableOpacity
+                      style={styles.downloadButton}
+                      onPress={(e) => {
+                        e?.stopPropagation?.();
+                        handleDownloadPurchasePdf(item);
+                      }}
+                      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    >
+                      <Ionicons name="download-outline" size={18} color="#166534" />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.deleteButton}
+                      onPress={() => handleDeletePurchase(item)}
+                      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    >
+                      <Ionicons name="trash-outline" size={15} color="#EF4444" />
+                    </TouchableOpacity>
+                  </View>
+                </View>
 
-                    {/* Card Body */}
-                    <View style={styles.cardBody}>
-                      <View style={styles.infoRow}>
-                        <View style={styles.infoItem}>
-                          <Text style={styles.infoLabel}>Products</Text>
-                          <View style={styles.infoBadge}>
-                            <Ionicons name="cube" size={13} color="#166534" />
-                            <Text style={styles.infoValue}>{itemCount} Items</Text>
-                          </View>
-                        </View>
-                        <View style={styles.infoItem}>
-                          <Text style={styles.infoLabel}>Total</Text>
-                          <View style={styles.infoBadge}>
-                            <Ionicons name="cash-outline" size={13} color="#166534" />
-                            <Text style={styles.infoValue}>{formatCurrency(totalAmount)}</Text>
-                          </View>
-                        </View>
+                {/* Card Body */}
+                <View style={styles.cardBody}>
+                  <View style={styles.infoRow}>
+                    <View style={styles.infoItem}>
+                      <Text style={styles.infoLabel}>Products</Text>
+                      <View style={styles.infoBadge}>
+                        <Ionicons name="cube" size={13} color="#166534" />
+                        <Text style={styles.infoValue}>{itemCount} Items</Text>
                       </View>
                     </View>
-
-                    {/* Card Footer */}
-                    <View style={styles.cardFooter}>
-                      <Text style={styles.viewDetailsText}>View details</Text>
-                      <Ionicons name="chevron-forward" size={14} color="#166534" />
+                    <View style={styles.infoItem}>
+                      <Text style={styles.infoLabel}>Total</Text>
+                      <View style={styles.infoBadge}>
+                        <Ionicons name="cash-outline" size={13} color="#166534" />
+                        <Text style={styles.infoValue}>{formatCurrency(totalAmount)}</Text>
+                      </View>
                     </View>
-                  </TouchableOpacity>
-                );
-              })
-            )}
+                  </View>
+                </View>
+
+                {/* Card Footer */}
+                <View style={styles.cardFooter}>
+                  <Text style={styles.viewDetailsText}>View details</Text>
+                  <Ionicons name="chevron-forward" size={14} color="#166534" />
+                </View>
+              </TouchableOpacity>
+            );
+          })
+        )}
 
         <View style={{ height: 20 }} />
       </ScrollView>
@@ -1060,7 +1061,10 @@ export default function PurchaseHistory() {
         visible={graphModalVisible}
         onRequestClose={() => setGraphModalVisible(false)}
       >
-        <View style={styles.modalOverlay}>
+        <ModalDimmedBackdrop
+          onRequestClose={() => setGraphModalVisible(false)}
+          contentLayout="bottom"
+        >
           <View style={styles.graphModalContent}>
             {/* Drag handle */}
             <View style={{ alignItems: 'center', paddingTop: 10, paddingBottom: 2 }}>
@@ -1120,7 +1124,7 @@ export default function PurchaseHistory() {
               <PurchaseHistoryChart purchases={purchases} />
             </ScrollView>
           </View>
-        </View>
+        </ModalDimmedBackdrop>
       </Modal>
 
       {/* Date Picker — Android shows natively, iOS shows in a modal */}
@@ -1135,7 +1139,7 @@ export default function PurchaseHistory() {
       {exportDatePickerVisible && Platform.OS === 'ios' && (
         <Modal visible transparent animationType="fade">
           <TouchableOpacity style={styles.pickerOverlay} activeOpacity={1} onPress={() => setExportDatePickerVisible(false)}>
-            <TouchableOpacity style={styles.pickerContent} activeOpacity={1} onPress={() => {}}>
+            <TouchableOpacity style={styles.pickerContent} activeOpacity={1} onPress={() => { }}>
               <Text style={styles.pickerTitle}>
                 {exportPickingFor === 'start' ? 'Select Start Date' : 'Select End Date'}
               </Text>
@@ -1166,7 +1170,10 @@ export default function PurchaseHistory() {
         visible={modalVisible}
         onRequestClose={() => setModalVisible(false)}
       >
-        <View style={styles.modalOverlay}>
+        <ModalDimmedBackdrop
+          onRequestClose={() => setModalVisible(false)}
+          contentLayout="bottom"
+        >
           <View style={styles.modalContent}>
             {/* Drag handle */}
             <View style={styles.modalHandle} />
@@ -1233,7 +1240,7 @@ export default function PurchaseHistory() {
                     <View>
                       <Text style={styles.modalInfoLabel}>Status</Text>
                       <Text style={styles.modalInfoValue}>
-                        {selectedPurchase.status 
+                        {selectedPurchase.status
                           ? selectedPurchase.status.charAt(0).toUpperCase() + selectedPurchase.status.slice(1)
                           : 'N/A'}
                       </Text>
@@ -1267,38 +1274,39 @@ export default function PurchaseHistory() {
                     const imageUrl = item.snapshot?.images && Array.isArray(item.snapshot.images) && item.snapshot.images.length > 0 ? item.snapshot.images[0] : null;
                     const upcValue = item.snapshot?.upc || item.productId?.upc || '';
                     return (
-                    <View key={index} style={styles.productItem}>
-                      <View style={styles.productIconContainer}>
-                        {imageUrl ? (
-                          <Image
-                            source={{ uri: imageUrl }}
-                            style={styles.productImage}
-                            resizeMode="contain"
-                          />
-                        ) : (
-                          <Ionicons name="cube-outline" size={20} color="#166534" />
-                        )}
+                      <View key={index} style={styles.productItem}>
+                        <View style={styles.productIconContainer}>
+                          {imageUrl ? (
+                            <Image
+                              source={{ uri: imageUrl }}
+                              style={styles.productImage}
+                              resizeMode="contain"
+                            />
+                          ) : (
+                            <Ionicons name="cube-outline" size={20} color="#166534" />
+                          )}
+                        </View>
+                        <View style={styles.productDetails}>
+                          <Text style={styles.productName}>
+                            {item.snapshot?.name || 'Product'}
+                          </Text>
+                          <Text style={styles.productQty}>Quantity: {item.qty || 0}</Text>
+                          {item.snapshot?.sku && (
+                            <Text style={styles.productSku}>SKU: {item.snapshot.sku}</Text>
+                          )}
+                          {upcValue && (
+                            <Text style={styles.productSku}>UPC: {upcValue}</Text>
+                          )}
+                        </View>
+                        <View style={styles.productPriceContainer}>
+                          <Text style={styles.productPrice}>{formatCurrency(item.totalPrice)}</Text>
+                          <Text style={styles.productUnitPrice}>
+                            {formatCurrency(item.unitPrice)} each
+                          </Text>
+                        </View>
                       </View>
-                      <View style={styles.productDetails}>
-                        <Text style={styles.productName}>
-                          {item.snapshot?.name || 'Product'}
-                        </Text>
-                        <Text style={styles.productQty}>Quantity: {item.qty || 0}</Text>
-                        {item.snapshot?.sku && (
-                          <Text style={styles.productSku}>SKU: {item.snapshot.sku}</Text>
-                        )}
-                      {upcValue && (
-                        <Text style={styles.productSku}>UPC: {upcValue}</Text>
-                      )}
-                      </View>
-                      <View style={styles.productPriceContainer}>
-                        <Text style={styles.productPrice}>{formatCurrency(item.totalPrice)}</Text>
-                        <Text style={styles.productUnitPrice}>
-                          {formatCurrency(item.unitPrice)} each
-                        </Text>
-                      </View>
-                    </View>
-                  );})}
+                    );
+                  })}
                 </ScrollView>
 
                 {/* Totals Summary */}
@@ -1329,7 +1337,7 @@ export default function PurchaseHistory() {
               </>
             )}
           </View>
-        </View>
+        </ModalDimmedBackdrop>
       </Modal>
     </View>
   );

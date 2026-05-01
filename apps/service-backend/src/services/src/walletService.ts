@@ -11,8 +11,8 @@ import {
 import { createPayPalPayout, isPayPalConfigured } from "./paypalPayoutService";
 
 // Configuration
-const MIN_WITHDRAWAL_AMOUNT = parseFloat(process.env.MIN_WITHDRAWAL_AMOUNT || "2");
-const MAX_WITHDRAWAL_AMOUNT = parseFloat(process.env.MAX_WITHDRAWAL_AMOUNT || "100");
+const MIN_WITHDRAWAL_AMOUNT = parseFloat(process.env.MIN_WITHDRAWAL_AMOUNT || "20");
+const MAX_WITHDRAWAL_AMOUNT = parseFloat(process.env.MAX_WITHDRAWAL_AMOUNT || "50");
 const DAILY_WITHDRAWAL_LIMIT = parseFloat(process.env.DAILY_WITHDRAWAL_LIMIT || "50");
 
 function maskPayPalEmail(email: string): string {
@@ -125,7 +125,7 @@ export async function getWalletBalance(
   // Reset daily limit if new day
   const today = getTodayString();
   let dailyWithdrawalUsed = wallet.dailyWithdrawalUsed;
-  
+
   if (wallet.lastWithdrawalDate !== today) {
     dailyWithdrawalUsed = 0;
     await models.wallet.findByIdAndUpdate(wallet._id, {
@@ -147,10 +147,10 @@ export async function getWalletBalance(
     currency: wallet.currency,
     paypal: linked
       ? {
-          linked: true,
-          emailMasked: maskPayPalEmail(paypalEmail as string),
-          payoutsEnabled: payoutsReady,
-        }
+        linked: true,
+        emailMasked: maskPayPalEmail(paypalEmail as string),
+        payoutsEnabled: payoutsReady,
+      }
       : { linked: false, payoutsEnabled: false },
     limits: {
       minWithdrawalAmount: MIN_WITHDRAWAL_AMOUNT,
@@ -302,7 +302,7 @@ export async function getTransactions(
   };
 }> {
   const wallet = await getOrCreateWallet(models, userId);
-  
+
   const page = Math.max(1, options.page || 1);
   const limit = Math.min(50, Math.max(1, options.limit || 20));
   const skip = (page - 1) * limit;
@@ -492,7 +492,7 @@ export async function requestWithdrawal(
   // Check daily limit
   const today = getTodayString();
   let dailyWithdrawalUsed = wallet.dailyWithdrawalUsed;
-  
+
   if (wallet.lastWithdrawalDate !== today) {
     dailyWithdrawalUsed = 0;
   }
@@ -580,7 +580,7 @@ export async function requestWithdrawal(
       amount,
       error: error instanceof Error ? error.message : "Unknown error",
     });
-    
+
     if (error instanceof Exception) throw error;
     throw new Exception("Failed to process withdrawal request", Exception.Type.InternalError);
   }
@@ -724,7 +724,7 @@ export async function getWithdrawals(
   };
 }> {
   const wallet = await getOrCreateWallet(models, userId);
-  
+
   const page = Math.max(1, options.page || 1);
   const limit = Math.min(50, Math.max(1, options.limit || 20));
   const skip = (page - 1) * limit;

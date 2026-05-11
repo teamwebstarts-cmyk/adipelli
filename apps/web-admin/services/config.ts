@@ -10,7 +10,7 @@ const getApiBaseUrl = (): string => {
     }
 
     // Default to local development
-    return "http://192.168.1.8:8000/api/v1/"
+    return "http://192.168.1.7:8000/api/v1/"
 };
 
 export const apiBaseUrl = getApiBaseUrl();

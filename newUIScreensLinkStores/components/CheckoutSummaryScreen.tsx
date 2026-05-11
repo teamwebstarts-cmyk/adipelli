@@ -1,0 +1,604 @@
+import React, { useState } from 'react';
+import {
+  Image,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { bottomNavContentInset } from '../constants/bottomNav';
+import {
+  HEADER_BACK_MARGIN_LEFT_PT,
+  HEADER_BAND_SCALE,
+  FIGMA_CHECKOUT_SUMMARY_HEADER_BAND_PT,
+  FIGMA_CHECKOUT_SUMMARY_HEADER_BOTTOM_GAP_PT,
+  FIGMA_CHECKOUT_SUMMARY_STAT_CARD_H_PT,
+} from '../constants/screenHeader';
+import HeaderBottomAccentStrip from './HeaderBottomAccentStrip';
+import ReorderConfirmModal from './ReorderConfirmModal';
+import { FigmaNotificationBellGraphic } from './shopping-cart/FigmaShoppingCartAssets';
+
+/** Figma 101:6850 — Checkout Summary; 310pt band + 113.164pt mini stat cards */
+const FIGMA_HEADER_H = FIGMA_CHECKOUT_SUMMARY_HEADER_BAND_PT * HEADER_BAND_SCALE;
+const FIGMA_W = 428;
+
+const C = {
+  headerGreen: '#083b30',
+  primaryText: '#070606',
+  bodyText: '#2a2929',
+  muted: '#7d7b7b',
+  inStock: '#04c129',
+  chipBorder: '#e2e2e2',
+  cardBorder: '#f3f3f3',
+  thumbBorder: '#f8f8f8',
+  screenBg: '#ffffff',
+  notAvailRed: '#f51414',
+  forgottenAccent: '#ffc508',
+  notCollected: '#ff8811',
+};
+
+const MINI_STAT = {
+  availBorder: 'rgba(4,193,41,0.28)',
+  notAvailBorder: 'rgba(251,198,170,0.35)',
+  forgottenBorder: 'rgba(255,197,8,0.35)',
+} as const;
+
+const ASSETS = {
+  bodyGradientBg: require('../assets/images/body-gradient-bg.png'),
+  headerBgShared: require('../assets/images/header-bg.png'),
+  backChevron: require('../assets/images/back-chevron-figma.png'),
+  ctaBg: require('../assets/images/cta-bg.png'),
+  productThumb: require('../assets/images/inventory/product-thumb.png'),
+};
+
+function u(n: number, scale: number) {
+  return (n * scale * 1000) / 1000;
+}
+
+function cardShadow() {
+  return {
+    shadowColor: '#e9e9e9',
+    shadowOffset: { width: 15, height: 20 },
+    shadowOpacity: 0.62,
+    shadowRadius: 45,
+    elevation: 6,
+  };
+}
+
+function statMiniShadow() {
+  return {
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.01,
+    shadowRadius: 10,
+    elevation: 2,
+  };
+}
+
+type ForgottenLine = {
+  id: string;
+  title: string;
+  category: string;
+  /** Pack / size (e.g. 20OZ, 3PK) — shown beside category */
+  unitsLabel?: string;
+};
+
+const FORGOTTEN_ITEMS: ForgottenLine[] = [
+  { id: '1', title: 'White Bread Split Top', category: 'Bakery', unitsLabel: '20OZ' },
+  { id: '2', title: 'Swingline Stand Staple 545', category: 'School & Office' },
+  { id: '3', title: 'Swingline 1/4 In Standard Staple', category: 'Bakery' },
+  { id: '4', title: 'Simple Sticky Note', category: 'School & Office', unitsLabel: '3PK' },
+  { id: '5', title: 'Simplify White Glue', category: 'School & Office', unitsLabel: '2PK' },
+];
+
+type MiniStatKind = 'available' | 'not_available' | 'forgotten';
+
+function MiniStatCard({
+  kind,
+  value,
+  label,
+  sx,
+  minHeight,
+}: {
+  kind: MiniStatKind;
+  value: string;
+  label: string;
+  sx: number;
+  minHeight: number;
+}) {
+  const border =
+    kind === 'available'
+      ? MINI_STAT.availBorder
+      : kind === 'not_available'
+        ? MINI_STAT.notAvailBorder
+        : MINI_STAT.forgottenBorder;
+  const grad =
+    kind === 'available'
+      ? (['#ffffff', '#e3f8e6'] as const)
+      : kind === 'not_available'
+        ? (['#ffffff', '#ffdecd'] as const)
+        : (['#ffffff', '#fff5cd'] as const);
+  const iconBorder = kind === 'available' ? C.inStock : kind === 'not_available' ? C.notAvailRed : C.forgottenAccent;
+  const iconBg = 'rgba(255,255,255,0.9)';
+  const iconWell = u(35.697, sx);
+  const icon =
+    kind === 'available' ? (
+      <Ionicons name="checkmark" size={Math.round(u(18, sx))} color={C.inStock} />
+    ) : kind === 'not_available' ? (
+      <Ionicons name="close" size={Math.round(u(18, sx))} color={C.notAvailRed} />
+    ) : (
+      <Ionicons name="warning" size={Math.round(u(16, sx))} color={C.forgottenAccent} />
+    );
+
+  return (
+    <View
+      style={[
+        styles.miniStatCard,
+        {
+          flex: 1,
+          minWidth: 0,
+          minHeight,
+          borderRadius: u(10, sx),
+          borderColor: border,
+          paddingHorizontal: u(10, sx),
+          paddingTop: u(13, sx),
+          paddingBottom: u(12, sx),
+          overflow: 'hidden',
+        },
+        statMiniShadow(),
+      ]}
+    >
+      <LinearGradient colors={[...grad]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFillObject} />
+      <View style={styles.miniStatIconRow}>
+        <View
+          style={[
+            styles.miniStatIconWell,
+            {
+              width: iconWell,
+              height: iconWell,
+              borderRadius: u(10, sx),
+              borderColor: iconBorder,
+              backgroundColor: iconBg,
+            },
+          ]}
+        >
+          {icon}
+        </View>
+      </View>
+      <Text
+        style={[
+          styles.miniStatValue,
+          {
+            fontSize: u(18, sx),
+            lineHeight: u(23, sx),
+            marginTop: u(12, sx),
+          },
+        ]}
+      >
+        {value}
+      </Text>
+      <Text
+        style={[
+          styles.miniStatLabel,
+          {
+            fontSize: u(12, sx),
+            lineHeight: u(16, sx),
+            marginTop: u(4, sx),
+          },
+        ]}
+        numberOfLines={2}
+      >
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+type Props = {
+  onBack: () => void;
+};
+
+export default function CheckoutSummaryScreen({ onBack }: Props) {
+  const { width: screenW } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const sx = screenW / FIGMA_W;
+  const [reorderModalOpen, setReorderModalOpen] = useState(false);
+
+  const contentW = u(385, sx);
+  const insetX = u(22.03, sx);
+  const headerImgH = u(FIGMA_HEADER_H, sx);
+  const headerBlockH = insets.top + headerImgH;
+  const headerOverlayBottomPad = u(FIGMA_CHECKOUT_SUMMARY_HEADER_BOTTOM_GAP_PT, sx);
+  const miniStatCardMinH = u(FIGMA_CHECKOUT_SUMMARY_STAT_CARD_H_PT, sx);
+  const backIconH = u(15, sx);
+  const bodyGradH = screenW * (960 / 428);
+  const navInset = bottomNavContentInset(sx, insets.bottom);
+  const cardThumbSize = u(46.685, sx);
+  const footerReserve = u(120, sx);
+  const dualBtnH = u(55, sx);
+  const dualBtnGap = u(10, sx);
+
+  const notificationBadgeSize = u(16, sx);
+  const notificationBadgeLeft = u(43, sx) - notificationBadgeSize / 2;
+  const notificationBadgeTop = u(9, sx) - notificationBadgeSize / 2;
+  const notificationBadgeFont = u(8, sx);
+
+  return (
+    <View style={styles.root}>
+      <View style={[styles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
+        <View style={[styles.headerBlock, { height: headerBlockH }]}>
+          <View style={[styles.headerStatusFill, { height: insets.top, width: screenW }]} />
+          <View style={[styles.headerImageWell, { width: screenW, height: headerImgH }]}>
+            <Image
+              source={ASSETS.headerBgShared}
+              style={{ width: screenW, height: headerImgH }}
+              resizeMode="stretch"
+              accessibilityIgnoresInvertColors
+            />
+          </View>
+          <View
+            style={[
+              styles.headerOverlay,
+              {
+                paddingTop: insets.top,
+                paddingBottom: headerOverlayBottomPad,
+              },
+            ]}
+            pointerEvents="box-none"
+          >
+            <View style={[styles.headerInner, { paddingHorizontal: insetX }]}>
+              <View style={[styles.headerTopRow, { marginTop: u(8, sx), marginBottom: u(6, sx) }]}>
+                <Pressable
+                  hitSlop={14}
+                  accessibilityRole="button"
+                  accessibilityLabel="Go back"
+                  onPress={onBack}
+                  style={[styles.backHit, { marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, sx) }]}
+                >
+                  <Image
+                    source={ASSETS.backChevron}
+                    style={{ height: backIconH, aspectRatio: 23 / 18 }}
+                    resizeMode="contain"
+                    accessibilityIgnoresInvertColors
+                  />
+                </Pressable>
+              </View>
+
+              <View style={[styles.heroTitleRow, { marginTop: u(6, sx) }]}>
+                <View style={[styles.heroTextCol, { marginRight: u(12, sx) }]}>
+                  <Text
+                    style={[styles.heroTitle, { fontSize: u(24, sx), lineHeight: u(33, sx) }]}
+                    {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+                  >
+                    Checkout Summary
+                  </Text>
+                  <Text style={[styles.subtitleSingle, { fontSize: u(14, sx), lineHeight: u(25, sx), marginTop: u(4, sx) }]}>
+                    Check all your products
+                  </Text>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Notifications, 2 new"
+                  style={[styles.bellHit, { marginTop: u(4, sx) }]}
+                  hitSlop={6}
+                >
+                  <View style={{ width: u(52, sx), height: u(51, sx), position: 'relative' }}>
+                    <FigmaNotificationBellGraphic width={u(52, sx)} height={u(51, sx)} />
+                    <View
+                      style={[
+                        styles.bellBadgeOverlay,
+                        {
+                          left: notificationBadgeLeft,
+                          top: notificationBadgeTop,
+                          width: notificationBadgeSize,
+                          height: notificationBadgeSize,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.bellBadgeText,
+                          {
+                            fontSize: notificationBadgeFont,
+                            lineHeight: notificationBadgeFont,
+                            width: '100%',
+                            ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
+                          },
+                        ]}
+                      >
+                        2
+                      </Text>
+                    </View>
+                  </View>
+                </Pressable>
+              </View>
+
+              <View style={[styles.miniStatsRow, { marginTop: u(16, sx), gap: u(8, sx) }]}>
+                <MiniStatCard kind="available" value="200" label="Available" sx={sx} minHeight={miniStatCardMinH} />
+                <MiniStatCard
+                  kind="not_available"
+                  value="25"
+                  label="Not Available"
+                  sx={sx}
+                  minHeight={miniStatCardMinH}
+                />
+                <MiniStatCard kind="forgotten" value="10" label="Forgotten" sx={sx} minHeight={miniStatCardMinH} />
+              </View>
+            </View>
+          </View>
+        </View>
+        <HeaderBottomAccentStrip width={screenW} sx={sx} />
+      </View>
+
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: footerReserve + navInset },
+        ]}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={[styles.decorAnchor, { height: bodyGradH }]} pointerEvents="none">
+          <Image
+            source={ASSETS.bodyGradientBg}
+            style={{ width: screenW, height: bodyGradH }}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
+        </View>
+
+        <View style={{ paddingHorizontal: insetX, marginTop: u(20, sx) }}>
+          <Text style={[styles.sectionTitle, { fontSize: u(20, sx), lineHeight: u(33, sx), marginBottom: u(14, sx) }]}>
+            Forgotten Items
+          </Text>
+
+          {FORGOTTEN_ITEMS.map((line, idx) => (
+            <View
+              key={line.id}
+              style={[
+                styles.lineCard,
+                {
+                  width: contentW,
+                  minHeight: u(81, sx),
+                  borderRadius: u(10, sx),
+                  marginBottom: idx < FORGOTTEN_ITEMS.length - 1 ? u(10, sx) : 0,
+                  borderColor: C.cardBorder,
+                  paddingVertical: u(12, sx),
+                  paddingHorizontal: u(12, sx),
+                },
+                cardShadow(),
+              ]}
+            >
+              <View style={styles.lineRow}>
+                <View
+                  style={[
+                    styles.thumbWell,
+                    {
+                      width: u(60, sx),
+                      height: u(60, sx),
+                      borderRadius: u(10, sx),
+                    },
+                  ]}
+                >
+                  <Image
+                    source={ASSETS.productThumb}
+                    style={{ width: cardThumbSize, height: cardThumbSize, borderRadius: u(6, sx) }}
+                    resizeMode="cover"
+                  />
+                </View>
+                <View style={[styles.lineTextCol, { marginLeft: u(12, sx) }]}>
+                  <Text
+                    style={[styles.lineTitle, { fontSize: u(14, sx), lineHeight: u(20, sx) }]}
+                    numberOfLines={2}
+                  >
+                    {line.title}
+                  </Text>
+                  <View style={[styles.metaRow, { marginTop: u(8, sx), columnGap: u(12, sx) }]}>
+                    <Text style={[styles.lineCategory, { fontSize: u(12, sx), lineHeight: u(20, sx) }]}>
+                      {line.category}
+                    </Text>
+                    {line.unitsLabel ? (
+                      <Text style={[styles.lineUnits, { fontSize: u(12, sx), lineHeight: u(20, sx) }]}>
+                        {line.unitsLabel}
+                      </Text>
+                    ) : null}
+                    <View style={styles.statusPill}>
+                      <View style={[styles.statusDot, { width: u(7, sx), height: u(7, sx), borderRadius: u(4, sx) }]} />
+                      <Text style={[styles.statusText, { fontSize: u(12, sx), lineHeight: u(20, sx), marginLeft: u(8, sx) }]}>
+                        Not Collected
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+              </View>
+            </View>
+          ))}
+        </View>
+      </ScrollView>
+
+      <View
+        style={[
+          styles.footer,
+          {
+            paddingBottom: Math.max(insets.bottom, u(12, sx)) + navInset,
+            paddingHorizontal: insetX,
+            paddingTop: u(14, sx),
+          },
+        ]}
+        pointerEvents="box-none"
+      >
+        <View style={[styles.dualRow, { width: contentW, gap: dualBtnGap }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Reorder"
+            onPress={() => setReorderModalOpen(true)}
+            style={({ pressed }) => [
+              styles.reorderBtn,
+              {
+                flex: 1,
+                height: dualBtnH,
+                borderRadius: u(10, sx),
+                opacity: pressed ? 0.9 : 1,
+              },
+            ]}
+          >
+            <Ionicons name="cube-outline" size={Math.round(u(20, sx))} color={C.headerGreen} style={{ marginRight: u(8, sx) }} />
+            <Text
+              style={[
+                styles.reorderLabel,
+                {
+                  letterSpacing: u(1, sx),
+                  fontSize: u(16, sx),
+                  lineHeight: u(23, sx),
+                  color: C.headerGreen,
+                },
+              ]}
+            >
+              REORDER
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Save history"
+            style={({ pressed }) => [
+              styles.saveHistoryBtn,
+              {
+                flex: 1,
+                minWidth: 0,
+                height: dualBtnH,
+                borderRadius: u(10, sx),
+                overflow: 'hidden',
+                opacity: pressed ? 0.92 : 1,
+              },
+            ]}
+          >
+            <Image
+              source={ASSETS.ctaBg}
+              style={StyleSheet.absoluteFillObject}
+              resizeMode="stretch"
+              accessibilityIgnoresInvertColors
+            />
+            <Ionicons
+              name="cart-outline"
+              size={Math.round(u(20, sx))}
+              color="#ffffff"
+              style={{ marginRight: u(8, sx), zIndex: 1 }}
+            />
+            <Text
+              style={[
+                styles.saveHistoryLabel,
+                {
+                  letterSpacing: u(0.5, sx),
+                  fontSize: u(14, sx),
+                  lineHeight: u(20, sx),
+                  color: '#ffffff',
+                  zIndex: 1,
+                },
+              ]}
+              numberOfLines={1}
+            >
+              SAVE HISTORY
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+
+      <ReorderConfirmModal visible={reorderModalOpen} onRequestClose={() => setReorderModalOpen(false)} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: C.screenBg },
+  stickyHeaderWrap: { zIndex: 10, elevation: 10, backgroundColor: C.screenBg },
+  scroll: { flex: 1 },
+  scrollContent: { flexGrow: 1 },
+  decorAnchor: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: -1 },
+  headerBlock: { width: '100%', zIndex: 1, overflow: 'hidden', backgroundColor: C.headerGreen },
+  headerImageWell: { overflow: 'hidden', backgroundColor: C.headerGreen },
+  headerStatusFill: { backgroundColor: '#083b30' },
+  headerOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 2,
+    flexDirection: 'column',
+    justifyContent: 'flex-end',
+  },
+  headerInner: { width: '100%' },
+  headerTopRow: { flexDirection: 'row', alignItems: 'center', width: '100%' },
+  backHit: { paddingVertical: 4, paddingRight: 12 },
+  bellHit: { position: 'relative', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  bellBadgeOverlay: {
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
+    pointerEvents: 'none',
+  },
+  bellBadgeText: {
+    fontFamily: 'Parkinsans_500Medium',
+    color: C.primaryText,
+    fontVariant: ['tabular-nums'],
+    textAlign: 'center',
+  },
+  heroTitle: { fontFamily: 'Parkinsans_700Bold', color: '#ffffff' },
+  heroTitleRow: { flexDirection: 'row', alignItems: 'flex-start', width: '100%' },
+  heroTextCol: { flex: 1, minWidth: 0 },
+  subtitleSingle: { fontFamily: 'Inter_400Regular', color: '#ffffff' },
+  miniStatsRow: { flexDirection: 'row', alignItems: 'stretch', width: '100%' },
+  miniStatCard: { borderWidth: 1 },
+  miniStatIconRow: { width: '100%', flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center' },
+  miniStatValue: { fontFamily: 'Parkinsans_600SemiBold', color: C.primaryText },
+  miniStatLabel: { fontFamily: 'Parkinsans_400Regular', color: C.muted },
+  miniStatIconWell: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+  },
+  sectionTitle: { fontFamily: 'Parkinsans_600SemiBold', color: C.primaryText },
+  lineCard: { backgroundColor: C.screenBg, borderWidth: 1 },
+  lineRow: { flexDirection: 'row', alignItems: 'center' },
+  thumbWell: {
+    borderWidth: 1,
+    borderColor: C.thumbBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: C.screenBg,
+  },
+  lineTextCol: { flex: 1, minWidth: 0 },
+  lineTitle: { fontFamily: 'Parkinsans_500Medium', color: C.primaryText, textTransform: 'capitalize' },
+  metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
+  lineCategory: { fontFamily: 'Parkinsans_400Regular', color: C.bodyText, textTransform: 'capitalize' },
+  lineUnits: { fontFamily: 'Parkinsans_400Regular', color: C.bodyText, textTransform: 'uppercase' },
+  statusPill: { flexDirection: 'row', alignItems: 'center', flexShrink: 0 },
+  statusDot: { backgroundColor: C.notCollected },
+  statusText: { fontFamily: 'Parkinsans_500Medium', color: C.notCollected },
+  footer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: C.screenBg,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(0,0,0,0.06)',
+    alignItems: 'center',
+  },
+  dualRow: { flexDirection: 'row', alignItems: 'center' },
+  reorderBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: 'rgba(8,59,48,0.17)',
+  },
+  reorderLabel: { fontFamily: 'Parkinsans_500Medium', textTransform: 'uppercase' },
+  saveHistoryBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  saveHistoryLabel: { fontFamily: 'Parkinsans_500Medium', textTransform: 'uppercase' },
+});

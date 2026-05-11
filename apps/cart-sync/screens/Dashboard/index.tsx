@@ -7,27 +7,23 @@ import {
   TouchableOpacity,
   StatusBar,
   ActivityIndicator,
-  RefreshControl,
   Modal,
   Alert,
   Dimensions,
   StyleSheet,
   Image,
-  Linking,
   Platform,
 } from 'react-native';
 import { useNavigation, useFocusEffect, useRoute } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
 import {
-  Bell,
   User,
   Package,
   ShoppingCart,
   TrendingUp,
   AlertTriangle,
   AlertCircle,
-  ChevronRight,
   Archive,
   TrendingDown,
   Tag,
@@ -38,13 +34,9 @@ import {
   Star,
   Zap,
   Sparkles,
-  ArrowLeft,
   Store,
   ArrowRight,
   Clock,
-  Percent,
-  DollarSign,
-  Layers,
 } from 'lucide-react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -69,6 +61,7 @@ import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 import { cartEvents } from '../../utils/cartEvents';
 import { SettingsFlowHeader } from '../../components/SettingsFlowHeader';
 import { styles } from './styles';
+import { DashboardFigmaMainScroll, MarginProfitFigmaScreen } from './DashboardFigmaUI';
 import {
   storeNotFoundTitleStyle,
   storeNotFoundSubtitleStyle,
@@ -486,104 +479,6 @@ const allNewProductsStyles = StyleSheet.create({
 
 type BannerItem = { id: string; imageUrl: string; link?: string };
 
-function DynamicBanner({ banners }: { banners: BannerItem[] }) {
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const scrollRef = useRef<ScrollView>(null);
-  const bannerWidth = SCREEN_WIDTH - 40;
-  const snapInterval = bannerWidth + 16;
-
-  const onScroll = (e: any) => {
-    const x = e.nativeEvent.contentOffset.x;
-    const index = Math.round(x / snapInterval);
-    if (index >= 0 && index < banners.length) setCurrentIndex(index);
-  };
-
-  const goToSlide = (i: number) => {
-    scrollRef.current?.scrollTo({ x: i * snapInterval, animated: true });
-    setCurrentIndex(i);
-  };
-
-  return (
-    <View style={bannerStyles.wrapper}>
-      <ScrollView
-        ref={scrollRef}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={bannerStyles.content}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
-        snapToInterval={snapInterval}
-        decelerationRate="fast"
-        snapToAlignment="start"
-      >
-        {banners.map((banner) => {
-          const uri = banner.imageUrl.startsWith('http') ? banner.imageUrl : banner.imageUrl;
-          const card = (
-            <View style={[bannerStyles.card, { width: bannerWidth }]}>
-              <Image source={{ uri }} style={[bannerStyles.image, { transform: [] }]} resizeMode="cover" />
-            </View>
-          );
-          if (banner.link) {
-            return (
-              <TouchableOpacity key={banner.id} onPress={() => Linking.openURL(banner.link!).catch(() => { })} activeOpacity={0.9} style={{ width: bannerWidth, marginRight: 16 }}>
-                {card}
-              </TouchableOpacity>
-            );
-          }
-          return <View key={banner.id} style={{ width: bannerWidth, marginRight: 16 }}>{card}</View>;
-        })}
-      </ScrollView>
-      {banners.length > 1 && (
-        <View style={bannerStyles.indicators}>
-          {banners.map((_, i) => (
-            <TouchableOpacity key={i} onPress={() => goToSlide(i)} activeOpacity={0.7} style={{ padding: 6 }}>
-              <View style={[bannerStyles.dot, { width: i === currentIndex ? 22 : 7, backgroundColor: i === currentIndex ? '#166534' : '#CBD5E1', opacity: i === currentIndex ? 1 : 0.5 }]} />
-            </TouchableOpacity>
-          ))}
-        </View>
-      )}
-    </View>
-  );
-}
-
-const bannerStyles = StyleSheet.create({
-  wrapper: {
-    // break out of scrollContent's horizontal padding so banner is edge-to-edge
-    marginHorizontal: -(isSmallScreen ? 12 : 16),
-    marginBottom: 20,
-    marginTop: 0,
-  },
-  content: {
-    paddingHorizontal: 20,
-    paddingBottom: 4,
-  },
-  card: {
-    height: 180,
-    marginRight: 16,
-    borderRadius: 20,
-    overflow: 'hidden',
-    backgroundColor: '#F1F5F9',
-  },
-  image: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 20,
-    transform: [{ scale: 1.2 }],
-  },
-  indicators: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 6,
-    paddingTop: 12,
-    paddingBottom: 4,
-  },
-  dot: {
-    height: 7,
-    borderRadius: 4,
-  },
-});
-
 const getGreeting = () => {
   const h = new Date().getHours();
   if (h >= 5 && h < 12) return 'Good Morning';
@@ -592,85 +487,6 @@ const getGreeting = () => {
   return 'Good Night';
 };
 
-// Memoized dashboard product card for horizontal scroll - prevents image re-renders
-const DashboardProductCard = memo(({
-  product,
-  onViewDetails,
-  onAddToInventory,
-  onAddToCart,
-  isAddingProduct,
-}: {
-  product: IProduct;
-  onViewDetails: (p: IProduct) => void;
-  onAddToInventory: (p: IProduct) => void;
-  onAddToCart: (p: IProduct) => void;
-  isAddingProduct: boolean;
-}) => {
-  const imageUri = product.images && Array.isArray(product.images) && product.images.length > 0 ? product.images[0] : null;
-  return (
-    <TouchableOpacity
-      style={styles.productCard}
-      activeOpacity={0.9}
-      onPress={() => onViewDetails(product)}
-    >
-      {product.tags && product.tags.includes('new') && (
-        <View style={styles.productNewBadge}>
-          <Feather name="star" size={9} color="#FFFFFF" />
-          <Text style={styles.productNewText}>NEW</Text>
-        </View>
-      )}
-      {imageUri ? (
-        <ProductImage imageUri={imageUri} containerStyle={styles.productImageContainer} />
-      ) : (
-        <LinearGradient
-          colors={['#f0fdf4', '#dcfce7', '#bbf7d0']}
-          style={styles.productImageContainer}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-        >
-          <View style={styles.productIconGlow} />
-          <Feather name="box" size={isSmallScreen ? 28 : 32} color="#15803d" strokeWidth={2} />
-        </LinearGradient>
-      )}
-      <View style={styles.productInfo}>
-        <Text style={styles.productName} numberOfLines={2}>
-          {product.name || 'Unnamed Product'}
-        </Text>
-        <View style={styles.productMeta}>
-          <View style={styles.categoryBadge}>
-            <Feather name="tag" size={10} color="#15803d" />
-            <Text style={styles.productCategory} numberOfLines={1}>
-              {(product.category || 'Uncategorized').replace(/_/g, ' ')}
-            </Text>
-          </View>
-          {product.brand && (
-            <Text style={styles.productStock} numberOfLines={1}>
-              {product.brand}
-            </Text>
-          )}
-        </View>
-      </View>
-      <View style={styles.productActions}>
-        <TouchableOpacity
-          style={styles.primaryActionButton}
-          onPress={() => onAddToInventory(product)}
-          disabled={isAddingProduct}
-        >
-          <Text style={styles.primaryActionText}>Add to Inventory</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.secondaryActionButton}
-          onPress={() => onAddToCart(product)}
-          disabled={isAddingProduct}
-          activeOpacity={0.7}
-        >
-          <Feather name="shopping-cart" size={isSmallScreen ? 14 : 16} color="#15803d" />
-        </TouchableOpacity>
-      </View>
-    </TouchableOpacity>
-  );
-});
-
 const formatUsd = (n: number) =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
 
@@ -678,7 +494,6 @@ export default function SellerDashboard() {
   const feedback = useFeedback();
   const navigation = useNavigation<NavProp>();
   const queryClient = useQueryClient();
-  const insets = useSafeAreaInsets();
   const { user, store: authStore, isLoading: authLoading } = useAuth();
   const { isLoggedIn } = useSession();
   const [isLoading, setIsLoading] = useState(false);
@@ -1077,9 +892,6 @@ export default function SellerDashboard() {
   // Memoize stats to prevent unnecessary recalculations
   const stats = useMemo(() => calculateStats(), [inventoryItems, carts]);
 
-  // Memoize displayed new products to prevent unnecessary re-renders of product cards
-  const displayedNewProducts = useMemo(() => newProducts.slice(0, 4), [newProducts]);
-
   // Update navigation params with alert badge count (out of stock + low stock)
   // Use ref to track previous value and only update when it changes
   const prevAlertCountRef = useRef<number | null>(null);
@@ -1379,30 +1191,6 @@ export default function SellerDashboard() {
       : marginQuery.isLoading && !marginSummary
         ? '…'
         : formatUsd(marginSummary?.totalInventoryValue ?? 0);
-  const marginCardValue =
-    marginQuery.isError
-      ? '—'
-      : marginQuery.isLoading && !marginSummary
-        ? '…'
-        : `${Math.round(marginSummary?.averageMarginPercent ?? 0)}%`;
-
-  // Home cards: keep only Out of Stock + Low Stock
-  const inventoryStats = [
-    {
-      label: 'Out of Stock',
-      value: stats.outOfStock.toString(),
-      icon: 'alert-triangle',
-      color: stats.outOfStock > 0 ? '#EF4444' : '#10B981',
-      lightBg: stats.outOfStock > 0 ? '#FEE2E2' : '#D1FAE5',
-    },
-    {
-      label: 'Low Stock',
-      value: stats.lowStock.toString(),
-      icon: 'trending-down',
-      color: stats.lowStock > 0 ? '#F59E0B' : '#10B981',
-      lightBg: stats.lowStock > 0 ? '#FEF3C7' : '#D1FAE5',
-    },
-  ];
 
 
   // While auth/session is still loading, show a single clean loader (no skeleton + loader combo)
@@ -1777,295 +1565,44 @@ export default function SellerDashboard() {
   }
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#166534" />
+    <View style={[styles.container, { backgroundColor: '#ffffff', paddingBottom: 0 }]}>
+      <StatusBar barStyle="light-content" backgroundColor="#083b30" />
 
-      {/* Green Header with Rounded Bottom */}
-      <View style={styles.header}>
-        {/* Subtle decorative circles */}
-        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' }} pointerEvents="none">
-          <View style={styles.headerDecorCircle1} />
-          <View style={styles.headerDecorCircle2} />
-        </View>
-
-        {/* Top row: greeting + notification */}
-        <View style={styles.headerTopRow}>
-          <View style={styles.headerGreetingBlock}>
-            <Text style={styles.greetingName} numberOfLines={1}>
-              {getGreeting()}{user?.name ? `, ${user.name.split(' ')[0]}` : '!'}
-            </Text>
-            <Text style={styles.greetingLabel}>Here's your store overview</Text>
-          </View>
-          <TouchableOpacity
-            style={styles.notificationBtn}
-            onPress={() => navigation.navigate("AppTabs", { screen: "alerts" })}
-          >
-            <Bell size={18} color="#FFFFFF" strokeWidth={2} />
-            {unreadNotificationCount > 0 && (
-              <View style={styles.notificationBadge}>
-                <Text style={styles.notificationBadgeText}>
-                  {unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}
-                </Text>
-              </View>
-            )}
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      <ScrollView
-        style={styles.scrollView}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={onRefresh}
-            colors={['#15803d']}
-            tintColor="#15803d"
-            progressBackgroundColor="#FFFFFF"
-          />
-        }
-        onScrollBeginDrag={() => setSelectedProductDropdown(null)}
-      >
-        {/* Inventory Overview - Enhanced Stats Grid */}
-        <View style={styles.ultraCompactStatsSection}>
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => {
-              setMarginModalVisible(true);
-              marginQuery.refetch().catch(() => { });
-            }}
-            style={styles.inventoryValueHeroCard}
-            accessibilityRole="button"
-            accessibilityLabel={`Total inventory value ${totalInventoryValue}. Double tap for margin and inventory details.`}
-          >
-            <View style={styles.inventoryValueHeroInner}>
-              <View style={styles.inventoryValueHeroRow}>
-                <View style={styles.inventoryValueHeroIconWrap}>
-                  <DollarSign size={20} color="#166534" strokeWidth={2.2} />
-                </View>
-                <View style={styles.inventoryValueHeroTextCol}>
-                  <Text style={styles.inventoryValueHeroLabel}>Total Inventory Value</Text>
-                  <Text style={styles.inventoryValueHeroValue}>{totalInventoryValue}</Text>
-                </View>
-                <ChevronRight color="#15803d" size={20} strokeWidth={2.4} />
-              </View>
-            </View>
-          </TouchableOpacity>
-
-          <View style={styles.ultraCompactGrid}>
-            {isInitialDashboardLoading ? (
-              [1, 2].map((i) => (
-                <View key={i} style={styles.ultraCompactStatCard}>
-                  <View style={styles.ultraCompactStatContent}>
-                    <View style={[styles.ultraCompactIconWrapper, { backgroundColor: '#f0fdf4' }]}>
-                      <Skeleton width={40} height={40} borderRadius={12} />
-                    </View>
-                    <View style={styles.ultraCompactStatInfo}>
-                      <Skeleton width={44} height={isSmallScreen ? 20 : 22} borderRadius={4} />
-                      <Skeleton width={56} height={12} borderRadius={4} style={{ marginTop: 4 }} />
-                    </View>
-                  </View>
-                </View>
-              ))
-            ) : (
-              inventoryStats.map((stat, index) => {
-                const handleCardPress = () => {
-                  const statusFilter = index === 0 ? 'Out of Stock' : 'Low Stock';
-                  (navigation as any).navigate('AppTabs', {
-                    screen: 'inventory',
-                    params: { statusFilter, forceList: true, navToken: Date.now() },
-                  });
-                };
-
-                return (
-                  <TouchableOpacity
-                    key={index}
-                    activeOpacity={0.7}
-                    onPress={handleCardPress}
-                    style={styles.ultraCompactStatCard}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${stat.label} ${stat.value}`}
-                  >
-                    <View style={styles.ultraCompactStatContent}>
-                      <View style={[styles.ultraCompactIconWrapper, { backgroundColor: stat.lightBg }]}>
-                        <Feather name={stat.icon as any} size={isSmallScreen ? 18 : 20} color={stat.color} strokeWidth={2.5} />
-                      </View>
-                      <View style={styles.ultraCompactStatInfo}>
-                        <Text style={styles.ultraCompactStatNumber}>{stat.value}</Text>
-                        <Text style={styles.ultraCompactStatLabel} numberOfLines={1}>
-                          {stat.label}
-                        </Text>
-                      </View>
-                    </View>
-                  </TouchableOpacity>
-                );
-              })
-            )}
-          </View>
-        </View>
-
-        {/* New Products Section */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.sectionTitleRow}>
-              <LinearGradient
-                colors={['#15803d', '#166534']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.sectionTitleGradient}
-              >
-                <View style={styles.newBadge}>
-                  <Feather name="star" size={12} color="#FFFFFF" />
-                  <Text style={styles.newBadgeText}>NEW</Text>
-                </View>
-              </LinearGradient>
-              <Text style={styles.sectionTitle}>New Products</Text>
-            </View>
-            {newProducts.length > 4 && (
-              <TouchableOpacity
-                style={styles.viewAllButton}
-                onPress={() => setShowAllProductsModal(true)}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.viewAllText}>View All</Text>
-                <Feather name="arrow-right" size={14} color="#15803d" />
-              </TouchableOpacity>
-            )}
-          </View>
-
-          {isInitialDashboardLoading ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.productsContainer} snapToInterval={isSmallScreen ? 196 : SCREEN_WIDTH < 390 ? 220 : 240} decelerationRate="fast" snapToAlignment="start">
-              {[1, 2, 3, 4].map((i) => (
-                <View key={i} style={styles.productCard}>
-                  <View style={[styles.productImageContainer, { backgroundColor: '#f0fdf4' }]} />
-                  <View style={styles.productInfo}>
-                    <Skeleton width="90%" height={isSmallScreen ? 14 : 15} borderRadius={4} style={{ marginBottom: 8 }} />
-                    <Skeleton width="75%" height={isSmallScreen ? 14 : 15} borderRadius={4} style={{ marginBottom: 6 }} />
-                    <View style={styles.productMeta}>
-                      <View style={[styles.categoryBadge, { backgroundColor: '#dcfce7', borderColor: '#bbf7d0' }]}>
-                        <Skeleton width={40} height={isSmallScreen ? 10 : 11} borderRadius={7} />
-                      </View>
-                      <Skeleton width={48} height={isSmallScreen ? 11 : 12} borderRadius={4} />
-                    </View>
-                  </View>
-                  <View style={styles.productActions}>
-                    <View style={[styles.primaryActionButton, { backgroundColor: '#dcfce7' }]}>
-                      <Skeleton width={72} height={isSmallScreen ? 12 : 13} borderRadius={6} />
-                    </View>
-                    <View style={[styles.secondaryActionButton, { backgroundColor: '#dcfce7' }]}>
-                      <Skeleton width={isSmallScreen ? 14 : 16} height={isSmallScreen ? 14 : 16} borderRadius={4} />
-                    </View>
-                  </View>
-                </View>
-              ))}
-            </ScrollView>
-          ) : newProducts.length === 0 ? (
-            <View style={styles.emptyProductsCard}>
-              <Package size={28} color="#9CA3AF" strokeWidth={1.5} />
-              <Text style={styles.emptyProductsText}>No new products available</Text>
-            </View>
-          ) : (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.productsContainer}
-              snapToInterval={isSmallScreen ? 196 : SCREEN_WIDTH < 390 ? 220 : 240}
-              decelerationRate="fast"
-              snapToAlignment="start"
-            >
-              {displayedNewProducts.map((product) => (
-                <DashboardProductCard
-                  key={product._id}
-                  product={product}
-                  onViewDetails={handleViewProductDetails}
-                  onAddToInventory={handleAddToInventory}
-                  onAddToCart={handleAddToCart}
-                  isAddingProduct={isAddingProduct}
-                />
-              ))}
-            </ScrollView>
-          )}
-        </View>
-
-        {/* Banner: only when there are active campaigns; no blank placeholder when none */}
-        {adBanners.length > 0 && <DynamicBanner banners={adBanners} />}
-
-        {/* Quick Actions */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.quickSectionTitle}>Quick Actions</Text>
-          </View>
-
-          <TouchableOpacity
-            style={styles.actionCard}
-            onPress={() => navigation.navigate("AppTabs", { screen: "inventory" })}
-            activeOpacity={0.7}
-          >
-            <LinearGradient
-              colors={['#f0fdf4', '#dcfce7']}
-              style={styles.actionIcon}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-            >
-              <Feather name="package" size={isSmallScreen ? 17 : 20} color="#15803d" strokeWidth={2.5} />
-            </LinearGradient>
-            <View style={styles.actionContent}>
-              <Text style={styles.actionTitle}>Manage Inventory</Text>
-              <Text style={styles.actionSubtitle}>Update stock levels</Text>
-            </View>
-            <View style={styles.actionChevron}>
-              <Feather name="chevron-right" size={18} color="#15803d" />
-            </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.actionCard}
-            onPress={() => navigation.navigate("AppTabs", { screen: "cart" })}
-            activeOpacity={0.7}
-          >
-            <LinearGradient
-              colors={['#EFF6FF', '#DBEAFE']}
-              style={styles.actionIcon}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-            >
-              <Feather name="shopping-cart" size={isSmallScreen ? 17 : 20} color="#3B82F6" strokeWidth={2.5} />
-            </LinearGradient>
-            <View style={styles.actionContent}>
-              <Text style={styles.actionTitle}>Manage Cart</Text>
-              <Text style={styles.actionSubtitle}>View active carts</Text>
-            </View>
-            <View style={styles.actionChevron}>
-              <Feather name="chevron-right" size={18} color="#3B82F6" />
-            </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.actionCard}
-            onPress={() => navigation.navigate("AppTabs", { screen: "purchase-history" })}
-            activeOpacity={0.7}
-          >
-            <LinearGradient
-              colors={['#FDF2F8', '#FCE7F3']}
-              style={styles.actionIcon}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-            >
-              <Feather name="trending-up" size={isSmallScreen ? 17 : 20} color="#EC4899" strokeWidth={2.5} />
-            </LinearGradient>
-            <View style={styles.actionContent}>
-              <Text style={styles.actionTitle}>View Purchases</Text>
-              <Text style={styles.actionSubtitle}>Track order history</Text>
-            </View>
-            <View style={styles.actionChevron}>
-              <Feather name="chevron-right" size={18} color="#EC4899" />
-            </View>
-          </TouchableOpacity>
-        </View>
-
-        <View style={{ height: 40 }} />
-      </ScrollView>
+      <DashboardFigmaMainScroll
+        greetingHi={`${getGreeting()}${user?.name ? `, ${user.name.split(' ')[0]}` : ''}! 👋`}
+        greetingSub="Here's your store overview"
+        unreadNotificationCount={unreadNotificationCount}
+        onPressNotifications={() => navigation.navigate("AppTabs", { screen: "alerts" })}
+        adBanners={adBanners}
+        totalInventoryValue={isInitialDashboardLoading ? '…' : totalInventoryValue}
+        outOfStock={stats.outOfStock}
+        lowStock={stats.lowStock}
+        onPressTotalInventory={() => {
+          setMarginModalVisible(true);
+          marginQuery.refetch().catch(() => undefined);
+        }}
+        onPressOutOfStock={() => {
+          (navigation as any).navigate('AppTabs', {
+            screen: 'inventory',
+            params: { statusFilter: 'Out of Stock', forceList: true, navToken: Date.now() },
+          });
+        }}
+        onPressLowStock={() => {
+          (navigation as any).navigate('AppTabs', {
+            screen: 'inventory',
+            params: { statusFilter: 'Low Stock', forceList: true, navToken: Date.now() },
+          });
+        }}
+        newProducts={newProducts}
+        onPressViewAllNew={() => setShowAllProductsModal(true)}
+        onPressProduct={(product) => handleViewProductDetails(product, false)}
+        onAddToInventory={handleAddToInventory}
+        onAddToCart={handleAddToCart}
+        isAddingProduct={isAddingProduct}
+        isInitialLoading={isInitialDashboardLoading}
+        refreshing={isRefreshing}
+        onRefresh={onRefresh}
+      />
 
       {/* View All Products Modal */}
       <Modal
@@ -2097,160 +1634,22 @@ export default function SellerDashboard() {
         statusBarTranslucent={Platform.OS === 'android'}
         onRequestClose={() => setMarginModalVisible(false)}
       >
-        <SafeAreaView style={styles.marginModalRoot} edges={['bottom', 'left', 'right']}>
-          <StatusBar barStyle="light-content" backgroundColor="#166534" />
-          <View style={styles.marginModalHeaderOuter}>
-            <LinearGradient
-              colors={['#15803d', '#166534', '#14532d']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={[
-                styles.marginModalHeaderGradient,
-                {
-                  paddingTop: insets.top + (isSmallScreen ? 8 : 10),
-                },
-              ]}
-            >
-              <View style={styles.marginModalHeaderPattern} pointerEvents="none">
-                <View style={[styles.marginModalHeaderCircle, { top: -50, right: -30 }]} />
-                <View style={[styles.marginModalHeaderCircle, { top: 100, left: -40 }]} />
-                <View style={[styles.marginModalHeaderCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
-              </View>
-              <View style={styles.marginModalHeaderRow}>
-                <TouchableOpacity
-                  onPress={() => setMarginModalVisible(false)}
-                  style={styles.marginModalBackBtn}
-                  activeOpacity={0.8}
-                  accessibilityRole="button"
-                  accessibilityLabel="Back"
-                >
-                  <ArrowLeft size={20} color="#FFFFFF" strokeWidth={2.5} />
-                </TouchableOpacity>
-                <View style={styles.marginModalTitleBlock}>
-                  <Text style={styles.marginModalTitle}>Margin & profit</Text>
-                  <Text style={styles.marginModalSubtitle}>
-                    Based on your inventory and store prices
-                  </Text>
-                </View>
-              </View>
-            </LinearGradient>
-          </View>
-
-          <ScrollView
-            style={styles.marginModalScroll}
-            contentContainerStyle={styles.marginModalScrollContent}
-            showsVerticalScrollIndicator={false}
-          >
-            {marginQuery.isLoading && !marginSummary ? (
-              <View style={styles.marginModalLoadingWrap}>
-                <View style={styles.marginModalLoadingCard}>
-                  <ActivityIndicator size="large" color="#166534" />
-                  <Text style={styles.marginModalLoadingLabel}>Crunching your margin summary…</Text>
-                </View>
-              </View>
-            ) : marginQuery.isError ? (
-              <View style={styles.marginModalErrorCard}>
-                <AlertCircle color="#DC2626" size={28} strokeWidth={2} />
-                <Text style={[styles.marginModalErrorText, { marginTop: 12 }]}>
-                  Could not load margin data. Pull to refresh on the dashboard or try again.
-                </Text>
-                <TouchableOpacity
-                  onPress={() => marginQuery.refetch()}
-                  style={styles.marginModalRetryBtn}
-                  activeOpacity={0.85}
-                >
-                  <Text style={styles.marginModalRetryText}>Retry</Text>
-                </TouchableOpacity>
-              </View>
-            ) : marginSummary ? (
-              <>
-                <Text style={[styles.marginModalSectionEyebrow, styles.marginModalSectionEyebrowFirst]}>
-                  AT A GLANCE
-                </Text>
-                <View style={styles.marginModalHeroRow}>
-                  <View style={[styles.marginModalHeroCard, styles.marginModalHeroCardPrimary]}>
-                    <View style={styles.marginModalHeroTopRow}>
-                      <View style={styles.marginModalHeroIconRing}>
-                        <DollarSign color="#166534" size={18} strokeWidth={2.4} />
-                      </View>
-                      <Text style={styles.marginModalHeroLabel}>Potential profit</Text>
-                    </View>
-                    <Text style={[styles.marginModalHeroValue, styles.marginModalHeroValueAccent]} numberOfLines={2}>
-                      {formatUsd(marginSummary.potentialGrossProfit)}
-                    </Text>
-                    <Text style={styles.marginModalHeroHint}>Selling total minus cost total</Text>
-                  </View>
-                  <View style={styles.marginModalHeroCard}>
-                    <View style={styles.marginModalHeroTopRow}>
-                      <View style={[styles.marginModalHeroIconRing, styles.marginModalHeroIconRingMuted]}>
-                        <Percent color="#166534" size={18} strokeWidth={2.4} />
-                      </View>
-                      <Text style={styles.marginModalHeroLabel}>Avg margin</Text>
-                    </View>
-                    <Text style={styles.marginModalHeroValue} numberOfLines={2}>
-                      {Math.round(marginSummary.averageMarginPercent ?? 0)}%
-                    </Text>
-                    <Text style={styles.marginModalHeroHint}>Gross margin on selling value</Text>
-                  </View>
-                </View>
-
-                <Text style={styles.marginModalSectionEyebrow}>VALUE SNAPSHOT</Text>
-                <View style={styles.marginModalCard}>
-                  <View style={styles.marginModalCardHeader}>
-                    <View style={styles.marginModalCardHeaderIconWrap}>
-                      <DollarSign color="#166534" size={20} strokeWidth={2.2} />
-                    </View>
-                    <View style={styles.marginModalCardHeaderTextCol}>
-                      <Text style={styles.marginModalCardHeaderTitle}>Stock value</Text>
-                      <Text style={styles.marginModalCardHeaderSub}>Cost vs selling across your catalog</Text>
-                    </View>
-                  </View>
-                  {[
-                    {
-                      label: 'Total value (cost price)',
-                      value: formatUsd(marginSummary.totalValueCostPrice),
-                      hint: 'Quantity × unit cost',
-                    },
-                    {
-                      label: 'Total value (selling price)',
-                      value: formatUsd(marginSummary.totalValueSellingPrice),
-                      hint: 'Quantity × selling price',
-                    },
-                  ].map((row, i, arr) => (
-                    <View
-                      key={row.label}
-                      style={[styles.marginModalMetricRow, i === arr.length - 1 && styles.marginModalMetricRowLast]}
-                    >
-                      <View style={styles.marginModalMetricRowHeader}>
-                        <Text style={styles.marginModalMetricLabel}>{row.label}</Text>
-                        <Text style={styles.marginModalMetricValue}>{row.value}</Text>
-                      </View>
-                      <Text style={styles.marginModalMetricHint}>{row.hint}</Text>
-                    </View>
-                  ))}
-                </View>
-
-                <Text style={styles.marginModalSectionEyebrow}>COUNTS</Text>
-                <View style={styles.marginModalCountsRow}>
-                  <View style={styles.marginModalCountPill}>
-                    <View style={styles.marginModalCountIconWrap}>
-                      <Package color="#166534" size={20} strokeWidth={2.2} />
-                    </View>
-                    <Text style={styles.marginModalCountValue}>{String(marginSummary.totalSku)}</Text>
-                    <Text style={styles.marginModalCountLabel}>Total SKU</Text>
-                  </View>
-                  <View style={styles.marginModalCountPill}>
-                    <View style={styles.marginModalCountIconWrap}>
-                      <Layers color="#166534" size={20} strokeWidth={2.2} />
-                    </View>
-                    <Text style={styles.marginModalCountValue}>{String(marginSummary.totalUnits)}</Text>
-                    <Text style={styles.marginModalCountLabel}>Total units</Text>
-                  </View>
-                </View>
-              </>
-            ) : null}
-          </ScrollView>
-        </SafeAreaView>
+        <View style={{ flex: 1, backgroundColor: '#ffffff' }}>
+          <StatusBar barStyle="light-content" backgroundColor="#083b30" />
+          <MarginProfitFigmaScreen
+            onBack={() => setMarginModalVisible(false)}
+            formatUsd={formatUsd}
+            isLoading={Boolean(marginQuery.isLoading && !marginSummary)}
+            isError={Boolean(marginQuery.isError)}
+            onRetry={() => marginQuery.refetch()}
+            potentialProfit={marginSummary ? formatUsd(marginSummary.potentialGrossProfit) : '—'}
+            avgMarginPct={marginSummary ? `${Math.round(marginSummary.averageMarginPercent ?? 0)}%` : '—'}
+            costTotal={marginSummary ? formatUsd(marginSummary.totalValueCostPrice) : '—'}
+            sellingTotal={marginSummary ? formatUsd(marginSummary.totalValueSellingPrice) : '—'}
+            totalSku={marginSummary ? String(marginSummary.totalSku) : '—'}
+            totalUnits={marginSummary ? String(marginSummary.totalUnits) : '—'}
+          />
+        </View>
       </Modal>
     </View>
   );

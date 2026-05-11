@@ -1,0 +1,12 @@
+<svg preserveAspectRatio="none" width="100%" height="100%" overflow="visible" style="display: block;" viewBox="0 0 52 51" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Group 1171277285">
+<foreignObject x="-274" y="-273" width="598" height="598"><div xmlns="http://www.w3.org/1999/xhtml" style="backdrop-filter:blur(137px);clip-path:url(#bgblur_0_0_40_clip_path);height:100%;width:100%"></div></foreignObject><circle id="Ellipse 2321" data-figma-bg-blur-radius="274" cx="25" cy="26" r="25" fill="var(--fill-0, white)" fill-opacity="0.11"/>
+<g id="Group 1171277284">
+<path id="shape" d="M22.25 32.875V34.125C22.25 36.1961 23.9289 37.25 26 37.25C28.0711 37.25 29.75 36.1961 29.75 34.125V32.875M18.5 21.625C18.5 17.4829 21.8579 15.375 26 15.375C30.1421 15.375 33.5 17.4829 33.5 21.625C33.5 24.0489 34.3813 26.7667 35.2895 28.9236C36.0435 30.7146 34.7778 32.875 32.8345 32.875H19.1655C17.2222 32.875 15.9565 30.7146 16.7105 28.9236C17.6187 26.7667 18.5 24.0489 18.5 21.625Z" stroke="var(--stroke-0, white)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<circle id="Ellipse 2322" cx="43" cy="9" r="8" fill="var(--fill-0, #FFC508)" stroke="var(--stroke-0, #686616)" stroke-width="2"/>
+</g>
+<defs>
+<clipPath id="bgblur_0_0_40_clip_path" transform="translate(274 273)"><circle cx="25" cy="26" r="25"/>
+</clipPath></defs>
+</svg>

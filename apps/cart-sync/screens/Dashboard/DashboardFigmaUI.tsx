@@ -1,0 +1,1077 @@
+import React, { memo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Image,
+  Linking,
+  Platform,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Feather, Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { IProduct } from '@adipeli/shared-types/src/product';
+import {
+  FIGMA_COLORS as C,
+  FIGMA_W,
+  androidNoFontPadding,
+  bottomNavContentInset,
+  cardShadowStrong,
+  countsShadow,
+  tileCardShadow,
+  u,
+} from './dashboardFigmaConstants';
+import { dashboardFigmaImages } from '../../components/dashboardFigmaImages';
+
+const HEADER_BG = dashboardFigmaImages.headerBg;
+const BODY_GRAD = dashboardFigmaImages.bodyGradientBg;
+const BACK_CHEVRON = dashboardFigmaImages.backChevronFigma;
+const BODY_CURVE = dashboardFigmaImages.bodyHeaderCurve;
+const BULK_BANNER = dashboardFigmaImages.bulkOrdersBanner;
+const BELL_IMG = dashboardFigmaImages.bellNotification;
+const AVATAR_INNER = dashboardFigmaImages.avatarRingInner;
+const STAT_INV = dashboardFigmaImages.statIconInventory;
+const STAT_OUT = dashboardFigmaImages.statIconOutStock;
+const STAT_LOW = dashboardFigmaImages.statIconLowStock;
+const PRODUCTS_DIVIDER = dashboardFigmaImages.productsDividerLine;
+const CART_PLUS_LAYER = dashboardFigmaImages.productCartPlusLayer;
+const CART_BADGE_IMG = dashboardFigmaImages.productCartBadge;
+
+const FIGMA_HEADER_GRAD_H = 346.784;
+const FIGMA_CURVE_TOP_BEFORE_HEADER_END = 21.295;
+const FIGMA_CURVE_H = 54.0919;
+const FIGMA_PAGER_TOP = 346.78;
+const FIGMA_PAGER_BAR_W = 33;
+const FIGMA_PAGER_H = 6;
+const FIGMA_PAGER_GAP = 6;
+
+const HEADER_BAND_PT = 152;
+const HEADER_BACK_MARGIN_LEFT_PT = 4;
+
+type BannerItem = { id: string; imageUrl: string; link?: string };
+
+export type DashboardFigmaMainProps = {
+  greetingHi: string;
+  greetingSub: string;
+  userInitial?: string;
+  unreadNotificationCount: number;
+  onPressNotifications: () => void;
+  adBanners: BannerItem[];
+  totalInventoryValue: string;
+  outOfStock: number;
+  lowStock: number;
+  onPressTotalInventory: () => void;
+  onPressOutOfStock: () => void;
+  onPressLowStock: () => void;
+  newProducts: IProduct[];
+  onPressViewAllNew: () => void;
+  onPressProduct: (p: IProduct) => void;
+  onAddToInventory: (p: IProduct) => void;
+  onAddToCart: (p: IProduct) => void;
+  isAddingProduct: boolean;
+  isInitialLoading: boolean;
+  refreshing: boolean;
+  onRefresh: () => void;
+};
+
+export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
+  const {
+    greetingHi,
+    greetingSub,
+    unreadNotificationCount,
+    onPressNotifications,
+    adBanners,
+    totalInventoryValue,
+    outOfStock,
+    lowStock,
+    onPressTotalInventory,
+    onPressOutOfStock,
+    onPressLowStock,
+    newProducts,
+    onPressViewAllNew,
+    onPressProduct,
+    onAddToInventory,
+    onAddToCart,
+    isAddingProduct,
+    isInitialLoading,
+    refreshing,
+    onRefresh,
+  } = props;
+
+  const { width: screenW } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const sx = screenW / FIGMA_W;
+
+  const headerGradH = u(FIGMA_HEADER_GRAD_H, sx);
+  const curveH = screenW * (FIGMA_CURVE_H / FIGMA_W);
+  const curveTop = headerGradH - u(FIGMA_CURVE_TOP_BEFORE_HEADER_END, sx);
+  const padXGreeting = u(18.56, sx);
+  const bannerW = u(385, sx);
+  const bannerH = (bannerW * 172) / 385;
+  const statCardW = u(120, sx);
+  const statCardH = u(110, sx);
+  const statGap = u(12.5, sx);
+  const statRowPadX = u(21.5, sx);
+  const productListPadX = u(12, sx);
+  const productGap = u(10, sx);
+  const productPairInnerW = screenW - 2 * productListPadX;
+  const productCardW = (productPairInnerW - productGap) / 2;
+  const productCardH = u(215, sx);
+  const imageWellW = productCardW - u(16, sx);
+  const imageWellH = u(120, sx);
+  const thumbSize = imageWellW * (117.487 / 190) * 0.9;
+  const bellW = u(46, sx);
+  const bellH = u(45, sx);
+  const avatarOuter = u(50, sx);
+  const avatarPhotoD = (avatarOuter * 44.192) / 50;
+  const avatarRingStroke = (avatarOuter - avatarPhotoD) / 2;
+  const statGlyph = u(26, sx);
+  const statPadX = u(11, sx);
+  const statPadTop = u(14, sx);
+  const statValueToLabel = u(4, sx);
+  const statPadBottom = u(11, sx);
+  const cartPlus = u(26, sx);
+  const cartBadge = u(21, sx);
+  const pagerH = u(FIGMA_PAGER_H, sx);
+  const pagerGap = u(FIGMA_PAGER_GAP, sx);
+  const pagerBarW = u(FIGMA_PAGER_BAR_W, sx);
+  const pagerTop = u(FIGMA_PAGER_TOP, sx);
+  /** Slightly tighter than Figma default so greeting + banner sit higher under the status bar. */
+  const heroContentPadTop = insets.top + u(6, sx) + u(18, sx);
+  const bannerAfterGreeting = u(16, sx);
+  const bannerBeforePager = u(12, sx);
+  const heroPadBelowCurve = u(10, sx);
+  const headerBgClipW = u(230, sx);
+  const navInset = bottomNavContentInset(sx, insets.bottom);
+
+  const bannerScrollRef = useRef<ScrollView>(null);
+  const [bannerIndex, setBannerIndex] = useState(0);
+  const bannerSnap = bannerW + u(16, sx);
+  const pagerCount = adBanners.length > 0 ? adBanners.length : 1;
+
+  const onBannerScroll = (e: { nativeEvent: { contentOffset: { x: number } } }) => {
+    if (adBanners.length <= 1) return;
+    const x = e.nativeEvent.contentOffset.x;
+    const i = Math.round(x / bannerSnap);
+    setBannerIndex(Math.max(0, Math.min(adBanners.length - 1, i)));
+  };
+
+  /** Dashboard shows at most two tiles; modal uses full `newProducts` from parent. */
+  const gridNewProducts = newProducts.slice(0, 2);
+  const productPairs: IProduct[][] = [];
+  for (let i = 0; i < gridNewProducts.length; i += 2) {
+    productPairs.push(gridNewProducts.slice(i, i + 2));
+  }
+
+  return (
+    <View style={[styles.root, { backgroundColor: C.screenBg }]}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: u(48, sx) + navInset }]}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#04c129']} tintColor="#04c129" progressBackgroundColor="#FFFFFF" />
+        }
+      >
+        <View style={{ width: screenW, overflow: 'visible' }}>
+          <View
+            style={{
+              width: screenW,
+              height: curveTop + curveH + heroPadBelowCurve,
+              position: 'relative',
+              backgroundColor: 'transparent',
+            }}
+          >
+            <View
+              style={[
+                styles.headerGradient,
+                { height: headerGradH, width: screenW, zIndex: 0, backgroundColor: C.headerGreen },
+              ]}
+            />
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                top: 0,
+                right: 0,
+                width: headerBgClipW,
+                height: headerGradH,
+                zIndex: 1,
+                overflow: 'hidden',
+                backgroundColor: 'transparent',
+              }}
+            >
+              <Image
+                source={HEADER_BG}
+                style={{ position: 'absolute', top: 0, right: 0, width: screenW, height: headerGradH }}
+                resizeMode="cover"
+                accessibilityIgnoresInvertColors
+              />
+              <LinearGradient
+                pointerEvents="none"
+                colors={[C.headerGreen, 'rgba(8, 59, 48, 0.45)', 'rgba(8, 59, 48, 0)']}
+                locations={[0, 0.38, 1]}
+                start={{ x: 0, y: 0.5 }}
+                end={{ x: 1, y: 0.5 }}
+                style={StyleSheet.absoluteFillObject}
+              />
+            </View>
+
+            <View
+              style={[styles.headerContent, { paddingTop: heroContentPadTop, paddingHorizontal: padXGreeting }]}
+              pointerEvents="box-none"
+            >
+              <View style={styles.greetingRow}>
+                <View
+                  style={[
+                    styles.avatarRingWrap,
+                    {
+                      width: avatarOuter,
+                      height: avatarOuter,
+                      borderRadius: avatarOuter / 2,
+                      padding: avatarRingStroke,
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.avatarPhotoClip,
+                      {
+                        width: avatarPhotoD,
+                        height: avatarPhotoD,
+                        borderRadius: avatarPhotoD / 2,
+                      },
+                    ]}
+                  >
+                    <Image source={AVATAR_INNER} style={{ width: '100%', height: '100%' }} resizeMode="contain" accessibilityIgnoresInvertColors />
+                  </View>
+                </View>
+
+                <View style={[styles.greetingTextCol, { marginLeft: u(10, sx), flex: 1 }]}>
+                  <Text style={[styles.hiLine, { fontSize: u(18, sx), lineHeight: u(23, sx) }]} {...androidNoFontPadding}>
+                    {greetingHi}
+                  </Text>
+                  <Text
+                    style={[styles.subHi, { fontSize: u(16, sx), lineHeight: u(23, sx), marginTop: u(4, sx) }]}
+                    {...androidNoFontPadding}
+                  >
+                    {greetingSub}
+                  </Text>
+                </View>
+
+                <Pressable
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel="Notifications"
+                  style={{ marginLeft: u(6, sx) }}
+                  onPress={onPressNotifications}
+                >
+                  <View style={{ width: bellW, height: bellH, justifyContent: 'center', alignItems: 'center' }}>
+                    <Image source={BELL_IMG} style={{ width: bellW, height: bellH }} resizeMode="contain" accessibilityIgnoresInvertColors />
+                    {unreadNotificationCount > 0 ? (
+                      <View style={styles.bellBadge}>
+                        <Text style={styles.bellBadgeText}>
+                          {unreadNotificationCount > 99 ? '99+' : String(unreadNotificationCount)}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+                </Pressable>
+              </View>
+
+              <View
+                style={[
+                  styles.bannerWrap,
+                  { marginTop: bannerAfterGreeting, marginBottom: bannerBeforePager, width: bannerW, alignSelf: 'center' },
+                ]}
+              >
+                {adBanners.length > 0 ? (
+                  <>
+                    <ScrollView
+                      ref={bannerScrollRef}
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      pagingEnabled={false}
+                      snapToInterval={bannerSnap}
+                      snapToAlignment="start"
+                      decelerationRate="fast"
+                      contentContainerStyle={{ paddingHorizontal: 0 }}
+                      onScroll={onBannerScroll}
+                      scrollEventThrottle={16}
+                    >
+                      {adBanners.map((b) => {
+                        const uri = b.imageUrl.startsWith('http') ? b.imageUrl : b.imageUrl;
+                        const inner = (
+                          <Image
+                            source={{ uri }}
+                            style={{ width: bannerW, height: bannerH, borderRadius: u(15, sx) }}
+                            resizeMode="cover"
+                          />
+                        );
+                        return (
+                          <View key={b.id} style={{ width: bannerSnap, paddingRight: u(16, sx) }}>
+                            {b.link ? (
+                              <TouchableOpacity
+                                activeOpacity={0.9}
+                                onPress={() => Linking.openURL(b.link!).catch(() => undefined)}
+                              >
+                                {inner}
+                              </TouchableOpacity>
+                            ) : (
+                              inner
+                            )}
+                          </View>
+                        );
+                      })}
+                    </ScrollView>
+                  </>
+                ) : (
+                  <Image
+                    source={BULK_BANNER}
+                    style={{ width: bannerW, height: bannerH, borderRadius: u(15, sx) }}
+                    resizeMode="cover"
+                    accessibilityIgnoresInvertColors
+                  />
+                )}
+              </View>
+            </View>
+
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                left: 0,
+                top: headerGradH,
+                width: screenW,
+                height: Math.max(0, curveTop + curveH - headerGradH) + heroPadBelowCurve,
+                backgroundColor: C.screenBg,
+                zIndex: 1,
+              }}
+            />
+
+            <Image
+              source={BODY_CURVE}
+              style={{
+                position: 'absolute',
+                left: 0,
+                top: curveTop,
+                width: screenW,
+                height: curveH,
+                zIndex: 3,
+              }}
+              resizeMode="stretch"
+              accessibilityIgnoresInvertColors
+            />
+
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                left: 0,
+                top: pagerTop,
+                width: screenW,
+                height: pagerH,
+                zIndex: 12,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                ...(Platform.OS === 'android' ? { elevation: 12 } : {}),
+              }}
+            >
+              {Array.from({ length: pagerCount }).map((_, i) => (
+                <View
+                  key={i}
+                  style={[
+                    i === bannerIndex ? styles.pagerBar : styles.pagerDot,
+                    {
+                      width: i === bannerIndex ? pagerBarW : pagerH,
+                      height: pagerH,
+                      borderRadius: u(100, sx),
+                      marginLeft: i === 0 ? 0 : pagerGap,
+                    },
+                  ]}
+                />
+              ))}
+            </View>
+          </View>
+        </View>
+
+        <View style={[styles.statRow, { paddingHorizontal: statRowPadX, marginTop: u(4, sx), gap: statGap }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Total inventory value and margin"
+            onPress={onPressTotalInventory}
+          >
+            <StatTile
+              sx={sx}
+              w={statCardW}
+              h={statCardH}
+              iconSize={statGlyph}
+              padX={statPadX}
+              padTop={statPadTop}
+              valueToLabel={statValueToLabel}
+              padBottom={statPadBottom}
+              borderColor={C.statBorderInv}
+              gradientColors={['#ffffff', '#e3f8e6']}
+              value={totalInventoryValue}
+              label="Total Inventory"
+              icon={<Image source={STAT_INV} style={{ width: statGlyph, height: statGlyph }} resizeMode="contain" accessibilityIgnoresInvertColors />}
+            />
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={onPressOutOfStock}>
+            <StatTile
+              sx={sx}
+              w={statCardW}
+              h={statCardH}
+              iconSize={statGlyph}
+              padX={statPadX}
+              padTop={statPadTop}
+              valueToLabel={statValueToLabel}
+              padBottom={statPadBottom}
+              borderColor={C.statBorderStock}
+              gradientColors={['#ffffff', '#fff5cd']}
+              value={String(outOfStock)}
+              label="Out of Stock"
+              icon={<Image source={STAT_OUT} style={{ width: statGlyph, height: statGlyph }} resizeMode="contain" accessibilityIgnoresInvertColors />}
+            />
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={onPressLowStock}>
+            <StatTile
+              sx={sx}
+              w={statCardW}
+              h={statCardH}
+              iconSize={statGlyph}
+              padX={statPadX}
+              padTop={statPadTop}
+              valueToLabel={statValueToLabel}
+              padBottom={statPadBottom}
+              borderColor={C.statBorderLow}
+              gradientColors={['#ffffff', '#ffdecd']}
+              value={String(lowStock)}
+              label="Low Stock"
+              icon={<Image source={STAT_LOW} style={{ width: statGlyph, height: statGlyph }} resizeMode="contain" accessibilityIgnoresInvertColors />}
+            />
+          </Pressable>
+        </View>
+
+        <View style={[styles.newProductsHeader, { marginTop: u(14, sx), paddingHorizontal: productListPadX }]}>
+          <View style={styles.newTitleRow}>
+            <Text
+              style={[styles.newProductsTitle, { fontSize: u(18, sx), lineHeight: u(33, sx) }]}
+              {...androidNoFontPadding}
+            >
+              New Products
+            </Text>
+            <View style={[styles.newPill, { marginLeft: u(8, sx), height: u(20, sx), paddingHorizontal: u(10, sx) }]}>
+              <Text style={[styles.newPillText, { fontSize: u(12, sx), letterSpacing: u(0.24, sx) }]}>New</Text>
+            </View>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="View all new products" onPress={onPressViewAllNew}>
+            <Text style={[styles.viewAll, { fontSize: u(14, sx), lineHeight: u(33, sx) }]}>View All</Text>
+          </Pressable>
+        </View>
+
+        {isInitialLoading ? (
+          <View style={{ paddingHorizontal: productListPadX, marginTop: u(12, sx) }}>
+            <Text style={{ color: C.bodyMuted, fontSize: u(14, sx) }}>Loading products…</Text>
+          </View>
+        ) : newProducts.length === 0 ? (
+          <View style={{ paddingHorizontal: productListPadX, marginTop: u(12, sx) }}>
+            <Text style={{ color: C.bodyMuted, fontSize: u(14, sx) }}>No new products available</Text>
+          </View>
+        ) : (
+          productPairs.map((pair, rowIdx) => (
+            <View
+              key={rowIdx}
+              style={[styles.productRow, { marginTop: rowIdx === 0 ? u(8, sx) : u(14, sx), paddingHorizontal: productListPadX }]}
+            >
+              <FigmaProductCard
+                sx={sx}
+                product={pair[0]}
+                cardW={productCardW}
+                cardH={productCardH}
+                imageWellW={imageWellW}
+                imageWellH={imageWellH}
+                thumbSize={thumbSize}
+                cartPlusSize={cartPlus}
+                cartBadgeSize={cartBadge}
+                onPress={() => onPressProduct(pair[0])}
+                onAddToInventory={() => onAddToInventory(pair[0])}
+                onAddToCart={() => onAddToCart(pair[0])}
+                disabled={isAddingProduct}
+              />
+              <View
+                style={{
+                  width: productGap,
+                  alignSelf: 'stretch',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+                pointerEvents="none"
+              >
+                <Image
+                  source={PRODUCTS_DIVIDER}
+                  style={{
+                    width: u(47.88, sx),
+                    height: u(2, sx),
+                    transform: [{ rotate: '90deg' }],
+                  }}
+                  resizeMode="stretch"
+                  accessibilityIgnoresInvertColors
+                />
+              </View>
+              {pair[1] ? (
+                <FigmaProductCard
+                  sx={sx}
+                  product={pair[1]}
+                  cardW={productCardW}
+                  cardH={productCardH}
+                  imageWellW={imageWellW}
+                  imageWellH={imageWellH}
+                  thumbSize={thumbSize}
+                  cartPlusSize={cartPlus}
+                  cartBadgeSize={cartBadge}
+                  onPress={() => onPressProduct(pair[1]!)}
+                  onAddToInventory={() => onAddToInventory(pair[1]!)}
+                  onAddToCart={() => onAddToCart(pair[1]!)}
+                  disabled={isAddingProduct}
+                />
+              ) : (
+                <View style={{ width: productCardW }} />
+              )}
+            </View>
+          ))
+        )}
+
+      </ScrollView>
+    </View>
+  );
+}
+
+function StatTile({
+  sx,
+  w,
+  h,
+  iconSize,
+  padX,
+  padTop,
+  valueToLabel,
+  padBottom,
+  borderColor,
+  gradientColors,
+  icon,
+  value,
+  label,
+}: {
+  sx: number;
+  w: number;
+  h: number;
+  iconSize: number;
+  padX: number;
+  padTop: number;
+  valueToLabel: number;
+  padBottom: number;
+  borderColor: string;
+  gradientColors: [string, string];
+  icon: React.ReactNode;
+  value: string;
+  label: string;
+}) {
+  return (
+    <View style={[{ width: w, height: h, borderColor, borderRadius: u(10, sx), borderWidth: 1, overflow: 'hidden' }, tileCardShadow()]}>
+      <LinearGradient colors={gradientColors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFillObject} />
+      <View style={{ flex: 1, paddingLeft: padX, paddingRight: padX, paddingTop: padTop, paddingBottom: padBottom }}>
+        <View style={{ width: iconSize, height: iconSize, alignItems: 'flex-start', justifyContent: 'center' }}>{icon}</View>
+        <View style={{ marginTop: 'auto' }}>
+          <Text style={[styles.statValue, { fontSize: u(18, sx), lineHeight: u(23, sx) }]} {...androidNoFontPadding}>
+            {value}
+          </Text>
+          <Text
+            style={[styles.statLabel, { fontSize: u(12, sx), lineHeight: u(16, sx), marginTop: valueToLabel }]}
+            {...androidNoFontPadding}
+          >
+            {label}
+          </Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const FigmaProductCard = memo(function FigmaProductCard({
+  sx,
+  product,
+  cardW,
+  cardH,
+  imageWellW,
+  imageWellH,
+  thumbSize,
+  cartPlusSize,
+  cartBadgeSize,
+  onPress,
+  onAddToInventory,
+  onAddToCart,
+  disabled,
+}: {
+  sx: number;
+  product: IProduct;
+  cardW: number;
+  cardH: number;
+  imageWellW: number;
+  imageWellH: number;
+  thumbSize: number;
+  cartPlusSize: number;
+  cartBadgeSize: number;
+  onPress: () => void;
+  onAddToInventory: () => void;
+  onAddToCart: () => void;
+  disabled: boolean;
+}) {
+  const imageUri = product.images && Array.isArray(product.images) && product.images.length > 0 ? product.images[0] : null;
+  const cat = (product.category || 'Uncategorized').replace(/_/g, ' ');
+  const name = (product.name || 'Unnamed Product').trim();
+  const words = name ? name.split(/\s+/).filter(Boolean) : ['Unnamed'];
+  const mid = Math.max(1, Math.ceil(words.length / 2));
+  const titleLine1 = words.slice(0, mid).join(' ');
+  const titleLine2 = words.slice(mid).join(' ');
+  const isNew = product.tags && product.tags.includes('new');
+
+  return (
+    <View style={[{ width: cardW, minHeight: cardH, borderRadius: u(10, sx), borderWidth: 1, borderColor: C.cardBorder, backgroundColor: '#fff', overflow: 'hidden' }, tileCardShadow()]}>
+      {isNew ? (
+        <View
+          style={{
+            position: 'absolute',
+            top: u(8, sx),
+            right: u(8, sx),
+            zIndex: 2,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 3,
+            backgroundColor: '#10B981',
+            paddingHorizontal: 7,
+            paddingVertical: 3,
+            borderRadius: 8,
+          }}
+        >
+          <Feather name="star" size={9} color="#FFFFFF" />
+          <Text style={{ color: '#fff', fontSize: 8, fontWeight: '900', letterSpacing: 0.5 }}>NEW</Text>
+        </View>
+      ) : null}
+      <View style={{ alignSelf: 'center', marginTop: u(10, sx), position: 'relative' }}>
+        <TouchableOpacity activeOpacity={0.92} onPress={onPress} accessibilityRole="button">
+          <View
+            style={[
+              imageUri ? styles.imageWellPhoto : styles.imageWellNoPhoto,
+              {
+                width: imageWellW,
+                height: imageWellH,
+                borderRadius: u(12, sx),
+              },
+            ]}
+          >
+            {imageUri ? (
+              <Image source={{ uri: imageUri }} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
+            ) : (
+              <>
+                <LinearGradient
+                  colors={['#ffffff', '#e3f8e6']}
+                  style={StyleSheet.absoluteFillObject}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                />
+                <View style={[StyleSheet.absoluteFillObject, { justifyContent: 'center', alignItems: 'center' }]} pointerEvents="none">
+                  <Feather name="box" size={thumbSize * 0.3} color={C.linkGreen} />
+                </View>
+              </>
+            )}
+          </View>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={onAddToCart}
+          disabled={disabled}
+          style={{ position: 'absolute', right: u(5, sx), top: u(4, sx), width: cartPlusSize, height: cartPlusSize, justifyContent: 'center', alignItems: 'center' }}
+          hitSlop={8}
+          accessibilityLabel="Add to cart"
+        >
+          <Image source={CART_PLUS_LAYER} style={{ width: cartPlusSize, height: cartPlusSize }} resizeMode="contain" accessibilityIgnoresInvertColors />
+        </TouchableOpacity>
+      </View>
+      <View style={{ marginTop: u(16, sx), paddingHorizontal: u(10, sx), paddingBottom: u(10, sx) }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Text
+            style={[styles.productCategory, { flex: 1, fontSize: u(12, sx), lineHeight: u(20, sx), paddingRight: u(8, sx) }]}
+            numberOfLines={1}
+          >
+            {cat}
+          </Text>
+          <TouchableOpacity onPress={onAddToInventory} disabled={disabled} hitSlop={8} accessibilityLabel="Add to inventory">
+            <Image source={CART_BADGE_IMG} style={{ width: cartBadgeSize, height: cartBadgeSize }} resizeMode="contain" accessibilityIgnoresInvertColors />
+          </TouchableOpacity>
+        </View>
+        <TouchableOpacity onPress={onPress} activeOpacity={0.85}>
+          <Text style={[styles.productTitle, { fontSize: u(14, sx), lineHeight: u(20, sx), marginTop: u(2, sx) }]} numberOfLines={2}>
+            {titleLine1}
+          </Text>
+          {titleLine2 ? (
+            <Text style={[styles.productTitle, { fontSize: u(14, sx), lineHeight: u(20, sx) }]} numberOfLines={2}>
+              {titleLine2}
+            </Text>
+          ) : null}
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+});
+
+export type MarginFigmaProps = {
+  onBack: () => void;
+  formatUsd: (n: number) => string;
+  isLoading: boolean;
+  isError: boolean;
+  onRetry: () => void;
+  potentialProfit: string;
+  avgMarginPct: string;
+  costTotal: string;
+  sellingTotal: string;
+  totalSku: string;
+  totalUnits: string;
+};
+
+export function MarginProfitFigmaScreen(p: MarginFigmaProps) {
+  const { width: screenW } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const sx = screenW / FIGMA_W;
+
+  const contentW = u(385, sx);
+  const contentInsetX = (screenW - contentW) / 2;
+  const headerBottom = insets.top + HEADER_BAND_PT;
+  const bodyGradH = screenW * (1040 / 428);
+  const backIconH = u(15, sx);
+  const glanceCardH = u(74.659, sx);
+  const iconBox = u(45, sx);
+  const countsTileW = u(185, sx);
+  const countsTileH = u(85, sx);
+  const countsGap = contentW - 2 * countsTileW;
+  const stockBannerH = u(70, sx);
+
+  return (
+    <View style={[mStyles.root, { backgroundColor: C.screenBg }]}>
+      <View style={[mStyles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
+        <View style={[mStyles.headerBlock, { height: headerBottom }]}>
+          <View style={[mStyles.headerStatusFill, { height: insets.top, width: screenW }]} />
+          <View style={[mStyles.headerImageWell, { width: screenW, height: HEADER_BAND_PT }]}>
+            <Image source={HEADER_BG} style={{ width: screenW, height: HEADER_BAND_PT }} resizeMode="stretch" accessibilityIgnoresInvertColors />
+          </View>
+          <View style={[mStyles.headerOverlay, { paddingTop: insets.top, paddingBottom: 0 }]} pointerEvents="box-none">
+            <View style={[mStyles.headerOverlayColumn, { paddingHorizontal: u(21.38, sx) }]}>
+              <Pressable
+                hitSlop={14}
+                accessibilityRole="button"
+                accessibilityLabel="Go back"
+                onPress={p.onBack}
+                style={[mStyles.backHit, { marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, sx) }]}
+              >
+                <Image source={BACK_CHEVRON} style={{ height: backIconH, aspectRatio: 23 / 18 }} resizeMode="contain" accessibilityIgnoresInvertColors />
+              </Pressable>
+              <View style={[mStyles.headerTitleRow, { marginTop: u(10, sx) }]}>
+                <Text style={[mStyles.heroTitle, { fontSize: u(24, sx), lineHeight: u(33, sx) }]} {...androidNoFontPadding}>
+                  Margin & Profit
+                </Text>
+              </View>
+              <Text
+                style={[
+                  mStyles.subtitleNeue,
+                  {
+                    marginTop: u(2, sx),
+                    marginBottom: u(14, sx),
+                    fontSize: u(16, sx),
+                    lineHeight: u(25, sx),
+                    letterSpacing: 0.32,
+                    maxWidth: u(320, sx),
+                    color: '#ffffff',
+                  },
+                ]}
+                {...androidNoFontPadding}
+              >
+                Based on your inventory and store prices
+              </Text>
+            </View>
+            <LinearGradient
+              colors={['rgba(255, 197, 8, 0)', 'rgba(255, 197, 8, 0.95)', C.accentYellow, 'rgba(255, 197, 8, 0.95)', 'rgba(255, 197, 8, 0)']}
+              locations={[0, 0.35, 0.5, 0.65, 1]}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={{
+                height: u(2.5, sx),
+                width: screenW,
+                borderRadius: 0,
+              }}
+              accessibilityLabel="Accent"
+            />
+          </View>
+        </View>
+      </View>
+
+      <ScrollView
+        style={mStyles.scroll}
+        contentContainerStyle={{ paddingBottom: u(28, sx) + u(24, sx) + bottomNavContentInset(sx, insets.bottom) }}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={[mStyles.decorAnchor, { height: bodyGradH }]} pointerEvents="none">
+          <Image source={BODY_GRAD} style={{ width: screenW, height: bodyGradH }} resizeMode="cover" accessibilityIgnoresInvertColors />
+        </View>
+
+        <View style={{ paddingHorizontal: contentInsetX, paddingTop: u(20, sx), zIndex: 1 }}>
+          {p.isLoading ? (
+            <View style={{ paddingVertical: u(40, sx), alignItems: 'center' }}>
+              <ActivityIndicator size="large" color={C.linkGreen} />
+              <Text style={{ color: C.bodyMuted, fontSize: u(15, sx), marginTop: u(14, sx) }}>Crunching your margin summary…</Text>
+            </View>
+          ) : p.isError ? (
+            <View style={{ paddingVertical: u(24, sx) }}>
+              <Text style={{ color: '#b91c1c', fontSize: u(15, sx), textAlign: 'center' }}>
+                Could not load margin data. Pull to refresh on the dashboard or try again.
+              </Text>
+              <Pressable onPress={p.onRetry} style={{ marginTop: u(16, sx), alignSelf: 'center', backgroundColor: C.headerGreen, paddingHorizontal: u(24, sx), paddingVertical: u(12, sx), borderRadius: u(12, sx) }}>
+                <Text style={{ color: '#fff', fontWeight: '700' }}>Retry</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <>
+              <Text style={[mStyles.sectionTitle, { fontSize: u(20, sx), lineHeight: u(33, sx), marginBottom: u(12, sx) }]} {...androidNoFontPadding}>
+                At a Glance
+              </Text>
+
+              <View style={[mStyles.glanceCard, { width: contentW, minHeight: glanceCardH, borderRadius: u(10, sx), borderColor: 'rgba(4, 193, 41, 0.2)', paddingHorizontal: u(15, sx), paddingVertical: u(14, sx) }, cardShadowStrong()]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <View style={[mStyles.iconWellGreen, { width: iconBox, height: iconBox, borderRadius: u(10, sx) }]}>
+                    <Ionicons name="cash-outline" size={u(26, sx)} color={C.linkGreen} />
+                  </View>
+                  <View style={{ flex: 1, marginLeft: u(12, sx) }}>
+                    <Text style={[mStyles.labelUpperGreen, { fontSize: u(14, sx), lineHeight: u(18, sx) }]}>Potential Profit</Text>
+                    <Text style={[mStyles.captionDark, { fontSize: u(12, sx), lineHeight: u(20, sx), marginTop: u(4, sx), color: C.primaryText }]}>
+                      Selling total minus cost total
+                    </Text>
+                  </View>
+                  <Text style={[mStyles.valueRight, { fontSize: u(16, sx), lineHeight: u(18, sx) }]}>{p.potentialProfit}</Text>
+                </View>
+              </View>
+
+              <View style={[mStyles.glanceCard, { width: contentW, minHeight: glanceCardH, marginTop: u(11, sx), borderRadius: u(10, sx), borderColor: 'rgba(154, 154, 154, 0.2)', paddingHorizontal: u(15, sx), paddingVertical: u(14, sx) }, cardShadowStrong()]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <View style={[mStyles.iconWellMuted, { width: iconBox, height: iconBox, borderRadius: u(10, sx), justifyContent: 'center', alignItems: 'center' }]}>
+                    <Text style={{ fontSize: u(22, sx), fontWeight: '700', color: C.primaryText }}>%</Text>
+                  </View>
+                  <View style={{ flex: 1, marginLeft: u(12, sx) }}>
+                    <Text style={[mStyles.labelUpperDark, { fontSize: u(14, sx), lineHeight: u(18, sx) }]}>Avg Margin</Text>
+                    <Text style={{ fontSize: u(12, sx), lineHeight: u(20, sx), marginTop: u(4, sx), color: '#9f9e9e' }}>Gross margin on selling value</Text>
+                  </View>
+                  <Text style={[mStyles.valueRight, { fontSize: u(16, sx), lineHeight: u(18, sx) }]}>{p.avgMarginPct}</Text>
+                </View>
+              </View>
+
+              <Text style={[mStyles.sectionTitle, { fontSize: u(20, sx), lineHeight: u(33, sx), marginTop: u(26, sx), marginBottom: u(12, sx) }]} {...androidNoFontPadding}>
+                Value Snapshot
+              </Text>
+
+              <View style={[mStyles.stockCard, { width: contentW, borderRadius: u(10, sx), borderColor: '#ebebeb', overflow: 'hidden' }, cardShadowStrong()]}>
+                <View style={[mStyles.stockBanner, { height: stockBannerH, paddingHorizontal: u(16, sx), paddingVertical: u(12, sx) }]}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <View style={[mStyles.iconWellGreenSoft, { width: iconBox, height: iconBox, borderRadius: u(10, sx) }]}>
+                      <Ionicons name="stats-chart-outline" size={u(24, sx)} color={C.linkGreen} />
+                    </View>
+                    <View style={{ flex: 1, marginLeft: u(12, sx) }}>
+                      <Text style={[mStyles.stockTitle, { fontSize: u(14, sx), lineHeight: u(18, sx) }]}>Stock Value</Text>
+                      <Text style={{ fontSize: u(12, sx), lineHeight: u(20, sx), marginTop: u(2, sx), color: '#9f9e9e' }}>Cost vs selling across your catalog</Text>
+                    </View>
+                  </View>
+                </View>
+                <View style={{ paddingHorizontal: u(16, sx), paddingTop: u(18, sx), paddingBottom: u(18, sx) }}>
+                  <SnapshotRow sx={sx} title="Total value (cost price)" subtitle="Quantity × unit cost" value={p.costTotal} />
+                  <View style={[mStyles.hRule, { marginVertical: u(18, sx) }]} />
+                  <SnapshotRow sx={sx} title="Total value (selling price)" subtitle="Quantity × selling price" value={p.sellingTotal} />
+                </View>
+              </View>
+
+              <Text style={[mStyles.sectionTitle, { fontSize: u(20, sx), lineHeight: u(33, sx), marginTop: u(26, sx), marginBottom: u(12, sx) }]} {...androidNoFontPadding}>
+                Counts
+              </Text>
+
+              <View style={{ flexDirection: 'row', width: contentW, justifyContent: 'space-between', gap: countsGap > 0 ? countsGap : 0 }}>
+                <CountsTile
+                  sx={sx}
+                  width={countsTileW}
+                  height={countsTileH}
+                  borderColor={C.statBorderInv}
+                  gradientColors={['#ffffff', '#e3f8e6']}
+                  icon={<Image source={STAT_INV} style={{ width: u(26, sx), height: u(26, sx) }} resizeMode="contain" accessibilityIgnoresInvertColors />}
+                  value={p.totalSku}
+                  label="Total SKU"
+                />
+                <CountsTile
+                  sx={sx}
+                  width={countsTileW}
+                  height={countsTileH}
+                  borderColor={C.statBorderStock}
+                  gradientColors={['#ffffff', '#fff5cd']}
+                  iconBorderColor={C.accentYellow}
+                  icon={<Image source={STAT_OUT} style={{ width: u(26, sx), height: u(26, sx) }} resizeMode="contain" accessibilityIgnoresInvertColors />}
+                  value={p.totalUnits}
+                  label="Total Units"
+                />
+              </View>
+
+              <View style={{ alignItems: 'center', width: '100%', marginTop: u(28, sx) }}>
+                <View style={{ width: u(148, sx), height: u(6, sx), borderRadius: u(100, sx), backgroundColor: '#ffffff', opacity: 0.95 }} />
+              </View>
+            </>
+          )}
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
+function SnapshotRow({ sx, title, subtitle, value }: { sx: number; title: string; subtitle: string; value: string }) {
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+      <View style={{ flex: 1, paddingRight: u(8, sx) }}>
+        <Text style={{ fontSize: u(14, sx), lineHeight: u(18, sx), color: C.primaryText, fontWeight: '600' }}>{title}</Text>
+        <Text style={{ fontSize: u(12, sx), lineHeight: u(20, sx), marginTop: u(4, sx), color: '#9f9e9e' }}>{subtitle}</Text>
+      </View>
+      <Text style={{ fontSize: u(16, sx), lineHeight: u(18, sx), color: C.headerGreen, fontWeight: '700' }}>{value}</Text>
+    </View>
+  );
+}
+
+function CountsTile({
+  sx,
+  width,
+  height,
+  borderColor,
+  gradientColors,
+  iconBorderColor = 'rgba(4, 193, 41, 0.15)',
+  icon,
+  value,
+  label,
+}: {
+  sx: number;
+  width: number;
+  height: number;
+  borderColor: string;
+  gradientColors: [string, string];
+  iconBorderColor?: string;
+  icon: React.ReactNode;
+  value: string;
+  label: string;
+}) {
+  const iconOuter = u(50, sx);
+  return (
+    <View style={[{ width, height, borderRadius: u(10, sx), borderWidth: 1, borderColor, overflow: 'hidden' }, countsShadow()]}>
+      <LinearGradient colors={gradientColors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFillObject} />
+      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: u(14, sx) }}>
+        <View
+          style={{
+            width: iconOuter,
+            height: iconOuter,
+            borderRadius: u(10, sx),
+            backgroundColor: 'rgba(255,255,255,0.9)',
+            borderWidth: 1,
+            borderColor: iconBorderColor,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          {icon}
+        </View>
+        <View style={{ marginLeft: u(10, sx), justifyContent: 'center', flex: 1 }}>
+          <Text style={{ fontSize: u(23, sx), lineHeight: u(23, sx), color: '#1a2624', fontWeight: '700' }}>{value}</Text>
+          <Text style={{ fontSize: u(14, sx), lineHeight: u(23, sx), marginTop: u(4, sx), color: '#1a2624' }}>{label}</Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  scroll: { flex: 1 },
+  scrollContent: { flexGrow: 1 },
+  headerGradient: { position: 'absolute', top: 0, left: 0 },
+  headerContent: { zIndex: 8, width: '100%', position: 'absolute', left: 0, right: 0, top: 0 },
+  greetingRow: { flexDirection: 'row', alignItems: 'center' },
+  avatarRingWrap: { backgroundColor: C.accentYellow, overflow: 'hidden', flexShrink: 0, justifyContent: 'center', alignItems: 'center' },
+  avatarPhotoClip: { overflow: 'hidden', backgroundColor: 'rgba(8, 59, 48, 0.65)', alignItems: 'center', justifyContent: 'center' },
+  greetingTextCol: { justifyContent: 'center' },
+  hiLine: { color: '#ffffff', fontWeight: '700', textTransform: 'capitalize' },
+  subHi: { color: 'rgba(255,255,255,0.7)', fontWeight: '400', textTransform: 'capitalize' },
+  bannerWrap: { shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.12, shadowRadius: 16, elevation: 8 },
+  pagerBar: { backgroundColor: '#ffffff' },
+  pagerDot: { backgroundColor: 'rgba(255,255,255,0.52)' },
+  statRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-start', flexWrap: 'nowrap' },
+  statValue: { color: C.primaryText, fontWeight: '700', textTransform: 'capitalize' },
+  statLabel: { color: C.bodyMuted, fontWeight: '400', textTransform: 'capitalize' },
+  newProductsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  newTitleRow: { flexDirection: 'row', alignItems: 'center' },
+  newProductsTitle: { color: '#000000', fontWeight: '700', textTransform: 'capitalize' },
+  newPill: { backgroundColor: C.accentYellow, borderRadius: 100, alignItems: 'center', justifyContent: 'center' },
+  newPillText: { color: C.bodyText, fontWeight: '500' },
+  viewAll: { color: C.linkGreen, fontWeight: '600', textTransform: 'capitalize' },
+  productRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center' },
+  imageWellPhoto: { backgroundColor: '#ffffff', borderWidth: 1, borderColor: C.imageWellBorder, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  imageWellNoPhoto: { overflow: 'hidden', borderWidth: 0 },
+  productCategory: { color: C.linkGreen, fontWeight: '600', textTransform: 'capitalize' },
+  productTitle: { color: C.primaryText, fontWeight: '600', textTransform: 'capitalize' },
+  bellBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    backgroundColor: '#EF4444',
+    borderRadius: 10,
+    minWidth: 18,
+    height: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+    borderWidth: 2,
+    borderColor: C.headerGreen,
+  },
+  bellBadgeText: { color: '#fff', fontSize: 9, fontWeight: '800' },
+});
+
+const mStyles = StyleSheet.create({
+  root: { flex: 1 },
+  stickyHeaderWrap: { zIndex: 10, elevation: 10, backgroundColor: C.screenBg },
+  scroll: { flex: 1 },
+  decorAnchor: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: -1 },
+  headerBlock: { width: '100%', zIndex: 1, overflow: 'hidden', backgroundColor: C.headerGreen },
+  headerImageWell: { overflow: 'hidden', backgroundColor: C.headerGreen },
+  headerStatusFill: { backgroundColor: '#083b30' },
+  headerOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 2, justifyContent: 'flex-end' },
+  /** Title block above the yellow accent; accent sits flush on the bottom of the green header. */
+  headerOverlayColumn: { width: '100%' },
+  headerTitleRow: { flexDirection: 'row', alignItems: 'baseline', width: '100%' },
+  backHit: { alignSelf: 'flex-start', paddingVertical: 2, paddingRight: 12 },
+  heroTitle: { color: '#ffffff', fontWeight: '800', textTransform: 'capitalize' },
+  subtitleNeue: { fontWeight: '400' },
+  sectionTitle: { color: '#070606', fontWeight: '700', textTransform: 'capitalize' },
+  glanceCard: { backgroundColor: '#ffffff', borderWidth: 1 },
+  iconWellGreen: { backgroundColor: 'rgba(4, 193, 41, 0.06)', borderWidth: 1, borderColor: 'rgba(4, 193, 41, 0.08)', alignItems: 'center', justifyContent: 'center' },
+  iconWellMuted: { backgroundColor: 'rgba(255, 255, 255, 0.06)', borderWidth: 1, borderColor: 'rgba(118, 118, 118, 0.08)', alignItems: 'center', justifyContent: 'center' },
+  iconWellGreenSoft: { backgroundColor: 'rgba(4, 193, 41, 0.06)', borderWidth: 1, borderColor: 'rgba(4, 193, 41, 0.08)', alignItems: 'center', justifyContent: 'center' },
+  labelUpperGreen: { color: C.linkGreen, fontWeight: '700', textTransform: 'uppercase' },
+  labelUpperDark: { color: C.primaryText, fontWeight: '700', textTransform: 'uppercase' },
+  captionDark: { textTransform: 'capitalize' },
+  valueRight: { color: C.headerGreen, fontWeight: '700', textTransform: 'capitalize' },
+  stockCard: { backgroundColor: '#ffffff', borderWidth: 1 },
+  stockBanner: { backgroundColor: 'rgba(4, 193, 41, 0.05)', justifyContent: 'center' },
+  stockTitle: { color: C.primaryText, fontWeight: '600', textTransform: 'capitalize' },
+  hRule: { height: StyleSheet.hairlineWidth * 2, backgroundColor: '#ebebeb', width: '100%' },
+});

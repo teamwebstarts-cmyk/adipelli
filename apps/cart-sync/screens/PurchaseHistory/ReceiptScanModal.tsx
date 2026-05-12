@@ -10,14 +10,56 @@ import {
   ScrollView,
   Platform,
   StatusBar,
+  Pressable,
+  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { ScanLine, Camera, Images, X, ChevronRight, Package, RefreshCw } from "lucide-react-native";
+import { Package, RefreshCw } from "lucide-react-native";
 import { purchaseService } from "../../services";
 import { getUserFriendlyErrorMessage } from "../../utils/errorHandler";
+import HeaderBottomAccentStrip from "../Inventory/HeaderBottomAccentStrip";
+import { bottomNavContentInset } from "../constants/bottomNav";
+import {
+  HEADER_BACK_MARGIN_LEFT_PT,
+  HEADER_BAND_SCALE,
+  FIGMA_RECEIPT_SCAN_HEADER_BAND_PT,
+  FIGMA_RECEIPT_SCAN_HEADER_BOTTOM_GAP_PT,
+} from "../constants/screenHeader";
+
+/** Figma 101:12668 — Receipt Scan (full-screen modal) */
+const FIGMA_W = 428;
+
+const C = {
+  headerGreen: "#083b30",
+  primaryText: "#070606",
+  muted: "#696969",
+  inStock: "#04c129",
+  screenBg: "#ffffff",
+};
+
+const ASSETS = {
+  bodyGradientBg: require("../../assets/images/dashboard/body-gradient-bg.png"),
+  headerBgShared: require("../../assets/images/dashboard/header-bg.png"),
+  iconLibrary: require("../../assets/images/purchase-history/receipt-scan-icon-library.png"),
+  iconCamera: require("../../assets/images/purchase-history/receipt-scan-icon-camera.png"),
+};
+
+function u(n: number, scale: number) {
+  return (n * scale * 1000) / 1000;
+}
+
+function cardShadow() {
+  return {
+    shadowColor: "#e9e9e9",
+    shadowOffset: { width: 15, height: 20 },
+    shadowOpacity: 0.62,
+    shadowRadius: 45,
+    elevation: 6,
+  };
+}
 
 type Step = "pick" | "preview" | "processing" | "done";
 
@@ -27,9 +69,8 @@ type PickedAsset = {
   mimeType: string;
 };
 
-const BRAND = "#166534";
-const BRAND_LIGHT = "#15803d";
-const PAGE_BG = "#F8FAFC";
+const BRAND = "#083b30";
+const BRAND_LIGHT = "#04c129";
 
 export type ReceiptScanModalProps = {
   visible: boolean;
@@ -40,6 +81,20 @@ export type ReceiptScanModalProps = {
 
 export function ReceiptScanModal({ visible, storeId, onClose, onCompleted }: ReceiptScanModalProps) {
   const insets = useSafeAreaInsets();
+  const { width: screenW } = useWindowDimensions();
+  const sx = screenW / FIGMA_W;
+  const contentW = u(385, sx);
+  const insetX = u(22.03, sx);
+  const headerImgH = u(FIGMA_RECEIPT_SCAN_HEADER_BAND_PT * HEADER_BAND_SCALE, sx);
+  const headerBlockH = insets.top + headerImgH;
+  const headerOverlayBottomPad = u(FIGMA_RECEIPT_SCAN_HEADER_BOTTOM_GAP_PT, sx);
+  const backIconH = u(15, sx);
+  const bodyGradH = screenW * (960 / 428);
+  const navInset = bottomNavContentInset(sx, insets.bottom);
+  const cardH = u(145.028, sx);
+  const iconWell = u(40.708, sx);
+  const iconGlyph = Math.round(u(22, sx));
+
   const [step, setStep] = useState<Step>("pick");
   const [asset, setAsset] = useState<PickedAsset | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +104,7 @@ export function ReceiptScanModal({ visible, storeId, onClose, onCompleted }: Rec
     inventoryAdded: number;
     inventoryUpdated: number;
     manualOnly: number;
-    receiptOutcome?: 'created' | 'replaced' | 'merged';
+    receiptOutcome?: "created" | "replaced" | "merged";
     purchaseId?: string;
     receiptFingerprint?: string;
   } | null>(null);
@@ -150,108 +205,173 @@ export function ReceiptScanModal({ visible, storeId, onClose, onCompleted }: Rec
     return null;
   }
 
-  const bottomPad = Math.max(insets.bottom + 20, 28);
+  const bottomPad = Math.max(navInset + u(24, sx), insets.bottom + u(24, sx));
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={handleClose}>
-      <View style={styles.safe}>
+      <View style={styles.root}>
         <StatusBar barStyle="light-content" />
-        <View style={styles.heroWrap}>
-          <LinearGradient
-            colors={[BRAND_LIGHT, BRAND, "#14532D"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={[styles.hero, { paddingTop: insets.top + 12 }]}
-          >
-            <View style={styles.heroGlow} pointerEvents="none" />
-            <View style={styles.heroRow}>
-              <View style={styles.heroTitleBlock}>
-                <View style={styles.heroIconWrap}>
-                  <ScanLine color="#fff" size={24} strokeWidth={2.2} />
-                </View>
-                <View style={styles.heroTextCol}>
-                  <Text style={styles.heroTitle}>Receipt scan</Text>
-                  <Text style={styles.heroSubtitle}>Read line items · update stock · save to history</Text>
-                </View>
-              </View>
-              <TouchableOpacity
-                onPress={handleClose}
-                style={styles.closeBtn}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                accessibilityRole="button"
-                accessibilityLabel="Close"
-              >
-                <X color="#fff" size={22} strokeWidth={2.2} />
-              </TouchableOpacity>
+        <View style={[styles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
+          <View style={[styles.headerBlock, { height: headerBlockH }]}>
+            <View style={[styles.headerStatusFill, { height: insets.top, width: screenW }]} />
+            <View style={[styles.headerImageWell, { width: screenW, height: headerImgH }]}>
+              <Image
+                source={ASSETS.headerBgShared}
+                style={{ width: screenW, height: headerImgH }}
+                resizeMode="stretch"
+                accessibilityIgnoresInvertColors
+              />
             </View>
-          </LinearGradient>
+            <View
+              style={[
+                styles.headerOverlay,
+                {
+                  paddingTop: insets.top,
+                  paddingBottom: headerOverlayBottomPad,
+                },
+              ]}
+              pointerEvents="box-none"
+            >
+              <View style={[styles.headerInner, { paddingHorizontal: insetX }]}>
+                <View style={[styles.headerTopRow, { marginTop: u(8, sx), marginBottom: u(6, sx) }]}>
+                  <View style={{ flex: 1 }} />
+                  <Pressable
+                    hitSlop={14}
+                    accessibilityRole="button"
+                    accessibilityLabel="Close"
+                    onPress={handleClose}
+                    style={[styles.closeHit, { marginRight: u(HEADER_BACK_MARGIN_LEFT_PT, sx) }]}
+                  >
+                    <Ionicons name="close" size={Math.round(backIconH * 1.4)} color="#ffffff" />
+                  </Pressable>
+                </View>
+                <Text
+                  style={[styles.heroTitle, { fontSize: u(24, sx), lineHeight: u(33, sx), marginTop: u(6, sx) }]}
+                  {...(Platform.OS === "android" ? { includeFontPadding: false } : {})}
+                >
+                  Receipt Scan
+                </Text>
+                <Text
+                  style={[
+                    styles.subtitle,
+                    {
+                      fontSize: u(16, sx),
+                      lineHeight: u(25, sx),
+                      marginTop: u(4, sx),
+                      letterSpacing: 0.32,
+                    },
+                  ]}
+                >
+                  Align receipt inside the frame
+                </Text>
+              </View>
+            </View>
+          </View>
+          <HeaderBottomAccentStrip width={screenW} sx={sx} />
         </View>
 
         <ScrollView
-          style={styles.body}
-          contentContainerStyle={[styles.bodyContent, { paddingBottom: bottomPad }]}
-          keyboardShouldPersistTaps="handled"
+          style={styles.scroll}
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomPad }]}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
+          <View style={[styles.decorAnchor, { height: bodyGradH }]} pointerEvents="none">
+            <Image
+              source={ASSETS.bodyGradientBg}
+              style={{ width: screenW, height: bodyGradH }}
+              resizeMode="cover"
+              accessibilityIgnoresInvertColors
+            />
+          </View>
+
           {error ? (
-            <View style={styles.errorBanner}>
-              <View style={styles.errorIconWrap}>
-                <Ionicons name="alert-circle" size={22} color="#B45309" />
-              </View>
+            <View style={[styles.errorBanner, { marginHorizontal: insetX, marginTop: u(16, sx) }]}>
+              <Ionicons name="alert-circle" size={22} color="#B45309" />
               <Text style={styles.errorText}>{error}</Text>
             </View>
           ) : null}
 
           {step === "pick" && (
-            <>
-              <View style={styles.introCard}>
-                <Text style={styles.introEyebrow}>How it works</Text>
-                <Text style={styles.introTitle}>Clear photo, best results</Text>
-                <Text style={styles.lead}>
-                  We read your receipt, match products to your catalog when possible, and record the purchase. Blurry or dark
-                  photos may fail.
+            <View style={{ paddingHorizontal: insetX, marginTop: u(20, sx), width: screenW }}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Choose from library"
+                style={[
+                  styles.optionCard,
+                  {
+                    width: contentW,
+                    minHeight: cardH,
+                    borderRadius: u(10, sx),
+                    paddingVertical: u(18, sx),
+                    paddingHorizontal: u(16, sx),
+                  },
+                  cardShadow(),
+                ]}
+                onPress={pickFromLibrary}
+              >
+                <View style={[styles.iconWell, { width: iconWell, height: iconWell, borderRadius: u(8, sx) }]}>
+                  <Image source={ASSETS.iconLibrary} style={{ width: iconGlyph, height: iconGlyph }} resizeMode="contain" />
+                </View>
+                <Text style={[styles.cardTitle, { fontSize: u(18, sx), lineHeight: u(20, sx), marginTop: u(14, sx) }]}>
+                  Choose from Library
+                </Text>
+                <Text style={[styles.cardSub, { fontSize: u(14, sx), lineHeight: u(16, sx), marginTop: u(8, sx) }]}>
+                  Pick an existing photo of your receipt
+                </Text>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Take a photo"
+                style={[
+                  styles.optionCard,
+                  {
+                    width: contentW,
+                    minHeight: cardH,
+                    borderRadius: u(10, sx),
+                    marginTop: u(18, sx),
+                    paddingVertical: u(18, sx),
+                    paddingHorizontal: u(16, sx),
+                  },
+                  cardShadow(),
+                ]}
+                onPress={pickFromCamera}
+              >
+                <View style={[styles.iconWell, { width: iconWell, height: iconWell, borderRadius: u(8, sx) }]}>
+                  <Image source={ASSETS.iconCamera} style={{ width: iconGlyph, height: iconGlyph }} resizeMode="contain" />
+                </View>
+                <Text style={[styles.cardTitle, { fontSize: u(18, sx), lineHeight: u(20, sx), marginTop: u(14, sx) }]}>
+                  Take a Photo
+                </Text>
+                <Text style={[styles.cardSub, { fontSize: u(14, sx), lineHeight: u(16, sx), marginTop: u(8, sx) }]}>
+                  Use the camera for a new receipt
+                </Text>
+              </Pressable>
+
+              <View style={[styles.howBlock, { marginTop: u(32, sx), width: contentW }]}>
+                <Text style={[styles.howKicker, { fontSize: u(14, sx), lineHeight: u(18, sx) }]}>HOW IT WORKS</Text>
+                <Text style={[styles.howTitle, { fontSize: u(18, sx), lineHeight: u(20, sx), marginTop: u(10, sx) }]}>
+                  Clear photo, best results
+                </Text>
+                <Text style={[styles.howBody, { fontSize: u(12, sx), lineHeight: u(16, sx), marginTop: u(12, sx) }]}>
+                  We read your receipt, match products to your catalog when possible, and record the purchase. Blurry or
+                  dark photos may fail.
                 </Text>
               </View>
-
-              <Text style={styles.actionsHeading}>Add image</Text>
-
-              <TouchableOpacity style={styles.optionCard} onPress={pickFromLibrary} activeOpacity={0.88}>
-                <View style={[styles.optionIconCircle, styles.optionIconLib]}>
-                  <Images color={BRAND} size={22} strokeWidth={2.2} />
-                </View>
-                <View style={styles.optionTextCol}>
-                  <Text style={styles.optionTitle}>Choose from library</Text>
-                  <Text style={styles.optionSub}>Pick an existing photo of your receipt</Text>
-                </View>
-                <ChevronRight color="#94A3B8" size={22} strokeWidth={2.2} />
-              </TouchableOpacity>
-
-              <TouchableOpacity style={styles.optionCard} onPress={pickFromCamera} activeOpacity={0.88}>
-                <View style={[styles.optionIconCircle, styles.optionIconCam]}>
-                  <Camera color={BRAND} size={22} strokeWidth={2.2} />
-                </View>
-                <View style={styles.optionTextCol}>
-                  <Text style={styles.optionTitle}>Take a photo</Text>
-                  <Text style={styles.optionSub}>Use the camera for a new receipt</Text>
-                </View>
-                <ChevronRight color="#94A3B8" size={22} strokeWidth={2.2} />
-              </TouchableOpacity>
-            </>
+            </View>
           )}
 
           {step === "preview" && asset && (
-            <>
-              <View style={styles.previewHeader}>
-                <Text style={styles.previewEyebrow}>Review</Text>
-                <Text style={styles.previewTitle}>Confirm receipt</Text>
-                <Text style={styles.previewHint}>Check that text is readable before extracting.</Text>
-              </View>
-              <View style={styles.previewFrame}>
+            <View style={{ paddingHorizontal: insetX, marginTop: u(20, sx), width: screenW }}>
+              <Text style={[styles.previewTitle, { fontSize: u(18, sx), marginBottom: u(8, sx) }]}>Confirm receipt</Text>
+              <Text style={[styles.cardSub, { marginBottom: u(12, sx) }]}>Check that text is readable before extracting.</Text>
+              <View style={[styles.previewFrame, { borderRadius: u(10, sx) }]}>
                 <Image source={{ uri: asset.uri }} style={styles.preview} resizeMode="contain" />
               </View>
-              <View style={styles.previewActions}>
+              <View style={[styles.previewActions, { gap: u(12, sx), marginTop: u(16, sx) }]}>
                 <TouchableOpacity
-                  style={styles.ghostBtn}
+                  style={[styles.ghostBtn, { borderRadius: u(10, sx), paddingVertical: u(14, sx) }]}
                   onPress={() => {
                     setAsset(null);
                     setStep("pick");
@@ -260,73 +380,71 @@ export function ReceiptScanModal({ visible, storeId, onClose, onCompleted }: Rec
                 >
                   <Text style={styles.ghostLabel}>Retake</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.primaryBtnFlat} onPress={processReceipt} activeOpacity={0.9}>
+                <TouchableOpacity
+                  style={[styles.primaryBtnFlat, { borderRadius: u(10, sx), paddingVertical: u(14, sx), flex: 1.35 }]}
+                  onPress={processReceipt}
+                  activeOpacity={0.9}
+                >
                   <Text style={styles.primaryLabelFlat}>Extract items</Text>
                   <Ionicons name="document-text-outline" size={18} color="#fff" />
                 </TouchableOpacity>
               </View>
-            </>
+            </View>
           )}
 
           {step === "processing" && (
-            <View style={styles.processingCard}>
-              <View style={styles.processingRing}>
-                <ActivityIndicator size="large" color={BRAND} />
-              </View>
-              <Text style={styles.processingText}>Reading receipt…</Text>
+            <View style={[styles.processingCard, { marginHorizontal: insetX, marginTop: u(24, sx), borderRadius: u(10, sx) }]}>
+              <ActivityIndicator size="large" color={BRAND} />
+              <Text style={[styles.processingText, { marginTop: u(16, sx) }]}>Reading receipt…</Text>
               <Text style={styles.processingHint}>This can take up to a minute. Keep the app open.</Text>
             </View>
           )}
 
           {step === "done" && resultSummary && (
-            <>
-              <View style={styles.successCard}>
+            <View style={{ paddingHorizontal: insetX, marginTop: u(20, sx), width: screenW }}>
+              <View style={[styles.successCard, { borderRadius: u(12, sx), padding: u(20, sx) }]}>
                 <View style={styles.successAccent} />
-                <View style={styles.successIconWrap}>
-                  <Ionicons name="checkmark-circle" size={40} color="#16a34a" />
+                <View style={{ alignItems: "center", marginBottom: u(8, sx) }}>
+                  <Ionicons name="checkmark-circle" size={40} color={BRAND_LIGHT} />
                 </View>
                 <Text style={styles.successTitle}>
-                  {resultSummary.receiptOutcome === 'merged'
-                    ? 'Purchase updated (same supplier)'
-                    : resultSummary.receiptOutcome === 'replaced'
-                      ? 'Purchase refreshed'
-                      : 'Purchase saved'}
+                  {resultSummary.receiptOutcome === "merged"
+                    ? "Purchase updated (same supplier)"
+                    : resultSummary.receiptOutcome === "replaced"
+                      ? "Purchase refreshed"
+                      : "Purchase saved"}
                 </Text>
                 <Text style={styles.successBody}>
-                  {resultSummary.receiptOutcome === 'merged' ?
-                    `Items were merged into your existing slip for this supplier (same warehouse name match). Matching products had quantities combined; new lines were added. `
-                  : resultSummary.receiptOutcome === 'replaced' ?
-                    `This scan matched an already-imported receipt (same line items & totals fingerprint). Lines and totals were replaced with what we read here. `
-                  : null}
-                  {resultSummary.linesParsed} line{resultSummary.linesParsed === 1 ? '' : 's'} from this scan.{' '}
+                  {resultSummary.receiptOutcome === "merged"
+                    ? `Items were merged into your existing slip for this supplier (same warehouse name match). Matching products had quantities combined; new lines were added. `
+                    : resultSummary.receiptOutcome === "replaced"
+                      ? `This scan matched an already-imported receipt (same line items & totals fingerprint). Lines and totals were replaced with what we read here. `
+                      : null}
+                  {resultSummary.linesParsed} line{resultSummary.linesParsed === 1 ? "" : "s"} from this scan.{" "}
                   {resultSummary.matchedCatalog} matched your catalog
                   {resultSummary.manualOnly > 0
                     ? `; ${resultSummary.manualOnly} saved as name/price only (not in catalog).`
-                    : '.'}
+                    : "."}
                 </Text>
                 <View style={styles.statGrid}>
-                  <View style={styles.statCell}>
-                    <View style={styles.statIconRow}>
-                      <Package size={16} color={BRAND} strokeWidth={2.2} />
-                    </View>
+                  <View style={[styles.statCell, { borderRadius: u(10, sx) }]}>
+                    <Package size={16} color={BRAND} strokeWidth={2.2} />
                     <Text style={styles.statVal}>{resultSummary.inventoryAdded}</Text>
                     <Text style={styles.statLbl}>New in inventory</Text>
                   </View>
-                  <View style={styles.statCell}>
-                    <View style={styles.statIconRow}>
-                      <RefreshCw size={16} color={BRAND} strokeWidth={2.2} />
-                    </View>
+                  <View style={[styles.statCell, { borderRadius: u(10, sx) }]}>
+                    <RefreshCw size={16} color={BRAND} strokeWidth={2.2} />
                     <Text style={styles.statVal}>{resultSummary.inventoryUpdated}</Text>
                     <Text style={styles.statLbl}>Stock increased</Text>
                   </View>
                 </View>
               </View>
-              <TouchableOpacity style={styles.primaryBtn} onPress={finishDone} activeOpacity={0.9}>
-                <LinearGradient colors={[BRAND_LIGHT, BRAND]} style={styles.primaryGradient}>
+              <TouchableOpacity style={{ marginTop: u(12, sx), borderRadius: u(12, sx), overflow: "hidden" }} onPress={finishDone} activeOpacity={0.9}>
+                <LinearGradient colors={[BRAND_LIGHT, BRAND]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.primaryGradient}>
                   <Text style={styles.primaryLabel}>Done</Text>
                 </LinearGradient>
               </TouchableOpacity>
-            </>
+            </View>
           )}
         </ScrollView>
       </View>
@@ -335,253 +453,108 @@ export function ReceiptScanModal({ visible, storeId, onClose, onCompleted }: Rec
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: PAGE_BG },
-  heroWrap: {
-    overflow: "hidden",
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
-    ...Platform.select({
-      ios: {
-        shadowColor: BRAND,
-        shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.2,
-        shadowRadius: 16,
-      },
-      android: { elevation: 8 },
-    }),
+  root: { flex: 1, backgroundColor: C.screenBg },
+  stickyHeaderWrap: { zIndex: 10, elevation: 10, backgroundColor: C.screenBg },
+  scroll: { flex: 1 },
+  scrollContent: { flexGrow: 1 },
+  decorAnchor: { position: "absolute", left: 0, right: 0, bottom: 0, zIndex: -1 },
+  headerBlock: { width: "100%", zIndex: 1, overflow: "hidden", backgroundColor: C.headerGreen },
+  headerImageWell: { overflow: "hidden", backgroundColor: C.headerGreen },
+  headerStatusFill: { backgroundColor: "#083b30" },
+  headerOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 2,
+    flexDirection: "column",
+    justifyContent: "flex-end",
   },
-  hero: {
-    paddingHorizontal: 20,
-    paddingTop: 0,
-    paddingBottom: 20,
-  },
-  heroGlow: {
-    position: "absolute",
-    top: -60,
-    right: -40,
-    width: 180,
-    height: 180,
-    borderRadius: 90,
-    backgroundColor: "rgba(255,255,255,0.08)",
-  },
-  heroRow: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between" },
-  heroTitleBlock: { flexDirection: "row", alignItems: "flex-start", gap: 14, flex: 1, paddingRight: 8 },
-  heroTextCol: { flex: 1, minWidth: 0 },
-  heroIconWrap: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    backgroundColor: "rgba(255,255,255,0.22)",
-    justifyContent: "center",
-    alignItems: "center",
+  headerInner: { width: "100%" },
+  headerTopRow: { flexDirection: "row", alignItems: "center", width: "100%", justifyContent: "flex-end" },
+  closeHit: { paddingVertical: 4, paddingLeft: 8 },
+  heroTitle: { fontFamily: "Parkinsans_700Bold", color: "#ffffff", textTransform: "capitalize" },
+  subtitle: { fontFamily: "Parkinsans_400Regular", color: "#ffffff" },
+  optionCard: {
+    backgroundColor: "#ffffff",
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.35)",
-  },
-  heroTitle: { fontSize: 22, fontWeight: "800", color: "#fff", letterSpacing: -0.5 },
-  heroSubtitle: { fontSize: 13, color: "rgba(255,255,255,0.92)", marginTop: 6, lineHeight: 18 },
-  closeBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: "rgba(255,255,255,0.22)",
-    justifyContent: "center",
+    borderColor: C.inStock,
+    borderStyle: "dashed",
     alignItems: "center",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.35)",
   },
-  body: { flex: 1 },
-  bodyContent: { padding: 20 },
+  iconWell: {
+    borderWidth: 1,
+    borderColor: "rgba(4,193,41,0.08)",
+    backgroundColor: "rgba(4,193,41,0.06)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cardTitle: {
+    fontFamily: "Parkinsans_600SemiBold",
+    color: C.primaryText,
+    textAlign: "center",
+    textTransform: "capitalize",
+  },
+  cardSub: {
+    fontFamily: "Parkinsans_400Regular",
+    color: C.muted,
+    textAlign: "center",
+    maxWidth: 280,
+  },
+  howBlock: { alignSelf: "center" },
+  howKicker: { fontFamily: "Parkinsans_500Medium", color: C.headerGreen },
+  howTitle: { fontFamily: "Parkinsans_600SemiBold", color: C.primaryText, textTransform: "capitalize" },
+  howBody: { fontFamily: "Parkinsans_400Regular", color: C.muted },
   errorBanner: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 12,
     backgroundColor: "#FFFBEB",
-    borderRadius: 16,
+    borderRadius: 12,
     padding: 14,
-    marginBottom: 18,
     borderWidth: 1,
     borderColor: "rgba(245, 158, 11, 0.35)",
   },
-  errorIconWrap: { marginTop: 1 },
   errorText: { flex: 1, color: "#92400E", fontSize: 14, lineHeight: 21, fontWeight: "500" },
-  introCard: {
-    backgroundColor: "#fff",
-    borderRadius: 18,
-    padding: 18,
-    marginBottom: 22,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "#E2E8F0",
-    ...Platform.select({
-      ios: {
-        shadowColor: "#0F172A",
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.06,
-        shadowRadius: 12,
-      },
-      android: { elevation: 2 },
-    }),
-  },
-  introEyebrow: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: BRAND,
-    letterSpacing: 0.6,
-    marginBottom: 6,
-  },
-  introTitle: { fontSize: 17, fontWeight: "800", color: "#0F172A", marginBottom: 10, letterSpacing: -0.3 },
-  lead: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: "#475569",
-  },
-  actionsHeading: {
-    fontSize: 12,
-    fontWeight: "800",
-    color: "#64748B",
-    letterSpacing: 0.5,
-    marginBottom: 10,
-    textTransform: "uppercase",
-  },
-  optionCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#fff",
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    gap: 14,
-    minHeight: 72,
-    ...Platform.select({
-      ios: {
-        shadowColor: "#0F172A",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.04,
-        shadowRadius: 8,
-      },
-      android: { elevation: 1 },
-    }),
-  },
-  optionIconCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  optionIconLib: { backgroundColor: "#ECFDF5" },
-  optionIconCam: { backgroundColor: "#EFF6FF" },
-  optionTextCol: { flex: 1, minWidth: 0 },
-  optionTitle: { fontSize: 16, fontWeight: "700", color: "#0F172A", marginBottom: 6 },
-  optionSub: { fontSize: 13, color: "#64748B", lineHeight: 18 },
-  previewHeader: { marginBottom: 14 },
-  previewEyebrow: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: BRAND,
-    letterSpacing: 0.6,
-    marginBottom: 4,
-  },
-  previewTitle: { fontSize: 18, fontWeight: "800", color: "#0F172A", marginBottom: 6 },
-  previewHint: { fontSize: 14, color: "#64748B", lineHeight: 20 },
+  previewTitle: { fontFamily: "Parkinsans_600SemiBold", color: C.primaryText },
   previewFrame: {
-    borderRadius: 18,
     overflow: "hidden",
     backgroundColor: "#E2E8F0",
     borderWidth: 1,
     borderColor: "#CBD5E1",
-    marginBottom: 18,
-    ...Platform.select({
-      ios: {
-        shadowColor: "#0F172A",
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.08,
-        shadowRadius: 16,
-      },
-      android: { elevation: 4 },
-    }),
   },
-  preview: {
-    width: "100%",
-    height: 300,
-    backgroundColor: "#F1F5F9",
-  },
-  previewActions: { flexDirection: "row", alignItems: "center", gap: 12 },
+  preview: { width: "100%", height: 300, backgroundColor: "#F1F5F9" },
+  previewActions: { flexDirection: "row", alignItems: "center" },
   ghostBtn: {
     flex: 1,
-    paddingVertical: 15,
-    borderRadius: 14,
     backgroundColor: "#fff",
     borderWidth: 1.5,
     borderColor: "#E2E8F0",
     alignItems: "center",
-    minHeight: 52,
     justifyContent: "center",
   },
   ghostLabel: { fontSize: 15, fontWeight: "700", color: "#334155" },
   primaryBtnFlat: {
-    flex: 1.35,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    paddingVertical: 15,
-    borderRadius: 14,
     backgroundColor: BRAND,
-    minHeight: 52,
   },
   primaryLabelFlat: { color: "#fff", fontSize: 15, fontWeight: "800" },
   processingCard: {
     alignItems: "center",
     backgroundColor: "#fff",
-    borderRadius: 20,
-    paddingVertical: 40,
-    paddingHorizontal: 24,
+    paddingVertical: 36,
+    paddingHorizontal: 20,
     borderWidth: 1,
     borderColor: "#E2E8F0",
-    marginTop: 8,
-  },
-  processingRing: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
-    backgroundColor: "#ECFDF5",
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 20,
   },
   processingText: { fontSize: 17, fontWeight: "800", color: "#0F172A", textAlign: "center" },
   processingHint: { fontSize: 14, color: "#64748B", textAlign: "center", marginTop: 10, lineHeight: 20 },
-  primaryBtn: { borderRadius: 16, overflow: "hidden", marginTop: 4 },
-  primaryGradient: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-    paddingVertical: 16,
-    paddingHorizontal: 24,
-    minHeight: 54,
-  },
-  primaryLabel: { color: "#fff", fontSize: 16, fontWeight: "800" },
   successCard: {
     backgroundColor: "#fff",
-    borderRadius: 20,
-    padding: 22,
-    marginBottom: 18,
     borderWidth: 1,
     borderColor: "#E2E8F0",
     overflow: "hidden",
     position: "relative",
-    ...Platform.select({
-      ios: {
-        shadowColor: "#0F172A",
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.07,
-        shadowRadius: 14,
-      },
-      android: { elevation: 3 },
-    }),
   },
   successAccent: {
     position: "absolute",
@@ -591,20 +564,26 @@ const styles = StyleSheet.create({
     height: 4,
     backgroundColor: BRAND,
   },
-  successIconWrap: { alignItems: "center", marginBottom: 8, marginTop: 4 },
   successTitle: { fontSize: 21, fontWeight: "800", color: "#0F172A", textAlign: "center", marginBottom: 10 },
   successBody: { fontSize: 15, lineHeight: 22, color: "#64748B", textAlign: "center", marginBottom: 22 },
   statGrid: { flexDirection: "row", gap: 12 },
   statCell: {
     flex: 1,
     backgroundColor: "#F0FDF4",
-    borderRadius: 14,
     padding: 16,
     alignItems: "center",
     borderWidth: 1,
     borderColor: "#DCFCE7",
   },
-  statIconRow: { marginBottom: 6 },
-  statVal: { fontSize: 24, fontWeight: "800", color: BRAND },
+  statVal: { fontSize: 24, fontWeight: "800", color: BRAND, marginTop: 6 },
   statLbl: { fontSize: 12, color: "#64748B", marginTop: 4, textAlign: "center", fontWeight: "600" },
+  primaryGradient: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 16,
+    paddingHorizontal: 24,
+    minHeight: 54,
+  },
+  primaryLabel: { color: "#fff", fontSize: 16, fontWeight: "800" },
 });

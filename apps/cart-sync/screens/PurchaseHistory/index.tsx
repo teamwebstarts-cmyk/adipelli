@@ -9,28 +9,39 @@ import {
   StatusBar,
   SafeAreaView,
   Modal,
-  ActivityIndicator,
   RefreshControl,
   Alert,
   Dimensions,
   Image,
   Platform,
+  Pressable,
+  useWindowDimensions,
 } from 'react-native';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Print from 'expo-print';
 import { purchaseService } from '../../services';
 import { IPurchase, PaymentType, PurchaseStatus } from '@adipeli/shared-types/src/purchase';
 import { useAuth } from '../../hooks/useAuth';
-import { Package, AlertCircle, Store, ArrowRight, Clock, BarChart3, FileDown, ScanLine } from 'lucide-react-native';
+import { Package, AlertCircle, Store, ArrowRight, Clock } from 'lucide-react-native';
 import { useFeedback } from '../../components/FeedbackSystem';
-import { Skeleton, SkeletonCard } from '../../components/SkeletonLoader';
+import { Skeleton } from '../../components/SkeletonLoader';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 import { PurchaseHistoryChart } from './PurchaseHistoryChart';
 import { ReceiptScanModal } from './ReceiptScanModal';
-import { ModalDimmedBackdrop } from '../../components/ModalDimmedBackdrop';
+import { PurchaseHistoryActivityModal } from './PurchaseHistoryActivityModal';
+import { PurchaseHistoryDetailModal } from './PurchaseHistoryDetailModal';
+import HeaderBottomAccentStrip from '../Inventory/HeaderBottomAccentStrip';
+import { bottomNavContentInset } from '../constants/bottomNav';
+import {
+  HEADER_BAND_SCALE,
+  FIGMA_CHECKOUT_SUMMARY_HEADER_BAND_PT,
+  FIGMA_CHECKOUT_SUMMARY_HEADER_BOTTOM_GAP_PT,
+  FIGMA_CHECKOUT_SUMMARY_STAT_CARD_H_PT,
+} from '../constants/screenHeader';
 import {
   storeNotFoundTitleStyle,
   storeNotFoundSubtitleStyle,
@@ -92,8 +103,176 @@ const SearchInput = React.memo(({
   );
 });
 
+/** Figma 101:11464 — Purchase History */
+const FIGMA_W = 428;
+
+const PH = {
+  headerGreen: '#083b30',
+  primaryText: '#070606',
+  bodyText: '#2a2929',
+  muted: '#7d7b7b',
+  muted2: '#9f9e9e',
+  inStock: '#04c129',
+  cardBorder: '#ebebeb',
+  inputBorder: '#dddddd',
+  screenBg: '#ffffff',
+  forgottenAccent: '#ffc508',
+  redWell: '#ffeded',
+  redWellBorder: '#ff6c6c',
+};
+
+const PH_ASSETS = {
+  bodyGradientBg: require('../../assets/images/dashboard/body-gradient-bg.png'),
+  headerBgShared: require('../../assets/images/dashboard/header-bg.png'),
+  backChevron: require('../../assets/images/dashboard/back-chevron-figma.png'),
+  headerBarcodeScanner: require('../../assets/images/purchase-history/header-barcode-scanner.png'),
+  headerTrend: require('../../assets/images/purchase-history/header-trend-white.png'),
+  statTotalPurchase: require('../../assets/images/purchase-history/stat-total-purchase.png'),
+  statThisMonth: require('../../assets/images/purchase-history/stat-this-month.png'),
+  statPending: require('../../assets/images/purchase-history/stat-pending.png'),
+  dotSep: require('../../assets/images/inventory/dot-in-stock.png'),
+};
+
+function phU(n: number, scale: number) {
+  return (n * scale * 1000) / 1000;
+}
+
+function phCardShadow() {
+  return {
+    shadowColor: '#e9e9e9',
+    shadowOffset: { width: 15, height: 20 },
+    shadowOpacity: 0.62,
+    shadowRadius: 45,
+    elevation: 6,
+  };
+}
+
+function phStatMiniShadow() {
+  return {
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.01,
+    shadowRadius: 10,
+    elevation: 2,
+  };
+}
+
+const phStyles = StyleSheet.create({
+  miniStatCard: { borderWidth: 1 },
+  miniStatIconRow: { width: '100%', flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center' },
+  miniStatIconWell: { alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
+  miniStatValue: { fontFamily: 'Parkinsans_600SemiBold', color: PH.primaryText },
+  miniStatLabel: { fontFamily: 'Parkinsans_400Regular', color: PH.muted },
+});
+
+type MiniKind = 'total' | 'month' | 'pending';
+
+function PurchaseMiniStat({
+  kind,
+  value,
+  label,
+  sx,
+  minHeight,
+}: {
+  kind: MiniKind;
+  value: string;
+  label: string;
+  sx: number;
+  minHeight: number;
+}) {
+  const border =
+    kind === 'pending' ? 'rgba(255,197,8,0.35)' : 'rgba(4,193,41,0.28)';
+  const grad =
+    kind === 'pending'
+      ? (['#ffffff', '#fff5cd'] as const)
+      : (['#ffffff', '#e3f8e6'] as const);
+  const iconBorder = kind === 'pending' ? PH.forgottenAccent : PH.inStock;
+  const iconWell = phU(35.697, sx);
+  const iconSize = Math.round(phU(19, sx));
+  const iconInner = (() => {
+    switch (kind) {
+      case 'total':
+        return (
+          <Image
+            source={PH_ASSETS.statTotalPurchase}
+            style={{ width: iconSize, height: iconSize }}
+            resizeMode="contain"
+            accessibilityIgnoresInvertColors
+          />
+        );
+      case 'month':
+        return (
+          <Image
+            source={PH_ASSETS.statThisMonth}
+            style={{ width: iconSize, height: iconSize * (11.2649 / 19.3182) }}
+            resizeMode="contain"
+            accessibilityIgnoresInvertColors
+          />
+        );
+      default:
+        return (
+          <Image
+            source={PH_ASSETS.statPending}
+            style={{ width: iconSize, height: iconSize }}
+            resizeMode="contain"
+            accessibilityIgnoresInvertColors
+          />
+        );
+    }
+  })();
+
+  return (
+    <View
+      style={[
+        phStyles.miniStatCard,
+        {
+          flex: 1,
+          minWidth: 0,
+          minHeight,
+          borderRadius: phU(10, sx),
+          borderColor: border,
+          paddingHorizontal: phU(10, sx),
+          paddingTop: phU(13, sx),
+          paddingBottom: phU(12, sx),
+          overflow: 'hidden',
+        },
+        phStatMiniShadow(),
+      ]}
+    >
+      <LinearGradient colors={[...grad]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFillObject} />
+      <View style={phStyles.miniStatIconRow}>
+        <View
+          style={[
+            phStyles.miniStatIconWell,
+            {
+              width: iconWell,
+              height: iconWell,
+              borderRadius: phU(10, sx),
+              borderColor: iconBorder,
+              backgroundColor: 'rgba(255,255,255,0.9)',
+            },
+          ]}
+        >
+          {iconInner}
+        </View>
+      </View>
+      <Text style={[phStyles.miniStatValue, { fontSize: phU(18, sx), lineHeight: phU(23, sx), marginTop: phU(12, sx) }]}>
+        {value}
+      </Text>
+      <Text
+        style={[phStyles.miniStatLabel, { fontSize: phU(12, sx), lineHeight: phU(16, sx), marginTop: phU(4, sx) }]}
+        numberOfLines={2}
+      >
+        {label}
+      </Text>
+    </View>
+  );
+}
+
 export default function PurchaseHistory() {
   const navigation = useNavigation();
+  const { width: screenW } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const { user, store, isLoading: authLoading } = useAuth();
   const feedback = useFeedback();
   // const [searchQuery, setSearchQuery] = useState('');
@@ -196,46 +375,17 @@ export default function PurchaseHistory() {
     }, [store?._id, fetchPurchases, authLoading])
   );
 
-  // Calculate stats from real data
-  const stats = [
-    {
-      label: 'Total Purchases',
-      value: purchases.length.toString(),
-      icon: 'cart' as keyof typeof Ionicons.glyphMap,
-      color: '#166534',
-      bgColor: '#dcfce7',
-      gradient: ['#f0fdf4', '#dcfce7'] as [string, string],
-      shadowColor: '#166534',
-    },
-    {
-      label: 'This Month',
-      value: purchases.filter(p => {
-        const purchaseDate = new Date(p.createdAt || '');
-        const now = new Date();
-        return purchaseDate.getMonth() === now.getMonth() && purchaseDate.getFullYear() === now.getFullYear();
-      }).length.toString(),
-      icon: 'trending-up' as keyof typeof Ionicons.glyphMap,
-      color: '#059669',
-      bgColor: '#D1FAE5',
-      gradient: ['#ecfdf5', '#d1fae5'] as [string, string],
-      shadowColor: '#059669',
-    },
-    {
-      label: 'Pending',
-      value: purchases.filter(p => p.status === PurchaseStatus.CREATED || p.status === PurchaseStatus.PARTIAL).length.toString(),
-      icon: 'time' as keyof typeof Ionicons.glyphMap,
-      color: '#D97706',
-      bgColor: '#FEF3C7',
-      gradient: ['#fffbeb', '#fef3c7'] as [string, string],
-      shadowColor: '#D97706',
-    },
-  ];
-
   // Helper functions to format purchase data for display
   const formatDate = (dateString: Date | undefined) => {
     if (!dateString) return 'N/A';
     const date = new Date(dateString);
     return date.toLocaleDateString('en-IN', { year: 'numeric', month: '2-digit', day: '2-digit' });
+  };
+
+  const formatPurchaseCardDate = (dateString: Date | undefined) => {
+    if (!dateString) return 'N/A';
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
   };
 
   const formatTime = (dateString: Date | undefined) => {
@@ -444,10 +594,6 @@ export default function PurchaseHistory() {
       Alert.alert('PDF Error', msg);
     }
   }, [purchasesByRange, exportStartDate, exportEndDate, feedback]);
-
-  const getStatusForDisplay = (status: PurchaseStatus): 'completed' | 'pending' => {
-    return status === PurchaseStatus.FULFILLED ? 'completed' : 'pending';
-  };
 
   const filteredPurchases = purchases;
 
@@ -733,309 +879,634 @@ export default function PurchaseHistory() {
   }
 
 
-  return (
-    <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#166534" />
+  const sx = screenW / FIGMA_W;
+  const contentW = phU(385, sx);
+  const insetX = phU(21.38, sx);
+  const headerImgH = phU(FIGMA_CHECKOUT_SUMMARY_HEADER_BAND_PT * HEADER_BAND_SCALE, sx);
+  const headerBlockH = insets.top + headerImgH;
+  const headerOverlayBottomPad = phU(FIGMA_CHECKOUT_SUMMARY_HEADER_BOTTOM_GAP_PT, sx);
+  const miniStatCardMinH = phU(FIGMA_CHECKOUT_SUMMARY_STAT_CARD_H_PT, sx);
+  const bodyGradH = screenW * (960 / 428);
+  const navInset = bottomNavContentInset(sx, insets.bottom);
+  const thisMonthPurchaseCount = purchases.filter((p) => {
+    const purchaseDate = new Date(p.createdAt || '');
+    return purchaseDate.getMonth() === now.getMonth() && purchaseDate.getFullYear() === now.getFullYear();
+  }).length;
+  const pendingPurchaseCount = purchases.filter(
+    (p) => p.status === PurchaseStatus.CREATED || p.status === PurchaseStatus.PARTIAL,
+  ).length;
 
-      {/* Header */}
-      <View style={styles.header}>
-        {/* Subtle decorative circles */}
-        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' }} pointerEvents="none">
-          <View style={styles.headerCircle1} />
-          <View style={styles.headerCircle2} />
-        </View>
-        <View style={styles.headerContent}>
-          <View style={styles.headerLeft}>
-            <Text style={styles.headerTitle}>Purchase History</Text>
-            <Text style={styles.headerSubtitle}>Track all your orders</Text>
+  return (
+    <View style={{ flex: 1, backgroundColor: PH.screenBg, paddingBottom: 80 }}>
+      <StatusBar barStyle="light-content" backgroundColor={PH.headerGreen} />
+
+      <View style={{ zIndex: 10, elevation: 10, backgroundColor: PH.screenBg, width: screenW }} pointerEvents="box-none">
+        <View style={{ height: headerBlockH, width: '100%', overflow: 'hidden', backgroundColor: PH.headerGreen }}>
+          <View style={{ height: insets.top, width: screenW, backgroundColor: PH.headerGreen }} />
+          <View style={{ width: screenW, height: headerImgH, overflow: 'hidden', backgroundColor: PH.headerGreen }}>
+            <Image
+              source={PH_ASSETS.headerBgShared}
+              style={{ width: screenW, height: headerImgH }}
+              resizeMode="stretch"
+              accessibilityIgnoresInvertColors
+            />
           </View>
-          <View style={styles.headerRight}>
-            <TouchableOpacity
-              style={styles.graphButton}
-              onPress={() => setReceiptScanVisible(true)}
-              accessibilityLabel="Scan receipt with OCR"
-            >
-              <ScanLine color="#FFFFFF" size={22} strokeWidth={2} />
-            </TouchableOpacity>
-            {purchases.length > 0 && (
-              <>
-                <TouchableOpacity
-                  style={styles.graphButton}
-                  onPress={() => setGraphModalVisible(true)}
-                  accessibilityLabel="View purchase history graph"
+          <View
+            style={[
+              StyleSheet.absoluteFillObject,
+              {
+                zIndex: 2,
+                flexDirection: 'column',
+                justifyContent: 'flex-start',
+                paddingTop: insets.top,
+                paddingBottom: headerOverlayBottomPad,
+              },
+            ]}
+            pointerEvents="box-none"
+          >
+            <View style={{ paddingHorizontal: insetX, width: '100%' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch', width: '100%' }}>
+                <Pressable
+                  hitSlop={14}
+                  accessibilityRole="button"
+                  accessibilityLabel="Go back"
+                  onPress={() => {
+                    if ((navigation as any).canGoBack?.()) {
+                      navigation.goBack();
+                    } else {
+                      (navigation as any).navigate('home');
+                    }
+                  }}
+                  style={{ alignSelf: 'flex-start', paddingVertical: 2, paddingRight: 12, marginLeft: phU(8, sx) }}
                 >
-                  <BarChart3 color="#FFFFFF" size={22} strokeWidth={2} />
-                </TouchableOpacity>
-                <View style={styles.headerBadge}>
-                  <Text style={styles.headerBadgeText}>{purchases.length}</Text>
+                  <Image
+                    source={PH_ASSETS.backChevron}
+                    style={{ height: phU(15, sx), aspectRatio: 23 / 18 }}
+                    resizeMode="contain"
+                    accessibilityIgnoresInvertColors
+                  />
+                </Pressable>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'flex-start', width: '100%', marginTop: phU(18, sx) }}>
+                <View style={{ flex: 1, minWidth: 0, marginRight: phU(12, sx) }}>
+                  <Text
+                    style={{
+                      fontFamily: 'Parkinsans_700Bold',
+                      color: '#ffffff',
+                      textTransform: 'capitalize',
+                      fontSize: phU(24, sx),
+                      lineHeight: phU(33, sx),
+                    }}
+                    {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+                  >
+                    Purchase History
+                  </Text>
+                  <Text
+                    style={{
+                      fontFamily: 'Parkinsans_400Regular',
+                      color: '#ffffff',
+                      fontSize: phU(14, sx),
+                      lineHeight: phU(25, sx),
+                      marginTop: phU(4, sx),
+                    }}
+                  >
+                    Track all your orders
+                  </Text>
                 </View>
-              </>
-            )}
+                <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0 }}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Scan receipt with OCR"
+                    hitSlop={8}
+                    style={{ padding: 4 }}
+                    onPress={() => setReceiptScanVisible(true)}
+                  >
+                    <Image
+                      source={PH_ASSETS.headerBarcodeScanner}
+                      style={{ width: phU(28, sx), height: phU(28, sx) }}
+                      resizeMode="contain"
+                    />
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="View purchase history graph"
+                    hitSlop={8}
+                    style={{ padding: 4, marginLeft: phU(10, sx) }}
+                    onPress={() => setGraphModalVisible(true)}
+                  >
+                    <Image
+                      source={PH_ASSETS.headerTrend}
+                      style={{
+                        width: phU(30, sx),
+                        height: phU((30 * 11.2649) / 19.3182, sx),
+                      }}
+                      resizeMode="contain"
+                    />
+                  </Pressable>
+                  {purchases.length > 0 ? (
+                    <View
+                      style={{
+                        marginLeft: phU(10, sx),
+                        minWidth: phU(36, sx),
+                        paddingHorizontal: phU(8, sx),
+                        height: phU(36, sx),
+                        borderRadius: phU(8, sx),
+                        backgroundColor: 'rgba(255,255,255,0.2)',
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        borderWidth: 1,
+                        borderColor: 'rgba(255,255,255,0.35)',
+                      }}
+                    >
+                      <Text style={{ fontFamily: 'Parkinsans_600SemiBold', color: '#ffffff', fontSize: phU(14, sx) }}>
+                        {purchases.length}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'stretch', width: '100%', marginTop: phU(18, sx), gap: phU(8, sx) }}>
+                <PurchaseMiniStat
+                  kind="total"
+                  value={String(purchases.length)}
+                  label="Total Purchase"
+                  sx={sx}
+                  minHeight={miniStatCardMinH}
+                />
+                <PurchaseMiniStat
+                  kind="month"
+                  value={String(thisMonthPurchaseCount)}
+                  label="This Month"
+                  sx={sx}
+                  minHeight={miniStatCardMinH}
+                />
+                <PurchaseMiniStat
+                  kind="pending"
+                  value={String(pendingPurchaseCount)}
+                  label="Pending"
+                  sx={sx}
+                  minHeight={miniStatCardMinH}
+                />
+              </View>
+            </View>
           </View>
         </View>
+        <HeaderBottomAccentStrip width={screenW} sx={sx} />
       </View>
 
       <ScrollView
-        style={styles.content}
+        style={{ flex: 1 }}
+        contentContainerStyle={{ flexGrow: 1, paddingBottom: navInset + phU(16, sx) }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={onRefresh}
-            colors={['#166534']}
-            tintColor="#166534"
-          />
+          <RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} colors={[PH.headerGreen]} tintColor={PH.headerGreen} />
         }
       >
-        {/* Stats Section */}
-        <View style={styles.statsWrapper}>
-          {stats.map((stat, index) => (
-            <LinearGradient
-              key={index}
-              colors={stat.gradient}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={[styles.statCard, {
-                shadowColor: stat.shadowColor,
-                borderColor: stat.color + '22',
-              }]}
-            >
-              <View style={[styles.statIconWrapper, { backgroundColor: stat.color + '18' }]}>
-                <Ionicons name={stat.icon} size={22} color={stat.color} />
-              </View>
-              <Text style={[styles.statValue, { color: stat.color }]}>{stat.value}</Text>
-              <Text style={[styles.statLabel, { color: stat.color, opacity: 0.8 }]}>{stat.label}</Text>
-            </LinearGradient>
-          ))}
+        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: -1, height: bodyGradH }} pointerEvents="none">
+          <Image
+            source={PH_ASSETS.bodyGradientBg}
+            style={{ width: screenW, height: bodyGradH }}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
         </View>
 
-        {/* Search - commented out for now */}
-        {/*
-        <View style={styles.searchSection}>
-          <View style={styles.searchBar}>
-            <Ionicons name="search" size={18} color="#9CA3AF" />
-            <SearchInput
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              placeholder="Search warehouse..."
-            />
-          </View>
-        </View>
-        */}
-
-        {/* Download by period */}
         {purchases.length > 0 && (
-          <View style={styles.downloadSection}>
-            {/* Header */}
-            <View style={styles.downloadHeader}>
-              <View style={styles.downloadHeaderIcon}>
-                <FileDown size={16} color="#166534" />
-              </View>
-              <View>
-                <Text style={styles.downloadSectionTitle}>Export Reports</Text>
-                <Text style={styles.downloadSectionSubtitle}>Download purchases as PDF</Text>
-              </View>
-            </View>
-
-            {/* Date range selectors */}
-            <View style={styles.downloadRow}>
-              <TouchableOpacity style={styles.downloadDropdown} onPress={() => openExportDatePicker('start')}>
-                <View style={styles.downloadDropdownContent}>
-                  <Text style={styles.downloadDropdownLabel}>FROM</Text>
-                  <Text style={styles.downloadDropdownText}>{formatPickerDate(exportStartDate)}</Text>
-                </View>
-                <Ionicons name="calendar-outline" size={15} color="#9CA3AF" />
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.downloadDropdown} onPress={() => openExportDatePicker('end')}>
-                <View style={styles.downloadDropdownContent}>
-                  <Text style={styles.downloadDropdownLabel}>TO</Text>
-                  <View style={styles.downloadDropdownValueRow}>
-                    <Text style={styles.downloadDropdownText}>{formatPickerDate(exportEndDate)}</Text>
-                    {purchasesByRange.length > 0 && (
-                      <View style={styles.downloadCountBadge}>
-                        <Text style={styles.downloadCountBadgeText}>{purchasesByRange.length}</Text>
-                      </View>
-                    )}
-                  </View>
-                </View>
-                <Ionicons name="calendar-outline" size={15} color="#9CA3AF" />
-              </TouchableOpacity>
-            </View>
-
-            {/* Download button */}
-            <TouchableOpacity
-              style={[styles.downloadPeriodButton, purchasesByRange.length === 0 && styles.downloadPeriodButtonDisabled]}
-              onPress={handleDownloadRangePdf}
-              disabled={purchasesByRange.length === 0}
+          <View style={{ paddingHorizontal: insetX, marginTop: phU(18, sx) }}>
+            <View
+              style={[
+                {
+                  width: contentW,
+                  backgroundColor: '#ffffff',
+                  borderRadius: phU(10, sx),
+                  padding: phU(14, sx),
+                  borderWidth: 1,
+                  borderColor: PH.cardBorder,
+                },
+                phCardShadow(),
+              ]}
             >
-              <Ionicons
-                name="download-outline"
-                size={17}
-                color={purchasesByRange.length === 0 ? '#D1D5DB' : '#166534'}
-              />
-              <View style={styles.downloadPeriodButtonTextWrap}>
-                <Text style={[styles.downloadPeriodButtonText, purchasesByRange.length === 0 && styles.downloadPeriodButtonTextDisabled]}>
-                  Export PDF
-                </Text>
-                <Text style={[styles.downloadPeriodButtonSub, purchasesByRange.length === 0 && styles.downloadPeriodButtonTextDisabled]}>
-                  {purchasesByRange.length === 0 ? 'No records in range' : `${purchasesByRange.length} records`}
-                </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <View
+                  style={{
+                    width: phU(45, sx),
+                    height: phU(45, sx),
+                    borderRadius: phU(10, sx),
+                    borderWidth: 1,
+                    borderColor: 'rgba(4,193,41,0.08)',
+                    backgroundColor: '#f8f8f8',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Ionicons name="clipboard-outline" size={Math.round(phU(24, sx))} color={PH.inStock} />
+                </View>
+                <View style={{ flex: 1, minWidth: 0, marginLeft: phU(12, sx) }}>
+                  <Text
+                    style={{
+                      fontFamily: 'Parkinsans_500Medium',
+                      color: PH.primaryText,
+                      textTransform: 'capitalize',
+                      fontSize: phU(14, sx),
+                      lineHeight: phU(18, sx),
+                    }}
+                  >
+                    Export Reports
+                  </Text>
+                  <Text
+                    style={{
+                      fontFamily: 'Parkinsans_400Regular',
+                      color: PH.muted2,
+                      textTransform: 'capitalize',
+                      fontSize: phU(12, sx),
+                      lineHeight: phU(20, sx),
+                      marginTop: phU(4, sx),
+                    }}
+                  >
+                    Download purchase as PDF
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Export PDF for selected range"
+                  style={{
+                    width: phU(35, sx),
+                    height: phU(35, sx),
+                    borderRadius: phU(8, sx),
+                    borderWidth: 1,
+                    borderColor: 'rgba(4,193,41,0.08)',
+                    backgroundColor: 'rgba(4,193,41,0.06)',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    opacity: purchasesByRange.length === 0 ? 0.45 : 1,
+                  }}
+                  onPress={handleDownloadRangePdf}
+                  disabled={purchasesByRange.length === 0}
+                >
+                  <Ionicons name="download-outline" size={Math.round(phU(18, sx))} color={PH.inStock} />
+                </TouchableOpacity>
               </View>
-            </TouchableOpacity>
+              <View style={{ flexDirection: 'row', marginTop: phU(14, sx), gap: phU(10, sx), alignSelf: 'stretch' }}>
+                <TouchableOpacity
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    height: phU(55, sx),
+                    borderRadius: phU(10, sx),
+                    borderWidth: 1,
+                    borderColor: PH.inputBorder,
+                    backgroundColor: '#ffffff',
+                    paddingHorizontal: 12,
+                    paddingVertical: 8,
+                    justifyContent: 'center',
+                  }}
+                  onPress={() => openExportDatePicker('start')}
+                >
+                  <Text
+                    style={{
+                      fontFamily: 'Parkinsans_400Regular',
+                      color: PH.muted2,
+                      textTransform: 'uppercase',
+                      fontSize: phU(12, sx),
+                    }}
+                  >
+                    FROM
+                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
+                    <Text
+                      style={{
+                        fontFamily: 'Parkinsans_500Medium',
+                        color: PH.primaryText,
+                        textTransform: 'capitalize',
+                        flex: 1,
+                        fontSize: phU(12, sx),
+                      }}
+                    >
+                      {formatPickerDate(exportStartDate)}
+                    </Text>
+                    <Ionicons name="calendar-outline" size={Math.round(phU(16, sx))} color={PH.bodyText} />
+                  </View>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    height: phU(55, sx),
+                    borderRadius: phU(10, sx),
+                    borderWidth: 1,
+                    borderColor: PH.inputBorder,
+                    backgroundColor: '#ffffff',
+                    paddingHorizontal: 12,
+                    paddingVertical: 8,
+                    justifyContent: 'center',
+                  }}
+                  onPress={() => openExportDatePicker('end')}
+                >
+                  <Text
+                    style={{
+                      fontFamily: 'Parkinsans_400Regular',
+                      color: PH.muted2,
+                      textTransform: 'uppercase',
+                      fontSize: phU(12, sx),
+                    }}
+                  >
+                    TO
+                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
+                    <Text
+                      style={{
+                        fontFamily: 'Parkinsans_500Medium',
+                        color: PH.primaryText,
+                        textTransform: 'capitalize',
+                        flex: 1,
+                        fontSize: phU(12, sx),
+                      }}
+                    >
+                      {formatPickerDate(exportEndDate)}
+                    </Text>
+                    <Ionicons name="calendar-outline" size={Math.round(phU(16, sx))} color={PH.bodyText} />
+                  </View>
+                </TouchableOpacity>
+              </View>
+              {/* {purchasesByRange.length === 0 ? (
+                <Text style={{ fontFamily: 'Parkinsans_400Regular', color: PH.muted2, fontSize: phU(11, sx), marginTop: phU(10, sx) }}>
+                  No records in selected range
+                </Text>
+              ) : (
+                <Text style={{ fontFamily: 'Parkinsans_500Medium', color: PH.headerGreen, fontSize: phU(11, sx), marginTop: phU(10, sx) }}>
+                  {purchasesByRange.length} record{purchasesByRange.length === 1 ? '' : 's'} in range
+                </Text>
+              )} */}
+            </View>
           </View>
         )}
 
-        {/* Purchase List */}
         {filteredPurchases.length > 0 && (
-          <View style={styles.listHeader}>
-            <Text style={styles.listTitle}>Recent Transactions</Text>
-            <Text style={styles.listCount}>{filteredPurchases.length} purchases</Text>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingHorizontal: insetX,
+              marginTop: phU(22, sx),
+            }}
+          >
+            <Text
+              style={{
+                fontFamily: 'Parkinsans_600SemiBold',
+                color: PH.primaryText,
+                textTransform: 'capitalize',
+                fontSize: phU(20, sx),
+                lineHeight: phU(33, sx),
+              }}
+            >
+              Recent Transaction
+            </Text>
+            <Text
+              style={{
+                fontFamily: 'Parkinsans_500Medium',
+                color: PH.headerGreen,
+                textTransform: 'capitalize',
+                fontSize: phU(14, sx),
+                lineHeight: phU(33, sx),
+              }}
+            >
+              {filteredPurchases.length} purchase{filteredPurchases.length === 1 ? '' : 's'}
+            </Text>
           </View>
         )}
 
         {isLoading && purchases.length === 0 ? (
-          <View style={{ paddingHorizontal: 16, paddingBottom: 24 }}>
+          <View style={{ paddingHorizontal: insetX, paddingBottom: phU(24, sx) }}>
             {[1, 2, 3, 4].map((i) => (
-              <View key={i} style={StyleSheet.flatten([styles.purchaseCard, { marginBottom: 16, borderColor: '#dcfce7' }])}>
-                <View style={styles.cardHeader}>
-                  <View style={[styles.warehouseIconContainer, { backgroundColor: '#f0fdf4', borderRadius: 12, padding: 2, alignSelf: 'flex-start' }]}>
-                    <Skeleton width={40} height={40} borderRadius={12} />
-                  </View>
-                  <View style={[styles.purchaseInfo, { flex: 1 }]}>
+              <View
+                key={i}
+                style={[
+                  {
+                    marginBottom: phU(16, sx),
+                    width: contentW,
+                    alignSelf: 'center',
+                    backgroundColor: '#ffffff',
+                    borderRadius: phU(10, sx),
+                    borderWidth: 1,
+                    borderColor: PH.cardBorder,
+                    padding: phU(12, sx),
+                  },
+                  phCardShadow(),
+                ]}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+                  <Skeleton width={phU(45, sx)} height={phU(45, sx)} borderRadius={phU(10, sx)} />
+                  <View style={{ flex: 1, marginLeft: phU(10, sx) }}>
                     <Skeleton width={100} height={16} borderRadius={4} />
-                    <View style={styles.dateTimeRow}>
+                    <View style={{ flexDirection: 'row', marginTop: 8, gap: 8 }}>
                       <Skeleton width={72} height={12} borderRadius={4} />
-                      <Skeleton width={48} height={12} borderRadius={4} style={{ marginLeft: 8 }} />
+                      <Skeleton width={48} height={12} borderRadius={4} />
                     </View>
                   </View>
-                  <View style={{ backgroundColor: '#f0fdf4', borderRadius: 8, padding: 2 }}>
-                    <Skeleton width={36} height={36} borderRadius={8} />
-                  </View>
-                </View>
-                <View style={[styles.cardBody, { borderColor: '#dcfce7' }]}>
-                  <View style={{ borderTopWidth: 1, borderTopColor: '#dcfce7', paddingTop: 12 }}>
-                    {[1, 2].map((j) => (
-                      <View key={j} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
-                        <View style={{ backgroundColor: '#f0fdf4', borderRadius: 10, padding: 1 }}>
-                          <Skeleton width={44} height={44} borderRadius={10} />
-                        </View>
-                        <View style={{ flex: 1, marginLeft: 12 }}>
-                          <Skeleton width="70%" height={14} borderRadius={4} />
-                          <Skeleton width="40%" height={10} borderRadius={4} style={{ marginTop: 4 }} />
-                        </View>
-                        <Skeleton width={50} height={14} borderRadius={4} />
-                      </View>
-                    ))}
-                  </View>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#dcfce7' }}>
-                    <Skeleton width={80} height={14} borderRadius={4} />
-                    <Skeleton width={100} height={18} borderRadius={4} />
-                  </View>
+                  <Skeleton width={phU(35, sx)} height={phU(35, sx)} borderRadius={phU(8, sx)} />
                 </View>
               </View>
             ))}
           </View>
         ) : filteredPurchases.length === 0 ? (
-          <View style={styles.emptyContainer}>
-            <View style={styles.emptyIconWrapper}>
-              <Ionicons name="receipt-outline" size={80} color="#D1D5DB" />
+          <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: phU(60, sx), paddingHorizontal: insetX }}>
+            <View
+              style={{
+                width: phU(100, sx),
+                height: phU(100, sx),
+                borderRadius: phU(50, sx),
+                backgroundColor: '#f3f4f6',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginBottom: phU(16, sx),
+              }}
+            >
+              <Ionicons name="receipt-outline" size={Math.round(phU(48, sx))} color={PH.muted2} />
             </View>
-            <Text style={styles.emptyTitle}>No Purchases Found</Text>
-            <Text style={styles.emptySubtitle}>
+            <Text style={{ fontFamily: 'Parkinsans_600SemiBold', color: PH.primaryText, fontSize: phU(18, sx) }}>
+              No Purchases Found
+            </Text>
+            <Text
+              style={{
+                fontFamily: 'Parkinsans_400Regular',
+                color: PH.muted,
+                fontSize: phU(14, sx),
+                textAlign: 'center',
+                marginTop: phU(8, sx),
+              }}
+            >
               Start adding purchases to see them here
             </Text>
           </View>
         ) : (
           filteredPurchases.map((item, index) => {
-            const displayStatus = getStatusForDisplay(item.status);
             const supplierLabel = getPurchaseSupplierLabel(item);
             const itemCount = item.items?.length || 0;
             const lineSum = (item.items || []).reduce((s, it: any) => s + (Number(it.totalPrice) || 0), 0);
             const totalAmount =
               item.totals?.grandTotal ?? item.totals?.subTotal ?? lineSum;
 
-            const accentColor = displayStatus === 'completed' ? '#16a34a' : '#F59E0B';
-            const iconBg = displayStatus === 'completed' ? ['#f0fdf4', '#dcfce7'] as const : ['#fffbeb', '#fef3c7'] as const;
-
             return (
               <TouchableOpacity
                 key={item._id || `purchase-${index}`}
-                style={[styles.purchaseCard, { borderLeftColor: accentColor }]}
-                onPress={() => handlePurchaseClick(item)}
                 activeOpacity={0.75}
+                onPress={() => handlePurchaseClick(item)}
+                style={[
+                  {
+                    width: contentW,
+                    alignSelf: 'center',
+                    marginTop: index === 0 ? phU(12, sx) : phU(10, sx),
+                    backgroundColor: '#ffffff',
+                    borderRadius: phU(10, sx),
+                    borderWidth: 1,
+                    borderColor: PH.cardBorder,
+                    paddingHorizontal: phU(12, sx),
+                    paddingTop: phU(12, sx),
+                    paddingBottom: phU(10, sx),
+                  },
+                  phCardShadow(),
+                ]}
               >
-                {/* Card Header */}
-                <View style={styles.cardHeader}>
-                  <View style={styles.warehouseIconContainer}>
-                    <LinearGradient
-                      colors={iconBg}
-                      style={styles.warehouseIcon}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 1 }}
-                    >
-                      <Ionicons name="business" size={20} color={accentColor} />
-                    </LinearGradient>
+                <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+                  <View
+                    style={{
+                      width: phU(45, sx),
+                      height: phU(45, sx),
+                      borderRadius: phU(10, sx),
+                      borderWidth: 1,
+                      borderColor: 'rgba(4,193,41,0.08)',
+                      backgroundColor: '#f8f8f8',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Ionicons name="clipboard-outline" size={Math.round(phU(22, sx))} color={PH.inStock} />
                   </View>
-                  <View style={styles.purchaseInfo}>
-                    <Text style={styles.warehouseName}>{supplierLabel}</Text>
-                    <View style={styles.dateTimeRow}>
-                      <View style={styles.dateTimeItem}>
-                        <Ionicons name="calendar-outline" size={11} color="#9CA3AF" />
-                        <Text style={styles.dateTimeText}>{formatDate(item.createdAt)}</Text>
-                      </View>
-                      <View style={styles.dateTimeDivider} />
-                      <View style={styles.dateTimeItem}>
-                        <Ionicons name="time-outline" size={11} color="#9CA3AF" />
-                        <Text style={styles.dateTimeText}>{formatTime(item.createdAt)}</Text>
-                      </View>
+                  <View style={{ flex: 1, minWidth: 0, marginLeft: phU(10, sx) }}>
+                    <Text
+                      style={{
+                        fontFamily: 'Parkinsans_500Medium',
+                        color: PH.primaryText,
+                        textTransform: 'capitalize',
+                        fontSize: phU(14, sx),
+                        lineHeight: phU(18, sx),
+                      }}
+                      numberOfLines={2}
+                    >
+                      {supplierLabel}
+                    </Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', marginTop: phU(6, sx) }}>
+                      <Ionicons name="calendar-outline" size={Math.round(phU(12, sx))} color={PH.muted2} />
+                      <Text
+                        style={{
+                          fontFamily: 'Parkinsans_400Regular',
+                          color: PH.muted2,
+                          textTransform: 'capitalize',
+                          fontSize: phU(12, sx),
+                          marginLeft: phU(4, sx),
+                        }}
+                      >
+                        {formatPurchaseCardDate(item.createdAt)}
+                      </Text>
+                      <Image
+                        source={PH_ASSETS.dotSep}
+                        style={{ width: phU(5, sx), height: phU(5, sx), marginHorizontal: phU(6, sx) }}
+                        resizeMode="contain"
+                      />
+                      <Ionicons name="time-outline" size={Math.round(phU(12, sx))} color={PH.muted2} />
+                      <Text
+                        style={{
+                          fontFamily: 'Parkinsans_400Regular',
+                          color: PH.muted2,
+                          textTransform: 'capitalize',
+                          fontSize: phU(12, sx),
+                          marginLeft: phU(4, sx),
+                        }}
+                      >
+                        {formatTime(item.createdAt)}
+                      </Text>
                     </View>
                   </View>
-                  <View style={styles.cardHeaderRight}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                     <TouchableOpacity
-                      style={styles.downloadButton}
+                      style={{
+                        width: phU(35, sx),
+                        height: phU(35, sx),
+                        borderRadius: phU(8, sx),
+                        borderWidth: 1,
+                        borderColor: 'rgba(4,193,41,0.08)',
+                        backgroundColor: 'rgba(4,193,41,0.06)',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
                       onPress={(e) => {
                         e?.stopPropagation?.();
                         handleDownloadPurchasePdf(item);
                       }}
                       hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                     >
-                      <Ionicons name="download-outline" size={18} color="#166534" />
+                      <Ionicons name="download-outline" size={Math.round(phU(18, sx))} color={PH.inStock} />
                     </TouchableOpacity>
                     <TouchableOpacity
-                      style={styles.deleteButton}
+                      style={{
+                        width: phU(35, sx),
+                        height: phU(35, sx),
+                        borderRadius: phU(8, sx),
+                        marginLeft: phU(8, sx),
+                        borderWidth: 1,
+                        borderColor: PH.redWellBorder,
+                        backgroundColor: PH.redWell,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
                       onPress={() => handleDeletePurchase(item)}
                       hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                     >
-                      <Ionicons name="trash-outline" size={15} color="#EF4444" />
+                      <Ionicons name="trash-outline" size={Math.round(phU(18, sx))} color="#ff6c6c" />
                     </TouchableOpacity>
                   </View>
                 </View>
-
-                {/* Card Body */}
-                <View style={styles.cardBody}>
-                  <View style={styles.infoRow}>
-                    <View style={styles.infoItem}>
-                      <Text style={styles.infoLabel}>Products</Text>
-                      <View style={styles.infoBadge}>
-                        <Ionicons name="cube" size={13} color="#166534" />
-                        <Text style={styles.infoValue}>{itemCount} Items</Text>
-                      </View>
-                    </View>
-                    <View style={styles.infoItem}>
-                      <Text style={styles.infoLabel}>Total</Text>
-                      <View style={styles.infoBadge}>
-                        <Ionicons name="cash-outline" size={13} color="#166534" />
-                        <Text style={styles.infoValue}>{formatCurrency(totalAmount)}</Text>
-                      </View>
-                    </View>
+                <View
+                  style={{
+                    height: StyleSheet.hairlineWidth,
+                    backgroundColor: PH.cardBorder,
+                    marginTop: phU(10, sx),
+                    width: contentW - phU(24, sx),
+                    alignSelf: 'center',
+                  }}
+                />
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    rowGap: 8,
+                    columnGap: 8,
+                    marginTop: phU(10, sx),
+                  }}
+                >
+                  <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', minWidth: 0 }}>
+                    <Text style={{ fontFamily: 'Parkinsans_400Regular', color: PH.muted2, fontSize: phU(12, sx), textTransform: 'capitalize' }}>
+                      Products:{' '}
+                    </Text>
+                    <Text style={{ fontFamily: 'Parkinsans_600SemiBold', color: PH.primaryText, fontSize: phU(12, sx), textTransform: 'capitalize' }}>
+                      {itemCount} Items
+                    </Text>
+                    <View style={{ width: 1, height: 28, backgroundColor: PH.cardBorder, marginHorizontal: phU(8, sx) }} />
+                    <Text style={{ fontFamily: 'Parkinsans_400Regular', color: PH.muted2, fontSize: phU(12, sx), textTransform: 'capitalize' }}>
+                      Total:{' '}
+                    </Text>
+                    <Text style={{ fontFamily: 'Parkinsans_600SemiBold', color: PH.primaryText, fontSize: phU(12, sx), textTransform: 'capitalize' }}>
+                      {formatCurrency(totalAmount)}
+                    </Text>
                   </View>
-                </View>
-
-                {/* Card Footer */}
-                <View style={styles.cardFooter}>
-                  <Text style={styles.viewDetailsText}>View details</Text>
-                  <Ionicons name="chevron-forward" size={14} color="#166534" />
+                  <View style={{ width: 1, height: 28, backgroundColor: PH.cardBorder }} />
+                  <Text style={{ fontFamily: 'Parkinsans_500Medium', color: PH.inStock, fontSize: phU(12, sx), textTransform: 'capitalize' }}>
+                    View Details &gt;&gt;
+                  </Text>
                 </View>
               </TouchableOpacity>
             );
@@ -1054,78 +1525,14 @@ export default function PurchaseHistory() {
         }}
       />
 
-      {/* Purchase History Graph Modal */}
-      <Modal
-        animationType="slide"
-        transparent={true}
+      <PurchaseHistoryActivityModal
         visible={graphModalVisible}
         onRequestClose={() => setGraphModalVisible(false)}
-      >
-        <ModalDimmedBackdrop
-          onRequestClose={() => setGraphModalVisible(false)}
-          contentLayout="bottom"
-        >
-          <View style={styles.graphModalContent}>
-            {/* Drag handle */}
-            <View style={{ alignItems: 'center', paddingTop: 10, paddingBottom: 2 }}>
-              <View style={styles.modalHandle} />
-            </View>
-
-            {/* Header */}
-            <View style={styles.graphModalHeader}>
-              <View style={styles.graphModalHeaderTop}>
-                <View style={styles.graphModalHeaderLeft}>
-                  <View style={styles.graphModalIconWrap}>
-                    <BarChart3 color="#166534" size={20} strokeWidth={2} />
-                  </View>
-                  <View>
-                    <Text style={styles.graphModalTitle}>Purchase History</Text>
-                    <Text style={styles.graphModalSubtitle}>Activity over time</Text>
-                  </View>
-                </View>
-                <TouchableOpacity
-                  onPress={() => setGraphModalVisible(false)}
-                  style={styles.graphModalCloseBtn}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Ionicons name="close" size={18} color="#6B7280" />
-                </TouchableOpacity>
-              </View>
-
-              {/* Stats row */}
-              <View style={styles.graphModalStatsRow}>
-                <View style={styles.graphModalStatItem}>
-                  <Text style={styles.graphModalStatValue}>{purchases.length}</Text>
-                  <Text style={styles.graphModalStatLabel}>Total Orders</Text>
-                </View>
-                <View style={styles.graphModalStatDivider} />
-                <View style={styles.graphModalStatItem}>
-                  <Text style={[styles.graphModalStatValue, styles.graphModalSpendValue]}>
-                    {formatCurrency(thisMonthSpend)}
-                  </Text>
-                  <Text style={styles.graphModalStatLabel}>This Month Spend</Text>
-                </View>
-                <View style={styles.graphModalStatDivider} />
-                <View style={styles.graphModalStatItem}>
-                  <Text style={[styles.graphModalStatValue, styles.graphModalSpendValue]}>
-                    {formatCurrency(thisYearSpend)}
-                  </Text>
-                  <Text style={styles.graphModalStatLabel}>This Year Spend</Text>
-                </View>
-              </View>
-            </View>
-
-            {/* Chart area */}
-            <ScrollView
-              style={styles.graphModalScroll}
-              contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
-              showsVerticalScrollIndicator={false}
-            >
-              <PurchaseHistoryChart purchases={purchases} />
-            </ScrollView>
-          </View>
-        </ModalDimmedBackdrop>
-      </Modal>
+        purchases={purchases}
+        totalOrders={purchases.length}
+        thisMonthSpendLabel={formatCurrency(thisMonthSpend)}
+        thisYearSpendLabel={formatCurrency(thisYearSpend)}
+      />
 
       {/* Date Picker — Android shows natively, iOS shows in a modal */}
       {exportDatePickerVisible && Platform.OS === 'android' && (
@@ -1153,7 +1560,7 @@ export default function PurchaseHistory() {
                 style={{ width: '100%', height: 216, backgroundColor: '#FFFFFF' }}
               />
               <TouchableOpacity
-                style={{ backgroundColor: '#166534', borderRadius: 12, paddingVertical: 14, alignItems: 'center', marginTop: 8 }}
+                style={{ backgroundColor: PH.headerGreen, borderRadius: 12, paddingVertical: 14, alignItems: 'center', marginTop: 8 }}
                 onPress={confirmIosPicker}
               >
                 <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 15 }}>Confirm</Text>
@@ -1163,182 +1570,13 @@ export default function PurchaseHistory() {
         </Modal>
       )}
 
-      {/* Product Details Modal */}
-      <Modal
-        animationType="slide"
-        transparent={true}
+      <PurchaseHistoryDetailModal
         visible={modalVisible}
         onRequestClose={() => setModalVisible(false)}
-      >
-        <ModalDimmedBackdrop
-          onRequestClose={() => setModalVisible(false)}
-          contentLayout="bottom"
-        >
-          <View style={styles.modalContent}>
-            {/* Drag handle */}
-            <View style={styles.modalHandle} />
-            {/* Modal Header */}
-            <View style={styles.modalHeader}>
-              <View>
-                <Text style={styles.modalTitle}>Purchase Details</Text>
-                <Text style={styles.modalSubtitle}>
-                  {selectedPurchase ? getPurchaseSupplierLabel(selectedPurchase) : store?.name || 'Store'}
-                </Text>
-              </View>
-              <View style={styles.modalHeaderActions}>
-                {selectedPurchase && (
-                  <TouchableOpacity
-                    style={styles.modalDownloadButton}
-                    onPress={() => handleDownloadPurchasePdf(selectedPurchase)}
-                  >
-                    <Ionicons name="download-outline" size={20} color="#166534" />
-                    <Text style={styles.modalDownloadButtonText}>PDF</Text>
-                  </TouchableOpacity>
-                )}
-                <TouchableOpacity
-                  onPress={() => setModalVisible(false)}
-                  style={styles.closeButton}
-                >
-                  <Ionicons name="close-circle" size={28} color="#D1D5DB" />
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {/* Purchase Info */}
-            {selectedPurchase && (
-              <>
-                <View style={styles.modalInfoSection}>
-                  <View style={styles.modalInfoCard}>
-                    <Ionicons name="calendar" size={18} color="#166534" />
-                    <View>
-                      <Text style={styles.modalInfoLabel}>Date</Text>
-                      <Text style={styles.modalInfoValue}>{formatDate(selectedPurchase.createdAt)}</Text>
-                    </View>
-                  </View>
-                  <View style={styles.modalInfoCard}>
-                    <Ionicons name="time" size={18} color="#166534" />
-                    <View>
-                      <Text style={styles.modalInfoLabel}>Time</Text>
-                      <Text style={styles.modalInfoValue}>{formatTime(selectedPurchase.createdAt)}</Text>
-                    </View>
-                  </View>
-                  <View style={styles.modalInfoCard}>
-                    <Ionicons name="cash" size={20} color="#10B981" />
-                    <View>
-                      <Text style={styles.modalInfoLabel}>Grand total</Text>
-                      <Text style={[styles.modalInfoValue, { color: '#10B981', fontWeight: 'bold' }]}>
-                        {formatCurrency(getPurchaseTotalAmount(selectedPurchase))}
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-
-                {/* Status and Payment Info */}
-                <View style={styles.modalInfoSection}>
-                  <View style={styles.modalInfoCard}>
-                    <Ionicons name="information-circle" size={18} color="#166534" />
-                    <View>
-                      <Text style={styles.modalInfoLabel}>Status</Text>
-                      <Text style={styles.modalInfoValue}>
-                        {selectedPurchase.status
-                          ? selectedPurchase.status.charAt(0).toUpperCase() + selectedPurchase.status.slice(1)
-                          : 'N/A'}
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.modalInfoCard}>
-                    <Ionicons name="card" size={18} color="#10B981" />
-                    <View>
-                      <Text style={styles.modalInfoLabel}>Payment</Text>
-                      <Text style={styles.modalInfoValue}>
-                        {formatPurchasePaymentLabel(selectedPurchase.payment)}
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-
-                {/* Notes if available */}
-                {/* {selectedPurchase.notes && (
-                  <View style={styles.notesSection}>
-                    <Text style={styles.notesLabel}>Notes:</Text>
-                    <Text style={styles.notesText}>{selectedPurchase.notes}</Text>
-                  </View>
-                )} */}
-
-                {/* Products List */}
-                <Text style={styles.productsHeader}>
-                  Products ({selectedPurchase.items?.length || 0})
-                </Text>
-                <ScrollView style={styles.productsList} showsVerticalScrollIndicator={false}>
-                  {selectedPurchase.items?.map((item: any, index: number) => {
-                    const imageUrl = item.snapshot?.images && Array.isArray(item.snapshot.images) && item.snapshot.images.length > 0 ? item.snapshot.images[0] : null;
-                    const upcValue = item.snapshot?.upc || item.productId?.upc || '';
-                    return (
-                      <View key={index} style={styles.productItem}>
-                        <View style={styles.productIconContainer}>
-                          {imageUrl ? (
-                            <Image
-                              source={{ uri: imageUrl }}
-                              style={styles.productImage}
-                              resizeMode="contain"
-                            />
-                          ) : (
-                            <Ionicons name="cube-outline" size={20} color="#166534" />
-                          )}
-                        </View>
-                        <View style={styles.productDetails}>
-                          <Text style={styles.productName}>
-                            {item.snapshot?.name || 'Product'}
-                          </Text>
-                          <Text style={styles.productQty}>Quantity: {item.qty || 0}</Text>
-                          {item.snapshot?.sku && (
-                            <Text style={styles.productSku}>SKU: {item.snapshot.sku}</Text>
-                          )}
-                          {upcValue && (
-                            <Text style={styles.productSku}>UPC: {upcValue}</Text>
-                          )}
-                        </View>
-                        <View style={styles.productPriceContainer}>
-                          <Text style={styles.productPrice}>{formatCurrency(item.totalPrice)}</Text>
-                          <Text style={styles.productUnitPrice}>
-                            {formatCurrency(item.unitPrice)} each
-                          </Text>
-                        </View>
-                      </View>
-                    );
-                  })}
-                </ScrollView>
-
-                {/* Totals Summary */}
-                {selectedPurchase.totals && (
-                  <View style={styles.totalsSection}>
-                    <View style={styles.totalRow}>
-                      <Text style={styles.totalLabel}>Subtotal</Text>
-                      <Text style={styles.totalValue}>
-                        {formatCurrency(selectedPurchase.totals.subTotal)}
-                      </Text>
-                    </View>
-                    {selectedPurchase.totals.tax != null && selectedPurchase.totals.tax > 0 && (
-                      <View style={styles.totalRow}>
-                        <Text style={styles.totalLabel}>Tax</Text>
-                        <Text style={styles.totalValue}>
-                          {formatCurrency(selectedPurchase.totals.tax)}
-                        </Text>
-                      </View>
-                    )}
-                    <View style={[styles.totalRow, styles.grandTotalRow]}>
-                      <Text style={styles.grandTotalLabel}>Grand total</Text>
-                      <Text style={styles.grandTotalValue}>
-                        {formatCurrency(selectedPurchase.totals.grandTotal)}
-                      </Text>
-                    </View>
-                  </View>
-                )}
-              </>
-            )}
-          </View>
-        </ModalDimmedBackdrop>
-      </Modal>
+        purchase={selectedPurchase}
+        supplierLabel={selectedPurchase ? getPurchaseSupplierLabel(selectedPurchase) : store?.name || 'Store'}
+        onDownloadPdf={handleDownloadPurchasePdf}
+      />
     </View>
   );
 }
@@ -1954,321 +2192,6 @@ const styles = StyleSheet.create({
     color: '#166534',
     fontWeight: '600',
     letterSpacing: 0.1,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'flex-end',
-  },
-  modalContent: {
-    backgroundColor: '#fff',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingTop: 12,
-    paddingHorizontal: 16,
-    paddingBottom: 32,
-    maxHeight: '85%',
-  },
-  graphModalContent: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingTop: 0,
-    paddingHorizontal: 0,
-    paddingBottom: 0,
-    maxHeight: '90%',
-    overflow: 'hidden',
-  },
-  graphModalScroll: {
-    flexGrow: 0,
-  },
-  modalHandle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#E5E7EB',
-    alignSelf: 'center',
-    marginBottom: 6,
-  },
-  graphModalHeader: {
-    paddingHorizontal: 18,
-    paddingTop: 8,
-    paddingBottom: 16,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6',
-  },
-  graphModalHeaderTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 16,
-  },
-  graphModalHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  graphModalIconWrap: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: '#F0FDF4',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#D1FAE5',
-  },
-  graphModalTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#111827',
-    letterSpacing: -0.3,
-  },
-  graphModalSubtitle: {
-    fontSize: 12,
-    color: '#9CA3AF',
-    marginTop: 2,
-    fontWeight: '500',
-  },
-  graphModalCloseBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#F3F4F6',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  graphModalStatsRow: {
-    flexDirection: 'row',
-    backgroundColor: '#F9FAFB',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    paddingVertical: 12,
-  },
-  graphModalStatItem: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  graphModalStatValue: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#111827',
-    letterSpacing: -0.5,
-  },
-  graphModalSpendValue: {
-    fontSize: 14,
-    letterSpacing: -0.2,
-  },
-  graphModalStatLabel: {
-    fontSize: 11,
-    color: '#9CA3AF',
-    fontWeight: '600',
-    marginTop: 2,
-    letterSpacing: 0.2,
-  },
-  graphModalStatDivider: {
-    width: 1,
-    height: 32,
-    backgroundColor: '#E5E7EB',
-    alignSelf: 'center',
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 18,
-  },
-  modalHeaderActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  modalDownloadButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#dcfce7',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#bbf7d0',
-  },
-  modalDownloadButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#166534',
-  },
-  modalTitle: {
-    fontSize: f.modalTitle,
-    fontWeight: 'bold',
-    color: '#1F2937',
-  },
-  modalSubtitle: {
-    fontSize: f.modalSubtitle,
-    color: '#6B7280',
-    marginTop: 3,
-  },
-  closeButton: {
-    padding: 4,
-  },
-  modalInfoSection: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 18,
-    gap: 8,
-  },
-  modalInfoCard: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#F9FAFB',
-    padding: 8,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-  },
-  modalInfoLabel: {
-    fontSize: f.modalLabel,
-    color: '#6B7280',
-    marginBottom: 2,
-  },
-  modalInfoValue: {
-    fontSize: f.modalValue,
-    fontWeight: '600',
-    color: '#1F2937',
-  },
-  productsHeader: {
-    fontSize: f.sectionTitle,
-    fontWeight: 'bold',
-    color: '#1F2937',
-    marginBottom: 12,
-  },
-  productsList: {
-    maxHeight: 400,
-  },
-  productItem: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    backgroundColor: '#F8FAFC',
-    padding: 12,
-    borderRadius: 12,
-    marginBottom: 8,
-  },
-  productIconContainer: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: '#FFFFFF',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    elevation: 1,
-  },
-  productImage: {
-    width: '100%',
-    height: '100%',
-  },
-  productDetails: {
-    flex: 1,
-  },
-  productName: {
-    fontSize: f.productName,
-    fontWeight: '700',
-    color: '#1F2937',
-    marginBottom: 4,
-    letterSpacing: 0.1,
-  },
-  productQty: {
-    fontSize: f.productMeta,
-    color: '#6B7280',
-    fontWeight: '500',
-  },
-  productSku: {
-    fontSize: f.caption,
-    color: '#9CA3AF',
-    marginTop: 2,
-  },
-  productPriceContainer: {
-    alignItems: 'flex-end',
-  },
-  productPrice: {
-    fontSize: f.listTitle,
-    fontWeight: 'bold',
-    color: '#166534',
-    letterSpacing: -0.3,
-  },
-  productUnitPrice: {
-    fontSize: f.secondary,
-    color: '#6B7280',
-    marginTop: 2,
-  },
-  notesSection: {
-    backgroundColor: '#F9FAFB',
-    padding: 16,
-    borderRadius: 12,
-    marginHorizontal: 20,
-    marginBottom: 16,
-  },
-  notesLabel: {
-    fontSize: f.body,
-    fontWeight: '600',
-    color: '#6B7280',
-    marginBottom: 6,
-  },
-  notesText: {
-    fontSize: f.body,
-    color: '#374151',
-    lineHeight: f.emptySubtitleLine,
-  },
-  totalsSection: {
-    backgroundColor: '#F9FAFB',
-    padding: 20,
-    borderRadius: 12,
-    marginHorizontal: 20,
-    marginTop: 16,
-    marginBottom: 20,
-  },
-  totalRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  totalLabel: {
-    fontSize: f.body,
-    color: '#6B7280',
-    fontWeight: '500',
-  },
-  totalValue: {
-    fontSize: f.body,
-    color: '#374151',
-    fontWeight: '600',
-  },
-  grandTotalRow: {
-    borderTopWidth: 2,
-    borderTopColor: '#E5E7EB',
-    paddingTop: 12,
-    marginTop: 4,
-    marginBottom: 0,
-  },
-  grandTotalLabel: {
-    fontSize: f.sectionTitle,
-    color: '#1F2937',
-    fontWeight: '700',
-  },
-  grandTotalValue: {
-    fontSize: f.listTitle,
-    color: '#10B981',
-    fontWeight: 'bold',
   },
   loadingContainer: {
     flex: 1,

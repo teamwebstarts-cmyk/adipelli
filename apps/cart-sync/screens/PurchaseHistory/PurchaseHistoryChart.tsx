@@ -70,6 +70,8 @@ const getNiceTicks = (maxVal: number, count: number): number[] => {
 
 interface PurchaseHistoryChartProps {
   purchases: IPurchase[];
+  /** Figma activity sheet: Parkinsans + #083b30 / soft green chrome */
+  activitySheet?: boolean;
 }
 
 const MONTH_NAMES_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -88,7 +90,12 @@ function formatCurrency(amount: number): string {
   return `$${amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purchases }) => {
+const FIGMA_HEADER = '#083b30';
+const FIGMA_MUTED = '#9f9e9e';
+const FIGMA_CARD_BORDER = '#efefef';
+const FIGMA_SEG_SEL = 'rgba(4,193,41,0.1)';
+
+export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purchases, activitySheet }) => {
   // Stable "now" — created once on mount so it doesn't break useMemo deps every render
   const nowRef = useRef(new Date());
   const now = nowRef.current;
@@ -278,17 +285,26 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
 
   const periodUnit = period === 'week' ? 'days' : period === 'month' ? 'days' : 'months';
 
+  const brand = activitySheet ? FIGMA_HEADER : '#166534';
+  const brandSoft = activitySheet ? 'rgba(4,193,41,0.15)' : '#166534';
+
+  const tabRowOuter = activitySheet ? styles.tabsSheet : styles.tabs;
+  const tabBase = activitySheet ? styles.tabSheet : styles.tab;
+  const tabActiveStyle = activitySheet ? styles.tabActiveSheet : styles.tabActive;
+  const tabTextStyle = activitySheet ? styles.tabTextSheet : styles.tabText;
+  const tabTextActiveStyle = activitySheet ? styles.tabTextActiveSheet : styles.tabTextActive;
+
   return (
-    <View style={styles.wrapper} onLayout={(e) => setContainerWidth(e.nativeEvent.layout.width)}>
+    <View style={[styles.wrapper, activitySheet && styles.wrapperSheet]} onLayout={(e) => setContainerWidth(e.nativeEvent.layout.width)}>
       {/* Period Tabs */}
-      <View style={styles.tabs}>
+      <View style={tabRowOuter}>
         {(['week', 'month', 'year'] as const).map((p) => (
           <TouchableOpacity
             key={p}
-            style={[styles.tab, period === p && styles.tabActive]}
+            style={[tabBase, period === p && tabActiveStyle]}
             onPress={() => handleSetPeriod(p)}
           >
-            <Text style={[styles.tabText, period === p && styles.tabTextActive]}>
+            <Text style={[tabTextStyle, period === p && tabTextActiveStyle]}>
               {p === 'week' ? 'Past 7 days' : p.charAt(0).toUpperCase() + p.slice(1)}
             </Text>
           </TouchableOpacity>
@@ -296,17 +312,17 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
       </View>
 
       {/* Metric Toggle */}
-      <View style={styles.tabs}>
+      <View style={tabRowOuter}>
         {([
           { key: 'amount', label: 'Expenditure' },
           { key: 'count', label: 'Orders' },
         ] as const).map((m) => (
           <TouchableOpacity
             key={m.key}
-            style={[styles.tab, metric === m.key && styles.tabActive]}
+            style={[tabBase, metric === m.key && tabActiveStyle]}
             onPress={() => setMetric(m.key)}
           >
-            <Text style={[styles.tabText, metric === m.key && styles.tabTextActive]}>
+            <Text style={[tabTextStyle, metric === m.key && tabTextActiveStyle]}>
               {m.label}
             </Text>
           </TouchableOpacity>
@@ -315,23 +331,33 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
 
       {/* Date Range Picker (for month / year tabs) */}
       {(period === 'month' || period === 'year') && (
-        <View style={styles.dateRangeRow}>
-          <TouchableOpacity style={styles.dateRangeField} onPress={() => openChartDatePicker('start')}>
-            <Text style={styles.dateRangeLabel}>FROM</Text>
+        <View style={[styles.dateRangeRow, activitySheet && styles.dateRangeRowSheet]}>
+          <TouchableOpacity
+            style={[styles.dateRangeField, activitySheet && styles.dateRangeFieldSheet]}
+            onPress={() => openChartDatePicker('start')}
+          >
+            <Text style={[styles.dateRangeLabel, activitySheet && styles.dateRangeLabelSheet]}>FROM</Text>
             <View style={styles.dateRangeValueRow}>
-              <Text style={styles.dateRangeText}>{formatChartDate(chartStart)}</Text>
+              <Text style={[styles.dateRangeText, activitySheet && styles.dateRangeTextSheet]}>
+                {formatChartDate(chartStart)}
+              </Text>
             </View>
-            <Ionicons name="calendar-outline" size={14} color="#9CA3AF" />
+            <Ionicons name="calendar-outline" size={14} color={activitySheet ? FIGMA_MUTED : '#9CA3AF'} />
           </TouchableOpacity>
           <View style={styles.dateRangeSep}>
             <Text style={styles.dateRangeSepText}>—</Text>
           </View>
-          <TouchableOpacity style={styles.dateRangeField} onPress={() => openChartDatePicker('end')}>
-            <Text style={styles.dateRangeLabel}>TO</Text>
+          <TouchableOpacity
+            style={[styles.dateRangeField, activitySheet && styles.dateRangeFieldSheet]}
+            onPress={() => openChartDatePicker('end')}
+          >
+            <Text style={[styles.dateRangeLabel, activitySheet && styles.dateRangeLabelSheet]}>TO</Text>
             <View style={styles.dateRangeValueRow}>
-              <Text style={styles.dateRangeText}>{formatChartDate(chartEnd)}</Text>
+              <Text style={[styles.dateRangeText, activitySheet && styles.dateRangeTextSheet]}>
+                {formatChartDate(chartEnd)}
+              </Text>
             </View>
-            <Ionicons name="calendar-outline" size={14} color="#9CA3AF" />
+            <Ionicons name="calendar-outline" size={14} color={activitySheet ? FIGMA_MUTED : '#9CA3AF'} />
           </TouchableOpacity>
         </View>
       )}
@@ -361,7 +387,10 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
                 onChange={onChartPickerChange}
                 style={{ width: '100%', height: 216, backgroundColor: '#FFFFFF' }}
               />
-              <TouchableOpacity style={styles.pickerConfirmBtn} onPress={confirmIosChartPicker}>
+              <TouchableOpacity
+                style={[styles.pickerConfirmBtn, activitySheet && styles.pickerConfirmBtnSheet]}
+                onPress={confirmIosChartPicker}
+              >
                 <Text style={styles.pickerConfirmText}>Confirm</Text>
               </TouchableOpacity>
             </TouchableOpacity>
@@ -371,45 +400,47 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
 
       {/* Empty state */}
       {!hasAnyData ? (
-        <View style={styles.emptyState}>
-          <View style={styles.emptyIconWrap}>
-            <BarChart3 size={32} color="#166534" />
+        <View style={[styles.emptyState, activitySheet && styles.emptyStateSheet]}>
+          <View style={[styles.emptyIconWrap, activitySheet && styles.emptyIconWrapSheet]}>
+            <BarChart3 size={32} color={brand} />
           </View>
-          <Text style={styles.emptyTitle}>No purchases this period</Text>
-          <Text style={styles.emptySubtitle}>
+          <Text style={[styles.emptyTitle, activitySheet && styles.emptyTitleSheet]}>No purchases this period</Text>
+          <Text style={[styles.emptySubtitle, activitySheet && styles.emptySubtitleSheet]}>
             Purchase activity will appear here as a chart once orders are placed during this period.
           </Text>
-          <View style={styles.emptyStatRow}>
+          <View style={[styles.emptyStatRow, activitySheet && styles.emptyStatRowSheet]}>
             <View style={styles.emptyStatChip}>
-              <Text style={styles.emptyStatLabel}>{data.length} {periodUnit}</Text>
-              <Text style={styles.emptyStatSub}>tracked</Text>
+              <Text style={[styles.emptyStatLabel, activitySheet && styles.emptyStatLabelSheet]}>
+                {data.length} {periodUnit}
+              </Text>
+              <Text style={[styles.emptyStatSub, activitySheet && styles.emptyStatSubSheet]}>tracked</Text>
             </View>
             <View style={styles.emptyStatDivider} />
             <View style={styles.emptyStatChip}>
-              <Text style={styles.emptyStatLabel}>0</Text>
-              <Text style={styles.emptyStatSub}>purchases</Text>
+              <Text style={[styles.emptyStatLabel, activitySheet && styles.emptyStatLabelSheet]}>0</Text>
+              <Text style={[styles.emptyStatSub, activitySheet && styles.emptyStatSubSheet]}>purchases</Text>
             </View>
           </View>
         </View>
       ) : (
         <>
           {/* Summary chip */}
-          <View style={styles.summaryRow}>
-            <View style={styles.summaryChip}>
-              <Text style={styles.summaryCount}>
+          <View style={[styles.summaryRow, activitySheet && styles.summaryRowSheet]}>
+            <View style={[styles.summaryChip, activitySheet && styles.summaryChipSheet]}>
+              <Text style={[styles.summaryCount, activitySheet && styles.summaryCountSheet]}>
                 {metric === 'amount' ? formatCurrency(totalSpendInView) : totalOrdersInView}
               </Text>
-              <Text style={styles.summaryLabel}>
+              <Text style={[styles.summaryLabel, activitySheet && styles.summaryLabelSheet]}>
                 {metric === 'amount'
                   ? `Spent · ${data.length} ${periodUnit}`
                   : `${totalOrdersInView === 1 ? 'purchase' : 'purchases'} · ${data.length} ${periodUnit}`}
               </Text>
             </View>
-            <View style={styles.summaryChip}>
-              <Text style={styles.summaryCount}>
+            <View style={[styles.summaryChip, activitySheet && styles.summaryChipSheet]}>
+              <Text style={[styles.summaryCount, activitySheet && styles.summaryCountSheet]}>
                 {metric === 'amount' ? totalOrdersInView : formatCurrency(totalSpendInView)}
               </Text>
-              <Text style={styles.summaryLabel}>
+              <Text style={[styles.summaryLabel, activitySheet && styles.summaryLabelSheet]}>
                 {metric === 'amount' ? 'Total orders' : 'Total expenditure'}
               </Text>
             </View>
@@ -439,14 +470,14 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
             });
             const items = Object.values(itemMap);
             return (
-              <View style={styles.statsCard}>
+              <View style={[styles.statsCard, activitySheet && styles.statsCardSheet]}>
                 <View style={styles.statsCardHeader}>
                   <View>
-                    <Text style={styles.statsCardDate}>{pt.label}</Text>
-                    <Text style={styles.statsCardCount}>
+                    <Text style={[styles.statsCardDate, activitySheet && styles.statsCardDateSheet]}>{pt.label}</Text>
+                    <Text style={[styles.statsCardCount, activitySheet && styles.statsCardCountSheet]}>
                       {pt.count} {pt.count === 1 ? 'purchase' : 'purchases'}
                     </Text>
-                    <Text style={styles.statsCardSpend}>
+                    <Text style={[styles.statsCardSpend, activitySheet && styles.statsCardSpendSheet]}>
                       {metric === 'amount'
                         ? `${formatCurrency(pt.amount)} spent`
                         : `${pt.count} ${pt.count === 1 ? 'order' : 'orders'}`}
@@ -478,7 +509,7 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
           })()}
 
           {/* Chart */}
-          <View style={styles.chartContainer}>
+          <View style={[styles.chartContainer, activitySheet && styles.chartContainerSheet]}>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -488,8 +519,8 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
               <Svg width={effectiveChartWidth} height={SVG_HEIGHT}>
               <Defs>
                 <LinearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
-                  <Stop offset="0" stopColor="#166534" stopOpacity="0.15" />
-                  <Stop offset="1" stopColor="#166534" stopOpacity="0.01" />
+                  <Stop offset="0" stopColor={brand} stopOpacity="0.15" />
+                  <Stop offset="1" stopColor={brand} stopOpacity="0.01" />
                 </LinearGradient>
               </Defs>
 
@@ -529,7 +560,7 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
               {/* Line */}
               <Path
                 d={linePath}
-                stroke="#166534"
+                stroke={brand}
                 strokeWidth={2.5}
                 fill="none"
                 strokeLinecap="round"
@@ -541,15 +572,15 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
                 const isSelected = selectedPointIdx === i;
                 return (
                   <G key={`${d.date}-${i}`} onPress={() => setSelectedPointIdx(isSelected ? null : i)}>
-                    <Circle cx={points[i].x} cy={points[i].y} r={isSelected ? 18 : 7} fill="#166534" opacity={isSelected ? 0.18 : 0.12} />
+                    <Circle cx={points[i].x} cy={points[i].y} r={isSelected ? 18 : 7} fill={brandSoft} opacity={isSelected ? 0.18 : 0.12} />
                     {isSelected && (
-                      <Circle cx={points[i].x} cy={points[i].y} r={9} fill="#166534" opacity={0.25} />
+                      <Circle cx={points[i].x} cy={points[i].y} r={9} fill={brandSoft} opacity={0.25} />
                     )}
                     <Circle
                       cx={points[i].x}
                       cy={points[i].y}
                       r={isSelected ? 5 : 3.5}
-                      fill={isSelected ? '#0D4429' : '#166534'}
+                      fill={isSelected ? (activitySheet ? FIGMA_HEADER : '#0D4429') : brand}
                       stroke="#FFFFFF"
                       strokeWidth={isSelected ? 2 : 1.5}
                     />
@@ -583,8 +614,47 @@ const styles = StyleSheet.create({
   wrapper: {
     marginTop: 4,
   },
+  wrapperSheet: {
+    marginTop: 0,
+  },
 
-  // Tabs
+  tabsSheet: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    width: '100%',
+    backgroundColor: '#ffffff',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: FIGMA_CARD_BORDER,
+    padding: 8,
+    marginBottom: 10,
+    gap: 6,
+    shadowColor: '#e9e9e9',
+    shadowOffset: { width: 15, height: 20 },
+    shadowOpacity: 0.43,
+    shadowRadius: 22.5,
+    elevation: 3,
+  },
+  tabSheet: {
+    flex: 1,
+    minWidth: 0,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+  },
+  tabActiveSheet: {
+    backgroundColor: FIGMA_SEG_SEL,
+  },
+  tabTextSheet: {
+    fontSize: 12,
+    fontFamily: 'Parkinsans_400Regular',
+    color: FIGMA_MUTED,
+  },
+  tabTextActiveSheet: {
+    fontFamily: 'Parkinsans_500Medium',
+    color: FIGMA_HEADER,
+  },
   tabs: {
     flexDirection: 'row',
     backgroundColor: '#F3F4F6',
@@ -659,6 +729,29 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 
+  dateRangeRowSheet: {
+    marginBottom: 12,
+    gap: 8,
+  },
+  dateRangeFieldSheet: {
+    backgroundColor: '#ffffff',
+    borderColor: FIGMA_CARD_BORDER,
+    shadowColor: '#e9e9e9',
+    shadowOffset: { width: 15, height: 20 },
+    shadowOpacity: 0.43,
+    shadowRadius: 45,
+    elevation: 4,
+  },
+  dateRangeLabelSheet: {
+    fontFamily: 'Parkinsans_500Medium',
+    color: FIGMA_MUTED,
+  },
+  dateRangeTextSheet: {
+    fontFamily: 'Parkinsans_500Medium',
+    color: FIGMA_HEADER,
+    textTransform: 'capitalize',
+  },
+
   // Picker modal (iOS)
   pickerOverlay: {
     flex: 1,
@@ -689,6 +782,10 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '700',
     fontSize: 15,
+  },
+
+  pickerConfirmBtnSheet: {
+    backgroundColor: FIGMA_HEADER,
   },
 
   // Stats card
@@ -723,6 +820,23 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginTop: 4,
   },
+  statsCardSheet: {
+    backgroundColor: 'rgba(4,193,41,0.08)',
+    borderColor: 'rgba(4,193,41,0.2)',
+  },
+  statsCardDateSheet: {
+    fontFamily: 'Parkinsans_600SemiBold',
+    color: FIGMA_HEADER,
+  },
+  statsCardCountSheet: {
+    fontFamily: 'Parkinsans_400Regular',
+    color: FIGMA_HEADER,
+  },
+  statsCardSpendSheet: {
+    fontFamily: 'Parkinsans_600SemiBold',
+    color: FIGMA_HEADER,
+  },
+
   statsItemsList: {
     backgroundColor: '#FFFFFF',
     borderRadius: 10,
@@ -803,6 +917,25 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
 
+  summaryRowSheet: {
+    marginBottom: 10,
+  },
+  summaryChipSheet: {
+    backgroundColor: FIGMA_SEG_SEL,
+    borderColor: 'rgba(4,193,41,0.2)',
+    borderRadius: 5,
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+  },
+  summaryCountSheet: {
+    fontFamily: 'Parkinsans_600SemiBold',
+    color: FIGMA_HEADER,
+  },
+  summaryLabelSheet: {
+    fontFamily: 'Parkinsans_400Regular',
+    color: FIGMA_HEADER,
+  },
+
   // Chart
   chartContainer: {
     alignItems: 'center',
@@ -813,6 +946,13 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: 4,
   },
+  chartContainerSheet: {
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    borderRadius: 0,
+    paddingTop: 4,
+  },
+
   xLabelsScroll: {
     marginTop: 2,
   },
@@ -871,6 +1011,32 @@ const styles = StyleSheet.create({
     borderColor: '#E5E7EB',
     overflow: 'hidden',
   },
+  emptyStateSheet: {
+    backgroundColor: '#ffffff',
+    borderColor: FIGMA_CARD_BORDER,
+  },
+  emptyIconWrapSheet: {
+    backgroundColor: FIGMA_SEG_SEL,
+  },
+  emptyTitleSheet: {
+    fontFamily: 'Parkinsans_600SemiBold',
+    color: FIGMA_HEADER,
+  },
+  emptySubtitleSheet: {
+    fontFamily: 'Parkinsans_400Regular',
+    color: FIGMA_MUTED,
+  },
+  emptyStatRowSheet: {
+    borderColor: FIGMA_CARD_BORDER,
+  },
+  emptyStatLabelSheet: {
+    fontFamily: 'Parkinsans_600SemiBold',
+    color: FIGMA_HEADER,
+  },
+  emptyStatSubSheet: {
+    fontFamily: 'Parkinsans_400Regular',
+  },
+
   emptyStatChip: {
     paddingVertical: 10,
     paddingHorizontal: 20,

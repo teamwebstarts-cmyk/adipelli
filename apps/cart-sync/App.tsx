@@ -2,6 +2,13 @@ import React, { useEffect, useRef, useState } from "react";
 import { LogBox } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import SplashScreen from "./components/SplashScreen";
+import { useFonts } from "expo-font";
+import {
+  Parkinsans_400Regular,
+  Parkinsans_500Medium,
+  Parkinsans_600SemiBold,
+  Parkinsans_700Bold,
+} from "@expo-google-fonts/parkinsans";
 import { ONBOARDING_COMPLETE_KEY } from "./constants/storageKeys";
 import {
   NavigationContainer,
@@ -303,6 +310,17 @@ function AppContent() {
 }
 
 export default function App() {
+  const [fontsLoaded] = useFonts({
+    Parkinsans_400Regular,
+    Parkinsans_500Medium,
+    Parkinsans_600SemiBold,
+    Parkinsans_700Bold,
+  });
+
+  if (!fontsLoaded) {
+    return <SplashScreen />;
+  }
+
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>

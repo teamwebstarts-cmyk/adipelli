@@ -5,6 +5,7 @@ import {
   TextInput,
   Switch,
   TouchableOpacity,
+  Pressable,
   ScrollView,
   FlatList,
   Modal,
@@ -19,9 +20,10 @@ import {
   Animated,
   PanResponder,
   KeyboardAvoidingView,
-  Keyboard,
   LogBox,
   BackHandler,
+  Image,
+  useWindowDimensions,
 } from 'react-native';
 
 // Hide RN warning about FlatList inside ScrollView (dropdown/list overlays).
@@ -31,8 +33,6 @@ LogBox.ignoreLogs([
 import {
   Search,
   SlidersHorizontal,
-  Grid3x3,
-  List,
   Plus,
   Edit2,
   Trash2,
@@ -45,19 +45,15 @@ import {
   TrendingUp,
   Filter,
   Download,
-  Minus,
   PackagePlus,
   PackageMinus,
   Zap,
   Layers,
   AlertCircle,
-  Eye,
   Info,
-  HelpCircle,
   Store,
   ArrowRight,
   Clock,
-  ScanBarcode,
   Flag,
   Tag,
   FileText,
@@ -84,10 +80,10 @@ import { prefetchCache } from '../../utils/prefetchCache';
 import { queryClient } from '../../lib/queryClient';
 import { dashboardQueryKeys } from '../../hooks/useDashboardQuery';
 import { pickPhotoForStore, validateFileSize } from '../../utils/imagePickerHelper';
-import { Image } from 'react-native';
 import { useFeedback } from '../../components/FeedbackSystem';
 import { Skeleton, SkeletonCard, ProductCardSkeleton } from '../../components/SkeletonLoader';
 import { useNavigation, useRoute, NavigationProp, useFocusEffect, useIsFocused } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 import { TourGuide, TourStep } from '../../components/TourGuide';
 import { userService } from '../../services';
@@ -100,6 +96,90 @@ import { ReportIssueModal } from '../../components/ReportIssueModal';
 import { ModalDimmedBackdrop } from '../../components/ModalDimmedBackdrop';
 import { cartEvents } from '../../utils/cartEvents';
 import { CartItemStatus } from '@adipeli/shared-types/src/cart';
+import QuickAddModal from './QuickAddModal';
+import FilterProductsModal from './FilterProductsModal';
+import PendingReviewModal from './PendingReviewModal';
+import QuickStockUpdateModal from './QuickStockUpdateModal';
+import HeaderBottomAccentStrip from './HeaderBottomAccentStrip';
+import { bottomNavContentInset } from '../constants/bottomNav';
+import {
+  HEADER_BAND_SCALE,
+  HEADER_BACK_MARGIN_LEFT_PT,
+  FIGMA_SEARCH_FIELD_H_PT,
+  FIGMA_INV_HEADER_SEARCH_BOTTOM_GAP_PT,
+} from '../constants/screenHeader';
+
+/** Figma Inventory frame 101:2484 — header band height scales with shared raster (see screenHeader). */
+const FIGMA_INV_HEADER_H = 262 * HEADER_BAND_SCALE;
+const FIGMA_INV_HEADER_BOTTOM_PAD = FIGMA_INV_HEADER_SEARCH_BOTTOM_GAP_PT;
+const FIGMA_W = 428;
+/** Figma tile grid — frame 101:2945 */
+const FIGMA_TILE_W = 190;
+const FIGMA_TILE_H_PT = 248.935;
+const FIGMA_TILE_COL_GAP_PT = 10.09;
+const FIGMA_TILE_ROW_GAP_PT = 9.745;
+const FIGMA_TILE_PADDING_X_PT = (FIGMA_TILE_W - 167.381) / 2;
+
+const INV = {
+  headerGreen: '#083b30',
+  accentYellow: '#ffc508',
+  primaryText: '#070606',
+  bodyText: '#2a2929',
+  muted: '#9f9e9e',
+  inStock: '#04c129',
+  cardBorder: '#f3f3f3',
+  thumbBorder: '#f8f8f8',
+  actionBorder: '#e6e6e6',
+  screenBg: '#ffffff',
+};
+
+const INV_ASSETS = {
+  bodyGradientBg: require('../../assets/images/dashboard/body-gradient-bg.png'),
+  headerBgShared: require('../../assets/images/dashboard/header-bg.png'),
+  backChevron: require('../../assets/images/dashboard/back-chevron-figma.png'),
+  iconSearch: require('../../assets/images/inventory/icon-search.png'),
+  iconBarcode: require('../../assets/images/inventory/icon-barcode.png'),
+  iconFilterTile: require('../../assets/images/inventory/icon-filter-tile.png'),
+  iconHistory: require('../../assets/images/inventory/icon-history.png'),
+  iconGrid: require('../../assets/images/inventory/icon-list-view-active.png'),
+  iconList: require('../../assets/images/inventory/icon-grid-view.png'),
+  iconAddBox: require('../../assets/images/inventory/icon-add-box.png'),
+  iconMinus: require('../../assets/images/inventory/icon-minus-red.png'),
+  iconPlus: require('../../assets/images/inventory/icon-plus-green.png'),
+  lineV: require('../../assets/images/inventory/line-vertical.png'),
+  dotInStock: require('../../assets/images/inventory/dot-in-stock.png'),
+  dotLow: require('../../assets/images/inventory/dot-low-stock.png'),
+  iconCartEnd: require('../../assets/images/inventory/icon-cart-end.png'),
+  fabBg: require('../../assets/images/inventory/fab-bg.png'),
+  iconHelpComposite: require('../../assets/images/inventory/icon-help-composite.png'),
+  productThumb: require('../../assets/images/inventory/product-thumb.png'),
+  tileQtyMinus: require('../../assets/images/inventory/tile-qty-minus.png'),
+  tileQtyPlus: require('../../assets/images/inventory/tile-qty-plus.png'),
+};
+
+function invU(n: number, sx: number) {
+  return (n * sx * 1000) / 1000;
+}
+
+function invCardShadow() {
+  return {
+    shadowColor: '#e9e9e9',
+    shadowOffset: { width: 15, height: 20 },
+    shadowOpacity: 0.62,
+    shadowRadius: 45,
+    elevation: 6,
+  };
+}
+
+function invTileCardShadow() {
+  return {
+    shadowColor: '#e9e9e9',
+    shadowOffset: { width: 15, height: 20 },
+    shadowOpacity: 0.25,
+    shadowRadius: 45,
+    elevation: 4,
+  };
+}
 
 const categoryDropdownStyles = StyleSheet.create({
   dropdownPanel: {
@@ -122,10 +202,12 @@ const categoryDropdownStyles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   optionText: {
+    fontFamily: 'Parkinsans_500Medium',
     fontSize: 14,
     color: '#111827',
   },
   optionSubText: {
+    fontFamily: 'Parkinsans_400Regular',
     fontSize: 12,
     color: '#6B7280',
   },
@@ -337,42 +419,6 @@ const ProductStockInput = React.memo(({
 
 ProductStockInput.displayName = 'ProductStockInput';
 
-// Memoized row for Quick Add category list (virtualized) - avoids re-renders when list scrolls
-const QuickAddCategoryRow = React.memo(({
-  category,
-  categoryProductCount,
-  onPress,
-  disabled,
-}: {
-  category: string;
-  categoryProductCount: number;
-  onPress: () => void;
-  disabled: boolean;
-}) => (
-  <TouchableOpacity
-    style={styles.categoryCard}
-    onPress={onPress}
-    activeOpacity={0.75}
-    disabled={disabled}
-  >
-    <View style={styles.categoryCardLeft}>
-      <View style={styles.categoryIcon}>
-        <Package color="#166534" size={24} />
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text style={styles.categoryCardTitle}>{category}</Text>
-        <Text style={styles.categoryCardCount}>
-          {categoryProductCount} product{categoryProductCount !== 1 ? 's' : ''} available
-        </Text>
-      </View>
-    </View>
-    <View style={styles.eyeIconButton}>
-      <Eye color="#166534" size={20} />
-    </View>
-  </TouchableOpacity>
-));
-QuickAddCategoryRow.displayName = 'QuickAddCategoryRow';
-
 const VALID_STATUS_FILTERS = ['In Stock', 'Low Stock', 'Out of Stock'];
 
 const InventoryManagement = () => {
@@ -393,7 +439,7 @@ const InventoryManagement = () => {
   const [pendingQueueItems, setPendingQueueItems] = useState<IProduct[]>([]);
   const [loadingPendingQueue, setLoadingPendingQueue] = useState(false);
   const [quickAddVisible, setQuickAddVisible] = useState(false);
-  const [quickAddContentReady, setQuickAddContentReady] = useState(false);
+  const [quickStockSubmitting, setQuickStockSubmitting] = useState(false);
   const [autoPopulateVisible, setAutoPopulateVisible] = useState(false);
   const [categoryProductsVisible, setCategoryProductsVisible] = useState(false);
   const [reportIssueVisible, setReportIssueVisible] = useState(false);
@@ -476,7 +522,6 @@ const InventoryManagement = () => {
     }, [statusFilterParam, fromProductId, forceListParam, navTokenParam, openNewProductsModalOnBackParam])
   );
   const [selectedProduct, setSelectedProduct] = useState<any>(null);
-  const [stockAdjustment, setStockAdjustment] = useState('');
   const [detailProductPrice, setDetailProductPrice] = useState('');
   const [detailCostPrice, setDetailCostPrice] = useState('');
   const [detailDealPrice, setDetailDealPrice] = useState('');
@@ -490,6 +535,8 @@ const InventoryManagement = () => {
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [isLoadingMoreInventory, setIsLoadingMoreInventory] = useState(false);
   const feedback = useFeedback();
+  const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
 
   const detailInventoryProductId = useMemo(() => {
     if (!selectedProduct) return '';
@@ -502,6 +549,18 @@ const InventoryManagement = () => {
 
   const canViewStoreProductConfigs =
     user?.role === UserRole.ADMIN || user?.role === UserRole.OWNER || user?.role === UserRole.STORE_MANAGER;
+
+  const pendingReviewModalRows = useMemo(
+    () =>
+      pendingQueueItems.map((item) => ({
+        id: String(item._id ?? ''),
+        title: item.name || 'Product',
+        category: item.category,
+        sku: item.upc != null ? String(item.upc) : undefined,
+        imageUri: item.images?.[0],
+      })),
+    [pendingQueueItems],
+  );
 
   const [storeProductPriceByProductId, setStoreProductPriceByProductId] = useState<Record<string, number>>({});
   const storeProductPriceFetchedRef = useRef<Set<string>>(new Set());
@@ -639,27 +698,6 @@ const InventoryManagement = () => {
       cancelled = true;
     };
   }, [currentScreen, store?._id, selectedProduct?.inventoryId, detailInventoryProductId]);
-
-  // Defer Quick Add modal content to next tick - prevents UI freeze when opening (overlay renders first)
-  useEffect(() => {
-    if (quickAddVisible) {
-      const t = setTimeout(() => setQuickAddContentReady(true), 16);
-      return () => clearTimeout(t);
-    } else {
-      setQuickAddContentReady(false);
-    }
-  }, [quickAddVisible]);
-
-  // Keyboard visibility - only enable KeyboardAvoidingView when keyboard is open (avoids bottom gap when closed)
-  const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
-  useEffect(() => {
-    const showSub = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setIsKeyboardVisible(true));
-    const hideSub = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setIsKeyboardVisible(false));
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, []);
 
   // Stable handler for search input - immediate UI update, debounced search (like Cart)
   const handleSearchChange = useCallback((text: string) => {
@@ -2110,14 +2148,12 @@ const InventoryManagement = () => {
 
   const openQuickAddModal = useCallback((product: any) => {
     setSelectedProduct(product);
-    setStockAdjustment('');
     setQuickAddVisible(true);
   }, []);
 
   const openDetailQuickStockEditor = useCallback(() => {
-    // Same as inventory page: open the full-screen Quick Stock Update modal
+    // Same as inventory page: open the Quick Stock Update sheet
     if (selectedProduct) {
-      setStockAdjustment('');
       setQuickAddVisible(true);
     }
   }, [selectedProduct]);
@@ -2228,10 +2264,14 @@ const InventoryManagement = () => {
   const scrollPositionRef = useRef(0);
 
   // Stable style for grid rows to avoid re-render loops when switching view mode
-  const gridColumnWrapperStyle = useMemo(
-    () => (viewMode === 'grid' ? { marginBottom: isSmallScreen ? 10 : 12, gap: isSmallScreen ? 10 : 12 } : undefined),
-    [viewMode, isSmallScreen]
-  );
+  const gridColumnWrapperStyle = useMemo(() => {
+    if (viewMode !== 'grid') return undefined;
+    const sx = windowWidth / FIGMA_W;
+    return {
+      marginBottom: invU(FIGMA_TILE_ROW_GAP_PT, sx),
+      gap: invU(FIGMA_TILE_COL_GAP_PT, sx),
+    };
+  }, [viewMode, windowWidth]);
 
   // Track scroll position
   const handleScroll = useCallback((event: any) => {
@@ -2389,6 +2429,20 @@ const InventoryManagement = () => {
     }
   }, [inventoryItems, inventorySearchResult, searchQuery, fetchInventory, feedback, selectedProduct, store?._id]);
 
+  const handleQuickStockConfirm = useCallback(
+    async (adjustment: number) => {
+      const p = selectedProduct;
+      if (!p?.inventoryId || !(p.productInventoryId || p.productId) || !adjustment) return;
+      setQuickStockSubmitting(true);
+      try {
+        await handleQuickStockUpdate(p.inventoryId, p.productInventoryId || p.productId, adjustment);
+        setQuickAddVisible(false);
+      } finally {
+        setQuickStockSubmitting(false);
+      }
+    },
+    [selectedProduct, handleQuickStockUpdate],
+  );
 
   // Memoize profit margin calculation to prevent recalculation on every render
   const profitMargin = useMemo(() => {
@@ -2681,137 +2735,251 @@ const InventoryManagement = () => {
       );
     }
 
+    const invSx = windowWidth / FIGMA_W;
+    const invInsetX = invU(22.03, invSx);
+    const invHeaderImgH = invU(FIGMA_INV_HEADER_H, invSx);
+    const invHeaderBlockH = insets.top + invHeaderImgH;
+    const invHeaderOverlayBottomPad = invU(FIGMA_INV_HEADER_BOTTOM_PAD, invSx);
+    const invSearchH = invU(FIGMA_SEARCH_FIELD_H_PT, invSx);
+    const invSearchW = invU(322.094, invSx);
+    const invFilterW = invU(55, invSx);
+    const invFilterGap = invU(7.976, invSx);
+    const invBackIconH = invU(15, invSx);
+    const invBodyGradH = windowWidth * (960 / 428);
+    const invNavInset = bottomNavContentInset(invSx, insets.bottom);
+    const invTileGap = invU(FIGMA_TILE_COL_GAP_PT, invSx);
+    const invTileRowGap = invU(FIGMA_TILE_ROW_GAP_PT, invSx);
+    const invGridContentW = windowWidth - invInsetX * 2;
+    const invTileColW = (invGridContentW - invTileGap) / 2;
+    const invTilePadX = (invTileColW * FIGMA_TILE_PADDING_X_PT) / FIGMA_TILE_W;
+    const invTileImageWellW = invTileColW - 2 * invTilePadX;
+    const invTileImageWellH = invU(120, invSx);
+    const invTileImageInset = invTileImageWellW * (110.272 / 167.381);
+
     return (
       <View style={styles.app}>
-        <View style={styles.container}>
-          <StatusBar barStyle="light-content" backgroundColor="#166534" />
+        <View style={{ flex: 1, backgroundColor: INV.screenBg }}>
+          <StatusBar barStyle="light-content" backgroundColor={INV.headerGreen} />
 
-          <View style={styles.header}>
-            {/* Decorative Pattern Circles */}
-            <View style={styles.headerPattern}>
-              <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
-              <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
-              <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
-            </View>
-            <View style={styles.headerContent}>
-              <View style={styles.headerLeft}>
-                <Text style={styles.headerTitle}>Inventory</Text>
-                <Text style={styles.headerSubtitle}>
-                  {`${searchQuery.trim() ? products.length : (totalInventoryProducts ?? products.length)} products • Quick Actions`}
-                </Text>
+          <View style={{ zIndex: 10, elevation: 10, backgroundColor: INV.screenBg, width: windowWidth }} pointerEvents="box-none">
+            <View style={{ height: invHeaderBlockH, width: windowWidth, overflow: 'hidden', backgroundColor: INV.headerGreen }}>
+              <View style={{ height: insets.top, width: windowWidth, backgroundColor: INV.headerGreen }} />
+              <View style={{ width: windowWidth, height: invHeaderImgH, overflow: 'hidden', backgroundColor: INV.headerGreen }}>
+                <Image
+                  source={INV_ASSETS.headerBgShared}
+                  style={{ width: windowWidth, height: invHeaderImgH }}
+                  resizeMode="stretch"
+                  accessibilityIgnoresInvertColors
+                />
               </View>
-              <View style={styles.headerRight}>
-                <TouchableOpacity
-                  style={styles.headerButton}
-                  onPress={() => setShowTourGuide(true)}
-                  activeOpacity={0.7}
-                  accessibilityLabel="Show tour guide again"
-                >
-                  <HelpCircle color="#FFFFFF" size={isSmallScreen ? 18 : 20} strokeWidth={2.5} />
-                </TouchableOpacity>
-                <View ref={headerQuickAddRef} collapsable={false}>
-                  <TouchableOpacity
-                    style={styles.headerButton}
-                    onPress={() => {
-                      // Open modal first
-                      setAutoPopulateVisible(true);
-                      // Then refresh products if needed (don't block modal opening)
-                      if (!isLoadingProducts && !fetchingProductsRef.current && allProducts.length === 0) {
-                        fetchAllProducts();
-                      }
-                    }}
-                    activeOpacity={0.7}
-                  >
-                    <Zap color="#FFFFFF" size={isSmallScreen ? 18 : 20} strokeWidth={2.5} />
-                  </TouchableOpacity>
-                </View>
-              </View>
-            </View>
-          </View>
+              <View
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  bottom: 0,
+                  zIndex: 2,
+                  flexDirection: 'column',
+                  justifyContent: 'flex-end',
+                  paddingTop: insets.top,
+                  paddingBottom: invHeaderOverlayBottomPad,
+                }}
+                pointerEvents="box-none"
+              >
+                <View style={{ paddingHorizontal: invInsetX, width: '100%' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' }}>
+                    <Pressable
+                      hitSlop={14}
+                      accessibilityRole="button"
+                      accessibilityLabel="Go back"
+                      onPress={() => {
+                        if ((navigation as any).canGoBack?.()) {
+                          navigation.goBack();
+                        }
+                      }}
+                      style={{ paddingVertical: 4, paddingRight: 12, marginLeft: invU(HEADER_BACK_MARGIN_LEFT_PT, invSx) }}
+                    >
+                      <Image
+                        source={INV_ASSETS.backChevron}
+                        style={{ height: invBackIconH, aspectRatio: 23 / 18 }}
+                        resizeMode="contain"
+                        accessibilityIgnoresInvertColors
+                      />
+                    </Pressable>
+                  </View>
 
-
-
-          <View style={styles.searchSection}>
-            <View ref={searchBarRef} collapsable={false} style={[styles.searchContainer, searchFocused && styles.searchContainerFocused]}>
-              <Search color="#6B7280" size={20} />
-              <TextInput
-                style={styles.searchInput}
-                placeholder="Search products, SKU or UPC..."
-                placeholderTextColor="#6B7280"
-                value={searchInputValue}
-                onChangeText={handleSearchChange}
-                onFocus={() => setSearchFocused(true)}
-                onBlur={() => setSearchFocused(false)}
-                blurOnSubmit={false}
-                autoCorrect={false}
-                autoCapitalize="none"
-                returnKeyType="search"
-                underlineColorAndroid="transparent"
-              />
-              {searchInputValue.length > 0 ? (
-                <TouchableOpacity
-                  style={styles.searchScanButton}
-                  onPress={handleClearSearch}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  activeOpacity={0.7}
-                >
-                  <X color="#6B7280" size={20} strokeWidth={2.5} />
-                </TouchableOpacity>
-              ) : (
-                <TouchableOpacity
-                  style={styles.searchScanButton}
-                  onPress={() => setShowUpcScanner(true)}
-                  activeOpacity={0.7}
-                >
-                  <ScanBarcode color="#14532d" size={22} strokeWidth={2} />
-                </TouchableOpacity>
-              )}
-            </View>
-
-            <View style={styles.actionRow}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <View ref={filterButtonRef} collapsable={false}>
-                  <TouchableOpacity
-                    style={styles.filterButton}
-                    onPress={() => setFilterVisible(true)}
-                  >
-                    <Filter color="#14532d" size={20} />
-                    <Text style={styles.filterButtonText}>Filters</Text>
-                    {(selectedCategory !== 'All' || selectedStatus !== 'All') && (
-                      <View style={styles.filterBadge}>
-                        <Text style={styles.filterBadgeText}>•</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', width: '100%', marginTop: invU(18, invSx) }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
+                      <Text
+                        style={{
+                          fontFamily: 'Parkinsans_700Bold',
+                          color: '#ffffff',
+                          textTransform: 'capitalize',
+                          fontSize: invU(24, invSx),
+                          lineHeight: invU(33, invSx),
+                        }}
+                        {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+                      >
+                        Inventory
+                      </Text>
+                      <View style={{ marginLeft: invU(6, invSx), justifyContent: 'center', transform: [{ translateY: invU(-1.5, invSx) }] }}>
+                        <Pressable
+                          hitSlop={10}
+                          accessibilityRole="button"
+                          accessibilityLabel="Show tour guide again"
+                          onPress={() => setShowTourGuide(true)}
+                        >
+                          <Image
+                            source={INV_ASSETS.iconHelpComposite}
+                            style={{ width: invU(19.307, invSx), height: invU(19.307, invSx) }}
+                            resizeMode="contain"
+                            accessibilityIgnoresInvertColors
+                          />
+                        </Pressable>
                       </View>
-                    )}
-                  </TouchableOpacity>
-                </View>
+                    </View>
+                    <View style={{ flex: 1, minWidth: 10 }} />
+                    <View ref={headerQuickAddRef} collapsable={false}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Quick add"
+                        onPress={() => {
+                          setAutoPopulateVisible(true);
+                          if (!isLoadingProducts && !fetchingProductsRef.current && allProducts.length === 0) {
+                            fetchAllProducts();
+                          }
+                        }}
+                        style={{ flexShrink: 0 }}
+                      >
+                        <Text
+                          style={{
+                            fontFamily: 'Parkinsans_600SemiBold',
+                            color: INV.accentYellow,
+                            textDecorationLine: 'underline',
+                            textTransform: 'capitalize',
+                            fontSize: invU(16, invSx),
+                            lineHeight: invU(23, invSx),
+                            textAlign: 'right',
+                          }}
+                          numberOfLines={1}
+                        >
+                          Quick Add
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </View>
 
-                {canViewPendingQueue ? (
-                  <TouchableOpacity
-                    style={styles.pendingQueueButton}
-                    onPress={() => setPendingQueueVisible(true)}
-                    accessibilityLabel="Pending product approvals"
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  <Text
+                    style={{
+                      fontFamily: 'Parkinsans_400Regular',
+                      color: '#ffffff',
+                      marginTop: invU(4, invSx),
+                      fontSize: invU(14, invSx),
+                      lineHeight: invU(25, invSx),
+                    }}
                   >
-                    <Clock color="#14532d" size={22} strokeWidth={2.25} />
-                  </TouchableOpacity>
-                ) : null}
-              </View>
+                    {`${searchQuery.trim() ? products.length : (totalInventoryProducts ?? products.length)} products`}
+                  </Text>
 
-              <View ref={viewToggleRef} collapsable={false} style={styles.viewToggle}>
-                <TouchableOpacity
-                  style={[styles.viewButton, viewMode === 'grid' && styles.viewButtonActive]}
-                  onPress={() => requestAnimationFrame(() => setViewMode('grid'))}
-                >
-                  <Grid3x3 color={viewMode === 'grid' ? '#FFFFFF' : '#6B7280'} size={20} />
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.viewButton, viewMode === 'list' && styles.viewButtonActive]}
-                  onPress={() => requestAnimationFrame(() => setViewMode('list'))}
-                >
-                  <List color={viewMode === 'list' ? '#FFFFFF' : '#6B7280'} size={20} />
-                </TouchableOpacity>
+                  <View ref={searchBarRef} collapsable={false} style={{ flexDirection: 'row', alignItems: 'center', marginTop: invU(18, invSx) }}>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        backgroundColor: '#ffffff',
+                        borderWidth: 1,
+                        borderColor: 'rgba(255,255,255,0.18)',
+                        width: invSearchW,
+                        height: invSearchH,
+                        borderRadius: invU(10, invSx),
+                        paddingLeft: invU(14, invSx),
+                        paddingRight: invU(12, invSx),
+                      }}
+                    >
+                      <Image
+                        source={INV_ASSETS.iconSearch}
+                        style={{ width: invU(18, invSx), height: invU(18, invSx), marginRight: invU(8, invSx) }}
+                        resizeMode="contain"
+                      />
+                      <TextInput
+                        placeholder="search products, SKU or UPC..."
+                        placeholderTextColor={INV.muted}
+                        style={{
+                          fontFamily: 'Parkinsans_400Regular',
+                          color: INV.primaryText,
+                          paddingVertical: 0,
+                          fontSize: invU(14, invSx),
+                          letterSpacing: 0.14,
+                          flex: 1,
+                        }}
+                        value={searchInputValue}
+                        onChangeText={handleSearchChange}
+                        onFocus={() => setSearchFocused(true)}
+                        onBlur={() => setSearchFocused(false)}
+                        blurOnSubmit={false}
+                        autoCorrect={false}
+                        autoCapitalize="none"
+                        returnKeyType="search"
+                        underlineColorAndroid="transparent"
+                      />
+                      {searchInputValue.length > 0 ? (
+                        <Pressable onPress={handleClearSearch} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} style={{ padding: 4 }}>
+                          <X color="#6B7280" size={20} strokeWidth={2.5} />
+                        </Pressable>
+                      ) : (
+                        <Pressable onPress={() => setShowUpcScanner(true)} style={{ padding: 2 }}>
+                          <Image
+                            source={INV_ASSETS.iconBarcode}
+                            style={{ width: invU(24, invSx), height: invU(24, invSx) }}
+                            resizeMode="contain"
+                          />
+                        </Pressable>
+                      )}
+                    </View>
+                    <View ref={filterButtonRef} collapsable={false}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Filter products"
+                        onPress={() => setFilterVisible(true)}
+                        style={{
+                          width: invFilterW,
+                          height: invFilterW,
+                          borderRadius: invU(10, invSx),
+                          marginLeft: invFilterGap,
+                          backgroundColor: 'transparent',
+                          borderWidth: 1,
+                          borderColor: 'rgba(255,255,255,0.13)',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Image
+                          source={INV_ASSETS.iconFilterTile}
+                          style={{ width: invU(26, invSx), height: invU(26, invSx) }}
+                          resizeMode="contain"
+                          accessibilityIgnoresInvertColors
+                        />
+                        {(selectedCategory !== 'All' || selectedStatus !== 'All') ? (
+                          <View
+                            style={{
+                              position: 'absolute',
+                              top: 4,
+                              right: 4,
+                              width: 8,
+                              height: 8,
+                              borderRadius: 4,
+                              backgroundColor: INV.accentYellow,
+                            }}
+                          />
+                        ) : null}
+                      </Pressable>
+                    </View>
+                  </View>
+                </View>
               </View>
             </View>
+            <HeaderBottomAccentStrip width={windowWidth} sx={invSx} />
           </View>
 
           <UPCScannerModal
@@ -2825,6 +2993,24 @@ const InventoryManagement = () => {
           />
 
           <View ref={productListRef} collapsable={false} style={{ flex: 1 }}>
+            <View
+              style={{
+                position: 'absolute',
+                left: 0,
+                right: 0,
+                top: 0,
+                bottom: 0,
+                zIndex: -1,
+              }}
+              pointerEvents="none"
+            >
+              <Image
+                source={INV_ASSETS.bodyGradientBg}
+                style={{ width: windowWidth, height: invBodyGradH }}
+                resizeMode="cover"
+                accessibilityIgnoresInvertColors
+              />
+            </View>
             <FlatList
               ref={listRef}
               data={filteredProducts}
@@ -2842,9 +3028,17 @@ const InventoryManagement = () => {
               maxToRenderPerBatch={10}
               windowSize={6}
               removeClippedSubviews={true}
-              style={styles.productList}
+              style={{ flex: 1, marginTop: 0, backgroundColor: 'transparent' }}
               showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.productListContent}
+              contentContainerStyle={[
+                styles.productListContent,
+                {
+                  paddingHorizontal: invInsetX,
+                  paddingTop: invU(2, invSx),
+                  paddingBottom: invU(120, invSx) + invNavInset,
+                  backgroundColor: 'transparent',
+                },
+              ]}
               keyboardShouldPersistTaps="handled"
               onScroll={handleScroll}
               scrollEventThrottle={16}
@@ -2853,7 +3047,7 @@ const InventoryManagement = () => {
               ListFooterComponent={
                 isLoadingMoreInventory && !searchQuery.trim() ? (
                   <View style={{ paddingVertical: 16, alignItems: 'center' }}>
-                    <ActivityIndicator size="small" color="#166534" />
+                    <ActivityIndicator size="small" color={INV.headerGreen} />
                   </View>
                 ) : null
               }
@@ -2861,11 +3055,90 @@ const InventoryManagement = () => {
                 <RefreshControl
                   refreshing={isRefreshing}
                   onRefresh={onRefresh}
-                  colors={['#166534']}
-                  tintColor="#166534"
+                  colors={[INV.headerGreen]}
+                  tintColor={INV.headerGreen}
                 />
               }
               columnWrapperStyle={gridColumnWrapperStyle}
+              ListHeaderComponent={
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    paddingHorizontal: invInsetX,
+                    paddingTop: invU(14, invSx),
+                    paddingBottom: invU(12, invSx),
+                    backgroundColor: INV.screenBg,
+                  }}
+                >
+                  {canViewPendingQueue ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Pending review"
+                      hitSlop={10}
+                      onPress={() => setPendingQueueVisible(true)}
+                    >
+                      <Image
+                        source={INV_ASSETS.iconHistory}
+                        style={{ width: invU(22, invSx), height: invU(22, invSx) }}
+                        resizeMode="contain"
+                      />
+                    </Pressable>
+                  ) : (
+                    <View style={{ width: invU(22, invSx) }} />
+                  )}
+                  <View style={{ flex: 1 }} />
+                  <View ref={viewToggleRef} collapsable={false} style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Tile grid view"
+                      hitSlop={6}
+                      onPress={() => requestAnimationFrame(() => setViewMode('grid'))}
+                      style={{
+                        width: invU(28, invSx),
+                        height: invU(28, invSx),
+                        borderRadius: invU(6, invSx),
+                        marginRight: invU(16, invSx),
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Image
+                        source={INV_ASSETS.iconGrid}
+                        style={{
+                          width: invU(18, invSx),
+                          height: invU(18, invSx),
+                          tintColor: viewMode === 'grid' ? INV.inStock : INV.bodyText,
+                        }}
+                        resizeMode="contain"
+                      />
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="List view"
+                      hitSlop={6}
+                      onPress={() => requestAnimationFrame(() => setViewMode('list'))}
+                      style={{
+                        width: invU(28, invSx),
+                        height: invU(28, invSx),
+                        borderRadius: invU(6, invSx),
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Image
+                        source={INV_ASSETS.iconList}
+                        style={{
+                          width: invU(18, invSx),
+                          height: invU(18, invSx),
+                          tintColor: viewMode === 'list' ? INV.inStock : INV.bodyText,
+                        }}
+                        resizeMode="contain"
+                      />
+                    </Pressable>
+                  </View>
+                </View>
+              }
               ListEmptyComponent={
                 isInitialLoading && !hasFetchedInventoryRef.current ? (
                   <View style={[styles.productListContent, styles.gridContainer]}>
@@ -2930,17 +3203,43 @@ const InventoryManagement = () => {
                   </View>
                 ) : null
               }
-              renderItem={({ item: product }) => {
+              renderItem={({ item: product, index }) => {
                 if (product.isDataIncomplete) {
                   return viewMode === 'grid' ? (
-                    <View style={[styles.gridCard, { flex: 1, minWidth: 0, marginBottom: 0, backgroundColor: '#f3f4f6', minHeight: isSmallScreen ? 180 : 200 }]} />
+                    <View
+                      style={[
+                        styles.gridCard,
+                        {
+                          width: invTileColW,
+                          marginRight: index % 2 === 0 ? invTileGap : 0,
+                          marginBottom: 0,
+                          backgroundColor: '#f3f4f6',
+                          minHeight: invU(FIGMA_TILE_H_PT, invSx),
+                        },
+                      ]}
+                    />
                   ) : (
                     <View style={[styles.listCard, { backgroundColor: '#f3f4f6', minHeight: 88 }]} />
                   );
                 }
                 if (viewMode === 'grid') {
+                  const rowIndex = Math.floor(index / 2);
+                  const totalRows = Math.ceil(filteredProducts.length / 2);
+                  const tileMarginBottom = rowIndex < totalRows - 1 ? invTileRowGap : 0;
                   return (
-                    <View style={[styles.gridCard, { flex: 1, minWidth: 0, marginBottom: 0 }]}>
+                    <View
+                      style={{
+                        width: invTileColW,
+                        marginRight: index % 2 === 0 ? invTileGap : 0,
+                        marginBottom: tileMarginBottom,
+                        borderRadius: invU(10, invSx),
+                        borderWidth: 1,
+                        borderColor: INV.cardBorder,
+                        backgroundColor: '#ffffff',
+                        overflow: 'hidden',
+                        ...invTileCardShadow(),
+                      }}
+                    >
                       <TouchableOpacity
                         activeOpacity={0.7}
                         onPress={() => {
@@ -2948,82 +3247,183 @@ const InventoryManagement = () => {
                           setCurrentScreen('detail');
                         }}
                       >
-                        <View style={styles.cardImageContainer}>
-                          {product.images && Array.isArray(product.images) && product.images.length > 0 && product.images[0] ? (
-                            <Image
-                              source={{ uri: product.images[0] }}
-                              style={styles.gridCardImage}
-                              resizeMode="contain"
-                            />
-                          ) : (
-                            <Text style={styles.productEmoji}>{product.image || '📦'}</Text>
-                          )}
-                          <View style={[styles.statusBadge,
-                          product.status === 'In Stock' && styles.statusInStock,
-                          product.status === 'Low Stock' && styles.statusLowStock,
-                          product.status === 'Out of Stock' && styles.statusOutStock
-                          ]}>
-                            <View style={[styles.statusDot,
-                            product.status === 'In Stock' && styles.dotInStock,
-                            product.status === 'Low Stock' && styles.dotLowStock,
-                            product.status === 'Out of Stock' && styles.dotOutStock
-                            ]} />
-                            <Text style={styles.statusText}>{product.status}</Text>
+                        <View style={{ paddingHorizontal: invTilePadX, paddingTop: invU(12, invSx) }}>
+                          <View style={{ position: 'relative', alignSelf: 'center' }}>
+                            <View
+                              style={{
+                                width: invTileImageWellW,
+                                height: invTileImageWellH,
+                                borderRadius: invU(12, invSx),
+                                borderWidth: 1,
+                                borderColor: INV.thumbBorder,
+                                backgroundColor: '#ffffff',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                              }}
+                            >
+                              {product.images && Array.isArray(product.images) && product.images.length > 0 && product.images[0] ? (
+                                <Image
+                                  source={{ uri: product.images[0] }}
+                                  style={{
+                                    width: invTileImageInset,
+                                    height: invTileImageInset,
+                                    borderRadius: invU(8, invSx),
+                                  }}
+                                  resizeMode="cover"
+                                  accessibilityIgnoresInvertColors
+                                />
+                              ) : (
+                                <Image
+                                  source={INV_ASSETS.productThumb}
+                                  style={{
+                                    width: invTileImageInset,
+                                    height: invTileImageInset,
+                                    borderRadius: invU(8, invSx),
+                                  }}
+                                  resizeMode="cover"
+                                  accessibilityIgnoresInvertColors
+                                />
+                              )}
+                            </View>
+                            <Pressable
+                              style={{ position: 'absolute', top: invU(6, invSx), right: invU(6, invSx), zIndex: 2, padding: 2 }}
+                              onPress={() => handleAddToCart(product)}
+                              disabled={product.status === 'Out of Stock'}
+                              accessibilityLabel="Add to cart"
+                            >
+                              <Image
+                                source={INV_ASSETS.iconCartEnd}
+                                style={{ width: invU(22, invSx), height: invU(22, invSx) }}
+                                resizeMode="contain"
+                              />
+                            </Pressable>
                           </View>
                         </View>
 
-                        <View style={styles.cardContent}>
-                          <Text style={styles.cardTitle} numberOfLines={2}>{formatProductName(product)}</Text>
-                          <Text style={styles.cardCategory}>{product.category.replace(/_/g, ' ')}{product.sizeOrVariant ? ` • ${product.sizeOrVariant}` : ''}</Text>
-                          <View style={styles.cardFooter}>
-                            {product.price ? <Text style={styles.cardPrice}>${product.price}</Text> : null}
-                            <Text style={styles.cardStock}>{product.stock} units</Text>
+                        <View style={{ paddingHorizontal: invTilePadX, marginTop: invU(10, invSx) }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                            {product.status === 'Out of Stock' ? (
+                              <View
+                                style={{
+                                  width: invU(5, invSx),
+                                  height: invU(5, invSx),
+                                  borderRadius: invU(3, invSx),
+                                  backgroundColor: INV.muted,
+                                  marginRight: invU(6, invSx),
+                                }}
+                              />
+                            ) : (
+                              <Image
+                                source={product.status === 'Low Stock' ? INV_ASSETS.dotLow : INV_ASSETS.dotInStock}
+                                style={{ width: invU(5, invSx), height: invU(5, invSx), marginRight: invU(6, invSx) }}
+                                resizeMode="contain"
+                              />
+                            )}
+                            <Text
+                              style={{
+                                fontFamily: 'Parkinsans_500Medium',
+                                fontSize: invU(12, invSx),
+                                lineHeight: invU(20, invSx),
+                                textTransform: 'capitalize',
+                                color:
+                                  product.status === 'Out of Stock'
+                                    ? INV.muted
+                                    : product.status === 'Low Stock'
+                                      ? INV.accentYellow
+                                      : INV.inStock,
+                              }}
+                            >
+                              {product.status}
+                            </Text>
+                          </View>
+
+                          <View style={{ marginTop: invU(10, invSx) }}>
+                            <Text
+                              style={{
+                                fontFamily: 'Parkinsans_500Medium',
+                                fontSize: invU(12, invSx),
+                                lineHeight: invU(18, invSx),
+                                color: INV.primaryText,
+                                textTransform: 'capitalize',
+                              }}
+                              numberOfLines={1}
+                            >
+                              {formatProductName(product)}
+                            </Text>
+                            <Text
+                              style={{
+                                fontFamily: 'Parkinsans_500Medium',
+                                fontSize: invU(12, invSx),
+                                lineHeight: invU(18, invSx),
+                                color: INV.bodyText,
+                                textTransform: 'capitalize',
+                              }}
+                              numberOfLines={1}
+                            >
+                              {product.category.replace(/_/g, ' ')}
+                              {product.sizeOrVariant ? ` • ${product.sizeOrVariant}` : ''}
+                            </Text>
                           </View>
                         </View>
                       </TouchableOpacity>
 
-                      {/* Quick Stock Controls */}
-                      <View style={styles.quickControls}>
-                        <TouchableOpacity
-                          style={styles.quickControlButton}
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          width: '100%',
+                          height: invU(44, invSx),
+                        }}
+                      >
+                        <Pressable
+                          style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 40 }}
                           onPress={() => {
                             if (product.inventoryId && (product.productInventoryId || product.productId)) {
                               handleQuickStockUpdate(product.inventoryId, product.productInventoryId || product.productId, -1);
                             }
                           }}
                           disabled={isLoading || !product.inventoryId || !(product.productInventoryId || product.productId)}
+                          accessibilityLabel="Decrease quantity"
                         >
-                          <Minus color="#EF4444" size={16} strokeWidth={2.5} />
-                        </TouchableOpacity>
-                        <View style={styles.quickControlDivider} />
-                        <TouchableOpacity
-                          style={styles.quickControlButton}
+                          <Image
+                            source={INV_ASSETS.tileQtyMinus}
+                            style={{ width: invU(18, invSx), height: invU(18, invSx) }}
+                            resizeMode="contain"
+                          />
+                        </Pressable>
+                        <View style={{ width: StyleSheet.hairlineWidth, height: invU(28, invSx), alignSelf: 'center', backgroundColor: INV.actionBorder }} />
+                        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 40 }}>
+                          <Text
+                            style={{
+                              fontFamily: 'Parkinsans_400Regular',
+                              fontSize: invU(12, invSx),
+                              lineHeight: invU(20, invSx),
+                              color: INV.bodyText,
+                              textTransform: 'capitalize',
+                              textAlign: 'center',
+                            }}
+                          >
+                            {product.stock} units
+                          </Text>
+                        </View>
+                        <View style={{ width: StyleSheet.hairlineWidth, height: invU(28, invSx), alignSelf: 'center', backgroundColor: INV.actionBorder }} />
+                        <Pressable
+                          style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 40 }}
                           onPress={() => {
                             if (product.inventoryId && (product.productInventoryId || product.productId)) {
                               handleQuickStockUpdate(product.inventoryId, product.productInventoryId || product.productId, 1);
                             }
                           }}
                           disabled={isLoading || !product.inventoryId || !(product.productInventoryId || product.productId)}
+                          accessibilityLabel="Increase quantity"
                         >
-                          <Plus color="#10B981" size={16} strokeWidth={2.5} />
-                        </TouchableOpacity>
-                        <View style={styles.quickControlDivider} />
-                        <TouchableOpacity
-                          style={styles.quickControlButton}
-                          onPress={() => openQuickAddModal(product)}
-                        >
-                          <PackagePlus color="#14532d" size={16} strokeWidth={2.5} />
-                        </TouchableOpacity>
+                          <Image
+                            source={INV_ASSETS.tileQtyPlus}
+                            style={{ width: invU(18, invSx), height: invU(18, invSx) }}
+                            resizeMode="contain"
+                          />
+                        </Pressable>
                       </View>
-                      <TouchableOpacity
-                        style={[styles.addToCartButton, product.status === 'Out of Stock' && styles.addToCartButtonDisabled]}
-                        onPress={() => handleAddToCart(product)}
-                        disabled={product.status === 'Out of Stock'}
-                        activeOpacity={0.8}
-                      >
-                        <ShoppingCart color="#FFFFFF" size={14} strokeWidth={2.5} />
-                        <Text style={styles.addToCartButtonText}>Add to Cart</Text>
-                      </TouchableOpacity>
                     </View>
                   );
                 }
@@ -3036,460 +3436,292 @@ const InventoryManagement = () => {
                     }}
                     disabled={isLoading || !product.inventoryId || !(product.productInventoryId || product.productId)}
                   >
-                    <TouchableOpacity
-                      activeOpacity={0.7}
-                      style={styles.listCardMain}
-                      onPress={() => {
-                        setSelectedProduct(product);
-                        setCurrentScreen('detail');
-                      }}
+                    <View
+                      style={[
+                        styles.listCard,
+                        {
+                          borderColor: INV.cardBorder,
+                          borderWidth: 1,
+                          borderRadius: invU(10, invSx),
+                          marginBottom: invU(10.7, invSx),
+                          ...invCardShadow(),
+                        },
+                      ]}
                     >
-                      <View style={styles.listCardImage}>
-                        {product.images && Array.isArray(product.images) && product.images.length > 0 && product.images[0] ? (
+                      <TouchableOpacity
+                        activeOpacity={0.7}
+                        onPress={() => {
+                          setSelectedProduct(product);
+                          setCurrentScreen('detail');
+                        }}
+                        style={{ paddingHorizontal: invU(12, invSx), paddingTop: invU(12, invSx), paddingBottom: invU(10, invSx) }}
+                      >
+                        <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+                          <View
+                            style={{
+                              width: invU(60, invSx),
+                              height: invU(60, invSx),
+                              borderRadius: invU(10, invSx),
+                              borderWidth: 1,
+                              borderColor: INV.thumbBorder,
+                              backgroundColor: '#ffffff',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              overflow: 'hidden',
+                            }}
+                          >
+                            {product.images && Array.isArray(product.images) && product.images.length > 0 && product.images[0] ? (
+                              <Image
+                                source={{ uri: product.images[0] }}
+                                style={{
+                                  width: invU(46.685, invSx),
+                                  height: invU(46.685, invSx),
+                                  borderRadius: invU(6, invSx),
+                                }}
+                                resizeMode="cover"
+                              />
+                            ) : (
+                              <Image
+                                source={INV_ASSETS.productThumb}
+                                style={{
+                                  width: invU(46.685, invSx),
+                                  height: invU(46.685, invSx),
+                                  borderRadius: invU(6, invSx),
+                                }}
+                                resizeMode="cover"
+                              />
+                            )}
+                          </View>
+                          <View style={{ flex: 1, marginLeft: invU(10, invSx), justifyContent: 'center', minWidth: 0 }}>
+                            <Text
+                              style={{
+                                fontFamily: 'Parkinsans_500Medium',
+                                fontSize: invU(14, invSx),
+                                lineHeight: invU(20, invSx),
+                                color: INV.primaryText,
+                                textTransform: 'capitalize',
+                              }}
+                              numberOfLines={2}
+                            >
+                              {formatProductName(product)}
+                            </Text>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', marginTop: invU(4, invSx) }}>
+                              <Text
+                                style={{
+                                  fontFamily: 'Parkinsans_400Regular',
+                                  fontSize: invU(12, invSx),
+                                  lineHeight: invU(20, invSx),
+                                  color: INV.bodyText,
+                                  textTransform: 'capitalize',
+                                }}
+                              >
+                                {product.category.replace(/_/g, ' ')}
+                                {product.sizeOrVariant ? ` • ${product.sizeOrVariant}` : ''}
+                              </Text>
+                              <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: invU(6, invSx) }}>
+                                {product.status === 'Out of Stock' ? (
+                                  <View
+                                    style={{
+                                      width: invU(7.084, invSx),
+                                      height: invU(7.084, invSx),
+                                      borderRadius: invU(4, invSx),
+                                      backgroundColor: INV.muted,
+                                      marginRight: invU(6, invSx),
+                                    }}
+                                  />
+                                ) : (
+                                  <Image
+                                    source={product.status === 'Low Stock' ? INV_ASSETS.dotLow : INV_ASSETS.dotInStock}
+                                    style={{ width: invU(7.084, invSx), height: invU(7.084, invSx), marginRight: invU(6, invSx) }}
+                                    resizeMode="contain"
+                                  />
+                                )}
+                                <Text
+                                  style={{
+                                    fontFamily: 'Parkinsans_400Regular',
+                                    fontSize: invU(12, invSx),
+                                    lineHeight: invU(20, invSx),
+                                    textTransform: 'capitalize',
+                                    color:
+                                      product.status === 'Out of Stock'
+                                        ? INV.muted
+                                        : product.status === 'Low Stock'
+                                          ? INV.accentYellow
+                                          : INV.inStock,
+                                  }}
+                                >
+                                  {product.status}
+                                </Text>
+                              </View>
+                            </View>
+                          </View>
+                        </View>
+                      </TouchableOpacity>
+
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          marginTop: invU(8, invSx),
+                          height: invU(36, invSx),
+                          paddingHorizontal: invU(12, invSx),
+                          paddingBottom: invU(10, invSx),
+                        }}
+                      >
+                        <Pressable
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            backgroundColor: '#ffffff',
+                            borderWidth: 1,
+                            borderColor: INV.actionBorder,
+                            width: invU(75, invSx),
+                            height: invU(35, invSx),
+                            borderRadius: invU(6, invSx),
+                          }}
+                          onPress={() => {
+                            if (product.inventoryId && (product.productInventoryId || product.productId)) {
+                              handleQuickStockUpdate(product.inventoryId, product.productInventoryId || product.productId, -5);
+                            }
+                          }}
+                          disabled={isLoading || !product.inventoryId || !(product.productInventoryId || product.productId)}
+                        >
                           <Image
-                            source={{ uri: product.images[0] }}
-                            style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 10 : 12 }}
+                            source={INV_ASSETS.iconMinus}
+                            style={{ width: invU(15, invSx), height: invU(15, invSx), marginRight: invU(4, invSx) }}
                             resizeMode="contain"
                           />
-                        ) : (
-                          <Text style={styles.listEmoji}>{product.image}</Text>
-                        )}
-                      </View>
+                          <Text style={{ fontFamily: 'Parkinsans_400Regular', fontSize: invU(12, invSx), color: INV.bodyText, textTransform: 'capitalize' }}>
+                            -5
+                          </Text>
+                        </Pressable>
 
-                      <View style={styles.listCardContent}>
-                        <Text style={styles.listCardTitle}>{formatProductName(product)}</Text>
-                        <Text style={styles.listCardSKU}>{product.category.replace(/_/g, ' ')}{product.sizeOrVariant ? ` • ${product.sizeOrVariant}` : ''}</Text>
-                        {/* <Text style={styles.listCardPrice}>${product.price}</Text> */}
-                        {product.price ? (
-                          <Text style={styles.listCardPrice}>${product.price}</Text>
-                        ) : null}
-                      </View>
+                        <Text
+                          style={{
+                            fontFamily: 'Parkinsans_400Regular',
+                            fontSize: invU(12, invSx),
+                            color: INV.bodyText,
+                            textAlign: 'center',
+                            textTransform: 'capitalize',
+                            width: invU(72, invSx),
+                          }}
+                        >
+                          {product.stock} units
+                        </Text>
 
-                      <View style={styles.listCardRight}>
-                        <View style={[styles.statusBadge, styles.statusBadgeList,
-                        product.status === 'In Stock' && styles.statusInStock,
-                        product.status === 'Low Stock' && styles.statusLowStock,
-                        product.status === 'Out of Stock' && styles.statusOutStock
-                        ]}>
-                          <View style={[styles.statusDot,
-                          product.status === 'In Stock' && styles.dotInStock,
-                          product.status === 'Low Stock' && styles.dotLowStock,
-                          product.status === 'Out of Stock' && styles.dotOutStock
-                          ]} />
-                          <Text style={styles.statusText}>{product.status}</Text>
+                        <Pressable
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            backgroundColor: '#ffffff',
+                            borderWidth: 1,
+                            borderColor: INV.actionBorder,
+                            width: invU(75, invSx),
+                            height: invU(35, invSx),
+                            borderRadius: invU(6, invSx),
+                          }}
+                          onPress={() => {
+                            if (product.inventoryId && (product.productInventoryId || product.productId)) {
+                              handleQuickStockUpdate(product.inventoryId, product.productInventoryId || product.productId, 5);
+                            }
+                          }}
+                          disabled={isLoading || !product.inventoryId || !(product.productInventoryId || product.productId)}
+                        >
+                          <Image
+                            source={INV_ASSETS.iconPlus}
+                            style={{ width: invU(15, invSx), height: invU(15, invSx), marginRight: invU(4, invSx) }}
+                            resizeMode="contain"
+                          />
+                          <Text style={{ fontFamily: 'Parkinsans_400Regular', fontSize: invU(12, invSx), color: INV.bodyText, textTransform: 'capitalize' }}>
+                            +5
+                          </Text>
+                        </Pressable>
+
+                        <View style={{ alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 }}>
+                          <Image source={INV_ASSETS.lineV} style={{ width: 1, height: invU(28, invSx) }} resizeMode="stretch" />
                         </View>
-                        <Text style={styles.listCardStock}>{product.stock} units</Text>
-                      </View>
-                    </TouchableOpacity>
 
-                    {/* Quick Stock Controls for List View (delete via swipe left) */}
-                    <View style={styles.listQuickControls}>
-                      <TouchableOpacity
-                        style={styles.listQuickButton}
-                        onPress={() => {
-                          if (product.inventoryId && (product.productInventoryId || product.productId)) {
-                            handleQuickStockUpdate(product.inventoryId, product.productInventoryId || product.productId, -5);
-                          }
-                        }}
-                        disabled={isLoading || !product.inventoryId || !(product.productInventoryId || product.productId)}
-                      >
-                        <PackageMinus color="#EF4444" size={18} />
-                        <Text style={styles.listQuickText}>-5</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={styles.listQuickButton}
-                        onPress={() => {
-                          if (product.inventoryId && (product.productInventoryId || product.productId)) {
-                            handleQuickStockUpdate(product.inventoryId, product.productInventoryId || product.productId, 5);
-                          }
-                        }}
-                        disabled={isLoading || !product.inventoryId || !(product.productInventoryId || product.productId)}
-                      >
-                        <PackagePlus color="#10B981" size={18} />
-                        <Text style={styles.listQuickText}>+5</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={[styles.listQuickButton, styles.listQuickButtonPrimary]}
-                        onPress={() => openQuickAddModal(product)}
-                      >
-                        <Edit2 color="#FFFFFF" size={16} />
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={[styles.listQuickButton, styles.listQuickCartButton]}
-                        onPress={() => handleAddToCart(product)}
-                        disabled={product.status === 'Out of Stock'}
-                      >
-                        <ShoppingCart color="#166534" size={18} strokeWidth={2.5} />
-                      </TouchableOpacity>
+                        <Pressable
+                          style={{ alignItems: 'center', justifyContent: 'center', minWidth: invU(36, invSx), minHeight: invU(36, invSx) }}
+                          onPress={() => openQuickAddModal(product)}
+                          accessibilityLabel="Quick stock update"
+                        >
+                          <Image source={INV_ASSETS.iconAddBox} style={{ width: invU(18, invSx), height: invU(18, invSx) }} resizeMode="contain" />
+                        </Pressable>
+
+                        <View style={{ alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 }}>
+                          <Image source={INV_ASSETS.lineV} style={{ width: 1, height: invU(28, invSx) }} resizeMode="stretch" />
+                        </View>
+
+                        <Pressable
+                          style={{ alignItems: 'center', justifyContent: 'center', minWidth: invU(36, invSx), minHeight: invU(36, invSx) }}
+                          onPress={() => handleAddToCart(product)}
+                          disabled={product.status === 'Out of Stock'}
+                          accessibilityLabel="Add to cart"
+                        >
+                          <Image source={INV_ASSETS.iconCartEnd} style={{ width: invU(30, invSx), height: invU(30, invSx) }} resizeMode="contain" />
+                        </Pressable>
+                      </View>
                     </View>
                   </SwipeableListCard>
                 );
               }}
             />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Add product"
+              onPress={() => {
+                resetForm();
+                setCurrentScreen('form');
+              }}
+              style={{
+                position: 'absolute',
+                zIndex: 10,
+                bottom: insets.bottom + invU(4, invSx),
+                right: invU(8, invSx),
+              }}
+            >
+              <Image
+                source={INV_ASSETS.fabBg}
+                style={{ width: invU(65.9, invSx), height: invU(65.9, invSx) }}
+                resizeMode="contain"
+                accessibilityIgnoresInvertColors
+              />
+            </Pressable>
           </View>
 
-          <TouchableOpacity
-            style={styles.fab}
-            activeOpacity={0.8}
-            onPress={() => {
-              resetForm();
-              setCurrentScreen('form');
-            }}
-          >
-            <Plus color="#FFFFFF" size={28} strokeWidth={2.5} />
-          </TouchableOpacity>
-
-          {/* Quick Stock Adjustment Modal */}
-          <Modal
+          <QuickStockUpdateModal
             visible={quickAddVisible}
-            transparent
-            animationType="fade"
-            statusBarTranslucent
-            onRequestClose={() => {
-              setQuickAddVisible(false);
-              setStockAdjustment('');
-            }}
-          >
-            <ModalDimmedBackdrop
-              onRequestClose={() => {
-                setQuickAddVisible(false);
-                setStockAdjustment('');
-              }}
-              contentLayout="bottom"
-            >
-              <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalOverlay} keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20} pointerEvents="box-none">
-                <ScrollView
-                  keyboardShouldPersistTaps="handled"
-                  showsVerticalScrollIndicator={false}
-                  contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }}
-                >
-                  <View style={styles.quickAddModal}>
-                    <View style={styles.modalHeader}>
-                      <Text style={styles.modalTitle}>Quick Stock Update</Text>
-                      <TouchableOpacity
-                        onPress={() => {
-                          setQuickAddVisible(false);
-                          setStockAdjustment('');
-                        }}
-                        style={styles.closeButton}
-                      >
-                        <X color="#6B7280" size={24} />
-                      </TouchableOpacity>
-                    </View>
+            onRequestClose={() => setQuickAddVisible(false)}
+            productTitle={String(selectedProduct?.name ?? 'Product')}
+            currentStock={Number.parseInt(String(selectedProduct?.stock ?? 0), 10) || 0}
+            productImageUri={selectedProduct?.images?.[0]}
+            onConfirm={handleQuickStockConfirm}
+            isSubmitting={quickStockSubmitting}
+          />
 
-                    {quickAddContentReady && selectedProduct && (
-                      <View style={styles.quickAddContent}>
-                        {/* Product Info Card */}
-                        <View style={styles.quickAddProductCard}>
-                          <View style={styles.quickAddProductIcon}>
-                            <Package color="#166534" size={24} strokeWidth={2} />
-                          </View>
-                          <View style={styles.quickAddProductInfo}>
-                            <Text style={styles.quickAddProductName} numberOfLines={2}>{selectedProduct.name}</Text>
-                            <View style={styles.quickAddStockInfo}>
-                              <Text style={styles.quickAddCurrentStock}>
-                                Current: <Text style={styles.quickAddStockValue}>{selectedProduct.stock} units</Text>
-                              </Text>
-                            </View>
-                          </View>
-                        </View>
-
-                        {/* Input Section */}
-                        <View style={styles.quickAddInputSection}>
-                          <View style={styles.quickAddLabelRow}>
-                            <PackagePlus color="#14532d" size={18} strokeWidth={2} />
-                            <Text style={styles.quickAddLabel}>Adjust Stock Quantity</Text>
-                          </View>
-
-                          {/* Preset Buttons Row */}
-                          <View style={styles.quickAddPresetContainer}>
-                            <TouchableOpacity
-                              style={[styles.quickAddPreset, styles.quickAddPresetMinus]}
-                              onPress={() => {
-                                const current = parseInt(stockAdjustment) || 0;
-                                const newValue = current - 10;
-                                setStockAdjustment(String(Math.max(-999, newValue)));
-                              }}
-                              activeOpacity={0.7}
-                            >
-                              <Text style={[styles.quickAddPresetText, styles.quickAddPresetTextMinus]}>-10</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                              style={[styles.quickAddPreset, styles.quickAddPresetMinus]}
-                              onPress={() => {
-                                const current = parseInt(stockAdjustment) || 0;
-                                const newValue = current - 5;
-                                setStockAdjustment(String(Math.max(-999, newValue)));
-                              }}
-                              activeOpacity={0.7}
-                            >
-                              <Text style={[styles.quickAddPresetText, styles.quickAddPresetTextMinus]}>-5</Text>
-                            </TouchableOpacity>
-
-                            {/* Input Field */}
-                            <View style={styles.quickAddInputWrapper}>
-                              <TextInput
-                                style={styles.quickAddInput}
-                                placeholder="0"
-                                placeholderTextColor="#9CA3AF"
-                                keyboardType="numeric"
-                                value={stockAdjustment}
-                                onChangeText={(text) => {
-                                  // Allow negative numbers and remove non-numeric except minus
-                                  const cleaned = text.replace(/[^0-9-]/g, '');
-                                  // Only allow minus at start
-                                  const final = cleaned.startsWith('-') ? cleaned : cleaned.replace(/-/g, '');
-                                  setStockAdjustment(final);
-                                }}
-                              />
-                            </View>
-
-                            <TouchableOpacity
-                              style={[styles.quickAddPreset, styles.quickAddPresetPlus]}
-                              onPress={() => {
-                                const current = parseInt(stockAdjustment) || 0;
-                                setStockAdjustment(String(current + 5));
-                              }}
-                              activeOpacity={0.7}
-                            >
-                              <Text style={[styles.quickAddPresetText, styles.quickAddPresetTextPlus]}>+5</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                              style={[styles.quickAddPreset, styles.quickAddPresetPlus]}
-                              onPress={() => {
-                                const current = parseInt(stockAdjustment) || 0;
-                                setStockAdjustment(String(current + 10));
-                              }}
-                              activeOpacity={0.7}
-                            >
-                              <Text style={[styles.quickAddPresetText, styles.quickAddPresetTextPlus]}>+10</Text>
-                            </TouchableOpacity>
-                          </View>
-
-                          {/* Preview New Stock */}
-                          {stockAdjustment && !isNaN(parseInt(stockAdjustment)) && (
-                            <View style={styles.quickAddPreview}>
-                              <Text style={styles.quickAddPreviewLabel}>New Stock:</Text>
-                              <Text style={styles.quickAddPreviewValue}>
-                                {Math.max(0, parseInt(String(selectedProduct.stock)) + parseInt(stockAdjustment))} units
-                              </Text>
-                            </View>
-                          )}
-                        </View>
-
-                        {/* Action Buttons */}
-                        <View style={styles.quickAddActions}>
-                          <TouchableOpacity
-                            style={styles.quickAddCancel}
-                            onPress={() => {
-                              setQuickAddVisible(false);
-                              setStockAdjustment('');
-                            }}
-                            activeOpacity={0.7}
-                          >
-                            <X color="#6B7280" size={18} strokeWidth={2.5} />
-                            <Text style={styles.quickAddCancelText}>Cancel</Text>
-                          </TouchableOpacity>
-
-                          <TouchableOpacity
-                            style={[styles.quickAddConfirm, !stockAdjustment && styles.quickAddConfirmDisabled]}
-                            onPress={async () => {
-                              if (stockAdjustment && selectedProduct && selectedProduct.inventoryId && (selectedProduct.productInventoryId || selectedProduct.productId)) {
-                                const adjustment = parseInt(stockAdjustment);
-                                if (!isNaN(adjustment) && adjustment !== 0) {
-                                  try {
-                                    await handleQuickStockUpdate(
-                                      selectedProduct.inventoryId,
-                                      selectedProduct.productInventoryId || selectedProduct.productId,
-                                      adjustment
-                                    );
-                                    setQuickAddVisible(false);
-                                    setStockAdjustment('');
-                                  } catch (err) {
-
-                                    // Error already handled in handleQuickStockUpdate
-                                  }
-                                }
-                              }
-                            }}
-                            disabled={!stockAdjustment || !selectedProduct || !selectedProduct.inventoryId || !(selectedProduct.productInventoryId || selectedProduct.productId) || parseInt(stockAdjustment.replace(/[+-]/g, '')) === 0}
-                            activeOpacity={0.8}
-                          >
-                            <Check color="#FFFFFF" size={20} strokeWidth={2.5} />
-                            <Text style={styles.quickAddConfirmText}>Update Stock</Text>
-                          </TouchableOpacity>
-                        </View>
-                      </View>
-                    )}
-                  </View>
-                </ScrollView>
-              </KeyboardAvoidingView>
-            </ModalDimmedBackdrop>
-          </Modal>
-
-          {/* Auto-populate Modal - Show Categories */}
-          <Modal
+          <QuickAddModal
             visible={autoPopulateVisible && !categoryProductsVisible}
-            transparent
-            animationType="slide"
-            statusBarTranslucent
             onRequestClose={() => {
               setQuickAddSearchQuery('');
               setAutoPopulateVisible(false);
             }}
-          >
-            <View style={styles.modalOverlay}>
-              <TouchableOpacity
-                style={StyleSheet.absoluteFill}
-                activeOpacity={1}
-                onPress={() => {
-                  setQuickAddSearchQuery('');
-                  setAutoPopulateVisible(false);
-                }}
-              />
-              <KeyboardAvoidingView
-                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-                style={{ width: '100%' }}
-                keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
-                enabled={isKeyboardVisible}
-              >
-                <View style={[styles.autoPopulateModal, { height: SCREEN_HEIGHT * 0.88, maxHeight: SCREEN_HEIGHT * 0.9 }]}>
-                  <View style={styles.modalHeader}>
-                    <View style={styles.modalHeaderLeft}>
-                      <View style={styles.modalHeaderIconContainer}>
-                        <Layers color="#166534" size={28} />
-                      </View>
-                      <View style={styles.modalHeaderText}>
-                        <Text style={styles.modalTitle}>Quick Add</Text>
-                        <Text style={styles.modalSubtitle}>
-                          {quickAddCategories.length > 0
-                            ? `${quickAddCategories.length} categor${quickAddCategories.length > 1 ? 'ies' : 'y'} • ${totalProductsFromServer ?? allProducts.length} product${(totalProductsFromServer ?? allProducts.length) !== 1 ? 's' : ''}`
-                            : 'Select a category to add products'
-                          }
-                        </Text>
-                      </View>
-                    </View>
-                    <TouchableOpacity
-                      onPress={() => {
-                        setQuickAddSearchQuery('');
-                        setAutoPopulateVisible(false);
-                      }}
-                      style={styles.modalCloseBtn}
-                      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                    >
-                      <X color="#6B7280" size={24} />
-                    </TouchableOpacity>
-                  </View>
-
-                  {quickAddCategories.length > 0 && (
-                    <View style={styles.quickAddSearchWrapper}>
-                      <View style={styles.quickAddSearchContainer}>
-                        <Search color="#6B7280" size={20} />
-                        <TextInput
-                          style={styles.quickAddSearchInput}
-                          placeholder="Search products or categories..."
-                          placeholderTextColor="#9CA3AF"
-                          value={quickAddSearchQuery}
-                          onChangeText={setQuickAddSearchQuery}
-                          autoCorrect={false}
-                          autoCapitalize="none"
-                          returnKeyType="search"
-                          underlineColorAndroid="transparent"
-                        />
-                        {quickAddSearchQuery.length > 0 && (
-                          <TouchableOpacity
-                            onPress={() => setQuickAddSearchQuery('')}
-                            style={styles.quickAddSearchClear}
-                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                          >
-                            <X color="#6B7280" size={18} />
-                          </TouchableOpacity>
-                        )}
-                      </View>
-                    </View>
-                  )}
-
-                  <View style={styles.quickAddModalScrollWrapper}>
-                    {(isLoadingProducts || isLoadingProductCategories) ? (
-                      <View style={[styles.loadingContainer, { minHeight: 200, paddingVertical: 40 }]}>
-                        <ActivityIndicator size="large" color="#166534" />
-                        <Text style={styles.loadingText}>Loading categories...</Text>
-                      </View>
-                    ) : quickAddCategories.length === 0 ? (
-                      <View style={[styles.emptyState, { minHeight: 200, paddingVertical: 40 }]}>
-                        <Package color="#9CA3AF" size={64} strokeWidth={1.5} />
-                        <Text style={styles.emptyStateTitle}>No Products Available</Text>
-                        <Text style={styles.emptyStateSubtitle}>
-                          {allProducts.length === 0
-                            ? 'No products are available in the catalog yet. Create products to add them to your inventory.'
-                            : `Found ${allProducts.length} product(s) but no valid categories.`}
-                        </Text>
-                        <TouchableOpacity
-                          style={[styles.emptyStateButton, { marginTop: 16 }]}
-                          onPress={() => {
-                            if (!isLoadingProducts && !fetchingProductsRef.current) {
-                              fetchAllProducts();
-                            }
-                          }}
-                          disabled={isLoadingProducts}
-                        >
-                          {isLoadingProducts ? (
-                            <ActivityIndicator size="small" color="#FFFFFF" />
-                          ) : (
-                            <>
-                              <Package color="#FFFFFF" size={20} />
-                              <Text style={styles.emptyStateButtonText}>Refresh</Text>
-                            </>
-                          )}
-                        </TouchableOpacity>
-                      </View>
-                    ) : (
-                      <FlatList
-                        data={filteredQuickAddCategories}
-                        keyExtractor={(item) => item}
-                        renderItem={({ item: category }) => (
-                          <QuickAddCategoryRow
-                            category={category}
-                            categoryProductCount={getCategoryProductCount(category)}
-                            onPress={() => {
-                              if (!isLoadingProducts && !fetchingProductsRef.current && !categoryProductsVisible) {
-                                handleViewCategoryProducts(category);
-                              }
-                            }}
-                            disabled={isLoadingProducts || categoryProductsVisible}
-                          />
-                        )}
-                        style={styles.quickAddScrollView}
-                        contentContainerStyle={styles.quickAddScrollContent}
-                        showsVerticalScrollIndicator={true}
-                        keyboardShouldPersistTaps="handled"
-                        keyboardDismissMode="on-drag"
-                        initialNumToRender={14}
-                        maxToRenderPerBatch={12}
-                        windowSize={6}
-                        removeClippedSubviews={Platform.OS === 'android'}
-                        ListEmptyComponent={
-                          <View style={[styles.emptyState, { minHeight: 160, paddingVertical: 24 }]}>
-                            <Search color="#9CA3AF" size={48} strokeWidth={1.5} />
-                            <Text style={styles.emptyStateTitle}>No matches</Text>
-                            <Text style={styles.emptyStateSubtitle}>
-                              No categories or products match "{quickAddSearchQuery.trim()}". Try a different search.
-                            </Text>
-                            <TouchableOpacity
-                              style={[styles.emptyStateButton, { marginTop: 12 }]}
-                              onPress={() => setQuickAddSearchQuery('')}
-                            >
-                              <Text style={styles.emptyStateButtonText}>Clear search</Text>
-                            </TouchableOpacity>
-                          </View>
-                        }
-                      />
-                    )}
-                  </View>
-                </View>
-              </KeyboardAvoidingView>
-            </View>
-          </Modal>
+            categories={filteredQuickAddCategories}
+            totalCategoryCount={quickAddCategories.length}
+            totalProductsCount={totalProductsFromServer ?? allProducts.length}
+            searchQuery={quickAddSearchQuery}
+            onSearchChange={setQuickAddSearchQuery}
+            getProductCountForCategory={getCategoryProductCount}
+            onSelectCategory={(category) => {
+              if (!isLoadingProducts && !fetchingProductsRef.current && !categoryProductsVisible) {
+                handleViewCategoryProducts(category);
+              }
+            }}
+            loading={isLoadingProducts || isLoadingProductCategories}
+          />
 
           {/* Category Products Modal - Show Products in Selected Category */}
           <Modal
@@ -3744,208 +3976,25 @@ const InventoryManagement = () => {
             </View>
           </Modal>
 
-          {/* Filter Modal */}
-          <Modal
+          <FilterProductsModal
             visible={filterVisible}
-            transparent
-            animationType="slide"
             onRequestClose={() => setFilterVisible(false)}
-          >
-            <ModalDimmedBackdrop
-              onRequestClose={() => setFilterVisible(false)}
-              contentLayout="bottom"
-            >
-              <View style={styles.filterModal}>
-                <View style={styles.modalHeader}>
-                  <Text style={styles.modalTitle}>Filter Products</Text>
-                  <TouchableOpacity
-                    onPress={() => setFilterVisible(false)}
-                    style={styles.closeButton}
-                  >
-                    <X color="#6B7280" size={24} />
-                  </TouchableOpacity>
-                </View>
+            categoryOptions={inventoryCategories}
+            statusOptions={statuses}
+            appliedCategory={selectedCategory}
+            appliedStatus={selectedStatus}
+            onApply={({ category, status }) => {
+              setSelectedCategory(category);
+              setSelectedStatus(status);
+            }}
+          />
 
-                <View style={styles.filterSection}>
-                  <Text style={styles.filterLabel}>Category</Text>
-                  <View style={styles.chipContainer}>
-                    {inventoryCategories.map(cat => (
-                      <TouchableOpacity
-                        key={cat}
-                        style={[styles.chip, selectedCategory === cat && styles.chipActive]}
-                        onPress={() => setSelectedCategory(cat)}
-                        activeOpacity={0.7}
-                      >
-                        <Text style={[styles.chipText, selectedCategory === cat && styles.chipTextActive]}>
-                          {cat.replace(/_/g, ' ')}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-
-                <View style={styles.filterSection}>
-                  <Text style={styles.filterLabel}>Status</Text>
-                  <View style={styles.chipContainer}>
-                    {statuses.map(status => (
-                      <TouchableOpacity
-                        key={status}
-                        style={[styles.chip, selectedStatus === status && styles.chipActive]}
-                        onPress={() => setSelectedStatus(status)}
-                        activeOpacity={0.7}
-                      >
-                        <Text style={[styles.chipText, selectedStatus === status && styles.chipTextActive]}>
-                          {status}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-
-                <View style={styles.modalActions}>
-                  <TouchableOpacity
-                    style={styles.resetButton}
-                    onPress={() => {
-                      setSelectedCategory('All');
-                      setSelectedStatus('All');
-                    }}
-                  >
-                    <Text style={styles.resetButtonText}>Reset</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={styles.applyButton}
-                    onPress={() => setFilterVisible(false)}
-                  >
-                    <Check color="#FFFFFF" size={20} />
-                    <Text style={styles.applyButtonText}>Apply Filters</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            </ModalDimmedBackdrop>
-          </Modal>
-
-          <Modal
+          <PendingReviewModal
             visible={pendingQueueVisible}
-            transparent
-            animationType="slide"
             onRequestClose={() => setPendingQueueVisible(false)}
-          >
-            <ModalDimmedBackdrop
-              onRequestClose={() => setPendingQueueVisible(false)}
-              contentLayout="bottom"
-            >
-              <View style={[styles.filterModal, { paddingHorizontal: 0, paddingBottom: 0, paddingTop: 0 }]}>
-                {/* Drag handle */}
-                <View style={{ alignItems: 'center', paddingTop: 10, paddingBottom: 2 }}>
-                  <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: '#E5E7EB' }} />
-                </View>
-
-                {/* Header */}
-                <View style={{ paddingHorizontal: 18, paddingTop: 14, paddingBottom: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
-                    <View style={{ width: 46, height: 46, borderRadius: 13, backgroundColor: '#FEF3C7', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#FDE68A' }}>
-                      <Clock color="#D97706" size={22} strokeWidth={2.25} />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                        <Text style={{ fontSize: 18, fontWeight: '700', color: '#111827', letterSpacing: -0.3 }}>
-                          Pending Review
-                        </Text>
-                        {!loadingPendingQueue && pendingQueueItems.length > 0 && (
-                          <View style={{ backgroundColor: '#FEF3C7', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 20, borderWidth: 1, borderColor: '#FDE68A' }}>
-                            <Text style={{ fontSize: 12, fontWeight: '700', color: '#D97706' }}>{pendingQueueItems.length}</Text>
-                          </View>
-                        )}
-                      </View>
-                      <Text style={{ fontSize: 12, color: '#9CA3AF', marginTop: 2, fontWeight: '500' }}>Waiting for admin approval</Text>
-                    </View>
-                  </View>
-                  <TouchableOpacity
-                    onPress={() => setPendingQueueVisible(false)}
-                    style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: '#F3F4F6', alignItems: 'center', justifyContent: 'center' }}
-                  >
-                    <X color="#6B7280" size={18} />
-                  </TouchableOpacity>
-                </View>
-
-                {/* Info banner */}
-                <View style={{ marginHorizontal: 16, marginBottom: 14, backgroundColor: '#FFFBEB', borderRadius: 12, padding: 12, flexDirection: 'row', alignItems: 'flex-start', gap: 10, borderWidth: 1, borderColor: '#FDE68A' }}>
-                  <AlertCircle color="#D97706" size={15} style={{ marginTop: 1 }} />
-                  <Text style={{ flex: 1, fontSize: 13, color: '#92400E', lineHeight: 19 }}>
-                    Once approved, these products appear in your catalog with the stock you entered.
-                  </Text>
-                </View>
-
-                {/* Divider */}
-                <View style={{ height: 1, backgroundColor: '#F3F4F6' }} />
-
-                {loadingPendingQueue ? (
-                  <View style={{ paddingVertical: 52, alignItems: 'center', gap: 14 }}>
-                    <ActivityIndicator size="large" color="#D97706" />
-                    <Text style={{ fontSize: 14, color: '#9CA3AF', fontWeight: '500' }}>Loading pending items…</Text>
-                  </View>
-                ) : pendingQueueItems.length === 0 ? (
-                  <View style={{ paddingVertical: 52, paddingHorizontal: 24, alignItems: 'center' }}>
-                    <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: '#F9FAFB', alignItems: 'center', justifyContent: 'center', marginBottom: 16, borderWidth: 1, borderColor: '#F3F4F6' }}>
-                      <Package color="#D1D5DB" size={36} />
-                    </View>
-                    <Text style={{ fontSize: 16, fontWeight: '700', color: '#374151', textAlign: 'center' }}>All clear!</Text>
-                    <Text style={{ fontSize: 13, color: '#9CA3AF', textAlign: 'center', marginTop: 6, lineHeight: 20 }}>
-                      No products are pending approval right now.
-                    </Text>
-                  </View>
-                ) : (
-                  <FlatList
-                    data={pendingQueueItems}
-                    keyExtractor={(item) => String(item._id)}
-                    style={{ maxHeight: Dimensions.get('window').height * 0.45 }}
-                    contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12 }}
-                    showsVerticalScrollIndicator={false}
-                    ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
-                    renderItem={({ item }) => (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: '#F3F4F6', shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 1 }}>
-                        {item.images?.[0] ? (
-                          <Image source={{ uri: item.images[0] }} style={{ width: 52, height: 52, borderRadius: 11, marginRight: 12 }} />
-                        ) : (
-                          <View style={{ width: 52, height: 52, borderRadius: 11, marginRight: 12, backgroundColor: '#F9FAFB', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#E5E7EB' }}>
-                            <Package color="#D1D5DB" size={24} />
-                          </View>
-                        )}
-                        <View style={{ flex: 1, minWidth: 0 }}>
-                          <Text style={{ fontSize: 14, fontWeight: '600', color: '#111827', lineHeight: 20 }} numberOfLines={2}>
-                            {item.name}
-                          </Text>
-                          {(item.category || item.upc) ? (
-                            <Text style={{ fontSize: 12, color: '#9CA3AF', marginTop: 2 }} numberOfLines={1}>
-                              {item.category}{item.upc ? ` · ${item.upc}` : ''}
-                            </Text>
-                          ) : null}
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6 }}>
-                            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#F59E0B' }} />
-                            <Text style={{ fontSize: 11, color: '#D97706', fontWeight: '700', letterSpacing: 0.3 }}>
-                              PENDING APPROVAL
-                            </Text>
-                          </View>
-                        </View>
-                      </View>
-                    )}
-                  />
-                )}
-
-                {/* Done button */}
-                <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: Platform.OS === 'ios' ? 36 : 20, borderTopWidth: 1, borderTopColor: '#F3F4F6' }}>
-                  <TouchableOpacity
-                    style={{ backgroundColor: '#166534', borderRadius: 14, paddingVertical: 14, alignItems: 'center', justifyContent: 'center', shadowColor: '#166534', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.25, shadowRadius: 8, elevation: 4 }}
-                    onPress={() => setPendingQueueVisible(false)}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={{ fontSize: 16, fontWeight: '700', color: '#FFFFFF' }}>Done</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            </ModalDimmedBackdrop>
-          </Modal>
+            items={pendingReviewModalRows}
+            loading={loadingPendingQueue}
+          />
 
           {/* Quick Tour - restrict to Inventory list screen only when this screen is focused */}
           {isFocused && currentScreen === 'list' && (
@@ -4908,177 +4957,15 @@ const InventoryManagement = () => {
             entityTitle={selectedProduct.name}
           />
 
-          {/* Quick Stock Update Modal - same as list view, must be in detail view to show when edit is clicked */}
-          <Modal
+          <QuickStockUpdateModal
             visible={quickAddVisible}
-            transparent
-            animationType="fade"
-            statusBarTranslucent
-            onRequestClose={() => {
-              setQuickAddVisible(false);
-              setStockAdjustment('');
-            }}
-          >
-            <ModalDimmedBackdrop
-              onRequestClose={() => {
-                setQuickAddVisible(false);
-                setStockAdjustment('');
-              }}
-              contentLayout="bottom"
-            >
-              <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalOverlay} keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20} pointerEvents="box-none">
-                <ScrollView
-                  keyboardShouldPersistTaps="handled"
-                  showsVerticalScrollIndicator={false}
-                  contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }}
-                >
-                  <View style={styles.quickAddModal}>
-                    <View style={styles.modalHeader}>
-                      <Text style={styles.modalTitle}>Quick Stock Update</Text>
-                      <TouchableOpacity
-                        onPress={() => {
-                          setQuickAddVisible(false);
-                          setStockAdjustment('');
-                        }}
-                        style={styles.closeButton}
-                      >
-                        <X color="#6B7280" size={24} />
-                      </TouchableOpacity>
-                    </View>
-                    {quickAddContentReady && selectedProduct && (
-                      <View style={styles.quickAddContent}>
-                        <View style={styles.quickAddProductCard}>
-                          <View style={styles.quickAddProductIcon}>
-                            <Package color="#166534" size={24} strokeWidth={2} />
-                          </View>
-                          <View style={styles.quickAddProductInfo}>
-                            <Text style={styles.quickAddProductName} numberOfLines={2}>{selectedProduct.name}</Text>
-                            <View style={styles.quickAddStockInfo}>
-                              <Text style={styles.quickAddCurrentStock}>
-                                Current: <Text style={styles.quickAddStockValue}>{selectedProduct.stock} units</Text>
-                              </Text>
-                            </View>
-                          </View>
-                        </View>
-                        <View style={styles.quickAddInputSection}>
-                          <View style={styles.quickAddLabelRow}>
-                            <PackagePlus color="#14532d" size={18} strokeWidth={2} />
-                            <Text style={styles.quickAddLabel}>Adjust Stock Quantity</Text>
-                          </View>
-                          <View style={styles.quickAddPresetContainer}>
-                            <TouchableOpacity
-                              style={[styles.quickAddPreset, styles.quickAddPresetMinus]}
-                              onPress={() => {
-                                const current = parseInt(stockAdjustment) || 0;
-                                setStockAdjustment(String(Math.max(-999, current - 10)));
-                              }}
-                              activeOpacity={0.7}
-                            >
-                              <Text style={[styles.quickAddPresetText, styles.quickAddPresetTextMinus]}>-10</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                              style={[styles.quickAddPreset, styles.quickAddPresetMinus]}
-                              onPress={() => {
-                                const current = parseInt(stockAdjustment) || 0;
-                                setStockAdjustment(String(Math.max(-999, current - 5)));
-                              }}
-                              activeOpacity={0.7}
-                            >
-                              <Text style={[styles.quickAddPresetText, styles.quickAddPresetTextMinus]}>-5</Text>
-                            </TouchableOpacity>
-                            <View style={styles.quickAddInputWrapper}>
-                              <TextInput
-                                style={styles.quickAddInput}
-                                placeholder="0"
-                                placeholderTextColor="#9CA3AF"
-                                keyboardType="numeric"
-                                value={stockAdjustment}
-                                onChangeText={(text) => {
-                                  const cleaned = text.replace(/[^0-9-]/g, '');
-                                  const final = cleaned.startsWith('-') ? cleaned : cleaned.replace(/-/g, '');
-                                  setStockAdjustment(final);
-                                }}
-                              />
-                            </View>
-                            <TouchableOpacity
-                              style={[styles.quickAddPreset, styles.quickAddPresetPlus]}
-                              onPress={() => {
-                                const current = parseInt(stockAdjustment) || 0;
-                                setStockAdjustment(String(current + 5));
-                              }}
-                              activeOpacity={0.7}
-                            >
-                              <Text style={[styles.quickAddPresetText, styles.quickAddPresetTextPlus]}>+5</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                              style={[styles.quickAddPreset, styles.quickAddPresetPlus]}
-                              onPress={() => {
-                                const current = parseInt(stockAdjustment) || 0;
-                                setStockAdjustment(String(current + 10));
-                              }}
-                              activeOpacity={0.7}
-                            >
-                              <Text style={[styles.quickAddPresetText, styles.quickAddPresetTextPlus]}>+10</Text>
-                            </TouchableOpacity>
-                          </View>
-                          {stockAdjustment && !isNaN(parseInt(stockAdjustment)) && (
-                            <View style={styles.quickAddPreview}>
-                              <Text style={styles.quickAddPreviewLabel}>New Stock:</Text>
-                              <Text style={styles.quickAddPreviewValue}>
-                                {Math.max(0, parseInt(String(selectedProduct.stock)) + parseInt(stockAdjustment))} units
-                              </Text>
-                            </View>
-                          )}
-                        </View>
-                        <View style={styles.quickAddActions}>
-                          <TouchableOpacity
-                            style={styles.quickAddCancel}
-                            onPress={() => {
-                              setQuickAddVisible(false);
-                              setStockAdjustment('');
-                            }}
-                            activeOpacity={0.7}
-                          >
-                            <X color="#6B7280" size={18} strokeWidth={2.5} />
-                            <Text style={styles.quickAddCancelText}>Cancel</Text>
-                          </TouchableOpacity>
-                          <TouchableOpacity
-                            style={[styles.quickAddConfirm, !stockAdjustment && styles.quickAddConfirmDisabled]}
-                            onPress={async () => {
-                              if (stockAdjustment && selectedProduct?.inventoryId && (selectedProduct.productInventoryId || selectedProduct.productId)) {
-                                const adjustment = parseInt(stockAdjustment);
-                                if (!isNaN(adjustment) && adjustment !== 0) {
-                                  try {
-                                    await handleQuickStockUpdate(
-                                      selectedProduct.inventoryId,
-                                      selectedProduct.productInventoryId || selectedProduct.productId,
-                                      adjustment
-                                    );
-                                    setQuickAddVisible(false);
-                                    setStockAdjustment('');
-                                  } catch (_) { }
-                                }
-                              }
-                            }}
-                            disabled={
-                              !stockAdjustment ||
-                              !selectedProduct?.inventoryId ||
-                              !(selectedProduct.productInventoryId || selectedProduct.productId) ||
-                              parseInt(String(stockAdjustment).replace(/[+-]/g, '')) === 0
-                            }
-                            activeOpacity={0.8}
-                          >
-                            <Check color="#FFFFFF" size={20} strokeWidth={2.5} />
-                            <Text style={styles.quickAddConfirmText}>Update Stock</Text>
-                          </TouchableOpacity>
-                        </View>
-                      </View>
-                    )}
-                  </View>
-                </ScrollView>
-              </KeyboardAvoidingView>
-            </ModalDimmedBackdrop>
-          </Modal>
+            onRequestClose={() => setQuickAddVisible(false)}
+            productTitle={String(selectedProduct?.name ?? 'Product')}
+            currentStock={Number.parseInt(String(selectedProduct?.stock ?? 0), 10) || 0}
+            productImageUri={selectedProduct?.images?.[0]}
+            onConfirm={handleQuickStockConfirm}
+            isSubmitting={quickStockSubmitting}
+          />
         </View>
       </View>
     );

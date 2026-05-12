@@ -71,16 +71,16 @@ export const styles = StyleSheet.create({
     gap: isSmallScreen ? 8 : 12,
   },
   headerTitle: {
+    fontFamily: 'Parkinsans_700Bold',
     fontSize: isSmallScreen ? 22 : 26,
-    fontWeight: '900',
     color: '#FFFFFF',
     marginBottom: 4,
     letterSpacing: -0.6,
   },
   headerSubtitle: {
+    fontFamily: 'Parkinsans_600SemiBold',
     fontSize: isSmallScreen ? 12 : 13,
     color: 'rgba(255, 255, 255, 0.92)',
-    fontWeight: '600',
     opacity: 0.95,
   },
   headerButton: {
@@ -121,12 +121,12 @@ export const styles = StyleSheet.create({
     shadowOpacity: 0.15,
   },
   searchInput: {
+    fontFamily: 'Parkinsans_500Medium',
     flex: 1,
     marginLeft: isSmallScreen ? 8 : 12,
     fontSize: isSmallScreen ? 14 : 15,
     color: '#111827',
     backgroundColor: '#FFFFFF',
-    fontWeight: '500',
     letterSpacing: -0.2,
     paddingVertical: 0,
   },
@@ -693,8 +693,8 @@ export const styles = StyleSheet.create({
     gap: 8,
   },
   modalTitle: {
+    fontFamily: 'Parkinsans_700Bold',
     fontSize: isSmallScreen ? 16 : 18,
-    fontWeight: '700',
     color: '#111827',
     marginBottom: 2,
     letterSpacing: -0.3,
@@ -1413,13 +1413,14 @@ export const styles = StyleSheet.create({
     flex: 1,
   },
   inputLabel: {
+    fontFamily: 'Parkinsans_600SemiBold',
     fontSize: isSmallScreen ? 12 : 13,
-    fontWeight: '600',
     color: '#111827',
     marginBottom: isSmallScreen ? 6 : 8,
     letterSpacing: -0.1,
   },
   formInput: {
+    fontFamily: 'Parkinsans_400Regular',
     backgroundColor: '#F9FAFB',
     borderRadius: isSmallScreen ? 10 : 12,
     paddingHorizontal: isSmallScreen ? 12 : 14,
@@ -1532,10 +1533,10 @@ export const styles = StyleSheet.create({
     elevation: 8,
   },
   detailHeaderTitle: {
+    fontFamily: 'Parkinsans_700Bold',
     flex: 1,
     textAlign: 'center',
     fontSize: isSmallScreen ? 20 : 22,
-    fontWeight: '800',
     color: '#FFFFFF',
     letterSpacing: -0.4,
     position: 'relative',
@@ -1964,8 +1965,8 @@ export const styles = StyleSheet.create({
   },
   
   sectionTitle: {
+    fontFamily: 'Parkinsans_700Bold',
     fontSize: isSmallScreen ? 16 : 18,
-    fontWeight: '700',
     color: '#111827',
     marginBottom: isSmallScreen ? 14 : 16,
     letterSpacing: -0.3,
@@ -2047,14 +2048,15 @@ export const styles = StyleSheet.create({
     elevation: 2,
   },
   emptyStateTitle: {
+    fontFamily: 'Parkinsans_700Bold',
     fontSize: isSmallScreen ? 20 : 24,
-    fontWeight: '700',
     color: '#111827',
     marginBottom: isSmallScreen ? 6 : 8,
     textAlign: 'center',
     letterSpacing: -0.5,
   },
   emptyStateSubtitle: {
+    fontFamily: 'Parkinsans_400Regular',
     fontSize: isSmallScreen ? 14 : 16,
     color: '#6B7280',
     textAlign: 'center',

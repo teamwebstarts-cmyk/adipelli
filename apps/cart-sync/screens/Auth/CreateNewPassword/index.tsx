@@ -1,0 +1,143 @@
+import React, { useState } from "react";
+import {
+  View,
+  Text,
+  TextInput,
+  Platform,
+  StatusBar,
+  useWindowDimensions,
+} from "react-native";
+import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
+import { passwordResetService } from "../../../services";
+import { styles } from "../styles";
+import AuthLayout, { u } from "../AuthLayout";
+import {
+  AUTH_FIGMA,
+  AuthFieldRow,
+  EyeToggle,
+  FIGMA_W,
+  figmaAuthStyles,
+  PrimaryCta,
+} from "../authFigmaUi";
+import { AUTH_ASSETS } from "../authAssets";
+import { useFeedback } from "../../../components/FeedbackSystem";
+
+type NavProp = NativeStackNavigationProp<RootStackParamList>;
+type CreateNewPasswordRouteProp = RouteProp<RootStackParamList, "create-new-password">;
+
+export default function CreateNewPassword() {
+  const navigation = useNavigation<NavProp>();
+  const route = useRoute<CreateNewPasswordRouteProp>();
+  const feedback = useFeedback();
+  const { width: screenW } = useWindowDimensions();
+  const sx = screenW / FIGMA_W;
+
+  const email = route.params?.email?.trim().toLowerCase() ?? "";
+  const otp = route.params?.otp ?? "";
+
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+
+  const handleResetPassword = async () => {
+    if (!newPassword || newPassword.length < 6) {
+      feedback.error("Password must be at least 6 characters long");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      feedback.error("Passwords do not match");
+      return;
+    }
+    if (!email || !otp || otp.length !== 6) {
+      feedback.error("Invalid reset session. Start over from forgot password.");
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      await passwordResetService.resetPassword({
+        email,
+        username: email,
+        otp,
+        newPassword,
+      });
+      feedback.success("Password reset successfully!");
+      setTimeout(() => {
+        navigation.navigate("sign-in");
+      }, 800);
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || "Failed to reset password";
+      feedback.error(msg);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <View style={[styles.container, { backgroundColor: "#ffffff" }]}>
+      <StatusBar barStyle="light-content" backgroundColor="#083b30" />
+      <View style={styles.flex1}>
+        <AuthLayout
+          title="Create New Password"
+          subtitle="Enter a new password to secure your account."
+          onBack={() => navigation.goBack()}
+          headerBandPt={224}
+          titleFontSizePt={30}
+          subtitleLineHeightPt={27}
+          scrollBottomPad={56}
+        >
+          <Text style={[figmaAuthStyles.label, { marginBottom: u(8, sx) }]}>New Password</Text>
+          <AuthFieldRow
+            sx={sx}
+            icon={AUTH_ASSETS.iconLock}
+            suffix={<EyeToggle sx={sx} onPress={() => setShowPassword(!showPassword)} />}
+          >
+            <TextInput
+              value={newPassword}
+              onChangeText={setNewPassword}
+              placeholder="enter password"
+              placeholderTextColor={AUTH_FIGMA.placeholder}
+              secureTextEntry={!showPassword}
+              style={figmaAuthStyles.input}
+              autoCapitalize="none"
+              {...(Platform.OS === "android" ? { includeFontPadding: false } : {})}
+            />
+          </AuthFieldRow>
+
+          <Text style={[figmaAuthStyles.label, { marginTop: u(18, sx), marginBottom: u(8, sx) }]}>
+            Confirm Password
+          </Text>
+          <AuthFieldRow
+            sx={sx}
+            icon={AUTH_ASSETS.iconLock}
+            suffix={
+              <EyeToggle sx={sx} onPress={() => setShowConfirmPassword(!showConfirmPassword)} />
+            }
+          >
+            <TextInput
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
+              placeholder="enter password"
+              placeholderTextColor={AUTH_FIGMA.placeholder}
+              secureTextEntry={!showConfirmPassword}
+              style={figmaAuthStyles.input}
+              autoCapitalize="none"
+              {...(Platform.OS === "android" ? { includeFontPadding: false } : {})}
+            />
+          </AuthFieldRow>
+
+          <PrimaryCta
+            sx={sx}
+            label="RESET PASSWORD"
+            onPress={handleResetPassword}
+            loading={isLoading}
+          />
+        </AuthLayout>
+      </View>
+    </View>
+  );
+}

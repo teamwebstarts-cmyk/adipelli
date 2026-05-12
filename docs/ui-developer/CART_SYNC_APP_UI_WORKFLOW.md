@@ -123,7 +123,8 @@ stateDiagram-v2
 | `sign-up` | `Auth/SignUp` | Registration |
 | `email-verification` | `Auth/EmailVerification` | Verify email |
 | `forget-password` | `Auth/ForgotPassword` | Request reset |
-| `reset-password` | `Auth/ResetPassword` | Set new password |
+| `verify-otp` | `Auth/VerifyOtp` | Enter reset code |
+| `create-new-password` | `Auth/CreateNewPassword` | Set new password after OTP |
 | `AppTabs` | `AppTabs` | Main shell |
 | `CouponScanner` | `CouponScanner` | Scan/issue coupons |
 | `CouponRedemptions` | `CouponRedemptions` | Redemption list; link back to scanner |

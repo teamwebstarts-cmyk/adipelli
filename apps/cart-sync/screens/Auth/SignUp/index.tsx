@@ -3,33 +3,31 @@ import {
   View,
   Text,
   TextInput,
-  TouchableOpacity,
+  Pressable,
   Platform,
   StatusBar,
-  Image,
   ActivityIndicator,
-  Animated,
   useWindowDimensions,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
-import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
 import { userService, authService, session, pushNotificationService } from "../../../services";
-import CartSyncLogo from "../../../components/CartSyncLogo";
 import { styles } from "../styles";
-import { AuthKeyboardAwareScrollView } from "../AuthKeyboardAwareScrollView";
+import AuthLayout, { u } from "../AuthLayout";
 import {
-  AuthStaticDecoration,
-  MINT_GRADIENT,
-  MINT_GRADIENT_LOCATIONS,
-  PRIMARY_CTA_GRADIENT,
-  PRIMARY_CTA_LOCATIONS,
-  AUTH_FOCUS,
-  AUTH_ICON_MUTED,
-} from "../authTheme";
+  AUTH_FIGMA,
+  AuthFieldRow,
+  EyeToggle,
+  FIGMA_W,
+  fieldShadow,
+  figmaAuthStyles,
+  formatOtpTimer,
+  GoogleCta,
+  OrDivider,
+  PrimaryCta,
+} from "../authFigmaUi";
+import { AUTH_ASSETS } from "../authAssets";
 import { UserRole, AuthType } from "@adipeli/shared-types/src/user";
 import { useFeedback } from "../../../components/FeedbackSystem";
 import { authenticateWithGoogle } from "../../../utils/googleAuth";
@@ -40,7 +38,6 @@ import { ensureLocationEnabledAndPermissions } from "../../../utils/ensureLocati
 import { getPushNotificationsEnabled } from "../../../services/pushNotification";
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
-type SignUpRouteProp = RouteProp<RootStackParamList, "sign-up">;
 
 const OTP_LENGTH = 6;
 
@@ -50,10 +47,6 @@ const SignUp = () => {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [emailFocused, setEmailFocused] = useState(false);
-  const [passwordFocused, setPasswordFocused] = useState(false);
-  const [firstNameFocused, setFirstNameFocused] = useState(false);
-  const [lastNameFocused, setLastNameFocused] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const { setLoggedInFromLogin } = useSession();
 
@@ -82,34 +75,14 @@ const SignUp = () => {
     useRef<TextInput>(null)
   ];
 
-  // Animation refs for OTP inputs
-  const otpAnimations = [
-    useRef(new Animated.Value(1)).current,
-    useRef(new Animated.Value(1)).current,
-    useRef(new Animated.Value(1)).current,
-    useRef(new Animated.Value(1)).current,
-    useRef(new Animated.Value(1)).current,
-    useRef(new Animated.Value(1)).current,
-  ];
-  const iconScale = useRef(new Animated.Value(0)).current;
-
   const navigation = useNavigation<NavProp>();
-  const route = useRoute<SignUpRouteProp>();
   const feedback = useFeedback();
-  const insets = useSafeAreaInsets();
-  const { height: windowHeight } = useWindowDimensions();
+  const { width: screenW } = useWindowDimensions();
+  const sx = screenW / FIGMA_W;
 
-  // Animate icon when OTP step is shown
   useEffect(() => {
     if (step === 'otp') {
-      iconScale.setValue(0);
-      Animated.spring(iconScale, {
-        toValue: 1,
-        tension: 50,
-        friction: 7,
-        useNativeDriver: true,
-      }).start();
-      setResendTimer(60); // Start timer when OTP screen is shown
+      setResendTimer(58);
     }
   }, [step]);
 
@@ -184,23 +157,6 @@ const SignUp = () => {
     setToast(prev => ({ ...prev, visible: false }));
   };
 
-  const runOtpCellPulse = (index: number) => {
-    Animated.sequence([
-      Animated.spring(otpAnimations[index], {
-        toValue: 1.1,
-        tension: 300,
-        friction: 10,
-        useNativeDriver: true,
-      }),
-      Animated.spring(otpAnimations[index], {
-        toValue: 1,
-        tension: 300,
-        friction: 10,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  };
-
   const handleOtpChange = (value: string, index: number) => {
     const digitsOnly = value.replace(/\D/g, "");
 
@@ -208,9 +164,6 @@ const SignUp = () => {
     if (digitsOnly.length > 1) {
       const next = Array.from({ length: OTP_LENGTH }, (_, i) => digitsOnly[i] ?? "");
       setOtp(next);
-      for (let i = 0; i < Math.min(digitsOnly.length, OTP_LENGTH); i++) {
-        runOtpCellPulse(i);
-      }
       const lastIdx = Math.min(Math.max(digitsOnly.length - 1, 0), OTP_LENGTH - 1);
       requestAnimationFrame(() => {
         otpRefs[lastIdx].current?.focus();
@@ -228,10 +181,6 @@ const SignUp = () => {
       return newOtp;
     });
 
-    if (digitsOnly) {
-      runOtpCellPulse(index);
-    }
-
     if (digitsOnly && index < OTP_LENGTH - 1) {
       requestAnimationFrame(() => {
         otpRefs[index + 1].current?.focus();
@@ -245,7 +194,7 @@ const SignUp = () => {
     setIsResending(true);
     try {
       await userService.sendVerificationCode(email);
-      setResendTimer(60);
+      setResendTimer(58);
       showFeedback('success', `New verification code sent to ${email}`);
     } catch (err: any) {
       const errorMsg = getErrorMessage(err);
@@ -521,9 +470,11 @@ const SignUp = () => {
     }
   };
 
+  const verifySubtitle = "Please enter 6 digit code sent to your email.";
+
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#E8F8F0" />
+    <View style={[styles.container, { backgroundColor: "#ffffff" }]}>
+      <StatusBar barStyle="light-content" backgroundColor="#083b30" />
       <Toast
         visible={toast.visible}
         message={toast.message}
@@ -532,335 +483,186 @@ const SignUp = () => {
         duration={toast.type === 'error' ? 4000 : 3000}
       />
       <View style={styles.flex1}>
-        <AuthKeyboardAwareScrollView>
-          <LinearGradient
-            colors={[...MINT_GRADIENT]}
-            locations={[...MINT_GRADIENT_LOCATIONS]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={[
-              styles.gradientFill,
-              {
-                minHeight: windowHeight,
-                paddingTop: Math.max(44, insets.top + 8),
-                paddingBottom: Math.max(12, insets.bottom + 8),
-              },
-            ]}
+        {step === "form" ? (
+          <AuthLayout
+            title="Sign Up"
+            subtitle="Secure sign-up for a personalized experience."
+            onBack={() => navigation.goBack()}
+            headerBandPt={212}
+            titleFontSizePt={32}
+            subtitleLineHeightPt={25}
+            scrollBottomPad={56}
           >
-            <AuthStaticDecoration />
-            <View style={styles.screenInner}>
-              <View style={styles.headerContent}>
-                {step === 'otp' ? (
-                  <>
-                    <Animated.View
-                      style={[
-                        styles.logoCircle,
-                        {
-                          transform: [{ scale: iconScale }],
-                          marginBottom: 16,
-                        },
-                      ]}
-                    >
-                      <View style={styles.logoInner}>
-                        <LinearGradient
-                          colors={["#FFFFFF", "#dcfce7"]}
-                          start={{ x: 0, y: 0 }}
-                          end={{ x: 1, y: 1 }}
-                          style={styles.iconGradient}
-                        >
-                          <View style={styles.iconBackground}>
-                            <Ionicons name="mail" size={40} color={AUTH_FOCUS} />
-                          </View>
-                        </LinearGradient>
-                      </View>
-                    </Animated.View>
-                    <Text style={styles.headerTitle}>Email Verification</Text>
-                    <Text style={styles.headerSubtitle}>
-                      We've sent a verification code to
-                    </Text>
-                    <View style={styles.emailContainer}>
-                      <Ionicons name="mail-outline" size={18} color={AUTH_FOCUS} />
-                      <Text style={styles.emailHighlight}>{email}</Text>
-                    </View>
-                  </>
+            <Text style={[figmaAuthStyles.label, { marginBottom: u(8, sx) }]}>First Name</Text>
+            <AuthFieldRow sx={sx} icon={AUTH_ASSETS.iconPerson}>
+              <TextInput
+                value={firstName}
+                onChangeText={setFirstName}
+                placeholder="enter name"
+                placeholderTextColor={AUTH_FIGMA.placeholder}
+                style={figmaAuthStyles.input}
+                autoCapitalize="words"
+                {...(Platform.OS === "android" ? { includeFontPadding: false } : {})}
+              />
+            </AuthFieldRow>
+
+            <Text style={[figmaAuthStyles.label, { marginTop: u(18, sx), marginBottom: u(8, sx) }]}>
+              Last Name
+            </Text>
+            <AuthFieldRow sx={sx} icon={AUTH_ASSETS.iconPerson}>
+              <TextInput
+                value={lastName}
+                onChangeText={setLastName}
+                placeholder="enter name"
+                placeholderTextColor={AUTH_FIGMA.placeholder}
+                style={figmaAuthStyles.input}
+                autoCapitalize="words"
+                {...(Platform.OS === "android" ? { includeFontPadding: false } : {})}
+              />
+            </AuthFieldRow>
+
+            <Text style={[figmaAuthStyles.label, { marginTop: u(18, sx), marginBottom: u(8, sx) }]}>
+              Email Address
+            </Text>
+            <AuthFieldRow sx={sx} icon={AUTH_ASSETS.iconEnvelope}>
+              <TextInput
+                value={email}
+                onChangeText={setEmail}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                placeholder="email"
+                placeholderTextColor={AUTH_FIGMA.placeholder}
+                style={[
+                  figmaAuthStyles.input,
+                  { color: email ? AUTH_FIGMA.inputText : AUTH_FIGMA.placeholder },
+                ]}
+                {...(Platform.OS === "android" ? { includeFontPadding: false } : {})}
+              />
+            </AuthFieldRow>
+
+            <Text style={[figmaAuthStyles.label, { marginTop: u(18, sx), marginBottom: u(8, sx) }]}>
+              Password
+            </Text>
+            <AuthFieldRow
+              sx={sx}
+              icon={AUTH_ASSETS.iconLock}
+              suffix={<EyeToggle sx={sx} onPress={() => setShowPassword(!showPassword)} />}
+            >
+              <TextInput
+                value={password}
+                onChangeText={setPassword}
+                placeholder="enter password"
+                placeholderTextColor={AUTH_FIGMA.placeholder}
+                secureTextEntry={!showPassword}
+                style={figmaAuthStyles.input}
+                {...(Platform.OS === "android" ? { includeFontPadding: false } : {})}
+              />
+            </AuthFieldRow>
+
+            <PrimaryCta
+              sx={sx}
+              label="SIGN UP"
+              onPress={handleRegisterInitiate}
+              loading={isLoading}
+            />
+            <OrDivider sx={sx} />
+            <GoogleCta sx={sx} onPress={handleGoogleSignUp} disabled={isLoading} />
+
+            <View style={[figmaAuthStyles.footerRow, { marginTop: u(28, sx) }]}>
+              <Text style={figmaAuthStyles.footerMuted}>Already have an account?</Text>
+              <Pressable onPress={() => navigation.navigate("sign-in" as any)}>
+                <Text style={figmaAuthStyles.footerLink}>Sign In</Text>
+              </Pressable>
+            </View>
+          </AuthLayout>
+        ) : (
+          <AuthLayout
+            title="Verify OTP"
+            subtitle={verifySubtitle}
+            onBack={() => setStep("form")}
+            headerBandPt={224}
+            titleFontSizePt={30}
+            subtitleLineHeightPt={27}
+            scrollBottomPad={72}
+          >
+            <Text style={[figmaAuthStyles.label, { marginBottom: u(10, sx) }]}>OTP</Text>
+            <View style={[figmaAuthStyles.otpRow, { width: "100%", marginBottom: u(22, sx) }]}>
+              {otp.map((digit, index) => (
+                <TextInput
+                  key={index}
+                  ref={otpRefs[index]}
+                  value={digit}
+                  onChangeText={(value) => handleOtpChange(value, index)}
+                  onKeyPress={(e) => handleOtpKeyPress(e, index)}
+                  keyboardType="number-pad"
+                  maxLength={index === 0 ? 32 : 1}
+                  selectTextOnFocus
+                  autoFocus={index === 0}
+                  style={[
+                    figmaAuthStyles.otpBox,
+                    fieldShadow(),
+                    {
+                      width: u(55, sx),
+                      height: u(55, sx),
+                      borderRadius: u(12, sx),
+                      fontSize: u(20, sx),
+                    },
+                  ]}
+                  {...(Platform.OS === "android" ? { includeFontPadding: false } : {})}
+                  {...(index === 0 ? smsOtpProps : {})}
+                />
+              ))}
+            </View>
+
+            <PrimaryCta
+              sx={sx}
+              label="VERIFY"
+              onPress={handleVerifyAndRegister}
+              loading={isLoading}
+            />
+
+            <Text
+              style={[figmaAuthStyles.timerText, { marginTop: u(16, sx), fontSize: u(14, sx) }]}
+            >
+              {formatOtpTimer(resendTimer)}
+            </Text>
+
+            <View
+              style={{
+                flexDirection: "row",
+                flexWrap: "wrap",
+                justifyContent: "center",
+                marginTop: u(10, sx),
+              }}
+            >
+              <Text style={[figmaAuthStyles.otpHintPlain, { fontSize: u(16, sx) }]}>
+                Didn&apos;t get the code{" "}
+              </Text>
+              <Pressable
+                onPress={handleResendCode}
+                disabled={resendTimer > 0 || isResending}
+              >
+                {isResending ? (
+                  <ActivityIndicator size="small" color={AUTH_FIGMA.link} />
                 ) : (
-                  <>
-                    <View style={styles.logoMark}>
-                      <CartSyncLogo iconSize={72} titleSize={48} tagSize={13} />
-                    </View>
-                    <Text style={styles.headerTitle}>Create Account</Text>
-                    <Text style={styles.headerSubtitle}>Join us today</Text>
-                  </>
-                )}
-              </View>
-
-              <View style={styles.formContainer}>
-                <View style={styles.formCard}>
-              {step === 'form' ? (
-                // Registration Form
-                <View>
-                  <View
-                    style={[styles.inputWrapper, firstNameFocused && styles.inputFocused]}
-                  >
-                    <View style={styles.inputIconContainer}>
-                      <Ionicons
-                        name="person-outline"
-                        size={20}
-                        color={firstNameFocused ? AUTH_FOCUS : AUTH_ICON_MUTED}
-                      />
-                    </View>
-                    <TextInput
-                      style={styles.input}
-                      placeholder="First Name"
-                      placeholderTextColor={AUTH_ICON_MUTED}
-                      value={firstName}
-                      onChangeText={setFirstName}
-                      onFocus={() => setFirstNameFocused(true)}
-                      onBlur={() => setFirstNameFocused(false)}
-                      autoCapitalize="words"
-                    />
-                  </View>
-
-                  <View
-                    style={[styles.inputWrapper, lastNameFocused && styles.inputFocused]}
-                  >
-                    <View style={styles.inputIconContainer}>
-                      <Ionicons
-                        name="person-outline"
-                        size={20}
-                        color={lastNameFocused ? AUTH_FOCUS : AUTH_ICON_MUTED}
-                      />
-                    </View>
-                    <TextInput
-                      style={styles.input}
-                      placeholder="Last Name"
-                      placeholderTextColor={AUTH_ICON_MUTED}
-                      value={lastName}
-                      onChangeText={setLastName}
-                      onFocus={() => setLastNameFocused(true)}
-                      onBlur={() => setLastNameFocused(false)}
-                      autoCapitalize="words"
-                    />
-                  </View>
-
-                  <View
-                    style={[styles.inputWrapper, emailFocused && styles.inputFocused]}
-                  >
-                    <View style={styles.inputIconContainer}>
-                      <Ionicons
-                        name="mail-outline"
-                        size={20}
-                        color={emailFocused ? AUTH_FOCUS : AUTH_ICON_MUTED}
-                      />
-                    </View>
-                    <TextInput
-                      style={styles.input}
-                      placeholder="Email"
-                      placeholderTextColor={AUTH_ICON_MUTED}
-                      value={email}
-                      onChangeText={setEmail}
-                      onFocus={() => setEmailFocused(true)}
-                      onBlur={() => setEmailFocused(false)}
-                      keyboardType="email-address"
-                      autoCapitalize="none"
-                    />
-                  </View>
-
-                  <View
+                  <Text
                     style={[
-                      styles.inputWrapper,
-                      passwordFocused && styles.inputFocused,
+                      figmaAuthStyles.otpLink,
+                      { fontSize: u(16, sx), opacity: resendTimer > 0 ? 0.45 : 1 },
                     ]}
                   >
-                    <View style={styles.inputIconContainer}>
-                      <Ionicons
-                        name="lock-closed-outline"
-                        size={20}
-                        color={passwordFocused ? AUTH_FOCUS : AUTH_ICON_MUTED}
-                      />
-                    </View>
-                    <TextInput
-                      style={styles.input}
-                      placeholder="Password"
-                      placeholderTextColor={AUTH_ICON_MUTED}
-                      value={password}
-                      onChangeText={setPassword}
-                      onFocus={() => setPasswordFocused(true)}
-                      onBlur={() => setPasswordFocused(false)}
-                      secureTextEntry={!showPassword}
-                    />
-                    <TouchableOpacity
-                      onPress={() => setShowPassword(!showPassword)}
-                      style={styles.eyeIcon}
-                    >
-                      <Ionicons
-                        name={showPassword ? "eye-outline" : "eye-off-outline"}
-                        size={20}
-                        color={AUTH_ICON_MUTED}
-                      />
-                    </TouchableOpacity>
-                  </View>
-
-                  <TouchableOpacity
-                    style={[styles.primaryButton, isLoading && styles.buttonDisabled]}
-                    onPress={handleRegisterInitiate}
-                    activeOpacity={0.9}
-                    disabled={isLoading}
-                  >
-                    <LinearGradient
-                      colors={[...PRIMARY_CTA_GRADIENT]}
-                      locations={[...PRIMARY_CTA_LOCATIONS]}
-                      start={{ x: 0, y: 0.5 }}
-                      end={{ x: 1, y: 0.5 }}
-                      style={styles.gradientButton}
-                    >
-                      {isLoading ? (
-                        <ActivityIndicator size="small" color="#FFFFFF" />
-                      ) : (
-                        <Text style={styles.primaryButtonText}>Create Account</Text>
-                      )}
-                    </LinearGradient>
-                  </TouchableOpacity>
-    
-                  <View style={styles.divider}>
-                    <View style={styles.dividerLine} />
-                    <Text style={styles.dividerText}>OR</Text>
-                    <View style={styles.dividerLine} />
-                  </View>
-
-                  <TouchableOpacity 
-                    style={[styles.googleButton, isLoading && styles.buttonDisabled]} 
-                    onPress={handleGoogleSignUp}
-                    activeOpacity={0.9}
-                    disabled={isLoading}
-                  >
-                    <Image
-                      source={{
-                        uri: "https://cdn-icons-png.flaticon.com/512/300/300221.png",
-                      }}
-                      style={styles.googleLogo}
-                    />
-                    <Text style={styles.googleButtonText}>Continue with Google</Text>
-                  </TouchableOpacity>
-
-                  <View style={styles.footer}>
-                    <Text style={styles.footerText}>Already have an account? </Text>
-                    <TouchableOpacity onPress={() => navigation.navigate("sign-in" as any)}>
-                      <Text style={styles.linkText}>Sign In</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              ) : (
-                // OTP Form
-                <View style={styles.otpFormContainer}>
-                  <View style={styles.otpHeader}>
-                    <View style={styles.otpTitleContainer}>
-                      <View style={styles.otpTitleIcon}>
-                        <Ionicons name="shield-checkmark" size={24} color={AUTH_FOCUS} />
-                      </View>
-                      <Text style={styles.otpTitle}>Enter Verification Code</Text>
-                    </View>
-                    <Text style={styles.otpDescription}>
-                      Enter the 6-digit code from your email. You can paste the full code into the first box.
-                    </Text>
-                  </View>
-
-                  <View style={styles.otpContainer}>
-                    {otp.map((digit, index) => (
-                      <Animated.View
-                        key={index}
-                        style={[
-                          styles.otpInputWrapper,
-                          {
-                            transform: [{ scale: otpAnimations[index] }],
-                          },
-                        ]}
-                      >
-                        <View style={[styles.otpInputContainer, digit && styles.otpInputContainerFilled]}>
-                          <TextInput
-                            ref={otpRefs[index]}
-                            style={styles.otpInput}
-                            value={digit}
-                            onChangeText={(value) => handleOtpChange(value, index)}
-                            onKeyPress={(e) => handleOtpKeyPress(e, index)}
-                            keyboardType="number-pad"
-                            maxLength={index === 0 ? 32 : 1}
-                            selectTextOnFocus
-                            autoFocus={index === 0 && step === "otp"}
-                            {...(index === 0 ? smsOtpProps : {})}
-                          />
-                        </View>
-                      </Animated.View>
-                    ))}
-                  </View>
-
-                  <TouchableOpacity
-                    style={[styles.primaryButton, styles.verifyButton, isLoading && styles.buttonDisabled]}
-                    onPress={handleVerifyAndRegister}
-                    activeOpacity={0.85}
-                    disabled={isLoading}
-                  >
-                    <LinearGradient
-                      colors={[...PRIMARY_CTA_GRADIENT]}
-                      locations={[...PRIMARY_CTA_LOCATIONS]}
-                      start={{ x: 0, y: 0.5 }}
-                      end={{ x: 1, y: 0.5 }}
-                      style={styles.gradientButton}
-                    >
-                      {isLoading ? (
-                        <ActivityIndicator size="small" color="#FFFFFF" />
-                      ) : (
-                        <>
-                          <Ionicons name="checkmark-circle" size={22} color="#FFFFFF" style={styles.buttonIcon} />
-                          <Text style={styles.primaryButtonText}>Verify & Complete</Text>
-                        </>
-                      )}
-                    </LinearGradient>
-                  </TouchableOpacity>
-
-                  <View style={styles.resendSection}>
-                    <View style={styles.resendContainer}>
-                      <Ionicons name="mail-outline" size={16} color="#64748b" />
-                      <Text style={styles.footerText}>Didn't receive the code? </Text>
-                      {resendTimer > 0 ? (
-                        <View style={styles.timerContainer}>
-                          <Ionicons name="time-outline" size={16} color="#64748b" />
-                          <Text style={styles.timerText}>Resend in {resendTimer}s</Text>
-                        </View>
-                      ) : (
-                        <TouchableOpacity
-                          onPress={handleResendCode}
-                          disabled={isResending}
-                          activeOpacity={0.7}
-                        >
-                          {isResending ? (
-                            <ActivityIndicator size="small" color={AUTH_FOCUS} />
-                          ) : (
-                            <View style={styles.resendButton}>
-                              <Ionicons name="refresh" size={16} color={AUTH_FOCUS} />
-                              <Text style={styles.resendLinkText}> Resend Code</Text>
-                            </View>
-                          )}
-                        </TouchableOpacity>
-                      )}
-                    </View>
-
-                    <TouchableOpacity
-                      style={styles.changeEmailButton}
-                      onPress={() => setStep('form')}
-                      activeOpacity={0.7}
-                    >
-                      <Ionicons name="pencil-outline" size={16} color="#64748B" />
-                      <Text style={styles.changeEmailText}> Change Email Address</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              )}
-                </View>
-              </View>
+                    Resend Code
+                  </Text>
+                )}
+              </Pressable>
             </View>
-          </LinearGradient>
-        </AuthKeyboardAwareScrollView>
+
+            <Pressable style={{ marginTop: u(12, sx), alignSelf: "center" }} onPress={() => setStep("form")}>
+              <Text style={figmaAuthStyles.changeEmail}>Change Email Address</Text>
+            </Pressable>
+          </AuthLayout>
+        )}
       </View>
     </View>
   );

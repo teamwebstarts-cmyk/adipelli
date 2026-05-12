@@ -1,29 +1,24 @@
-import React, { useState } from "react";
+import React from "react";
 import {
   View,
   Text,
   TextInput,
-  TouchableOpacity,
+  Pressable,
   Platform,
   StatusBar,
-  ActivityIndicator,
   useWindowDimensions,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation } from "@react-navigation/native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { styles } from "../styles";
-import { AuthKeyboardAwareScrollView } from "../AuthKeyboardAwareScrollView";
+import AuthLayout, { u } from "../AuthLayout";
 import {
-  AuthStaticDecoration,
-  MINT_GRADIENT,
-  MINT_GRADIENT_LOCATIONS,
-  PRIMARY_CTA_GRADIENT,
-  PRIMARY_CTA_LOCATIONS,
-  AUTH_FOCUS,
-  AUTH_ICON_MUTED,
-} from "../authTheme";
+  AUTH_FIGMA,
+  AuthFieldRow,
+  FIGMA_W,
+  figmaAuthStyles,
+  PrimaryCta,
+} from "../authFigmaUi";
+import { AUTH_ASSETS } from "../authAssets";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
 import { passwordResetService } from "../../../services";
@@ -32,13 +27,12 @@ import { useFeedback } from "../../../components/FeedbackSystem";
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
 const ForgetPassword = () => {
-  const [email, setEmail] = useState("");
-  const [emailFocused, setEmailFocused] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  const [email, setEmail] = React.useState("");
+  const [isLoading, setIsLoading] = React.useState(false);
   const navigation = useNavigation<NavProp>();
   const feedback = useFeedback();
-  const insets = useSafeAreaInsets();
-  const { height: windowHeight } = useWindowDimensions();
+  const { width: screenW } = useWindowDimensions();
+  const sx = screenW / FIGMA_W;
 
   const handleSendCode = async () => {
     if (!email || !email.trim()) {
@@ -62,7 +56,7 @@ const ForgetPassword = () => {
       feedback.success("Verification code sent to your email");
 
       setTimeout(() => {
-        (navigation as any).navigate("reset-password", { email: email.trim().toLowerCase() });
+        (navigation as any).navigate("verify-otp", { email: email.trim().toLowerCase() });
       }, 500);
     } catch (err: any) {
       const errorMessage = err?.response?.data?.message || err?.message || "Failed to send verification code";
@@ -73,93 +67,46 @@ const ForgetPassword = () => {
   };
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#E8F8F0" />
+    <View style={[styles.container, { backgroundColor: "#ffffff" }]}>
+      <StatusBar barStyle="light-content" backgroundColor="#083b30" />
       <View style={styles.flex1}>
-        <AuthKeyboardAwareScrollView>
-          <LinearGradient
-            colors={[...MINT_GRADIENT]}
-            locations={[...MINT_GRADIENT_LOCATIONS]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={[
-              styles.gradientFill,
-              {
-                minHeight: windowHeight,
-                paddingTop: Math.max(44, insets.top + 8),
-                paddingBottom: Math.max(12, insets.bottom + 8),
-              },
-            ]}
-          >
-            <AuthStaticDecoration />
-            <View style={styles.screenInner}>
-              <View style={styles.headerContent}>
-                <View style={styles.logoCircle}>
-                  <View style={styles.logoInner}>
-                    <Ionicons name="key" size={40} color={AUTH_FOCUS} />
-                  </View>
-                </View>
-                <Text style={styles.headerTitle}>Forgot password</Text>
-                <Text style={styles.headerSubtitle}>Enter your email and we will send a reset code</Text>
-              </View>
+        <AuthLayout
+          title="Forgot Password"
+          subtitle="Enter your email and we will send a reset code."
+          onBack={() => navigation.goBack()}
+          headerBandPt={208}
+          titleFontSizePt={30}
+          subtitleLineHeightPt={25}
+        >
+          <Text style={[figmaAuthStyles.label, { marginBottom: u(8, sx) }]}>
+            Email Address
+          </Text>
+          <AuthFieldRow sx={sx} icon={AUTH_ASSETS.iconEnvelope}>
+            <TextInput
+              value={email}
+              onChangeText={setEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+              placeholder="email"
+              placeholderTextColor={AUTH_FIGMA.placeholder}
+              style={[
+                figmaAuthStyles.input,
+                { color: AUTH_FIGMA.inputText, fontFamily: "Parkinsans_500Medium" },
+              ]}
+              {...(Platform.OS === "android" ? { includeFontPadding: false } : {})}
+            />
+          </AuthFieldRow>
 
-              <View style={styles.formContainer}>
-                <View style={styles.formCard}>
-                  <View
-                    style={[styles.inputWrapper, emailFocused && styles.inputFocused]}
-                  >
-                    <View style={styles.inputIconContainer}>
-                      <Ionicons
-                        name="mail-outline"
-                        size={20}
-                        color={emailFocused ? AUTH_FOCUS : AUTH_ICON_MUTED}
-                      />
-                    </View>
-                    <TextInput
-                      style={styles.input}
-                      placeholder="Email"
-                      placeholderTextColor={AUTH_ICON_MUTED}
-                      value={email}
-                      onChangeText={setEmail}
-                      onFocus={() => setEmailFocused(true)}
-                      onBlur={() => setEmailFocused(false)}
-                      keyboardType="email-address"
-                      autoCapitalize="none"
-                    />
-                  </View>
+          <PrimaryCta sx={sx} label="SEND CODE" onPress={handleSendCode} loading={isLoading} />
 
-                  <TouchableOpacity
-                    style={[styles.primaryButton, isLoading && styles.buttonDisabled]}
-                    onPress={handleSendCode}
-                    activeOpacity={0.9}
-                    disabled={isLoading}
-                  >
-                    <LinearGradient
-                      colors={[...PRIMARY_CTA_GRADIENT]}
-                      locations={[...PRIMARY_CTA_LOCATIONS]}
-                      start={{ x: 0, y: 0.5 }}
-                      end={{ x: 1, y: 0.5 }}
-                      style={styles.gradientButton}
-                    >
-                      {isLoading ? (
-                        <ActivityIndicator size="small" color="#FFFFFF" />
-                      ) : (
-                        <Text style={styles.primaryButtonText}>Send Code</Text>
-                      )}
-                    </LinearGradient>
-                  </TouchableOpacity>
-
-                  <View style={styles.footer}>
-                    <Text style={styles.footerText}>Remember password? </Text>
-                    <TouchableOpacity onPress={() => navigation.navigate("sign-in")}>
-                      <Text style={styles.linkText}>Sign In</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </View>
-            </View>
-          </LinearGradient>
-        </AuthKeyboardAwareScrollView>
+          <View style={[figmaAuthStyles.footerRow, { marginTop: u(28, sx) }]}>
+            <Text style={figmaAuthStyles.footerMuted}>Remember Password? </Text>
+            <Pressable onPress={() => navigation.navigate("sign-in")}>
+              <Text style={figmaAuthStyles.footerLink}>Sign In</Text>
+            </Pressable>
+          </View>
+        </AuthLayout>
       </View>
     </View>
   );

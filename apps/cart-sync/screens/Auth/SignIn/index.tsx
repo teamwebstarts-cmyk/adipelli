@@ -1,14 +1,12 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import {
   View,
   Text,
   TextInput,
-  TouchableOpacity,
+  Pressable,
   StyleSheet,
   Platform,
   StatusBar,
-  Image,
-  ActivityIndicator,
   BackHandler,
   Animated,
   Modal,
@@ -17,21 +15,27 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation } from "@react-navigation/native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { styles } from "../styles";
-import { AuthKeyboardAwareScrollView } from "../AuthKeyboardAwareScrollView";
 import {
-  AuthStaticDecoration,
-  MINT_GRADIENT,
-  MINT_GRADIENT_LOCATIONS,
   PRIMARY_CTA_GRADIENT,
   PRIMARY_CTA_LOCATIONS,
 } from "../authTheme";
+import AuthLayout, { u } from "../AuthLayout";
+import {
+  AUTH_FIGMA,
+  AuthFieldRow,
+  EyeToggle,
+  FIGMA_W,
+  figmaAuthStyles,
+  GoogleCta,
+  OrDivider,
+  PrimaryCta,
+} from "../authFigmaUi";
+import { AUTH_ASSETS } from "../authAssets";
 import { colors } from "../../../theme/colors";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
-import { authService, session, userService, pushNotificationService } from "../../../services";
-import CartSyncLogo from "../../../components/CartSyncLogo";
+import { authService, session } from "../../../services";
 import { AuthType, UserRole } from "@adipeli/shared-types/src/user";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFeedback } from "../../../components/FeedbackSystem";
@@ -48,8 +52,6 @@ const SignIn = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [emailFocused, setEmailFocused] = useState(false);
-  const [passwordFocused, setPasswordFocused] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [showSuccessScreen, setShowSuccessScreen] = useState(false);
   const [userName, setUserName] = useState("");
@@ -64,8 +66,16 @@ const SignIn = () => {
   const navigation = useNavigation<NavProp>();
   const feedback = useFeedback();
   const { setLoggedInFromLogin } = useSession();
-  const insets = useSafeAreaInsets();
-  const { height: windowHeight } = useWindowDimensions();
+  const { width: screenW } = useWindowDimensions();
+  const sx = screenW / FIGMA_W;
+
+  const handleHeaderBack = useCallback(() => {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    } else {
+      navigation.navigate("Onboarding" as never);
+    }
+  }, [navigation]);
 
   // Toast State
   const [toast, setToast] = useState<{
@@ -566,7 +576,7 @@ const SignIn = () => {
       }
 
       // Store Google email for display in case of conflict
-      setPendingGoogleEmail(googleUser.email || user.email);
+      setPendingGoogleEmail(googleUser.email ?? user.email ?? null);
 
       // Try to start session WITHOUT force first to check for conflicts
       await completeLogin(authToken, user, false);
@@ -632,8 +642,8 @@ const SignIn = () => {
   };
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#E8F8F0" />
+    <View style={[styles.container, { backgroundColor: "#ffffff" }]}>
+      <StatusBar barStyle="light-content" backgroundColor="#083b30" />
       <Toast
         visible={toast.visible}
         message={toast.message}
@@ -642,149 +652,82 @@ const SignIn = () => {
         duration={4000}
       />
       <View style={styles.flex1}>
-        <AuthKeyboardAwareScrollView>
-          <LinearGradient
-            colors={[...MINT_GRADIENT]}
-            locations={[...MINT_GRADIENT_LOCATIONS]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={[
-              styles.gradientFill,
-              {
-                minHeight: windowHeight,
-                paddingTop: Math.max(44, insets.top + 8),
-                paddingBottom: Math.max(12, insets.bottom + 8),
-              },
-            ]}
+        <AuthLayout
+          title="Sign In"
+          subtitle="Enter your credentials to access your account"
+          onBack={handleHeaderBack}
+          headerBandPt={224}
+          titleFontSizePt={30}
+          subtitleLineHeightPt={25}
+        >
+          <Text style={[figmaAuthStyles.label, { marginBottom: u(8, sx) }]}>
+            Email Address
+          </Text>
+          <AuthFieldRow sx={sx} icon={AUTH_ASSETS.iconEnvelope}>
+            <TextInput
+              value={email}
+              onChangeText={setEmail}
+              placeholder="email"
+              placeholderTextColor={AUTH_FIGMA.placeholder}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={[
+                figmaAuthStyles.input,
+                { color: AUTH_FIGMA.inputText, fontFamily: "Parkinsans_500Medium" },
+              ]}
+              {...(Platform.OS === "android" ? { includeFontPadding: false } : {})}
+            />
+          </AuthFieldRow>
+
+          <Text
+            style={[figmaAuthStyles.label, { marginTop: u(20, sx), marginBottom: u(8, sx) }]}
           >
-            <AuthStaticDecoration />
-            <View style={styles.screenInner}>
-              <View style={styles.logoMark}>
-                <CartSyncLogo iconSize={72} titleSize={48} tagSize={13} />
-              </View>
-              <Text style={styles.headerTitle}>Welcome Back!</Text>
-              <Text style={styles.headerSubtitle}>Sign in to your account</Text>
+            Password
+          </Text>
+          <AuthFieldRow
+            sx={sx}
+            icon={AUTH_ASSETS.iconLock}
+            suffix={<EyeToggle sx={sx} onPress={() => setShowPassword(!showPassword)} />}
+          >
+            <TextInput
+              value={password}
+              onChangeText={setPassword}
+              placeholder="enter password"
+              placeholderTextColor={AUTH_FIGMA.placeholder}
+              secureTextEntry={!showPassword}
+              style={[
+                figmaAuthStyles.input,
+                { color: password ? AUTH_FIGMA.inputText : AUTH_FIGMA.placeholder },
+              ]}
+              {...(Platform.OS === "android" ? { includeFontPadding: false } : {})}
+            />
+          </AuthFieldRow>
 
-              <View style={styles.formContainer}>
-                <View style={styles.formCard}>
-                  <View
-                    style={[styles.inputWrapper, emailFocused && styles.inputFocused]}
-                  >
-                    <View style={styles.inputIconContainer}>
-                      <Ionicons
-                        name="mail-outline"
-                        size={20}
-                        color={emailFocused ? colors.primary : "#9CA3AF"}
-                      />
-                    </View>
-                    <TextInput
-                      style={styles.input}
-                      placeholder="Email"
-                      placeholderTextColor="#9CA3AF"
-                      value={email}
-                      onChangeText={setEmail}
-                      onFocus={() => setEmailFocused(true)}
-                      onBlur={() => setEmailFocused(false)}
-                      keyboardType="email-address"
-                      autoCapitalize="none"
-                    />
-                  </View>
+          <Pressable
+            style={{ alignSelf: "flex-end", marginTop: u(12, sx) }}
+            onPress={() => navigation.navigate("forget-password")}
+          >
+            <Text style={figmaAuthStyles.forgotLink}>Forgot Password?</Text>
+          </Pressable>
 
-                  <View
-                    style={[
-                      styles.inputWrapper,
-                      passwordFocused && styles.inputFocused,
-                    ]}
-                  >
-                    <View style={styles.inputIconContainer}>
-                      <Ionicons
-                        name="lock-closed-outline"
-                        size={20}
-                        color={passwordFocused ? colors.primary : "#9CA3AF"}
-                      />
-                    </View>
-                    <TextInput
-                      style={styles.input}
-                      placeholder="Password"
-                      placeholderTextColor="#9CA3AF"
-                      value={password}
-                      onChangeText={setPassword}
-                      onFocus={() => setPasswordFocused(true)}
-                      onBlur={() => setPasswordFocused(false)}
-                      secureTextEntry={!showPassword}
-                    />
-                    <TouchableOpacity
-                      onPress={() => setShowPassword(!showPassword)}
-                      style={styles.eyeIcon}
-                    >
-                      <Ionicons
-                        name={showPassword ? "eye-outline" : "eye-off-outline"}
-                        size={20}
-                        color="#9CA3AF"
-                      />
-                    </TouchableOpacity>
-                  </View>
+          <PrimaryCta
+            sx={sx}
+            label="SIGN IN"
+            onPress={handleSubmit}
+            loading={isLoading}
+          />
 
-                  <TouchableOpacity
-                    onPress={() => navigation.navigate("forget-password")}
-                    style={styles.forgotButton}
-                  >
-                    <Text style={styles.forgotText}>Forgot Password?</Text>
-                  </TouchableOpacity>
+          <OrDivider sx={sx} />
+          <GoogleCta sx={sx} onPress={handleGoogleSignIn} disabled={isLoading} />
 
-                  <TouchableOpacity
-                    style={[styles.primaryButton, isLoading && styles.buttonDisabled]}
-                    onPress={handleSubmit}
-                    activeOpacity={0.9}
-                    disabled={isLoading}
-                  >
-                    <LinearGradient
-                      colors={[...PRIMARY_CTA_GRADIENT]}
-                      locations={[...PRIMARY_CTA_LOCATIONS]}
-                      start={{ x: 0, y: 0.5 }}
-                      end={{ x: 1, y: 0.5 }}
-                      style={styles.gradientButton}
-                    >
-                      {isLoading ? (
-                        <ActivityIndicator size="small" color="#FFFFFF" />
-                      ) : (
-                        <Text style={styles.primaryButtonText}>Sign In</Text>
-                      )}
-                    </LinearGradient>
-                  </TouchableOpacity>
-
-                  <View style={styles.divider}>
-                    <View style={styles.dividerLine} />
-                    <Text style={styles.dividerText}>OR</Text>
-                    <View style={styles.dividerLine} />
-                  </View>
-
-                  <TouchableOpacity
-                    style={[styles.googleButton, isLoading && styles.buttonDisabled]}
-                    onPress={handleGoogleSignIn}
-                    activeOpacity={0.9}
-                    disabled={isLoading}
-                  >
-                    <Image
-                      source={{
-                        uri: "https://cdn-icons-png.flaticon.com/512/300/300221.png",
-                      }}
-                      style={styles.googleLogo}
-                    />
-                    <Text style={styles.googleButtonText}>Continue with Google</Text>
-                  </TouchableOpacity>
-
-                  <View style={styles.footer}>
-                    <Text style={styles.footerText}>Don't have an account? </Text>
-                    <TouchableOpacity onPress={() => navigation.navigate("sign-up")}>
-                      <Text style={styles.linkText}>Sign Up</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </View>
-            </View>
-          </LinearGradient>
-        </AuthKeyboardAwareScrollView>
+          <View style={[figmaAuthStyles.footerRow, { marginTop: u(28, sx) }]}>
+            <Text style={figmaAuthStyles.footerMuted}>Don&apos;t have an account?</Text>
+            <Pressable onPress={() => navigation.navigate("sign-up")}>
+              <Text style={figmaAuthStyles.footerLink}>Signup here</Text>
+            </Pressable>
+          </View>
+        </AuthLayout>
       </View>
 
       {/* Session Conflict Dialog */}

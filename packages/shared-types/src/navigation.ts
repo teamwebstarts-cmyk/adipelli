@@ -23,7 +23,10 @@ export type RootStackParamList = {
   "sign-up": { emailVerified?: boolean; email?: string } | undefined;
   "email-verification": { email: string };
   "forget-password": undefined;
-  "reset-password": { email: string };
+  /** Password reset: OTP entry (after forgot-password sends code). */
+  "verify-otp": { email: string };
+  /** Password reset: set new password (OTP from verify-otp). */
+  "create-new-password": { email: string; otp: string };
   "AgeVerification": undefined;
   "InterestSelection": undefined;
   AppTabs: {

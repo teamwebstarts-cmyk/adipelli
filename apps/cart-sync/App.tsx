@@ -21,7 +21,8 @@ import SignIn from "./screens/Auth/SignIn";
 import SignUp from "./screens/Auth/SignUp";
 import ForgetPassword from "./screens/Auth/ForgotPassword";
 import EmailVerification from "./screens/Auth/EmailVerification";
-import ResetPassword from "./screens/Auth/ResetPassword";
+import VerifyOtp from "./screens/Auth/VerifyOtp";
+import CreateNewPassword from "./screens/Auth/CreateNewPassword";
 import CoffeeStreakProgramScreen from "./screens/CoffeeStreakProgram";
 import CoffeeStreakHistoryScreen from "./screens/CoffeeStreakHistory";
 import StreakRewardScannerScreen from "./screens/StreakRewardScanner";
@@ -287,7 +288,8 @@ function AppContent() {
             />
             <Stack.Screen name="email-verification" component={EmailVerification} />
             <Stack.Screen name="forget-password" component={ForgetPassword} />
-            <Stack.Screen name="reset-password" component={ResetPassword} />
+            <Stack.Screen name="verify-otp" component={VerifyOtp} />
+            <Stack.Screen name="create-new-password" component={CreateNewPassword} />
             {/* App screens - disable gesture on AppTabs to prevent swipe back to auth screens */}
             <Stack.Screen
               name="AppTabs"

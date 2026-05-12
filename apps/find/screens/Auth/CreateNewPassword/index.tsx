@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState } from "react";
 import {
   View,
   Text,
@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { useNavigation, useRoute } from "@react-navigation/native";
+import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
@@ -29,20 +29,17 @@ import {
 import Toast, { ToastType } from "../../../components/Toast";
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
+type CreateNewPasswordRouteProp = RouteProp<RootStackParamList, "create-new-password">;
 
-interface ResetPasswordParams {
-  email: string;
-}
-
-const ResetPassword = () => {
+export default function CreateNewPassword() {
   const navigation = useNavigation<NavProp>();
-  const route = useRoute();
+  const route = useRoute<CreateNewPasswordRouteProp>();
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
 
-  const routeParams = route.params as ResetPasswordParams | undefined;
-  const email = routeParams?.email || "";
-  const [otp, setOtp] = useState(["", "", "", "", "", ""]);
+  const email = route.params?.email?.trim().toLowerCase() ?? "";
+  const otp = route.params?.otp ?? "";
+
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -50,97 +47,18 @@ const ResetPassword = () => {
   const [passwordFocused, setPasswordFocused] = useState(false);
   const [confirmPasswordFocused, setConfirmPasswordFocused] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [isResending, setIsResending] = useState(false);
-  const [countdown, setCountdown] = useState(0);
   const [toast, setToast] = useState<{
     visible: boolean;
     message: string;
     type: ToastType;
-  }>({
-    visible: false,
-    message: "",
-    type: "info",
-  });
-
-  const otpRefs = [
-    useRef<TextInput>(null),
-    useRef<TextInput>(null),
-    useRef<TextInput>(null),
-    useRef<TextInput>(null),
-    useRef<TextInput>(null),
-    useRef<TextInput>(null),
-  ];
-
-  useEffect(() => {
-    if (countdown > 0) {
-      const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
-      return () => clearTimeout(timer);
-    }
-  }, [countdown]);
+  }>({ visible: false, message: "", type: "info" });
 
   const showFeedback = (type: "success" | "error", message: string) => {
-    setToast({
-      visible: true,
-      message,
-      type: type === "success" ? "success" : "error",
-    });
+    setToast({ visible: true, message, type: type === "success" ? "success" : "error" });
   };
-
-  const hideToast = () => {
-    setToast((prev) => ({ ...prev, visible: false }));
-  };
-
-  const handleOtpChange = (index: number, value: string) => {
-    if (value && !/^\d+$/.test(value)) {
-      return;
-    }
-
-    const newOtp = [...otp];
-    newOtp[index] = value.slice(-1);
-    setOtp(newOtp);
-
-    if (value && index < 5) {
-      otpRefs[index + 1].current?.focus();
-    }
-  };
-
-  const handleKeyPress = (index: number, key: string) => {
-    if (key === "Backspace" && !otp[index] && index > 0) {
-      otpRefs[index - 1].current?.focus();
-    }
-  };
-
-  const handleResendCode = async () => {
-    if (countdown > 0 || !email) {
-      return;
-    }
-
-    setIsResending(true);
-    try {
-      const normalizedEmail = email.trim().toLowerCase();
-      await passwordResetService.sendOTP({
-        email: normalizedEmail,
-        username: normalizedEmail,
-      });
-      showFeedback("success", "Verification code sent to your email");
-      setCountdown(60);
-      setOtp(["", "", "", "", "", ""]);
-      otpRefs[0].current?.focus();
-    } catch (err: any) {
-      const errorMessage = err?.response?.data?.message || err?.message || "Failed to send verification code";
-      showFeedback("error", errorMessage);
-    } finally {
-      setIsResending(false);
-    }
-  };
+  const hideToast = () => setToast((prev) => ({ ...prev, visible: false }));
 
   const handleResetPassword = async () => {
-    const otpString = otp.join("");
-
-    if (otpString.length !== 6) {
-      showFeedback("error", "Please enter the complete 6-digit code");
-      return;
-    }
     if (!newPassword || newPassword.length < 6) {
       showFeedback("error", "Password must be at least 6 characters long");
       return;
@@ -149,28 +67,23 @@ const ResetPassword = () => {
       showFeedback("error", "Passwords do not match");
       return;
     }
-    if (!email) {
-      showFeedback("error", "Email is required");
+    if (!email || !otp || otp.length !== 6) {
+      showFeedback("error", "Invalid reset session. Start over from forgot password.");
       return;
     }
 
     setIsLoading(true);
     try {
-      const normalizedEmail = email.trim().toLowerCase();
       await passwordResetService.resetPassword({
-        email: normalizedEmail,
-        username: normalizedEmail,
-        otp: otpString,
+        email,
+        username: email,
+        otp,
         newPassword,
       });
-
       showFeedback("success", "Password reset successfully!");
       setTimeout(() => navigation.navigate("sign-in"), 1000);
     } catch (err: any) {
-      const errorMessage = err?.response?.data?.message || err?.message || "Failed to reset password";
-      showFeedback("error", errorMessage);
-      setOtp(["", "", "", "", "", ""]);
-      otpRefs[0].current?.focus();
+      showFeedback("error", err?.response?.data?.message || err?.message || "Failed to reset password");
     } finally {
       setIsLoading(false);
     }
@@ -210,44 +123,14 @@ const ResetPassword = () => {
                     <Ionicons name="key" size={40} color={AUTH_FOCUS} />
                   </View>
                 </View>
-                <Text style={styles.headerTitle}>Reset Password</Text>
-                <Text style={styles.headerSubtitle}>Enter the code sent to</Text>
-                {!!email && (
-                  <View style={styles.emailContainer}>
-                    <Ionicons name="mail-outline" size={18} color={AUTH_FOCUS} />
-                    <Text style={styles.emailHighlight}>{email}</Text>
-                  </View>
-                )}
+                <Text style={styles.headerTitle}>Create New Password</Text>
+                <Text style={styles.headerSubtitle}>Choose a new password for your account</Text>
               </View>
 
               <View style={styles.formContainer}>
                 <View style={styles.formCard}>
-                  <View style={styles.otpContainer}>
-                    {otp.map((digit, index) => (
-                      <View key={index} style={styles.otpInputWrapper}>
-                        <View style={[styles.otpInputContainer, digit && styles.otpInputContainerFilled]}>
-                          <TextInput
-                            ref={otpRefs[index]}
-                            style={styles.otpInput}
-                            value={digit}
-                            onChangeText={(value) => handleOtpChange(index, value)}
-                            onKeyPress={({ nativeEvent }) => handleKeyPress(index, nativeEvent.key)}
-                            keyboardType="number-pad"
-                            maxLength={1}
-                            selectTextOnFocus
-                            autoFocus={index === 0}
-                          />
-                        </View>
-                      </View>
-                    ))}
-                  </View>
-
                   <View
-                    style={[
-                      styles.inputWrapper,
-                      passwordFocused && styles.inputFocused,
-                      { marginTop: 20 },
-                    ]}
+                    style={[styles.inputWrapper, passwordFocused && styles.inputFocused, { marginTop: 0 }]}
                   >
                     <View style={styles.inputIconContainer}>
                       <Ionicons
@@ -317,7 +200,7 @@ const ResetPassword = () => {
                     style={[styles.primaryButton, isLoading && styles.buttonDisabled, { marginTop: 20 }]}
                     onPress={handleResetPassword}
                     activeOpacity={0.9}
-                    disabled={isLoading || otp.some((digit) => !digit) || !newPassword || !confirmPassword}
+                    disabled={isLoading}
                   >
                     <LinearGradient
                       colors={[...PRIMARY_CTA_GRADIENT]}
@@ -333,15 +216,6 @@ const ResetPassword = () => {
                       )}
                     </LinearGradient>
                   </TouchableOpacity>
-
-                  <View style={styles.footer}>
-                    <Text style={styles.footerText}>Didn't receive the code? </Text>
-                    <TouchableOpacity onPress={handleResendCode} disabled={countdown > 0 || isResending}>
-                      <Text style={[styles.linkText, (countdown > 0 || isResending) && { opacity: 0.5 }]}>
-                        {countdown > 0 ? `Resend in ${countdown}s` : isResending ? "Sending..." : "Resend Code"}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
                 </View>
               </View>
             </View>
@@ -350,6 +224,4 @@ const ResetPassword = () => {
       </View>
     </View>
   );
-};
-
-export default ResetPassword;
+}

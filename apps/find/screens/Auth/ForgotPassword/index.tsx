@@ -94,7 +94,7 @@ const ForgotScreen: React.FC = () => {
       });
       showFeedback("success", "Verification code sent to your email");
       setTimeout(() => {
-        navigation.navigate("reset-password", { email: normalizedEmail });
+        navigation.navigate("verify-otp", { email: normalizedEmail });
       }, 500);
     } catch (e: any) {
       showFeedback("error", getErrorMessage(e));

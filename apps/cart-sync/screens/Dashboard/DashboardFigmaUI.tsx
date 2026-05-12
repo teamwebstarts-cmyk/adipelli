@@ -39,7 +39,6 @@ const AVATAR_INNER = dashboardFigmaImages.avatarRingInner;
 const STAT_INV = dashboardFigmaImages.statIconInventory;
 const STAT_OUT = dashboardFigmaImages.statIconOutStock;
 const STAT_LOW = dashboardFigmaImages.statIconLowStock;
-const PRODUCTS_DIVIDER = dashboardFigmaImages.productsDividerLine;
 const CART_PLUS_LAYER = dashboardFigmaImages.productCartPlusLayer;
 const CART_BADGE_IMG = dashboardFigmaImages.productCartBadge;
 
@@ -118,10 +117,9 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
   const statCardH = u(110, sx);
   const statGap = u(12.5, sx);
   const statRowPadX = u(21.5, sx);
-  const productListPadX = u(12, sx);
+  const productListPadX = statRowPadX + u(2, sx);
   const productGap = u(10, sx);
-  const productPairInnerW = screenW - 2 * productListPadX;
-  const productCardW = (productPairInnerW - productGap) / 2;
+  const productCardW = (screenW - 2 * productListPadX - productGap) / 2;
   const productCardH = u(215, sx);
   const imageWellW = productCardW - u(16, sx);
   const imageWellH = u(120, sx);
@@ -162,12 +160,7 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
     setBannerIndex(Math.max(0, Math.min(adBanners.length - 1, i)));
   };
 
-  /** Dashboard shows at most two tiles; modal uses full `newProducts` from parent. */
-  const gridNewProducts = newProducts.slice(0, 2);
-  const productPairs: IProduct[][] = [];
-  for (let i = 0; i < gridNewProducts.length; i += 2) {
-    productPairs.push(gridNewProducts.slice(i, i + 2));
-  }
+  const productsSnap = productCardW + productGap;
 
   return (
     <View style={[styles.root, { backgroundColor: C.screenBg }]}>
@@ -291,6 +284,19 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
                   { marginTop: bannerAfterGreeting, marginBottom: bannerBeforePager, width: bannerW, alignSelf: 'center' },
                 ]}
               >
+                <View
+                  pointerEvents="none"
+                  style={[
+                    styles.bannerBottomShadow,
+                    {
+                      left: u(8, sx),
+                      right: u(8, sx),
+                      height: u(20, sx),
+                      bottom: -u(10, sx),
+                      borderRadius: u(22, sx),
+                    },
+                  ]}
+                />
                 {adBanners.length > 0 ? (
                   <>
                     <ScrollView
@@ -486,50 +492,20 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
             <Text style={{ color: C.bodyMuted, fontSize: u(14, sx) }}>No new products available</Text>
           </View>
         ) : (
-          productPairs.map((pair, rowIdx) => (
-            <View
-              key={rowIdx}
-              style={[styles.productRow, { marginTop: rowIdx === 0 ? u(8, sx) : u(14, sx), paddingHorizontal: productListPadX }]}
-            >
-              <FigmaProductCard
-                sx={sx}
-                product={pair[0]}
-                cardW={productCardW}
-                cardH={productCardH}
-                imageWellW={imageWellW}
-                imageWellH={imageWellH}
-                thumbSize={thumbSize}
-                cartPlusSize={cartPlus}
-                cartBadgeSize={cartBadge}
-                onPress={() => onPressProduct(pair[0])}
-                onAddToInventory={() => onAddToInventory(pair[0])}
-                onAddToCart={() => onAddToCart(pair[0])}
-                disabled={isAddingProduct}
-              />
-              <View
-                style={{
-                  width: productGap,
-                  alignSelf: 'stretch',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-                pointerEvents="none"
-              >
-                <Image
-                  source={PRODUCTS_DIVIDER}
-                  style={{
-                    width: u(47.88, sx),
-                    height: u(2, sx),
-                    transform: [{ rotate: '90deg' }],
-                  }}
-                  resizeMode="stretch"
-                  accessibilityIgnoresInvertColors
-                />
-              </View>
-              {pair[1] ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ paddingLeft: productListPadX, paddingRight: productListPadX }}
+            style={{ marginTop: u(8, sx) }}
+            snapToInterval={productsSnap}
+            snapToAlignment="start"
+            decelerationRate="fast"
+          >
+            {newProducts.map((product, idx) => (
+              <View key={product._id || `${product.name}-${idx}`} style={{ marginRight: idx === newProducts.length - 1 ? 0 : productGap }}>
                 <FigmaProductCard
                   sx={sx}
-                  product={pair[1]}
+                  product={product}
                   cardW={productCardW}
                   cardH={productCardH}
                   imageWellW={imageWellW}
@@ -537,16 +513,14 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
                   thumbSize={thumbSize}
                   cartPlusSize={cartPlus}
                   cartBadgeSize={cartBadge}
-                  onPress={() => onPressProduct(pair[1]!)}
-                  onAddToInventory={() => onAddToInventory(pair[1]!)}
-                  onAddToCart={() => onAddToCart(pair[1]!)}
+                  onPress={() => onPressProduct(product)}
+                  onAddToInventory={() => onAddToInventory(product)}
+                  onAddToCart={() => onAddToCart(product)}
                   disabled={isAddingProduct}
                 />
-              ) : (
-                <View style={{ width: productCardW }} />
-              )}
-            </View>
-          ))
+              </View>
+            ))}
+          </ScrollView>
         )}
 
       </ScrollView>
@@ -636,14 +610,10 @@ const FigmaProductCard = memo(function FigmaProductCard({
   const imageUri = product.images && Array.isArray(product.images) && product.images.length > 0 ? product.images[0] : null;
   const cat = (product.category || 'Uncategorized').replace(/_/g, ' ');
   const name = (product.name || 'Unnamed Product').trim();
-  const words = name ? name.split(/\s+/).filter(Boolean) : ['Unnamed'];
-  const mid = Math.max(1, Math.ceil(words.length / 2));
-  const titleLine1 = words.slice(0, mid).join(' ');
-  const titleLine2 = words.slice(mid).join(' ');
   const isNew = product.tags && product.tags.includes('new');
 
   return (
-    <View style={[{ width: cardW, minHeight: cardH, borderRadius: u(10, sx), borderWidth: 1, borderColor: C.cardBorder, backgroundColor: '#fff', overflow: 'hidden' }, tileCardShadow()]}>
+    <View style={[{ width: cardW, height: cardH, borderRadius: u(10, sx), borderWidth: 1, borderColor: C.cardBorder, backgroundColor: '#fff', overflow: 'hidden' }, tileCardShadow()]}>
       {isNew ? (
         <View
           style={{
@@ -716,14 +686,9 @@ const FigmaProductCard = memo(function FigmaProductCard({
           </TouchableOpacity>
         </View>
         <TouchableOpacity onPress={onPress} activeOpacity={0.85}>
-          <Text style={[styles.productTitle, { fontSize: u(14, sx), lineHeight: u(20, sx), marginTop: u(2, sx) }]} numberOfLines={2}>
-            {titleLine1}
+          <Text style={[styles.productTitle, { fontSize: u(14, sx), lineHeight: u(20, sx), marginTop: u(2, sx), minHeight: u(40, sx) }]} numberOfLines={2}>
+            {name}
           </Text>
-          {titleLine2 ? (
-            <Text style={[styles.productTitle, { fontSize: u(14, sx), lineHeight: u(20, sx) }]} numberOfLines={2}>
-              {titleLine2}
-            </Text>
-          ) : null}
         </TouchableOpacity>
       </View>
     </View>
@@ -1012,7 +977,26 @@ const styles = StyleSheet.create({
   greetingTextCol: { justifyContent: 'center' },
   hiLine: { color: '#ffffff', fontWeight: '700', textTransform: 'capitalize' },
   subHi: { color: 'rgba(255,255,255,0.7)', fontWeight: '400', textTransform: 'capitalize' },
-  bannerWrap: { shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.12, shadowRadius: 16, elevation: 8 },
+  bannerWrap: {
+    position: 'relative',
+    overflow: 'visible',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 18 },
+    shadowOpacity: 0.24,
+    shadowRadius: 24,
+    elevation: 14,
+    zIndex: 3,
+  },
+  bannerBottomShadow: {
+    position: 'absolute',
+    backgroundColor: 'rgba(126, 184, 160, 0.2)',
+    shadowColor: '#74ab96',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.14,
+    shadowRadius: 12,
+    elevation: 1,
+    zIndex: -1,
+  },
   pagerBar: { backgroundColor: '#ffffff' },
   pagerDot: { backgroundColor: 'rgba(255,255,255,0.52)' },
   statRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-start', flexWrap: 'nowrap' },
@@ -1024,7 +1008,6 @@ const styles = StyleSheet.create({
   newPill: { backgroundColor: C.accentYellow, borderRadius: 100, alignItems: 'center', justifyContent: 'center' },
   newPillText: { color: C.bodyText, fontWeight: '500' },
   viewAll: { color: C.linkGreen, fontWeight: '600', textTransform: 'capitalize' },
-  productRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center' },
   imageWellPhoto: { backgroundColor: '#ffffff', borderWidth: 1, borderColor: C.imageWellBorder, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   imageWellNoPhoto: { overflow: 'hidden', borderWidth: 0 },
   productCategory: { color: C.linkGreen, fontWeight: '600', textTransform: 'capitalize' },

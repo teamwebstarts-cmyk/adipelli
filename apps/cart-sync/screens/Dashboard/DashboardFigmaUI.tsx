@@ -759,10 +759,11 @@ export function MarginProfitFigmaScreen(p: MarginFigmaProps) {
                     fontSize: u(16, sx),
                     lineHeight: u(25, sx),
                     letterSpacing: 0.32,
-                    maxWidth: u(320, sx),
+                    maxWidth: '100%',
                     color: '#ffffff',
                   },
                 ]}
+                numberOfLines={1}
                 {...androidNoFontPadding}
               >
                 Based on your inventory and store prices

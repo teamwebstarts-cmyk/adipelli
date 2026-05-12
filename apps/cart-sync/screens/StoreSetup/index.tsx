@@ -14,6 +14,8 @@ import {
   StatusBar,
   Keyboard,
   KeyboardAvoidingView,
+  Image,
+  useWindowDimensions,
 } from "react-native";
 import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
 // import { Camera, MapPin, Upload, CheckCircle, Clock, ChevronRight, Store, FileText } from 'lucide-react';
@@ -50,8 +52,20 @@ import { UserRole } from "@adipeli/shared-types/src/user";
 import { useEffect } from "react";
 import { pickPhotoForStore, pickDocumentOnly, validateFileSize } from "../../utils/imagePickerHelper";
 import { getCurrentLocation, reverseGeocode, reverseGeocodeStructured } from "../../utils/locationHelper";
-import MapView, { Marker, PROVIDER_GOOGLE, PROVIDER_DEFAULT } from "react-native-maps";
-import { LocationPicker } from "../../components/LocationPicker";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  HEADER_BAND_PT,
+  HEADER_BACK_MARGIN_LEFT_PT,
+} from "../constants/screenHeader";
+import { u, FIGMA_W, FIGMA_ASSETS } from "./storeSetupFigmaTheme";
+import { figmaStyles } from "./storeSetupFigmaStyles";
+import {
+  StoreSetupFigmaStep1,
+  StoreSetupFigmaStep2,
+  StoreSetupFigmaStep3,
+  StoreSetupFigmaStep4,
+} from "./StoreSetupFigmaSteps";
+import StoreSetupSelectLocationScreen from "./StoreSetupSelectLocationScreen";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFeedback } from "../../components/FeedbackSystem";
 import { Skeleton, SkeletonCard } from "../../components/SkeletonLoader";
@@ -245,12 +259,51 @@ const StoreSetupWizard = () => {
   const [showAddressSuggestions, setShowAddressSuggestions] = useState(false);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   const navigation = useNavigation();
+  const { width: screenW } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const figmaSx = screenW / FIGMA_W;
+  const contentWFigma = u(385, figmaSx);
+  const contentInsetXFigma = (screenW - contentWFigma) / 2;
+  const HEADER_PX = HEADER_BAND_PT;
+  const segmentsMeta = useMemo(
+    () => ({
+      shellPadX: u(29.25244140625 - 21.25244140625, figmaSx),
+      shellPadY: u((60 - 45) / 2, figmaSx),
+      segmentW: u(182.5, figmaSx),
+      segmentGap: u(215.09765625 - (29.25244140625 + 182.5), figmaSx),
+    }),
+    [figmaSx],
+  );
+  const ctaMarginTopStep1 = useMemo(() => {
+    const hoursBlockBottomFigma =
+      formData.storeHoursType === "24x7" ? 771 + 53.622314453125 : 694.263671875 + 60;
+    return u(844.3583374023438 - hoursBlockBottomFigma, figmaSx);
+  }, [figmaSx, formData.storeHoursType]);
+  const bodyGradH = useMemo(
+    () =>
+      screenW *
+      (currentStep === 1 ? 608 / 428 : currentStep === 2 ? 920 / 428 : currentStep === 3 ? 960 / 428 : 1040 / 428),
+    [screenW, currentStep],
+  );
+  const progressWFigma = useMemo(
+    () =>
+      currentStep === 1
+        ? u(107, figmaSx)
+        : currentStep === 2
+          ? u(214, figmaSx)
+          : currentStep === 3
+            ? u(321, figmaSx)
+            : screenW,
+    [currentStep, screenW, figmaSx],
+  );
   const isInitialMount = useRef(true);
   const isRestoringState = useRef(false);
   const isUploading = useRef(false); // Flag to prevent navigation during uploads
   const isLocationPickerOpen = useRef(false); // Flag to prevent navigation when location picker is open
   const suppressAddressAutocompleteRef = useRef(false); // Prevent dropdown re-opening after programmatic address fills
   const stepScrollRef = useRef<ScrollView | null>(null);
+  /** Step 1 inline company list: close when tapping the wizard dismiss layer */
+  const closeCompanyPickerRef = useRef<(() => void) | null>(null);
   const previousVerifiedRef = useRef<boolean | undefined>(existingStore?.verified);
 
   const updateGasPriceRaw = useCallback((field: keyof FormData, text: string) => {
@@ -1170,875 +1223,6 @@ const StoreSetupWizard = () => {
       setIsLoading(false);
     }
   };
-
-  const ProgressBar = () => (
-    <View style={styles.progressWrapper}>
-      <View style={styles.progressRow}>
-        {[1, 2, 3, 4].map((step) => (
-          <View key={step} style={styles.progressStep}>
-            <View
-              style={[
-                styles.progressCircle,
-                currentStep >= step && styles.progressCircleActive,
-              ]}
-            >
-              {currentStep > step ? (
-                <CheckCircle size={18} color="#fff" strokeWidth={2.5} />
-              ) : (
-                <Text
-                  style={[
-                    styles.progressDigit,
-                    currentStep >= step
-                      ? styles.progressDigitOnActive
-                      : styles.progressDigitOnInactive,
-                  ]}
-                >
-                  {step}
-                </Text>
-              )}
-            </View>
-            {step < 4 && (
-              <View
-                style={[
-                  styles.progressLine,
-                  currentStep > step && styles.progressLineActive,
-                ]}
-              />
-            )}
-          </View>
-        ))}
-      </View>
-    </View>
-  );
-
-  const Step1 = useMemo(() => (
-    <View style={styles.stepContainer}>
-      <View style={styles.iconHeader}>
-        <View style={styles.iconCircle}>
-          <Store size={32} color="#166534" />
-        </View>
-        <Text style={styles.stepTitle}>Store Information</Text>
-        <Text style={styles.stepSubtitle}>Tell us about your store</Text>
-      </View>
-
-      <View style={styles.inputGroup}>
-        <Text style={styles.label}>Store Name *</Text>
-        <View style={[
-          styles.inputWrapper,
-          validationErrors.storeName && styles.inputError
-        ]}>
-          <TextInput
-            style={[styles.input, styles.inputInWrapper]}
-            placeholder="Enter your store name"
-            value={formData.storeName}
-            onChangeText={(text) => updateField("storeName", text)}
-            placeholderTextColor="#9CA3AF"
-            autoCapitalize="words"
-            blurOnSubmit={false}
-            returnKeyType="next"
-          />
-          {validationErrors.storeName && (
-            <View style={styles.errorIconContainer}>
-              <AlertTriangle size={16} color="#EF4444" />
-            </View>
-          )}
-        </View>
-        {validationErrors.storeName && (
-          <Text style={styles.errorText}>{validationErrors.storeName}</Text>
-        )}
-      </View>
-
-      <View style={styles.inputGroup}>
-        <Text style={styles.label}>Categories *</Text>
-        <Text style={styles.categoryHint}>Select one or more categories for your store</Text>
-        {isLoadingCategories ? (
-          <View style={styles.categoryLoadingContainer}>
-            <ActivityIndicator size="small" color="#166534" />
-            <Text style={styles.categoryLoadingText}>Loading categories...</Text>
-          </View>
-        ) : (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.categoryScroll}
-          >
-            {categories.map((cat) => {
-              const isSelected = formData.categories?.includes(cat);
-              return (
-                <TouchableOpacity
-                  key={cat}
-                  style={[
-                    styles.categoryChip,
-                    isSelected && styles.categoryChipActive,
-                  ]}
-                  onPress={() => toggleCategory(cat)}
-                >
-                  <Text
-                    style={[
-                      styles.categoryText,
-                      isSelected && styles.categoryTextActive,
-                    ]}
-                  >
-                    {cat.replace(/_/g, ' ')}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        )}
-      </View>
-
-      {formData.categories?.some(isGasStationCategory) && (
-        <View style={styles.inputGroup}>
-          <View style={(styles as any).gasPriceSectionCard}>
-            {/* Section header */}
-            <View style={(styles as any).gasPriceSectionHeaderRow}>
-              <View style={(styles as any).gasPriceSectionIconBadge}>
-                <Text style={(styles as any).gasPriceSectionIconEmoji}>⛽</Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={(styles as any).gasPriceSectionTitle}>
-                  Fuel Prices <Text style={styles.required}>*</Text>
-                </Text>
-                <Text style={(styles as any).gasPriceSectionSubtitle}>
-                  At least one price required
-                </Text>
-              </View>
-            </View>
-
-            {/* Fuel grade cards */}
-            <View style={(styles as any).gasPriceGradesContainer}>
-              {(
-                [
-                  {
-                    label: "Regular", octane: "87",
-                    cashField: "gasStationPriceRegularCash" as keyof FormData,
-                    creditField: "gasStationPriceRegularCredit" as keyof FormData,
-                  },
-                  {
-                    label: "Midgrade", octane: "89",
-                    cashField: "gasStationPriceMidgradeCash" as keyof FormData,
-                    creditField: "gasStationPriceMidgradeCredit" as keyof FormData,
-                  },
-                  {
-                    label: "Diesel", octane: "",
-                    cashField: "gasStationPriceDieselCash" as keyof FormData,
-                    creditField: "gasStationPriceDieselCredit" as keyof FormData,
-                  },
-                ] as const
-              ).map(({ label, octane, cashField, creditField }) => (
-                <View key={label} style={(styles as any).gasPriceGradeCard}>
-                  {/* Grade label row */}
-                  <View style={(styles as any).gasPriceGradeHeader}>
-                    <Text style={(styles as any).gasPriceGradeLabel}>{label}</Text>
-                    {octane ? (
-                      <View style={(styles as any).gasPriceOctaneBadge}>
-                        <Text style={(styles as any).gasPriceOctaneText}>{octane} oct</Text>
-                      </View>
-                    ) : null}
-                  </View>
-                  {/* Cash / Credit inputs */}
-                  <View style={(styles as any).gasPriceGradeInputRow}>
-                    {/* Cash */}
-                    <View style={(styles as any).gasPriceGradeInputCell}>
-                      <Text style={(styles as any).gasPriceGradeCellLabel}>CASH</Text>
-                      <View style={(styles as any).gasPriceGradeInputWrapper}>
-                        <Text style={(styles as any).gasPriceGradeCurrency}>$</Text>
-                        <TextInput
-                          style={(styles as any).gasPriceGradeInput}
-                          placeholder="0.00"
-                          placeholderTextColor="#D1D5DB"
-                          keyboardType="number-pad"
-                          value={formData[cashField] as string}
-                          onChangeText={(text) => updateGasPriceRaw(cashField, text)}
-                          blurOnSubmit={false}
-                          autoCorrect={false}
-                          maxLength={4}
-                        />
-                        <Text style={(styles as any).gasPriceGradeTrailingNine}>⁹</Text>
-                      </View>
-                    </View>
-                    {/* Divider */}
-                    <View style={(styles as any).gasPriceGradeDivider} />
-                    {/* Credit */}
-                    <View style={(styles as any).gasPriceGradeInputCell}>
-                      <Text style={(styles as any).gasPriceGradeCellLabel}>CREDIT</Text>
-                      <View style={(styles as any).gasPriceGradeInputWrapper}>
-                        <Text style={(styles as any).gasPriceGradeCurrency}>$</Text>
-                        <TextInput
-                          style={(styles as any).gasPriceGradeInput}
-                          placeholder="0.00"
-                          placeholderTextColor="#D1D5DB"
-                          keyboardType="number-pad"
-                          value={formData[creditField] as string}
-                          onChangeText={(text) => updateGasPriceRaw(creditField, text)}
-                          blurOnSubmit={false}
-                          autoCorrect={false}
-                          maxLength={4}
-                        />
-                        <Text style={(styles as any).gasPriceGradeTrailingNine}>⁹</Text>
-                      </View>
-                    </View>
-                  </View>
-                </View>
-              ))}
-            </View>
-          </View>
-        </View>
-      )}
-
-      <View style={styles.inputGroup}>
-        <Text style={styles.label}>Company *</Text>
-        {isLoadingCompanies ? (
-          <View style={styles.categoryLoadingContainer}>
-            <ActivityIndicator size="small" color="#166534" />
-            <Text style={styles.categoryLoadingText}>Loading companies...</Text>
-          </View>
-        ) : (
-          <Dropdown
-            data={companies}
-            labelField="name"
-            valueField="id"
-            placeholder="Search or select company"
-            searchPlaceholder="Search company"
-            searchPlaceholderTextColor="#9CA3AF"
-            value={formData.companyId ? companies.find((c) => c.id === formData.companyId) ?? null : null}
-            onChange={(item) => updateField("companyId", item?.id ?? null)}
-            search
-            dropdownPosition="bottom"
-            style={[
-              styles.companyDropdownTrigger,
-              validationErrors.companyId && styles.inputError,
-            ]}
-            placeholderStyle={styles.companyDropdownTriggerPlaceholder}
-            selectedTextStyle={styles.companyDropdownTriggerText}
-            inputSearchStyle={styles.companyDropdownInputSearch}
-            containerStyle={styles.companyDropdownPanel}
-            itemContainerStyle={styles.companyDropdownOption}
-            itemTextStyle={styles.companyDropdownOptionText}
-            activeColor="#ECFDF5"
-            iconColor="#6B7280"
-            maxHeight={240}
-            renderRightIcon={(visible) => (
-              <ChevronDown size={20} color={visible ? "#166534" : "#6B7280"} />
-            )}
-            renderInputSearch={(onSearch) => (
-              <TextInput
-                style={[styles.companyDropdownInputSearch, { color: "#111827" }]}
-                placeholder="Search company"
-                placeholderTextColor="#9CA3AF"
-                onChangeText={onSearch}
-                autoCorrect={false}
-              />
-            )}
-            renderItem={(item) => (
-              <Text style={styles.companyDropdownOptionText} numberOfLines={1}>
-                {item.name}
-              </Text>
-            )}
-          />
-        )}
-        {validationErrors.companyId && (
-          <Text style={styles.errorText}>{validationErrors.companyId}</Text>
-        )}
-      </View>
-
-      <View style={styles.inputGroup}>
-        <Text style={styles.label}>Store Hours</Text>
-
-        {/* Segmented type toggle */}
-        <View style={styles.storeHoursSegmented}>
-          <TouchableOpacity
-            style={[styles.storeHoursSegmentChip, formData.storeHoursType === "24x7" && styles.storeHoursSegmentChipActive]}
-            onPress={() => setStoreHoursType("24x7")}
-          >
-            <Clock size={14} color={formData.storeHoursType === "24x7" ? "#166534" : "#6B7280"} />
-            <Text style={[styles.storeHoursSegmentText, formData.storeHoursType === "24x7" && styles.storeHoursSegmentTextActive]}>
-              24/7 Open
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.storeHoursSegmentChip, formData.storeHoursType === "byDay" && styles.storeHoursSegmentChipActive]}
-            onPress={() => setStoreHoursType("byDay")}
-          >
-            <Text style={[styles.storeHoursSegmentText, formData.storeHoursType === "byDay" && styles.storeHoursSegmentTextActive]}>
-              By Day
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* 24x7 confirmation banner */}
-        {formData.storeHoursType === "24x7" && (
-          <View style={styles.storeHours24x7Banner}>
-            <View style={styles.storeHours24x7IconWrap}>
-              <Check size={13} color="#166534" strokeWidth={3} />
-            </View>
-            <Text style={styles.storeHours24x7BannerText}>Open 24 hours, every day of the week</Text>
-          </View>
-        )}
-
-        {/* By-day schedule */}
-        {formData.storeHoursType === "byDay" && (
-          <View style={styles.storeHoursCard}>
-            {formData.openingHours.map((entry, index) => {
-              const isClosed = entry.isClosed === true;
-              const dayLabel = entry.day.charAt(0).toUpperCase() + entry.day.slice(1, 3);
-              const isLast = index === formData.openingHours.length - 1;
-              return (
-                <View key={entry.day} style={[styles.storeHoursRow, isLast && styles.storeHoursRowLast]}>
-                  {/* Day abbreviation */}
-                  <Text style={styles.storeHoursDay}>{dayLabel}</Text>
-
-                  {/* Closed / Open toggle */}
-                  <View style={styles.storeHoursStatusToggle}>
-                    <TouchableOpacity
-                      style={[styles.storeHoursStatusChip, isClosed && styles.storeHoursStatusChipClosed]}
-                      onPress={() => updateOpeningHoursDay(entry.day, { isClosed: true })}
-                    >
-                      <Text style={[styles.storeHoursStatusText, isClosed && styles.storeHoursStatusTextClosed]}>Closed</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={[styles.storeHoursStatusChip, !isClosed && styles.storeHoursStatusChipOpen]}
-                      onPress={() => updateOpeningHoursDay(entry.day, { isClosed: false, is24hr: false, open: entry.open || "09:00", close: entry.close || "18:00" })}
-                    >
-                      <Text style={[styles.storeHoursStatusText, !isClosed && styles.storeHoursStatusTextOpen]}>Open</Text>
-                    </TouchableOpacity>
-                  </View>
-
-                  {/* Time pickers */}
-                  {!isClosed ? (
-                    <View style={styles.storeHoursTimePills}>
-                      <TouchableOpacity
-                        style={styles.storeHoursTimePill}
-                        onPress={() => openTimePicker(entry.day, "open", "wizard", entry.open)}
-                        activeOpacity={0.7}
-                      >
-                        <Text style={[styles.storeHoursTimePillText, !entry.open && styles.storeHoursTimePlaceholder]}>
-                          {entry.open ? formatTime24to12(entry.open) : "9:00 am"}
-                        </Text>
-                      </TouchableOpacity>
-                      <Text style={styles.storeHoursTimeDash}>–</Text>
-                      <TouchableOpacity
-                        style={styles.storeHoursTimePill}
-                        onPress={() => openTimePicker(entry.day, "close", "wizard", entry.close)}
-                        activeOpacity={0.7}
-                      >
-                        <Text style={[styles.storeHoursTimePillText, !entry.close && styles.storeHoursTimePlaceholder]}>
-                          {entry.close ? formatTime24to12(entry.close) : "6:00 pm"}
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-                  ) : (
-                    <View style={styles.storeHoursTimePills} />
-                  )}
-                </View>
-              );
-            })}
-          </View>
-        )}
-      </View>
-    </View>
-  ), [formData.storeName, formData.categories, formData.companyId, formData.gasStationPriceUnit, formData.gasStationPriceRegularCash, formData.gasStationPriceRegularCredit, formData.gasStationPriceMidgradeCash, formData.gasStationPriceMidgradeCredit, formData.gasStationPriceDieselCash, formData.gasStationPriceDieselCredit, formData.storeHoursType, formData.openingHours, updateField, toggleCategory, setStoreHoursType, updateOpeningHoursDay, openTimePicker, categories, isLoadingCategories, validationErrors.storeName, validationErrors.companyId, companies, isLoadingCompanies]);
-
-  const Step2 = useMemo(() => (
-    <View style={styles.stepContainer}>
-      <View style={styles.iconHeader}>
-        <View style={styles.iconCircle}>
-          <MapPin size={32} color="#166534" />
-        </View>
-        <Text style={styles.stepTitle}>Address Location Details</Text>
-        <Text style={styles.stepSubtitle}>Where is your store located?</Text>
-      </View>
-
-      <View style={styles.inputGroup}>
-        <Text style={styles.label}>Address *</Text>
-        <View style={[
-          styles.inputWrapper,
-          validationErrors.addressLine1 && styles.inputError
-        ]}>
-          <TextInput
-            style={[styles.input, styles.inputInWrapper]}
-            placeholder="Start typing address for suggestions"
-            value={formData.addressLine1}
-            onChangeText={(text) => updateField("addressLine1", text)}
-            onFocus={() => addressSuggestions.length > 0 && setShowAddressSuggestions(true)}
-            onBlur={() => setTimeout(() => setShowAddressSuggestions(false), 200)}
-            onSubmitEditing={() => {
-              setShowAddressSuggestions(false);
-              Keyboard.dismiss();
-            }}
-            placeholderTextColor="#9CA3AF"
-            autoCapitalize="words"
-            blurOnSubmit={false}
-            returnKeyType="next"
-          />
-          {validationErrors.addressLine1 && (
-            <View style={styles.errorIconContainer}>
-              <AlertTriangle size={16} color="#EF4444" />
-            </View>
-          )}
-        </View>
-        {showAddressSuggestions && (addressSuggestions.length > 0 || isLoadingAddressSuggestions) && (
-          <View style={styles.addressSuggestionsPanel}>
-            <ScrollView
-              style={{ maxHeight: 200 }}
-              nestedScrollEnabled
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={true}
-            >
-              {isLoadingAddressSuggestions && addressSuggestions.length === 0 ? (
-                <View style={styles.addressSuggestionItem}>
-                  <ActivityIndicator size="small" color="#166534" />
-                  <Text style={styles.addressSuggestionText}>Searching...</Text>
-                </View>
-              ) : (
-                addressSuggestions.map((s, index) => (
-                  <TouchableOpacity
-                    key={`${s.placeId}-${index}`}
-                    style={styles.addressSuggestionItem}
-                    onPress={() => handleSelectAddressSuggestion(s)}
-                    activeOpacity={0.7}
-                  >
-                    <MapPin size={16} color="#6B7280" style={{ marginRight: 10 }} />
-                    <Text style={styles.addressSuggestionText} numberOfLines={2}>
-                      {s.description}
-                    </Text>
-                  </TouchableOpacity>
-                ))
-              )}
-            </ScrollView>
-          </View>
-        )}
-        {validationErrors.addressLine1 && (
-          <Text style={styles.errorText}>{validationErrors.addressLine1}</Text>
-        )}
-      </View>
-
-      <View style={styles.inputGroup}>
-        <TextInput
-          style={styles.input}
-          placeholder="C/O, Apartment, Floor"
-          value={formData.addressLine2}
-          onChangeText={(text) => updateField("addressLine2", text)}
-          placeholderTextColor="#9CA3AF"
-          autoCapitalize="words"
-          blurOnSubmit={false}
-          returnKeyType="next"
-        />
-      </View>
-
-      <View style={styles.inputGroup}>
-        <Text style={styles.label}>City *</Text>
-        <View style={[
-          styles.inputWrapper,
-          validationErrors.city && styles.inputError
-        ]}>
-          <TextInput
-            style={[styles.input, styles.inputInWrapper]}
-            placeholder="Enter city"
-            value={formData.city}
-            onChangeText={(text) => updateField("city", text)}
-            placeholderTextColor="#9CA3AF"
-            autoCapitalize="words"
-            blurOnSubmit={false}
-            returnKeyType="next"
-          />
-          {validationErrors.city && (
-            <View style={styles.errorIconContainer}>
-              <AlertTriangle size={16} color="#EF4444" />
-            </View>
-          )}
-        </View>
-        {validationErrors.city && (
-          <Text style={styles.errorText}>{validationErrors.city}</Text>
-        )}
-      </View>
-
-      <View style={styles.inputGroup}>
-        <Text style={styles.label}>State *</Text>
-        <View style={[
-          styles.inputWrapper,
-          validationErrors.state && styles.inputError
-        ]}>
-          <TextInput
-            style={[styles.input, styles.inputInWrapper]}
-            placeholder="Enter state"
-            value={formData.state}
-            onChangeText={(text) => updateField("state", text)}
-            placeholderTextColor="#9CA3AF"
-            autoCapitalize="words"
-            blurOnSubmit={false}
-            returnKeyType="next"
-            editable={true}
-          />
-          {validationErrors.state && (
-            <View style={styles.errorIconContainer}>
-              <AlertTriangle size={16} color="#EF4444" />
-            </View>
-          )}
-        </View>
-        {validationErrors.state && (
-          <Text style={styles.errorText}>{validationErrors.state}</Text>
-        )}
-      </View>
-
-      <View style={styles.inputGroup}>
-        <Text style={styles.label}>Zip Code *</Text>
-        <View style={[
-          styles.inputWrapper,
-          validationErrors.zipCode && styles.inputError
-        ]}>
-          <TextInput
-            style={[styles.input, styles.inputInWrapper]}
-            placeholder="Enter zip code"
-            value={formData.zipCode}
-            onChangeText={(text) => updateField("zipCode", text)}
-            keyboardType="numeric"
-            placeholderTextColor="#9CA3AF"
-            blurOnSubmit={false}
-            returnKeyType="next"
-          />
-          {validationErrors.zipCode && (
-            <View style={styles.errorIconContainer}>
-              <AlertTriangle size={16} color="#EF4444" />
-            </View>
-          )}
-        </View>
-        {validationErrors.zipCode && (
-          <Text style={styles.errorText}>{validationErrors.zipCode}</Text>
-        )}
-      </View>
-
-      <View style={styles.mapContainer}>
-        <TouchableOpacity
-          style={styles.mapPlaceholder}
-          onPress={handleOpenLocationPicker}
-          disabled={isGettingLocation}
-          activeOpacity={1}
-        >
-          <MapView
-            style={styles.embeddedMap}
-            provider={Platform.OS === "android" ? PROVIDER_GOOGLE : PROVIDER_DEFAULT}
-            initialRegion={{
-              latitude: formData.latitude ? parseFloat(formData.latitude) : 39.8283,
-              longitude: formData.longitude ? parseFloat(formData.longitude) : -98.5795,
-              latitudeDelta: 0.015,
-              longitudeDelta: 0.0121,
-            }}
-            scrollEnabled={false}
-            zoomEnabled={false}
-            pitchEnabled={false}
-            rotateEnabled={false}
-            pointerEvents="none"
-          >
-            {formData.latitude && formData.longitude && (
-              <Marker
-                coordinate={{
-                  latitude: parseFloat(formData.latitude),
-                  longitude: parseFloat(formData.longitude),
-                }}
-              >
-                <View style={{ alignItems: "center", justifyContent: "center" }}>
-                  <View
-                    style={{
-                      width: 34,
-                      height: 34,
-                      borderRadius: 17,
-                      backgroundColor: "#166534",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      borderWidth: 2,
-                      borderColor: "#FFFFFF",
-                      shadowColor: "#000",
-                      shadowOffset: { width: 0, height: 2 },
-                      shadowOpacity: 0.25,
-                      shadowRadius: 3,
-                      elevation: 4,
-                    }}
-                  >
-                    <MapPin size={20} color="#FFFFFF" fill="#FFFFFF" />
-                  </View>
-                </View>
-              </Marker>
-            )}
-          </MapView>
-        </TouchableOpacity>
-        <View style={styles.locationButtons}>
-          <TouchableOpacity
-            style={[styles.locationButton, isGettingLocation && { opacity: 0.7 }]}
-            onPress={handleUseCurrentLocation}
-            disabled={isGettingLocation}
-            activeOpacity={0.7}
-          >
-            {isGettingLocation ? (
-              <ActivityIndicator size="small" color="#166534" />
-            ) : (
-              <MapPin size={16} color="#166534" />
-            )}
-            <Text style={styles.locationButtonText}>
-              {isGettingLocation ? "Getting location..." : "Use Current Location"}
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.locationButton, isGettingLocation && { opacity: 0.7 }]}
-            onPress={handleOpenLocationPicker}
-            disabled={isGettingLocation}
-            activeOpacity={0.7}
-          >
-            <MapPin size={16} color="#166534" />
-            <Text style={styles.locationButtonText}>Set location on map</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-    </View>
-  ), [
-    formData.addressLine1,
-    formData.addressLine2,
-    formData.city,
-    formData.state,
-    formData.zipCode,
-    updateField,
-    validationErrors,
-    addressSuggestions,
-    isLoadingAddressSuggestions,
-    showAddressSuggestions,
-    handleSelectAddressSuggestion,
-  ]);
-
-  const Step3 = () => (
-    <View style={styles.stepContainer}>
-      <View style={styles.iconHeader}>
-        <View style={styles.iconCircle}>
-          <Upload size={32} color="#166534" />
-        </View>
-        <Text style={styles.stepTitle}>Upload Documents</Text>
-        <Text style={styles.stepSubtitle}>
-          Add photos and verification documents
-        </Text>
-      </View>
-
-      <View style={styles.inputGroup}>
-        <Text style={styles.label}>Store Photos *</Text>
-        <Text style={styles.helperText}>
-          Upload at least 3 photos of your store
-        </Text>
-
-        <View style={styles.photoGrid}>
-          {formData.storePhotos.map((photo, index) => (
-            <View key={photo.url} style={styles.photoItem}>
-              <FileText size={24} color="#166534" />
-              <Text style={styles.photoName}>Photo {index + 1}</Text>
-              <TouchableOpacity
-                style={styles.removePhotoBtn}
-                onPress={() => handleRemovePhoto(photo.url)}
-              >
-                <X size={16} color="#EF4444" />
-              </TouchableOpacity>
-            </View>
-          ))}
-          <TouchableOpacity
-            style={styles.uploadButton}
-            onPress={() => handleFileUpload("photo")}
-            disabled={uploadingType === "photo" && uploadProgress > 0 && uploadProgress < 100}
-          >
-            {uploadingType === "photo" && uploadProgress > 0 && uploadProgress < 100 ? (
-              <ActivityIndicator size="small" color="#166534" />
-            ) : (
-              <>
-                <Upload size={24} color="#166534" />
-                <Text style={styles.uploadButtonText}>Add Photo</Text>
-              </>
-            )}
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {uploadingType && uploadProgress > 0 && uploadProgress < 100 && (
-        <View style={styles.progressBarContainer}>
-          <View style={styles.progressBarBg}>
-            <View
-              style={[styles.progressBarFill, { width: `${uploadProgress}%` }]}
-            />
-          </View>
-          <Text style={styles.progressText}>
-            {uploadingType === "photo" ? "Uploading photo" : uploadingType === "gst" ? "Uploading GST Certificate" : "Uploading Business License"}... {uploadProgress}%
-          </Text>
-        </View>
-      )}
-
-      <View style={styles.inputGroup}>
-        <Text style={styles.label}>GST Certificate *</Text>
-        <TouchableOpacity
-          style={styles.documentUpload}
-          onPress={() => formData.gstDocument ? null : handleFileUpload("gst")}
-          disabled={uploadingType === "gst" && uploadProgress > 0 && uploadProgress < 100}
-        >
-          <FileText
-            size={24}
-            color={formData.gstDocument ? "#10B981" : "#166534"}
-          />
-          <View style={styles.documentInfo}>
-            <Text style={styles.documentText}>
-              {formData.gstDocument
-                ? formData.gstDocument.originalName
-                : "Upload GST Certificate"}
-            </Text>
-            <Text style={styles.documentSubtext}>
-              PDF, JPG or PNG (Max 10MB)
-            </Text>
-          </View>
-          {formData.gstDocument ? (
-            <View style={styles.documentActions}>
-              <CheckCircle size={20} color="#10B981" />
-              <TouchableOpacity onPress={() => handleRemoveDocument("gst")}>
-                <X size={20} color="#EF4444" />
-              </TouchableOpacity>
-            </View>
-          ) : uploadingType === "gst" && uploadProgress > 0 && uploadProgress < 100 ? (
-            <ActivityIndicator size="small" color="#166534" />
-          ) : null}
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.inputGroup}>
-        <Text style={styles.label}>Business License *</Text>
-        <TouchableOpacity
-          style={styles.documentUpload}
-          onPress={() => formData.licenseDocument ? null : handleFileUpload("license")}
-          disabled={uploadingType === "license" && uploadProgress > 0 && uploadProgress < 100}
-        >
-          <FileText
-            size={24}
-            color={formData.licenseDocument ? "#10B981" : "#166534"}
-          />
-          <View style={styles.documentInfo}>
-            <Text style={styles.documentText}>
-              {formData.licenseDocument
-                ? formData.licenseDocument.originalName
-                : "Upload Business License"}
-            </Text>
-            <Text style={styles.documentSubtext}>
-              PDF, JPG or PNG (Max 10MB)
-            </Text>
-          </View>
-          {formData.licenseDocument ? (
-            <View style={styles.documentActions}>
-              <CheckCircle size={20} color="#10B981" />
-              <TouchableOpacity onPress={() => handleRemoveDocument("license")}>
-                <X size={20} color="#EF4444" />
-              </TouchableOpacity>
-            </View>
-          ) : uploadingType === "license" && uploadProgress > 0 && uploadProgress < 100 ? (
-            <ActivityIndicator size="small" color="#166534" />
-          ) : null}
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
-
-  const Step4 = () => (
-    <View style={styles.stepContainer}>
-      <View style={styles.iconHeader}>
-        <View style={styles.iconCircle}>
-          <CheckCircle size={32} color="#166534" />
-        </View>
-        <Text style={styles.stepTitle}>Review & Submit</Text>
-        <Text style={styles.stepSubtitle}>Please review your information</Text>
-      </View>
-
-      <View style={styles.reviewSection}>
-        <Text style={styles.reviewSectionTitle}>Store Information</Text>
-        <View style={styles.reviewItem}>
-          <Text style={styles.reviewLabel}>Store Name</Text>
-          <Text style={styles.reviewValue}>
-            {formData.storeName || "Not provided"}
-          </Text>
-        </View>
-        <View style={styles.reviewItem}>
-          <Text style={styles.reviewLabel}>Categories</Text>
-          <Text style={styles.reviewValue}>
-            {formData.categories?.length
-              ? formData.categories.map((c) => c.replace(/_/g, ' ')).join(', ')
-              : "Not selected"}
-          </Text>
-        </View>
-        {formData.companyId && (
-          <View style={styles.reviewItem}>
-            <Text style={styles.reviewLabel}>Company</Text>
-            <Text style={styles.reviewValue}>
-              {companies.find((c) => c.id === formData.companyId)?.name || "Not selected"}
-            </Text>
-          </View>
-        )}
-      </View>
-
-      <View style={styles.reviewSection}>
-        <Text style={styles.reviewSectionTitle}>Location</Text>
-        <View style={styles.reviewItem}>
-          <Text style={styles.reviewLabel}>Address Line 1</Text>
-          <Text style={styles.reviewValue}>
-            {formData.addressLine1 || "Not provided"}
-          </Text>
-        </View>
-        {formData.addressLine2 && (
-          <View style={styles.reviewItem}>
-            <Text style={styles.reviewLabel}>Address Line 2</Text>
-            <Text style={styles.reviewValue}>
-              {formData.addressLine2}
-            </Text>
-          </View>
-        )}
-        <View style={styles.reviewItem}>
-          <Text style={styles.reviewLabel}>City</Text>
-          <Text style={styles.reviewValue}>
-            {formData.city || "Not provided"}
-          </Text>
-        </View>
-        <View style={styles.reviewItem}>
-          <Text style={styles.reviewLabel}>State</Text>
-          <Text style={styles.reviewValue}>
-            {formData.state || "Not provided"}
-          </Text>
-        </View>
-        <View style={styles.reviewItem}>
-          <Text style={styles.reviewLabel}>Zip Code</Text>
-          <Text style={styles.reviewValue}>
-            {formData.zipCode || "Not provided"}
-          </Text>
-        </View>
-      </View>
-
-      <View style={styles.reviewSection}>
-        <Text style={styles.reviewSectionTitle}>Documents</Text>
-        <View style={styles.reviewItem}>
-          <Text style={styles.reviewLabel}>Store Photos</Text>
-          <Text style={styles.reviewValue}>
-            {formData.storePhotos.length} photos uploaded
-          </Text>
-        </View>
-        <View style={styles.reviewItem}>
-          <Text style={styles.reviewLabel}>GST Certificate</Text>
-          <Text style={styles.reviewValue}>
-            {formData.gstDocument ? "✓ Uploaded" : "Not uploaded"}
-          </Text>
-        </View>
-        <View style={styles.reviewItem}>
-          <Text style={styles.reviewLabel}>Business License</Text>
-          <Text style={styles.reviewValue}>
-            {formData.licenseDocument ? "✓ Uploaded" : "Not uploaded"}
-          </Text>
-        </View>
-      </View>
-
-      <View style={styles.disclaimer}>
-        <Text style={styles.disclaimerText}>
-          By submitting, you agree to our Terms of Service and confirm that all
-          information provided is accurate.
-        </Text>
-      </View>
-    </View>
-  );
 
   // Fetch store managers
   const fetchStoreManagers = useCallback(async () => {
@@ -3186,42 +2370,88 @@ const StoreSetupWizard = () => {
     );
   }
 
+  if (showLocationPicker) {
+    const addrHint = [formData.addressLine1, formData.city, formData.state, formData.zipCode].filter(Boolean).join(", ");
+    return (
+      <StoreSetupSelectLocationScreen
+        onBack={() => {
+          setShowLocationPicker(false);
+          isLocationPickerOpen.current = false;
+        }}
+        initialLatitude={formData.latitude}
+        initialLongitude={formData.longitude}
+        initialAddress={addrHint}
+        onConfirm={handleLocationSelect}
+      />
+    );
+  }
+
   return (
-    <View style={styles.container}>
-      {/* Header */}
-      <View style={styles.globalHeader}>
-        {/* Decorative Pattern Circles */}
-        <View style={styles.headerPattern}>
-          <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
-          <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
-          <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
-        </View>
-        <View style={styles.headerContent}>
-          <TouchableOpacity
-            style={styles.globalButton}
-            onPress={() => {
-              if (currentStep > 1) {
-                prevStep();
-              } else if (isEditingExistingStore) {
-                setIsEditingExistingStore(false);
-              } else {
-                navigation.goBack();
-              }
-            }}
-          >
-            <ChevronLeft size={28} color="#FFFFFF" strokeWidth={2.5} />
-          </TouchableOpacity>
-          <View style={styles.headerTitleCenter}>
-            <Text style={styles.globalHeaderTitle}>Store Setup</Text>
-            <Text style={styles.globalHeaderStepSubtitle}>
-              Step {currentStep} of 4 · {SETUP_STEP_LABELS[currentStep - 1]}
-            </Text>
+    <View style={figmaStyles.root}>
+      <View style={[figmaStyles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
+        <View style={[figmaStyles.headerBlock, { height: insets.top + HEADER_PX }]}>
+          <View style={[figmaStyles.headerStatusFill, { height: insets.top, width: screenW }]} />
+          <View style={[figmaStyles.headerImageWell, { width: screenW, height: HEADER_PX }]}>
+            <Image
+              source={FIGMA_ASSETS.headerBg}
+              style={{ width: screenW, height: HEADER_PX }}
+              resizeMode="stretch"
+              accessibilityIgnoresInvertColors
+            />
           </View>
-          <View style={styles.globalPlaceholder} />
+          <View style={[figmaStyles.headerOverlay, { paddingTop: insets.top, paddingBottom: u(18, figmaSx) }]} pointerEvents="box-none">
+            <View style={[figmaStyles.headerInner, { paddingHorizontal: u(21.37939453125, figmaSx) }]}>
+              <Pressable
+                hitSlop={14}
+                accessibilityRole="button"
+                accessibilityLabel="Go back"
+                onPress={() => {
+                  if (currentStep > 1) {
+                    prevStep();
+                  } else if (isEditingExistingStore) {
+                    setIsEditingExistingStore(false);
+                  } else {
+                    navigation.goBack();
+                  }
+                }}
+                style={[figmaStyles.backHit, { marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, figmaSx) }]}
+              >
+                <Image
+                  source={FIGMA_ASSETS.backChevronFigma}
+                  style={{ height: u(15, figmaSx), aspectRatio: 23 / 18 }}
+                  resizeMode="contain"
+                  accessibilityIgnoresInvertColors
+                />
+              </Pressable>
+              <View style={[figmaStyles.headerTitleRow, { marginTop: u(18, figmaSx) }]}>
+                <Text style={[figmaStyles.heroTitleFlex, { fontSize: u(24, figmaSx), lineHeight: u(33, figmaSx), flexShrink: 1 }]}>Store Setup</Text>
+                <View style={figmaStyles.headerTitleRowSpacer} />
+                <Text
+                  style={[figmaStyles.stepNavText, { fontSize: u(16, figmaSx), lineHeight: u(20, figmaSx) }]}
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                  adjustsFontSizeToFit={Platform.OS === "ios"}
+                  minimumFontScale={0.82}
+                >
+                  Step {currentStep} of 4
+                </Text>
+              </View>
+              <Text
+                style={[
+                  figmaStyles.subtitleNeue,
+                  { marginTop: u(2, figmaSx), maxWidth: u(309.145263671875, figmaSx), color: "#ffffff" },
+                ]}
+                {...(Platform.OS === "android" ? { includeFontPadding: false } : {})}
+              >
+                Set up your store in minutes.
+              </Text>
+            </View>
+          </View>
+        </View>
+        <View style={[figmaStyles.progressTrack, { height: u(4, figmaSx), width: screenW }]}>
+          <View style={[figmaStyles.progressFillBar, { width: progressWFigma, height: u(4, figmaSx), marginLeft: u(-0.375, figmaSx) }]} />
         </View>
       </View>
-
-      <ProgressBar />
 
       {isEditingExistingStore && (
         <View style={(styles as any).editingBanner}>
@@ -3233,22 +2463,30 @@ const StoreSetupWizard = () => {
       )}
 
       <KeyboardAvoidingView
-        style={styles.keyboardAvoid}
+        style={[figmaStyles.scroll, { flex: 1 }]}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         enabled={Platform.OS === "ios"}
         keyboardVerticalOffset={0}
       >
         <ScrollView
           ref={stepScrollRef}
-          style={styles.scrollView}
+          style={figmaStyles.scroll}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
-          contentContainerStyle={styles.scrollViewContent}
+          nestedScrollEnabled={Platform.OS === "android"}
+          contentContainerStyle={[
+            figmaStyles.scrollContent,
+            {
+              /* Twin CTAs (~55pt) + safe area; same reserve on all steps so nothing clips */
+              paddingBottom: Math.max(insets.bottom, u(24, figmaSx)) + u(120, figmaSx),
+            },
+          ]}
         >
           <Pressable
             style={{ flexGrow: 1 }}
             onPress={() => {
+              closeCompanyPickerRef.current?.();
               setShowAddressSuggestions(false);
               Keyboard.dismiss();
             }}
@@ -3272,75 +2510,100 @@ const StoreSetupWizard = () => {
               </View>
             ) : (
               <>
-                {currentStep === 1 && Step1}
-                {currentStep === 2 && Step2}
-                {currentStep === 3 && <Step3 />}
-                {currentStep === 4 && <Step4 />}
+                <View style={[figmaStyles.decorAnchor, { height: bodyGradH }]} pointerEvents="none">
+                  <Image
+                    source={FIGMA_ASSETS.bodyGradientBg}
+                    style={{ width: screenW, height: bodyGradH }}
+                    resizeMode="cover"
+                    accessibilityIgnoresInvertColors
+                  />
+                </View>
+                <View style={{ width: screenW, position: "relative", zIndex: 1 }}>
+                  {currentStep === 1 && (
+                    <StoreSetupFigmaStep1
+                      sx={figmaSx}
+                      contentW={contentWFigma}
+                      contentInsetX={contentInsetXFigma}
+                      closeCompanyPickerRef={closeCompanyPickerRef}
+                      formData={formData}
+                      updateField={updateField}
+                      updateGasPriceRaw={updateGasPriceRaw}
+                      toggleCategory={toggleCategory}
+                      setStoreHoursType={setStoreHoursType}
+                      updateOpeningHoursDay={updateOpeningHoursDay}
+                      openTimePicker={openTimePicker}
+                      formatTime24to12={formatTime24to12}
+                      categories={categories}
+                      isLoadingCategories={isLoadingCategories}
+                      companies={companies}
+                      isLoadingCompanies={isLoadingCompanies}
+                      validationErrors={validationErrors}
+                      isGasStationCategory={isGasStationCategory}
+                      onContinue={nextStep}
+                      segmentsMeta={segmentsMeta}
+                      ctaMarginTop={ctaMarginTopStep1}
+                    />
+                  )}
+                  {currentStep === 2 && (
+                    <StoreSetupFigmaStep2
+                      sx={figmaSx}
+                      contentW={contentWFigma}
+                      contentInsetX={contentInsetXFigma}
+                      formData={formData}
+                      updateField={updateField}
+                      validationErrors={validationErrors}
+                      showAddressSuggestions={showAddressSuggestions}
+                      addressSuggestions={addressSuggestions}
+                      isLoadingAddressSuggestions={isLoadingAddressSuggestions}
+                      onSelectAddressSuggestion={handleSelectAddressSuggestion}
+                      onAddressFocus={() => addressSuggestions.length > 0 && setShowAddressSuggestions(true)}
+                      onAddressBlur={() => setTimeout(() => setShowAddressSuggestions(false), 200)}
+                      isGettingLocation={isGettingLocation}
+                      onUseCurrentLocation={handleUseCurrentLocation}
+                      onOpenMapPicker={handleOpenLocationPicker}
+                      onBack={prevStep}
+                      onContinue={nextStep}
+                    />
+                  )}
+                  {currentStep === 3 && (
+                    <StoreSetupFigmaStep3
+                      sx={figmaSx}
+                      contentW={contentWFigma}
+                      contentInsetX={contentInsetXFigma}
+                      formData={formData}
+                      uploadProgress={uploadProgress}
+                      uploadingType={uploadingType}
+                      onAddPhoto={() => handleFileUpload("photo")}
+                      onRemovePhoto={handleRemovePhoto}
+                      onUploadGst={() => handleFileUpload("gst")}
+                      onUploadLicense={() => handleFileUpload("license")}
+                      onRemoveGst={() => handleRemoveDocument("gst")}
+                      onRemoveLicense={() => handleRemoveDocument("license")}
+                      onBack={prevStep}
+                      onContinue={nextStep}
+                    />
+                  )}
+                  {currentStep === 4 && (
+                    <StoreSetupFigmaStep4
+                      sx={figmaSx}
+                      screenW={screenW}
+                      contentW={contentWFigma}
+                      contentInsetX={contentInsetXFigma}
+                      formData={formData}
+                      companies={companies}
+                      isLoading={isLoading}
+                      onBack={prevStep}
+                      onSubmit={handleSubmit}
+                    />
+                  )}
+                </View>
               </>
             )}
           </Pressable>
         </ScrollView>
 
-        <View
-          style={[
-            styles.buttonContainer,
-            keyboardVisible && styles.buttonContainerKeyboardOpen,
-          ]}
-        >
-          {currentStep > 1 && (
-            <TouchableOpacity style={styles.backButton} onPress={prevStep}>
-              <Text style={styles.backButtonText}>Back</Text>
-            </TouchableOpacity>
-          )}
-          <TouchableOpacity
-            style={[
-              styles.nextButton,
-              currentStep === 1 && styles.nextButtonFull,
-              isLoading && styles.nextButtonDisabled,
-            ]}
-            onPress={currentStep === 4 ? handleSubmit : nextStep}
-            disabled={isLoading}
-            activeOpacity={0.92}
-          >
-            {isLoading ? (
-              <LinearGradient
-                colors={["#15803d", "#166534", "#14532d"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.nextButtonGradient}
-              >
-                <ActivityIndicator size="small" color="#fff" />
-              </LinearGradient>
-            ) : (
-              <LinearGradient
-                colors={["#15803d", "#166534", "#14532d"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.nextButtonGradient}
-              >
-                <Text style={styles.nextButtonText}>
-                  {currentStep === 4 ? "Submit for Review" : "Continue"}
-                </Text>
-                <ChevronRight size={20} color="#fff" strokeWidth={2.5} />
-              </LinearGradient>
-            )}
-          </TouchableOpacity>
-        </View>
       </KeyboardAvoidingView>
 
-      <LocationPicker
-        visible={showLocationPicker}
-        initialLatitude={formData.latitude ? parseFloat(formData.latitude) : undefined}
-        initialLongitude={formData.longitude ? parseFloat(formData.longitude) : undefined}
-        onSelect={handleLocationSelect}
-        onClose={() => {
-          setShowLocationPicker(false);
-          // Clear flag when picker is closed
-          isLocationPickerOpen.current = false;
-          // Ensure state is saved when closing
-          AsyncStorage.setItem(STORE_SETUP_STORAGE_KEY, JSON.stringify(formData)).catch(console.error);
-        }}
-      />
 
       {/* Time picker for Step 1 store hours */}
       {timePickerFor && Platform.OS === "android" && (

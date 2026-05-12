@@ -8,6 +8,9 @@ export const HEADER_BAND_BASE_PT = 193;
 
 export const HEADER_BAND_SCALE = HEADER_BAND_PT / HEADER_BAND_BASE_PT;
 
+/** Progress bar / body anchor under scaled header (Figma store setup). */
+export const HEADER_PROGRESS_ANCHOR_PT = HEADER_BAND_BASE_PT + 4;
+
 export const FIGMA_SEARCH_FIELD_H_PT = 55;
 
 export const FIGMA_INV_HEADER_SEARCH_BOTTOM_GAP_PT =

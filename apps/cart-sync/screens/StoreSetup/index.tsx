@@ -66,6 +66,8 @@ import {
   StoreSetupFigmaStep4,
 } from "./StoreSetupFigmaSteps";
 import StoreSetupSelectLocationScreen from "./StoreSetupSelectLocationScreen";
+import ManageStoreSetupCompleteScreen from "./ManageStoreSetupCompleteScreen";
+import AddStoreManagerModal from "./AddStoreManagerModal";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFeedback } from "../../components/FeedbackSystem";
 import { Skeleton, SkeletonCard } from "../../components/SkeletonLoader";
@@ -1583,339 +1585,39 @@ const StoreSetupWizard = () => {
     }
   }, [existingStore, feedback]);
 
-  const approvalContent = (
-    <>
-      {/* Success Card - Centered */}
-      <View style={styles.successCard}>
-        {/* Animated Success Icon */}
-        <View style={styles.successIconContainer}>
-          <View style={[
-            styles.successIconOuter,
-            !existingStore?.verified && {
-              backgroundColor: '#FEF3C7', // Light yellow/orange for pending
-            }
-          ]}>
-            <View style={[
-              styles.successIconInner,
-              !existingStore?.verified && {
-                backgroundColor: '#F59E0B', // Orange for pending
-                shadowColor: '#F59E0B',
-              }
-            ]}>
-              {existingStore?.verified ? (
-                <Check color="#FFF" size={48} strokeWidth={3.5} />
-              ) : (
-                <Clock color="#FFF" size={48} strokeWidth={3.5} />
-              )}
-            </View>
-          </View>
-        </View>
-
-        <Text style={styles.successTitle}>
-          {existingStore?.verified
-            ? "Setup Complete!"
-            : "Pending Approval"}
-        </Text>
-
-        <Text style={styles.successDescription}>
-          {existingStore?.verified
-            ? "Your store is approved and ready to use."
-            : "We're reviewing your store. You'll get a notification when it's approved."}
-        </Text>
-
-        {/* Store Info Card */}
-        <View style={styles.storeInfoCard}>
-          <View style={styles.storeInfoRow}>
-            <View style={styles.storeInfoLabel}>
-              <View style={styles.statusDot} />
-              <Text style={styles.infoLabelText}>STATUS</Text>
-            </View>
-            {existingStore?.verified ? (
-              <View style={styles.verifiedBadge}>
-                <Check color="#059669" size={14} strokeWidth={3} />
-                <Text style={styles.verifiedText}>Verified</Text>
-              </View>
-            ) : (
-              <View style={styles.pendingBadge}>
-                <Clock color="#F59E0B" size={14} strokeWidth={3} />
-                <Text style={styles.pendingText}>Pending Approval</Text>
-              </View>
-            )}
-          </View>
-
-          <View style={styles.divider} />
-
-          <View style={styles.storeInfoRow}>
-            <Text style={styles.infoLabelText}>STORE NAME</Text>
-            <Text style={styles.storeName}>{existingStore?.name || formData.storeName || 'Store All'}</Text>
-          </View>
-        </View>
-
-        <TouchableOpacity
-          style={styles.approvalButton}
-          onPress={handleManageStorePress}
-          activeOpacity={0.85}
-        >
-          <View style={styles.approvalButtonIconWrap}>
-            <Store size={18} color="#166534" strokeWidth={2.25} />
-          </View>
-          <Text style={styles.approvalButtonText}>Manage Store</Text>
-          <View style={styles.approvalButtonArrow}>
-            <ChevronRight size={18} color="#166534" strokeWidth={2.5} />
-          </View>
-        </TouchableOpacity>
-      </View>
-
-      {/* Store Managers Section - Owner only; hidden from store managers */}
-      {user?.role !== UserRole.STORE_MANAGER && (
-        <View style={styles.managersCard}>
-          <View style={styles.managersHeader}>
-            <View style={styles.managersHeaderLeft}>
-              <View style={styles.iconBox}>
-                <UserCircle2 color="#166534" size={20} strokeWidth={2.5} />
-              </View>
-              <View>
-                <Text style={styles.managersTitle}>Store Managers</Text>
-                <Text style={styles.managersSubtitle}>{storeManagers.length} Active</Text>
-              </View>
-            </View>
-            <TouchableOpacity
-              onPress={() => setShowAddManagerModal(true)}
-              style={styles.addButton}
-              activeOpacity={0.8}
-            >
-              <Plus color="#FFF" size={18} strokeWidth={3} />
-              <Text style={styles.addButtonText}>Add</Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* Manager List */}
-          {isLoadingManagers ? (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator size="small" color="#166534" />
-              <Text style={styles.loadingText}>Loading managers...</Text>
-            </View>
-          ) : storeManagers.length === 0 ? (
-            <View style={styles.emptyManagersContainer}>
-              <UserCircle2 size={40} color="#9CA3AF" />
-              <Text style={styles.emptyManagersText}>No managers yet</Text>
-              <Text style={styles.emptyManagersSubtext}>Tap Add to invite someone</Text>
-            </View>
-          ) : (
-            storeManagers.map((manager: any, index: number) => (
-              <View
-                key={manager._id}
-                style={[
-                  styles.managerItem,
-                  index < storeManagers.length - 1 && styles.managerItemMargin
-                ]}
-              >
-                <View style={styles.managerLeft}>
-                  <View style={styles.managerAvatar}>
-                    <Text style={styles.managerAvatarText}>
-                      {(manager.name || 'A').charAt(0).toUpperCase()}
-                    </Text>
-                  </View>
-                  <View style={styles.managerInfo}>
-                    <Text style={styles.managerName}>{manager.name || 'No name'}</Text>
-                    <View style={styles.emailContainer}>
-                      <Mail color="#9CA3AF" size={11} />
-                      <Text style={styles.managerEmail}>{manager.email}</Text>
-                    </View>
-                  </View>
-                </View>
-                <TouchableOpacity
-                  onPress={() => handleRemoveStoreManager(manager._id)}
-                  style={styles.deleteButton}
-                  activeOpacity={0.7}
-                >
-                  <Trash2 color="#EF4444" size={16} strokeWidth={2} />
-                </TouchableOpacity>
-              </View>
-            ))
-          )}
-        </View>
-      )}
-
-      {/* Go to Dashboard Button */}
-      <TouchableOpacity
-        style={[styles.approvalButton, { justifyContent: 'center', gap: 8 }]}
-        onPress={() => navigation.goBack()}
-        activeOpacity={0.8}
-      >
-        <Text style={[styles.approvalButtonText, { flex: 0 }]}>Go to Dashboard</Text>
-        <ChevronRight size={18} color="#166534" strokeWidth={2.5} />
-      </TouchableOpacity>
-    </>
-  );
+  const closeAddManagerModal = useCallback(() => {
+    setShowAddManagerModal(false);
+    setNewManagerData({ name: "", email: "", password: "" });
+  }, []);
 
   // Show message if store already exists and we're not in edit mode
   if ((existingStore && !isEditingExistingStore) || (!existingStore && isSubmitted)) {
     return (
-      <View style={styles.container}>
-        <View style={styles.globalHeader}>
-          {/* Decorative Pattern Circles */}
-          <View style={styles.headerPattern}>
-            <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
-            <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
-            <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
-          </View>
-          <View style={styles.headerContent}>
-            <TouchableOpacity
-              style={styles.globalButton}
-              onPress={() => navigation.goBack()}
-            >
-              <ChevronLeft size={28} color="#FFFFFF" strokeWidth={2.5} />
-            </TouchableOpacity>
-            <View style={styles.headerTitleCenter}>
-              <Text style={styles.globalHeaderTitle}>Manage Store</Text>
-            </View>
-            <View style={styles.globalPlaceholder} />
-          </View>
-        </View>
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.approvalScrollContent}
-        >
-          {approvalContent}
-        </ScrollView>
-
-        {/* Add Store Manager Modal */}
-        <Modal
+      <>
+        <ManageStoreSetupCompleteScreen
+          storeName={existingStore?.name || formData.storeName || ""}
+          verified={!!existingStore?.verified}
+          showManagersSection={user?.role !== UserRole.STORE_MANAGER}
+          storeManagers={storeManagers}
+          isLoadingManagers={isLoadingManagers}
+          onBack={() => navigation.goBack()}
+          onManageStorePress={handleManageStorePress}
+          onGoToDashboard={() => navigation.goBack()}
+          onAddManager={() => setShowAddManagerModal(true)}
+          onRemoveManager={handleRemoveStoreManager}
+        />
+        <AddStoreManagerModal
           visible={showAddManagerModal}
-          transparent={true}
-          animationType="fade"
-          onRequestClose={() => setShowAddManagerModal(false)}
-          statusBarTranslucent
-        >
-          <ModalDimmedBackdrop
-            onRequestClose={() => {
-              setShowAddManagerModal(false);
-              setNewManagerData({ name: '', email: '', password: '' });
-            }}
-            backdropColor="rgba(0,0,0,0.65)"
-          >
-            <KeyboardAvoidingView
-              style={styles.modalKeyboardAvoid}
-              behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-              keyboardVerticalOffset={Platform.OS === 'ios' ? 40 : 20}
-              pointerEvents="box-none"
-            >
-              <View style={[styles.modalOverlayContent, { maxHeight: '92%', flex: 0, alignSelf: 'center', width: '100%' }]} pointerEvents="box-none">
-                <ScrollView
-                  style={{ width: '100%' }}
-                  keyboardShouldPersistTaps="handled"
-                  showsVerticalScrollIndicator={false}
-                  contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingVertical: 20, paddingHorizontal: 24 }}
-                >
-                  <View style={styles.modalContent}>
-                    {/* Modal Header */}
-                    <View style={styles.modalHeader}>
-                      <View style={styles.modalIconBox}>
-                        <UserCircle2 color="#166534" size={20} strokeWidth={2.5} />
-                      </View>
-                      <Text style={styles.modalTitle}>Add Store Manager</Text>
-                      <TouchableOpacity
-                        onPress={() => {
-                          setShowAddManagerModal(false);
-                          setNewManagerData({ name: '', email: '', password: '' });
-                        }}
-                        style={styles.closeButton}
-                        activeOpacity={0.7}
-                      >
-                        <X color="#6B7280" size={20} strokeWidth={2.5} />
-                      </TouchableOpacity>
-                    </View>
-
-                    {/* Name Input */}
-                    <View style={styles.inputGroup}>
-                      <Text style={styles.inputLabel}>
-                        Full Name <Text style={styles.required}>*</Text>
-                      </Text>
-                      <View style={styles.modalInputWrapper}>
-                        <UserCircle2 color="#9CA3AF" size={18} strokeWidth={2} />
-                        <TextInput
-                          value={newManagerData.name}
-                          onChangeText={(text) => setNewManagerData({ ...newManagerData, name: text })}
-                          placeholder="Enter manager name"
-                          placeholderTextColor="#9CA3AF"
-                          style={styles.modalInput}
-                          autoCapitalize="words"
-                        />
-                      </View>
-                    </View>
-
-                    {/* Email Input */}
-                    <View style={styles.inputGroup}>
-                      <Text style={styles.inputLabel}>
-                        Email Address <Text style={styles.required}>*</Text>
-                      </Text>
-                      <View style={styles.modalInputWrapper}>
-                        <Mail color="#9CA3AF" size={18} strokeWidth={2} />
-                        <TextInput
-                          value={newManagerData.email}
-                          onChangeText={(text) => setNewManagerData({ ...newManagerData, email: text })}
-                          placeholder="Enter manager email"
-                          placeholderTextColor="#9CA3AF"
-                          keyboardType="email-address"
-                          autoCapitalize="none"
-                          style={styles.modalInput}
-                        />
-                      </View>
-                    </View>
-
-                    {/* Password Input */}
-                    <View style={styles.inputGroup}>
-                      <Text style={styles.inputLabel}>
-                        Password <Text style={styles.required}>*</Text>
-                      </Text>
-                      <View style={styles.modalInputWrapper}>
-                        <Lock color="#9CA3AF" size={18} strokeWidth={2} />
-                        <TextInput
-                          value={newManagerData.password}
-                          onChangeText={(text) => setNewManagerData({ ...newManagerData, password: text })}
-                          placeholder="Enter password"
-                          placeholderTextColor="#9CA3AF"
-                          secureTextEntry
-                          style={styles.modalInput}
-                        />
-                      </View>
-                    </View>
-
-                    {/* Action Buttons */}
-                    <View style={styles.modalActions}>
-                      <TouchableOpacity
-                        onPress={() => {
-                          setShowAddManagerModal(false);
-                          setNewManagerData({ name: '', email: '', password: '' });
-                        }}
-                        style={styles.cancelButton}
-                        activeOpacity={0.7}
-                      >
-                        <Text style={styles.cancelButtonText}>Cancel</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={handleAddStoreManager}
-                        style={[styles.submitButton, isAddingManager && { opacity: 0.6 }]}
-                        activeOpacity={0.8}
-                        disabled={isAddingManager}
-                      >
-                        {isAddingManager ? (
-                          <ActivityIndicator size="small" color="#FFFFFF" />
-                        ) : (
-                          <>
-                            <Check color="#FFF" size={18} strokeWidth={3} />
-                            <Text style={styles.submitButtonText}>Add Manager</Text>
-                          </>
-                        )}
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                </ScrollView>
-              </View>
-            </KeyboardAvoidingView>
-          </ModalDimmedBackdrop>
-        </Modal>
+          onRequestClose={closeAddManagerModal}
+          name={newManagerData.name}
+          email={newManagerData.email}
+          password={newManagerData.password}
+          onChangeName={(text) => setNewManagerData((prev) => ({ ...prev, name: text }))}
+          onChangeEmail={(text) => setNewManagerData((prev) => ({ ...prev, email: text }))}
+          onChangePassword={(text) => setNewManagerData((prev) => ({ ...prev, password: text }))}
+          onSubmit={handleAddStoreManager}
+          isSubmitting={isAddingManager}
+        />
 
         {/* Change gas prices modal - gas stations only */}
         <Modal
@@ -2332,7 +2034,7 @@ const StoreSetupWizard = () => {
             </TouchableOpacity>
           </Modal>
         )}
-      </View>
+      </>
     );
   }
 
